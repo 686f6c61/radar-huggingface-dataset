@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "FreeVideoAI/FreeVideo-MAGI-2",
+  "slug": "freevideoai-freevideo-magi-2",
+  "author": "FreeVideoAI",
+  "url": "https://huggingface.co/FreeVideoAI/FreeVideo-MAGI-2",
+  "created_at": "2026-12-31T13:11:00.000Z",
+  "updated_at": "2026-12-31T21:54:45.000Z",
+  "license": "magi-community-license",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-to-video",
+  "library": "magi-2",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "magi-2",
+    "freevideo",
+    "text-to-video",
+    "image-to-video",
+    "audio-generation",
+    "safetensors",
+    "en",
+    "zh",
+    "base_model:sand-ai/MAGI-2",
+    "base_model:finetune:sand-ai/MAGI-2",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 217875768248,
+  "storage_human": "217.9 GB",
+  "context_length": null,
+  "base_model": "sand-ai/MAGI-2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

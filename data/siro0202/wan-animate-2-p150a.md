@@ -2,111 +2,101 @@
 
 ## Resumen
 
-Wan-Animate-2 p150a es un port del modelo Wan-Animate-2 (14B, versión destilada) al acelerador Tenstorrent p150a (Blackhole, 32 GB), publicado por el usuario Siro0202. El modelo original, desarrollado por Wan-AI, resuelve una tarea de animación de personajes: a partir de una imagen de un personaje y un vídeo de referencia con movimiento humano o animado, genera un vídeo donde el personaje de la imagen reproduce los gestos y movimientos del vídeo conductor. Es una tarea de image-to-video con control de movimiento por vídeo.
+Wan-Animate-2 p150a es un port del modelo Wan-Animate-2 (14B, versión destilada) al acelerador Tenstorrent p150a (arquitectura Blackhole, 32 GB), publicado por el usuario Siro0202. El modelo original, desarrollado por Wan-AI, resuelve la tarea de animación de personajes a partir de una sola imagen: dada una fotografía de un personaje y un vídeo de una persona o personaje en movimiento, genera un vídeo en el que el personaje de la imagen reproduce los mismos movimientos.
 
-La relevancia de este port es su enfoque en hardware alternativo a GPU: demuestra que un modelo de difusión de vídeo de 14B parámetros puede ejecutarse íntegramente en una única tarjeta Tenstorrent p150a con 32 GB de memoria, mediante el stack TTNN y kernels SFPI. La salida está restringida a 60 fotogramas (2,5 s a 24 fps) en resolución 528x944 (formato 9:16), con un tiempo de generación de aproximadamente 94 segundos por vídeo a 6 pasos.
+La relevancia de esta publicación reside en que demuestra la ejecución de un modelo de generación de vídeo de 14B parámetros sobre hardware no-GPU (Tenstorrent Blackhole), mediante el stack TTNN y kernels compilados con SFPI. El repositorio es una liberación únicamente de código: no contiene pesos, sino un script `generate.py` que descarga los pesos originales (50 GB) en la primera ejecución y verifica sus hashes SHA-256.
 
-El repositorio Hugging Face no contiene pesos: es una release solo de código donde `generate.py` descarga los pesos originales (~50 GB) en la primera ejecución y verifica sus hashes SHA-256. Los idiomas declarados son inglés y coreano, y la licencia es Apache 2.0.
+El resultado está restringido a una salida concreta: 60 fotogramas, 2,5 segundos a 24 fps y resolución 528x944 (formato 9:16), con un tiempo de generación de aproximadamente 94 segundos por vídeo con 6 pasos de difusión, tras 2-3,5 minutos de carga y preparación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de difusión de vídeo; el modelo base Wan-Animate-2 usa arquitectura de difusión, variante destilada) |
-| Parámetros totales | 14B (modelo base Wan-Animate-2 destilado) |
-| Parámetros activos | No aplica |
-| Longitud de contexto | No aplica (generación de vídeo; ventana de 60 fotogramas / 2,5 s a 24 fps) |
-| Tipos de cuantización | No disponible (los pesos descargados ocupan ~50 GB, sin detalle de precisión numérica) |
-| Idiomas soportados | Inglés (en), coreano (ko) |
+| Arquitectura | Modelo de difusión para image-to-video (no se detalla la arquitectura interna en la información disponible) |
+| Parametros totales | 14B (versión destilada del modelo base Wan-Animate-2) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica; generación de vídeo) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, ko (etiquetas del repositorio) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (descarga automática de los pesos originales con verificación SHA-256; repo de 0,0 GB, solo código) |
+| Formato de pesos | Pesos originales descargados por el script (formato no especificado); el repositorio no incluye pesos |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles de arquitectura del port más allá de que es una adaptación de Wan-Animate-2 (14B, destilado) al stack Tenstorrent (TTNN, kernels SFPI para Blackhole). El modelo usa un proceso de generación por pasos de difusión: por defecto 6 pasos, donde se calculan 6 de los 10 pasos y se reutiliza el último resultado para los restantes; con 10 pasos completos el resultado no mejora de forma medible según la documentación del autor.
+La información disponible indica que se trata de un port de Wan-Animate-2 (14B, destilada), un modelo image-to-video orientado a animación de personajes. No se detallan en la documentación proporcionada detalles sobre la arquitectura interna (tipo de backbone, mecanismo de atención, codificador de imagen) ni sobre el proceso de entrenamiento, la composición del dataset o el uso de técnicas como RLHF o DPO.
 
-Respecto al entrenamiento, la información proporcionada no detalla datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO. Se indica únicamente que el modelo es destilado y que el prompt de ejemplo (en chino) pide describir la apariencia del personaje y del fondo.
+El aspecto técnico destacable es la adaptación al hardware Tenstorrent Blackhole p150a (32 GB) mediante TTNN y la compilación de kernels con el compilador SFPI de Tenstorrent. El modelo emplea un esquema de destilación que permite generar vídeo con solo 6 pasos de difusión (frente a los 10 completos), reutilizando el último resultado en los pasos omitidos; según el autor, los 10 pasos no ofrecen mejoras medibles. No se documenta ninguna otra innovación técnica en la información disponible.
 
 ## Capacidades
 
-- Animación de personajes image-to-video: una imagen de un personaje adopta los movimientos de un vídeo conductor (persona o personaje animado).
-- Generación de vídeo de 60 fotogramas, 2,5 s a 24 fps, resolución fija 528x944 (9:16).
-- Escalado automático y relleno con blanco de imágenes de cualquier proporción; las partes transparentes se convierten en blanco.
-- Procesamiento de vídeos de entrada: se usan los primeros 2,5 s; los vídeos más cortos se reproducen hacia delante y hacia atrás; las formas distintas de 9:16 reciben barras negras.
-- Procesamiento por lotes: varios vídeos en una ejecución con carga única de modelos mediante `--batch` y archivo JSON.
-- Modo mock sin tarjeta (`--mock`) y tests (`pytest`) para validar la instalación.
-- No se documentan capacidades de tool calling, agentes, razonamiento multiturno, visión general, audio o multilingüismo más allá de la declaración de en/ko y del prompt en chino de los ejemplos.
+- Animación de personajes a partir de una imagen: transfiere el movimiento de un vídeo guía a un personaje estático.
+- Generación de vídeo con salida fija de 60 fotogramas, 2,5 segundos a 24 fps y resolución 528x944 (9:16); otras resoluciones son rechazadas por el script.
+- Procesamiento por lotes: un archivo JSON permite procesar varios vídeos en una sola ejecución, cargando el modelo una única vez.
+- Ajuste automático de imágenes de entrada: se escalan y rellenan con blanco para encajar en el formato de salida, sin recorte; las zonas transparentes se convierten en blanco.
+- Acepta un prompt descriptivo del personaje y del fondo (en los ejemplos se emplea formato en chino).
+- Modo de prueba sin hardware (`--mock`) y batería de tests (`pytest`) para validar la instalación.
+- Soporte multilingüe limitado a inglés y coreano según las etiquetas del repositorio; las instrucciones de la tarjeta están en inglés y coreano.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni visión más allá de la imagen de entrada.
 
 ## Casos de uso
 
-- Prototipado de animación de personajes para estudios pequeños: dado un render o concept art de un personaje y una captura de actuación, se obtiene un clip animado de 2,5 s listo para revisión, sin necesidad de GPU dedicada.
-- Pipeline de previsualización en Blender o herramientas de animación: usar vídeos de referencia de bibliotecas abiertas (por ejemplo los ejemplos de Blender Studio) como vídeo conductor para generar animaciones públicas de prueba.
-- Investigación en hardware alternativo: evaluar y reproducir cargas de difusión de vídeo sobre Tenstorrent Blackhole p150a, comparando tiempos (2–3,5 min de carga y ~94 s por vídeo) frente a GPU.
-- Generación de clips verticales para redes sociales: la resolución fija 528x944 en 9:16 encaja directamente en formatos de móvil, con 60 fotogramas suficientes para clips cortos.
-- Creación de contenido para influencers virtuales o avatares: sustituir el personaje de un vídeo real por un personaje ficticio manteniendo los gestos.
-- Test de regresión visual en CI: ejecutar el modo mock y la batería pytest para verificar la instalación y el pipeline de datos sin hardware, y ejecutar el modelo real en máquinas equipadas con p150a.
-- Demostraciones educativas de difusión de vídeo en entornos con hardware no convencional.
+- Animación de avatares para vídeo vertical: el formato fijo 9:16 a 528x944 y la duración de 2,5 segundos lo hacen adecuado para piezas cortas de redes sociales o contenidos para plataformas de vídeo vertical, generadas a partir de una foto del personaje y un clip de movimiento.
+- Pruebas de concepto de generación de vídeo fuera de GPU: permite a investigadores evaluar modelos de difusión de vídeo de 14B sobre aceleradores Tenstorrent sin depender de GPUs NVIDIA.
+- Prototipado de personajes para animación: una ilustración o concept art puede cobrar movimiento usando un vídeo de referencia, útil para validar diseños de personajes antes de la producción.
+- Procesamiento por lotes de animaciones: mediante el archivo JSON de lote, se pueden generar varios clips en una sesión, reutilizando el modelo cargado y reduciendo el coste de carga (2-3,5 minutos) entre vídeos.
+- Investigación en portabilidad de modelos de difusión: el repositorio sirve como referencia de integración de un modelo de image-to-video con TTNN y kernels SFPI sobre Blackhole.
+- Demostraciones educativas de animación de personajes: con ejemplos basados en material CC BY (Blender Foundation), puede ilustrarse el flujo imagen + vídeo guía -> vídeo animado en talleres o documentación técnica.
+- Validación de instalaciones de hardware Tenstorrent: el modo `--mock` y los tests permiten comprobar el entorno antes de ejecutar inferencias reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-Únicamente se documentan medidas de rendimiento del port:
-
-| Medida | Valor |
-|---|---|
-| Tiempo de carga y preparación | 2 a 3,5 minutos |
-| Tiempo de generación por vídeo (6 pasos, 528x944) | ~94 s (robot 94,7 s; shepherd 93,3 s; bunny 93,4 s) |
-| Pasos de difusión | 6 (por defecto) o 10 |
-| Salida | 60 fotogramas, 2,5 s, 24 fps, 528x944 |
-| Disco para pesos | 50 GB de descarga, 46 GB en uso |
-| RAM medida | 110 GB (mínimo desconocido) |
+Los únicos datos de rendimiento proporcionados son de inferencia en hardware Tenstorrent p150a: entre 2 y 3,5 minutos de carga y preparación y aproximadamente 94 segundos por vídeo con 6 pasos a 528x944 (robot: 94,7 s; shepherd: 93,3 s; bunny: 93,4 s, medidos en ejecución por lotes). Con 10 pasos la generación es más lenta y, según el autor, no mejora de forma medible.
 
 ## Requisitos de hardware
 
-- Acelerador: una tarjeta Tenstorrent p150a (Blackhole, 32 GB) con driver Tenstorrent operativo (medido con TT-KMD 2.13.0) y sin otro proceso usando la tarjeta.
-- Sistema: Linux x86-64 y Python 3.12.
-- Memoria del sistema: 110 GB de RAM medidos; mínimo no conocido.
-- Disco: 50 GB de descarga de pesos (46 GB retenidos) más espacio para paquetes Python; se recomiendan 55 GB libres.
-- Cabe en GPU consumer: no aplica; el port está diseñado para Tenstorrent, no para CUDA. El modelo original de 14B requeriría GPU de datacenter para ejecución cómoda, pero no se proporcionan datos de VRAM.
-- Opciones de despliegue: solo el script `generate.py` del repositorio (con `--batch` para lotes y `--mock` sin hardware). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~94 s por vídeo de 60 fotogramas tras una carga inicial de 2–3,5 min; procesamiento secuencial de vídeos en un lote tras codificar todas las entradas.
-- Advertencia de hardware: la ruta de apertura directa de la tarjeta por parte de `generate.py` no está probada en hardware; todas las ejecuciones realizadas usaron un device-server con otro programa que ya había abierto la tarjeta.
+- Acelerador: una Tenstorrent p150a (Blackhole) con 32 GB de memoria, con driver funcional (medido con TT-KMD 2.13.0) y sin ningún otro programa usando la tarjeta.
+- Sistema: Linux x86-64, Python 3.12.
+- RAM: las ejecuciones se midieron con 110 GB de RAM; el mínimo no se conoce.
+- Disco: 55 GB libres para pesos (46 GB quedan en uso tras la descarga y limpieza), más espacio para paquetes de Python.
+- VRAM estimada para inferencia: no disponible (no es GPU); los pesos descargados ocupan 50 GB en disco, 46 GB en uso.
+- GPU recomendadas: no aplica; no se documenta soporte GPU en esta publicación.
+- Compatibilidad con GPU de consumo: no disponible.
+- Despliegue: script `generate.py` ejecutado directamente sobre el p150a con TTNN; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: carga inicial y compilación de kernels en la primera ejecución (unos minutos adicionales); ~94 s por vídeo a 6 pasos.
+- Procesamiento por lotes con carga única del modelo para varios vídeos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / salida | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Parametros | Resolucion / duracion de salida | Hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wan-Animate-2 p150a (este port) | 14B (destilado) | 60 fotogramas, 2,5 s, 24 fps, 528x944 | Tenstorrent p150a (32 GB) | Apache 2.0 | Repo solo de código; pesos descargados del original |
-| Wan-Animate-2 14B (Wan-AI) | 14B | No disponible en la información | GPU | No disponible en la información | Hugging Face (Wan-AI/Wan2.2-Animate-2-14B) |
-| Otros modelos image-to-video de animación de personajes | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Wan-Animate-2 p150a (este port) | 14B (destilado) | 528x944, 60 frames, 2,5 s a 24 fps | Tenstorrent p150a (Blackhole, 32 GB) | Apache 2.0 | Repo público en Hugging Face; solo código, pesos descargados por script |
+| Wan-Animate-2 original (Wan2.2-Animate-2-14B) | 14B | no disponible en la información | GPU (no detallado) | no disponible en la información | Hugging Face (enlace en la model card) |
+| Otras alternativas de image-to-video | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativos entre el port y el modelo original ni con otras alternativas.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada más allá del modelo original del que este port deriva.
 
 ## Limitaciones y advertencias
 
-- Resolución y duración fijas: solo se acepta 528x944 y se generan 60 fotogramas (2,5 s); cualquier otro tamaño se rechaza.
-- El prompt de los ejemplos está en chino con un formato concreto de descripción de personaje y fondo; el prompt genérico por defecto está declarado como no probado.
-- La apertura directa de la tarjeta Tenstorrent por parte del script no está verificada en hardware; solo se ha probado la ruta con device-server.
-- Requisitos exigentes de RAM (110 GB medidos, mínimo desconocido) y disco (50 GB de descarga).
-- El repositorio no contiene pesos (0,0 GB): la primera ejecución requiere conexión y compilación de kernels SFPI, que añade varios minutos.
-- El modelo es destilado; con 10 pasos no se observa mejora medible frente a 6 pasos según el autor.
-- Riesgo de alucinación y artefactos propio de modelos de difusión de vídeo; no se documentan evaluaciones cualitativas ni cuantitativas.
-- Sesgos no documentados: no se proporciona información sobre sesgos demográficos, culturales o de representación.
-- Idiomas declarados en/ko; el resto de idiomas no están garantizados.
-- Licencia Apache 2.0, sin restricciones comerciales adicionales indicadas, pero los vídeos de ejemplo usan material CC BY de Blender Foundation con obligaciones de atribución.
-- No hay soporte documentado de tool calling, agentes ni integración con servidores de inferencia estándar.
+- Apertura directa de la tarjeta no probada: todas las ejecuciones realizadas usaron una ruta de servidor de dispositivo en la que otro programa ya había abierto la tarjeta; `generate.py` la abre directamente con los mismos ajustes, pero esa ruta no está demostrada en hardware.
+- Riesgo de bloqueo del dispositivo: abrir la tarjeta poco después de que otro proceso la haya cerrado puede dejarla colgada; solo un reinicio (`tt-smi -r 0`) la recupera. Se recomienda partir de una máquina recién arrancada y detenerse al primer error.
+- Restricciones de salida: solo se acepta 528x944 (9:16); otras resoluciones son rechazadas. Los vídeos de entrada usan los primeros 2,5 segundos (los más cortos se reproducen en bucle); los formatos distintos de 9:16 reciben barras negras.
+- Prompt obligatorio en los ejemplos con formato en chino: la tarjeta indica que el original espera chino en el formato mostrado; solo `--mock` funciona sin prompt.
+- No se sobrescriben archivos existentes de salida.
+- Licencia Apache 2.0: permite uso comercial, pero deben verificarse las licencias de los pesos originales descargados de Wan-AI (no detalladas aquí) y de los materiales de ejemplo (CC BY 3.0/4.0 de Blender Foundation).
+- Idiomas soportados limitados a en y ko en las etiquetas del repositorio.
+- No se conoce la RAM mínima (medido con 110 GB).
+- Sesgos y riesgo de alucinación: no se documentan análisis específicos en la información disponible; al tratarse de un modelo generativo de vídeo, cabe esperar artefactos visuales propios de la difusión, aunque no se cuantifican aquí.
+- Repositorio sin descargas ni likes en el momento de la consulta, con fecha de actualización reciente; madurez de producción no demostrada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Siro0202/wan-animate-2-p150a
-- Modelo original Wan-Animate-2 14B: https://huggingface.co/Wan-AI/Wan2.2-Animate-2-14B
-- README en coreano: README.ko.md (en el repositorio)
-- Recursos de ejemplo (Blender Foundation / Wikimedia Commons, CC BY):
-  - https://commons.wikimedia.org/wiki/File:Charge-concept_art-robot_01.png
-  - https://commons.wikimedia.org/wiki/File:Glass_Half_-_Blender_Open_Movie-full_movie.webm
-  - https://commons.wikimedia.org/wiki/File:Spring-concept_art-Spring.png
-  - https://commons.wikimedia.org/wiki/File:Sprite_Fright_-_Open_Movie_by_Blender_Studio.webm
-  - https://commons.wikimedia.org/wiki/File:Big.Buck.Bunny.-.Bunny.Portrait.png
-  - https://commons.wikimedia.org/wiki/File:WING_IT!_-_Blender_Open_Movie-full_movie.webm
-- Licencias de los recursos: https://creativecommons.org/licenses/by/4.0/ y https://creativecommons.org/licenses/by/3.0/
+- [Hugging Face: Siro0202/wan-animate-2-p150a](https://huggingface.co/Siro0202/wan-animate-2-p150a)
+- [Modelo original Wan-AI/Wan2.2-Animate-2-14B](https://huggingface.co/Wan-AI/Wan2.2-Animate-2-14B)
+- [Ejemplo de imagen: Charge concept art robot (Blender Foundation, CC BY 4.0)](https://commons.wikimedia.org/wiki/File:Charge-concept_art-robot_01.png)
+- [Vídeo guía: Glass Half (Blender Foundation, CC BY 4.0)](https://commons.wikimedia.org/wiki/File:Glass_Half_-_Blender_Open_Movie-full_movie.webm)
+- [Ejemplo de imagen: Spring concept art (Blender Foundation, CC BY 4.0)](https://commons.wikimedia.org/wiki/File:Spring-concept_art-Spring.png)
+- [Vídeo guía: Sprite Fright (Blender Studio, CC BY 4.0)](https://commons.wikimedia.org/wiki/File:Sprite_Fright_-_Open_Movie_by_Blender_Studio.webm)
+- [Ejemplo de imagen: Big Buck Bunny portrait (Blender Foundation, CC BY 3.0)](https://commons.wikimedia.org/wiki/File:Big.Buck.Bunny.-.Bunny.Portrait.png)
+- [Vídeo guía: Wing It! (Blender Studio, CC BY 4.0)](https://commons.wikimedia.org/wiki/File:WING_IT!_-_Blender_Open_Movie-full_movie.webm)

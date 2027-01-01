@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/bitmap-M7-alpaca-70m-GGUF",
+  "slug": "mradermacher-bitmap-m7-alpaca-70m-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/bitmap-M7-alpaca-70m-GGUF",
+  "created_at": "2025-01-17T06:00:05.000Z",
+  "updated_at": "2027-01-01T00:50:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "unsloth",
+    "mistral",
+    "trl",
+    "en",
+    "base_model:liminerity/bitmap-M7-alpaca-70m",
+    "base_model:quantized:liminerity/bitmap-M7-alpaca-70m",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 159,
+  "trending_score": 0,
+  "parameters": 77473536,
+  "parameters_human": "77.5M",
+  "storage_bytes": 744531072,
+  "storage_human": "745 MB",
+  "context_length": 768,
+  "base_model": "liminerity/bitmap-M7-alpaca-70m",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

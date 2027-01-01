@@ -1,102 +1,102 @@
 # Harsha001/LFM3-VL-2B-ROCmFPX
 
 ## Resumen
+LFM3-VL-2B-ROCmFPX es una cuantizacion GGUF del modelo vision-lenguaje LiquidAI/LFM3-VL-2B, realizada por el usuario Harsha001 para el fork de llama.cpp denominado ROCmFPX. El modelo base, de Liquid AI, esta orientado a la comprension de imagenes, documentos, graficos y pantallas en dispositivos locales. Esta version aporta tipos de peso de baja precision (8, 6 y 4 bits) disenados para GPUs AMD, Vulkan y HIP/ROCm, con soporte especifico para el hardware Strix Halo.
 
-LFM3-VL-2B-ROCmFPX es una cuantización comunitaria en formato GGUF del modelo vision-lenguaje LFM3-VL-2B de Liquid AI, publicada por el usuario Harsha001. El modelo base es un vision-language de aproximadamente 1.728 millones de parámetros orientado a comprensión de imágenes, documentos, gráficos y capturas de pantalla en dispositivos locales (edge). Esta versión aplica los tipos de peso de baja precisión propios del fork ROCmFPX de llama.cpp, pensados para GPUs AMD (HIP/ROCm), Vulkan y, en particular, el APU Strix Halo.
-
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de 2B en hardware AMD con cuantizaciones de 8, 6 y 4 bits que, según las mediciones del autor, igualan o superan en fidelidad a las cuantizaciones estándar de llama.cpp del mismo tamaño. No obstante, los archivos requieren el fork HV3002/ROCmFPX y, según la propia model card, fueron verificados solo en CPU y no se han probado todavía en hardware AMD real. Además, el autor ha anunciado la eliminación de los archivos del repositorio en un plazo de una a dos semanas.
+La relevancia de esta ficha es limitada: el autor archivo el repositorio el 31 de diciembre de 2026 y elimino los archivos de pesos, por lo que el modelo ya no se puede descargar. Los enlaces y tablas de la model card se conservan como documentacion. Cabe destacar que los archivos solo se validaron en CPU y nunca se probaron en hardware AMD real, y que el fork ROCmFPX es necesario para cargarlos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (familia Liquid/LFM3; detalles internos no disponibles) |
-| Parametros totales | 1.728.801.742 (1,73B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | ROCmFPX 8-bit (Q8_0_ROCMFPX), ROCmFPX 6-bit (Q6_0_ROCMFPX), ROCmFP4-FAST 4-bit para Strix Halo; proyector de visión F16 y Q8_0 |
-| Idiomas soportados | No disponibles |
-| Licencia | LFM Open License v1.0 (licencia "other", nombre lfm1.0) |
-| Formato de pesos | GGUF (con tensor scales en los archivos ROCmFPX) |
+| Arquitectura | Transformer vision-lenguaje (modelo base LFM3-VL-2B); arquitectura interna no detallada en la informacion disponible |
+| Parametros totales | no disponible (el nombre indica 2B, pero el recuento no esta verificado) |
+| Parametros activos | no aplica / no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ROCmFPX 8-bit (Q8_0_ROCMFPX con escalas por tensor), ROCmFPX 6-bit (Q6_0_ROCMFPX), ROCmFP4-FAST 4-bit para Strix Halo con atencion y capa de salida en 8-bit |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (licencia "other", licencia lfm1.0) |
+| Formato de pesos | GGUF (libreria gguf), mas proyectores multimodales GGUF |
 
 ## Arquitectura y entrenamiento
+Se trata de una cuantizacion del modelo base LiquidAI/LFM3-VL-2B mediante el flujo de trabajo de llama.cpp. El proceso seguido fue: conversion del GGUF en BF16 con el `convert_hf_to_gguf.py` del fork (incluyendo el proyector de vision en F16 y Q8_0); generacion de una matriz de importancia sobre `calibration_datav3` en fragmentos de 512 tokens; y cuantizacion con `llama-quantize --imatrix`. El archivo de 6 bits se genero con `LLAMA_ROCMFPX_TENSOR_SCALE=1`, que almacena una escala potencia de dos por tensor de pesos, y con `--token-embedding-type q6_K`.
 
-El modelo base LiquidAI/LFM3-VL-2B es un modelo vision-lenguaje de 2B parámetros de Liquid AI, orientado a comprensión de imágenes en el dispositivo. La model card de esta cuantización no detalla la arquitectura interna (número de capas, tipo de atención, mecanismo de fusión visual) ni los datos de entrenamiento del modelo base, por lo que esa información no está disponible en la fuente consultada.
-
-Esta versión concreta no ha sido reentrenada: es una cuantización post-entrenamiento del BF16 de LiquidAI/LFM3-VL-2B. El proceso seguido por el autor fue: conversión a GGUF con el script `convert_hf_to_gguf.py` del fork ROCmFPX (incluyendo el proyector visual en F16 y Q8_0), generación de una importance matrix con el archivo BF16 sobre texto de calibración general (`calibration_datav3`, fragmentos de 512 tokens) y cuantización con `llama-quantize --imatrix`. El archivo de 6 bits emplea `LLAMA_ROCMFPX_TENSOR_SCALE=1` (escala potencia de dos por tensor de pesos, aplicada en tiempo de ejecución) y `--token-embedding-type q6_K`. El soporte de LFM3 en el fork proviene del pull request #31252 de llama.cpp.
+Los detalles de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO y demas) no estan incluidos en la informacion proporcionada. La model card indica que el soporte de LFM3 en el fork procede de la pull request #31252 de llama.cpp, y que LFM3-Omni y LFM3-Audio requeriran trabajo adicional en upstream.
 
 ## Capacidades
-
-- Generación de texto e imagen-texto (pipeline `image-text-to-text`): descripción y comprensión de imágenes, documentos, gráficos y capturas de pantalla.
-- Conversación multimodal multi-turno (tag `conversational`).
-- Comprensión de documentos y gráficos: el autor verificó la descripción de una portada de periódico con el proyector Q8_0 y el modelo de 8 bits.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de razonamiento (etiquetas think), audio o vídeo: no disponible; la model card indica que LFM3-Omni y LFM3-Audio requieren trabajo adicional en llama.cpp upstream.
+- Comprension de imagen y texto (pipeline `image-text-to-text`): descripcion de fotografias, documentos, graficos y pantallas.
+- Procesamiento de documentos: la model card indica que los proyectores fueron probados con la foto de una portada de periodico.
+- Generacion de texto a partir de entrada multimodal.
+- Ajuste de muestreo recomendado por Liquid AI: temperatura 0.1, top-k 50 y penalizacion de repeticion 1.1.
+- Ejecucion en el fork ROCmFPX con kernels ROCmFP4-FAST para GPU AMD Strix Halo.
+- Soporte de tool calling, agentes, razonamiento multi-paso, matematicas, codigo o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Descripción y accesibilidad de imágenes en local: el modelo puede generar descripciones de fotografías y documentos en dispositivos sin conexión, usando el archivo de 6 bits (1,43 GB) más el proyector Q8_0 (0,20 GB), un conjunto de menos de 2 GB de memoria.
-- Digitalización y lectura de documentos en el dispositivo: extracción de contenido de portadas, formularios o capturas de pantalla mediante `llama-mtmd-cli` o `llama-server` con `--mmproj`, adecuado para flujos de trabajo donde no se quiere enviar documentos a la nube.
-- Comprensión de gráficos e interfaces: análisis de gráficas y capturas de pantalla para asistentes de escritorio o herramientas de automatización de UI en equipos con APU AMD Strix Halo.
-- Asistente multimodal en portátiles y mini-PC AMD: la cuantización de 4 bits (1,06 GB) está optimizada para los kernels FP4 del fork en Strix Halo, pensada para ejecución en el propio dispositivo con baja huella de memoria.
-- Servidor local de visión-lenguaje: despliegue con `llama-server -m ... --mmproj ... -ngl 99 --jinja` y los parámetros recomendados por Liquid AI (temperatura 0,1, top-k 50, repetition penalty 1,1) para prototipos de API multimodal.
-- Evaluación y benchmarking de cuantizaciones: los datos de divergencia KL frente a BF16 (0,0032 para 8 bits, 0,0162 para 6 bits) permiten usar estos archivos como referencia para estudiar el impacto de la cuantización en modelos multimodales pequeños.
+- Descripcion de documentos escaneados en local: el modelo puede recibir una imagen de documento o portada junto con una pregunta y generar texto; la model card confirma que un proyector de vision probado describio correctamente una portada de periodico con el archivo de 8 bits.
+- Inferencia en hardware AMD de gama Strix Halo: el archivo de 4 bits ROCmFP4-FAST esta disenado para los kernels FP4 del fork y permite ejecutar el modelo en iGPU AMD con un consumo de memoria reducido.
+- Despliegue en entornos con Vulkan sin CUDA: el fork se compila con `-DGGML_VULKAN=ON`, por lo que puede servir imagenes y texto en maquinas sin GPU NVIDIA.
+- Servidor multimodal local con llama-server: la model card muestra el comando `llama-server -m ... --mmproj ... -ngl 99 --jinja`, adecuado para exponer una API de imagen-a-texto en una red interna.
+- Evaluacion de cuantizaciones: los datos de divergencia KL frente a BF16 permiten comparar las variantes de 8, 6 y 4 bits y elegir segun el equilibrio entre calidad y tamano.
+- Prototipado academico o de investigacion sin requisitos de hardware propietario, siempre que se use el fork ROCmFPX y se acepte la licencia LFM Open License v1.0 (uso comercial permitido solo por debajo de 10 millones de dolares de ingresos anuales).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de fidelidad de la cuantización frente al BF16, medidas sobre 40 fragmentos de 512 tokens de WikiText-2 (split de test) en CPU:
+Mediciones de cuantizacion sobre 40 fragmentos de 512 tokens de WikiText-2 (split de test), frente a un GGUF BF16 en CPU:
 
-| Archivo | Tamano | Divergencia KL vs BF16 | Mismo token top que BF16 |
-|---|---:|---:|---:|
-| Q8_0_ROCMFPX | 1,80 GB | 0,0032* | 96,4%* |
-| Q6_K_ROCMFPX (recomendado) | 1,43 GB | 0,0162 | 93,3% |
-| Q4_0_ROCMFP4_STRIX_O8 | 1,06 GB | 0,209* | 76,5%* |
-| Q8_0 estandar (referencia) | 1,85 GB | 0,0032 | 96,9% |
-| Q4_K_M estandar (referencia) | 1,10 GB | 0,1248 | 80,7% |
-| Q6_K estandar (referencia) | 1,43 GB | 0,0167 | 92,5% |
+| Archivo | Tamano | Pesos | Divergencia KL vs BF16 | Mismo token top que BF16 |
+|---|---:|---|---:|---:|
+| LFM3-VL-2B-Q8_0_ROCMFPX.gguf | 1,80 GB | ROCmFPX 8-bit | 0,0032* | 96,4 %* |
+| LFM3-VL-2B-Q6_K_ROCMFPX.gguf (recomendado) | 1,43 GB | ROCmFPX 6-bit | 0,0162 | 93,3 % |
+| LFM3-VL-2B-Q4_0_ROCMFP4_STRIX_O8.gguf | 1,06 GB | ROCmFP4-FAST 4-bit | 0,209* | 76,5 %* |
+| stock Q8_0 (referencia) | 1,85 GB | llama.cpp Q8_0 | 0,0032 | 96,9 % |
+| stock Q4_K_M (referencia) | 1,10 GB | llama.cpp Q4_K_M | 0,1248 | 80,7 % |
+| stock Q6_K (referencia) | 1,43 GB | llama.cpp Q6_K | 0,0167 | 92,5 % |
 
-\* Los archivos de 8 y 4 bits ROCmFPX se añadieron el 20 de noviembre de 2026 y sus cifras proceden de una ejecución de octubre con recetas casi idénticas; los archivos nuevos solo pasaron una prueba corta de respuesta. El archivo de 4 bits para Strix Halo diverge más del BF16 que el Q4_K_M estándar (0,125), por lo que el autor recomienda 6 u 8 bits cuando prime la calidad.
+Proyectores de vision:
+
+| Archivo | Tamano |
+|---|---:|
+| mmproj-LFM3-VL-2B-Q8_0.gguf (recomendado) | 0,20 GB |
+| mmproj-LFM3-VL-2B-F16.gguf | 0,38 GB |
+
+El archivo de 6 bits ROCmFPX mejora a stock Q6_K en divergencia KL y en coincidencia del token top al mismo tamano (1,43 GB). El de 4 bits para Strix diverge mas que stock Q4_K_M (0,209 frente a 0,1248). Los asteriscos indican que los valores de los archivos de 8 y 4 bits proceden de una ejecucion de octubre de 2026 con recetas casi identicas.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 1,3 GB con el archivo de 6 bits más el proyector Q8_0 (0,20 GB); unos 2,0 GB con el de 8 bits más proyector; unos 1,3 GB con el de 4 bits más proyector.
-- GPU recomendadas: el fork soporta HIP/ROCm con `AMDGPU_TARGETS=gfx1151` (Strix Halo) o `gfx1100` (RX 7900), además de Vulkan (`-DGGML_VULKAN=ON`).
-- Cabe en GPU de consumo: sí, por tamaño; cualquier GPU con 2-3 GB de VRAM libre es suficiente, aunque el rendimiento y la compatibilidad dependen del soporte del fork ROCmFPX.
-- Opciones de despliegue: exclusivamente el fork HV3002/ROCmFPX de llama.cpp (`llama-server`, `llama-mtmd-cli`). Los archivos ROCmFPX de 8, 6 y 4 bits para Strix no cargan en llama.cpp estándar, LM Studio, Ollama ni otras builds ROCmFPX según advierte el autor.
-- Latencia y throughput: no disponibles. El autor indica que los archivos se comprobaron en CPU y no se han probado en hardware AMD.
-- Nota importante: el repositorio tiene 7,8 GB, pero los archivos de modelo se eliminarán en una o dos semanas según el aviso del 13 de diciembre de 2026.
+- Tamano de archivo de pesos: 1,80 GB (8 bits), 1,43 GB (6 bits) y 1,06 GB (4 bits), mas 0,20 GB del proyector Q8_0. La VRAM necesaria sera superior al tamano del archivo por el contexto y las estructuras de ejecucion; no hay cifras medidas en la informacion disponible.
+- GPU AMD objetivo: Strix Halo (gfx1151, segun el comando de compilacion del fork) con kernels FP4; tambien se menciona RX 7900 (gfx1100) para la compilacion HIP.
+- Rutas de compilacion del fork: `cmake -B build -DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`.
+- GPU NVIDIA (A100, H100, RTX 4090): no disponible en la informacion proporcionada.
+- Cabida en GPU de consumo: no confirmado; solo hay validacion en CPU y no se han probado en hardware AMD real.
+- Despliegue: SOLO el fork HV3002/ROCmFPX (llama-server, llama-mtmd-cli). llama.cpp estandar, LM Studio, Ollama y otras builds ROCmFPX pueden no cargar los archivos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad de cuantizacion (KL vs BF16) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-ROCmFPX (esta ficha) | 1,73B | No disponible | GGUF ROCmFPX (8/6/4 bits) | LFM Open License v1.0 | Hugging Face (archivos con borrado anunciado) |
-| LiquidAI/LFM3-VL-2B (base) | 1,73B | No disponible | Pesos originales / GGUF BF16 | LFM Open License v1.0 | Hugging Face (oficial) |
-| Q6_K / Q4_K_M estándar de LFM3-VL-2B | 1,73B | No disponible | GGUF llama.cpp estándar | LFM Open License v1.0 | Conversión propia o builds estándar |
+| LFM3-VL-2B-ROCmFPX 6-bit | ~2B (nombre, no verificado) | no disponible | 0,0162 | LFM Open License v1.0 | Archivado; pesos eliminados el 31-12-2026 |
+| LFM3-VL-2B-ROCmFPX 8-bit | ~2B (nombre, no verificado) | no disponible | 0,0032* | LFM Open License v1.0 | Archivado; pesos eliminados el 31-12-2026 |
+| LFM3-VL-2B-ROCmFPX 4-bit Strix | ~2B (nombre, no verificado) | no disponible | 0,209* | LFM Open License v1.0 | Archivado; pesos eliminados el 31-12-2026 |
+| stock llama.cpp Q6_K / Q4_K_M | ~2B (base LFM3-VL-2B) | no disponible | 0,0167 / 0,1248 | LFM Open License v1.0 | Referencias no subidas; disponibles desde el modelo base |
 
-La comparativa con otros modelos vision-lenguaje de 2B (por ejemplo, familias Qwen-VL o Gemma) no está disponible en la información proporcionada.
+Otras alternativas del mismo tamano o tarea no figuran en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Compatibilidad restringida: los archivos ROCmFPX requieren el fork HV3002/ROCmFPX; llama.cpp estándar, LM Studio y Ollama pueden no cargarlos.
-- Sin verificación en GPU AMD: el autor indica explícitamente que los archivos se comprobaron en CPU y no se han probado en hardware AMD.
-- El archivo de 4 bits para Strix Halo pierde más fidelidad que el Q4_K_M estándar (KL 0,209 frente a 0,125; 76,5% de coincidencia en token top), por lo que no es recomendable cuando la calidad es prioritaria.
-- Las métricas de los archivos de 8 y 4 bits proceden de una ejecución anterior con recetas casi idénticas, no de los archivos finales.
-- El proyector visual solo se probó con el modelo de 8 bits; las imágenes con los archivos de 6 y 4 bits no se probaron por separado.
-- Licencia: LFM Open License v1.0 permite uso comercial solo a empresas con ingresos anuales inferiores a 10 millones de dólares; por encima, no está cubierto. Leer `LICENSE` antes de usar.
-- Riesgo de alucinación y sesgos: no hay información específica en la fuente; aplican los riesgos habituales de modelos de 2B cuantizados.
-- Idiomas soportados no documentados.
-- Longitud de contexto no documentada.
-- Los archivos de modelo se eliminarán en una o dos semanas según el aviso del autor; el repositorio y el README permanecerán como documentación.
-- No es una versión oficial de Liquid AI; todo el mérito del modelo corresponde a sus autores.
+- Repositorio archivado: los archivos de pesos se eliminaron el 31 de diciembre de 2026 y no se pueden descargar (5.146 descargas totales al retirarse).
+- Compatibilidad restringida: los archivos ROCmFPX requieren el fork HV3002/ROCmFPX; llama.cpp estandar, LM Studio, Ollama y otras builds pueden fallar.
+- Sin validacion en GPU: los archivos solo se comprobaron en CPU y nunca se probaron en hardware AMD; el rendimiento en Strix Halo no esta medido por el autor.
+- Imagenes con 6 y 4 bits no probadas por separado: solo se valido la descripcion de una portada de periodico con el archivo de 8 bits.
+- El archivo de 4 bits divirge mas que stock Q4_K_M (0,209 frente a 0,1248), por lo que su uso debe limitarse a escenarios donde prime la velocidad y el tamano.
+- Licencia LFM Open License v1.0: uso comercial permitido solo para empresas con ingresos anuales inferiores a 10 millones de dolares; por encima no queda cubierto. Leer LICENSE antes de usar.
+- No es una release oficial de Liquid AI; todo el credito del modelo corresponde a sus autores.
+- Riesgos de sesgo, alucinacion y limitaciones de idioma o contexto: no disponibles en la informacion proporcionada.
+- No se han publicado resultados de benchmarks estandar, por lo que no hay datos de calidad fuera de las mediciones de divergencia KL.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Harsha001/LFM3-VL-2B-ROCmFPX
+- Hugging Face (repositorio archivado): https://huggingface.co/Harsha001/LFM3-VL-2B-ROCmFPX
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
 - Fork ROCmFPX: https://github.com/HV3002/ROCmFPX
-- Pull request de soporte LFM3 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/31252 (referenciado como PR #31252)
-- Modelo relacionado anunciado por el autor (DeepSeek-V4.1-Flash-1214 para Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
+- Pull request de soporte LFM3 en llama.cpp: PR #31252 (no se proporciona URL directa)
+- Otro modelo del autor (Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

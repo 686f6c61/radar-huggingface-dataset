@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "berkimren/nocturnal-insect-light-traps-yolo11s-640-v1",
+  "slug": "berkimren-nocturnal-insect-light-traps-yolo11s-640-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/nocturnal-insect-light-traps-yolo11s-640-v1",
+  "created_at": "2027-01-01T03:02:30.000Z",
+  "updated_at": "2027-01-01T03:02:45.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo11",
+    "object-detection",
+    "entomology",
+    "biodiversity",
+    "camera-trap",
+    "dataset:berkimren/nocturnal-insect-light-traps-yolo",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 19160595,
+  "storage_human": "19 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Nocturnal insect detection in light-based camera traps (1 class)",
+      "metric": "box mAP@50",
+      "value": 0.95741
+    },
+    {
+      "task": null,
+      "dataset": "Nocturnal insect detection in light-based camera traps (1 class)",
+      "metric": "box mAP@50-95",
+      "value": 0.7034
+    }
+  ],
+  "sources": []
+}

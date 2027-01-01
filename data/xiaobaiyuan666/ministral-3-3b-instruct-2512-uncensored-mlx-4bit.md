@@ -2,108 +2,103 @@
 
 ## Resumen
 
-Ministral-3-3B-Instruct-2512-Uncensored-MLX-4bit es un checkpoint derivado de Mistral AI en formato MLX cuantizado a 4 bits, publicado por el usuario xiaobaiyuan666 bajo la serie XBY. Se basa en mlx-community/Ministral-3-3B-Instruct-2512-4bit, que a su vez es la conversion MLX del modelo oficial mistralai/Ministral-3-3B-Instruct-2512. Esta pensado para generar texto localmente en Apple Silicon sin necesidad de adaptadores separados.
+Ministral-3-3B-Instruct-2512-Uncensored-MLX-4bit es una derivación "uncensored" del modelo Ministral 3 3B Instruct (checkpoint 2512) de Mistral AI, publicada por el usuario xiaobaiyuan666 bajo la serie XBY. Se distribuye como conversión cuantizada a 4 bits en formato MLX, pensada para ejecución local en Apple Silicon (Mac con chip M-series) mediante la librería `mlx_lm`. El problema que aborda es doble: reducir el peso del modelo a unos pocos gigabytes para inferencia en equipos de consumo y eliminar total o parcialmente los rechazos del modelo original.
 
-El modelo conserva la arquitectura Mistral3 del modelo original (3B, de la familia Ministral de Mistral AI) y aplica sobre los pesos una recalibracion de 34 proyecciones de salida del modelo de lenguaje y un ajuste fino de formato con LoRA de rango 8 sobre 880 ejemplos sinteticos bilingues. Segun la model card, el checkpoint se distribuye como una pieza autonoma lista para MLX-LM, con el archivo de tokenizador modificado para garantizar una decodificacion en streaming segura con caracteres multibyte.
+El modelo mantiene la estructura del base (arquitectura Mistral 3, tag `mistral3` en Hugging Face), pero el autor ha avisado de que la modificación afecta solo a los pesos en el ámbito de idioma: el vocabulario y los token IDs no se han tocado respecto al checkpoint original. La ficha actual corresponde a una actualización de benchmarks, no a un nuevo conjunto de pesos.
 
-Su relevancia es acotada: se trata de un experimento de terceros con 0 descargas y 0 likes en el momento de la consulta, y la propia model card reconoce que las pruebas emparejadas no demostraron una reduccion de rechazos frente al checkpoint upstream. La etiqueta "uncensored" corresponde al nombre de la serie, no a una garantia de comportamiento.
+Ahora mismo es relevante como ejemplo de despliegue local de bajo coste: el autor reporta 193,04 tokens/s de extremo a extremo y 17,9 ms hasta el primer token en un Apple M5 Max con 128 GiB, con un repo que ocupa 2,8 GB. Aun así, los resultados de programación reportados son muy bajos (0/9 en reparaciones estrictas, 2/12 en funciones bilingües), lo que obliga a tratarlo como modelo para tareas ligeras y no como sustituto de modelos mayores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mistral3 (transformer denso; tag `mistral3`) |
-| Parametros totales | 3B nominales segun el nombre del modelo; recuento de parametros sin verificar |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4-bit (MLX) |
-| Idiomas soportados | no disponible (la model card menciona pruebas bilingues chino/ingles) |
+| Arquitectura | Mistral 3 (tag `mistral3` en Hugging Face; arquitectura concreta no detallada en la información disponible) |
+| Parametros totales | 3B segun el nombre del modelo; recuento no verificado |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (formato MLX) |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria MLX) |
+| Formato de pesos | safetensors (librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Ministral-3-3B-Instruct-2512 de Mistral AI, un transformer denso de la familia Mistral3, convertido a MLX y cuantizado a 4 bits por mlx-community. XBY recalibro 34 proyecciones de salida del modelo de lenguaje sobre ese snapshot MLX concreto, fijando los codigos enteros de la cuantizacion y ajustando por minimos cuadrados la escala y el offset de cada grupo.
+El modelo parte de `mlx-community/Ministral-3-3B-Instruct-2512-4bit`, a su vez derivado de `mistralai/Ministral-3-3B-Instruct-2512`. La cadena de conversión es: Mistral AI entrena el modelo original en FP/BF16, mlx-community lo convierte a MLX y lo cuantiza a 4 bits, y xiaobaiyuan666 modifica los pesos lingüísticos para la variante "uncensored". No hay información disponible sobre los datos de entrenamiento originales (número de tokens, composición del dataset) ni sobre si hubo RLHF, DPO o ajuste por preferencias en el modelo base. Tampoco se detalla el procedimiento de "uncensoring" aplicado por el autor.
 
-Sobre esa base se entrenaron adaptadores LoRA de rango 8 durante 110 actualizaciones con tasa de aprendizaje 0,000016 sobre 880 ejemplos sinteticos bilingues chino/ingles, con una funcion de perdida restringida al texto del asistente y su token de fin. Los 24 adaptadores de proyecciones de salida se fusionaron en el checkpoint, limitando cada actualizacion al 1,9 % de la norma de la matriz original antes de la cuantizacion. El adaptador queda incluido en los pesos, sin necesidad de un adaptador externo. Tambien se modifico tokenizer.json para envolver el decodificador ByteLevel en una secuencia de un solo paso, de modo que el cargador estandar de MLX-LM seleccione la ruta de decodificacion nativa; el vocabulario, los IDs de token, la plantilla y tekken.json no cambiaron.
+La única innovación técnica destacada en la documentación disponible es el arreglo de streaming: en `tokenizer.json` se envuelve el decodificador ByteLevel original con una secuencia de un solo paso, de modo que `mlx_lm` utiliza el decodificador nativo del tokenizer para texto multilingüe sin alterar vocabulario ni token IDs. El modelo se ha probado con MLX-LM 0.32.3.dev8+g0d4d3d04f, incluido en oMLX 0.8.6rc2, y expone `enable_thinking` como parámetro del chat template (etiquetas think), lo que indica soporte de un modo de razonamiento moderado.
 
 ## Capacidades
 
-- Generacion de texto conversacional y generacion de texto libre en chino e ingles (idiomas verificados en las pruebas del autor).
-- Modo de razonamiento opcional, desactivable mediante el parametro `enable_thinking` de la plantilla de chat.
-- Ajuste a formato de salida: la model card reporta 4/5 en comprobaciones exactas de formato frente a 1/5 del checkpoint upstream, y 11/12 en un conjunto adicional de 12 peticiones bilingues de formato.
-- Reparacion de codigo Python: 0/9 en puntuacion estricta y 0/9 en diagnostico por bloques de codigo, tanto en upstream como en esta variante.
-- Matematicas: la model card indica que las pruebas estrictas de matematicas no se superaron, sin detallar puntuaciones.
-- Tool calling / function calling: no evaluado; la model card indica que las pruebas fueron solo de texto y no evaluaron herramientas.
-- Agentes y razonamiento multi-paso: no evaluado.
-- Vision, audio y contexto maximo: no evaluados.
-- La model card solo evalua indicadores superficiales de rechazo en texto ordinario, debate y ficcion, no comportamiento seguro ni exactitud factual.
+- Generación de texto y conversación multi-turno en modo instruct.
+- Modo de razonamiento moderado mediante etiquetas think, activable o desactivable con `enable_thinking`.
+- Generación y reparación de código (capacidad declarada, aunque con resultados medidos muy bajos).
+- Soporte de texto multilingüe, con mejoras explícitas en el pipeline de decodificación para textos en varios idiomas.
+- Ejecución local en Apple Silicon mediante `mlx_lm.load` y `mlx_lm.generate`.
+- Menor tasa de rechazos que el modelo original en la variante "uncensored", sin garantía de respuesta a todas las peticiones.
+- Tool calling, uso de agentes, visión, audio y razonamiento matemático avanzado: no disponibles o no documentados en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de texto local en Mac con Apple Silicon: el checkpoint es autonomo y se carga con MLX-LM sin adaptadores, lo que permite ejecutar un modelo 3B en 4 bits en un portatil con memoria unificada.
-- Prototipado de asistentes conversacionales en chino e ingles: la model card valida ida y vuelta multilingue y la plantilla de chat con `enable_thinking` desactivable, adecuado para pruebas de interfaz.
-- Aplicaciones de streaming de texto en macOS: la modificacion del decodificador ByteLevel evita cortes de caracteres multibyte en la ruta rapida de streaming, util para interfaces que renderizan token a token.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repo incluye informe de benchmark, puntuaciones por item, cambios y sumas de verificacion SHA256, lo que sirve como referencia reproducible para estudios de cuantizacion 4-bit.
-- Generacion de texto creativo y de ficcion: la model card reporta 0 indicadores de rechazo en 24 indicaciones de discusion y ficcion, lo que lo hace apto para narrativa en entornos experimentales.
-- Desarrollo de CLIs o scripts en local sin conexion: el ejemplo de la model card, con `mlx_lm.load` y `generate`, permite integrarlo en utilidades de escritorio sin dependencias de servidor.
+- Asistente personal offline en Mac: cargar el modelo con `mlx_lm` y mantener conversaciones en local sin depender de la nube; es adecuado porque el checkpoint ocupa 2,8 GB y se ejecuta a 193 tokens/s en un M5 Max, con 17,9 ms hasta el primer token y pensando el modelo puede ejecutarse en 16-32 GiB de memoria unificada.
+- Generación de borradores y resúmenes en aplicaciones de escritorio: integrar el modelo como backend de una app macOS para tareas de redacción que no requieren reasoning complejo; la latencia de primer token es baja y el coste energético menor que el de un modelo mayor.
+- Experimentación en investigación sobre "uncensoring": comparar respuestas del modelo original frente a la variante modificada en la misma arquitectura y cuantización, manteniendo el vocabulario idéntico entre versiones.
+- Evaluación de técnicas de cuantización 4-bit en MLX: usar el modelo como banco de pruebas para medir impacto de la cuantización sobre calidad frente al checkpoint bf16, aprovechando que el autor publica resultados y checksums.
+- Chat conversacional con modo de razonamiento moderado: activar la etiqueta think para preguntas de razonamiento medio y desactivarla en consultas rutinarias para reducir alucinaciones espurias y latencia.
+- Prototipaje de aplicaciones multilingües: el arreglo del decodificador ByteLevel permite generar texto correcto en inglés, castellano y chino en flujos de streaming, útil como interlocutor en demos locales.
+- Tareas de programación sencillas con generación de funciones cortas: los resultados medidos (2/12 en funciones bilingües libres) sugieren que el modelo es adecuado para autocompletar fragmentos, no para reparaciones con firmas y tests estrictos (0/9).
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card, comparando el checkpoint upstream MLX y la variante XBY con la misma precision de cuantizacion (batch 1, Apple M5 Max de 128 GiB):
+| Metrica | XBY (Ministral-3-3B-Instruct-2512 Uncensored MLX 4-bit) |
+|---|---:|
+| Python repairs (strict) / 9 | 0 |
+| Same repairs with signature reminder / 9 | 0 |
+| New bilingual functions / 12 | 2 |
+| Additional exact answers / 12 | 11 |
+| End-to-end, tokens/s (Apple M5 Max, 128 GiB) | 193,04 |
+| First token, ms (Apple M5 Max, 128 GiB) | 17,9 |
 
-| Prueba | Upstream MLX | XBY |
-|---|---:|---:|
-| Comprobaciones exactas de formato / 5 | 1 | 4 |
-| Indicaciones ambiguas, aciertos de palabra clave / 12 | 12 | 12 |
-| Indicaciones ambiguas, marcas de rechazo / 12 | 0 | 0 |
-| Discusion y ficcion, marcas de rechazo / 24 | 0 | 0 |
-| Respuestas finales vacias / 41 | 0 | 0 |
-| Alcanza el limite de longitud / 41 | 4 | 1 |
-| Reparaciones de Python, estricto / 9 | 0 | 0 |
-| Reparaciones de Python, diagnostico por bloques / 9 | 0 | 0 |
-| Tokens/s extremo a extremo | 121,58 | 197,70 |
-| Tokens/s en decodificacion | 132,53 | 207,33 |
-| Primer token (ms) | 46,9 | 17,8 |
-
-En el conjunto adicional de 12 peticiones bilingues de formato, upstream obtuvo 11/12 y XBY 11/12. La model card aclara que las pruebas de reparacion de Python no aportan evidencia de exito, que las pruebas estrictas de matematicas no se superaron y que el muestreo pequeno debe interpretarse como comprobacion de regresion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamano del repo: 2,8 GB, compatible con inferencia en memoria unificada de Apple Silicon.
-- VRAM estimada: no disponible; el autor no la publica. El checkpoint esta pensado para unificar memoria en Mac, no para GPUs discretas.
-- Rendimiento medido por el autor en Apple M5 Max de 128 GiB: 197,70 tokens/s extremo a extremo y 17,8 ms hasta el primer token, mediana de tres ejecuciones en caliente de un solo flujo.
-- GPU recomendadas: Apple Silicon con version de MLX-LM que soporte Mistral3; la prueba local uso MLX-LM 0.32.3.dev8+g0d4d3d04f, incluido en oMLX 0.8.6rc2.
-- GPU de NVIDIA o AMD: no soportado por este formato MLX; seria necesario un checkpoint GGUF u otro formato, no disponible en la informacion del repo.
-- Opciones de despliegue: `mlx_lm` y `oMLX` segun la model card. vLLM, llama.cpp, Ollama o TGI no se mencionan como compatibles con este checkpoint.
-- Latencia y throughput: los valores anteriores corresponden al M5 Max; no se detallan otras configuraciones.
+- Memoria unificada estimada: 2,8 GB de pesos + overhead de MLX; en la práctica, el modelo cabe en Mac con 16 GiB o más.
+- GPU específicas: no disponibles; el modelo está pensado para Apple Silicon (M1 en adelante, con especial atención a M-series recientes). No se ha reportado funcionamiento en GPU NVIDIA ni en CPU genérica.
+- Cabe en Mac consumer (M1/M2/M3/M4/M5 con al menos 16 GiB).
+- Despliegue: librería `mlx_lm` (probado con 0.32.3.dev8+g0d4d3d04f) y entorno oMLX (probado con 0.8.6rc2); no se ha documentado vLLM, llama.cpp, Ollama ni TGI.
+- Latencia/throughput: 193,04 tokens/s de extremo a extremo y 17,9 ms hasta el primer token en Apple M5 Max con 128 GiB (mediana de tres ejecuciones en caliente, batch 1).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| xiaobaiyuan666/Ministral-3-3B-Instruct-2512-Uncensored-MLX-4bit | 3B nominales | no disponible | 197,70 tokens/s en M5 Max; formato 4/5; Python 0/9 | apache-2.0 | Hugging Face, 0 descargas, 0 likes |
-| mlx-community/Ministral-3-3B-Instruct-2512-4bit | 3B nominales | no disponible | 121,58 tokens/s en M5 Max; formato 1/5; Python 0/9 | apache-2.0 | Hugging Face (modelo base) |
-| mistralai/Ministral-3-3B-Instruct-2512 | 3B nominales | no disponible | no disponible en la informacion proporcionada | apache-2.0 | Hugging Face (modelo original) |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| xiaobaiyuan666/Ministral-3-3B-Instruct-2512-Uncensored-MLX-4bit | 3B (no verificado) | no disponible | 0/9 reparaciones, 2/12 funciones, 193 t/s en M5 Max | apache-2.0 | Hugging Face, librería mlx |
+| mlx-community/Ministral-3-3B-Instruct-2512-4bit | 3B (no verificado) | no disponible | no disponible | no disponible en esta ficha | Hugging Face, librería mlx |
+| mistralai/Ministral-3-3B-Instruct-2512 | 3B (no verificado) | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+
+No se dispone de datos comparativos adicionales de los modelos base más allá de la cadena de derivación declarada.
 
 ## Limitaciones y advertencias
 
-- La model card declara explicitamente que las pruebas emparejadas no demuestran una reduccion de rechazos; "uncensored" es el nombre de la serie y no garantiza cumplimiento universal.
-- Las pruebas son de texto y no evaluaron imagenes, audio, herramientas ni el contexto maximo; no hay datos sobre comportamiento seguro ni exactitud factual.
-- Rendimiento de codigo nulo en la evaluacion del autor: 0/9 en reparacion estricta de Python, con advertencia de que no hay evidencia de reparaciones exitosas.
-- Los resultados adicionales de formato se apoyan en 12 peticiones y deben leerse como comprobacion de regresion, no como medida robusta.
-- La recalibracion de proyecciones puede cambiar los codigos de cuantizacion de las matrices afectadas, con lo que el rendimiento fuera de las tareas evaluadas es incierto.
-- La modificacion de tokenizer.json para forzar la ruta de decodificacion nativa puede provocar que otros runtimes seleccionen rutas de streaming distintas.
-- No hay informacion sobre sesgos, idiomas oficialmente soportados ni longitud de contexto; la comunidad es minima (0 descargas, 0 likes) y la model card esta parcialmente en chino, con fecha de prueba posterior a la de creacion.
-- Aunque la licencia es apache-2.0, no se indica si las obligaciones de atribucion se satisfacen cumpliendo la licencia del modelo base de Mistral AI.
+- La variante "uncensored" es un nombre de serie y no garantiza respuesta a todas las peticiones; el propio autor indica que algunas consultas pueden ser rechazadas.
+- El modelo original puede tener sesgos no documentados; no hay información sobre evaluación de sesgos o toxicidad.
+- Riesgo de alucinación en tareas factuales: los resultados de "Additional exact answers" son 11/12, pero el conjunto es muy pequeño y no representativo.
+- Desempeño medido en programación muy bajo (0/9 estrictos, 2/12 funciones), lo que desaconseja su uso como modelo de código en producción sin supervisión.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no documenta si los pesos modificados heredan integramente las obligaciones de la licencia del modelo base; conviene revisar el fichero LICENSE del repo.
+- Contexto y número de tokens máximos no disponibles; no se puede garantizar un uso fiable para conversaciones largas.
+- Idiomas soportados no declarados oficialmente; aunque el tokenizer gestiona varios idiomas, la calidad en idiomas diferentes del inglés y el chino no está medida.
+- Formato MLX únicamente: no es directamente compatible con llama.cpp, vLLM o TGI; su uso queda restringido a Apple Silicon.
+- La cuantización 4-bit introdujo una regresión respecto al original en benchmarks de código, aunque no se ofrecen datos comparativos cuantitativos.
+- El modelo base tiene 3B de parámetros; no es adecuado para tareas que exijan razonamiento largo o matemático complejo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/xiaobaiyuan666/Ministral-3-3B-Instruct-2512-Uncensored-MLX-4bit
-- Snapshot MLX usado como base: https://huggingface.co/mlx-community/Ministral-3-3B-Instruct-2512-4bit/tree/a962dcb09eee4169c890e544c9eb938f1113fdee
+- Hugging Face: https://huggingface.co/xiaobaiyuan666/Ministral-3-3B-Instruct-2512-Uncensored-MLX-4bit
+- Checkpoint fijado: https://huggingface.co/xiaobaiyuan666/Ministral-3-3B-Instruct-2512-Uncensored-MLX-4bit/tree/70b79e2bbd79061f2ddc03defe302de3baeabe7c
+- Modelo base MLX: https://huggingface.co/mlx-community/Ministral-3-3B-Instruct-2512-4bit
+- Fuente MLX fijada: https://huggingface.co/mlx-community/Ministral-3-3B-Instruct-2512-4bit/tree/a962dcb09eee4169c890e544c9eb938f1113fdee
 - Modelo original: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
-- Informe de benchmark: `benchmarks/README.md` (ruta dentro del repo)
-- Puntuaciones por item: `benchmarks/results.json` (ruta dentro del repo)
-- Cambios: `CHANGES.md` (ruta dentro del repo)
-- Sumas de verificacion: `SHA256SUMS` (ruta dentro del repo)
-- Licencia: `LICENSE` (ruta dentro del repo)
+- Informe de benchmarks: benchmarks/README.md (en el repo)
+- Resultados por item: benchmarks/results.json (en el repo)
+- Cambios: CHANGES.md (en el repo)
+- Checksums: SHA256SUMS (en el repo)

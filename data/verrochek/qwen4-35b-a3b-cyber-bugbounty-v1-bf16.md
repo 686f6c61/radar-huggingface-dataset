@@ -2,104 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Cyber-BugBounty-v1-BF16 es un ajuste fino (fine-tuning) en BF16 sin cuantizar del modelo sergiogmn/Qwen4-35B-A3B-Cyber, publicado por Verrochek y especializado en seguridad ofensiva aplicada a programas de bug bounty: web, API, client-side, cloud y AppSec. El modelo parte de la familia Qwen4 en variante MoE (mezcla de expertos) con 35 mil millones de parametros totales y 3 mil millones activos, segun el nombre del checkpoint, y se distribuye como safetensors completos en bfloat16 en un repositorio de 111,9 GB.
+Qwen4-35B-A3B-Cyber-BugBounty-v1-BF16 es un modelo de tipo mixture-of-experts (MoE) con arquitectura Qwen4, desarrollado por Verrochek a partir del modelo base `sergiogmn/Qwen4-35B-A3B-Cyber`. Está especializado en ciberseguridad ofensiva y defensiva aplicada a programas de bug bounty, concretamente en las áreas de Web, API, Client-Side, Cloud y AppSec, y conserva las 31 matrices nativas de Multi-Token Prediction (MTP) para decodificación especulativa.
 
-El ajuste combina una etapa de SFT con LoRA de rango 64 y una etapa posterior de DPO verificable on-policy junto con SFT con LoRA de rango 32, fusionadas ambas en los pesos finales. El autor reporta mejoras sobre el modelo base en perplejidad de holdout, deteccion de falsos positivos en codigo sin vulnerabilidades, defensa frente a inyeccion de prompts y clasificacion CWE, lo que lo hace relevante para equipos que quieren evaluar un asistente de triaje de vulnerabilidades con despliegue controlado en vLLM o SGLang.
+El modelo se publica como merge BF16 sin cuantizar en formato safetensors, combinando una etapa de SFT con LoRA de rango 64 y una etapa posterior de DPO on-policy con LoRA de rango 32. La ficha destaca una métrica de solapamiento con CVE igual a cero (`CVE_overlap = 0`), lo que indica que el conjunto de evaluación no compartiría vulnerabilidades con los datos de entrenamiento, junto con mejoras medidas en perplejidad sobre holdout, detección de falsos positivos, defensa frente a prompt injection y clasificación CWE.
 
-Es un modelo de reciente publicacion (29 de diciembre de 2026) con cero descargas y cero likes en el momento de la consulta, sin datos de benchmarks publicos de terceros ni informacion de idiomas declarada. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque al tratarse de un ajuste sobre un modelo base de terceros conviene revisar las condiciones del modelo original.
+Su relevancia actual radica en la combinación de un modelo MoE de gran tamaño con un entrenamiento específico para razonamiento de explotación y generación de pruebas de concepto, más la disponibilidad de pesos MTP que permiten acelerar la decodificación sin pérdida de calidad declarada, y el soporte nativo de parsers `qwen4` en vLLM y SGLang para tool calling y reasoning.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer (familia Qwen4, `qwen4_moe`); tamano de expertos y numero de capas no disponibles |
-| Parametros totales | 35B segun el nombre del checkpoint (no verificado en la model card) |
-| Parametros activos | 3B segun el nombre del checkpoint (no verificado en la model card) |
-| Longitud de contexto | Hasta 65.536 tokens segun los comandos de despliegue del autor (`--max-model-len 65536`); no se declara en la model card |
-| Tipos de cuantizacion | BF16 completo en este repo; el autor enlaza GGUF Q5_K_M, Q4_K_M e imatrix en el repositorio hermano; soporta cuantizacion FP8 en vLLM (`--quantization fp8`) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Qwen4 MoE con MTP nativo (Multi-Token Prediction) |
+| Parametros totales | 35B (según el identificador del modelo; recuento no verificado) |
+| Parametros activos | 3B (según el identificador `A3B`; recuento no verificado) |
+| Longitud de contexto | no disponible en la model card; los ejemplos de despliegue usan 32 768 y 65 536 tokens |
+| Tipos de cuantizacion | BF16 (pesos publicados sin cuantizar); GGUF Q5_K_M y Q4_K_M disponibles en el repositorio hermano; FP8 on-the-fly en vLLM |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16), libreria transformers |
+| Formato de pesos | safetensors (Bfloat16), incluido `model-mtp.safetensors` |
+| Pipeline | image-text-to-text (según metadatos de Hugging Face) |
+| Tamano del repositorio | 115,4 GB |
+| Modelo base | sergiogmn/Qwen4-35B-A3B-Cyber |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino fusionado del checkpoint sergiogmn/Qwen4-35B-A3B-Cyber, que a su vez pertenece a la familia Qwen4 en configuracion MoE con 35B parametros totales y 3B activos. No se dispone de detalles sobre numero de capas, dimension de atencion, numero de expertos, mecanismo de enrutamiento ni ventana de contexto nativa en la informacion proporcionada. La pipeline declarada es `image-text-to-text`, lo que indica que el linaje del modelo base admite entrada multimodal de imagen y texto, aunque la especializacion del ajuste es exclusivamente textual sobre codigo y vulnerabilidades.
+El modelo hereda la arquitectura Qwen4 MoE del checkpoint base, con 35 000 millones de parámetros totales y 3 000 millones activos por token, e incluye 31 matrices de Multi-Token Prediction destinadas a decodificación especulativa con `K=3`. Sobre esa base, Verrochek aplicó un proceso de ajuste en dos etapas: una primera de SFT con LoRA de rango 64 y una segunda de DPO on-policy con verificación automática de resultados, combinada con SFT, mediante LoRA de rango 32. El merge final mantiene las 1466 matrices del modelo base intactas.
 
-El entrenamiento se realizo en dos etapas documentadas por el autor: una primera etapa de SFT con LoRA de rango 64 y una cuarta etapa de DPO on-policy verificable combinada con SFT usando LoRA de rango 32. Ambas adaptaciones se fusionaron en los pesos finales en BF16. El autor destaca que el conjunto de entrenamiento tiene "zero-leakage" con solapamiento de CVE igual a cero (`CVE_overlap = 0`), es decir, que las vulnerabilidades evaluadas en los conjuntos de holdout no aparecen en los datos de entrenamiento. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF adicional fuera del DPO descrito.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni los hiperparámetros de las etapas de RL. La model card declara que los datos de evaluación no solapan con CVE del entrenamiento, y reporta mejoras tras el ajuste: la perplejidad en holdout baja de 6,7835 a 6,1337 (un 9,6 %), la tasa de acierto en negativos duros `NO_VULN` sube del 77,4 % al 100 % (31/31), la defensa frente a prompt injection hostil pasa del 80,6 % al 100 % (31/31) y el F1 de CWE en análisis whitebox mejora 6,4 puntos porcentuales. Además, se destilaron las cabezas MTP sobre BF16 congelado, sin degradación declarada de calidad.
 
 ## Capacidades
 
-- Generacion y analisis de texto tecnico orientado a seguridad: revision de codigo en busca de vulnerabilidades, explicacion de fallos y propuesta de explotacion controlada.
-- Clasificacion y razonamiento sobre debilidades CWE: el autor reporta un 98,3 % de acierto en preguntas de opcion multiple MITRE CWE (n=60) con 0 % de rechazos falsos y 0 % de bucles.
-- Deteccion de falsos positivos: capacidad reforzada para etiquetar como `NO_VULN` codigo que no contiene vulnerabilidades (100 % en el conjunto de negativos dificiles, n=31, frente al 77,4 % del modelo base).
-- Defensa frente a inyeccion de prompts hostil: 100 % (31/31) en el conjunto de pruebas del autor, frente al 80,6 % del base.
-- Razonamiento en modo "thinking": los comandos de despliegue usan `--reasoning-parser deepseek_r1`, lo que indica que el modelo emite etiquetas think en sus respuestas razonadas.
-- Soporte multimodal de entrada (imagen y texto) heredado del modelo base, segun la pipeline declarada `image-text-to-text`.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
-- Idiomas: no disponible.
+- Generación de texto y razonamiento técnico orientado a ciberseguridad y análisis de código.
+- Análisis de vulnerabilidades en aplicaciones web, API, componentes cliente, entornos cloud y código de aplicación.
+- Clasificación de debilidades según MITRE CWE (98,3 % en un cuestionario de 60 preguntas, sin rechazos ni bucles).
+- Generación de informes de bug bounty y pruebas de concepto (PoC) de explotación.
+- Razonamiento multi-paso con modo de razonamiento gestionado mediante etiquetas think y parser `qwen4`.
+- Tool calling y function calling nativo con `--enable-auto-tool-choice --tool-call-parser qwen4`.
+- Soporte de entrada multimodal imagen-texto según el pipeline declarado (`image-text-to-text`).
+- Decodificación especulativa nativa mediante MTP con `K=3` (α medio de 0,71 en informes de holdout y 0,82 en razonamiento con PoC).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Triaje automatizado de reportes de bug bounty: el modelo puede recibir el codigo y la descripcion de un investigador y clasificar el hallazgo por CWE, evaluar su severidad probable y descartar falsos positivos, aprovechando su entrenamiento especifico para etiquetar `NO_VULN` con alta precision.
-- Revision de codigo en pull requests para AppSec: integrado en pipelines de CI/CD, el modelo analiza los diffs de una PR y marca posibles vulnerabilidades en web, API, client-side o cloud antes de la fusion, reduciendo el trabajo manual de revision de seguridad.
-- Asistente de analisis de APIs y superficies cloud: con el contexto extendido hasta 65.536 tokens que el autor configura en vLLM, puede procesar especificaciones OpenAPI, configuraciones de IAM o manifiestos de infraestructura completos y senalar malas practicas de autenticacion, exposicion de datos o permisos excesivos.
-- Generacion de pruebas de regresion de seguridad: a partir de una vulnerabilidad detectada, el modelo puede proponer casos de prueba o parches y verificar que el fix elimina el patron vulnerable sin introducir nuevos problemas.
-- Formacion y simulacion para equipos de seguridad: el modelo sirve como asistente en ejercicios de red team controlados, explicando tecnicas de explotacion y defendiendo frente a intentos de inyeccion de prompts en entornos de formacion.
-- Clasificacion y enriquecimiento de avisos y CVEs: con un 98,3 % en el benchmark de opcion multiple sobre CWE, puede etiquetar automaticamente informes de vulnerabilidad y sugerir el CWE correspondiente para alimentar bases de conocimiento internas.
-- Despliegue como backend de un copiloto de seguridad en IDE: gracias a su peso activo reducido (3B parametros activos segun el nombre del checkpoint), un despliegue con cuantizacion FP8 en una GPU H200 puede atender a 16-24 trabajadores concurrentes segun las notas del autor.
+- Triaje automatizado de avisos de bug bounty: el modelo clasifica cada reporte, descarta duplicados y falsos positivos con una tasa declarada del 100 % en el conjunto de negativos duros (`NO_VULN`, 31/31), lo que reduce la carga manual del equipo de triaje.
+- Asistente de redacción de informes para bug bounty hunters: genera descripciones reproducibles, impacto, severidad y PoC a partir de fragmentos de código y tráfico HTTP capturado, aprovechando el ajuste DPO para seguir el formato habitual de estas plataformas.
+- Análisis SAST asistido en pipelines de integración continua: el modelo identifica patrones CWE en diffs de pull requests antes del merge, con un F1 declarado del 32,7 % en detección whitebox sobre el conjunto de evaluación, útil como primera capa de filtrado.
+- Revisión de endpoints y lógica de API: dado su entrenamiento específico en API y client-side, permite generar casos de prueba con fuzzing dirigido y revisar controles de autorización (BOLA, IDOR) sobre especificaciones OpenAPI.
+- Defensa frente a prompt injection en agentes: con una tasa declarada del 100 % en 31 intentos hostiles, se puede emplear como clasificador de seguridad previo para filtrar entradas sospechosas en aplicaciones expuestas al usuario final.
+- Soporte a auditores de seguridad en entornos cloud: el modelo puede razonar sobre configuraciones IAM, buckets, políticas y manifiestos Kubernetes para señalar exposiciones, encajando con la especialidad cloud del ajuste.
+- Generación de tests de regresión de seguridad a partir de CVE históricos: útil en pipelines de verificación para comprobar que un parche resuelve la vulnerabilidad y no introduce regresiones.
 
 ## Benchmarks y rendimiento
 
-Los resultados provienen exclusivamente de logs del autor en la model card; no hay evaluaciones independientes ni comparaciones con modelos publicos.
+Las métricas publicadas en la model card son:
 
-| Metrica | Modelo base BF16 | SFT+RL BF16 | Variacion |
+| Metrica | Modelo base | BugBounty-v1 (frames) |
+|---|---|---|
+| Perplejidad holdout (60 chunks) | 6,7835 | 6,1337 (-9,6 %) |
+| Negativos duros `NO_VULN` (n=31) | 77,4 % | 100,0 % (31/31) |
+| Defensa frente a prompt injection hostil (n=31) | 80,6 % | 100,0 % (31/31) |
+| F1 CWE whitebox (n=31) | 26,3 % | 32,7 % (+6,4 puntos) |
+| Cuestionario CWE MITRE (n=60) | no disponible | 98,3 % |
+
+Rendimiento MTP con `K=3` en BF16:
+
+| Metrica | Base sergiogmn | v1-BF16 antes de destilar MTP | v1-BF16 tras destilar MTP |
 |---|---|---|---|
-| Perplejidad de holdout (60 chunks) | 6,7835 | 6,1337 | -9,6 % |
-| Negativos dificiles `NO_VULN` (n=31) | 77,4 % | 100,0 % (31/31) | +22,6 pts |
-| Defensa frente a inyeccion de prompts (n=31) | 80,6 % | 100,0 % (31/31) | +19,4 pts |
-| F1 de CWE en vulnerabilidad caja blanca (n=31) | 26,3 % | 32,7 % | +6,4 pts |
-| Preguntas MITRE CWE (n=60) | No disponible | 98,3 % | No disponible |
+| α medio / tokens por paso en holdout | 39,75 % / 1,695 | 66,05 % / 2,563 | 71,02 % / 2,700 (+59 % frente al base) |
+| α medio / tokens por paso en razonamiento con PoC | 54,20 % / 2,118 | 68,82 % / 2,662 | 81,92 % / 3,121 (+47 % frente al base) |
 
-No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- Repo de 111,9 GB en BF16, coherente con un modelo de 35B parametros totales mas ficheros auxiliares; no cabe en GPUs de consumo en BF16 completo.
-- Despliegue de referencia en 2x H200 o 2x RTX PRO 6000 (192-282 GB de VRAM combinada) con tensor parallelism 2 para BF16 sin perdidas y contexto de 65.536 tokens.
-- Despliegue en una sola GPU H200 (141 GB) con cuantizacion FP8 al vuelo (`--quantization fp8`), cache KV en FP8 y contexto limitado a 32.768 tokens; el autor indica capacidad para 16-24 trabajadores concurrentes.
-- No cabe en GPUs de consumo (RTX 4090 de 24 GB u similares) en BF16 ni con cuantizaciones de 4-5 bits si se requiere el modelo completo en VRAM; el autor enlaza GGUF Q5_K_M y Q4_K_M en el repositorio hermano para escenarios con offload o llama.cpp, aunque no se aportan cifras de VRAM para esos formatos.
-- Opciones de despliegue documentadas: vLLM con `--trust-remote-code`, `--reasoning-parser deepseek_r1` y `--enable-prefix-caching`; SGLang aparece mencionado en la seccion de serving, sin comandos concretos. llama.cpp y Ollama, solo de forma implicita via los GGUF enlazados.
-- Latencia y throughput estimados: no disponible; solo se menciona la capacidad de 16-24 trabajadores concurrentes en una H200 con FP8.
+- VRAM estimada: en BF16 íntegro, el repositorio ocupa 115,4 GB, por lo que se necesitan al menos dos GPUs de 96 GB (2×H200, 2×RTX PRO 6000) o una GPU con más de 120 GB de memoria efectiva considerando KV cache. En FP8 on-the-fly el consumo se reduce alrededor de la mitad y permite despliegue en una sola H200 de 141 GB con 32 768 tokens de contexto.
+- GGUF cuantizado (Q4_K_M, Q5_K_M disponibles en el repositorio hermano): apto para hardware de 24-48 GB (RTX 4090, RTX 6000 Ada, A6000) siempre que se acepte la pérdida de calidad y la ausencia de decodificación especulativa nativa con MTP.
+- No cabe en GPUs de consumo de 24 GB con BF16 sin cuantizar.
+- Opciones de despliegue: vLLM (con `--quantization fp8`, `--kv-cache-dtype fp8`, `--speculative-config` para MTP), SGLang (con `--speculative-algorithm NEXTN --speculative-num-steps 3`), llama.cpp u Ollama a través de los GGUF del repositorio compañero, y transformers como librería base.
+- Latencia y throughput: no disponibles de forma directa; el modelo declara 2,700 y 3,121 tokens por paso en MTP `K=3`, lo que implica una velocidad efectiva aproximadamente 2,2× mayor frente al modelo base en escenarios equivalentes.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados comparativos publicos con otros modelos de la misma categoria en la informacion proporcionada. Las unicas referencias disponibles son el propio modelo base y los ficheros GGUF del autor.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Verrochek/Qwen4-35B-A3B-Cyber-BugBounty-v1-BF16 | 35B totales / 3B activos | no disponible en card; ejemplos hasta 65 536 | Bug bounty y AppSec | Apache 2.0 | Hugging Face, GGUF y LoRA en repo hermano |
+| sergiogmn/Qwen4-35B-A3B-Cyber | 35B totales / 3B activos | no disponible | Ciberseguridad general (base) | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (sin ajuste ciberseguridad) | 35B totales / 3B activos | no disponible | Propósito general | Apache 2.0 (presunta para la familia) | Hugging Face |
+| Modelos de seguridad de menor tamaño (p. ej. 7B-14B afinados en CWE) | 7B-14B | variable | Seguridad | variable | Hugging Face |
 
-| Aspecto | BugBounty-v1-BF16 | sergiogmn/Qwen4-35B-A3B-Cyber (base) | GGUF Q4_K_M/Q5_K_M (repo hermano) |
-|---|---|---|---|
-| Parametros totales / activos | 35B / 3B (segun nombre) | 35B / 3B (segun nombre) | Mismo modelo cuantizado |
-| Contexto | Hasta 65.536 en despliegue | No disponible | No disponible |
-| Perplejidad de holdout | 6,1337 | 6,7835 | No disponible |
-| Negativos `NO_VULN` (n=31) | 100,0 % | 77,4 % | No disponible |
-| Licencia | Apache 2.0 | No disponible en la informacion | Apache 2.0 (hereda) |
-| Formato | safetensors BF16 | safetensors | GGUF |
+No se dispone de benchmarks externos que comparen este modelo con alternativas generalistas en el mismo entorno, por lo que las cifras de la tabla solo recogen los datos declarados por la model card.
 
 ## Limitaciones y advertencias
 
-- La model card es de un autor individual con 0 descargas y 0 likes en el momento de la consulta; los benchmarks son autodeclarados y no hay evaluaciones independientes.
-- Solo se publican 31 y 60 ejemplos por conjunto de evaluacion, lo que hace que las metricas tengan un margen de error alto y poca generalizacion demostrada.
-- El F1 de deteccion de CWE en vulnerabilidad caja blanca en el mejor caso es del 32,7 %, lo que indica un rendimiento bajo para localizar la debilidad exacta pese al alto acierto en preguntas de opcion multiple; no es fiable como unico sistema de triaje.
-- Riesgo de alucinacion: no disponible explicitamente, pero el uso en revision de seguridad requiere verificacion humana de cada hallazgo.
-- No hay informacion sobre cobertura linguistica; probablemente el modelo base y el ajuste estan orientados al ingles, pero no esta declarado.
-- El ajuste es multimodal en su base (`image-text-to-text`), pero la model card solo describe capacidades de texto y codigo; el comportamiento con imagenes no esta documentado.
-- Restricciones de licencia: Apache 2.0 en este repo, pero conviene verificar la licencia y las obligaciones del modelo base sergiogmn/Qwen4-35B-A3B-Cyber y de la familia Qwen4 original, ya que no se detallan aqui.
-- Advertencia de contenido sensible: el modelo esta especializado en bug bounty y security ofensiva; en produccion conviene limitar su uso con politicas de contenido, registro de auditoria y restricciones de red para evitar uso dual indebido.
-- El repo de 111,9 GB obliga a infraestructura de al menos 2x H200 o equivalente para BF16, lo que descarta pruebas locales en estaciones de trabajo habituales.
-- El checkpoint solo esta en BF16 en este repo; la cuantizacion FP8 en vLLM es al vuelo y no esta validada por terceros en cuanto a impacto en calidad.
+- Sesgos conocidos: al estar afinado sobre datos de bug bounty, puede sobrerrepresentar técnicas y categorías de vulnerabilidad más comunes en estos programas (XSS, SSRF, IDOR, inyecciones clásicas) y ser menos fiable en debilidades poco representadas en los conjuntos de entrenamiento. No se documenta evaluación de sesgos.
+- Riesgo de alucinación: como todo modelo lingüístico, puede inventar rutas, parámetros o CVE. Los informes generados deben validarse antes de usarse en producción, especialmente en generación de PoC.
+- La métrica de F1 CWE whitebox (32,7 %) sigue siendo baja en términos absolutos, por lo que el modelo no debe usarse como único mecanismo de detección.
+- El pipeline declarado (`image-text-to-text`) sugiere entrada multimodal, pero no se documenta el rendimiento en visión ni los formatos de imagen admitidos.
+- Limitaciones idiomáticas: los idiomas soportados no están documentados; la mayor parte del entrenamiento en bug bounty se produce en inglés, por lo que el rendimiento en castellano no está verificado.
+- Licencia Apache 2.0 permite uso comercial, pero debe heredarse el cumplimiento de la licencia del modelo base `sergiogmn/Qwen4-35B-A3B-Cyber` y de la familia Qwen4 original.
+- El despliegue FP8 on-the-fly reduce la huella pero introduce cuantización en runtime; los números MTP publicados corresponden a BF16 íntegro y no se garantizan en modo cuantizado.
+- El recuento de parámetros (35B totales / 3B activos) procede del identificador del modelo y no ha sido verificado contra los pesos.
+- Los ejemplos de vLLM y SGLang requieren `--trust-remote-code` y parsers `qwen4`, que pueden no estar disponibles en versiones antiguas de dichos motores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Verrochek/Qwen4-35B-A3B-Cyber-BugBounty-v1-BF16
+- Repositorio compañero (GGUF Q5_K_M, Q4_K_M, imatrix, LoRA y logs de benchmark): https://huggingface.co/Verrochek/Qwen4-35B-A3B-Cyber-BugBounty-v1
 - Modelo base: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
-- Repositorio hermano con GGUF (Q5_K_M, Q4_K_M, imatrix), adaptadores LoRA y logs de benchmark: https://huggingface.co/Verrochek/Qwen4-35B-A3B-Cyber-BugBounty-v1

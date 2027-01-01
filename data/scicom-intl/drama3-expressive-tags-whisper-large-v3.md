@@ -2,139 +2,123 @@
 
 ## Resumen
 
-Drama3-Expressive-Tags-Whisper-Large-V3 es un modelo de reconocimiento automático del habla basado en Whisper large-v3, desarrollado por Scicom-intl, que transcribe audio e inserta etiquetas de expresividad paralingüística sobre el texto resultante. A partir de un clip de voz, el modelo elige una de 59 etiquetas de estilo interpretativo (incluida `neutral`) y detecta seis sonidos no verbales (`[laughs]`, `[cries]`, `[sighs]`, `[breathes]`, `[gasps]`, `[groans]`), generando salidas como `{very embarrassed, giggling nervously} [laughs] It's no skin off my nose...`. Está afinado sobre el modelo base Scicom-intl/Gemini-Expressive-Tags-Whisper-Large-V3 (finetune) y cubre malayo (ms) e inglés de Malasia (en).
+Drama3-Expressive-Tags-Whisper-Large-V3 es un modelo de reconocimiento automático del habla (ASR) derivado de Whisper large-v3 y afinado por Scicom-intl a partir de Gemini-Expressive-Tags-Whisper-Large-V3. Su particularidad es que, además de transcribir las palabras, anota la interpretación actoral del clip mediante una de 59 etiquetas de prompt en formato `{etiqueta}` (por ejemplo `{breathy}`, `{very sad, on the verge of tears}`) y marca los sonidos no verbales en su posición exacta con corchetes (`[laughs]`, `[sighs]`, `[coughs]`, `[clears throat]`, `[cries]`, `[breathes]`, `[gasps]`, `[groans]`).
 
-El caso de uso principal del autor es verificar si la síntesis de voz expresiva (text-to-speech) actúa según lo solicitado, y los datos de la model card comparan su rendimiento frente al modelo Gemini-Expressive-Tags en clips generados y grabados. El modelo rinde notablemente mejor que su base en voz generada (F1 medio de 78 en sonidos y 75 en emociones y susurro) y detecta el 100 % de los 87 clips susurrados frente al 2 % de la base.
+El modelo está pensado para auditar la expresividad de sistemas de texto a voz en malayo (ms) e inglés de Malasia (en): permite comprobar si una síntesis generada a partir de un prompt actoral cumple lo solicitado. La versión del 29 de diciembre de 2026 corrige los fallos de la primera en la detección de toses y carraspeos, pasando de 0 % a 99 % en `[clears throat]` y de 21 % a 97 % en `[coughs]` sobre clips generados no vistos en entrenamiento.
 
-La ficha se publica con fecha de creación y actualización del 28 de diciembre de 2026, sin descargas ni likes registrados hasta la fecha de consulta, y con pesos en safetensors de 1,54 mil millones de parámetros totales.
+Con 1.543.490.560 parámetros, arquitectura Whisper large-v3 y un repositorio de 6,2 GB en safetensors, se publica bajo la Fish Audio Community License y soporta dos idiomas: malayo e inglés de Malasia.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper large-v3 (transformer encoder-decoder con decoder autoregresivo), afinado para ASR con etiquetado paralingüístico |
-| Parámetros totales | 1.543.490.560 (metadatos del Hub) |
-| Parámetros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (ventana de entrada de Whisper large-v3: 30 s de audio) |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; no hay GGUF en el repositorio) |
-| Idiomas soportados | ms (malayo), en (inglés de Malasia); entrenamiento de etiquetas en malayo e inglés |
-| Licencia | fish-audio-community-license (campo `license: other` con `license_name` y enlace a `LICENSE` en el repo) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer encoder-decoder tipo Whisper large-v3 (ASR con etiquetado paralingüístico) |
+| Parametros totales | 1.543.490.560 (según metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio propias de Whisper large-v3; no especificada en la información) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Malayo (ms) e inglés de Malasia (en) |
+| Licencia | Fish Audio Community License (campo `license: other`) |
+| Formato de pesos | safetensors (tamaño del repositorio: 6,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Whisper large-v3 y se presenta como una continuación mediante finetune de Scicom-intl/Gemini-Expressive-Tags-Whisper-Large-V3. Mantiene el decodificador autoregresivo de Whisper para transcribir palabras y, además, emite una de 59 etiquetas de interpretación escrita (incluida `neutral`) y seis etiquetas de sonidos no verbales. El autor indica que el modelo "escribe cómo está interpretado el clip, las palabras y los sonidos entre ellas".
+El modelo parte de Whisper large-v3 en formato Transformers y se ha afinado (relación `finetune`) desde Gemini-Expressive-Tags-Whisper-Large-V3. A diferencia del modelo base, que emite 6 emociones, 5 modos de habla y sonidos con etiquetas XML (`<angry>…</angry>`), Drama3 emite una de 59 etiquetas de prompt en llaves al inicio o dentro del texto, junto con sonidos no verbales entre corchetes insertados en el punto del audio donde ocurren. La salida mezcla, por tanto, transcripción literal y anotación paralingüística en una sola secuencia.
 
-El entrenamiento de etiquetas se realizó en malayo e inglés (el modelo base aprendió etiquetas en más idiomas). La evaluación autorreportada se apoya en tres conjuntos: 837 clips generados (voz sintetizada en malayo e inglés), 359 clips del split de test de NonverbalTTS (personas grabadas con sonidos anotados a mano) y 900 clips de 46 actores de CREMA-D (150 por emoción según las anotaciones de los evaluadores y 150 neutrales). La decodificación empleada fue greedy con el idioma indicado, y los errores de palabra se calcularon excluyendo etiquetas, muletillas y apóstrofos. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni el uso de RLHF/DPO. La principal innovación práctica es la evaluación específica de etiquetado de interpretación mediante un audio language model que transcribía sonidos y elegía la mejor de cinco prompts, con resultados de exactitud del prompt correcto del 85 % (intervalo 82-87) sobre 690 clips no vistos, del 99 % (98-99) en el top tres y del 87 % (82-92) en tres voces nunca vistas.
+No se documentan en la información disponible el número de tokens de audio, la composición del dataset de entrenamiento ni el uso de RLHF o DPO. La model card describe explícitamente que el modelo se entrenó con clips generados de líneas no vistas (síntesis) y que no se entrenó con los conjuntos grabados usados en evaluación (Expresso, CREMA-D y NonverbalTTS), lo que permite medir su generalización a voz humana real. El entrenamiento de etiquetas se realizó en malayo e inglés, aunque el modelo base aprendió etiquetas en más idiomas.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) con transcripción de palabras.
-- Etiquetado de interpretación expresiva: selección de una de 59 etiquetas de estilo (por ejemplo `{very sad, on the verge of tears}`, `{threatening}`, `{disgusted}`, `{very excited, fast and high voice}`, `{whispering angrily}`), con `neutral` como una de las opciones.
-- Detección de seis sonidos no verbales: `[laughs]`, `[cries]`, `[sighs]`, `[breathes]`, `[gasps]`, `[groans]`.
-- Clasificación de emociones sobre habla generada: happy, angry, sad, fearful, surprised, disgusted, whisper.
-- Detección de susurro: 100 % de recall y precisión en los 87 clips susurrados del conjunto generado.
-- Soporte bilingüe malayo (ms) e inglés de Malasia (en).
-- Identificación de tomas planas: escribe `neutral` en 59 de 70 clips generados que debían sonar planos y solo en 31 de 757 clips actuados.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada extremadamente largo ni razonamiento multi-paso.
+- Transcripción ASR en malayo e inglés de Malasia, con tasas de error de palabra del 0,2 % en habla generada y del 6,4 % en Expresso, 2,1 % en CREMA-D y 8,5 % en NonverbalTTS.
+- Etiquetado de interpretación actoral mediante 59 prompts (incluido `neutral`), en formato `{etiqueta}`.
+- Detección de sonidos no verbales insertados en línea: `[laughs]`, `[sighs]`, `[coughs]`, `[clears throat]`, `[cries]`, `[breathes]`, `[gasps]`, `[groans]`.
+- Reconocimiento de emociones en habla: felicidad, enfado, tristeza, miedo, sorpresa, asco y susurro (`whisper`).
+- Reconocimiento de voz susurrada: detecta el 100 % de los 87 susurros generados y el 94 % de los 600 clips de Expresso (frente al 1 % del modelo base).
+- Reconocimiento de tristeza en voz grabada: 62 % de los 600 clips tristes de Expresso y 35 % de los 1.271 de CREMA-D.
+- Soporte multilingüe limitado a los dos idiomas indicados; no se documentan capacidades de tool calling, agentes ni razonamiento multi-paso.
+- Compatible con endpoints de inferencia del Hub (`endpoints_compatible`) y con la librería `transformers`.
 
 ## Casos de uso
 
-- Control de calidad de TTS expresivo: el modelo permite verificar automáticamente si un audio sintetizado cumple la etiqueta solicitada (por ejemplo `{very excited, fast and high voice}`), valorando F1 de sonidos y emociones sobre cientos de clips generados. Es el caso principal declarado por el autor.
-- Validación de datasets de voz con atributos emocionales: puede etiquetar clips de habla generada en malayo e inglés para evaluar cobertura de emociones y sonidos antes de publicar un conjunto de datos.
-- Detección de susurro en audio generado: con recall y precisión del 100 % sobre los 87 clips susurrados de la evaluación, es adecuado para filtrar o verificar susurros en pipelines de TTS.
-- Auditoría de naturalidad en tomas planas: permite confirmar que clips etiquetados como `neutral` se transcriben sin etiquetas expresivas, lo que resulta útil para modelos de voz neutra.
-- Transcripción con anotación paralingüística en habla grabada de actores: pese a las limitaciones (F1 media de emociones del 31 % en CREMA-D), sirve como capa indicativa para priorizar etiquetado humano de clips dramáticos.
-- Integración en pipelines de conversión de audio a texto para contenidos en malayo e inglés de Malasia, añadiendo una capa de marcas de estilo a la transcripción.
-- Investigación sobre paralingüística en TTS: el conjunto de 59 prompts y la evaluación con F1 por etiqueta ofrecen una base reproducible para comparar sistemas de voz expresiva.
+- Evaluación de sistemas TTS con control actoral: se sintetizan frases a partir de prompts como `{happy}` o `{very sad, on the verge of tears}` y se pasa el audio por Drama3 para comprobar si la etiqueta generada coincide con la solicitada, midiendo F1 por etiqueta.
+- Control de calidad de locuciones en malayo e inglés de Malasia: el modelo detecta si una voz sintética ha incluido risas, suspiros, toses o carraspeos en el punto correcto, con tasas de acierto del 98 % en `[laughs]`, 92 % en `[sighs]`, 99 % en `[clears throat]` y 97 % en `[coughs]`.
+- Etiquetado de audio de drama o doblaje: al transcribir un clip y añadir la etiqueta de interpretación y los sonidos, se obtiene un guion anotado reutilizable como prompt para una nueva síntesis.
+- Detección de susurros en corpus de audio: con un 94 % de recall en Expresso y un 100 % en clips generados, sirve para filtrar o clasificar pasajes susurrados en archivos de ficción sonora.
+- Investigación paralingüística comparada: permite reproducir las evaluaciones F1 sobre Expresso, CREMA-D y NonverbalTTS y comparar el comportamiento entre voces sintéticas y actores reales.
+- Depuración de fallos en texto a voz multilingüe de Malasia: sobre 160 clips de las voces malasias de Tiny-TTS, el modelo detecta etiquetas de emoción en el 31 % de los casos, útil para medir la fidelidad del control emocional en ese modelo TTS.
+- Verificación de pipelines de subtitulado con anotación sonora: al emitir marcas como `[sighs]` o `[cries]`, puede alimentar pipelines que requieran pistas de accesibilidad o guiones con efectos de sonido vocales.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son evaluaciones propias publicadas en la model card, comparando con el modelo base Gemini-Expressive-Tags-Whisper-Large-V3 (no hay resultados de benchmarks públicos como MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR).
+La model card reporta medias de F1 por etiqueta y errores de palabra (WER) frente al modelo base Gemini-Expressive-Tags-Whisper-Large-V3. No se reportan MMLU, HumanEval ni GSM8K, que no aplican a una tarea ASR.
 
-Resumen comparativo:
+| Conjunto | Drama3 (media F1) | Gemini-Expressive-Tags (media F1) | WER Drama3 | WER Gemini |
+|---|---:|---:|---:|---:|
+| Habla generada, sonidos (837 clips) | 76 | 54 | 0,2 % | 0,3 % |
+| Habla generada, emociones y susurro (837 clips) | 75 | 22 | 0,2 % | 0,3 % |
+| Expresso, grabado (3.000 clips) | 75 | 38 | 6,4 % | 5,7 % |
+| CREMA-D, grabado (7.442 clips) | 30 | 25 | 2,1 % | 2,2 % |
+| NonverbalTTS, grabado (359 clips) | 63 | 66 | 8,5 % | 8,3 % |
 
-| Métrica | Drama3-Expressive-Tags | Gemini-Expressive-Tags |
-|---|---:|---:|
-| Salida | una de 59 prompts y sonidos | 6 emociones, 5 formas de habla y sonidos |
-| Idiomas de etiquetas | malayo, inglés | malayo, inglés y otros |
-| Voz generada, sonidos: F1 medio | 78 | 54 |
-| Voz generada, emociones y susurro: F1 medio | 75 | 22 |
-| Personas grabadas, sonidos: F1 medio | 21 | 69 |
-| Actores grabados, emociones: F1 medio | 31 | 24 |
-| Errores de palabra: generada / personas / actores | 0,3 % / 9,6 % / 1,1 % | 0,3 % / 8,3 % / 2,2 % |
+Desglose destacado de sonidos en habla generada (recall/precisión):
 
-Recall / precisión por etiqueta en voz generada (clips entre paréntesis):
-
-| Etiqueta | Clips | Drama3 (recall / precisión) | Gemini (recall / precisión) |
+| Sonido | Clips | Drama3 | Gemini-Expressive-Tags |
 |---|---:|---:|---:|
-| breathes | 127 | 87 / 91 | 94 / 44 |
-| laughs | 124 | 98 / 100 | 100 / 80 |
-| sighs | 72 | 81 / 91 | 43 / 67 |
-| cries | 47 | 74 / 100 | 36 / 89 |
-| gasps | 21 | 19 / 57 | 5 / 14 |
-| groans | 9 | 78 / 88 | 44 / 100 |
-| happy | 82 | 85 / 74 | 39 / 20 |
-| angry | 114 | 79 / 88 | 79 / 47 |
-| sad | 97 | 81 / 82 | 29 / 47 |
-| fearful | 42 | 86 / 68 | 19 / 40 |
-| surprised | 27 | 56 / 71 | 4 / 8 |
-| disgusted | 4 | 50 / 40 | nunca escrita |
-| whisper | 87 | 100 / 100 | 2 / 100 |
+| `[breathes]` | 127 | 88 / 93 | 94 / 44 |
+| `[laughs]` | 124 | 98 / 100 | 100 / 80 |
+| `[sighs]` | 72 | 82 / 91 | 43 / 67 |
+| `[cries]` | 47 | 81 / 97 | 36 / 89 |
+| `[gasps]` | 21 | 19 / 44 | 5 / 14 |
+| `[groans]` | 9 | 56 / 83 | 44 / 100 |
 
-Recordado de personas y actores (solo Drama3, con Gemini para comparar):
+En la versión anterior, sobre clips generados no vistos, Drama3 v1 detectaba `[laughs]` en el 94 % de 495 clips, `[sighs]` en el 88 % de 146, `[clears throat]` en el 0 % de 154 y `[coughs]` en el 21 % de 118; esta versión sube a 98 %, 92 %, 99 % y 97 % respectivamente. En 344 clips sin sonido, la versión actual inserta uno en 2 casos.
 
-| Conjunto y etiqueta | Clips | Drama3 (recall / precisión) | Gemini (recall / precisión) |
-|---|---:|---:|---:|
-| personas, laughs | 56 | 41 / 74 | 77 / 72 |
-| personas, breathes | 306 | 5 / 78 | 45 / 93 |
-| personas, coughs | 29 | nunca escrita | 59 / 89 |
-| actores, angry | 150 | 37 / 85 | 64 / 81 |
-| actores, disgusted | 150 | 6 / 82 | nunca escrita |
-| actores, fearful | 150 | 7 / 38 | 4 / 100 |
-| actores, happy | 150 | 31 / 82 | 27 / 85 |
-| actores, sad | 150 | 35 / 39 | 0 / 0 |
-
-Resultados de prompt exacto (690 clips retenidos, voces y frases nunca entrenadas): prompt correcto 85 % (82-87), dentro del top tres 99 % (98-99), con tres voces nuevas 87 % (82-92), errores de palabra 0,3 % (0,1-0,6). El 61 % de los clips de actores no recibe emoción alguna, frente al 77 % del modelo base. El autor advierte que la comparación de emociones en voz generada favorece a Drama3 porque una versión anterior del modelo base proponía solo una de cinco opciones, aunque las filas de sonidos no tienen ese sesgo.
+Sobre emociones en habla generada: felicidad 88/73, enfado 76/84, tristeza 85/81, miedo 79/59, sorpresa 70/79, asco 50/33 y susurro 100/100.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3 GB para 1,54 mil millones de parámetros, más memoria de activaciones y del encoder de audio; no disponible dato oficial de consumo.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM puede ejecutar el modelo en bf16; no hay valores oficiales de referencia por modelo concreto (A100, H100, RTX 4090) en la información disponible.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas de gama media con 6 GB o más; no hay pruebas publicadas de latencia.
-- Opciones de despliegue: compatible con `transformers` (pipeline `automatic-speech-recognition`) y con endpoints del Hub (`endpoints_compatible`). No se publica GGUF, por lo que llama.cpp/Ollama requerirían conversión propia no facilitada por el autor. vLLM/TGI no están documentados para esta variante con etiquetado personalizado.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. En fp32, 1.543.490.560 parámetros equivalen a unos 6,2 GB de pesos, coherente con el tamaño del repositorio; no se documentan cifras medidas de VRAM ni de cuantización.
+- GPU recomendadas: no disponible. El tamaño de Whisper large-v3 suele requerir aceleradores con al menos 8-10 GB en precisión reducida, pero la fuente no especifica modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no disponible en la fuente.
+- Opciones de despliegue: `transformers` (librería indicada en el Hub) y endpoints compatibles del Hub (`endpoints_compatible`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Idiomas | Rendimiento ASR+paralingüístico | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Drama3-Expressive-Tags-Whisper-Large-V3 | 1,54 mil millones | no disponible (Whisper large-v3, ventana estándar de 30 s) | ms, en | Mejor F1 en voz generada (78 sonidos / 75 emociones+whisper) | fish-audio-community-license | Hugging Face |
-| Gemini-Expressive-Tags-Whisper-Large-V3 | no disponible en la información (base de este finetune) | no disponible | ms, en y otros | Mejor en sonidos de habla grabada (69) y peor en voz generada | no disponible | Hugging Face |
-| Whisper large-v3 estándar | 1,55 mil millones (aprox.) | 30 s de audio | multilingüe | Sin etiquetas de expresividad; comparativa de F1 no disponible | no disponible en la información | Hugging Face / OpenAI |
-| Otros ASR con etiquetado paralingüístico | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+La única comparación documentada es con su modelo base, Gemini-Expressive-Tags-Whisper-Large-V3.
 
-La comparación significativa se limita al modelo base Gemini-Expressive-Tags; otras alternativas con etiquetado expresivo no están documentadas en la información proporcionada. Un punto clave es que Drama3 supera a su base en habla sintética pero queda por debajo en sonidos de personas grabadas (21 frente a 69 de F1 medio).
+| Característica | Drama3-Expressive-Tags-Whisper-Large-V3 | Gemini-Expressive-Tags-Whisper-Large-V3 |
+|---|---|---|
+| Parámetros | 1.543.490.560 | no disponible en la información (misma familia Whisper large-v3) |
+| Contexto | no disponible | no disponible |
+| Salida de etiquetas | 59 prompts (`neutral` incluido) + sonidos | 6 emociones, 5 modos de habla + sonidos |
+| Idiomas de entrenamiento de etiquetas | Malayo e inglés | Malayo, inglés y otros |
+| F1 medio, sonidos en habla generada | 76 | 54 |
+| F1 medio, emociones y susurro en habla generada | 75 | 22 |
+| F1 medio en Expresso | 75 | 38 |
+| F1 medio en CREMA-D | 30 | 25 |
+| F1 medio en NonverbalTTS | 63 | 66 |
+| Licencia | Fish Audio Community License | no disponible |
+
+No hay datos publicados en la información disponible sobre otros modelos comparables (por ejemplo, Whisper large-v3 original u otros clasificadores de emoción) más allá de los conjuntos de referencia citados.
 
 ## Limitaciones y advertencias
 
-- Punto débil en habla grabada de personas: encuentra el 41 % de las risas frente al 77 % del modelo base y el 5 % de las respiraciones frente al 45 %, y carece de etiqueta para la tos.
-- Bajo rendimiento en clips de actores (CREMA-D): 61 % de los clips sin emoción asignada; recall del 6 % en asco, 7 % en miedo, 31 % en felicidad y 35 % en tristeza. En un ejemplo documentado etiqueta como `{extremely excited, shouting with joy}` un clip que los evaluadores oyeron como miedo.
-- Las comparativas de emociones en voz generada están sesgadas a favor de este modelo según el propio autor, porque el modelo base no elegía entre las cinco opciones en la versión previa (las filas de sonidos no están afectadas).
-- Confusión entre tomas planas y actuadas: 31 de 757 clips actuados se etiquetan como `neutral`, y 59 de 70 clips planos se detectan correctamente, lo que implica un 16 % de falsos neutros.
-- Riesgo de alucinación en la transcripción de palabras: los errores de palabra son del 9,6 % en habla de personas, aunque el 0,3 % en voz generada. Etiquetas emocionales inventadas pueden aparecer sobre clips neutros.
-- La evaluación se realizó con decodificación greedy y con el idioma indicado; el comportamiento con decodificación beam o sin idioma especificado no está documentado.
-- Solo cubre malayo e inglés de Malasia; el entrenamiento de etiquetas se limitó a malayo e inglés, así que no se garantiza etiquetado correcto en otras lenguas que el encoder Whisper sí entiende.
-- Licencia fish-audio-community-license: aunque no se especifican en la información las restricciones concretas, el campo es `license: other` con nombre comunitario, por lo que hay que revisar el archivo `LICENSE` antes de uso comercial.
-- El modelo está diseñado y evaluado principalmente para voz sintetizada; su uso como etiquetador de habla real no alcanza los umbrales de producción (F1 medio de 31 en emociones de actores).
+- Sesgos de evaluación: el modelo está optimizado para clips generados con prompts similares a los suyos; en voces sintéticas ajenas (las voces malasias de Tiny-TTS) solo acierta la emoción solicitada en el 31 % frente al 69 % del modelo base, y escribe `shouting` en la mayoría de clips enfadados.
+- Confusión de emociones en voz grabada: en CREMA-D detecta el 29 % de los clips de enfado frente al 61 % del modelo base, y tanto miedo como asco se detectan en un 5 % o menos. Las lecturas neutras se clasifican como felices en el 38 % de 600 clips de Expresso.
+- Riesgo de salida malformada: en 40 de 359 clips de NonverbalTTS omite el prompt o no cierra el corchete, por lo que conviene validar la salida en producción.
+- Alucinación de sonidos: en 344 clips sin sonido, inserta uno en 2 casos.
+- Limitación de idiomas: solo soporta malayo e inglés de Malasia; no se documenta comportamiento fiable en otras lenguas.
+- Licencia: se distribuye bajo Fish Audio Community License (`license: other`), no una licencia open source estándar; es necesario revisar los términos del fichero LICENSE antes de cualquier uso comercial o redistribución.
+- Longitud de contexto y cuantizaciones no documentadas: hay que asumir los límites estándar de Whisper large-v3 si no se confirman en pruebas propias.
+- Uso previsto restringido: la propia model card indica que se usa para comprobar si un TTS que acepta esos prompts actúa como se pide, no como ASR generalista ni como clasificador emocional de referencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Scicom-intl/Drama3-Expressive-Tags-Whisper-Large-V3
-- Modelo base Gemini-Expressive-Tags-Whisper-Large-V3: https://huggingface.co/Scicom-intl/Gemini-Expressive-Tags-Whisper-Large-V3
-- Dataset NonverbalTTS: https://huggingface.co/datasets/deepvk/NonverbalTTS
+- Modelo en Hugging Face: https://huggingface.co/Scicom-intl/Drama3-Expressive-Tags-Whisper-Large-V3
+- Modelo base: https://huggingface.co/Scicom-intl/Gemini-Expressive-Tags-Whisper-Large-V3
+- Tiny-TTS (voces malasias citadas): https://huggingface.co/Scicom-intl/Tiny-TTS
+- Dataset Expresso: https://huggingface.co/datasets/ylacombe/expresso
 - Dataset CREMA-D: https://huggingface.co/datasets/AbstractTTS/CREMA-D
-- Archivo de licencia: `LICENSE` dentro del repositorio de modelos
-- Datos completos de evaluación: `scores/comparison.json` dentro del repositorio de modelos
-- Gráficas incluidas en la model card: `figures/compare.png` y `figures/prompts.png`
-- No se han encontrado en la información disponible papers, blogs ni demos adicionales.
+- Dataset NonverbalTTS: https://huggingface.co/datasets/deepvk/NonverbalTTS
+- Licencia: fichero LICENSE del repositorio del modelo

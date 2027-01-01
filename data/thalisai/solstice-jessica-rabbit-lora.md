@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Solstice Jessica Rabbit LoRA es un adaptador de bajo rango (LoRA) para generacion de pixel art de 32x32, disenado para reproducir al personaje Jessica Rabbit en forma de sprite y busto sobre el modelo base Solstice 62M Pixel Art. Lo publica el usuario ThalisAI en Hugging Face con licencia Apache 2.0 sobre los pesos del adaptador. El problema que resuelve es el de anadir un personaje concreto, consistente entre vistas (frontal, trasera y busto) y con varias prendas, a un modelo de difusion de pixel art muy pequeno (62 millones de parametros).
+Solstice Jessica Rabbit LoRA es un adaptador LoRA de bajo rango para generación de imágenes en pixel art, desarrollado por ThalisAI y publicado en Hugging Face el 29 de diciembre de 2026. Se trata de un adaptador entrenado sobre el modelo base ThalisAI/solstice-62m-pixel-art (62 millones de parámetros), especializado en generar sprites y bustos de 32×32 píxeles del personaje Jessica Rabbit con distintos atuendos.
 
-El adaptador se entreno unicamente con imagenes sinteticas renderizadas con Krea 2, un LoRA de pixel art y adaptadores de personaje de la comunidad, con un 50 % de preservacion previa para evitar deriva en prompts ajenos al personaje. El LoRA final es de rango 4, reducido desde un rango 16 inicial, y se recomienda usarlo con fuerza 1.0 y con la palabra `Jessica` al principio del prompt. Es relevante porque demuestra un flujo completo de personalizacion de modelos de difusion muy pequenos para pixel art, con metricas de deriva y validacion publicadas.
+El adaptador resuelve un problema acotado pero bien definido: incorporar un personaje concreto, con una identidad visual consistente (pelo rojo largo cubriendo un ojo, vestidos sin tirantes), a un modelo de difusión de pixel art de tamaño reducido. Su relevancia práctica está en que, pese a ser un LoRA de rango 16 entrenado solo 2.000 pasos de una carrera de 5.000, funciona de forma intercambiable con dos variantes del modelo base (Regular y Turbo) y con tres codificadores de texto distintos (Prism 60M, Prism 140M y T5Gemma 2B).
 
-No dispone de idiomas declarados ni de elementos de lenguaje natural propios: es un adaptador text-to-image, no un modelo de lenguaje.
+La licencia Apache 2.0 y el tamaño reducido del modelo base lo sitúan como una opción ligera para inferencia en hardware modesto, aunque el dataset de entrenamiento es sintético (sprites generados por Krea 2) y el adaptador está publicado en un paso intermedio de entrenamiento, no al final de la carrera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base de difusion text-to-image Solstice 62M Pixel Art |
-| Parametros totales | No disponible (LoRA de rango 4; tamano del adaptador no indicado en la informacion) |
+| Arquitectura | Adaptador LoRA (rank 16, alpha 16) sobre modelo base de difusión text-to-image ThalisAI/solstice-62m-pixel-art |
+| Parametros totales | No disponible de forma explícita; el modelo base tiene 62M de parámetros. El LoRA se aplica sobre capas de atención y MLP (`all` blocks) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo text-to-image) |
-| Tipos de cuantizacion | fp32 y bf16 (ficheros `jessica-rabbit.safetensors` y `jessica-rabbit.bf16.safetensors`) |
-| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | Apache 2.0 (sobre los pesos del adaptador) |
-| Formato de pesos | safetensors |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; pesos publicados en fp32 y bf16 |
+| Idiomas soportados | No disponible (los prompts de la model card están en inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`jessica-rabbit.safetensors` en fp32 y `jessica-rabbit.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA aplicado sobre el modelo base ThalisAI/solstice-62m-pixel-art. Se entreno con rango y alpha 16 sobre las capas de atencion y MLP de todos los bloques (`all`), con un 50 % de preservacion previa (imagenes generadas por el propio modelo base a partir de los captions de entrenamiento sin el nombre del personaje), optimizador AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y luego constante), batch 16 y mirroring activado. Posteriormente se redujo a rango 4 mediante el comando `reduce` del trainer de la publicacion.
+El LoRA se inyecta en las capas de atención y MLP (`all` blocks) del modelo base Solstice 62M, un modelo de difusión text-to-image para pixel art con salida de sprites de 32×32 píxeles. El adaptador se entrenó con rango y alpha de 16, AdamW con learning rate 2e-4 (100 pasos de warmup y después constante), batch de 16 y aumento de datos mediante espejado horizontal. Se aplicó un 50 % de preservación de priors usando las propias generaciones del modelo base sobre las mismas leyendas de entrenamiento pero sin el nombre del personaje, técnica orientada a reducir el olvido catastrófico en prompts ajenos al personaje.
 
-El conjunto de entrenamiento consistio en sprites sinteticos generados con Krea 2 (cuerpo completo, medio cuerpo, busto y retrato), con aproximadamente un 10 % reservado para validacion. La publicacion corresponde al paso 2.000 de una ejecucion de 5.000. La perdida de validacion bajo de 0.1550 (modelo base) a 0.0943. La deriva sin el disparador (el nombre `Jessica`) fue de +2.4 % sobre 256 sprites ordinarios generados por el modelo base, considerada aceptable (por debajo del 3 %); esta metrica mide deriva, no parecido al personaje.
+El conjunto de datos de entrenamiento se compuso de sprites sintéticos generados por Krea 2 en cuatro encuadres (cuerpo completo, cintura, busto y retrato), con aproximadamente un 10 % reservado para validación. Cada leyenda de entrenamiento se codificó de forma aleatoria con uno de tres codificadores: T5Gemma 2B para la mitad de las filas, Prism 60M para una cuarta parte y Prism 140M para la otra cuarta parte. El archivo publicado corresponde al paso 2.000 de una carrera de 5.000; la pérdida de validación bajó de 0,1550 a 0,0941, con mínimo de 0,0848 en el paso 5.000. Sobre 256 sprites ordinarios mantenidos a un lado y generados por el modelo base 1.0 sin el nombre del personaje, la pérdida cambió un +3,5 %, dentro del umbral aceptable del 5 % definido por el autor (métrica de deriva, no de fidelidad al personaje).
 
 ## Capacidades
 
-- Generacion text-to-image de pixel art de 32x32 con el personaje Jessica Rabbit en forma de sprite y busto.
-- Consistencia de personaje entre vistas: frontal de juego, trasera de juego, frontal de pelicula, trasera de pelicula y busto.
-- Varias prendas: vestido morado, vestidos rojos, vestido negro, bano rojo y vestido dorado; la model card reporta generalizacion a prendas no vistas (por ejemplo, un impermeable amarillo).
-- Control de proporciones mediante palabras de prompt: `game proportions` (cabeza mas grande y cuerpo mas corto) y `film proportions` (figura mas alta).
-- Control de encuadre: `portrait`, `bust`, `waist-up` y `full body`.
-- Compatible con las variantes Regular (normal) y Turbo del modelo base.
-- El pelo rojo largo cayendo sobre un ojo se mantiene en todas las prendas; las vistas traseras muestran el pelo cayendo sobre la espalda.
-- No tiene capacidades de tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un adaptador de generacion de imagenes.
+- Generación de sprites de pixel art de 32×32 píxeles en cuatro encuadres: `portrait` (solo rostro), `bust` (cabeza y hombros), `waist-up` y `full body`.
+- Control de proporciones mediante palabras clave: `game proportions` (cabeza más grande y cuerpo más corto) y `film proportions` (figura más estilizada).
+- Generación de vistas frontales y traseras del personaje, con variación de atuendos (vestido rojo, vestido morado, vestido negro, traje dorado, vestido rojo con abrigo crema, bañador rojo).
+- Consistencia de rasgos identitarios: pelo rojo largo cubriendo un ojo, que se mantiene en todos los atuendos y se ve cayendo por la espalda en las vistas traseras.
+- Compatibilidad con las variantes Regular y Turbo del modelo base y con tres codificadores de texto (Prism 60M, Prism 140M y T5Gemma 2B).
+- Activación mediante la palabra clave `Jessica`, que debe colocarse al principio del prompt.
+- No dispone de tool calling, razonamiento multi-paso, capacidades de agente, visión de entrada ni audio: es exclusivamente text-to-image.
 
 ## Casos de uso
 
-- Creacion de sprites para un videojuego: generar sprites de 32x32 de un personaje concreto en vistas frontal y trasera, usando `game proportions` y `full body`, para integrarlos directamente en el atlas de sprites de un juego 2D.
-- Animacion de personaje con vistas coherentes: obtener las vistas frontal y trasera de una misma prenda para construir ciclos de andar o giros de 180 grados, gracias a la consistencia entre vistas reportada en la model card.
-- Retratos y bustos para dialogos: usar `bust` o `portrait` para generar avatares de conversacion del personaje con encuadre de cabeza y hombros.
-- Prototipado rapido de variantes de vestuario: generar la misma figura con distintas prendas (`purple dress`, `red dress`, `gold gown`, etc.) en una misma hoja de personajes para evaluar direccion de arte.
-- Pruebas de generalizacion en investigacion de LoRA: reproducir el ajuste con la configuracion publicada (rank 4, alpha 16, prior preservation del 50 %) y comparar la deriva sin disparador con la metrica de +2.4 % publicada.
-- Generacion en local en equipos modestos: al ser un adaptador sobre un modelo de difusion de 62M de parametros, se puede ejecutar en una GPU de consumo o incluso en CPU para barridos de semillas y prompt.
-- Integracion en ComfyUI: usar el nodo LoRA de Pixel Art Nodes para incorporar el adaptador a un flujo de trabajo de generacion de pixel art automatizado.
+- Generación de assets de videojuego retro: el modelo produce sprites de 32×32 en vistas frontal y trasera con proporciones de juego (`game proportions`), listos para usar como frames de personaje en motores 2D sin postprocesado de reescalado.
+- Creación de retratos y bustos para diálogos de RPG: con las palabras clave `bust` o `portrait` se obtienen encuadres de cabeza y hombros reutilizables en cuadros de diálogo o fichas de personaje.
+- Prototipado rápido de variantes de vestuario: el control por prompt permite generar el mismo personaje con seis atuendos distintos sin reentrenar, útil para explorar paletas y diseños antes de encargar arte definitivo.
+- Producción de hojas de referencia (character sheets): combinando columnas de atuendo y filas de vista se pueden generar hojas coherentes para documentar un personaje en un pitch o en una biblia de arte.
+- Integración en flujos de ComfyUI: el adaptador es compatible con el nodo LoRA de `comfyui-pixel-art-nodes`, lo que permite encadenarlo con otros nodos de posprocesado, reescalado o paletizado dentro de un pipeline gráfico.
+- Educacion y demostracion de LoRA: con 62M de parámetros en el modelo base y pesos en bf16, es un caso práctico para explicar概念的 de fine-tuning ligero, preservación de priors y evaluación de deriva en un taller o asignatura con hardware de consumo.
+- Generación de sprites bajo demanda en entornos con recursos limitados: al ser un modelo de 62M con salida de 32×32, cabe en GPUs de consumo y permite inferencia local para herramientas creativas de escritorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, FID, etc.) en la informacion disponible. Los unicos datos cuantitativos publicados son las metricas de entrenamiento:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor sí reporta métricas internas de entrenamiento:
 
 | Metrica | Valor |
 |---|---|
-| Guardado publicado | Paso 2.000 de una ejecucion de 5.000 |
-| Tamano del LoRA | Rango 4 (entrenado a rango 16, alpha 16, luego reducido) |
-| Tasa de aprendizaje y batch | 2e-4, batch 16 |
-| Imagenes de preservacion previa | 0.5 de cada batch (dibujos del modelo base de los captions de entrenamiento, sin el nombre) |
-| Perdida de validacion | 0.1550 para el modelo base, 0.0943 con el guardado publicado |
-| Deriva sin disparador | +2.4 % (considerado bueno): perdida sobre 256 sprites ordinarios del modelo base 1.0 sin el disparador, frente a la perdida del modelo base sobre los mismos sprites y ruido (semilla 1234) |
+| Paso publicado | 2.000 de 5.000 |
+| Perdida de validacion (inicio) | 0,1550 |
+| Perdida de validacion (paso 2.000) | 0,0941 |
+| Perdida de validacion (minima, paso 5.000) | 0,0848 |
+| Deriva sobre 256 sprites ajenos al personaje | +3,5 % (umbral aceptable: <5 %) |
 
 ## Requisitos de hardware
 
-- No se publican requisitos de VRAM ni latencias en la informacion disponible.
-- El modelo base tiene 62 millones de parametros; un adaptador LoRA de rango 4 anade una cantidad muy pequena de pesos, por lo que la inferencia requiere el mismo presupuesto de memoria que el modelo base.
-- El repo ocupa 0.0 GB, y se ofrecen los pesos del adaptador en fp32 y bf16; la version bf16 ocupa la mitad.
-- El modelo base se ejecuta con el script `generate.py` del repositorio de Solstice 62M o mediante el nodo LoRA de Pixel Art Nodes en ComfyUI.
-- No se indican GPUs recomendadas (A100, H100, RTX 4090, etc.) ni si cabe en GPU de consumo; al tratarse de un modelo de difusion de 62M de parametros, es razonable esperar que quepa en GPU de consumo, pero no hay datos publicados que lo confirmen.
-- No se conocen datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible de forma explícita. El modelo base tiene 62M de parámetros; con pesos en bf16 el modelo base ocupa del orden de 124 MB y el LoRA es de tamaño despreciable. La memoria real vendrá dominada por el codificador de texto (Prism 60M o T5Gemma 2B) y por los búferes de activación del sampler.
+- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente incluso con T5Gemma 2B como codificador.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna; el autor no publica requisitos mínimos verificados.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, y nodo LoRA de `comfyui-pixel-art-nodes` para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión.
+- Latencia y throughput: no disponibles. El autor indica que la configuración Turbo de 20 pasos con Prism 60M es la más rápida y que la combinación Regular con T5Gemma 2B es más lenta pero de mayor calidad.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada modelos comparables (otros LoRA de pixel art para el mismo modelo base o adaptadores de personaje de tamano similar).
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia interna, el propio autor compara el adaptador frente su modelo base:
+
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Solstice Jessica Rabbit LoRA | LoRA rank 16 sobre base de 62M | No disponible | Apache 2.0 | Especializado en un personaje; publicado en paso 2.000 de 5.000 |
+| ThalisAI/solstice-62m-pixel-art (base) | 62M | No disponible | No disponible en esta ficha | Modelo base sin el personaje; misma arquitectura y pipeline |
 
 ## Limitaciones y advertencias
 
-- El adaptador solo funciona sobre el modelo base ThalisAI/solstice-62m-pixel-art y sus variantes Regular y Turbo; no es un modelo autonomo.
-- La palabra `Jessica` debe colocarse al principio del prompt para activar el personaje; sin ella, el modelo se comporta mayoritariamente como el modelo base, aunque aparece una ligera deriva.
-- Los prompts de ejemplo estan en ingles; no hay informacion sobre el comportamiento con prompts en otros idiomas.
-- No se garantiza un parecido exacto al personaje: las metricas publicadas miden deriva sin disparador, no fidelidad al personaje.
-- Riesgo legal: Jessica Rabbit es un personaje de *Who Framed Roger Rabbit*. El repositorio no esta afiliado ni respaldado por Disney ni Amblin, y la licencia Apache 2.0 sobre los pesos del adaptador no concede derechos sobre el personaje, el nombre ni la imagen. Deben revisarse las normas aplicables, especialmente en uso comercial.
-- El entrenamiento uso imagenes sinteticas generadas con Krea 2, un LoRA de pixel art y adaptadores de personaje de la comunidad de Krea 2; las licencias de esas herramientas aplican por separado y no se ha fusionado ni incluido ningun peso de adaptador en este LoRA.
-- No se incluyen fotogramas de juego, stills de pelicula ni otras imagenes originales en el repositorio.
-- No hay datos publicados sobre sesgos, tasa de alucinacion visual ni calidad fuera de los 32x32 sprites.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad.
+- Sesgos: el adaptador representa un personaje de ficción con una estética muy concreta (pelo rojo, vestidos sin tirantes); puede reproducir estereotipos visuales asociados al personaje original. No hay evaluación de sesgos publicada.
+- Riesgo de alucinación visual: en las propias imágenes de muestra el autor señala que una vista trasera del vestido rojo dibuja formas de guante morado adicionales, y que algunas vistas traseras giran ligeramente la cara de lado.
+- Deriva sobre prompts ajenos: la evaluación del autor muestra un +3,5 % de cambio de pérdida en sprites sin el nombre del personaje; en una semilla concreta, un caballero pierde la pluma roja y una manzana pierde la hoja. Es un efecto acotado pero real.
+- Estado del entrenamiento: el archivo publicado corresponde al paso 2.000 de 5.000. El propio autor indica que la pérdida mínima se alcanzó en el paso 5.000 (0,0848 frente a 0,0941), por lo que existe margen de mejora no publicado.
+- Dependencia del codificador de texto: la calidad y el comportamiento varían según el codificador usado (T5Gemma 2B, Prism 60M o Prism 140M); T5Gemma 2B es una descarga con acceso restringido (gated).
+- Idioma: la model card solo documenta prompts en inglés; no hay evidencia de soporte multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de T5Gemma 2B, que pueden imponer condiciones adicionales.
+- Resolución fija: la salida es de 32×32 píxeles; no hay soporte documentado para resoluciones mayores sin reescalado externo.
+- Estado del repositorio: 0 descargas en el momento de la consulta y tamaño de repo de 0,0 GB, lo que sugiere que los pesos pueden no estar materializados o que el paquete es muy pequeño; conviene comprobar la disponibilidad real de los archivos antes de integrarlo en producción.
 
 ## Enlaces
 
-- [ThalisAI/solstice-jessica-rabbit-lora en Hugging Face](https://huggingface.co/ThalisAI/solstice-jessica-rabbit-lora)
-- [Modelo base ThalisAI/solstice-62m-pixel-art](https://huggingface.co/ThalisAI/solstice-62m-pixel-art)
-- [Solstice LoRA Atlas](https://thalismind.github.io/solstice-lora-atlas/#lora=jessica-rabbit)
-- [Solstice Embedding Atlas](https://thalismind.github.io/solstice-embedding-atlas/)
-- [Pixel Art Nodes para ComfyUI](https://github.com/thalismind/comfyui-pixel-art-nodes)
-- [Krea-2-Pixel-Art-LoRAs](https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs)
-- Ficheros de la ficha: [train-config.json](https://huggingface.co/ThalisAI/solstice-jessica-rabbit-lora/blob/main/train-config.json), [prompts.txt](https://huggingface.co/ThalisAI/solstice-jessica-rabbit-lora/blob/main/prompts.txt), [LICENSE](https://huggingface.co/ThalisAI/solstice-jessica-rabbit-lora/blob/main/LICENSE)
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-jessica-rabbit-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=jessica-rabbit
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/

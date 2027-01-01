@@ -2,55 +2,55 @@
 
 ## Resumen
 
-`Helsinki-NLP/opus-mt-tc-big-itc-bat` es un modelo neuronal de traducción automática desarrollado por el grupo de investigación de tecnología lingüística de la Universidad de Helsinki, dentro del proyecto OPUS-MT. Traduce desde lenguas itálicas (ca, es, fr, gl, it, pt) hacia lenguas bálticas (lt, lv), y forma parte de la generación "big" de modelos `tc` (translation collection) del proyecto, entrenados con Marian NMT y convertidos a PyTorch para su uso con la librería `transformers`.
+opus-mt-tc-big-itc-bat es un modelo de traduccion automatica neuronal desarrollado por el grupo de investigacion en tecnologia del lenguaje de la Universidad de Helsinki, dentro del proyecto OPUS-MT. Traduce desde lenguas italicas (catalan, espanol, frances, gallego, italiano y portugues) hacia lenguas balticas (lituano y leton), cubriendo 12 pares de idiomas con un unico modelo multilingue de tipo many-to-many direccional.
 
-El modelo es relevante para quienes necesitan traducción de alta calidad entre idiomas europeos, especialmente para pares con recursos limitados como español-letón, italiano-letón o portugués-letón, que no suelen estar bien cubiertos por modelos generalistas de traducción. Con un tamaño de repositorio de 2,2 GB y multilingüismo en origen, permite cubrir muchos pares lingüísticos con un único checkpoint desplegable.
+La arquitectura es un transformer encoder-decoder de la familia "big" de OPUS-MT, entrenado originalmente con el framework Marian NMT en C++ y convertido posteriormente a PyTorch para su uso con la libreria transformers de Hugging Face. El repositorio ocupa 2,2 GB en formato de pesos PyTorch/TensorFlow, lo que sugiere del orden de cientos de millones de parametros, aunque el numero exacto no esta publicado en la informacion disponible.
 
-Su valor práctico está en ofrecer una licencia permisiva (Apache 2.0 o CC-BY 4.0), disponibilidad abierta en Hugging Face y una arquitectura transformer estable y bien documentada, lo que facilita su integración en pipelines de traducción automática sin depender de servicios en la nube.
+Su relevancia practica reside en que ofrece traduccion de calidad razonable entre idiomas europeos de recursos medios y bajos (en particular lituano y leton) con una licencia permisiva (Apache 2.0 o CC-BY 4.0), lo que facilita su despliegue en productos comerciales sin restricciones de copyleft y su integracion en pipelines de localizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (variante `transformer-big` de Marian NMT) |
+| Arquitectura | Transformer encoder-decoder (Marian NMT, variante big) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (modelo de traduccion a nivel de oracion) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ca, es, fr, gl, it, lt, lv, pt |
 | Licencia | Apache 2.0 o CC-BY 4.0 |
-| Formato de pesos | PyTorch (convertidos desde Marian); repositorio de 2,2 GB |
+| Formato de pesos | PyTorch y TensorFlow (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura transformer propia de Marian NMT, una implementación en C++ optimizada para traducción neuronal, con la variante `big` de mayor capacidad que las versiones estándar del proyecto. La conversión a PyTorch mediante la librería `transformers` permite cargarlo como `MarianMTModel` dentro del ecosistema de Hugging Face, además de soportar `tf` según las etiquetas del repositorio.
+El modelo es un transformer encoder-decoder entrenado con Marian NMT, la implementacion en C++ desarrollada por el propio equipo de Helsinki. Se trata de la variante "big" de la familia opus-mt-tc, pensada para obtener mayor calidad a costa de un tamano de repositorio de 2,2 GB. El modelo es multilingue: un unico conjunto de pesos gestiona seis idiomas de origen (italico) y dos de destino (baltico), lo que permite reutilizar representaciones entre lenguas proximas como el catalan, el espanol, el gallego y el portugues.
 
-Los datos de entrenamiento provienen del corpus OPUS y se procesaron con los pipelines de `OPUS-MT-train`. El modelo está diseñado como modelo multilingüe de many-to-many restringido: acepta como origen seis lenguas itálicas (catalán, español, francés, gallego, italiano, portugués) y produce como destino las dos lenguas bálticas (lituano, letón). No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo se publicó el 27 de julio de 2022 (fecha de creación del repositorio en Hugging Face: 12 de agosto de 2022).
+Los datos de entrenamiento proceden del corpus OPUS, la mayor coleccion publica de corpus paralelos, y el entrenamiento sigue los procedimientos de OPUS-MT-train. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens, la composicion exacta del dataset ni sobre si se aplicaron tecnicas de RLHF o DPO (en modelos de traduccion de esta generacion es habitual no usarlas, pero no hay dato confirmado). Las metricas declaradas se evaluan sobre los conjuntos de desarrollo y test publicos de FLORES-101 y Tatoeba.
 
 ## Capacidades
 
-- Traducción automática neuronal de las lenguas itálicas (ca, es, fr, gl, it, pt) hacia las lenguas bálticas (lt, lv).
-- Generación de texto orientada a traducción (`text2text-generation`), no a conversación ni razonamiento general.
-- Uso con `transformers` mediante la tarea `translation`, con soporte también declarado para TensorFlow.
-- Capacidad multilingüe en el lado origen (seis idiomas) y en el lado destino (dos idiomas), lo que reduce el número de checkpoints necesarios para cubrir la matriz de pares.
-- Compatible con endpoints de inferencia (`endpoints_compatible` en las etiquetas del repositorio).
-- No dispone de tool calling, function calling, modo de razonamiento explícito ni capacidades de visión o audio según la información disponible.
+- Traduccion automatica de texto entre seis lenguas italicas (catalan, espanol, frances, gallego, italiano, portugues) y dos lenguas balticas (lituano, leton).
+- Cobertura de 12 pares direccionales: cada idioma italico hacia lituano y hacia leton.
+- Traduccion a nivel de oracion, con entrada en texto plano y salida en texto plano (pipeline translation de transformers).
+- Compatible con la API de transformers y con endpoints de Hugging Face (tag endpoints_compatible).
+- Conjunto de pesos multilingue que aprovecha el parentesco entre lenguas romanicas para mejorar la calidad en idiomas con menos recursos.
+- No dispone de tool calling, modo agente, razonamiento multi-paso, vision ni audio; es estrictamente un modelo de traduccion textual.
 
 ## Casos de uso
 
-- Traducción de documentación técnica hacia lituano o letón: el modelo cubre el par desde español, francés, italiano, portugués, catalán o gallego, lo que permite localizar manuales y guías para mercados bálticos desde un único checkpoint.
-- Localización de contenidos web multilingües: se puede integrar en un pipeline que detecte el idioma de origen entre las seis lenguas itálicas y enrute la petición al modelo para generar la versión en lituano o letón.
-- Traducción de atención al cliente: aunque no es un modelo conversacional, puede usarse dentro de un sistema mayor para traducir tickets o correos de usuarios en lenguas itálicas a lituano o letón antes de que los gestores los procesen.
-- Generación de subtítulos y transcripciones: traducción de guiones o transcripciones de medios audiovisuales en español, francés o italiano hacia las lenguas bálticas, aprovechando la calidad de la variante `big` en textos cortos y medianos.
-- Investigación en traducción automática de bajos recursos: el modelo sirve como línea base para experimentos sobre pares como español-letón o italiano-letón, donde los recursos paralelos son escasos.
-- Sistemas de publicación editorial: integración en CMS para traducir artículos o fichas de producto desde un idioma itálico a lituano o letón de forma automatizada y con licencia permisiva que permite uso comercial.
-- Traducción de documentación legal o administrativa en contextos donde se requiere control de licencia: al ser Apache 2.0 o CC-BY 4.0, se puede desplegar en infraestructura propia sin depender de APIs externas.
+- Localizacion de documentacion tecnica a lituano y leton: el modelo traduce fragmentos de la documentacion en espanol o frances y permite construir un pipeline de localizacion con revision humana posterior, gracias a su licencia permisiva.
+- Traduccion de interfaz de usuario (i18n) en aplicaciones web: para cadenas cortas de catalan, espanol o italiano hacia lituano y leton, el modelo ofrece una base automatizada que el equipo de localizacion revisa, reduciendo costes frente a traduccion manual completa.
+- Atencion al cliente en paises balticos: integrado como microservicio detras de un backend, permite traducir automaticamente consultas o respuestas entre espanol y lituano o leton en tiempo real.
+- Procesamiento de resenas y contenido generado por usuarios: para clasificar o analizar opinion en lituano, se puede traducir primero al espanol o al frances y aplicar despues modelos de analisis de sentimiento entrenados en idiomas dominantes.
+- Generacion de subtitulos y transcripciones: el modelo puede traducir lineas de subtitulos de frances, catalan o portugues a lituano y leton en procesos por lotes.
+- Investigacion en traduccion automatica de bajo recursos: como baseline solido y reproducible para experimentos sobre lenguas balticas, dado que viene con evaluaciones publicadas sobre FLORES-101 y Tatoeba.
+- Construccion de corpus paralelos sinteticos: el modelo permite generar traducciones masivas para aumentar datos de entrenamiento de otros sistemas o para imprimir encuestas multilingues.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card, sobre `flores101-devtest` y `tatoeba-test-v2021-08-07`:
+Resultados declarados por el autor (dataset FLORES-101 devtest y Tatoeba test v2021-08-07). No se dispone de cifras comparativas con otros modelos en la informacion proporcionada.
 
-| Par | Dataset | BLEU | chr-F |
+| Direccion | Dataset | BLEU | chr-F |
 |---|---|---|---|
 | cat-lav | flores101-devtest | 21,9 | 0,52215 |
 | cat-lit | flores101-devtest | 20,2 | 0,52380 |
@@ -67,43 +67,39 @@ Resultados declarados por el autor en el `model-index` de la model card, sobre `
 | ita-lit | tatoeba-test-v2021-08-07 | 40,9 | 0,67640 |
 | spa-lit | tatoeba-test-v2021-08-07 | 45,9 | 0,68805 |
 
-No se han publicado otros resultados de benchmarks en la información disponible. Los valores anteriores corresponden a los declarados por el autor y no están verificados externamente.
+Los valores de BLEU sobre Tatoeba son sensiblemente superiores a los de FLORES-101, algo esperable dado que Tatoeba contiene oraciones cortas y de dominio general, mientras que FLORES-101 incluye frases largas y complejas de dominios diversos. Las direcciones desde espanol hacia lituano y leton obtienen los valores mas bajos (16,2 y 17,4 BLEU), lo que indica margen de mejora en esos pares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con un repositorio de 2,2 GB, la inferencia en precisión completa (fp32) puede requerir del orden de 3-4 GB de VRAM, y en fp16 o 8 bits alrededor de 2 GB, aunque estas cifras son estimaciones orientativas basadas en el tamaño del repositorio y no datos del autor.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: probablemente sí en GPUs con 6-8 GB de VRAM o más, dado el tamaño del repositorio, pero no se dispone de confirmación del autor.
-- Opciones de despliegue: `transformers` (PyTorch) y TensorFlow según las etiquetas del repositorio; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio de pesos ocupa 2,2 GB, por lo que en FP32 se necesita aproximadamente esa cifra de memoria (con margen para activaciones y buffers de secuencia) y en FP16 o BF16 aproximadamente la mitad.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM efectiva es suficiente; funcionaria en tarjetas de gama media y en GPU de datacenter (A100, H100) con gran holgura.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 3090, RTX 4090, RTX 3060 (12 GB), e incluso en tarjetas con 4 GB o menos usando precision reducida o cuantizacion (aunque no hay cuantizaciones publicadas oficialmente para este modelo).
+- Opciones de despliegue: transformers (PyTorch y TensorFlow), servidores compatibles con la API de Hugging Face Inference Endpoints (tag endpoints_compatible); el formato subyacente de Marian tambien puede servirse con otras herramientas, aunque no se confirma en la informacion disponible compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Se trata de un modelo de traduccion por oracion, por lo que la latencia depende del hardware, la longitud de la frase y el tamano de batch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `Helsinki-NLP/opus-mt-tc-big-itc-bat` | no disponible | no disponible | Apache 2.0 / CC-BY 4.0 | Hugging Face |
-| Otros modelos `opus-mt-tc-big-*` de Helsinki-NLP | no disponible | no disponible | Apache 2.0 / CC-BY 4.0 | Hugging Face |
-| Modelos `MarianMT` estándar de Helsinki-NLP | no disponible | no disponible | Apache 2.0 / CC-BY 4.0 | Hugging Face |
+| Modelo | Direccion | Tamano del repo | Idiomas | Licencia | Benchmarks relevantes |
+|---|---|---|---|---|---|
+| opus-mt-tc-big-itc-bat | Italico -> baltico | 2,2 GB | 8 idiomas (12 pares) | Apache 2.0 / CC-BY 4.0 | FLORES BLEU 16,2-23,0; Tatoeba BLEU 40,9-45,9 |
+| opus-mt-tc-big-* (otras variantes del proyecto) | dependen de la variante | no disponible | depende | Apache 2.0 / CC-BY 4.0 | no disponible en la informacion proporcionada |
+| Modelos de traduccion comerciales (p. ej. APIs de traduccion) | multiples | no aplica (servicio) | amplio | propietaria | no disponible |
+| NLLB-200 (Meta) | 200 idiomas | no disponible | 200 idiomas | CC-BY-NC (uso no comercial) | no disponible en la informacion proporcionada |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada (por ejemplo, NLLB, M2M100 o modelos comerciales), por lo que no se puede elaborar una comparativa cuantitativa fiable.
+La informacion proporcionada no incluye datos de benchmarks ni tamano de modelos alternativos, por lo que la comparacion cuantitativa se limita a la licencia y la cobertura de idiomas. Frente a alternativas comerciales o a NLLB-200, la ventaja de este modelo es su licencia permisiva (Apache 2.0 o CC-BY 4.0), que permite uso comercial sin restricciones de no-comercialidad.
 
 ## Limitaciones y advertencias
 
-- Ámbito lingüístico restringido: solo traduce desde ca, es, fr, gl, it y pt hacia lt y lv. No cubre direcciones inversas ni otros pares de idiomas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación y errores de traducción: como todo modelo NMT, puede producir traducciones fluentes pero incorrectas en nombres propios, terminología especializada o textos con estructura compleja.
-- Calidad desigual según par: los resultados de BLEU en flores101 varían entre 16,2 (spa-lit) y 23,0 (fra-lav), lo que indica diferencias notables de calidad entre pares.
-- Restricciones de licencia: la licencia es doble (Apache 2.0 o CC-BY 4.0); conviene revisar qué condiciones aplicar en uso comercial y cómo citar la fuente.
-- No se dispone de información sobre la longitud de contexto, lo que limita la planificación de documentos largos (probablemente textos de párrafo, dado el diseño de Marian NMT).
-- No se confirma soporte para despliegue en motores como vLLM o llama.cpp en la información disponible.
-- Los resultados de benchmarks son declarados por el autor y no están verificados por terceros.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; al entrenarse sobre corpus OPUS, puede heredar sesgos de los textos paralelos originales (dominios institucionales, religiosos o de noticias).
+- Riesgo de alucinacion: en traduccion automatica el fenomeno equivalente son omisiones, repeticiones o traducciones inventadas, especialmente en oraciones largas o fuera de dominio; el modelo no dispone de un mecanismo de verificacion.
+- Limitaciones de contexto e idioma: el entrenamiento se orienta a traduccion por oracion, por lo que la coherencia a nivel de documento puede degradarse. Solo cubre las 12 direcciones italico -> baltico indicadas; no traduce en sentido inverso (baltico -> italico) ni entre idiomas dentro del mismo grupo.
+- Restricciones de licencia: el modelo declara doble licencia Apache 2.0 o CC-BY 4.0, lo que permite uso comercial siempre que se cumplan los terminos de atribucion de CC-BY 4.0 si se opta por esa via.
+- Caveats para produccion: los resultados de FLORES-101 en espanol -> lituano y espanol -> leton son los mas bajos del conjunto (16,2 y 17,4 BLEU), por lo que conviene validar la calidad en el dominio concreto antes de desplegar. No hay datos sobre cuantizacion oficial, latencia ni throughput, y el modelo no soporta requisitos modernos como tool calling o gestion de contexto largo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-itc-bat
+- Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-itc-bat
 - Proyecto OPUS-MT: https://github.com/Helsinki-NLP/Opus-MT
-- Framework Marian NMT: https://marian-nmt.github.io/
-- Corpus OPUS: https://opus.nlpl.eu/
-- Pipeline OPUS-MT-train: https://github.com/Helsinki-NLP/Opus-MT-train
-- Dataset FLORES-101: no disponible como enlace en la información proporcionada
-- Dataset Tatoeba: no disponible como enlace en la información proporcionada
+- Marian NMT: https://marian-nmt.github.io/
+- OPUS (corpus): https://opus.nlpl.eu/
+- OPUS-MT-train (pipeline de entrenamiento): https://github.com/Helsinki-NLP/Opus-MT-train

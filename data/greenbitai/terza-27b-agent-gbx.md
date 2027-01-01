@@ -2,113 +2,100 @@
 
 ## Resumen
 
-Terza-27B-Agent-gbx es un modelo de lenguaje de 27.359.638.768 parámetros (≈27,36 mil millones) publicado por GreenBit AI con pesos ternarios, orientado a tareas de agente de terminal y de programación de horizonte largo. Se obtiene por post-entrenamiento a partir de Prism ML Bonsai 2 27B (prism-ml/Ternary-Bonsai-2-27B-mlx-2bit) y conserva el formato, el tamaño y el runtime de GreenBitAI/Ternary-Bonsai-2-27B-gbx, incluida la cabeza de decodificación especulativa en `mtp/`, por lo que funciona como reemplazo directo en gbx-lm. El artefacto ocupa 8,6 GB en disco (8,8 GB de repositorio), lo que permite ejecutar un modelo de 27B en memoria unificada de un Mac Apple Silicon o en una NVIDIA DGX Spark.
+Terza 27B Agent es un modelo de lenguaje de 27.000 millones de parametros con pesos ternarios, desarrollado por GreenBitAI mediante post-entrenamiento sobre Prism ML Ternary-Bonsai-2-27B (en formato MLX de 2 bits). Su proposito es el trabajo de agentes de terminal y programacion de largo horizonte, con un foco explicito en tareas que requieren razonamiento multi-paso y uso de herramientas a traves de una interfaz OpenAI-compatible.
 
-La relevancia del modelo está en su relación entre precisión y huella: según la model card, resuelve el 35,2 % de las tareas de Terminal-Bench 2.1 en pass@1 frente al 26,6 % del Bonsai 2 del que parte y el 44,6 % de un Qwen3.8-27B en BF16, con el mismo tamaño de 8,6 GB que el modelo base ternario. Es, por tanto, un intento de acercar un agente de terminal cuantizado a baja precisión al comportamiento de un modelo de 27B en precisión completa, manteniendo la velocidad de decodificación gracias a la decodificación especulativa.
+El modelo conserva el formato, el tamano y el runtime de GreenBitAI/Ternary-Bonsai-2-27B-gbx, incluyendo la cabeza de borrador (draft head) en `mtp/` para decodificacion especulativa, por lo que funciona como reemplazo directo en gbx-lm. Ocupa 8,6 GB en disco y unos 10 GB de memoria en ejecucion con la cabeza de borrador, lo que permite desplegarlo en Apple Silicon (macOS 15.0 o superior) y en NVIDIA DGX Spark (GB10).
 
-El modelo es multimodal entrada (pipeline `image-text-to-text`): procesa imágenes y texto mediante la torre de visión que Prism ML incluye. Se distribuye con licencia Apache 2.0, requiere gbx-lm v0.8.4 o superior y expone una API compatible con OpenAI, además de las rutas específicas para Codex (`/v1/responses`) y Claude Code (`/v1/messages`). El soporte de hardware es, hoy, muy restringido: macOS 15 o superior sobre Apple Silicon y Linux sobre DGX Spark (GB10).
+Su relevancia actual radica en la eficiencia: con pesos ternarios y decodificacion especulativa consigue 35,2% de pass@1 en Terminal-Bench 2.1 frente al 26,6% de su modelo base, acercandose a la mitad del rendimiento de un Qwen3.8-27B en BF16 (44,6%) con una fraccion del coste de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible de forma explícita. Los tags (`prism_hadamard_qwen35`) apuntan a una familia tipo Qwen3.5 con rotación de Hadamard para la cuantización ternaria; el modelo base es Prism ML Ternary-Bonsai-2-27B. Sin confirmación en la información disponible |
-| Parametros totales | 27.359.638.768 (≈27,36 B) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible (la model card reporta pruebas con prompts de hasta 33k tokens, sin declarar la ventana máxima) |
-| Tipos de cuantizacion | Pesos ternarios en formato gbx; modelo base en MLX 2-bit. No se documentan otros niveles de cuantización |
+| Arquitectura | Transformer con pesos ternarios (etiqueta `prism_hadamard_qwen35`), derivado de Qwen3.5; vision tower incluido |
+| Parametros totales | 27B (segun la denominacion del modelo; recuento sin verificar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se documenta una prueba con prompt de 33.000 tokens) |
+| Tipos de cuantizacion | Ternario (2 bits, formato gbx / prism_hadamard_qwen35) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería MLX; runtime propietario gbx-lm) |
-
-Otros datos: tamaño del repositorio 8,8 GB; pesos en disco 8,6 GB; memoria necesaria en ejecución ≈10 GB incluyendo la cabeza de draft, más la caché de la conversación; pipeline declarado `image-text-to-text`.
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria MLX), empaquetado en repositorio de 8,8 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de que se trata de un transformer de 27B con pesos ternarios, derivado de Prism ML Ternary-Bonsai-2-27B, que a su vez procede de la familia Qwen3.5 según el tag `prism_hadamard_qwen35`. El sufijo "hadamard" sugiere el uso de rotaciones de Hadamard para reducir el error de cuantización ternaria, pero la model card no lo describe. Tampoco se especifican número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. Lo que sí se explicita es el post-entrenamiento por parte de GreenBit AI sobre el modelo base, con foco en trabajo de agente de terminal y de código de horizonte largo, y con modo de razonamiento activable.
+Terza 27B Agent parte de Prism ML Ternary-Bonsai-2-27B-mlx-2bit, un modelo de la familia Qwen3.5 convertido a pesos ternarios (tres valores por peso) mediante cuantizacion con transformada de Hadamard. Sobre esa base, GreenBitAI aplica un post-entrenamiento orientado a tareas de agente (terminal y programacion), manteniendo el formato gbx y la cabeza de borrador `mtp/` que habilita decodificacion especulativa.
 
-El modelo incorpora dos elementos técnicos destacables. El primero es una cabeza de decodificación especulativa en el directorio `mtp/`, que acepta tantas propuestas como la del Bonsai 2 y produce la misma aceleración: en un Mac Studio M2 Ultra, con decodificación greedy y 2.048 tokens generados, la velocidad pasa de 62 tokens/s a 103 tokens/s en código y matemáticas, 79 en chat, 110 en prosa y 74 tras un prompt de 33k tokens. El segundo es un modo de pensamiento con esfuerzo configurable (`low`, `medium`, `xhigh`), que en las tareas más difíciles puede generar decenas de miles de tokens de razonamiento antes de actuar; las evaluaciones publicadas se hicieron con thinking activado, temperatura 1.0, top-p 0.95 y top-k 20.
+Los detalles del dataset de post-entrenamiento, el numero de tokens empleados y si se uso RLHF o DPO no estan disponibles en la informacion proporcionada. La evaluacion reportada se realizo con thinking activado, temperatura 1.0, top-p 0.95 y top-k 20, servida con vLLM; los kernels de gbx-lm redondean de forma distinta y las puntuaciones no se han vuelto a medir en ese runtime.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento activable por petición (`enable_thinking`) o por servidor (`GBX_ENABLE_THINKING=1`), con niveles de esfuerzo `low`, `medium` y `xhigh`.
-- Ejecución de tareas de agente en terminal: la model card sitúa el modelo en el entorno Terminal-Bench 2.1 con el agente Terminus-2 y el harness Harbor.
-- Generación y edición de código dentro de flujos de agente, incluyendo uso sostenido de herramientas a lo largo de muchas iteraciones.
-- Entrada multimodal: lee imágenes además de texto mediante la torre de visión que acompaña al modelo.
-- Compatibilidad con protocolos de agentes de código: API OpenAI (`/v1/chat/completions`), `/v1/responses` para Codex y `/v1/messages` para Claude Code, todo en el mismo puerto 11688.
-- Decodificación especulativa mediante cabeza de draft, activable con `GBX_QWEN35_MTP=on`.
-- Soporte de caché de sesión de agente entre turnos cuando el cliente devuelve el razonamiento del modelo (gbx-lm v0.8.4 o superior).
-- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Generacion de texto conversacional y razonamiento con modo thinking (etiquetas think), configurable con `enable_thinking` y `reasoning_effort` (low, medium, xhigh).
+- Resolucion de tareas de terminal y agentes de programacion de largo horizonte (Terminal-Bench 2.1).
+- Lectura de imagenes mediante el vision tower incluido (pipeline image-text-to-text).
+- Soporte de tool calling y function calling a traves de API compatible con OpenAI.
+- Compatibilidad con tres protocolos de agente en el mismo puerto: `/v1/chat/completions` (OpenAI), `/v1/responses` (Codex) y `/v1/messages` (Claude).
+- Decodificacion especulativa mediante cabeza de borrador (`GBX_QWEN35_MTP=on`).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Agente de terminal autónomo: el modelo está post-entrenado para Terminal-Bench, de modo que puede encadenar comandos, leer salidas y corregir el rumbo en tareas de administración de sistemas o configuración de entornos, con razonamiento previo a cada acción.
-- Automatización de tareas de refactorización en un repositorio: sirviendo el modelo con gbx-lm y conectándolo a Claude Code o Codex a través de `/v1/messages` o `/v1/responses`, el agente puede inspeccionar ficheros, aplicar parches y ejecutar tests en bucle.
-- Asistente de codificación en estación de trabajo Apple Silicon: con 8,6 GB de pesos y unos 10 GB de memoria en ejecución, cabe en un Mac con memoria unificada de 16 GB o más, sin GPU dedicada ni toolkit CUDA.
-- Inferencia en el borde o en dispositivos compactos: la NVIDIA DGX Spark (GB10) es el único Linux soportado, lo que permite desplegar el agente en una máquina de sobremesa de bajo consumo en lugar de un servidor con A100/H100.
-- Procesamiento de documentación técnica con capturas o diagramas: al aceptar entrada de imagen y texto, puede interpretar una captura de pantalla de terminal o un diagrama de arquitectura junto con la pregunta en lenguaje natural.
-- Prototipado de pipelines de agente con API compatible con OpenAI: cualquier cliente escrito contra la API de OpenAI funciona sin adaptadores, lo que reduce el coste de integrar el modelo en un framework de agentes existente.
-- Evaluación comparativa de cuantización ternaria: útil en investigación para medir la degradación de un 27B ternario frente a BF16 en tareas de agente, usando el harness y la configuración publicados.
-- Sustitución directa del Bonsai 2 ternario: al conservar formato, tamaño y runtime, se puede cambiar el modelo en un despliegue gbx-lm existente sin tocar la infraestructura.
+- Agente de terminal autonomo: ejecucion de tareas multi-paso en un entorno de linea de comandos, validado en Terminal-Bench 2.1 con 35,2% de exito por intento y 52,8% con tres intentos; el modelo razona y usa herramientas hasta completar la tarea.
+- Asistente de programacion en CI/CD: uso del servidor OpenAI-compatible para integraciones con herramientas tipo Codex (`/v1/responses`) o Claude (`/v1/messages`), permitiendo que el modelo proponga cambios de codigo y los compruebe mediante comandos.
+- Agente de soporte de entorno local: despliegue en Apple Silicon o DGX Spark sin GPU de datacenter, con ~10 GB de memoria, util para entornos donde la confidencialidad impide enviar datos a la nube.
+- Automatizacion de tareas de instalacion y diagnostico: el modelo puede interpretar salidas de comandos, errores y logs y encadenar acciones correctivas dentro de una sesion de agente.
+- Analisis de capturas de pantalla o imagenes en flujos de desarrollo: gracias al vision tower, puede recibir capturas de errores o interfaces y generar comandos o parches asociados.
+- Razonamiento extendido sobre tareas complejas: con `reasoning_effort=medium` o `xhigh`, puede dedicar decenas de miles de tokens a planificar antes de actuar, adecuado para depuracion de fallos dificiles.
+- Prototipado de agentes con decodificacion especulativa: la cabeza de borrador en `mtp/` acelera la generacion (hasta 103-110 tokens/s en M2 Ultra) para iterar rapidamente sobre prompts y herramientas.
 
 ## Benchmarks y rendimiento
 
-Terminal-Bench 2.1, 89 tareas, tres ejecuciones por modelo, mismo harness (Harbor con agente Terminus-2), thinking activado, temperatura 1.0 / top-p 0.95 / top-k 20, límites de tiempo del agente ×3, servido con vLLM. Porcentaje de éxito:
-
-| Modelo | Pass@1 | Pass@3 |
+| Modelo | Terminal-Bench 2.1 pass@1 | Terminal-Bench 2.1 pass@3 |
 |---|---|---|
-| Bonsai 2 27B | 26,6 | 38,2 |
-| Terza-27B-Agent-gbx | 35,2 | 52,8 |
-| Qwen3.8-27B (BF16) | 44,6 | 65,2 |
+| Bonsai 2 27B | 26,6% | 38,2% |
+| Terza 27B Agent (este modelo) | 35,2% | 52,8% |
+| Qwen3.8-27B (BF16) | 44,6% | 65,2% |
 
-Velocidad de decodificación en tokens/s sobre Mac Studio (M2 Ultra), greedy, 2.048 tokens generados:
+Metricas de velocidad en Mac Studio (M2 Ultra), decodificacion greedy con 2.048 tokens generados (tokens/s):
 
-| Configuración | Código | Matemáticas | Chat | Prosa | Tras prompt de 33k tokens |
+| Configuracion | Codigo | Matematicas | Chat | Prosa | Tras prompt de 33k tokens |
 |---|---|---|---|---|---|
-| Sin cabeza de draft | 62 | 62 | 62 | 62 | 47 |
-| `GBX_QWEN35_MTP=on` | 103 | 103 | 79 | 110 | 74 |
+| Sin cabeza de borrador | 62 | 62 | 62 | 62 | 47 |
+| Con `GBX_QWEN35_MTP=on` | 103 | 103 | 79 | 110 | 74 |
 
-Advertencia del autor: los núcleos de gbx-lm redondean de forma distinta y las puntuaciones de Terminal-Bench no se han vuelto a medir en gbx-lm, solo con vLLM. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks en la información disponible.
+Evaluacion con 89 tareas de Terminal-Bench 2.1, tres ejecuciones por tarea, harness Harbor con agente Terminus-2, thinking activado y servida con vLLM.
 
 ## Requisitos de hardware
 
-- Memoria: aproximadamente 10 GB para pesos y cabeza de draft, más la caché de la conversación, que crece con el contexto (los prompts de 33k tokens ya se han probado).
-- macOS: macOS 15.0 o superior sobre Apple Silicon (arm64). No existe build para Intel.
-- Linux: únicamente NVIDIA DGX Spark (GB10), arm64, glibc 2.39 o superior (DGX OS / Ubuntu 24.04) y driver NVIDIA con soporte de CUDA 13. El binario incluye las librerías CUDA que usa; no hace falta el toolkit.
-- GPU de consumo: no se documenta soporte para RTX 4090, RTX 3090 ni GPUs discretas convencionales; el único Linux soportado es GB10.
-- Despliegue: exclusivamente mediante el binario gbx-lm (v0.8.4 o superior), que sirve una API compatible con OpenAI en el puerto 11688 y ofrece subcomandos `generate` y `chat`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato; vLLM solo se usó en la evaluación del autor.
-- Latencia y throughput: 62 tokens/s sin draft y hasta 103-110 tokens/s con `GBX_QWEN35_MTP=on` en un M2 Ultra; 74 tokens/s tras un prompt de 33k tokens. No hay datos de prompt processing ni de rendimiento en DGX Spark en la información disponible, más allá de la referencia a la model card del modelo base.
+- Memoria: aproximadamente 10 GB para pesos y cabeza de borrador, mas la cache de la conversacion.
+- Apple Silicon: macOS 15.0 o superior, arm64 (sin build para Intel); ejecutable `gbx_lm-darwin-arm64`. En M2 Ultra alcanza 62 tokens/s sin decodificacion especulativa y hasta 110 tokens/s con ella.
+- Linux: solo NVIDIA DGX Spark (GB10), arm64 con glibc 2.39 o superior, driver con soporte CUDA 13; ejecutable `gbx_lm-linux-arm64`.
+- GPU de consumo: no se documenta soporte para RTX ni otras GPUs consumer; no disponible.
+- Opciones de despliegue: gbx-lm v0.8.4 o superior (binario sin dependencia de Python), servidor OpenAI-compatible en el puerto 11688; evaluado tambien con vLLM segun la model card.
+- Throughput: 47-110 tokens/s segun configuracion y longitud del prompt en M2 Ultra; datos de prompt processing y memoria en DGX Spark remitidos a la model card base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Terminal-Bench 2.1 pass@1 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Terminal-Bench 2.1 pass@1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Terza-27B-Agent-gbx | 27,36 B (ternario, 8,6 GB) | no disponible | 35,2 | Apache 2.0 | Hugging Face, runtime gbx-lm |
-| prism-ml/Ternary-Bonsai-2-27B-mlx-2bit (modelo base) | 27 B (ternario, MLX 2-bit) | no disponible | 26,6 (Bonsai 2 27B) | no disponible en esta ficha | Hugging Face, MLX |
-| GreenBitAI/Ternary-Bonsai-2-27B-gbx | 27 B (ternario, 8,6 GB) | no disponible | no disponible (mismo formato y runtime) | Apache 2.0 según el modelo que nos ocupa; verificar en su ficha | Hugging Face, gbx-lm |
-| Qwen3.8-27B (BF16) | 27 B (BF16) | no disponible | 44,6 | no disponible en esta información | Referencia de precisión completa; requiere mucha más memoria |
-
-La comparación relevante es de compromiso: Terza mejora en 8,6 puntos porcentuales el pass@1 de su base ternaria y queda 9,4 puntos por debajo del 27B en BF16, con una huella de disco de 8,6 GB frente a las decenas de GB que exigiría BF16. No hay datos publicados de otras alternativas ternarias o de 2 bits en Terminal-Bench dentro de la información disponible.
+| Terza 27B Agent | 27B (ternario, 2 bits) | no disponible | 35,2% | Apache-2.0 | Hugging Face, gbx-lm |
+| Ternary-Bonsai-2-27B-gbx | 27B (ternario, 2 bits) | no disponible | no disponible | no disponible | Hugging Face, gbx-lm |
+| Bonsai 2 27B (base) | 27B (ternario, 2 bits) | no disponible | 26,6% | no disponible | Hugging Face (MLX) |
+| Qwen3.8-27B (BF16) | 27B (BF16) | no disponible | 44,6% | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Trazabilidad limitada: el modelo tiene 2 descargas y 0 likes en el momento de la ficha, sin validación independiente de la comunidad.
-- Los resultados de Terminal-Bench se midieron con vLLM y no se han replicado en gbx-lm, cuyos núcleos redondean de forma distinta; el rendimiento real en el runtime de despliegue puede diferir.
-- La ventana de contexto no se declara; solo hay evidencia de funcionamiento con prompts de 33k tokens. Planificar despliegues con contextos mayores es arriesgado sin verificación.
-- Idiomas soportados no declarados: no hay garantía de calidad fuera del inglés, ni datos de evaluación multilingüe.
-- Precisión ternaria: aunque el modelo recupera parte de la capacidad del BF16, sigue 9,4 puntos por debajo en pass@1 en Terminal-Bench; es esperable degradación en tareas que requieran precisión numérica fina.
-- El modo de pensamiento puede consumir decenas de miles de tokens antes de actuar, lo que incrementa latencia y coste; hay que ajustar `reasoning_effort` y `--max-tokens` en producción.
-- Riesgo de alucinación y de acciones erróneas en agentes de terminal: no se documentan evaluaciones de seguridad, alineamiento ni tasas de alucinación.
-- Restricciones de despliegue: no hay soporte para Linux x86 con GPUs convencionales, ni para Intel en Mac, ni integración con vLLM, llama.cpp u Ollama para este formato. El binario gbx-lm es la única vía.
-- Licencia Apache 2.0 permite uso comercial, pero no se especifican términos adicionales del modelo base ni de la torre de visión; conviene revisar las fichas de Prism ML antes de un despliegue comercial.
-- Sesgos: no disponible (no se publica ninguna evaluación de sesgo).
+- Las puntuaciones de Terminal-Bench se midieron con vLLM; los kernels de gbx-lm redondean de forma distinta y no se han re-medido, por lo que el rendimiento en el runtime recomendado puede diferir.
+- Los resultados dependen del modo thinking: sin activarlo, el rendimiento en tareas de agente sera inferior al reportado.
+- El modelo razona antes de responder; con `reasoning_effort=xhigh` puede consumir decenas de miles de tokens, por lo que conviene fijar `max-tokens` amplios y controlar costes de latencia.
+- La compatibilidad de plataforma es muy restrictiva: solo Apple Silicon con macOS 15.0+ o NVIDIA DGX Spark; no hay soporte documentado para otras GPUs ni Linux x86.
+- La cuantizacion ternaria introduce perdida de precision frente al modelo BF16 de referencia (44,6% frente a 35,2%), especialmente en tareas de razonamiento exigente.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingue.
+- Licencia Apache-2.0: uso comercial permitido con atribucion y conservacion de avisos; verificar las condiciones de los modelos base (Bonsai 2 y Qwen3.5) en caso de redistribucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GreenBitAI/Terza-27B-Agent-gbx
-- Modelo base (Prism ML Ternary-Bonsai-2-27B-mlx-2bit): https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-mlx-2bit
-- Modelo del mismo formato y runtime (GreenBitAI/Ternary-Bonsai-2-27B-gbx): https://huggingface.co/GreenBitAI/Ternary-Bonsai-2-27B-gbx
+- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-mlx-2bit
+- Version previa de GreenBitAI: https://huggingface.co/GreenBitAI/Ternary-Bonsai-2-27B-gbx
 - Runtime gbx-lm: https://github.com/GreenBitAI/gbx-lm
-- Descarga del binario gbx-lm (macOS arm64): https://github.com/GreenBitAI/gbx-lm/releases/latest/download/gbx_lm-darwin-arm64.tar.gz
-- Descarga del binario gbx-lm (Linux arm64, DGX Spark): https://github.com/GreenBitAI/gbx-lm/releases/latest/download/gbx_lm-linux-arm64.tar.gz
-- Búsqueda web: no se han encontrado papers, blogs ni demos independientes sobre este modelo; los resultados devueltos por la búsqueda no guardan relación con el modelo y se han descartado.

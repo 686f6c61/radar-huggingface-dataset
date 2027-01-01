@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "berkimren/substation-equipment-15c-yolo26s-seg-640-v1",
+  "slug": "berkimren-substation-equipment-15c-yolo26s-seg-640-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/substation-equipment-15c-yolo26s-seg-640-v1",
+  "created_at": "2027-01-01T02:57:14.000Z",
+  "updated_at": "2027-01-01T02:57:46.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo26",
+    "instance-segmentation",
+    "critical-infrastructure",
+    "substation",
+    "energy",
+    "inspection",
+    "image-segmentation",
+    "dataset:berkimren/substation-equipment-15c-yoloseg",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20709019,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Electric substation equipment segmentation (15 classes)",
+      "metric": "box mAP@50",
+      "value": 0.65929
+    },
+    {
+      "task": null,
+      "dataset": "Electric substation equipment segmentation (15 classes)",
+      "metric": "box mAP@50-95",
+      "value": 0.39802
+    }
+  ],
+  "sources": []
+}

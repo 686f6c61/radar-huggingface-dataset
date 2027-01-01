@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/aquilesfd__something-something",
+  "slug": "slm-records-aquilesfd__something-something",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/aquilesfd__something-something",
+  "created_at": "2026-12-31T21:36:36.000Z",
+  "updated_at": "2026-12-31T21:36:39.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "something_something",
+    "custom_code",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 75394106,
+  "parameters_human": "75.4M",
+  "storage_bytes": 603178516,
+  "storage_human": "603 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

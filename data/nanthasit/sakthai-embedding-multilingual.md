@@ -1,82 +1,90 @@
 # Nanthasit/sakthai-embedding-multilingual
 
 ## Resumen
-SakThai Multilingual Embedding es un modelo de embeddings de frases basado en BERT, desarrollado por Nanthasit como parte de la familia SakThai, que genera representaciones vectoriales de 384 dimensiones con capacidad cross-lingual. Su propósito es mapear frases de significado similar cerca unas de otras en el espacio vectorial independientemente del idioma, lo que permite recuperación semántica multilingüe sin traducción intermedia.
+SakThai Embedding Multilingual es un modelo de embeddings de frases basado en BERT, desarrollado por Nanthasit bajo el ecosistema SakThai. Produce representaciones vectoriales de 384 dimensiones con capacidad cross-lingual: frases con significado equivalente se proyectan cerca en el espacio vectorial independientemente del idioma, lo que permite recuperación semántica multilingüe sin traducción intermedia. Está afinado a partir de microsoft/Multilingual-MiniLM-L12-H384 (denominado "Multilingual-MiniLM-L12-H384" en los metadatos), con 117.653.760 parámetros y un vocabulario multilingüe de aproximadamente 250.000 tokens que cubre más de 50 idiomas.
 
-El modelo se construye sobre `microsoft/Multilingual-MiniLM-L12-H384`, con 117 millones de parámetros y aproximadamente 470 MB en safetensors fp32, lo que lo hace ejecutable en CPU y adecuado para despliegues en entornos con recursos limitados. Soporta más de 50 idiomas mediante el vocabulario multilingüe de MiniLM (250K tokens).
-
-Su relevancia actual radica en su uso como etapa de recuperación (retrieval) en pipelines RAG multilingües y en tareas de búsqueda semántica, con compatibilidad con Text Embeddings Inference y endpoints, y publicado bajo licencia MIT.
+Su relevancia actual reside en que está pensado como la etapa de recuperación (retrieval) de pipelines RAG multilingües, con inferencia viable en CPU y un tamaño de repositorio de 0,5 GB (470 MB en fp32). La arquitectura ligera (familia MiniLM) lo hace adecuado para entornos edge y despliegue con Text Embeddings Inference. La model card advierte explícitamente de que no se ha medido ninguna puntuación de calidad: el conjunto de test `sakthai-bench-v1` se utilizó en el entrenamiento, por lo que no sirve para evaluarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (MiniLM-L12-H384), transformer encoder |
+| Arquitectura | BERT-based transformer (sentence-transformers), derivada de microsoft/Multilingual-MiniLM-L12-H384 |
 | Parametros totales | 117.653.760 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors fp32; la cuantizacion depende del runtime de despliegue) |
-| Idiomas soportados | multilingue, mas de 50 idiomas |
-| Licencia | MIT |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors fp32, 470 MB) |
+| Idiomas soportados | multilingue, 50+ idiomas (vocabulario MiniLM multilingue, 250K tokens) |
+| Licencia | mit |
 | Formato de pesos | safetensors (libreria sentence-transformers) |
+| Dimension de embeddings | 384 |
+| Tamano del repositorio | 0,5 GB |
 
 ## Arquitectura y entrenamiento
-El modelo es un encoder transformer BERT (MiniLM) de 12 capas, derivado de `microsoft/Multilingual-MiniLM-L12-H384`, afinado con la librería sentence-transformers para producir embeddings de frases de 384 dimensiones. Los embeddings no vienen normalizados por defecto; el autor indica que debe pasarse `normalize_embeddings=True` si se requiere.
+El modelo es una red transformer codificador de tipo BERT (family MiniLM, 12 capas), afinada para tareas de sentence-similarity y feature-extraction mediante la libreria sentence-transformers. La arquitectura MiniLM reduce el coste frente a BERT base manteniendo la calidad de representacion; el vocabulario multilingue de 250.000 tokens permite tokenizar sin problemas palabras fuera del ingles, lo que habilita el comportamiento cross-lingual.
 
-El entrenamiento (fine-tuning) se realizó sobre los conjuntos de datos listados en la model card: `sakthai-combined-v6`, `sakthai-combined-v7`, `sakthai-kaggle-notebooks`, `sakthai-irrelevance-supplement`, `food-penguin-v1`, `SimpleToolCalling` y `sakthai-bench-v1`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada de los datos ni si se emplearon técnicas como RLHF o DPO.
+El afinado parece haberse realizado sobre conjuntos de datos del propio autor relacionados con el ecosistema SakThai: `sakthai-combined-v6`, `sakthai-combined-v7`, `sakthai-kaggle-notebooks`, `sakthai-irrelevance-supplement`, `food-penguin-v1`, `SimpleToolCalling` y `sakthai-bench-v1`. No se documenta en la informacion proporcionada el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplico RLHF/DPO. La model card indica que `sakthai-bench-v1` fue usado en entrenamiento, lo que invalida su uso como test independiente.
 
 ## Capacidades
-- Generación de embeddings de frases de 384 dimensiones para similitud semántica y feature extraction.
-- Búsqueda semántica cross-lingual: una consulta puede recuperar documentos en otro idioma.
-- Recuperación para pipelines RAG multilingües.
-- Similitud de frases y emparejamiento semántico.
-- Inferencia en CPU y en entornos edge.
-- Compatibilidad con Text Embeddings Inference y endpoints.
-- Codificación por lotes para corpus grandes vía `model.encode(..., batch_size=...)`.
-- No es un modelo generativo: no realiza generación de texto, tool calling ni razonamiento multi-paso.
+- Generacion de embeddings de frases de 384 dimensiones con normalizacion configurable (`normalize_embeddings=True`).
+- Similitud semantica cross-lingual: consulta en un idioma y recuperacion en otro distinto.
+- Busqueda semantica multilingue sobre corpus en mas de 50 idiomas.
+- Soporte para pipelines RAG como etapa de retrieval (vector store + encoder).
+- Codificacion por lotes para grandes corpus (`batch_size` configurable) y streaming desde disco.
+- Inferencia en CPU verificada y orientada a entornos edge.
+- Compatibilidad con Text Embeddings Inference (tags `text-embeddings-inference`, `endpoints_compatible`).
+- No dispone de generacion de texto, tool calling ni capacidades de vision: es un modelo unicamente de embeddings.
 
 ## Casos de uso
-- Búsqueda semántica multilingüe en corpus documentales: se codifican documentos en distintos idiomas y las consultas en un idioma recuperan los fragmentos relevantes en otro, gracias a la alineación cross-lingual de los embeddings de 384 dimensiones.
-- Pipeline RAG multilingüe: actúa como etapa de recuperación antes de un LLM generador, almacenando embeddings en FAISS o Qdrant y filtrando los fragmentos más similares a la consulta.
-- Deduplicación de textos multilingües: la similitud coseno entre embeddings permite detectar documentos duplicados o casi duplicados escritos en diferentes idiomas.
-- Clustering y análisis de corpus: agrupar tickets, comentarios o noticias por temática independientemente del idioma de origen.
-- Clasificación de texto por similitud: etiquetar entradas comparando su embedding con prototipos de cada clase, útil cuando no hay datos etiquetados suficientes para entrenar un clasificador.
-- Motores de recomendación o matching de contenidos cross-lingual: emparejar perfiles, productos o contenidos con descripciones en idiomas distintos.
-- Sistemas en edge o CPU: al ejecutarse en CPU con ~118 M de parámetros, sirve para búsqueda semántica en dispositivos sin GPU.
+- Busqueda semantica multilingue en base de documementacion: indexar los documentos en FAISS o Qdrant con los embeddings de 384 dimensiones y lanzar consultas en castellano que recuperan fragmentos en ingles, frances o japones sin traduccion previa.
+- Etapa de retrieval en RAG: insertar el modelo en el pipeline antes del generador, recuperando top-k fragmentos por similitud coseno para construir el contexto del LLM.
+- Clasificacion y clusterizacion de tickets de soporte: agrupar incidencias similares en distintos idiomas usando similitud entre embeddings y umbrales coseno.
+- Deduplicacion de contenido en grandes corpus: localizar documentos o parrafos casi identicos entre idiomas codificando por lotes y comparando vectores.
+- Recomendacion semantica en catalogo multilingue: emparejar consultas de usuario con descripciones de producto en otro idioma mediante similitud vectorial.
+- Moderacion y deteccion de similitud tematica: comparar publicaciones o comentarios en tiempo real gracias a la baja latencia de un modelo de ~118M parametros.
+- Despliegue en dispositivos con recursos limitados: usar el modelo en API de embeddings en CPU (Text Embeddings Inference) para servicios con budgets de memoria reducidos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se ha medido ninguna puntuación de calidad para este modelo, que `sakthai-bench-v1` es un conjunto de test pero el modelo fue entrenado en él, y que por tanto no debe usarse ese test para evaluarlo.
+No se han publicado resultados de benchmarks cuantativos en la informacion disponible. La propia model card indica que no se ha medido ninguna puntuacion de calidad y que `sakthai-bench-v1` no puede usarse como test porque fue parte del entrenamiento.
+
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| MMLU | no disponible | modelo de embeddings, no aplicable |
+| MTEB | no disponible | |
+| SakThai bench-v1 | no evaluable | usado en entrenamiento, segun el autor |
 
 ## Requisitos de hardware
-- Inferencia en CPU verificada localmente según la model card.
-- Tamaño del repositorio: 0.5 GB; pesos fp32 de ~470 MB (~118 M de parámetros).
-- VRAM estimada en GPU: no disponible de forma exacta; por tamaño de pesos, inferencia en fp32 requiere del orden de 1 GB o menos, y en fp16 aproximadamente la mitad.
-- Cabe en GPU de consumo (por ejemplo RTX 4090 o inferiores) y en CPU; ejecutable en entornos edge.
-- Opciones de despliegue: sentence-transformers, Text Embeddings Inference (compatible con endpoints).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: ~0,5 GB en fp32 (470 MB de pesos), con overhead de activaciones y tokenizador; en cuantizacion int8/bfloat16 reduciria, aunque no se publican versiones cuantizadas.
+- GPU recomendadas: no es necesario GPU; en consumer cabe en cualquier tarjeta minima (GTX 1050, RTX 2060 o superiores) y funciona en CPU.
+- Inferencia en CPU verificada localmente, segun el autor.
+- Despliegue: sentence-transformers, Text Embeddings Inference (endpoints compatibles); no existe format GGUF/Ollama publicado.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension del embedding | Licencia | Notas |
+| Modelo | Parametros | Dimension embeddings | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nanthasit/sakthai-embedding-multilingual | 117,7 M | no disponible | 384 | MIT | Base Multilingual-MiniLM-L12-H384; CPU-friendly |
-| microsoft/Multilingual-MiniLM-L12-H384 | no disponible en esta informacion | no disponible | 384 | no disponible en esta informacion | Modelo base del anterior |
-| Alternativas de embeddings multilingues del mismo tamaño | no disponible en esta informacion | no disponible | no disponible | no disponible | No se proporcionan datos comparativos en la informacion disponible |
+| Nanthasit/sakthai-embedding-multilingual | 117.653.760 | 384 | no disponible | MIT | Hugging Face (sentence-transformers) |
+| microsoft/Multilingual-MiniLM-L12-H384 (base) | ~118M | 384 | no disponible | MIT | Hugging Face |
+| massive/multilingual-MiniLM-L12-H384 | ~118M | 384 | no disponible | MIT | Hugging Face |
+| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | ~118M | 384 | no disponible | Apache 2.0 | Hugging Face |
+
+Las alternativas equivalen a modelos de la misma familia base que no aplican el afinado sobre los datasets SakThai; el modelo de Nanthasit hereda el tamano y dimension de MiniLM pero no publica metricas que permitan comparar calidad frente a ellos.
 
 ## Limitaciones y advertencias
-- La model card advierte de que no se ha medido ninguna puntuación de calidad y que el modelo fue entrenado sobre `sakthai-bench-v1`, por lo que ese test no es válido para evaluarlo.
-- Los embeddings no están normalizados por defecto; en caso de usar similitud coseno conviene aplicar `normalize_embeddings=True` o normalizar manualmente.
-- Al ser un modelo de embeddings no generativo, no soporta generación de texto, tool calling ni razonamiento multi-paso.
-- La longitud máxima de secuencia no está documentada en la información disponible, lo que limita saber cómo trata entradas muy largas.
-- Es un modelo cross-lingual, pero el rendimiento por idioma concreto no está cuantificado y puede variar según el idioma.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre calidad ni rendimiento.
-- Riesgo de sesgos y de comportamiento impredecible en dominios no cubiertos por los datasets de entrenamiento.
+- No existe calidad medida por el autor; `sakthai-bench-v1` no es un test valido porque se uso en el entrenamiento.
+- Es utiilzado como etapa de retrieval; no genera texto ni soporta tool calling, por lo que no debe confundirse con un LLM.
+- Riesgo de alucinacion en el sentido de similitudes espurias: sin normalizacion `normalize_embeddings=True`, las similitudes coseno pueden variar de escala.
+- La longitud maxima de contexto (tokens por frase) no esta documentada en la informacion proporcionada.
+- Sesgos del modelo base Multilingual-MiniLM, principalmente dominio del ingles en el vocabulario y en la distribucion de entrenamiento.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre calidad en produccion.
+- Los conjuntos de datos usados para el afinado no son benchmarks abiertos estandares, lo que dificulta reproducir resultados y compararlos con otros modelos.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-embedding-multilingual
-- Modelo base: https://huggingface.co/microsoft/Multilingual-MiniLM-L12-H384
+- Hugging Face: https://huggingface.co/Nanthasit/sakthai-embedding-multilingual
 - Perfil del autor: https://huggingface.co/Nanthasit
-- Perfil de GitHub: https://github.com/beer-sakthai
-- Colección SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
+- GitHub: https://github.com/beer-sakthai
+- Coleccion SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
 - Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
-- Modelo hermano: https://huggingface.co/Nanthasit/Sak-Gem
+- Modelo favorito de la familia: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- Modelo base: microsoft/Multilingual-MiniLM-L12-H384 (https://huggingface.co/microsoft/Multilingual-MiniLM-L12-H384)

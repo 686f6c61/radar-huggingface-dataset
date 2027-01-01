@@ -1,107 +1,102 @@
 # anoane/DeepSeek-V4.1-Flash-1214-fitq2-3.25bpw-anemone-recipe
 
 ## Resumen
+Este repositorio no contiene los pesos del modelo, sino una receta de instalación y despliegue: el paquete `anemone-fitq2-3.25bpw-1214-v0.0.24-beta` de Anemone, un motor de inferencia para Linux escrito en C y CUDA que sirve el modelo a través de una API HTTP compatible con OpenAI con 1M de tokens de contexto por sesión. El modelo en cuestión es DeepSeek-V4.1-Flash-1214, publicado por `deepseek-ai`, en su versión cuantizada a 3.25 bits por peso (FITQ 2.0) elaborada por AdrienBrault.
 
-DeepSeek-V4.1-Flash-1214-fitq2-3.25bpw-anemone-recipe es una receta de instalación publicada por el usuario anoane en Hugging Face, no un modelo con pesos propios. El repositorio contiene scripts, ficheros de configuración y claves de ejemplo que permiten servir el modelo DeepSeek-V4.1-Flash-1214 de DeepSeek combinando dos fuentes de pesos: los pesos originales de DeepSeek (atención, expertos compartidos, embeddings, cabeza de salida, capas draft, tablas de n-gramas y visión) y un mapa FITQ 2.0 de 3,25 bits por peso de AdrienBrault que aporta los expertos enrutados de las 40 capas MoE.
+La receta combina dos repositorios: el mapa cuantizado `AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw` (expertos enrutados de las 40 capas MoE) y los pesos originales de DeepSeek (atención, expertos compartidos, embeddings, cabeza, capas draft, tablas n-gram y visión). Está orientada a cuatro NVIDIA CMP 170HX de 64 GB (o reconstruidas a 80 GB), con o sin una RTX PRO 6000.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 1 millón de tokens de ventana de contexto (según las sesiones de 1M tokens citadas en la receta) y capacidad multimodal texto-imagen en el split `pp5_fitq2`. La receta está pensada para desplegar este modelo cuantizado en hardware de gama alta: cuatro NVIDIA CMP 170HX de 64 GB (clase de cómputo 8.0) en configuración tensor-paralela `tp4_fitq2`, o esas mismas cuatro tarjetas más una RTX PRO 6000 Blackwell de 96 GB en paralelo de pipeline `pp5_fitq2`.
-
-La relevancia de esta publicación radica en que documenta de forma detallada y reproducible un despliegue real de un MoE de gran tamaño (729,5 GB de pesos descargados, 195,32 GiB de tablas de n-gramas en memoria host) sin necesidad de generar un paquete `.anemone` de 517 GB, cargando directamente desde los dos directorios de Hugging Face con Anemone v0.0.22-beta. Es un claro ejemplo de infraestructura de inferencia open source para modelos MoE cuantizados a baja precisión.
+Es relevante porque muestra una vía para servir un modelo DeepSeek MoE de gran escala con contexto de 1M tokens sobre hardware con arquitectura Ampere (compute class 8.0), sin necesidad de generar un pack `.anemone` intermedio (517 GB) y con carga directa desde los dos directorios de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) con 40 capas MoE enrutadas, capas de atención, expertos compartidos, tablas de n-gramas y torre de visión (modelo base DeepSeek-V4.1-Flash-1214) |
-| Parametros totales | no disponible (los pesos del modelo base suman aproximadamente 729,5 GB en el repositorio combinado; el mapa FITQ 2.0 pesa 219,2 GB) |
+| Arquitectura | Transformer MoE (40 capas MoE enrutadas, segun la receta; arquitectura detallada no disponible) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (sesiones de 1M tokens citadas en la receta) |
-| Tipos de cuantizacion | FITQ 2.0 a 3,25 bits por peso (bpw) para los expertos enrutados de las 40 capas MoE; resto de componentes en los pesos originales de DeepSeek |
+| Longitud de contexto | 1.000.000 tokens por sesion (1M) |
+| Tipos de cuantizacion | FITQ 2.0 a 3,25 bpw aplicado a los expertos enrutados; el resto en pesos originales DeepSeek |
 | Idiomas soportados | no disponible |
-| Licencia | AGPL-3.0 (licencia del repositorio de la receta; la licencia y condiciones de los pesos que se combinan dependen de los repositorios originales) |
-| Formato de pesos | safetensors (repo original DeepSeek-V4.1-Flash-1214 y carpeta FITQ 2.0 de AdrienBrault); no hay pesos en este repositorio |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | Safetensors (dos carpetas HF: original + mapa FITQ 2.0); pack `.anemone` opcional |
+
+Nota: los pesos no se incluyen en este repositorio; el tamaño del repo es 0,0 GB.
 
 ## Arquitectura y entrenamiento
+Según la información disponible, el modelo base DeepSeek-V4.1-Flash-1214 es un modelo MoE con 40 capas MoE enrutadas. La receta de cuantización FITQ 2.0 (desarrollada por AdrienBrault sobre el formato de Morrowmake/fitq) sustituye exclusivamente los expertos enrutados por versiones cuantizadas a 3,25 bits por peso, manteniendo en pesos originales la atención, los expertos compartidos, los embeddings, la cabeza de predicción, las capas draft, las tablas de n-gramas y los módulos de visión. El total del mapa FITQ ocupa 219,2 GB.
 
-La receta no define un modelo nuevo, sino que ensambla el modelo DeepSeek-V4.1-Flash-1214 de DeepSeek con un mapa de cuantización FITQ 2.0 publicado por AdrienBrault. Del repositorio oficial de DeepSeek se toman todos los componentes excepto los expertos enrutados de las 40 capas MoE: atención, expertos compartidos, embeddings, cabeza de salida, capas draft, tablas de n-gramas y torre de visión. De la carpeta FITQ 2.0 se toman únicamente los expertos enrutados, cuantizados a 3,25 bits por peso.
-
-La receta confirma explícitamente que el despliegue es "opt-in and lossy": los expertos enrutados están cuantizados, por lo que hay una pérdida de calidad frente a los pesos originales. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO; tampoco se describen innovaciones concretas de la arquitectura más allá de lo que implica el formato MoE y la presencia de capas draft y tablas de n-gramas (compatibles con decodificación especulativa y predicción asistida por n-gramas, aunque el detalle técnico no se explicita).
-
-El motor de inferencia empleado es Anemone v0.0.22-beta, que carga los pesos directamente desde dos directorios de Hugging Face (`--safetensors_dir` para el modelo oficial y `--fitq2_dir` para el mapa FITQ 2.0) sin conversión ni empaquetado previo. La primera puesta en marcha verifica los 219,2 GB del mapa contra su lista SHA-256 (unos 20 s según la receta; 55,2 s y 68,9 s en arranques completos).
+El motor Anemone (v0.0.24-beta) carga los pesos directamente desde las dos carpetas de Hugging Face mediante los parámetros `--safetensors_dir` (pesos originales) y `--fitq2_dir` (mapa cuantizado), sin conversión intermedia. Incluye tablas de n-gramas de 195,32 GiB que residen íntegramente en memoria host. La receta soporta tres configuraciones de particionado: `tp4_fitq2` (tensor paralelo en 4 tarjetas, solo texto), `pp4_fitq2` (pipeline en 4 tarjetas, texto e imágenes) y `pp5_fitq2` (pipeline en 5 tarjetas incluyendo la RTX PRO 6000, texto e imágenes). No hay información sobre tokens de entrenamiento, composición del dataset ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto en modo chat con ventana de contexto de hasta 1M tokens.
-- Razonamiento multi-paso mediante arquitectura MoE, con expertos enrutados y expertos compartidos.
-- Capacidad multimodal texto-imagen en el split `pp5_fitq2`, que incluye la torre de visión del modelo original.
-- Decodificación asistida con capas draft y tablas de n-gramas (195,32 GiB de tablas que se mantienen en memoria host), orientada a acelerar la generación.
-- Despliegue multiusuario concurrente en `pp5_fitq2` (16 sesiones simultáneas de 1M tokens) y uso monousuario o por turnos en `tp4_fitq2` (1 sesión de 1M tokens, solo texto).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de código, matemáticas o agentes: no disponibles de forma explícita en la información proporcionada, aunque el modelo base DeepSeek está orientado a generación y razonamiento.
+- Generación de texto y razonamiento de alto nivel (características propias de la familia DeepSeek-V4.1, no detalladas en la información disponible).
+- Código y matemáticas: no disponible explícitamente en la ficha; se asume soporte por categoría de modelo, pero no hay confirmación en el texto.
+- Procesamiento de imágenes: disponible en los modos `pp4_fitq2` y `pp5_fitq2` (los módulos de visión provienen de los pesos originales de DeepSeek).
+- Contexto extremo: sesiones de hasta 1M tokens por conversación.
+- Servicio mediante API HTTP compatible con OpenAI (permite integración directa con clientes existentes).
+- Anemone soporta múltiples sesiones concurrentes según la partición (1 a 24 según la tarjeta).
+- Tool calling / function calling: no disponible explícitamente.
+- Modo thinking: no disponible.
 
 ## Casos de uso
-
-- Atención al cliente automatizada con contexto largo: el modelo admite sesiones de hasta 1M tokens, lo que permite mantener el historial completo de una conversación extensa o un expediente de cliente sin truncar. Adecuado para el split `pp5_fitq2`, que soporta 16 sesiones simultáneas.
-- Análisis de documentos extensos: el contexto de 1M tokens permite procesar informes, contratos o bases de conocimiento completas en una sola pasada, reduciendo la necesidad de fragmentar y recuperar. La receta está orientada a una máquina con 256 GiB de RAM host, lo que es coherente con cargas de documentos largos.
-- Asistente de código en pipelines internos: el modelo base DeepSeek está orientado a generación de texto y el despliegue expone un endpoint HTTP con `/health` y `/models`, integrable en herramientas de desarrollo. No obstante, el detalle de soporte de tool calling no está documentado en la receta.
-- Procesamiento de imágenes con preguntas en lenguaje natural en el split `pp5_fitq2`: la torre de visión del modelo original permite entrada de imágenes junto al texto, útil para revisión de capturas, tickets o diagramas.
-- Despliegue de laboratorio o investigación en GPU de clase de cómputo 8.0: el split `tp4_fitq2` está diseñado para cuatro CMP 170HX de 64 GB, un hardware poco habitual pero asequible en entornos de investigación, lo que permite experimentar con un MoE de gran tamaño.
-- Servicio multiusuario de pruebas: el split `pp5_fitq2` ofrece 16 sesiones de 1M tokens concurrentes, adecuado para equipos internos que necesitan evaluar el modelo en flujos reales antes de invertir en hardware más grande.
-- Reproducción de recetas de cuantización: la receta documenta de forma reproducible el ensamblaje de pesos originales con un mapa FITQ 2.0 a 3,25 bpw, útil como base para validar futuras versiones del motor Anemone o del formato FITQ.
+- Atención al cliente con conversaciones muy largas: el motor mantiene sesiones de hasta 1M tokens, lo que permite gestionar historiales de conversación extensos sin truncar contexto. Adecuado para entornos con pocos usuarios concurrentes por sesión.
+- Análisis de documentos extensos: procesar informes, contratos o libros completos en una sola llamada de 1M tokens, reduciendo la necesidad de fragmentación y recuperación.
+- Procesamiento de imágenes documentales: en modo `pp4_fitq2` o `pp5_fitq2`, el modelo puede recibir imágenes junto con texto, útil para extracción y análisis de documentos escaneados.
+- Despliegue privado de un LLM grande en infraestructura Ampere (CMP 170HX): la receta permite servir un DeepSeek-V4.1 cuantizado a 3,25 bpw en 4 tarjetas con 64 GB, con hasta 2 sesiones simultáneas.
+- Servicio multi-usuario con pipeline: en `pp5_fitq2` con RTX PRO 6000 se alcanzan 16 sesiones concurrentes, adecuado para entornos de equipo con usuarios compartiendo la cola del pipeline.
+- Integración vía API OpenAI: el motor expone endpoints compatibles que permiten conectar clientes existentes (librerías oficiales de OpenAI, frameworks de agentes) sin adaptar código.
+- Reconstrucción de packs para despliegues reproducibles: aunque el pack `.anemone` es opcional, es posible generarlo (517 GB) para evitar la verificación SHA-256 del mapa en el primer arranque.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
-Únicos datos de rendimiento disponibles (tiempos de arranque del servidor hasta la primera respuesta en `/health`, medidos el 28 de diciembre de 2026):
+La ficha sí incluye datos operativos de arranque (v0.0.22-beta, servidor hasta primera respuesta en `/health`):
 
-| Configuracion | Desde dos carpetas | Con paquete `.anemone` |
+| Particionado | Desde las dos carpetas | Con pack |
 |---|---:|---:|
 | TP4_FITQ2 | 35,8 s | 35,1 s |
 | PP5_FITQ2 | 49,0 s | 53,4 s |
 
-La receta indica que las diferencias de unos segundos no son significativas y que la primera puesta en marcha añade unos 20 s de verificación SHA-256 del mapa (55,2 s y 68,9 s en total). No se aportan datos de throughput, latencia por token ni calidad comparada con los pesos originales más allá de que las respuestas greedy coinciden en tokens entre los modos con y sin paquete.
+La validación inicial del mapa (219,2 GB frente a su lista SHA-256) tarda unos 20 s en el primer arranque. No hay medidas de throughput publicadas.
 
 ## Requisitos de hardware
-
-- VRAM: el mapa FITQ 2.0 ocupa 219,2 GB y el total de pesos descargados es de 729,5 GB, repartidos entre cuatro CMP 170HX de 64 GB (256 GB de VRAM en `tp4_fitq2`) o esas cuatro tarjetas más una RTX PRO 6000 Blackwell de 96 GB (352 GB en `pp5_fitq2`).
-- GPUs recomendadas: cuatro NVIDIA CMP 170HX de 64 GB (clase de cómputo 8.0) para `tp4_fitq2`; las mismas cuatro más una RTX PRO 6000 Blackwell de 96 GB para `pp5_fitq2`. No cabe en GPU de consumo.
-- Disco: 729,5 GB preferiblemente en NVMe rápido, ya que cada arranque lee los pesos completos. Las dos carpetas pueden residir en discos distintos.
-- Memoria host: entre 205 y 217 GiB libres al arrancar el servidor, porque las tablas de n-gramas (195,32 GiB) permanecen en RAM y el motor deja libre 8 GiB o una trigésima segunda parte de la memoria. Una máquina con 256 GiB es suficiente si apenas tiene otras cargas.
-- Software: Linux x86-64, driver NVIDIA, CUDA 13.5 en `/usr/local/cuda`, GCC 14.2, GNU Make, git y curl; Python 3.10 o superior solo para las descargas.
-- Despliegue: Anemone v0.0.22-beta (compilado desde el código fuente con `scripts/10_build.sh`); la receta incluye scripts idempotentes de verificación de host, compilación, descarga de pesos, instalación como servicio y smoke test. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Solo se documentan tiempos de arranque y que las respuestas greedy de 341 a 400 tokens coincidían entre modos.
+- VRAM estimada: el modelo cuantizado requiere cuatro NVIDIA CMP 170HX de 64 GB (o reconstruidas a 80 GB); opcionalmente una RTX PRO 6000 Blackwell de 96 GB para `pp5_fitq2`. El mapa FITQ 2.0 ocupa 219,2 GB en disco.
+- GPU recomendadas: NVIDIA CMP 170HX (compute class 8.0), RTX PRO 6000 Blackwell 96 GB.
+- No cabe en GPU de consumo estándar (RTX 4090, etc.): el modelo completo distribuido en FITQ 2.0 exige al menos 4 tarjetas de 64 GB.
+- Software: x86-64 Linux, driver NVIDIA, CUDA 13.5 en `/usr/local/cuda`, GCC 14.2, GNU Make, git, curl; Python 3.10+ para descargas y 3.12+ para generar packs.
+- Host memory: 205-217 GiB libres al arrancar (195,32 GiB de tablas n-gramas en RAM); una máquina con 256 GiB es suficiente si hay poca carga adicional.
+- Almacenamiento: 729,5 GB, preferentemente en NVMe PCIe 5.0; los dos directorios pueden residir en discos distintos.
+- Opciones de despliegue: motor Anemone v0.0.24-beta con soporte de `--safetensors_dir` y `--fitq2_dir`, API compatible OpenAI; particiones `tp4_fitq2`, `pp4_fitq2`, `pp5_fitq2`.
+- Capacidad de sesiones: 1 en `tp4_fitq2` (64 GB), 2 con `pp4_fitq2` (o hasta 10 con un mapa de 2,60 bpw), 16 con `pp5_fitq2` (24 en tarjetas de 80 GB, cifras calculadas, no medidas).
+- Latencia y throughput: no se han publicado cifras detalladas de tokens/s; solo los tiempos de arranque arriba indicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-fitq2-3.25bpw-anemone-recipe | no disponible (receta sobre DeepSeek-V4.1-Flash-1214) | 1M tokens | FITQ 2.0 a 3,25 bpw en expertos de 40 capas MoE | AGPL-3.0 (receta) | Repositorio de receta en Hugging Face, sin pesos |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | 1M tokens | Pesos originales sin cuantizar | no disponible en esta informacion | Hugging Face oficial (revision 8108c1f477ea07125394e8be834696f6f9b13cfe) |
-| AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw | no disponible | 1M tokens | FITQ 2.0 a 3,25 bpw | no disponible en esta informacion | Hugging Face (revision 72c3e85f90465da69ecb49e79e032148aa760e75) |
-| anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5 | no disponible | no disponible | Paquete Anemone | no disponible en esta informacion | Hugging Face (aporta `tokenizer.bin`) |
+| DeepSeek-V4.1-Flash-1214 (original) | no disponible | 1M (según receta) | no disponible | no disponible | Hugging Face (deepseek-ai/DeepSeek-V4.1-Flash-1214) |
+| DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw (AdrienBrault) | no disponible | 1M | no disponible | no disponible | Hugging Face (AdrienBrault/...) |
+| Mapa de 2,60 bpw (Morrowmake) | no disponible | 1M | menor calidad, más sesiones (10 en pp4) | no disponible | no disponible |
+| Esta receta (anoane) | no disponible | 1M | no disponible | AGPL-3.0 | Hugging Face (anoane/...) |
 
-No hay datos de benchmarks ni de modelos comparables de la misma categoría fuera del propio ecosistema DeepSeek-V4.1-Flash-1214 que permitan una comparativa de rendimiento numérica.
+No hay datos de benchmarks que permitan comparar rendimiento real entre estas variantes.
 
 ## Limitaciones y advertencias
-
-- Esta receta no contiene pesos: es imprescindible descargar 729,5 GB repartidos entre los repositorios de DeepSeek y AdrienBrault, más el tokenizer.
-- La cuantización a 3,25 bpw de los expertos enrutados es "opt-in and lossy"; se espera degradación de calidad frente a los pesos originales, aunque la receta no cuantifica la pérdida.
-- El split `tp4_fitq2` es solo texto y monousuario (una sesión de 1M tokens); la multimodalidad y la concurrencia requieren el split `pp5_fitq2` con la RTX PRO 6000 Blackwell.
-- Licencia AGPL-3.0 para la receta: cualquier uso en red del software derivado obliga a redistribuir el código fuente bajo la misma licencia. Las condiciones de los pesos de DeepSeek y del mapa FITQ 2.0 no se detallan en la información proporcionada y deben verificarse antes de un uso comercial.
-- Las claves incluidas en el zip son públicas (`keys/anemone-users.demo.keys`) y solo sirven para pruebas en `127.0.0.1`; antes de exponer el puerto es obligatorio regenerarlas.
-- Requisitos de memoria host muy altos (205-217 GiB libres) por las tablas de n-gramas en RAM; máquinas con 256 GiB pueden quedarse cortas si tienen otras cargas.
-- Hardware objetivo muy específico (CMP 170HX de clase de cómputo 8.0), poco común, lo que limita la portabilidad a otras configuraciones.
-- El servidor se construye desde el código fuente de Anemone v0.0.22-beta con CUDA 13.5 y GCC 14.2, lo que ata el despliegue a versiones concretas de la cadena de herramientas.
-- Idiomas soportados no documentados.
-- Riesgo de alucinación y sesgos: no disponibles en la información proporcionada; al ser un modelo de generación de texto de gran tamaño, deben aplicarse las precauciones habituales en producción.
+- La cuantización FITQ 2.0 es opt-in y con pérdida: los expertos enrutados están cuantizados a 3,25 bpw, lo que reduce calidad respecto a los pesos originales.
+- Este repositorio no contiene pesos: es solo una receta; los pesos y el mapa se descargan de repositorios de terceros (AdrienBrault y deepseek-ai).
+- Licencia AGPL-3.0: restricciones relevantes para uso comercial y distribución; revisar condiciones antes de integrar en servicios propietarios.
+- El arranque del servidor exige gran cantidad de host memory (205-217 GiB libres) y 729,5 GB de disco en NVMe rápido; no es viable en estaciones de trabajo convencionales.
+- No hay datos sobre sesgos, idiomas soportados, riesgo de alucinación o calidad multilingüe en la información disponible.
+- El pack `.anemone` opcional pesa 517 GB; el autor recomienda explícitamente a agentes LLM no generarlo ni descargarlo salvo petición del usuario.
+- En `tp4_fitq2` el modelo es solo texto; el soporte de imágenes requiere `pp4_fitq2` o `pp5_fitq2`.
+- Los recuentos de sesiones en tarjetas de 80 GB son calculados, no medidos.
+- Enlaces PCIe estrechos (x4, x8 o PCIe 1.0) degradan `tp4_fitq2`; el diseño recomienda pipeline en esos casos.
+- No se han publicado benchmarks, por lo que la idoneidad en tareas concretas debe validarse empíricamente.
 
 ## Enlaces
-
-- Repositorio de la receta: https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-fitq2-3.25bpw-anemone-recipe
-- Mapa FITQ 2.0 de AdrienBrault: https://huggingface.co/AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw
-- Modelo original de DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Repositorio de Anemone: https://github.com/anoane/anemone
-- Guía de compilación de Anemone: https://github.com/anoane/anemone/blob/v0.0.22-beta/BUILD.md
-- Repositorio de FITQ: https://github.com/Morrowmake/fitq
-- Repositorio de tokenizer: https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5
+- Hugging Face: https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-fitq2-3.25bpw-anemone-recipe
+- Mapa FITQ 2.0: https://huggingface.co/AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw
+- Pesos originales DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Motor Anemone: https://github.com/anoane/anemone
+- Formato FITQ: https://github.com/Morrowmake/fitq
+- Paquete de receta: https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-fitq2-3.25bpw-anemone-recipe/resolve/main/anemone-fitq2-3.25bpw-1214-v0.0.24-beta.zip
+- Sumas SHA-256: https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-fitq2-3.25bpw-anemone-recipe/resolve/main/SHA256SUMS

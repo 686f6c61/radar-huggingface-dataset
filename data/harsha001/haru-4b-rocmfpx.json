@@ -44,12 +44,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3064,
+  "downloads_30d": 3645,
   "trending_score": 0,
   "parameters": 1064254723,
   "parameters_human": "1.06B",
-  "storage_bytes": 14625074080,
-  "storage_human": "14.6 GB",
+  "storage_bytes": 10142678560,
+  "storage_human": "10.1 GB",
   "context_length": null,
   "base_model": "higurashi-ai/Haru-4B",
   "formats": [

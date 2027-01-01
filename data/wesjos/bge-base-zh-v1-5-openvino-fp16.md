@@ -2,118 +2,111 @@
 
 ## Resumen
 
-`wesjos/bge-base-zh-v1.5-openvino-fp16` es una conversión no oficial a OpenVINO en precisión fp16 del modelo de embeddings `BAAI/bge-base-zh-v1.5`, publicado por el usuario wesjos. El artefacto incluye el Intermediate Representation (`text_fp16.xml` y `text_fp16.bin`, 203 MB frente a los 391 MB del fp32) junto con un servicio FastAPI compatible con el endpoint `/v1/embeddings` de OpenAI, pensado para inferencia exclusivamente en CPU.
+`wesjos/bge-base-zh-v1.5-openvino-fp16` es una conversión no oficial a OpenVINO en precisión FP16 del modelo de embeddings `BAAI/bge-base-zh-v1.5`, orientada a la generación de vectores para recuperación de información (retrieval) en chino y en inglés. Lo publica el usuario wesjos y está pensado para ejecutarse en CPU Intel sin necesidad de GPU, integrándose en servidores de memoria o búsqueda semántica como Hindsight.
 
-El modelo base es un BERT-base de 12 capas, 768 dimensiones ocultas y 12 cabezas de atención (110 M de parámetros) orientado a recuperación de información y búsqueda semántica, con pool sobre el token CLS y normalización L2. La conversión resulta relevante para desarrolladores que quieren desplegar búsqueda semántica en chino sobre infraestructura sin GPU manteniendo la calidad del original: según las mediciones del autor, las salidas coinciden con el modelo torch fp32 con cosine = 1,000000, mientras que una cuantización int8 con NNCF degradaba la señal de ordenación hasta cosine ~0,31.
+El modelo resuelve la necesidad de obtener embeddings de 768 dimensiones de textos chinos y consultas de búsqueda en entornos donde no hay aceleradores disponibles. Al estar compilado con OpenVINO en FP16, ofrece una alternativa ligera (el repositorio ocupa 0,2 GB) y con requisitos de infraestructura mínimos, manteniendo una calidad de recuperación elevada en un subconjunto de C-MTEB.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, se publicó el 29 de diciembre de 2026 y se distribuye bajo licencia MIT heredada del modelo base.
+Es relevante ahora porque permite desplegar sistemas de búsqueda semántica y RAG en chino sobre servidores CPU convencionales con latencias del orden de decenas de milisegundos por consulta y capacidad para servir múltiples peticiones concurrentes, sin depender de hardware dedicado.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BERT-base (transformer encoder), 12 capas, hidden 768, 12 cabezas |
-| Parametros totales | 110 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (`max_length`) |
-| Tipos de cuantizacion | fp16 (única disponible en el repo); int8 probado y descartado por pérdida de calidad (cosine ~0,31) |
-| Idiomas soportados | Chino (zh), inglés (en) |
+| Arquitectura | BERT (modelo base de embeddings, derivado de BAAI/bge-base-zh-v1.5) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens por defecto (configurable en el servidor incluido) |
+| Tipos de cuantización | FP16 (única precisión distribuida) |
+| Idiomas soportados | chino (zh), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (`text_fp16.xml` + `text_fp16.bin`); no incluye safetensors ni GGUF |
+| Formato de pesos | OpenVINO (FP16), con servidor OpenAI-compatible incluido |
+| Dimensión del embedding | 768 (vectores CLS normalizados L2) |
+| Tamaño del repositorio | 0,2 GB |
+| Librería | OpenVINO |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una conversión de inferencia, no un modelo entrenado desde cero. Sobre el checkpoint `BAAI/bge-base-zh-v1.5` (BERT-base con 110 M de parámetros) se exportó con `torch.onnx.export` (opset 17, `dynamo=False`, batch y secuencia dinámicos), se convirtió con `ov.convert_model(onnx)` y se guardó con `ov.save_model(..., compress_to_fp16=True)`. El autor señala que `optimum.intel.openvino` fallaba al importarse con transformers 5.19 (falta `transformers.onnx`), por lo que la ruta de conversión es manual y está documentada en `convert.py`.
+Se trata de una conversión a OpenVINO del modelo `BAAI/bge-base-zh-v1.5`, un modelo de la familia BGE (BAAI General Embedding) basado en la arquitectura BERT, especializado en generar representaciones vectoriales para tareas de recuperación y búsqueda semántica. El modelo original fue entrenado por BAAI con datos en chino e inglés, y esta versión ha sido convertida a formato OpenVINO en FP16 para su ejecución optimizada en CPU Intel.
 
-El pooling es CLS (`pooling_mode_cls_token` en `1_Pooling/config.json`) seguido de normalización L2, con salida en el nodo `sentence_embedding`. La entrada requiere `input_ids`, `attention_mask` y `token_type_ids`. No se documentan detalles del corpus de entrenamiento original de BGE, número de tokens, ni fases de RLHF/DPO; esos datos corresponden al modelo base de BAAI y no están disponibles en la información proporcionada.
+No se dispone de detalles sobre el número exacto de tokens de entrenamiento, la composición del dataset ni los procesos de ajuste (RLHF/DPO) empleados en el modelo original en la información proporcionada. La conversión FP16 ha sido validada: en seis frases de prueba, la similitud coseno frente a la versión PyTorch FP32 se redondeó a 1.000000 en todos los pares, lo que indica una pérdida numérica despreciable.
 
 ## Capacidades
 
-- Generación de embeddings de texto de 768 dimensiones para búsqueda semántica y recuperación de documentos en chino, con soporte secundario de inglés.
-- Extracción de características (`feature-extraction`), no generación de texto: el modelo no produce respuestas ni razonamiento.
-- Retrieval denso: adecuado para RAG y sistemas de preguntas y respuestas sobre corpus documentales.
-- Pooling CLS con normalización L2, listo para similitud coseno.
-- Inferencia en CPU mediante OpenVINO con pool de `InferRequest` reutilizables (`EMB_POOL_SIZE`).
-- Servicio HTTP compatible con OpenAI: `POST /v1/embeddings` con `model` e `input` (cadena o lista de cadenas), más `GET /health` y `GET /v1/models`.
-- Prefijo configurable (`EMB_PREFIX`), vacío por defecto: según el autor, en chino el texto crudo funciona mejor que con prefijo, que debe aplicar la parte llamante.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento.
+- Generación de embeddings de texto de 768 dimensiones, normalizados en L2, a partir de la representación CLS.
+- Recuperación y búsqueda semántica en chino e inglés.
+- Soporte para ingesta de memorias y consultas de búsqueda en sistemas tipo RAG o memoria a largo plazo (caso de uso Hindsight).
+- Servidor HTTP compatible con la API de OpenAI (`POST /v1/embeddings`), incluido en el repositorio.
+- Procesamiento por lotes (batch de 16 textos medido).
+- Ejecución en CPU Intel con OpenVINO, sin GPU.
+- No dispone de capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes: es exclusivamente un modelo de extracción de características.
+- No aplica prefijo de consulta por defecto en el servidor incluido.
 
 ## Casos de uso
 
-- **RAG sobre documentación en chino**: indexar los fragmentos (hasta 512 tokens) y vectorizar la consulta con la misma interfaz OpenAI, sustituyendo a un endpoint de embeddings comercial sin cambiar el código cliente.
-- **Búsqueda semántica en producción sobre CPU**: el autor mide 39–48 ms por consulta corta en un Xeon Platinum 8275CL con 8 hilos, lo que permite servir búsqueda interactiva sin GPU.
-- **Enrutamiento y deduplicación de tickets**: comparar la similitud coseno entre un ticket entrante y un catálogo de incidencias conocidas para asignar categoría o detectar duplicados.
-- **Recuperación en comercio electrónico**: con R@1 de 0,89 y MRR 0,924 en el muestreo de EcomRetrieval citado por el autor, puede cubrir búsqueda de producto por consulta en lenguaje natural.
-- **Despliegue embebido / edge**: el IR fp16 de 203 MB y la ausencia de dependencia de CUDA permiten distribuirlo en máquinas on-premise o contenedores con solo CPU.
-- **Capa compatible con OpenAI**: al exponer `/v1/embeddings`, encaja directamente en clientes y frameworks que ya consumen la API de OpenAI, facilitando migraciones y pruebas A/B.
-- **Evaluación offline de ranking**: el par de scripts `convert.py` y `validate.py` sirve para validar que una conversión propia mantiene cosine = 1,0 frente al modelo torch antes de desplegarla.
+- Búsqueda semántica en chino sobre documentación interna: el modelo genera embeddings de 768 dimensiones que permiten indexar documentos y recuperar los más relevantes para una consulta, con tiempos de 39–48 ms por consulta en un Intel Xeon Platinum 8275CL.
+- Sistemas de memoria a largo plazo para asistentes (Hindsight): se usa para embeber memorias y consultas, configurando el servidor OpenAI-compatible en la variable `HINDSIGHT_API_EMBEDDINGS_OPENAI_BASE_URL` y la dimensión en 768.
+- RAG sobre corpus bilingües zh/en: al soportar ambos idiomas, permite indexar documentación mixta y recuperar fragmentos relevantes para alimentar a un LLM generador.
+- Duplicado y deduplicación de contenidos: la similitud coseno entre vectores normalizados permite detectar documentos o registros casi idénticos en bases de datos en chino.
+- Clasificación y clustering de textos por similitud semántica: los embeddings sirven como entrada para algoritmos de clustering o clasificación ligera en pipelines de análisis.
+- Atención al cliente con FAQ en chino: se indexan preguntas frecuentes y se recupera la más cercana a la consulta del usuario antes de responder, con latencia adecuada para uso interactivo.
+- Servicio de embeddings de alto rendimiento en CPU: con 8 hilos y el pool de inferencia, el servidor maneja aproximadamente 22 peticiones/s, apto para entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica dos conjuntos de mediciones propias en la model card; no se han publicado resultados de benchmarks oficiales del modelo base en la información disponible.
+Resultados de recuperación en un subconjunto de C-MTEB (200 consultas, 1.700 documentos):
 
-Precisión frente a torch fp32 (6 frases, incluida una de 810 tokens):
-
-| Metrica | Valor |
-|---|---|
-| Cosine por frase | 1,000000 |
-| Cosine con int8 (NNCF) | ~0,31 (mínimo 0,19), descartado |
-
-Calidad de recuperación en chino (mini-evaluación propia sobre C-MTEB, 200 consultas / 1700 documentos):
-
-| Benchmark | Metrica | Valor |
+| Benchmark | Métrica | Valor |
 |---|---|---|
-| EcomRetrieval | R@1 | 0,89 |
+| EcomRetrieval | Recall@1 | 89% |
 | EcomRetrieval | MRR | 0,924 |
-| T2Retrieval | R@1 | 0,93 |
-| EcomRetrieval (embeddinggemma-2-int8, referencia) | R@1 | 0,665 |
-| EcomRetrieval (embeddinggemma-2-int8, referencia) | MRR | 0,754 |
+| T2Retrieval | Recall@1 | 93% |
 
-Latencia y throughput (Xeon Platinum 8275CL, 8 hilos, hint por defecto de OpenVINO):
+Rendimiento de inferencia medido en Intel Xeon Platinum 8275CL:
 
-| Escenario | Tiempo |
+| Carga de trabajo | Tiempo medido |
 |---|---|
-| Consulta corta individual | 39–48 ms (medido 44 ms) |
-| Lote de 16 | 0,72 s |
-| 4 concurrentes | máximo 0,18 s |
-| 6 concurrentes | máximo 0,27 s |
-| 8 concurrentes | máximo 0,34 s |
-| Throughput con pool de hilos | ~22 req/s, satura ~5,8 núcleos |
+| Una consulta corta | 39–48 ms |
+| 4 peticiones concurrentes | 180 ms máx. |
+| 6 peticiones concurrentes | 270 ms máx. |
+| 8 peticiones concurrentes | 340 ms máx. |
+| Un lote de 16 textos | 720 ms total |
+| Rendimiento con 8 hilos | ~22 peticiones/s |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo es de embeddings y no de generación.
 
 ## Requisitos de hardware
 
-- No requiere GPU: la conversión está pensada para inferencia en CPU con OpenVINO.
-- El IR fp16 ocupa 203 MB en disco; el tokenizer y configuración añaden un peso mínimo (el repo completo son 0,2 GB). El consumo de RAM depende del número de `InferRequest` en el pool (`EMB_POOL_SIZE`), no detallado en la documentación.
-- Medido sobre Xeon Platinum 8275CL con 8 hilos; no se aportan datos para consumer GPU.
-- Opciones de despliegue: OpenVINO Runtime + FastAPI/Uvicorn (`service.py`), o integración directa en aplicaciones Python usando `ov.Core` con `text_fp16.xml`. No se documentan despliegues con vLLM, TGI, Ollama ni llama.cpp (este último no aplica a IR de OpenVINO).
-- Nota de implementación del autor: un `InferRequest` no es reentrante; hay que crear uno por slot del pool y usar `share_inputs=False`. Compartir un único request provoca `Infer Request is busy` bajo concurrencia.
+- Inferencia en CPU: no requiere GPU; está optimizado para Intel Xeon y CPUs Intel con OpenVINO.
+- VRAM estimada: no aplica (ejecución en CPU); el repositorio ocupa 0,2 GB en disco.
+- GPU recomendadas: no disponibles ni necesarias para este formato; el modelo está convertido para CPU Intel.
+- Cabe en cualquier equipo con CPU Intel moderna y al menos ~0,5 GB de RAM libre.
+- Opciones de despliegue: servidor FastAPI/Uvicorn incluido en el repositorio (`service:app`), ejecutable con `pip install openvino fastapi uvicorn tokenizers numpy`; compatible con clientes OpenAI mediante `POST /v1/embeddings`.
+- Latencia y throughput: 39–48 ms por consulta corta, 340 ms máximo con 8 peticiones concurrentes y ~22 peticiones/s con 8 hilos de CPU.
+- Configuración: el servidor usa 512 tokens por texto por defecto y no añade prefijo de consulta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| wesjos/bge-base-zh-v1.5-openvino-fp16 | 110 M | 512 | OpenVINO IR fp16 | MIT | Servicio OpenAI compatible; R@1 0,89 en EcomRetrieval |
-| BAAI/bge-base-zh-v1.5 | 110 M | 512 | PyTorch (safetensors) | MIT | Modelo base original; requiere PyTorch/transformers |
-| embeddinggemma-2-int8 (referencia de la card) | no disponible | no disponible | no disponible | no disponible | R@1 0,665 y MRR 0,754 en la misma mini-evaluación |
-| BAAI/bge-large-zh-v1.5 | no disponible en la informacion | 512 | PyTorch | MIT | Variante de mayor tamaño de la misma familia BGE |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| wesjos/bge-base-zh-v1.5-openvino-fp16 | no disponible | 512 tokens | zh, en | MIT | OpenVINO FP16 | Conversión CPU, servidor OpenAI-compatible incluido |
+| BAAI/bge-base-zh-v1.5 | no disponible | 512 tokens | zh, en | MIT | PyTorch/safetensors | Modelo original en FP32; requiere PyTorch |
+| BAAI/bge-small-zh-v1.5 | no disponible | 512 tokens | zh, en | MIT | PyTorch/safetensors | Variante más pequeña de la misma familia; no disponible en OpenVINO aquí |
 
-La comparación directa con `BAAI/bge-base-zh-v1.5` se limita a la equivalencia numérica (cosine 1,000000) y al formato de despliegue; no hay datos de rendimiento del original en la información disponible.
+No se dispone de datos comparativos de rendimiento frente a estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: el rendimiento y la corrección dependen de las mediciones del autor, no de un proceso avalado por BAAI.
-- Ventana de 512 tokens: documentos más largos requieren troceado previo y estrategias de agregación de fragmentos.
-- Multilingüismo limitado: el modelo base está orientado a chino; solo etiqueta también inglés y no se aportan métricas fuera de chino.
-- La cuantización int8 con NNCF degrada gravemente la calidad (cosine ~0,31) por los valores atípicos de las activaciones de BGE; no debe usarse en producción con este modelo.
-- Requiere alimentar `token_type_ids` además de `input_ids` y `attention_mask`; omitirlo cambia las salidas frente a la referencia.
-- Errores de recuperación: en RAG, un fallo de recuperación propaga alucinaciones al modelo generador posterior; el embedding en sí no genera texto.
-- Advertencia de implementación: no reutilizar un único `InferRequest` en concurrencia (el autor reporta `Infer Request is busy`) y usar `share_inputs=False`.
-- El throughput satura alrededor de 5,8 núcleos; añadir hilos o tamaño de pool por encima de ese punto no mejora el rendimiento.
-- Licencia MIT heredada del modelo base: permite uso comercial, pero la card recuerda que los derechos del modelo original son de BAAI.
-- Repositorio sin tracción (0 descargas, 0 likes): no hay validación de la comunidad ni mantenimiento garantizado.
+- Es una conversión no oficial; no está respaldada por BAAI, aunque mantiene la licencia MIT del modelo original.
+- Es un modelo exclusivamente de embeddings: no genera texto ni responde preguntas directamente.
+- La ventana de contexto está limitada a 512 tokens por texto; textos más largos deben dividirse en fragmentos.
+- El servidor incluido no añade prefijo de consulta; si la calidad de recuperación es crítica, conviene verificar si el modelo original espera algún prefijo para consultas.
+- Si se cambia desde otro modelo de embeddings, es obligatorio volver a embeber las memorias existentes antes de buscar, ya que los espacios vectoriales no son compatibles.
+- Los benchmarks de recuperación se han medido en un subconjunto de C-MTEB (200 consultas, 1.700 documentos); el rendimiento en otros dominios o corpus en inglés no está documentado en la información disponible.
+- Los tiempos de inferencia se midieron en un Intel Xeon Platinum 8275CL concreto; en CPUs menos potentes las latencias serán mayores.
+- No se dispone de información sobre sesgos del modelo original ni sobre su comportamiento en dominios sensibles.
+- La API key `local` es un marcador de posición; el servidor no requiere autenticación real, por lo que debe exponerse solo en red local o protegido.
 
 ## Enlaces
 
-- [Hugging Face: wesjos/bge-base-zh-v1.5-openvino-fp16](https://huggingface.co/wesjos/bge-base-zh-v1.5-openvino-fp16)
-- [Modelo base: BAAI/bge-base-zh-v1.5](https://huggingface.co/BAAI/bge-base-zh-v1.5)
-- No se proporcionan otros enlaces (papers, blogs, demos o repositorios) en la información disponible.
+- Hugging Face: https://huggingface.co/wesjos/bge-base-zh-v1.5-openvino-fp16
+- Modelo base: https://huggingface.co/BAAI/bge-base-zh-v1.5

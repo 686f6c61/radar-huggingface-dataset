@@ -2,120 +2,113 @@
 
 ## Resumen
 
-`litetune/lfm2.5-230m-onnx-genai` es una distribucion del modelo LiquidAI/LFM2.5-230M preparada para ejecucion en dispositivo mediante ONNX Runtime GenAI. Lo publica litetune, un proyecto de herramientas para adaptar, convertir y verificar modelos para hardware concreto, y deriva del checkpoint de 230 millones de parametros de la familia LFM2.5 de Liquid AI.
+LFM2.5-230M es un modelo de lenguaje de tipo texto, ajustado para instrucciones, perteneciente a la familia LFM2.5 de Liquid AI, disenada especificamente para despliegue en dispositivo. Este repositorio concreto, publicado por litetune, contiene el modelo base `LiquidAI/LFM2.5-230M` convertido y cuantizado para ONNX Runtime GenAI 0.20.0, con el objetivo de facilitar su ejecucion en CPU y en GPU mediante WebGPU dentro de aplicaciones locales.
 
-El modelo resuelve el problema de desplegar un LLM pequeno en entornos sin GPU dedicada o en el navegador: el repositorio ofrece tres carpetas (`cpu-int4`, `webgpu-fp16` y `webgpu-int4`) con pesos ya cuantizados y convertidos a ONNX, de entre 189 MB y 481 MB, con una ventana de contexto de 32.768 tokens. La relevancia actual esta en la combinacion de tamano minimo (menos de 220 MB en CPU) con una ventana de contexto muy superior a la habitual en modelos de esta escala.
+El modelo base cuenta con 230 millones de parametros y una ventana de contexto de 32.768 tokens, una cifra poco habitual en modelos de este tamano y orientada a tareas que requieren contexto largo sin depender de la nube. Su relevancia actual radica en la combinacion de un modelo pequeno con formatos ONNX pre-cuantizados (fp32, fp16, int8 e int4) que reducen el peso hasta 189 MB, permitiendo inferencia en movil, escritorio y navegador.
 
-La ficha incluye la medicion de calidad aportada por el autor frente al modelo original en una tarea de clasificacion de emociones, y la verificacion de equivalencia via McNemar, lo que permite evaluar el coste de la conversion a ONNX e int4 antes de desplegarlo.
+La ficha se centra en la version ONNX publicada por litetune, que actua como capa de conversion y verificacion sobre el modelo original de Liquid AI. La informacion disponible proviene de la model card del repositorio y no incluye datos sobre el entrenamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia LFM2.5 de Liquid AI, clasificada por el autor como hibrida y solo texto); el repositorio no detalla la arquitectura interna |
-| Parametros totales | 230 millones (segun el identificador del modelo base) |
+| Arquitectura | híbrida (familia LFM2.5 de Liquid AI); detalles de la arquitectura base no disponibles |
+| Parametros totales | 230 millones (segun el nombre del modelo y el modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | int4 (carpetas `cpu-int4` y `webgpu-int4`), fp16 (carpeta `webgpu-fp16`) |
+| Tipos de cuantizacion | fp32, fp16, int8, int4 (en carpetas separadas segun hardware) |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (campo `license_name: lfm1.0`, etiqueta `license: other`) |
-| Formato de pesos | ONNX con datos externos (`model.onnx.data`), consumible con ONNX Runtime GenAI 0.20.0 |
-
-Tamano de los artefactos por carpeta:
-
-| Carpeta | Ejecucion | Tamano | Bytes de `model.onnx.data` |
-|---|---|---|---|
-| `cpu-int4/` | CPU | 220 MB | 219.604.428 |
-| `webgpu-fp16/` | GPU via WebGPU | 481 MB | 480.624.069 |
-| `webgpu-int4/` | GPU via WebGPU | 189 MB | 188.745.638 |
+| Licencia | lfm1.0 (etiquetada como "other" en los metadatos) |
+| Formato de pesos | ONNX (formato de runtime: onnxruntime-genai) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LFM2.5-230M de Liquid AI, presentado por el autor como un modelo de proposito general, solo texto y ajustado con instrucciones, pensado para despliegue en dispositivo y con 32.768 tokens de contexto. La model card no describe la arquitectura interna ni el proceso de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO; la unica caracterizacion disponible es la mencion del autor a "modelos hibridos".
+El modelo base `LiquidAI/LFM2.5-230M` pertenece a la familia LFM2.5 de Liquid AI, descrita en la model card como una familia de modelos hibridos disenados para despliegue en dispositivo. La model card no detalla la composicion interna de la arquitectura hibrida, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO, por lo que esos datos se consideran no disponibles.
 
-Sobre esa base, litetune aplica un proceso de conversion y cuantizacion (`litetune convert onnx`, version 0.13.1) partiendo de la revision `40cb2ad3` de `LiquidAI/LFM2.5-230M`. La verificacion (`litetune verify`) comprueba antes de medir que cada fichero responde (sin respuestas vacias, repetidas ni de token especial) y que el runtime y el modelo original renderizan los mismos tokens de prompt. No se aplica decodificacion especulativa ni tecnicas de aceleracion propias mas alla del grafo ONNX y la cuantizacion int4/fp16.
+La aportacion de este repositorio es la conversion y cuantizacion del modelo base a ONNX Runtime GenAI 0.20.0, realizada con litetune 0.13.3 mediante `litetune convert onnx` y verificada con `litetune verify`. Se generan cinco carpetas segun el hardware de destino: `cpu-fp32`, `cpu-int4`, `webgpu-fp16`, `webgpu-int8` y `webgpu-int4`. Las carpetas `webgpu-fp16` y `webgpu-int8` activan `enableMatmulFp32Accumulation` en `genai_config.json` para que WebGPU acumule los MatMul en float32. Antes de medir, la verificacion comprueba que cada fichero responde (sin respuestas vacias, repetidas ni tokens especiales) y que el runtime y el modelo original tokenizan el prompt de forma identica.
 
 ## Capacidades
 
-- Generacion de texto condicionada por instrucciones, en formato de chat con plantilla (`apply_chat_template` en el ejemplo del autor).
-- Ventana de contexto de 32.768 tokens, elevada para un modelo de 230 millones de parametros.
-- Ejecucion en CPU y en GPU mediante WebGPU, con soporte de streaming de tokens (`tokenizer.create_stream()`).
-- Integracion documentada en aplicaciones Flutter y en apps para Android, iOS y web mediante la libreria `flutter_edge_ai_onnx`.
-- Razonamiento largo, codigo, matematicas, tool calling, uso como agente, modo "thinking", vision o audio: no disponible en la documentacion proporcionada.
-- Clasificacion de texto en seis categorias de emocion (tristeza, alegria, amor, ira, miedo, sorpresa): es la unica tarea con resultados cuantitativos publicados.
+- Generacion de texto en modalidad solo texto, segun la model card.
+- Modelo ajustado para instrucciones (instruction-tuned) dentro de la familia LFM2.5.
+- Ventana de contexto de 32.768 tokens, adecuada para entradas largas.
+- Ejecucion en dispositivo (CPU y WebGPU) mediante ONNX Runtime GenAI.
+- Compatibilidad con el paquete Flutter `flutter_edge_ai_onnx` para las carpetas `cpu-*`.
+- Soporte de chat mediante plantilla de conversacion (`apply_chat_template` en el ejemplo de la model card).
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Clasificacion de texto ligera en el dispositivo: el autor evalua el modelo en 1.000 frases del dataset `dair-ai/emotion` con instruccion de responder una de seis palabras; es un escenario realista para moderacion o etiquetado en local sin conexion.
-- Asistentes embebidos en aplicaciones moviles: con 189 MB en `webgpu-int4` o 220 MB en `cpu-int4`, el modelo cabe en el paquete de una app para Android, iOS o Flutter y puede generar respuestas cortas sin llamadas a servidor.
-- Inferencia en navegador mediante WebGPU: los ficheros `webgpu-*` se cargan con `onnxruntime-ep-webgpu` 0.6.0 y permiten funcionalidades de autocompletado o redaccion asistida enteramente en cliente.
-- Procesamiento de documentos largos en local: los 32.768 tokens de contexto permiten pasar articulos, informes o hilos de correo completos para resumen o extraccion de entidades en equipos sin GPU.
-- Automatizacion de escritorio o servidor sin acelerador: la carpeta `cpu-int4`, de 220 MB, se ejecuta con ONNX Runtime GenAI 0.20.0 en CPU, por ejemplo en un Mac con Apple M5 Pro segun las pruebas del autor, lo que sirve para tareas por lotes de bajo coste.
-- Prototipado de pipelines de RAG pequenos: la ventana de 32.768 tokens permite incluir varios fragmentos recuperados y una pregunta en el mismo prompt, con una huella de memoria inferior a 500 MB.
-- Filtrado previo o enrutado de peticiones: un modelo de 230 MB puede actuar como clasificador de intencion antes de derivar la consulta a un modelo mayor, reduciendo el coste total del sistema.
+- Clasificacion de texto en movil: la model card verifica el modelo con la tarea de clasificacion de emociones (`dair-ai/emotion`, seis clases), lo que demuestra que puede usarse para etiquetado de texto corto en dispositivo con carpeta `cpu-int4` (220 MB).
+- Asistentes conversacionales locales en aplicaciones Flutter: mediante `flutter_edge_ai_onnx` se puede integrar el modelo en apps Flutter con las carpetas `cpu-*`, sin depender de servicios en la nube.
+- Inferencia en navegador con WebGPU: las carpetas `webgpu-*` permiten ejecutar generacion de texto en el navegador usando WebGPU, con la carpeta `webgpu-int4` ocupando 189 MB.
+- Aplicaciones de escritorio en CPU: la carpeta `cpu-fp32` (956 MB) ofrece una salida fiel al modelo original (38,8% frente a 38,8% en la prueba de emociones), adecuada cuando la precision prima sobre el tamano.
+- Procesamiento de documentos largos en dispositivo: la ventana de 32.768 tokens permite resumir o analizar documentos extensos localmente en CPU o GPU, con `max_length` configurable en `onnxruntime_genai`.
+- Prototipado rapido de pipelines ONNX Runtime GenAI: el ejemplo de la model card permite cargar el modelo y generar tokens en streaming en pocas lineas, util para validar integraciones antes de pasar a modelos mayores de la familia LFM2.5.
 
 ## Benchmarks y rendimiento
 
-Unica medicion publicada por el autor: clasificacion de emocion en 1.000 frases de `dair-ai/emotion`, exigiendo coincidencia exacta con una de las seis etiquetas.
+La model card incluye una prueba propia de fidelidad de conversion sobre 1.000 frases de `dair-ai/emotion`, pidiendo una de seis palabras de emocion y contando acierto solo si la respuesta coincide exactamente.
 
 | Modelo | Precision | Cambio frente al original |
 |---|---|---|
-| `LiquidAI/LFM2.5-230M` original (Transformers, float32) | 38,8 % | — |
-| `cpu-int4/` | 47,6 % | +8,8 puntos (diferencia clara) |
-| `webgpu-fp16/` | 38,7 % | −0,1 puntos (sin diferencia clara) |
-| `webgpu-int4/` | 48,8 % | +10,0 puntos (diferencia clara) |
+| Original (`LiquidAI/LFM2.5-230M`, float32) | 38,8% | — |
+| `cpu-fp32/` | 38,8% | sin diferencia clara |
+| `cpu-int4/` | 47,6% | +8,8 puntos, claramente superior |
+| `webgpu-fp16/` | 38,9% | sin diferencia clara (+0,1 puntos) |
+| `webgpu-int8/` | 38,4% | sin diferencia clara (-0,4 puntos) |
+| `webgpu-int4/` | 48,8% | +10,0 puntos, claramente superior |
 
-Contraste estadistico publicado (original menos fichero, intervalo de confianza al 95 % con prueba de McNemar):
+Detalle de la verificacion con intervalos de confianza al 95% (original menos fichero):
 
-| Carpeta | Receta | Original − fichero, IC 95 % | Diferencia clara | Filas |
-|---|---|---|---|---|
-| `cpu-int4/` | int4 | −0,0880 ± 0,0235 | si | 1000 |
-| `webgpu-fp16/` | fp16 | +0,0010 ± 0,0071 | no | 1000 |
-| `webgpu-int4/` | int4 | −0,1000 ± 0,0246 | si | 1000 |
+| Carpeta | Receta | Bytes | sha256 de `model.onnx.data` | Original - fichero, 95% | Claro | Filas |
+|---|---|---|---|---|---|---|
+| `cpu-fp32/` | fp32 | 956.408.473 | `43dcc36f` | +0,0000 [-0,0038, +0,0038] | no | 1000 |
+| `cpu-int4/` | int4 | 219.604.428 | `b160dbb0` | -0,0880 ±0,0235 | si | 1000 |
+| `webgpu-fp16/` | fp16 | 480.627.142 | `d8bdd300` | -0,0010 [-0,0064, +0,0038] | no | 1000 |
+| `webgpu-int8/` | int8 | 336.665.743 | `1e506c4d` | +0,0040 [-0,0026, +0,0117] | no | 1000 |
+| `webgpu-int4/` | int4 | 188.745.638 | `46dc1e6e` | -0,1000 ±0,0246 | si | 1000 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
+La model card aclara que esta prueba comprueba si la conversion ha cambiado las respuestas del modelo, no el rendimiento general del modelo base. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria necesaria: 189 MB de pesos en `webgpu-int4`, 220 MB en `cpu-int4` y 481 MB en `webgpu-fp16`; el modelo cabe en cualquier GPU de consumo y en la mayoria de telefonos de gama media-alta.
-- CPU: probado con ONNX Runtime GenAI 0.20.0 en un Apple M5 Pro; no se especifican requisitos minimos de CPU.
-- GPU: cualquier GPU con soporte de WebGPU; las pruebas del autor se hicieron en la GPU del mismo equipo Apple M5 Pro con `onnxruntime-ep-webgpu` 0.6.0. No hay datos para A100, H100 o RTX 4090.
-- Despliegue: ONNX Runtime GenAI 0.20.0 con Python o mediante `flutter_edge_ai_onnx`; hay instrucciones para Android, iOS, web y Flutter. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; la model card solo indica que el ejemplo permite generacion en streaming con `max_length` de 1024 tokens (prompt y respuesta combinados).
+- VRAM/RAM segun carpeta: `cpu-int4` 220 MB, `cpu-fp32` 956 MB, `webgpu-int4` 189 MB, `webgpu-int8` 337 MB, `webgpu-fp16` 481 MB (tamano en disco; el consumo en memoria sera similar o algo mayor).
+- GPU recomendadas: no se documentan GPU concretas; las carpetas `webgpu-*` se probaron en la GPU de un Apple M5 Pro mediante `onnxruntime-ep-webgpu` 0.6.0.
+- Cabe en GPU de consumo: si, en cualquier GPU que exponga WebGPU, dado el tamano de las carpetas (189-481 MB).
+- Opciones de despliegue: ONNX Runtime GenAI 0.20.0 (requiere `pip install onnxruntime-genai==0.20.0`), `onnxruntime-ep-webgpu==0.6.0` para WebGPU y `flutter_edge_ai_onnx` para Flutter con carpetas `cpu-*`.
+- Latencia y throughput: no disponible; no se publican mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
-|---|---|---|---|---|---|
-| `litetune/lfm2.5-230m-onnx-genai` (esta ficha) | 230 M | 32.768 tokens | ONNX (int4, fp16) para ONNX Runtime GenAI | LFM Open License v1.0 | 78 descargas, 1 like, actualizado el 2026-12-28 |
-| `LiquidAI/LFM2.5-230M` (modelo base) | 230 M | 32.768 tokens | Transformers (float32 en las pruebas del autor) | LFM Open License v1.0 | Referencia; precision del 38,8 % en la prueba de emocion |
-| `LiquidAI/LFM2-700M` | 700 M | no disponible | no disponible | no disponible | Mencionado en las mediciones de litetune |
-| `LiquidAI/LFM2.5-2.6B` | 2.600 M | no disponible | no disponible | no disponible | Mencionado en las mediciones de litetune |
+| Aspecto | litetune/lfm2.5-230m-onnx-genai | LiquidAI/LFM2.5-230M | Otros modelos LFM2.5 (familia) |
+|---|---|---|---|
+| Parametros | 230M (modelo base) | 230M | no disponible |
+| Contexto | 32.768 tokens | 32.768 tokens | no disponible |
+| Formato | ONNX Runtime GenAI (fp32/fp16/int8/int4) | pesos Transformers del original | no disponible |
+| Licencia | lfm1.0 | lfm1.0 | no disponible |
+| Uso previsto | CPU y WebGPU en dispositivo | inferencia en Transformers | no disponible |
+| Rendimiento | 38,8% en prueba de emociones (fp32); hasta 48,8% (int4) | 38,8% en la misma prueba | no disponible |
 
-Los dos alternativas de la misma familia se citan en las paginas de mediciones del autor, pero no hay datos de parametros activos, contexto ni licencia en la informacion proporcionada. Los modelos predecesores de la misma casa se ofrecen como referencia de escala, no como comparativa de rendimiento.
+La model card menciona mediciones de litetune para otros checkpoints de Liquid AI (LFM2-700M y LFM2.5-26B), pero no se recogen sus cifras en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: es un modelo de 230 millones de parametros y solo texto; no se publican evaluaciones de fidelidad factual, razonamiento ni codigo.
-- La cuantizacion int4 altera el comportamiento: en la prueba de emocion, `cpu-int4` y `webgpu-int4` obtienen puntuaciones mas altas que el original float32 (+8,8 y +10,0 puntos), lo que indica que los resultados no son equivalentes al modelo base; solo `webgpu-fp16` muestra diferencia nula (+0,001 ± 0,007 puntos).
-- Los cambios de precision se midieron con un unico test de 1.000 frases y tarea de clasificacion; no hay evidencia de su efecto en generacion libre, codigo o matematicas.
-- Restricciones de licencia: los pesos derivan de LFM Open License v1.0, que el campo de metadatos etiqueta como `other`; antes de uso comercial conviene revisar el fichero `LICENSE` del repositorio, ya que los artefactos son modificaciones del modelo original (convertidos y cuantizados).
-- Idiomas soportados no declarados; no hay evaluacion multilingue.
-- No se documenta soporte de tool calling, agentes, vision ni audio.
-- Dependencia estricta de las versiones: ONNX Runtime GenAI 0.20.0 y `onnxruntime-ep-webgpu` 0.6.0; el codigo de ejemplo debe adaptarse a otras versiones.
-- El repositorio pesa 0,9 GB en total (tres carpetas), pero solo se necesita descargar la carpeta correspondiente al hardware objetivo.
-- No hay datos de latencia o throughput publicados.
+- Modelo solo texto: no se documentan capacidades multimodales.
+- La prueba de emociones es una verificacion de fidelidad de conversion, no una evaluacion general; el rendimiento practico en otras tareas puede diferir.
+- En `cpu-int4` y `webgpu-int4` la precision en la prueba de emociones aumento respecto al original, pero se trata de un efecto especifico de esa tarea y no garantiza mejor calidad general.
+- Idiomas soportados no disponibles: no se especifica cobertura multilingue.
+- Licencia `lfm1.0` (marcada como "other"): antes de uso comercial hay que revisar sus terminos, no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion propio de un modelo de 230M parametros; no se documentan medidas de mitigacion.
+- Compatibilidad probada solo en Apple M5 Pro con ONNX Runtime GenAI 0.20.0; no hay pruebas publicadas en otras plataformas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/litetune/lfm2.5-230m-onnx-genai
+- Hugging Face: https://huggingface.co/litetune/lfm2.5-230m-onnx-genai
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-230M
-- Ficha del modelo en litetune.dev: https://litetune.dev/models/lfm2-5-230m
-- Mediciones: https://litetune.dev/measurements#more-liquidai-checkpoints-lfm25-230m-lfm2-700m-and-lfm25-26b
-- Mediciones de carpetas ONNX de los mismos checkpoints: https://litetune.dev/measurements#the-same-checkpoints-as-onnx-folders
-- Mediciones de carpetas ONNX por execution provider: https://litetune.dev/measurements#onnx-folders-per-execution-provider
-- Repositorio de litetune: https://github.com/DenisovAV/litetune
+- Pagina en litetune.dev: https://litetune.dev/models/lfm2-5-230m
+- Repositorio litetune: https://github.com/DenisovAV/litetune
 - Documentacion de verificacion: https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
-- Uso de los ficheros en una app: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
+- Documentacion para apps: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
+- Mediciones de litetune: https://litetune.dev/measurements#more-liquidai-checkpoints-lfm25-230m-lfm2-700m-and-lfm25-26b
 - Paquete Flutter: https://pub.dev/packages/flutter_edge_ai_onnx
-- Sitio del proyecto: https://litetune.dev

@@ -5,18 +5,19 @@
   "author": "MedMLX",
   "url": "https://huggingface.co/MedMLX/mlx-generate-ctmr",
   "created_at": "2026-10-16T04:59:17.000Z",
-  "updated_at": "2026-12-24T22:51:38.000Z",
+  "updated_at": "2027-01-01T02:40:13.000Z",
   "license": "nvidia-mixed-model-terms",
   "license_family": "oss",
   "pipeline_tag": "unconditional-image-generation",
-  "library": "mlx",
+  "library": "medmlx",
   "languages": [
     "en"
   ],
   "tags": [
-    "mlx",
+    "medmlx",
     "safetensors",
     "mlx-generate-ctmr",
+    "mlx",
     "medical-imaging",
     "apple-silicon",
     "research",
@@ -31,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 169,
+  "downloads_30d": 172,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

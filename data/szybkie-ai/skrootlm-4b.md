@@ -2,52 +2,51 @@
 
 ## Resumen
 
-SkrootLM-4B es un fine-tune experimental del modelo base Qwen3.5-4B desarrollado por szybkie-ai. Se trata de un ajuste que fuerza al modelo a "pensar" en una notacion compacta antes de emitir la respuesta final, un enfoque cercano al modo de razonamiento (thinking) pero con una representacion intermedia propia. El modelo esta disenado para ejecutarse con el razonamiento activado y una configuracion de muestreo especifica (temperatura 1.0, top-p 0.95, top-k 20 y penalizacion de presencia de 1.5 cuando el runner lo permita).
+SkrootLM-4B es un ajuste fino experimental de Qwen3.5-4B publicado por szybkie-ai, con 4.659.865.088 parametros y pesos en 16 bits. El modelo se presenta como un fine-tune multimodal (pipeline image-text-to-text) que emplea una "notacion compacta" de razonamiento antes de responder, es decir, un modo de pensamiento interno que precede a la respuesta final.
 
-Con 4.659.865.088 parametros (aproximadamente 4.66B) almacenados en pesos de 16 bits, el modelo ocupa 9.3 GB en el repositorio de Hugging Face y se distribuye bajo licencia Apache 2.0, heredada del modelo base Qwen3.5-4B. Al ser un fine-tune de Qwen3.5-4B, conserva la arquitectura y la ventana de contexto del original, incluyendo el pipeline image-text-to-text que aparece en los metadatos del repositorio.
+Su relevancia actual radica en ser un modelo de 4B entrenado para razonar con una notacion abreviada propia, lo que reduce el coste de tokens de razonamiento respecto a cadenas de pensamiento largas. Al derivar de Qwen3.5-4B conserva el soporte multimodal, la compatibilidad con transformers y el ecosistema de despliegue de la familia Qwen3.5 (vLLM con parser de razonamiento, GGUF, MLX).
 
-Su relevancia actual es doble: por un lado, es un ejemplo de fine-tuning sobre la familia Qwen3.5 con un esquema de razonamiento compacto que reduce la huella de tokens frente a cadenas de pensamiento extensas; por otro, el autor ofrece formatos alternativos (GGUF y MLX 4-bit) y un despliegue documentado en vLLM con parser de razonamiento `qwen3`, lo que facilita su evaluacion tanto en servidores GPU como en equipos Apple Silicon. Al ser un lanzamiento muy reciente (creado el 27 de diciembre de 2026) y sin descargas ni "likes" registrados, debe considerarse un modelo en fase temprana de validacion por la comunidad.
+La licencia Apache 2.0 permite uso comercial sin restricciones de copyleft. El autor recomienda ejecutarlo con thinking activado, temperature 1.0, top-p 0.95 y top-k 20, y en bfloat16 porque algunos valores exceden el rango de float16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (hereda la de Qwen3.5-4B; detalles especificos de capas y atencion no disponibles) |
-| Parametros totales | 4.659.865.088 (~4.66B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 65.536 tokens en el ejemplo de despliegue con `--max-model-len 65536` |
-| Tipos de cuantizacion | Pesos de 16 bits (bfloat16 en ejecucion; el autor advierte de no usar float16); version GGUF con cuantizaciones no detalladas; version MLX 4-bit |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (enlazada a la licencia del modelo base Qwen3.5-4B) |
-| Formato de pesos | Safetensors (transformers); GGUF; MLX 4-bit |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Pipeline | text-generation (metadatos adicionales: image-text-to-text, conversational) |
-| Tamano del repositorio | 9.3 GB |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Qwen3.5-4B; detalles internos no disponibles |
+| Parametros totales | 4.659.865.088 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 65.536 tokens (max-model-len recomendado en vLLM) |
+| Tipos de cuantizacion | 16-bit (bfloat16 recomendado); GGUF y MLX 4-bit publicados como repos complementarios |
+| Idiomas soportados | no disponible en la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (16-bit); GGUF y MLX 4-bit en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo o adaptativo del checkpoint Qwen/Qwen3.5-4B, un transformer decoder-only de aproximadamente 4.66B parametros. No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO en el ajuste. La licencia y la referencia al modelo base apuntan a una reutilizacion directa de los pesos de Qwen3.5-4B con una fase de ajuste adicional.
+El modelo es un fine-tune del modelo base Qwen/Qwen3.5-4B, de aproximadamente 4.660 millones de parametros. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si se aplico RLHF o DPO; tampoco describe si el ajuste fue SFT con datos de razonamiento compacto o una combinacion de SFT y preferencias. El pipeline declarado en el Hub es text-generation, aunque los tags incluyen image-text-to-text, lo que indica que el modelo base y/o el fine-tune conservan capacidad de entrada multimodal (imagen y texto).
 
-La innovacion destacable es el mecanismo de razonamiento compacto al que alude el nombre "Skroot" y el aviso de la model card: el modelo genera una notacion intermedia condensada (etiquetas think) antes de producir la respuesta final. Para que este comportamiento funcione, el autor recomienda ejecutar con el razonamiento activado y unos hiperparametros de muestreo concretos (temperatura 1.0, top-p 0.95, top-k 20, presence penalty 1.5), asi como un parser de razonamiento compatible (`qwen3`) en vLLM. Tambien advierte que los pesos deben cargarse en bfloat16, porque algunos valores exceden el rango de float16. No se documentan innovaciones adicionales como atencion lineal, decodificacion especulativa o arquitectura hibrida.
+La innovacion tecnica destacada por el autor es el "pensamiento en notacion compacta": el modelo emite una secuencia abreviada de razonamiento antes de la respuesta, en lugar de una cadena de pensamiento convencional en lenguaje natural. No se especifica la gramatica exacta de esa notacion. El autor recomienda usar el parser de razonamiento `qwen3` en vLLM, lo que sugiere que la notacion compacta se expresa mediante etiquetas think en el formato que espera ese parser. No se documentan tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de un solo turno, con soporte de conversaciones multi-turno.
-- Razonamiento en modo "pensamiento" con notacion compacta intermedia cuando el thinking esta activado.
-- Capacidad multimodal image-text-to-text declarada en los metadatos del repositorio (heredada de Qwen3.5-4B; no se detalla su alcance).
-- Ventana de contexto amplia de hasta 65.536 tokens en el ejemplo de despliegue.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible` en los tags del Hub).
-- No se documentan de forma explicita tool calling, function calling, uso de agentes, capacidades de codigo o matematicas, ni modo audio; deben considerarse no verificadas en esta ficha.
-- Idiomas: no disponible en los metadatos.
+- Generacion de texto y razonamiento paso a paso mediante notacion compacta antes de responder.
+- Capacidad multimodal heredada del modelo base (entrada de imagen y texto segun los tags del Hub, no detallada en la model card).
+- Generacion de codigo: no documentada explicitamente en la model card, pero plausible en la familia Qwen3.5; no disponible como afirmacion verificada.
+- Modo de razonamiento ("thinking") activado, con parametros de muestreo recomendados: temperature 1.0, top-p 0.95, top-k 20 y presence penalty 1.5.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el modo thinking suguiere capacidad para tareas de varios pasos.
+- Capacidades multilingues: no disponibles (el campo de idiomas del Hub esta vacio).
+- No se mencionan capacidades de audio ni de generacion de imagen.
 
 ## Casos de uso
 
-- Razonamiento asistido en servidores GPU: desplegando el modelo en vLLM con `--reasoning-parser qwen3` y `--max-model-len 65536`, puede usarse para tareas que requieren pasos intermedios de razonamiento compacto con menor consumo de tokens que una cadena de pensamiento convencional.
-- Evaluacion comparativa frente a Qwen3.5-4B: el autor ofrece una demo en navegador (https://www.szybkie.ai/en/skrootlm/) para contrastar el fine-tune con el modelo base, util para decisiones de adopcion en investigacion.
-- Creacion de cuantizaciones propias: al distribuirse pesos en 16 bits y en bfloat16, equipos de infraestructura pueden generar sus propios GGUF u otros formatos cuantizados sin depender de terceros.
-- Despliegue local en Apple Silicon: la variante MLX 4-bit permite ejecutar el modelo en portatiles y equipos de sobremesa con chips de la serie M, adecuado para prototipado sin GPU dedicada.
-- Procesamiento de documentos largos: los 65.536 tokens de contexto habilitan tareas de resumen o extraccion sobre textos extensos en una sola pasada.
-- Experimentacion academica sobre esquemas de razonamiento: al ser un fine-tune documentado con hiperparametros de muestreo concretos, sirve como base reproducible para estudiar notaciones de pensamiento compactas.
+- Razonamiento con coste reducido de tokens: en pipelines de agentes donde el presupuesto de tokens de razonamiento es critico, la notacion compacta libera ventana de contexto de 65.536 tokens para el historial y las herramientas.
+- Evaluacion comparativa de modeos de razonamiento: el autor ofrece un demo en navegador que muestra SkrootLM-4B frente al Qwen3.5-4B base, util para investigar si la notacion compacta mejora o degrada la precision.
+- Servicio de inferencia en vLLM: el comando documentado con `--reasoning-parser qwen3` permite desplegarlo como endpoint compatible con la API de OpenAI, con particion entre razonamiento y respuesta final.
+- Prototipado local en Mac o estaciones con poca VRAM: el repo MLX 4-bit permite ejecutar el modelo en hardware Apple, y la version GGUF permite hacerlo con llama.cpp u Ollama.
+- Pipeline RAG multimodal: dado el pipeline image-text-to-text, puede usarse para responder sobre documentos que combinen texto e imagenes, con el razonamiento interno separado en las etiquetas think.
+- Base para ajustes finos propios: los pesos completos de 16 bits publicados y la licencia Apache 2.0 permiten cuantizar o reentrenar sin restricciones legales, algo poco habitual en modelos derivados de familias con licencias restrictivas.
+- Analisis de codigo con justificacion abreviada: si se confirma el rendimiento en codigo, la notacion compacta permite explicar decisiones tecnicas con menos tokens en herramientas de revision de código.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 9.3 GB solo para pesos, mas overhead de KV cache y activaciones; con una ventana de 65.536 tokens el consumo de KV cache puede ser sustancial y crecer linealmente con la longitud de contexto.
-- GPU recomendadas para bfloat16: NVIDIA A100 (40/80 GB), H100, H200 o L40S; cualquier GPU con al menos 16-24 GB de VRAM deberia permitir inferencia con contexto moderado.
-- GPU de consumo: el modelo cabe en tarjetas consumer como RTX 4090 (24 GB) en bfloat16 con longitud de contexto razonable; en RTX 3090 (24 GB) o RTX 4080 (16 GB) la cuantizacion GGUF o MLX 4-bit es la opcion recomendada.
-- Equipos Apple Silicon: la variante MLX 4-bit esta pensada para equipos con memoria unificada suficiente (los detalles de requisitos exactos no estan disponibles).
-- Opciones de despliegue: vLLM (ejemplo oficial con `--reasoning-parser qwen3`), llama.cpp y Ollama mediante el formato GGUF, MLX para Apple Silicon, y transformers como libreria de referencia.
-- Latencia y throughput: no disponible.
+- Peso completo en 16 bits: 9,3 GB de repositorio, por lo que la inferencia en bfloat16 requiere alrededor de 10-11 GB de VRAM solo en pesos, mas el espacio de la cache KV para el contexto usado.
+- Contexto largo: con la ventana maxima de 65.536 tokens, la cache KV crece de forma notable; para exprimir el contexto completo hacen falta GPUs con 24 GB o mas (por ejemplo RTX 4090, L40S, A100/H100).
+- Cuantizacion 4-bit (GGUF / MLX): el modelo puede caber en GPUs consumer con 6-8 GB de VRAM en configuraciones 4-bit y contextos moderados, y en Apple Silicon con memoria unificada.
+- GPUs recomendadas: A100 40/80 GB o H100 para servido en produccion con contexto largo y lotes grandes; RTX 4090 o L4/L40S para cargas menores; vLLM como motor principal.
+- Opciones de despliegue: vLLM (`--reasoning-parser qwen3`), transformers en bfloat16, llama.cpp/Ollama/LM Studio con la version GGUF, MLX con la version 4-bit, y TGI por compatibilidad con transformers (no verificado).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Advertencia de precision: no usar float16, ya que algunos valores exceden su rango; usar bfloat16 o una cuantizacion explicita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SkrootLM-4B | ~4.66B | hasta 65.536 tokens | Apache 2.0 | Hugging Face (safetensors, GGUF, MLX 4-bit) | Fine-tune de Qwen3.5-4B con razonamiento compacto; sin benchmarks publicados |
-| Qwen/Qwen3.5-4B | ~4.66B (no confirmado en la informacion) | no disponible | Apache 2.0 | Hugging Face | Modelo base del que deriva SkrootLM-4B; referencia obligada de comparacion |
-| Otros fine-tunes de Qwen3.5-4B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos sobre alternativas concretas en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Multimodal | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| SkrootLM-4B | 4,66 B | 65.536 | Apache 2.0 | Si (tags image-text-to-text) | safetensors 16-bit, GGUF, MLX 4-bit | Hugging Face |
+| Qwen3.5-4B (base) | ~4 B | no disponible en esta ficha | no disponible en esta ficha | Si (segun tags) | safetensors | Hugging Face |
+| Otros modelos de ~4 B con razonamiento | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa se limita al modelo base, ya que no se dispone de datos de benchmark ni de especificaciones de alternativas en la informacion proporcionada. Frente al base, SkrootLM-4B anade la notacion compacta de razonamiento y parametros de muestreo recomendados, pero no hay evidencia publicada de ganancias de precision.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y muy reciente: sin descargas, sin "likes" y sin benchmarks publicados; no hay evidencia de comunidad que valide su comportamiento en produccion.
-- La model card indica explicitamente que los pesos deben usarse en bfloat16, no en float16, porque algunos valores exceden el rango representable en float16; cargar en float16 puede producir valores infinitos o degradacion.
-- El rendimiento depende de ejecutar con el razonamiento activado y con los hiperparametros de muestreo recomendados (temperatura 1.0, top-p 0.95, top-k 20, presence penalty 1.5); desviarse de esta configuracion puede degradar la calidad de las respuestas.
-- Al ser un fine-tune de razonamiento, es previsible un mayor consumo de tokens por respuesta en modo thinking; no se han publicado mediciones de latencia ni de longitud media de generacion.
-- Riesgo de alucinacion no cuantificado para este fine-tune; debe asumirse el riesgo tipico de los modelos de 4B en tareas de conocimiento factual.
-- Idiomas soportados no declarados; la cobertura multilingue no puede confirmarse a partir de la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se hereda de Qwen/Qwen3.5-4B y conviene revisar la licencia del modelo base enlazada antes de desplegarlo.
-- La capacidad multimodal (image-text-to-text) figura en los metadatos del Hub pero no se describe en la model card; no debe asumirse soporte de vision verificado.
+- Modelo experimental: el autor lo etiqueta explicitamente como fine-tune experimental y no publica evaluaciones; no conviene usarlo en produccion critica sin validacion propia.
+- Riesgo de alucinacion: no hay datos de evaluacion de fidelidad ni de tasas de alucinacion; el razonamiento en notacion compacta, ademas, es menos auditable por humanos que una cadena de pensamiento en lenguaje natural.
+- Idiomas: el campo de idiomas del Hub esta vacio y la model card no los detalla; el rendimiento en espanol no esta verificado.
+- Precisión numerica: los pesos no son seguros en float16 por desbordamiento de algunos valores; usar bfloat16.
+- Muestreo obligado: la recomendacion de temperature 1.0, top-p 0.95, top-k 20 y presence penalty 1.5 indica que el modelo no esta pensado para decodificacion greedy o determinista; ajustar esos parametros puede degradar la calidad.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia enlazada es la del modelo base Qwen3.5-4B; conviene revisar que no haya condiciones adicionales en el repo del base.
+- Adopcion baja: 97 descargas y 1 like en el momento de la consulta, sin comunidad ni soporte conocidos.
+- Sin resultados de benchmarks ni de throughput: las decisiones de despliegue deberan basarse en pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/szybkie-ai/SkrootLM-4B
+- Version GGUF: https://huggingface.co/szybkie-ai/SKROOT-LM-4B-GGUF
+- Version MLX 4-bit: https://huggingface.co/szybkie-ai/SKROOT-LM-4B-MLX-4bit
+- Demo en navegador: https://www.szybkie.ai/en/skroot-lm/
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- Demo en navegador: https://www.szybkie.ai/en/skrootlm/
-- Variante GGUF: https://huggingface.co/szybkie-ai/SkrootLM-4B-GGUF
-- Variante MLX 4-bit: https://huggingface.co/szybkie-ai/SkrootLM-4B-MLX-4bit

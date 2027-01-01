@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/EleutherAI__pythia-70m",
+  "slug": "slm-records-eleutherai__pythia-70m",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/EleutherAI__pythia-70m",
+  "created_at": "2026-12-31T20:39:40.000Z",
+  "updated_at": "2026-12-31T20:39:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gpt-neox",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gpt-neox",
+    "pytorch",
+    "safetensors",
+    "gpt_neox",
+    "causal-lm",
+    "pythia",
+    "en",
+    "dataset:EleutherAI/pile",
+    "arxiv:2304.01373",
+    "arxiv:2101.00027",
+    "arxiv:2201.07311",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 95592496,
+  "parameters_human": "95.6M",
+  "storage_bytes": 332078951,
+  "storage_human": "332 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

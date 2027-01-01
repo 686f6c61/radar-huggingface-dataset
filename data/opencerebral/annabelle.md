@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Annabelle es un modelo de síntesis de voz (text-to-speech) en inglés americano desarrollado por OpenCerebral, con 10,19 millones de parámetros y salida de audio a 24 kHz. Se entrenó desde cero a partir de clips sintéticos filtrados generados por Kokoro-82M (voz `af_bella`), lo que lo convierte en un caso de destilación de un modelo de 82 M de parámetros a uno de 10,2 M con calidad evaluada superior en todas las métricas automáticas reportadas.
+Annabelle es un modelo de síntesis de voz (text-to-speech) en inglés americano, de una sola voz, desarrollado por OpenCerebral. Con 10,19 millones de parámetros, es un modelo compacto entrenado desde cero que destila el comportamiento de Kokoro-82M (voz `af_bella`) sobre audio sintético filtrado. Genera audio a 24 kHz a partir de texto y está pensado para entornos con recursos limitados, ya que puede ejecutarse tanto en GPU como en CPU.
 
-La arquitectura combina un predictor acústico StyleTTS2 con un vocoder iSTFTNet de dos etapas, condicionado por un vector de estilo constante de 128 dimensiones. Está pensado como una alternativa ligera para despliegues de TTS en entornos con recursos limitados, no para clonación de voz ni para multilingüismo.
+Su relevancia radica en la relación calidad/tamaño: con una octava parte de los parámetros de su profesor (10,2M frente a 82M), obtiene métricas automáticas de calidad (UTMOS, SCOREQ, DNSMOS y WER con Whisper) iguales o superiores en el conjunto de evaluación publicado por el autor. El modelo se publica con licencia Apache 2.0 y pesos safetensors en float32 con código personalizado de PyTorch, lo que facilita su integración y su uso comercial.
 
-Su relevancia actual reside en que demuestra que es posible entrenar un modelo de voz competitivo con hardware de consumo (una RTX 3060 de 12 GB y una V100 de 32 GB) y publicarlo bajo licencia Apache 2.0, con un WER de 2,54 % en un conjunto de 300 frases de prueba, mejor que el del propio profesor Kokoro-82M (2,93 %).
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (predictor acústico) + iSTFTNet (vocoder de dos etapas) |
-| Parámetros totales | 10.190.814 (40,8 MB en safetensors float32) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS por utterance, sin ventana de contexto) |
-| Tipos de cuantización | No disponible (pesos publicados en float32) |
-| Idiomas soportados | Inglés (variante americana, IPA vía `misaki` + `espeak-ng`, vocabulario de 178 tokens) |
+| Arquitectura | StyleTTS2 (predictor acústico) + vocoder iSTFTNet |
+| Parametros totales | 10,19 M (40,8 MB en safetensors float32) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo TTS; cada inferencia procesa texto por frases) |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
+| Idiomas soportados | inglés (americano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (float32) |
-
-Detalles adicionales de arquitectura: encoder de texto de 3 capas Conv1d + BiLSTM con dimensión oculta 192 (sin ALBERT); decodificador con 3 AdaIN ResBlocks de dimensión 256 y 1 upsampling; vocoder con `gen_channels` 128, tasas de upsampling `[10, 6]`, `n_fft` 20 y `hop` 5; frecuencia de muestreo de 24.000 Hz (600 muestras por frame de duración).
+| Formato de pesos | safetensors (float32), con código personalizado de PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema StyleTTS2: un predictor acústico que produce representaciones de voz condicionadas por un vector de estilo aprendido y constante de 128 dimensiones (64 para el decodificador y 64 para prosodia), seguido de un vocoder iSTFTNet de dos etapas que convierte el espectrograma en forma de onda. Los bloques de vocoder y AdaIN (`istftnet.py`, `modules.py`, `custom_stft.py`) están adaptados de Kokoro-82M (Apache 2.0) y StyleTTS2 (MIT), con anchos configurables e InstanceNorm a nivel de frame con máscara en el predictor de F0 y energía para que los lotes con padding coincidan con la inferencia de una sola frase.
+Annabelle combina un codificador de texto de 3 capas Conv1d más BiLSTM (dimensión oculta 192, sin ALBERT), un predictor acústico StyleTTS2 con acondicionamiento de voz mediante un vector de estilo constante aprendido de 128 dimensiones (64 para decoder y 64 para prosodia) y un decoder con 3 bloques residuales AdaIN (dimensión oculta 256) que alimenta un vocoder iSTFTNet de dos etapas (`gen_channels` 128, tasas de sobremuestreo [10, 6], `n_fft` 20, hop 5). La salida es audio a 24 kHz, con 600 muestras por trama de duración. La fonemización utiliza IPA de inglés americano mediante `misaki` y `espeak-ng`, con un vocabulario de 178 tokens. El vocoder y los bloques AdaIN están adaptados de Kokoro-82M (Apache 2.0) y StyleTTS2 (MIT), pero todos los pesos se entrenaron desde cero.
 
-El entrenamiento se realizó íntegramente desde cero con 19.231 clips sintéticos (53,9 horas) generados por Kokoro-82M (`af_bella`) a partir de texto de FineWeb, a velocidades `{0.9, 1.0, 1.1}`. El filtrado exigió CER sin espacios ≤ 2 % según Whisper-small y UTMOS22 ≥ 4,2 (≥ 4,4 en etapas posteriores). Se optimizó con AdamW y decaimiento coseno, con pérdidas de mel L1 (peso 45), MR-STFT (2), BCE de duración, L1 de F0 y N, GAN MPD/MRD, feature matching (2) y WavLM feature matching. El proceso tuvo cuatro etapas (`run1` de 100k pasos, `run2` de 30k, `run3` de 12k y `run5` de 4k, con ventanas crecientes de 0,6 s a 2,4 s) y una edición posterior en espacio de pesos de 10 pasos iterativos restringida a los sesgos `fc.bias` AdaIN del decodificador (13.584 parámetros, 0,133 % del modelo), que mejoró las cuatro métricas automáticas sin modificar pesos convolucionales, recurrentes ni de fase STFT.
+El entrenamiento partió de 19.231 clips sintéticos (53,9 horas) generados con Kokoro-82M sobre texto de FineWeb en velocidades {0.9, 1.0, 1.1}, filtrados con CER de Whisper-small sin espacios ≤ 2% y UTMOS22 ≥ 4,2 (≥ 4,4 en etapas posteriores). Se ejecutó en una NVIDIA RTX 3060 de 12 GB y una V100 de 32 GB con AdamW y decaimiento coseno, usando pérdidas mel L1, MR-STFT, BCE de duración, F0 L1, N L1, GAN MPD/MRD, feature matching y WavLM feature matching. El proceso constó de cuatro etapas (`run1` a `run5`) y un ajuste final en el espacio de pesos de 10 pasos iterativos restringido a los sesgos `fc.bias` de AdaIN del decoder (13.584 parámetros, 0,133% del modelo), calculado con UTMOS22 y SCOREQ diferenciables sobre conjuntos disjuntos de desarrollo y validación.
 
 ## Capacidades
 
-- Síntesis de voz en inglés americano a 24 kHz desde texto, con control de velocidad (`speed` configurable, por defecto 1,0).
-- Fonemización automática a IPA americano mediante `misaki` con respaldo en `espeak-ng`.
-- Voz única fija: no admite clonación de voz, zero-shot ni cambio de hablante.
-- Sin capacidades de razonamiento, generación de texto, código, matemáticas ni visión.
-- No dispone de tool calling ni de soporte para agentes.
-- No hay modo de pensamiento ni etiquetas think.
-- Inferencia en CPU o GPU (CUDA) mediante código PyTorch personalizado, sin dependencia de marcos de servicio estándar.
+- Síntesis de voz en inglés americano a 24 kHz desde texto, con velocidad configurable (por defecto 1.0).
+- Fonemización IPA de inglés americano mediante `misaki` y `espeak-ng`.
+- Voz única fija: no realiza clonación de voz ni cambio de hablante.
+- Generación de audio acelerada por control de duración por trama (600 muestras por trama).
+- Ejecución en GPU o CPU con PyTorch en float32.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades multimodales: es un modelo estrictamente de text-to-speech.
 
 ## Casos de uso
 
-- Lectura de artículos y contenido web: el modelo convierte texto plano en audio a 24 kHz con voces claras; su bajo tamaño permite servir la síntesis directamente desde el backend de una aplicación de lectura sin GPU dedicada.
-- Audiolibros y narración de documentos: con control de velocidad (`speed`) y prosodia estable, es adecuado para generar capítulos completos por lotes en entornos de CPU o GPU modesta.
-- Asistentes de voz embebidos: 10,2 M de parámetros y 40,8 MB de pesos float32 permiten integrarlo en dispositivos con memoria limitada, siempre que el texto esté en inglés.
-- Pruebas de accesibilidad y lectores de pantalla: la salida a 24 kHz y el WER de 2,54 % lo hacen fiable para convertir avisos y mensajes de interfaz en voz comprensible.
-- Generación de audio para vídeo y prototipos: al ser un modelo destilado de Kokoro-82M, ofrece una alternativa de menor huella de memoria para pipelines que generan locuciones sintéticas de forma repetida.
-- Investigación en destilación TTS: el caso documentado de destilación + edición en espacio de pesos (0,133 % de parámetros) sirve como referencia metodológica para experimentos de optimización directa sobre métricas de calidad de audio.
+- Lectura automática de artículos y boletines: el modelo convierte texto plano en audio a 24 kHz para podcasts o newsletters, dividiendo el texto en frases para aprovechar su calidad de prosodia en segmentos cortos.
+- Asistentes de voz locales en dispositivos con recursos limitados: con 10,2M de parámetros y 40,8 MB en float32, puede ejecutarse en CPU o GPU de gama media, lo que permite integrarlo en aplicaciones de escritorio o sistemas embebidos sin depender de la nube.
+- Audiolibros y narración de contenido largo: su rendimiento de WER del 2,54% en el conjunto de evaluación indica inteligibilidad alta, adecuada para narrar documentos extensos procesados frase a frase.
+- Sistemas de accesibilidad para lectura de pantalla: el modelo puede generar avisos y notificaciones en inglés americano con baja latencia al ejecutarse en hardware modesto.
+- Generación de audio para prototipos de videojuegos o aplicaciones: al ser de voz única y licencia Apache 2.0, sirve para crear diálogos de un personaje narrador sin restricciones comerciales.
+- Investigación en destilación de modelos TTS: sirve como referencia reproducible de entrenamiento desde cero y de edición en el espacio de pesos sobre un profesor de mayor tamaño (Kokoro-82M).
+- Pruebas de pipelines de evaluación TTS: el autor publica el arnés de métricas (UTMOS22, SCOREQ, DNSMOS, WER con Whisper-small), útil para validar otras implementaciones contra sus resultados.
 
 ## Benchmarks y rendimiento
 
-Evaluación realizada con el mismo harness sobre 300 frases reservadas de FineWeb, ajustes por defecto, velocidad 1,0, salida cruda a 24 kHz remuestreada a 16 kHz para la puntuación. Jueces: UTMOS22, SCOREQ, DNSMOS (OVRL) y WER de Whisper-small. La métrica "Quality" sigue la fórmula del Klein TTS Index: `0,40 * (100 - WER%) + 0,25 * S(UTMOS) + 0,20 * S(SCOREQ) + 0,15 * S(DNSMOS)`, con `S(v) = 25 * (v - 1)`, sin término de tamaño de parámetros.
+El autor evalúa con el mismo arnés sobre 300 frases retenidas de FineWeb (ajustes por defecto, velocidad 1.0, salida de 24 kHz remuestreada a 16 kHz para la puntuación). La calidad sigue el índice Klein TTS con pesos `0,40 * (100 - WER%) + 0,25 * S(UTMOS) + 0,20 * S(SCOREQ) + 0,15 * S(DNSMOS)`, con `S(v) = 25 * (v - 1)`.
 
-| Modelo | Parámetros | UTMOS | SCOREQ | DNSMOS | WER | Quality |
+| Modelo | Parametros | UTMOS | SCOREQ | DNSMOS | WER | Calidad |
 |---|---:|---:|---:|---:|---:|---:|
-| Klein-TTS-X1.5-Pro | 13,1 M | 4,455 | 4,761 | 3,431 | 3,04 % | 88,30 |
-| **Annabelle** | **10,2 M** | **4,448** | **4,751** | **3,381** | **2,54 %** | **88,22** |
-| Annabelle (pre-edit `run5`) | 10,2 M | 4,336 | 4,648 | 3,372 | 2,67 % | 86,92 |
-| Kokoro-82M (`af_bella`, profesor) | 82,0 M | 4,362 | 4,689 | 3,375 | 2,93 % | 87,19 |
-| Klein-TTS-X1.5-Flash | 1,7 M | 4,358 | 4,625 | 3,402 | 2,92 % | 86,95 |
+| Klein-TTS-X1.5-Pro | 13,1M | 4,455 | 4,761 | 3,431 | 3,04% | 88,30 |
+| **Annabelle** | **10,2M** | **4,448** | **4,751** | **3,381** | **2,54%** | **88,22** |
+| Annabelle (pre-edit `run5`) | 10,2M | 4,336 | 4,648 | 3,372 | 2,67% | 86,92 |
+| Kokoro-82M (`af_bella`, profesor) | 82,0M | 4,362 | 4,689 | 3,375 | 2,93% | 87,19 |
+| Klein-TTS-X1.5-Flash | 1,7M | 4,358 | 4,625 | 3,402 | 2,92% | 86,95 |
+
+No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU o HumanEval) en la información disponible, al no ser aplicables a un modelo de síntesis de voz.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo ocupa 40,8 MB en float32; con activaciones, buffers y vocoder se maneja con holgura en menos de 1 GB de GPU.
-- GPU recomendadas: cualquier GPU CUDA moderna sirve; el entrenamiento se hizo con una RTX 3060 de 12 GB y una V100 de 32 GB, y la inferencia funciona incluso en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier tarjeta CUDA, incluidas GTX 1060 o superiores y todas las RTX.
-- Opciones de despliegue: el autor proporciona código PyTorch personalizado (`modeling_annabelle.py`, `istftnet.py`, `modules.py`, `custom_stft.py`) con método `from_pretrained` y CLI directa; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje con formato GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 para los pesos (40,8 MB), más el consumo de activaciones, que depende de la longitud del texto de entrada.
+- GPU recomendadas: cualquier GPU con soporte CUDA; el propio autor entrenó con una RTX 3060 de 12 GB y una V100 de 32 GB, pero la inferencia es mucho más ligera.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con CUDA, incluso en modelos muy antiguos; también funciona en CPU.
+- Opciones de despliegue: PyTorch con `transformers` (`AutoModel.from_pretrained` con `trust_remote_code=True`) y código personalizado; no se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
+- Dependencias del entorno: `torch`, `transformers`, `soundfile`, `safetensors`, `misaki[en]` y `espeak-ng` como dependencia del sistema.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/voz | WER (300 frases) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Annabelle | 10,2 M | Voz única inglesa, 24 kHz | 2,54 % | Apache 2.0 | Hugging Face (repo propio) |
-| Kokoro-82M (`af_bella`) | 82,0 M | Multi-voz, 82 M de parámetros | 2,93 % | Apache 2.0 | Hugging Face |
-| Klein-TTS-X1.5-Pro | 13,1 M | No disponible | 3,04 % | No disponible | No disponible en la información |
-| Klein-TTS-X1.5-Flash | 1,7 M | No disponible | 2,92 % | No disponible | No disponible en la información |
+| Modelo | Parametros | UTMOS | WER | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Annabelle | 10,2M | 4,448 | 2,54% | Apache 2.0 | Hugging Face (opencerebral/Annabelle) |
+| Kokoro-82M (`af_bella`) | 82,0M | 4,362 | 2,93% | Apache 2.0 | Hugging Face (hexgrad/Kokoro-82M) |
+| Klein-TTS-X1.5-Pro | 13,1M | 4,455 | 3,04% | no disponible | no disponible |
+| Klein-TTS-X1.5-Flash | 1,7M | 4,358 | 2,92% | no disponible | no disponible |
+
+En la comparación publicada por el autor, Annabelle queda por encima de su profesor Kokoro-82M en las cuatro métricas automáticas y prácticamente iguala al modelo más grande Klein-TTS-X1.5-Pro, con menor cantidad de parámetros y mejor WER.
 
 ## Limitaciones y advertencias
 
-- Modelo de voz única: no permite clonación de voz, cambio de hablante ni control fino de estilo más allá del vector constante aprendido y la velocidad.
-- Solo inglés americano: no sintetiza otros idiomas ni acentos no presentes en los datos del profesor.
-- Es un modelo de 10,2 M de parámetros destilado de audio sintético: la diversidad prosódica y de entonación está acotada por la voz única del profesor y por el filtrado agresivo del conjunto de datos.
-- Riesgo de errores de pronunciación en nombres propios, siglas y texto no estándar, dado el vocabulario IPA limitado a 178 tokens y el respaldo en `espeak-ng`.
-- Los pesos se publican en float32 sin cuantizaciones oficiales; no hay pesos GGUF ni versiones optimizadas para CPU incluidas.
-- No se han documentado sesgos demográficos ni evaluaciones de robustez fuera de las métricas automáticas de audio.
-- Dependencias externas: `misaki[en]` y `espeak-ng`; sin ellas falla la fonemización.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria ni soporte documentado más allá de la model card.
+- Solo habla inglés americano y en una única voz fija: no admite clonación de voz, cambio de hablante ni otros idiomas.
+- Depende de `misaki` y `espeak-ng` para la fonemización; siglas poco habituales, URL o números deben normalizarse antes de la síntesis.
+- Funciona mejor cuando el texto largo se divide en frases; el rendimiento puede degradarse en entradas muy extensas.
+- Riesgo de alucinación acústica o artefactos en texto atípico no cubierto por el entrenamiento (procedente de FineWeb y audio sintético del profesor).
+- Sesgos potenciales heredados del corpus de texto de FineWeb y del profesor Kokoro-82M; no se documentan análisis específicos de sesgo en la información disponible.
+- Requiere `trust_remote_code=True` al cargar con `transformers`, lo que implica ejecutar código personalizado del autor y debe revisarse en entornos de producción.
+- Los resultados de calidad provienen de métricas automáticas (UTMOS22, SCOREQ, DNSMOS, WER) y de un conjunto de 300 frases; no se incluye validación humana publicada.
+- Licencia Apache 2.0: permite uso comercial con atribución, sin restricciones adicionales documentadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/opencerebral/Annabelle
-- Perfil del autor: https://huggingface.co/opencerebral
-- Wiki del autor: https://wiki.kunix.org/
-- Sitio de OpenCerebral: https://oc.kunix.org/
+- Modelo en Hugging Face: https://huggingface.co/opencerebral/Annabelle
+- Perfil del autor en Hugging Face: https://huggingface.co/opencerebral
+- Web de OpenCerebral: https://oc.kunix.org/
+- Wiki del proyecto: https://wiki.kunix.org/
 - Licencia: https://huggingface.co/opencerebral/Annabelle/blob/main/LICENSE
-- Modelo profesor Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- Kokoro-82M (profesor y referencia de vocoder/AdaIN): https://huggingface.co/hexgrad/Kokoro-82M
 - Repositorio StyleTTS2: https://github.com/yl4579/StyleTTS2

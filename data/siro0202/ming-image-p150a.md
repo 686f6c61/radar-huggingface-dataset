@@ -2,107 +2,109 @@
 
 ## Resumen
 
-Ming-Image p150a es un port en codigo de Ming-Image-0.2-Design (originalmente de inclusionAI) para ejecutar generacion de imagenes texto-a-imagen sobre una unica tarjeta Tenstorrent Blackhole p150a. No redistribuye un checkpoint convertido: el repositorio contiene unicamente el codigo que descarga los safetensors y el tokenizer originales y los ejecuta mediante TTNN, por lo que el proceso requiere descargar unos 53 GB de pesos. El autor es Siro0202 y la publicacion es del 27 de diciembre de 2026, con actualizacion el 29 de diciembre de 2026.
+Ming-Image p150a es un port en código (code-only) del modelo de generación de imágenes Ming-Image-0.2-Design, adaptado para ejecutarse sobre una única tarjeta Tenstorrent Blackhole p150a mediante TTNN. El repositorio, publicado por el usuario Siro0202 bajo licencia Apache-2.0, no distribuye pesos convertidos: el script `generate.py` descarga los safetensors originales (53 GB en 16 ficheros), verifica sus hashes SHA-256 y ejecuta todo el pipeline de difusión en el acelerador, sin servicio de inferencia alojado ni job server.
 
-El objetivo es demostrar inferencia 2048x2048 sobre hardware acelerador no-GPU (Tenstorrent) con un rendimiento medido de 16,9 a 19,6 segundos por imagen en proceso residente con kernels calientes, frente a 20,4-23,1 s sin la optimizacion de omision de pasos. En una ejecucion aislada de un solo prompt el coste es mucho mayor (unos 48 s con cache de pesos preparada y unos 2,3 minutos sin ella, sin contar la apertura de la tarjeta) porque incluye la carga de pesos.
+Su relevancia radica en que demuestra una inferencia text-to-image de alta resolución (2048×2048, salida RGBA PNG) íntegramente sobre hardware de Tenstorrent, un stack alternativo a las GPU convencionales. El rendimiento reportado es de 16,9 a 19,6 segundos por imagen en un proceso residente con kernels calientes (20,4 a 23,1 s sin la optimización de skipping), medido como media de 41 prompts nuevos.
 
-El repositorio tiene 0 descargas y 0 likes, ocupa 0,0 GB y se publica bajo licencia Apache-2.0. Esta orientado a desarrolladores con acceso a una tarjeta p150a y al stack TTNN 0.82.0 con firmware 19.17.1, no a usuarios que busquen inferencia en GPU o en servicios alojados.
+Se trata de un repositorio en fase temprana: 0 descargas, 0 likes, tamaño de repo 0,0 GB (por ser code-only) y con advertencias explícitas del autor sobre la estabilidad al abrir la tarjeta directamente, un camino que, según la model card, no ha completado todavía una ejecución real en hardware.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion texto-a-imagen (muestreador Euler; no se detalla si backbone UNet o DiT) basada en Ming-Image-0.2-Design |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no disponible (limite de prompt: 766 tokens incluyendo 26 del plantilla de chat fija) |
-| Tipos de cuantizacion | no disponible (se cargan los safetensors originales; no se documentan formatos cuantizados alternativos) |
-| Idiomas soportados | en, ko |
+| Arquitectura | No disponible (pipeline text-to-image tipo difusión; el modelo base Ming-Image-0.2-Design no detalla arquitectura en la información disponible) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible como ventana de contexto; el prompt admite hasta 766 tokens incluyendo 26 del chat template fijo |
+| Tipos de cuantizacion | No disponible (se usan los safetensors originales sin cuantizar) |
+| Idiomas soportados | inglés (en), coreano (ko) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors originales sin convertir (16 ficheros de tensores, indices y tokenizer, 53 GB) |
+| Formato de pesos | safetensors originales (16 ficheros + índices) y tokenizador originales, descargados en tiempo de ejecución |
+| Resolución de salida | 1–4096 px por lado, ratio entre 1:4 y 4:1; por defecto 2048×2048 |
+| Hardware objetivo | Tenstorrent Blackhole p150a (32 GB de memoria de tarjeta, 11×10 workers) |
+| Software requerido | TTNN 0.82.0, firmware 19.17.1, compilador SFPI 7.93.0, Python 3.12 en Linux x86-64 |
+| Estrategia de muestreo | Sampler Euler (mencionado en el modo mock) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo, solo que se trata de un port de Ming-Image-0.2-Design que lee los safetensors y el tokenizer originales y ejecuta el muestreo con el muestreador Euler (en modo mock se ejecutan 11 pasos de forward, con la etiqueta de muestreo "ras314-f1011-m5"). El codigo implementa un pipeline texto-a-imagen que genera PNG RGBA a partir de texto, con plantilla de chat fija de 26 tokens y marcadores de imagen reservados que no se admiten en el prompt.
+La información disponible corresponde al port, no al modelo base. El repositorio es code-only: lee directamente los safetensors y el tokenizador de Ming-Image-0.2-Design (inclusionAI) y ejecuta el pipeline de generación sobre TTNN en una p150a. No se especifican en la información proporcionada detalles de la arquitectura interna (tipo de backbone, número de parámetros, uso de text encoder concreto) ni datos de entrenamiento (tokens, composición del dataset, RLHF/DPO).
 
-No se describen datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO, por lo que estos datos se consideran no disponibles. La innovacion tecnica del trabajo es la propia implementacion (port) sobre Tenstorrent: cache de pesos preparada de 25 GB, omision de pasos opcional (que reduce el tiempo por imagen de 20,4-23,1 s a 16,9-19,6 s) y ejecucion de procesamiento por lotes de prompts en una misma sesion para amortizar la apertura de la tarjeta y la carga de pesos.
+Sí se documenta el funcionamiento del port: `generate.py` descarga 16 ficheros de tensores a una revisión fijada, los verifica con SHA-256 antes de usarlos y ejecuta una secuencia de 11 forwards del sampler Euler (según el modo mock). En el modo mock se menciona la etiqueta `ras314-f1011-m5`, que parece identificar la configuración de schedule (11 forwards, resolución/estrategia), aunque su significado exacto no está detallado en la información disponible. Existe una optimización opcional de skipping que reduce el tiempo por imagen de 20,4–23,1 s a 16,9–19,6 s en proceso residente.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) con salida en PNG RGBA.
-- Resoluciones configurables mediante `--size`, desde 1x1 hasta 4096x4096, con relaciones de aspecto entre 1:4 y 4:1; valor por defecto 2048x2048.
-- Reproducibilidad mediante semilla entera (0 a 2^63-1) repetible para variaciones de un mismo prompt.
-- Ejecucion por lotes: lista JSON de prompts con id, texto y semilla opcional, compartiendo tamano de imagen en toda la ejecucion.
-- Multilingue limitado a ingles y coreano.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo de pensamiento.
+- Generación text-to-image a resoluciones de hasta 4096 px por lado, con salida en PNG RGBA.
+- Soporte bilingüe en los prompts: inglés y coreano.
+- Batch de imágenes en una sola ejecución mediante `--prompts` (lista JSON con `id`, `text` y `seed` opcional), compartiendo carga de pesos y apertura de tarjeta.
+- Variaciones de un mismo prompt mediante repetición de `--seed` (semillas de 0 a 2⁶³−1).
+- Determinismo mediante semilla entera configurable (por defecto 42).
+- Validación estricta de prompts: rechaza prompts de más de 766 tokens (incluyendo 26 tokens del chat template fijo) y marcadores de imagen reservados.
+- Modo diagnóstico en CPU (`--mock`) que ejecuta el sampler Euler con un campo de velocidad sintético para validar CLI, schedule, formas y escritor PNG.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Generacion de carteles y material promocional: con 2048x2048 y salida RGBA, el modelo permite crear carteles de conciertos o graficos de eventos con fondo transparente en una sola pasada, usando el modo por lotes para producir variantes de un mismo diseno.
-- Produccion de ilustraciones editoriales para articulos o publicaciones en linea: se pueden lanzar varios prompts en un archivo JSON y obtener un conjunto coherente de imagenes en una sola ejecucion, amortizando la carga de pesos de 53 GB.
-- Experimentacion academica con aceleradores Tenstorrent: el port sirve como banco de pruebas para medir latencia (16,9-19,6 s por imagen 2048x2048 en proceso residente) y comparar variantes de muestreo sobre la tarjeta p150a.
-- Generacion de fondos y texturas en relacion de aspecto amplia (hasta 4:1 o 1:4): util para banners y cabeceras web donde no encaja una imagen cuadrada.
-- Iteracion rapida sobre ideas visuales en un entorno de escritorio con un unico dispositivo: el control de semilla permite generar variaciones consistentes de un prompt sin salir de la misma sesion.
-- Evaluacion de fiabilidad del port en entornos sin tarjeta: el modo `--mock` y la bateria de pytest permiten validar el esquema de ejecucion, la programacion del muestreador, las formas y el escritor de PNG en CPU antes de tocar hardware.
-- Reproduccion de investigacion sobre modelos de difusion en hardware alternativo: dado que se ejecuta el modelo original sin conversion de checkpoint, es posible comparar resultados con la implementacion de referencia de inclusionAI.
+- Generación de ilustraciones y carteles a 2048×2048 en un flujo local sobre hardware Tenstorrent: el modelo produce PNG RGBA con prompts descriptivos (la model card muestra pósters de conciertos, encuadernadores y paisajes) y permite fijar resolución y semilla, lo que resulta adecuado para iterar variaciones controladas de una misma composición.
+- Exploración de arquitecturas alternativas a GPU en entornos de investigación: un grupo con acceso a una p150a puede evaluar un pipeline text-to-image completo sobre TTNN sin depender de CUDA, midiendo latencias por imagen (16,9–19,6 s en proceso residente) dentro de sus propios benchmarks.
+- Procesamiento por lotes de prompts: con `--prompts` en JSON, un equipo puede generar un conjunto de imágenes (la galería de 12 ejemplos de la model card se generó así) amortizando la carga de pesos y la apertura de la tarjeta en una sola ejecución.
+- Diseño de material gráfico con transparencia: la salida RGBA permite integrar las imágenes directamente en composiciones o mockups sin recorte posterior.
+- Prototipado de un servicio de generación de imágenes autogestionado: aunque no hay servicio alojado, el script puede envolverse en un proceso residente que mantenga los pesos cargados y atienda peticiones con ~17–20 s por imagen, evitando el coste de 2,3 minutos que supone un arranque en frío con pesos descargados.
+- Verificación de integridad de modelos en cadena de suministro: el script compara cada fichero con el SHA-256 publicado en `evidence/originals.json` antes de usarlo, un patrón reutilizable en pipelines que descargan pesos de terceros.
+- Evaluación de portabilidad del modelo base Ming-Image-0.2-Design: al leer directamente los safetensors y el tokenizador originales, el port sirve como referencia para quien quiera llevar el modelo a otro backend sin convertir checkpoints.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay datos de MMLU, HumanEval, GSM8K ni de metricas de calidad de imagen como FID o CLIP score).
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval, GSM8K ni métricas de calidad de imagen como FID o CLIP score).
 
-Los unicos datos de rendimiento publicado son tiempos de ejecucion medidos en una p150a con 32 GB de memoria, 11x10 workers, firmware 19.17.1 y TTNN 0.82.0:
+Los únicos datos numéricos disponibles son de rendimiento en hardware:
 
-| Metrica | Valor |
+| Medición | Valor |
 |---|---|
-| Tiempo por imagen 2048x2048 (proceso residente, con omision de pasos) | 16,9 - 19,6 s |
-| Tiempo por imagen 2048x2048 (proceso residente, sin omision) | 20,4 - 23,1 s |
-| Media calculada sobre | 41 prompts nuevos en proceso residente |
-| Ejecucion de un solo prompt con cache de pesos preparada | aprox. 48 s |
-| Ejecucion de un solo prompt sin cache de pesos | aprox. 2,3 min |
-| Descarga de pesos originales | 53 GB (9 min a 100 MB/s, 70 min a 100 Mbit/s) |
-| Preparacion de la cache de pesos | 25 GB, aprox. 7 min |
-| Espacio en disco recomendado | 80 GB libres |
+| Tiempo por imagen 2048×2048 (proceso residente, con skipping) | 16,9–19,6 s (media de 41 prompts nuevos) |
+| Tiempo por imagen 2048×2048 (proceso residente, sin skipping) | 20,4–23,1 s (media de 41 prompts nuevos) |
+| Ejecución de una imagen desde cero con caché de pesos preparada | ~48 s (medido en la release anterior, sin contar apertura de tarjeta) |
+| Ejecución de una imagen desde cero sin caché de pesos | ~2,3 minutos (medido en la release anterior, sin contar apertura de tarjeta) |
+| Primera ejecución: descarga de pesos (53 GB) | 9 min a 100 MB/s; 70 min a 100 Mbit/s |
+| Primera ejecución: verificación SHA-256 | 1–2 min |
+| Primera ejecución: carga, warmup y generación | ~1–3 min |
+| Forward passes del sampler Euler | 11 (según el modo mock) |
 
 ## Requisitos de hardware
 
-- GPU/acelerador: una tarjeta Tenstorrent Blackhole p150a con driver de Tenstorrent funcional; el sistema medido tenia 32 GB de memoria de tarjeta, 11x10 workers, firmware 19.17.1 y TTNN 0.82.0.
-- El dispositivo 0 debe reservarse al proceso: no debe ejecutarse junto a otro programa que use la tarjeta y las variables de simulador o de cluster simulado deben estar sin definir.
-- No cabe en GPUs de consumo tipo RTX 4090: el port esta escrito sobre TTNN para Tenstorrent y no se documenta soporte para CUDA.
-- Compilador: el paquete TTNN no incluye SFPI; en Debian o Ubuntu la primera ejecucion instala la version fijada 7.93.0 tras comprobar su SHA-256; en otros sistemas debe instalarse previamente en `/opt/tenstorrent/sfpi`.
-- Entorno: Linux x86-64 con Python 3.12.
-- Disco: 80 GB libres recomendados (53 GB de pesos originales mas 25 GB de cache y paquetes).
-- Despliegue: no hay servidor de inferencia alojado ni servicio de trabajos; la unica via es el CLI `generate.py` con entrada `--prompt` o `--prompts`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 16,9-19,6 s por imagen 2048x2048 en proceso residente con omision de pasos; al ejecutar varias imagenes en una sola corrida se amortiza la apertura de tarjeta y la carga de pesos. Las mediciones de un solo prompt son aproximadas a partir del texto de la model card.
+- VRAM/memoria: se requiere una Tenstorrent Blackhole p150a; el sistema medido tenía 32 GB de memoria de tarjeta y 11×10 workers.
+- GPU: no aplica; el port está escrito para TTNN. No se documenta soporte en GPU de NVIDIA, AMD ni en CPU más allá del modo mock diagnóstico.
+- Cabe en GPU de consumo: no disponible (el repositorio no soporta GPU convencionales según la información disponible).
+- Despliegue: ejecución mediante `generate.py` con Python 3.12 en Linux x86-64; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Software: firmware 19.17.1, TTNN 0.82.0, compilador SFPI 7.93.0 (instalado automáticamente en Debian/Ubuntu tras verificar su SHA-256; en otros sistemas debe instalarse en `/opt/tenstorrent/sfpi`).
+- Disco: 55 GB libres mínimo, 80 GB con la caché de pesos opcional.
+- Latencia y throughput: 16,9–19,6 s por imagen 2048×2048 en proceso residente, ~3–4 imágenes por minuto con skipping; el arranque en frío añade entre 48 s (con caché preparada) y 2,3 minutos (sin caché), además de la apertura de la tarjeta.
+- Condiciones: dispositivo 0 reservado para el proceso, sin variables de simulador ni mock-cluster, máquina recién arrancada con nada más usando la tarjeta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ming-Image p150a (este) | no disponible | no disponible; salida por defecto 2048x2048 | 16,9-19,6 s por imagen 2048x2048 en p150a (proceso residente) | Apache-2.0 | Repositorio de solo codigo; requiere descargar 53 GB de pesos |
-| Ming-Image-0.2-Design (inclusionAI) | no disponible | no disponible | no disponible | no disponible | Hugging Face: inclusionAI/Ming-Image-0.2-Design |
-| Otros modelos texto-a-imagen (alternativas generalistas) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Type | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ming-Image p150a (este repo) | Port code-only para Tenstorrent Blackhole p150a | No disponible | Prompt hasta 766 tokens | 16,9–19,6 s/imagen 2048×2048 en proceso residente | Apache-2.0 | Hugging Face (repo code-only, 0 descargas) |
+| Ming-Image-0.2-Design (inclusionAI) | Modelo base text-to-image | No disponible | No disponible | No disponible en la información proporcionada | No disponible en la información proporcionada | Hugging Face |
+| Alternativas de text-to-image open source (p. ej. familia Stable Diffusion) | Difusión text-to-image | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos comparativos de parametros, contexto ni benchmarks para modelos similares en la informacion proporcionada; la unica alternativa identificable es el modelo original de inclusionAI del que este port deriva, y tampoco se documentan sus cifras en el material disponible.
+La información disponible no permite una comparativa cuantitativa fiable frente a modelos equivalentes; los dos primeros son el mismo modelo (uno es el port del otro) y no se han proporcionado datos de terceros.
 
 ## Limitaciones y advertencias
 
-- Disponibilidad restringida: la model card indica que `Siro0202/ming-image-p150a` es una publicacion privada de solo codigo; ademas el repositorio ocupa 0,0 GB, por lo que los pesos deben descargarse aparte del modelo original de inclusionAI.
-- La apertura directa de la tarjeta desde un proceso nuevo (como hace `generate.py`) no esta demostrada: en las pruebas del autor, las aperturas directas bloquearon la tarjeta. El codigo del modelo solo se confirmo en una tarjeta real a traves de un servidor de dispositivo persistente.
-- `generate.py` solo se probo con mocks; el modo `--mock` ejecuta el muestreador Euler en CPU con un campo de velocidad sintetico y produce un patron de ruido, no imagenes reales.
-- Riesgo de alucinacion visual y errores visibles: la model card muestra doce ejemplos con sus prompts y errores visibles, lo que sugiere que la calidad no es perfecta y que el modelo puede producir artefactos en determinados prompts.
-- Cobertura limitada de idiomas: solo en y ko; no se documenta calidad en otros idiomas, incluido el espanol.
-- Limite de prompt: maximo de 766 tokens incluyendo 26 del plantilla de chat; los prompts mas largos se rechazan, no se truncan; no se permiten marcadores de imagen reservados.
-- Restricciones de entorno: no ejecutar junto a otro programa que use la tarjeta; parar ante errores de dispositivo e inspeccionar los logs del driver antes de reintentar; requiere sistema de archivos con hard links y no sobrescribe archivos de salida.
-- Coste de puesta en marcha elevado: 80 GB de disco, descarga de 53 GB y preparacion de 25 GB de cache de pesos en la primera ejecucion.
-- Licencia Apache-2.0: permite uso comercial, pero el fichero NOTICE puede contener terminos de terceros que deben revisarse antes de redistribuir.
-- Sin datos de parametros, contexto ni cuantizaciones: no se puede estimar el coste de despliegue en otros aceleradores con la informacion disponible.
+- El autor advierte explícitamente de que abrir la tarjeta directamente no está probado: todos los resultados de la model card provienen de un servidor de dispositivo persistente que ya había abierto la tarjeta, y `generate.py` fue testeado solo con mocks. En sus pruebas, abrir la tarjeta poco después de que otro proceso la cerrase en ocasiones dejó la tarjeta colgada, con recuperación solo tras `tt-smi -r 0`.
+- Riesgo de alucinación visual: la model card incluye 12 ejemplos con sus prompts y "los errores visibles" de cada uno, lo que sugiere imperfecciones estructurales documentadas en la generación; no se cuantifica su tasa.
+- Restricción de longitud de prompt: se rechazan los prompts de más de 766 tokens (incluyendo 26 del chat template fijo) en lugar de truncarlos; también se prohíben los marcadores de imagen reservados.
+- Idiomas limitados a inglés y coreano; no hay evidencia de cobertura en castellano.
+- Cada imagen de una ejecución comparte `--size`; no se pueden mezclar resoluciones dentro de un mismo run.
+- La CLI nunca sobrescribe uncompressed fichero y requiere un sistema de ficheros con hard links.
+- El modo `--mock` no valida precisión del modelo, memoria de dispositivo ni velocidad: genera un patrón de ruido, no una imagen.
+- Requiere firmware y TTNN versión fija (19.17.1 y 0.82.0); no se documenta compatibilidad con otras versiones.
+- La descarga inicial de 53 GB y la verificación de hashes pueden tardar hasta 70 minutos en conexiones lentas.
+- No se han publicado datos de sesgo, seguridad ni filtrado de contenido en la información disponible.
+- En caso de error de dispositivo, la recomendación es detener la ejecución y revisar los logs del driver y del runtime antes de reintentar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Siro0202/ming-image-p150a
-- Modelo original (inclusionAI): https://huggingface.co/inclusionAI/Ming-Image-0.2-Design
-- Fichero LICENSE (referenciado en la model card): https://huggingface.co/Siro0202/ming-image-p150a/blob/main/LICENSE
-- Fichero NOTICE (referenciado en la model card): https://huggingface.co/Siro0202/ming-image-p150a/blob/main/NOTICE
-- README en coreano (referenciado en la model card): https://huggingface.co/Siro0202/ming-image-p150a/blob/main/README.ko.md
-- Prompts de ejemplo de la galeria (referenciado en la model card): https://huggingface.co/Siro0202/ming-image-p150a/blob/main/examples.json
-- Hashes SHA-256 de los tensores originales (referenciado en la model card): https://huggingface.co/Siro0202/ming-image-p150a/blob/main/evidence/originals.json
+- Repositorio en Hugging Face: https://huggingface.co/Siro0202/ming-image-p150a
+- Modelo base Ming-Image-0.2-Design: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design

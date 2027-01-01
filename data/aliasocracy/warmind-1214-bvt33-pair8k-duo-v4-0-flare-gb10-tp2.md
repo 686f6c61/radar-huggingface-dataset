@@ -2,106 +2,110 @@
 
 ## Resumen
 
-WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-Flare-GB10-TP2 es un core de ejecución nativo de Hyperflare para dos NVIDIA DGX Spark (arquitectura `gb10` / `sm_121`), con tensor-parallel `TP=2` sobre ConnectX-7 RoCEv2. Lo publica el usuario `aliasocracy` y deriva de `deepseek-ai/DeepSeek-V4.1-Flash-1214` (543,6B de parámetros totales según la model card) combinado con una cuantización mediante códec BVT v3.3 y un banco MoE PAIR8K de 2.600 bpw (164,53 GiB).
+WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-Flare-GB10-TP2 es un núcleo de ejecución (runtime core) empaquetado en el repositorio de Hugging Face `aliasocracy`, derivado de `deepseek-ai/DeepSeek-V4.1-Flash-1214` y de `jcartu/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-TP2-FLARE-gb202`. No es un entrenamiento desde cero: es un artefacto de despliegue orientado a dos NVIDIA DGX Spark (`gb10`, `sm_121`) con paralelismo tensorial `TP=2` sobre RoCEv2 directo de 200 GbE mediante ConnectX-7. El paquete pesa 439,7 GB en el repositorio y 380,0 GiB en el payload firmado.
 
-La relevancia del artefacto no está en un entrenamiento nuevo, sino en el empaquetado: cifra el modelo para caber en dos DGX Spark (380,0 GiB almacenados, 96,62 GiB por rango en dispositivo), añade un sidecar de steering de 33 capas con ajuste en caliente por petición (`core_parameters.steering_scale` de 0,0 a 1,0), soporte de visión en cuatro vías y decodificación especulativa MTP-7. La revisión v4.1 incorpora un chunk de prefill de 8.192 tokens, políticas de atención asimétrica sobre RoCEv2 y kernels específicos para SM121, con ganancias declaradas del 18-22% en prefill en frío y del 23,9% en decodificación a 128K con concurrencia 1.
+El modelo base declara 543,6B de parámetros totales, una ventana de contexto de 1.048.576 tokens y un banco MoE cuantizado PAIR8K a 2,600 bpw (164,53 GiB) sobre 40 capas. Incorpora además un sidecar de steering de 33 capas (DUO v3) con escala por petición `core_parameters.steering_scale ∈ [0.0, 1.0]`, visión en 4 vías y decodificación especulativa DSpark-7/MTP-7 con cabeza borrador en MXFP8.
 
-El repositorio tiene el peso de los artefactos en la rama `gb10`; la rama `main` solo contiene la model card, las tarjetas de rendimiento en PNG y `publisher.json`. El contexto declarado alcanza 1.048.576 tokens con un pool de KV en VRAM de 12,33 millones de tokens.
+Su relevancia es de nicho pero concreta: demuestra un pipeline completo de cuantización agresiva, kernels CuTeDSL específicos para SM121 y verificación especulativa que permite servir un modelo de más de 500.000 millones de parámetros en dos equipos de escritorio con 48 SMs cada uno, con 12,85 millones de tokens de caché KV en VRAM pura y 16 peticiones concurrentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de DeepSeek-V4.1-Flash-1214: MoE con esqueleto no-MoE QAD v2.2 y mecanismo de atención MLA; runtime Hyperflare sobre SM121 |
-| Parametros totales | 543,6B (modelo base DeepSeek-V4.1-Flash-1214) |
-| Parametros activos | No disponible de forma explicita; el banco MoE ocupa 164,53 GiB en 2.600 bpw sobre 40 capas |
+| Arquitectura | Transformer MoE derivado de DeepSeek-V4.1-Flash-1214, con MLA en bf16, banco MoE PAIR8K y spine no-MoE QAD v2.2; runtime Hyperflare con paralelismo tensorial TP=2 |
+| Parametros totales | 543,6B (modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens (chunk de prefill de 8.192 tokens) |
-| Tipos de cuantizacion | PAIR8K 2.600 bpw (banco MoE), BVT v3.3, MXFP8 en el draft head MTP, MXFP4 en los expertos draft, FP8 en el head Markov, BF16 en embeddings y MLA |
-| Idiomas soportados | No disponibles |
+| Tipos de cuantizacion | PAIR8K a 2,600 bpw para el banco MoE; QAD v2.2 en el spine no-MoE; MXFP8 en cabeza borrador MTP-7; MXFP4 sin pérdida en expertos borrador; FP8 en cabeza Markov |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (payload firmado con Ed25519 en la rama `gb10`) |
+| Formato de pesos | safetensors (rama `gb10`, payloads firmados con Ed25519) |
+| Version de nucleo | `gb10-tp2-202612300611` (v4.2, rama `gb10`) |
+| Hardware objetivo | 2x NVIDIA DGX Spark (gb10, sm_121, 48 SMs), RoCEv2 directo one-shot sobre ConnectX-7 200GbE |
+| Concurrencia maxima | 16 peticiones |
+| Huella en disco | 439,7 GB de repositorio; 380,0 GiB de payload; 96,62 GiB/rank en dispositivo fijo |
+| Cache KV en VRAM | 12.850.000 tokens (10,71 GiB, 3.041 slots de snapshot compartidos) |
+| Tiempo de arranque | 29,0 s en caliente (20,1 s de carga de pesos a 4,74 GB/s) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `deepseek-ai/DeepSeek-V4.1-Flash-1214` y de `jcartu/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-TP2-FLARE-gb202`, del cual el esqueleto no-MoE de 543,6B se declara bit-exacto. Sobre esa base se aplica el códec BVT v3.3 (`eidonix`) y el banco MoE PAIR8K de Festr a 2.600 bpw sobre las 40 capas, más la tabla Engram del base 1214 (188,8 GiB) almacenada en NVMe con caché unificado de 1 GiB y prefetch con lookahead.
+La ficha no documenta ningún proceso de entrenamiento propio: el artefacto es un port y un empaquetado de inferencia sobre `DeepSeek-V4.1-Flash-1214`. La arquitectura combinada consta de un spine denso no-MoE de 543,6B de parámetros en formato QAD v2.2 (idéntico bit a bit al checkpoint de `jcartu`), un banco MoE PAIR8K a 2,600 bpw que ocupa 164,53 GiB repartido en 40 capas, y un Engram base 1214 de 188,8 GiB. Sobre esta base se acopla un sidecar de steering de 33 capas (capas 4 a 36) expuesto por petición mediante `core_parameters.steering_scale`, con steering in-place en la atención: el valor 0,0 reproduce el QAD v2.2 original y 1,0 aplica la configuración WARMIND-1214 de 33 capas sin recargar pesos.
 
-No hay entrenamiento nuevo documentado: las modificaciones son de inferencia y de control. Destacan el sidecar de steering DUO v3 de 33 capas (capas 4 a 36) aplicado con `inplace=True` y aislado por prefijo en lotes concurrentes mixtos, la decodificación especulativa MTP-7 con anchos adaptativos 1..8 (`speculative_token_capacity = 64`, `graph_budget = 48`), y los parches de kernel para SM121: `WsFc1`/`WsFc2` en pipeline con salida de ruta FP16 consciente de L2, GEMV de LM head con `split_k=2`, indexador DSA, MLA Split-KV en H24 y embeddings BF16 vectorizados. El runtime declara 147 grafos por rango y compatibilidad con Flare v0.7.6+ y v0.7.10+ (ABI-15 de RoCE Proxy).
+El stack de ejecución es Hyperflare versión 0.8.0 o superior, con kernels CuTeDSL compilados para SM121: `route_topk` warp-por-token con `top_k=8` (flashinfer #539), embeddings BF16 anchos (#603), pipeline WsFc1/WsFc2 y `route_out_fp16` consciente de L2 (#788), precarga de programas CuTe (#848) y decodificación CSF dinámica inline más allá de L2 (#917). La verificación especulativa usa DSpark-7/MTP-7 con anchos adaptativos 1 a 8, `speculative_token_capacity = 64`, `graph_budget = 48` y verificación por bloques de aceptación cierta (recipes #839), con opción `--include-no-mtp` para 147 grafos por rank. El prefill emplea chunking de 8.192 tokens con `--packed-prefill`, `--row-shard-prefill`, `--row-shard-attention` y atención MLA en bf16.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de contexto largo, hasta 1.048.576 tokens con chunk de prefill de 8.192.
-- Capacidad multimodal con visión en cuatro vías; la model card reporta 4 OCR concurrentes en 1.129 ms.
-- Decodificación especulativa MTP-7 con anchos adaptativos 1..8 y modo sin MTP (`--include-no-mtp`, `--mtp-draft-tokens 0`).
-- Steering por petición en caliente mediante `core_parameters.steering_scale` entre 0,0 (modelo base sin modificar) y 1,0 (WARMIND-1214), sin recarga.
-- Servicio concurrente de hasta 16 peticiones con pool de KV en VRAM pura de 12,33 millones de tokens (14,09 millones sin MTP).
-- Ajuste de la tabla Engram en disco NVMe con caché en memoria.
-- Soporte de tool calling, agentes y multilingüismo: no disponible en la información proporcionada.
+- Generación de texto multimodal: el paquete declara visión en 4 vías, con 4/4 aciertos de OCR en 1.370 ms según la model card.
+- Razonamiento y decodificación especulativa: DSpark-7/MTP-7 con anchos adaptativos 1 a 8 reduce latencia en generación autoregresiva.
+- Steering en vivo: la escala DUO v3 permite interpolar entre el comportamiento stock QAD v2.2 y el perfil WARMIND-1214 por petición, sin recargar el modelo.
+- Contexto largo: ventana nominal de 1.048.576 tokens con 12,85 millones de tokens de caché KV en VRAM pura y 3.041 slots de snapshot compartidos.
+- Concurrencia: hasta 16 peticiones simultáneas con `--max-concurrency 16` y `--kv-cache-limit memory`.
+- Despliegue en red: comunicación entre los dos nodos mediante RoCEv2 directo one-shot sobre ConnectX-7 200GbE, con `--roce-ring` desactivado en v4.2.
+- Tool calling / function calling y soporte multiagente: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Atención al cliente con conversaciones largas: el pool de KV en VRAM de 12,33 millones de tokens permite mantener muchas sesiones activas a la vez en dos DGX Spark, con aislamiento de prefijos en lotes mixtos.
-- Procesamiento de documentos extensos: el contexto de 1.048.576 tokens y el chunk de prefill de 8.192 permiten ingerir expedientes completos o codebases enteros sin trocear y sin recomputar el prefill.
-- Digitalización masiva con OCR: el modo de visión en cuatro vías procesa cuatro documentos concurrentes en 1.129 ms, adecuado para pipelines de extracción de datos por lotes.
-- Ajuste de comportamiento por cliente sin reentrenar: `steering_scale` entre 0,0 y 1,0 permite desplegar una sola instancia con distinto grado de estilo o persona por petición.
-- Inferencia distribuida en periferia: diseñado para dos DGX Spark con ConnectX-7 RoCEv2, encaja en despliegues en oficina o laboratorio sin rack de centro de datos.
-- Prototipado de agentes de reasoning con concurrencia 16: la combinación de MTP-7 y 147 grafos por rango sostiene 239,3 tok/s con concurrencia 16 y 158,3-163,1 tok/s con concurrencia 8 según la model card.
-- Evaluación comparativa de cuantizaciones: al ser bit-exacto con la versión v4.0 en el esqueleto no-MoE, sirve para medir el efecto de los kernels y del steering de forma aislada.
+- Servicio de inferencia de contexto largo en laboratorio: el modelo puede mantener sesiones de hasta 1.048.576 tokens con una caché KV de 12,85 millones de tokens residente en VRAM, adecuado para análisis de repositorios completos o corpus documentales extensos en un entorno self-hosted.
+- Análisis y extracción de documentos con OCR: las 4 vías de visión declaradas procesan imágenes en paralelo con 4/4 aciertos de OCR en 1.370 ms, útil para digitalización de formularios o facturas en batch.
+- Ajuste de comportamiento por petición: el parámetro `core_parameters.steering_scale` permite servir dos perfiles de comportamiento (stock QAD v2.2 y WARMIND-1214) desde el mismo peso, lo que simplifica despliegues A/B de instrucciones sin duplicar 380 GiB de almacenamiento.
+- Despliegue en dos DGX Spark: con 96,62 GiB por rank y 29,0 s de arranque en caliente, encaja en un escenario de dos equipos conectados por RoCEv2 para un servicio privado de 16 peticiones concurrentes.
+- Evaluación de cuantización extrema: el banco MoE PAIR8K a 2,600 bpw sobre 40 capas sirve como banco de pruebas reproducible para estudiar degradación de calidad frente al checkpoint original.
+- Plataforma de pruebas de kernels SM121: el paquete incorpora revisiones concretas de flashinfer, recipes y hfi, lo que lo convierte en un entorno de validación para desarrolladores que trabajan en kernels CuTeDSL para gb10.
+- Generación de código y razonamiento: el uso de DeepSeek-V4.1-Flash-1214 como base implica capacidad de generación de texto y razonamiento general, aunque la model card no aporta evaluaciones específicas de código o matemáticas.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de MMLU, HumanEval, GSM8K ni similares. Los datos disponibles son de rendimiento de inferencia sobre el runtime Flare con dos DGX Spark:
+La model card solo publica métricas de rendimiento del runtime, no resultados de benchmarks académicos.
 
-| Metrica | Valor declarado | Variacion frente a v4.0 |
-|---|---|---|
-| Prefill en frio, 128K | 6.530 tok/s | +18-22% |
-| Prefill en frio, 686K | 6.318 tok/s | +18-22% |
-| Decodificacion C=16 | 239,3 tok/s | +12,1% |
-| Decodificacion C=8 | 158,3 / 163,1 tok/s | +15,9% |
-| Decodificacion C=1, 128K | 54,0 tok/s | +23,9% |
-| OCR de 4 vias concurrente | 1.129 ms | -27,8% |
-| Pool de KV en VRAM (con MTP-7) | 12.327.936 tokens (96.312 paginas) | 2,75x frente a gb202 |
-| Pool de KV en VRAM (sin MTP) | 14.094.080 tokens (110.110 paginas) | - |
-| Arranque en caliente | 28,0 s (29,0 s sin MTP) | - |
+| Metrica | Valor |
+|---|---|
+| Decode en stream único, temp=1,0 (prosa) | 49,2 tok/s (+22,4% frente a v4.1) |
+| Decode medio C=1, temp=1,0 | 80,4 tok/s |
+| Throughput agregado C=16 | 270,5 tok/s (+13,0%) |
+| Throughput post-TTFT C=16 | 278,9 tok/s (+16,5%) |
+| Prefill en frío | 7.075 - 7.230 tok/s (+10,7%) |
+| Latencia determinista `--mtp-draft-tokens 0` | +1,0% a +1,5% más rápida que v4.1 |
+| OCR en visión | 4/4 aciertos en 1.370 ms |
+| Arranque en caliente | 29,0 s (20,1 s de carga de pesos a 4,74 GB/s) |
 
-No se han publicado resultados de benchmarks de calidad de modelo en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo declarado: 2x NVIDIA DGX Spark (`gb10`, `sm_121`, 48 SMs) con doble enlace 200GbE ConnectX-7 RoCEv2 (`--roce-ring`, `--no-dcp`).
-- Huella almacenada: 380,0 GiB totales; 96,62 GiB fijos por rango en dispositivo y 432,5 MiB de host mapeado.
-- No cabe en GPU de consumo: el banco MoE de 164,53 GiB y el esqueleto de 543,6B en BPW bajo exigen la memoria unificada de dos DGX Spark; no hay cuantizaciones de consumo publicadas.
-- Almacenamiento auxiliar: tabla Engram en NVMe con `--embedding-table-storage disk`, caché de fila unificado de 1 GiB y prefetch con lookahead.
-- Despliegue: runtime Flare v0.7.6+ o v0.7.10+ (ABI-15 de RoCE Proxy). Para los 16 slots hay que pasar `--max-concurrency 16`; en builds recientes de Flare `main`, usar `--kv-cache-limit memory` para reservar el pool completo de 12,33 millones de tokens.
-- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no disponibles. El formato de payload y las recetas de kernel son específicos de SM121 y de Flare.
-- Latencia y throughput: según los datos de la sección de benchmarks, suministrados por el autor.
+- VRAM: 96,62 GiB por rank en dos nodos, es decir, un total de 193,24 GiB de memoria de dispositivo fija, más 432,5 MiB de host mapeado. La caché KV adicional suma 10,71 GiB.
+- GPU recomendadas: exclusivamente 2x NVIDIA DGX Spark (gb10, sm_121, 48 SMs por nodo). Los kernels CuTeDSL están compilados para SM121 y no hay indicios de soporte para A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no. Los 380,0 GiB de payload y la dependencia de SM121 impiden su ejecución en GPU de consumo.
+- Despliegue: runtime Flare (`flare run`, `flare orbit run`) con Hyperflare 0.8.0 o superior, `--max-concurrency 16 --kv-cache-limit memory --embedding-table-storage disk` y `--include-no-mtp` para decodificación determinista.
+- Red: dual-rail 200GbE ConnectX-7 con RoCEv2 directo one-shot; en v4.2 debe omitirse `--roce-ring`.
+- Latencia y throughput: ver tabla de rendimiento; el diseño apunta a 16 slots concurrentes con 147 grafos por rank en modo sin MTP.
+- Almacenamiento: 439,7 GB de repositorio, 380,0 GiB de payload firmado; conviene tener presente que la rama `main` solo contiene la model card, las tarjetas PNG y `publisher.json`, y que el payload vive en la rama `gb10`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-Flare-GB10-TP2 | 543,6B (base DeepSeek-V4.1-Flash-1214) | 1.048.576 | MIT | Core de inferencia para 2x DGX Spark, sin benchmarks de calidad publicados |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | No disponible | Modelo base del que se cuantiza y empaqueta |
-| jcartu/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-TP2-FLARE-gb202 | 543,6B | 1.048.576 (heredado) | No disponible | Version anterior orientada a gb202; el pool de KV de esta ficha es 2,75x mayor |
-| Modelos comparables de terceros | no disponible | no disponible | no disponible | No se han encontrado alternativas equivalentes en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-Flare-GB10-TP2 | 543,6B totales | 1.048.576 | 278,9 tok/s post-TTFT C=16; 49,2 tok/s decode stream único | MIT | Hugging Face, rama `gb10`, requiere 2x DGX Spark |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | Referenciado como modelo base |
+| jcartu/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-TP2-FLARE-gb202 | no disponible | no disponible | no disponible | no disponible | Referenciado como base de pesos; el spine QAD v2.2 es bit-exacto con este |
+| Modelos MoE de la clase 500B | no disponible | no disponible | no disponible | no disponible | No disponible en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes en el momento de redactar la ficha; el autor es un usuario individual y no un laboratorio con proceso de publicación revisado.
-- La model card se presenta como un core de runtime de un fork de modelo base; conviene verificar de forma independiente las cifras de rendimiento, la compatibilidad de ABI y la integridad de las firmas Ed25519.
-- No hay datos publicados de calidad (benchmarks de razonamiento, código o matemáticas) ni de idiomas soportados.
-- La cuantización a 2.600 bpw en el banco MoE y el codec BVT son esquemas agresivos; se desconoce la pérdida de calidad frente al modelo base.
-- El steering DUO modifica el comportamiento del modelo y no es un ajuste neutral: su efecto sobre la factualidad y los sesgos no está documentado.
-- La inferencia está acoplada a SM121, a Flare y a la red RoCEv2; portar este payload a otra arquitectura o a otro runtime no está contemplado en la documentación.
-- La licencia MIT declarada aplica a este repositorio; conviene comprobar las condiciones de la licencia del modelo base DeepSeek y del artefacto intermedio de `jcartu`, cuyo modelo base no declara licencia en la información disponible.
-- Riesgo de alucinación y sesgos: no cuantificados ni evaluados en la documentación disponible.
-- El arranque de 28,0 s y la huella de 380,0 GiB hacen inviable un despliegue efímero en entornos con almacenamiento limitado.
+- Artefacto dirigido a hardware concreto: los kernels están compilados para SM121 y el despliegue exige dos DGX Spark con ConnectX-7 200GbE. No hay rutas documentadas para GPU x86 como A100, H100 o RTX 4090.
+- Sin datos de calidad: no se publican resultados de MMLU, HumanEval, GSM8K ni evaluaciones multilingües, por lo que no es posible estimar la degradación introducida por la cuantización PAIR8K a 2,600 bpw o por el sidecar de steering.
+- Idiomas no declarados: la model card no especifica idiomas soportados; la evaluación de sesgos públicos y de rendimiento fuera del inglés no está disponible.
+- Riesgo de alucinación: no cuantificado en el material disponible. El steering en vivo modifica el comportamiento de atención entre dos extremos y puede alterar la calibración del modelo cuando `steering_scale` se sitúa fuera de los valores probados.
+- Licencia MIT: permisiva para uso comercial, pero conviene verificar la licencia del modelo base DeepSeek y de los componentes de terceros incluidos (flashinfer, recipes, código de `jcartu` y de `voipmonitor`).
+- Cambio incompatible en v4.2: el flag `--roce-ring` deja de usarse porque el transporte pasa a RoCEv2 directo one-shot; un cambio de versión mal gestionado puede romper el arranque.
+- Layout del repositorio: el payload firmado está en la rama `gb10` (380,0 GiB) y no en `main`, lo que puede confundir a herramientas que solo clonen la rama por defecto.
+- Madurez: 0 descargas y 1 me gusta en el momento de la ficha, un solo autor y un ciclo de versiones muy rápido (v4.1 a v4.2 en tres días) sugieren un proyecto experimental sin garantías de mantenimiento.
+- Memoria host y disco: `--embedding-table-storage disk` y el mapeo de 432,5 MiB de host implican que el rendimiento depende de la latencia de disco configurada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aliasocracy/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-Flare-GB10-TP2
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Modelo base intermedio: https://huggingface.co/jcartu/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-TP2-FLARE-gb202
-- Rama con el payload: https://huggingface.co/aliasocracy/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-Flare-GB10-TP2/tree/gb10
-- Tarjeta de lanzamiento: `assets/warmind-1214-v41-bvt33-pair8k-duo-tp2-release-card.png` (relativa al repositorio)
-- Tarjeta de ganancias: `assets/warmind-1214-v41-bvt33-pair8k-duo-tp2-gains-card.png` (relativa al repositorio)
-- Referencias citadas en la model card: recetas `recipes#756`, `recipes#696`, `recipes#530`, `recipes#743`, `recipes#712`; `flashinfer#788`, `#745`, `#746`, `#671`, `#603`; Flare `#1351`, `#1416`, `#1434` (sin URL directa en la informacion proporcionada)
+- Base de pesos: https://huggingface.co/jcartu/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-TP2-FLARE-gb202
+- Tarjetas de release y ganancias: `assets/warmind-1214-v42-bvt33-pair8k-duo-tp2-release-card.png` y `assets/warmind-1214-v42-bvt33-pair8k-duo-tp2-gains-card.png` dentro del repositorio
+- Papers, demos o repositorios adicionales: no disponibles en la información proporcionada

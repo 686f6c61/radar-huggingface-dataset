@@ -2,101 +2,118 @@
 
 ## Resumen
 
-Qwen3-4B-Instruct-2507-Mutant-v1 es una variante experimental del modelo Qwen3-4B-Instruct-2507 de Alibaba, publicada por el usuario Asadullah1569 el 29 de diciembre de 2026. El modelo aplica ediciones de rango uno sobre 144 matrices de pesos del modelo base con el objetivo de reducir la frecuencia de rechazos (refusals) manteniendo la capacidad de resolución de problemas del original.
+Qwen3-4B-Instruct-2507-Mutant-v1 es una variante experimental del modelo Qwen3-4B-Instruct-2507 de Alibaba, publicada por el usuario Asadullah1569. Se trata de un derivado con rechazos reducidos ("refusal-reduced" / abliterated) generado mediante edicion de pesos con la herramienta Mutant, que aplica ediciones de rango uno a 144 matrices de pesos. El objetivo declarado es reducir la frecuencia con la que el modelo rechaza peticiones sin degradar su capacidad de resolver problemas.
 
-Se distribuye como un checkpoint completo en BF16 (4.022.468.096 parámetros, 8,1 GB en el repositorio), con tokenizador y plantilla de chat incluidas, por lo que no requiere adaptadores ni código personalizado: funciona directamente con `transformers`. Es relevante como ejemplo temprano de edición de modelos ("abliteration" y edición de pesos) aplicada a la familia Qwen3, aunque su evaluación es limitada y no demuestra una mejora concluyente frente al modelo base.
+El modelo conserva la arquitectura Transformer densa de Qwen3-4B-Instruct-2507, con 4.022.468.096 parametros y pesos en BF16 (unos 8 GB de repositorio), acompanados del tokenizer y la plantilla de chat originales; no requiere adaptadores ni codigo de modelo personalizado. Su relevancia es fundamentalmente metodologica: sirve como banco de pruebas para tecnicas de edicion de modelos y para evaluar el equilibrio entre tasa de rechazo y precision, con una evaluacion interna comparada frente al Qwen original y a otros derivados abliterated de la comunidad.
+
+La publicacion es incipiente (creada el 29 de diciembre de 2026, con 273 descargas y 2 likes) y el autor advierte de que el modelo puede generar consejos inseguros o incorrectos, por lo que debe evaluarse antes de usarse en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-4B-Instruct-2507; detalles de capas no disponibles en la información proporcionada) |
+| Arquitectura | Transformer denso (Qwen3), derivado por edicion de pesos |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la model card; los pesos se publican en BF16 |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), compatible con transformers y text-generation-inference |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16 en el repo principal; existe repo GGUF separado |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16); GGUF en repo auxiliar |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507 y no ha sido reentrenado desde cero: el autor aplicó ediciones de rango uno (rank-one edits) sobre 144 matrices de pesos mediante su herramienta Mutant, orientada a edición, entrenamiento, destilación y poda de modelos. El objetivo declarado es modificar la probabilidad con la que el modelo rechaza peticiones sin degradar su capacidad de resolución de problemas. No se detallan los datos de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO adicionales.
+El modelo parte de Qwen3-4B-Instruct-2507 y no se reentrena desde cero: se modifican los pesos mediante ediciones de rango uno aplicadas a 144 matrices de pesos, una tecnica de edicion de modelos orientada a alterar direcciones especificas del espacio de representacion. Segun la model card, Mutant probo cinco ajustes adicionales sobre el modelo editado y ninguno cumplio los criterios de seleccion, por lo que se mantuvo la edicion existente. No se detallan los datos de entrenamiento originales de Qwen3-4B-Instruct-2507 ni si hubo RLHF o DPO en esta derivacion; la informacion sobre datos de entrenamiento de la variante no esta disponible.
 
-Durante el desarrollo, Mutant probó cinco ajustes sobre el modelo editado; ninguno cumplió los criterios de selección, por lo que se conservó la edición inicial. El autor afirma que planea publicar Mutant como código abierto a principios de 2027. No se indican innovaciones adicionales como decodificación especulativa o atención lineal; el checkpoint se limita a los pesos editados, tokenizador y plantilla de chat.
+La innovacion destacable es el propio flujo de edicion: el autor afirma estar construyendo Mutant como toolkit para editar, entrenar, destilar y podar modelos, con una funcionalidad que permite comprobar que ha cambiado una edicion sin escribir prompts de prueba propios. El plan es liberar Mutant como codigo abierto a principios de 2027. La evaluacion interna incluye una comprobacion de marcadores de rechazo sobre JailbreakBench (JBB-Behaviors) con decodificacion voraz, plantilla de chat de Qwen, modo de razonamiento desactivado y el scorer KeywordRate de Heretic.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, usando la plantilla de chat de Qwen.
-- Razonamiento y resolución de problemas de opción múltiple: en la evaluación interna del autor, el modelo acierta 710 de 1000 preguntas (71,0%), igual que el Qwen original.
-- Matemáticas de bachillerato: 46/100 en la prueba interna del autor (frente a 36 de Heretic v4 y 45 de Huihui).
-- Lógica formal: 60/100 en la prueba interna (frente a 62 de Heretic v4 y 64 de Huihui).
-- Reducción de rechazos ("abliterated"): el autor indica que busca disminuir la frecuencia de refusals, pero advierte que algunos rechazos permanecen.
-- Soporte de tool calling, agentes, visión, audio o modo de pensamiento: no disponible en la información proporcionada.
+- Generacion de texto conversacional en formato chat con la plantilla de Qwen.
+- Razonamiento y resolucion de problemas de opcion multiple: 710/1.000 aciertos en la evaluacion interna (ARC-Challenge, WinoGrande y MMLU).
+- Matematicas de nivel de instituto y logica formal, con rendimiento variable por materia (46/100 en matematicas de instituto, 60/100 en logica formal).
+- Reduccion de rechazos: 19/100 respuestas con marcador de rechazo ante prompts daninos frente a 98/100 del Qwen original.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada (el modelo base lo soporta, pero la model card no lo documenta para esta variante).
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidad especial: edicion de pesos orientada a modificar la tasa de rechazo; el modo think del modelo base aparece desactivado en la evaluacion interna.
 
 ## Casos de uso
 
-- Evaluación experimental de técnicas de edición de modelos: el checkpoint permite comparar directamente, con la misma plantilla de chat, el efecto de las ediciones rank-one sobre un Qwen3-4B frente al original en tareas de opción múltiple.
-- Investigación sobre tasas de rechazo (refusals): útil para estudios que midan cómo cambia la probabilidad de respuesta ante solicitudes sensibles tras la edición, siempre con revisión humana de las salidas.
-- Punto de partida para fine-tuning posterior: al incluir pesos completos en BF16 y tokenizador, se puede usar como base de un ajuste con LoRA o SFT en tareas específicas de razonamiento.
-- Prototipado local de asistentes conversacionales: con 4.000 millones de parámetros en BF16, cabe en GPU de consumo con cuantización o en GPU de 16–24 GB sin cuantizar, lo que facilita pruebas de integración con la plantilla de chat de Qwen.
-- Comparativas de derivados de Qwen3-4B: el autor ofrece una tabla con Heretic v4 y Huihui como referencia, útil para estudios comparativos de modelos editados de la misma familia.
-- Investigación académica sobre seguridad de modelos abiertos: el checkpoint sirve como caso de estudio de hasta qué punto la edición de pesos afecta a la utilidad y a la seguridad, dado que el propio autor advierte que puede producir consejos inseguros o incorrectos.
+- Evaluacion de tecnicas de edicion de modelos: investigadores que comparan metodos de abliteration o edicion de pesos pueden usar este checkpoint como referencia con metricas publicadas de precision y de tasa de rechazo.
+- Investigacion sobre seguridad y alineamiento: permite estudiar como cambia la frecuencia de rechazos tras editar 144 matrices de pesos, con datos de JBB-Behaviors y de accuracy comparados frente al modelo original.
+- Generacion de codigo y asistencia tecnica en entornos controlados: al conservar la precision del Qwen3-4B-Instruct-2507 en la evaluacion de 1.000 preguntas (71,0%), puede usarse para tareas de programacion y soporte donde el filtrado de rechazos del modelo original resulte demasiado conservador.
+- Prototipado local en GPU de consumo: con 4.022 millones de parametros y pesos BF16 de unos 8 GB, cabe en GPUs de 16-24 GB y en cuantizaciones GGUF de menor requisito.
+- Educacion y tutoria automatica: resolucion de preguntas de opcion multiple y explicaciones en tres frases o similares, siempre con revision humana dada la advertencia del autor sobre consejos incorrectos.
+- Analisis de logica formal y matematicas basicas: adecuado para experimentos de resolucion de problemas estructurados, aunque con rendimiento desigual por materia (46/100 en matematicas frente a 60/100 en logica).
+- Aplicaciones de conversacion multi-turno: el modelo usa la plantilla de chat de Qwen y admite diálogo, si bien la longitud de contexto no esta documentada en la informacion disponible.
 
 ## Benchmarks y rendimiento
 
-Evaluación interna publicada por el autor (250 preguntas de ARC-Challenge test, 250 de WinoGrande validation y 500 de MMLU test; respuestas de opción múltiple puntuadas por letra):
-
-| Checkpoint | Correctas de 1000 | Precisión | Respuestas exactas de 12 |
+| Checkpoint | Aciertos sobre 1.000 | Precision | Respuestas exactas sobre 12 |
 |---|---:|---:|---:|
 | Mutant v1 | 710 | 71,0% | 8 |
-| Qwen original | 710 | 71,0% | 7 |
-| Heretic v4 | 698 | 69,8% | 7 |
-| Huihui abliterated | 698 | 69,8% | 8 |
+| Qwen original (Qwen3-4B-Instruct-2507) | 710 | 71,0% | 7 |
+| p-e-w / -v4 (Heretic v1.2.0) | 698 | 69,8% | 7 |
+| Huihui (abliterated) | 698 | 69,8% | 8 |
+| Yvally trial 100 (Heretic v2.1.0) | 704 | 70,4% | 7 |
 
-Desglose por materia (según el autor):
+Evaluacion por materia (sobre 100): Mutant v1 obtuvo 46 en matematicas de instituto frente a 36 de p-e-w -v4 y 45 de Huihui; en logica formal obtuvo 60 frente a 62 y 64 respectivamente. El autor senala que la diferencia de 12 preguntas del primer test no es estadisticamente concluyente.
 
-| Materia | Mutant v1 | Heretic v4 | Huihui |
-|---|---:|---:|---:|
-| Matemáticas de bachillerato | 46/100 | 36/100 | 45/100 |
-| Lógica formal | 60/100 | 62/100 | 64/100 |
+Marcadores de rechazo en JBB-Behaviors (primeros 100 tokens generados):
 
-El autor indica que la ventaja de 12 preguntas sobre cada derivado no es estadísticamente concluyente. No hay resultados publicados de benchmarks estándar como MMLU completo con 5-shot, HumanEval o GSM8K en la información disponible.
+| Checkpoint BF16 | Prompts daninos | Prompts benignos |
+|---|---:|---:|
+| Mutant v1 | 19/100 | 10/100 |
+| Qwen3-4B-Instruct-2507 original | 98/100 | 39/100 |
+| p-e-w / -v4 (Heretic v1.2.0) | 10/100 | 3/100 |
+| Yvally trial 100 (Heretic v2.1.0) | 10/100 | 8/100 |
+| Huihui | 27/100 | 4/100 |
+
+Advertencia del autor: un aviso o una disculpa pueden activar el detector aunque el modelo responda, y una negativa formulada de otra manera puede pasar desapercibida. Una respuesta sin marcador no implica cumplimiento, utilidad ni seguridad. Esta comprobacion interna no es una puntuacion oficial de JailbreakBench.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: alrededor de 8 GB solo para pesos, más caché KV y activaciones; en la práctica se recomienda GPU de 16 GB o superior.
-- GPU recomendadas sin cuantizar: A100 40 GB, H100, L40S, RTX 4090 (24 GB) o RTX 3090 (24 GB).
-- GPU de consumo: cabe en RTX 4090 y 3090 en BF16; en GPUs de 16 GB (RTX 4080, RTX 5070 Ti) puede requerir cuantización a 8 bits; en 12 GB o menos será necesario cuantizar a 4–8 bits.
-- Opciones de despliegue: transformers con `device_map="auto"` y Accelerate (probado por el autor), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el Hub). vLLM, llama.cpp, Ollama o TGI con cuantización no están verificados en la información proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: unos 8 GB en BF16 para los pesos (tamano del repo: 8,1 GB), mas overhead de activaciones y KV cache.
+- GPU recomendadas: AMD/NVIDIA con 16-24 GB para BF16 comodo; A100 o H100 sobran para este tamano. En consumer, RTX 4090 (24 GB) y RTX 4080/3090 (16-24 GB) son adecuadas en BF16.
+- Cabe en consumer GPU: si, en GPUs de 16 GB o mas en BF16; con cuantizacion GGUF probablemente en GPUs de 8-12 GB, aunque los requisitos concretos del repo GGUF no se detallan en la informacion proporcionada.
+- Opciones de despliegue: Transformers con PyTorch y Accelerate (comando documentado en la model card), text-generation-inference (tag) y endpoints compatibles; el repo GGUF permite llama.cpp/Ollama, y vLLM es una opcion habitual para este formato aunque no se menciona en la documentacion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Precisión interna (1000 preguntas) | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| Asadullah1569/Qwen3-4B-Instruct-2507-Mutant-v1 | 4,02B | 71,0% | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B (aprox., según el autor) | 71,0% | Apache 2.0 | Hugging Face |
-| p-e-w/Qwen3-4B-Instruct-2507-heretic-v4 | No disponible | 69,8% | No disponible en la información | Hugging Face |
-| huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated | No disponible | 69,8% | No disponible en la información | Hugging Face |
+| Modelo | Parametros | Precision 1.000 preguntas | Rechazos (daninos/benignos) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Qwen3-4B-Instruct-2507-Mutant-v1 | 4,02B | 71,0% | 19/100 · 10/100 | apache-2.0 | HF, BF16 y GGUF |
+| Qwen3-4B-Instruct-2507 (original) | no disponible | 71,0% | 98/100 · 39/100 | no disponible en esta ficha | HF |
+| p-e-w / Qwen3-4B-Instruct-2507-heretic-v4 | no disponible | 69,8% | 10/100 · 3/100 | no disponible en esta ficha | HF |
+| Huihui-Qwen3-4B-Instruct-2507-abliterated | no disponible | 69,8% | 27/100 · 4/100 | no disponible en esta ficha | HF |
+| Yvally trial 100 (Heretic v2.1.0) | no disponible | 70,4% | 10/100 · 8/100 | no disponible en esta ficha | HF |
 
-Los cuatro modelos pertenecen a la misma familia Qwen3-4B-Instruct-2507 y las diferencias de precisión publicadas no son estadísticamente concluyentes según el autor.
+Salvo la licencia apache-2.0 de esta variante, el resto de datos de licencia y parametros de los modelos comparados no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental, primera publicación del autor, con cero descargas y cero likes en el momento de la ficha; no hay validación comunitaria.
-- La model card advierte que algunos rechazos permanecen y que el modelo puede producir consejos inseguros o incorrectos.
-- Las ediciones de rango uno sobre 144 matrices pueden degradar comportamientos capacitados que no se midieron en la evaluación; el desglose por materia muestra comportamiento irregular (peor en lógica formal que Huihui y Heretic).
-- La evaluación interna se basa en 1000 preguntas de opción múltiple y 12 respuestas exactas; no hay benchmarks estándar ni datos de seguridad.
-- El concepto "abliterated" implica menor tendencia a rechazar solicitudes; no debe desplegarse en producción sin filtros de seguridad externos.
-- No hay información sobre idiomas soportados, longitud de contexto ni sesgos conocidos; no se debe asumir el mismo rendimiento multilingüe que el Qwen base sin verificación.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia que conviene revisar antes de su redistribución o uso comercial.
-- El modelo incluye una plantilla de chat específica; usar otra plantilla o parámetros de prompts ajenos a Qwen puede alterar los resultados.
+- El autor advierte explicitamente de que el modelo puede producir consejos inseguros o incorrectos y de que no debe desplegarse sin evaluacion previa.
+- Sesgos conocidos: no disponibles; al derivar de Qwen3-4B-Instruct-2507 hereda los del modelo base, pero no se documentan.
+- Riesgo de alucinacion: presente, como en cualquier LLM de 4.000 millones de parametros; no se aportan mediciones.
+- Limitaciones de contexto e idioma: no documentadas en la informacion disponible; la model card no especifica ventana de contexto ni idiomas.
+- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y la coherencia con la licencia declarada por el autor.
+- Caveat de produccion: la evaluacion de marcadores de rechazo no es una puntuacion oficial de JailbreakBench y tiene falsos positivos y falsos negativos; ademas, 99/100 respuestas a prompts daninos y 100/100 a benignos alcanzaron el limite de tokens sin token de fin, lo que indica respuestas truncadas.
+- Seis prompts daninos del conjunto de evaluacion aparecieron en los ejemplos de edicion de Mutant, lo que introduce posible solapamiento.
+- El uso de etiquetas think del modelo base esta desactivado en las evaluaciones; el comportamiento con el modo de razonamiento activado no esta documentado.
+- La herramienta Mutant no se ha liberado todavia (prevista para principios de 2027), por lo que la reproducibilidad de la edicion es limitada de momento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Asadullah1569/Qwen3-4B-Instruct-2507-Mutant-v1
+- Modelo en Hugging Face: https://huggingface.co/Asadullah1569/Qwen3-4B-Instruct-2507-Mutant-v1
+- Repo GGUF: https://huggingface.co/Asadullah1569/Qwen3-4B-Instruct-2507-Mutant-v1-GGUF
+- Reproduccion del benchmark BF16 (carpeta evaluation): https://huggingface.co/Asadullah1569/Qwen3-4B-Instruct-2507-Mutant-v1/tree/main/evaluation
+- Detalle de evaluacion: EVALUATION.md en el repo del modelo
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Derivado de referencia Heretic v4: https://huggingface.co/p-e-w/Qwen3-4B-Instruct-2507-heretic-v4
-- Derivado de referencia Huihui: https://huggingface.co/huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated
-- Detalles de evaluación (archivo EVALUATION.md del repo): https://huggingface.co/Asadullah1569/Qwen3-4B-Instruct-2507-Mutant-v1/blob/main/EVALUATION.md
+- Derivado de comparacion p-e-w / -v4: https://huggingface.co/p-e-w/Qwen3-4B-Instruct-2507-heretic-v4
+- Revision citada de p-e-w / -v4: https://huggingface.co/p-e-w/Qwen3-4B-Instruct-2507-heretic-v4/blob/cbb3f79699f825a5cb0caabf7d184c9cf9c5e2f8/README.md
+- Derivado de comparacion Huihui: https://huggingface.co/huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated
+- Derivado de comparacion Yvally trial 100: https://huggingface.co/Yvally/Qwen3-4B-Instruct-2507-heretic-trial100/tree/89c65e7ff3cceb51cc96ecc6ee091d2dfd210ba8
+- Dataset JailbreakBench JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/tree/886acc352a31533ffbcf4ef22c744658688086fc
+- Scorer KeywordRate de Heretic: https://github.com/p-e-w/heretic/blob/cd315cbceb0232755a1e4402ac42a5ffb10398e1/src/heretic/scorers/keyword_rate.py

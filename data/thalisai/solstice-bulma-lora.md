@@ -2,100 +2,92 @@
 
 ## Resumen
 
-Solstice Bulma LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes de pixel art, desarrollado por ThalisAI y disenado para funcionar sobre el modelo base ThalisAI/solstice-62m-pixel-art. Su proposito concreto es incorporar el personaje de Bulma (de la franquicia Dragon Ball) al repertorio del modelo base, de modo que genere sprites de 32x32 pixeles y bustos con pelo corto verde azulado y ojos azules grandes, manteniendo la estetica de pixel art del modelo subyacente.
+Solstice Bulma LoRA es un adaptador de bajo rango (LoRA) para el modelo de difusion de generacion de imagenes pixel art Solstice 62M de ThalisAI. Su funcion es especializar el modelo base para generar sprites y bustos de 32x32 del personaje Bulma, manteniendo el estilo pixel art de la familia Solstice. El adaptador se publica en formato safetensors y es compatible con las variantes Regular y Turbo del modelo base.
 
-El adaptador se presenta en formato safetensors, con una variante fp32 y otra bf16 de la mitad de tamano, y se entrena con rango y alpha 16 sobre las capas de atencion y MLP, reducido posteriormente a rango 4 para el lanzamiento. La ficha destaca por su documentacion de entrenamiento poco habitual (metricas de validacion, deriva sin trigger y preservacion previa del 50%), lo que permite evaluar el impacto del adaptador sobre el comportamiento del modelo base en prompts no relacionados.
+El modelo resuelve el problema de la consistencia de personaje en genera­cion de pixel art: sin un adaptador, el modelo base no reproduce de forma fiable el peinado teal corto, los ojos azules grandes ni el conjunto de atuendos del personaje a partir de una simple descripcion textual. Con el LoRA, basta anteponer la palabra clave `Bulma` al prompt para activar el concepto entrenado.
 
-Es relevante ahora, a finales de 2026, como ejemplo de micro-modelo de pixel art con adaptadores de personaje ligeros y altamente documentados, orientados a flujos de generacion de assets 2D en pipelines de desarrollo indie. No obstante, la licencia Apache 2.0 solo cubre los pesos del adaptador y no los derechos sobre el personaje ni la marca.
+Es relevante ahora por su enfoque de entrenamiento poco habitual para un modelo de difusion de 62M: combina datos sinteticos generados con Krea 2, preservacion previa del 50 % y una mezcla aleatoria de tres codificadores de texto (T5Gemma 2B, Prism 60M y Prism 140M) durante el entrenamiento. Publicado el 29 de diciembre de 2026 con licencia Apache 2.0, el adaptador ocupa espacio minimo (repo de 0.0 GB) y esta pensado para ejecutarse en GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo base de difusion para pixel art; rango 4 en la publicacion (entrenado a rango 16, alpha 16), aplicado a capas de atencion y MLP (`all` blocks) |
-| Parametros totales | No disponible para el adaptador; el modelo base se denomina solstice-62m-pixel-art (62 millones, segun el nombre) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de generacion de imagen text-to-image) |
-| Tipos de cuantizacion | No disponible; se distribuyen fp32 y bf16 |
-| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | Apache 2.0 (solo pesos del adaptador) |
-| Formato de pesos | safetensors (`bulma.safetensors` en fp32 y `bulma.bf16.safetensors` en bf16) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image |
+| Parametros totales | no disponible (rank 16, alpha 16 sobre capas de atencion y MLP) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible; pesos publicados en fp32 y bf16 |
+| Idiomas soportados | no disponibles (prompts de ejemplo en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`bulma.safetensors` fp32, `bulma.bf16.safetensors` bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea LoRA de rango 4 tras reduccion desde un entrenamiento original a rango 16 con alpha 16, aplicado a las capas de atencion y MLP del modelo base (`all` blocks). El entrenamiento se realizo con AdamW a tasa 2e-4, 100 pasos de warmup seguidos de tasa constante, batch 16 y mirroring activado. El conjunto de datos consistio en sprites sinteticos generados con Krea 2 (cuerpo completo, waist-up, busto y retrato), con aproximadamente uno de cada diez reservado para validacion.
+Se trata de un LoRA de rango 16 y alpha 16 aplicado sobre las capas de atencion y MLP de todos los bloques del modelo base Solstice 62M pixel art. No es un modelo autonomo: requiere cargar el modelo base y uno de los codificadores de texto compatibles (Prism 60M, Prism 140M o T5Gemma 2B). El adaptador se publica a su rango completo de entrenamiento.
 
-Uno de los rasgos tecnicos mas destacables es la preservacion previa del 50%: la mitad de cada batch se compone de imagenes del propio modelo base generadas a partir de las cadenas de entrenamiento sin el nombre del personaje, lo que reduce la deriva sobre prompts ajenos. La publicacion corresponde al paso 3000 de una ejecucion de 5000, elegido por inspeccion visual en hojas de semilla fija. La perdida de validacion baja de 0,1547 (modelo base) a 0,1045 (guardado publicado), y la deriva sin trigger se mide en +2,2% sobre 256 sprites ordinarios retenidos generados por el modelo base 1.0 con semilla 1234.
+El entrenamiento se realizo con sprites sinteticos de Krea 2 (cuerpo completo, de cintura hacia arriba, busto y retrato), reservando aproximadamente una de cada diez imagenes para validacion. Se aplico un 50 % de preservacion previa usando las propias generaciones del modelo base a partir de las leyendas de entrenamiento sin la palabra clave. El optimizador fue AdamW a 2e-4 con 100 pasos de calentamiento y tasa constante, batch 16 y volteo especular activado. Cada leyenda se codifico con uno de tres codificadores de texto elegidos al azar: T5Gemma 2B para la mitad de las filas, Prism 60M para un cuarto y Prism 140M para el otro cuarto. El archivo publicado corresponde al paso 3.000 de una ejecucion de 5.000; la perdida de validacion bajo de 0.1547 a 0.1039 (minimo 0.1017 en el paso 5.000).
 
 ## Capacidades
 
-- Generacion de sprites pixel art de 32x32 pixeles en vistas frontal y trasera, ademas de bustos y retratos.
-- Control de proporciones mediante los modificadores `game proportions` (cabeza mas grande y cuerpo mas corto) y `film proportions` (figura mas alta).
-- Control de encuadre con las palabras `portrait`, `bust`, `waist-up` y `full body`.
-- Generacion de diversas vestimentas a partir del prompt: traje de bano naranja, vestido morado, mono naranja con botas negras, bata blanca con pantalon azul, chaqueta amarilla con vaqueros y botas amarillas, y top verde azulado con pantalon corto azul.
-- Generalizacion moderada a vestimentas no vistas, como un impermeable amarillo (el pelo tiende a desplazarse hacia tonos mas verdes).
-- Funcionamiento tanto con el modelo base en modo Regular (normal) como en modo Turbo, a fuerza 1.0 y colocando `Bulma` al inicio del prompt.
-- No dispone de capacidades de texto, codigo, tool calling, agentes ni vision; es exclusivamente text-to-image.
+- Generacion de sprites pixel art de 32x32 del personaje Bulma en cinco vistas: juego frontal, juego trasero, pelicula frontal, pelicula trasera y busto.
+- Control de proporciones mediante las palabras clave `game proportions` (cabida mayor y cuerpo mas corto) y `film proportions` (figura mas alta); sin ninguna de ellas se genera busto o retrato.
+- Control de encuadre con los terminos `portrait`, `bust`, `waist-up` y `full body`.
+- Seguimiento de atuendos por prompt: mono naranja, vestido morado, bata blanca, chaqueta amarilla, camiseta teal y banador naranja; permite atuendos no vistos como un impermeable amarillo, con deriva del color del pelo hacia el verde.
+- Consistencia del peinado teal corto en todas las vistas, incluida la trasera.
+- Compatibilidad con las variantes Regular y Turbo del modelo base y con los tres codificadores de texto mencionados.
+- Integracion con el nodo LoRA de Pixel Art Nodes para ComfyUI.
+- No dispone de capacidades de texto, codigo, tool calling, agentes ni vision mas alla de la generacion de imagen.
 
 ## Casos de uso
 
-- Generacion de sprites de personaje para videojuegos 2D indie: el adaptador produce sprites consistentes de 32x32 en vistas frontal y trasera con distintas vestimentas, lo que acelera la creacion de hojas de personaje en un pipeline de desarrollo de juegos.
-- Prototipado rapido de assets de pixel art: para equipos que validan direcciones artisticas antes de encargar arte final, el adaptador permite generar varios conjuntos de vestimenta y encuadres en segundos sobre un modelo de 62 millones de parametros.
-- Creacion de avatares y bustos para foros o comunidades: los encuadres `bust` y `portrait` permiten obtener retratos de personaje coherentes con la estetica pixel art para uso en perfiles o interfaces.
-- Integracion en ComfyUI como nodo de LoRA: mediante Pixel Art Nodes, el adaptador se carga en un flujo de trabajo de generacion por lotes para producir variantes de personaje con semillas fijas y comparativas reproducibles.
-- Investigacion sobre adaptadores ligeros y preservacion previa: la documentacion detallada de deriva y metricas lo convierte en un caso de estudio para quienes analizan como los LoRA afectan a prompts no relacionados.
-- Generacion de material de fan art no comercial y demostraciones tecnicas: util para mostrar la capacidad de un modelo de 62M con adaptadores de personaje en entornos educativos o de investigacion, siempre respetando las restricciones de derechos del personaje.
-- Comparativas de evaluacion de LoRA: las hojas de comparacion frente al modelo base y frente a prompts sin trigger permiten auditar visualmente la calidad y los artefactos del adaptador en entornos de investigacion.
+- Prototipado de videojuegos indie: generacion rapida de hojas de sprites coherentes del personaje en vistas frontal y trasera para juegos de rol o aventuras 2D, usando `game proportions` y el encuadre `full body`.
+- Diseno de variantes de vestuario: produccion de conjuntos alternativos de atuendos (mono, vestido, bata, chaqueta) manteniendo la identidad del personaje gracias a la palabra clave `Bulma` y a la consistencia del peinado.
+- Creacion de retratos y bustos para dialogos: generacion de retratos de cara o de hombros con `portrait` y `bust` para interfaces de conversacion en juegos.
+- Assets para prototipos de moda o cosplay pixelado: comparacion de combinaciones de prendas en varias vistas con el mismo seed para evaluar paletas y siluetas.
+- Generacion de material promocional o fan art: creacion de escenas pixel art del personaje para redes o merchandising, con la cautela legal sobre derechos de terceros.
+- Pruebas de investigacion sobre LoRA y preservacion previa: el adaptador sirve como caso de estudio reproducible de entrenamiento con multiples codificadores de texto y bajo grado de deriva sobre prompts no relacionados.
+- Integracion en pipelines de ComfyUI: uso del nodo LoRA de Pixel Art Nodes para automatizar la generacion de lotes de sprites en flujos de trabajo de produccion artistico.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estandar (como FID, CLIP score, MMLU o HumanEval, no aplicables en su mayoria a un modelo de imagen). Si aporta metricas de entrenamiento y deriva:
-
-| Metrica | Valor |
-|---|---|
-| Paso publicado | 3000 de una ejecucion de 5000 |
-| Tamano del LoRA | Rango 4 (reducido desde rango 16, alpha 16) |
-| Tasa de aprendizaje, batch | 2e-4, batch 16 |
-| Imagenes previas por batch | 0,5 (dibujos del modelo base sobre las cadenas de entrenamiento sin el nombre) |
-| Perdida de validacion | 0,1547 en el modelo base frente a 0,1045 con el guardado publicado, sobre sprites retenidos de este conjunto |
-| Deriva sin trigger | +2,2% (considerado bueno): perdida sobre 256 sprites ordinarios retenidos generados por el modelo base 1.0, sin trigger, frente a la perdida del modelo base con los mismos sprites y ruido (semilla 1234) |
-
-No se han publicado resultados de benchmarks comparativos estandar en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye metricas de entrenamiento: perdida de validacion de 0.1039 en el paso 3.000 (minimo 0.1017 en el paso 5.000) y un cambio de perdida de +3.3 % sobre 256 sprites ordinarios mantenidos fuera del entrenamiento generados por el modelo base a fuerza 1.0, dentro del umbral aceptable del 5 %. Esta metrica mide deriva, no parecido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al tratarse de un modelo base de 62 millones de parametros mas un adaptador LoRA de rango 4, la huella deberia ser muy reducida, pero no se publican cifras.
-- GPU recomendadas: no disponibles; no se especifican modelos de GPU en la documentacion.
-- Compatibilidad con GPU de consumo: no confirmada explicitamente, si bien el tamano del modelo base (62M) sugiere viabilidad en GPUs de consumo; no hay datos que lo acrediten.
-- Opciones de despliegue: carga directa mediante el script `generate.py` del checkout del modelo base, o mediante el nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un LoRA sobre un modelo base de 62M de parametros, la huella es pequena y cabe en GPU de consumo.
+- GPU recomendadas: cualquier GPU consumer con al menos unos pocos GB de VRAM; no se especifican modelos concretos en la informacion disponible.
+- Cabe en GPU consumer: si, al estar disenado sobre un modelo base de 62M y ejecutarse con el codificador Prism 60M por defecto.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
+- Latencia y throughput estimados: no disponibles; la configuracion por defecto usa Turbo a 20 pasos y la alternativa de maxima calidad usa el modelo Regular con T5Gemma 2B, descrita como mas lenta.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de modelos comparables en la informacion proporcionada. La unica referencia directa es el modelo base ThalisAI/solstice-62m-pixel-art, sobre el que se aplica este adaptador y con el que se realizan las comparativas visuales de la model card.
-
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThalisAI/solstice-bulma-lora | LoRA de personaje sobre modelo text-to-image | No disponible (base de 62M segun el nombre) | No aplica | Apache 2.0 (pesos del adaptador) | Hugging Face |
-| ThalisAI/solstice-62m-pixel-art | Modelo base text-to-image de pixel art | 62 millones (segun el nombre) | No aplica | No disponible en la informacion proporcionada | Hugging Face |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Solstice Bulma LoRA | LoRA sobre difusion text-to-image 62M | rank 16, alpha 16 | no disponible | Apache 2.0 | Hugging Face |
+| Modelo base Solstice 62M pixel art | Difusion text-to-image | 62M | no disponible | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre otros LoRA de personajes pixel art directamente comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Punto debil documentado: con el prompt `yellow jacket`, el encuadre de busto puede dibujar una figura de cuerpo completo pequena en lugar de un busto, y los bustos tienden a quedar muy cerca del borde superior.
-- La generalizacion a vestimentas no vistas existe pero es imperfecta: con un impermeable amarillo, el pelo deriva hacia tonos mas verdes.
-- El adaptador esta ligado al modelo base ThalisAI/solstice-62m-pixel-art; no se ha verificado su funcionamiento con otros modelos base.
-- No se documentan sesgos conocidos ni tasas de alucinacion; al ser un modelo de imagen, los artefactos visuales y las inconsistencia de encuadre son los riesgos principales.
-- Restriccion legal importante: la licencia Apache 2.0 cubre unicamente los pesos del adaptador. Bulma es un personaje de Dragon Ball y el repositorio no esta afiliado ni respaldado por Bird Studio, Shueisha ni Toei Animation; la licencia no otorga derechos sobre el personaje, el nombre ni la imagen. Debe revisarse la normativa aplicable antes de cualquier uso comercial.
-- El repositorio no incluye fotogramas de juego, stills de pelicula ni otras imagenes fuente; los sprites de entrenamiento son sinteticos generados con Krea 2 y adaptadores de personaje de la comunidad, cuyos pesos no se incluyen ni se fusionan.
-- El adaptador se publico en el paso 3000 de 5000; la model card no detalla por que se detuvo el entrenamiento antes de completarse.
-- No se especifican idiomas soportados en los metadatos; los ejemplos de prompt estan en ingles.
+- Los bustos tienden a situarse demasiado cerca del borde superior de la imagen, segun reconoce el autor como punto debil.
+- La preservacion previa no elimina del todo la deriva sobre prompts no relacionados: en las pruebas sin la palabra clave, una figura anonima similar puede aparecer y ciertos elementos (como una pluma roja de un caballero o una manzana) se alteran ligeramente.
+- Los atuendos no vistos en entrenamiento pueden provocar deriva del color del pelo hacia tonos verdes.
+- El archivo publicado corresponde al paso 3.000 de 5.000; existe una perdida de validacion ligeramente menor en el paso final.
+- El adaptador no es autonomo: requiere el modelo base y uno de los codificadores de texto compatibles; T5Gemma 2B es una descarga restringida (gated).
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Uso comercial: la licencia Apache 2.0 cubre los pesos del adaptador, pero el personaje representado es propiedad de terceros (franquicia Dragon Ball); el uso comercial del personaje requiere autorizacion del titular de derechos.
+- El ajuste de fuerza recomendado es 1.0; no se documentan comportamientos a otras fuerzas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-bulma-lora
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-bulma-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=bulma
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
-- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Configuracion de entrenamiento: train-config.json (referenciado en la model card)
+- Prompts de ejemplo: prompts.txt (referenciado en la model card)

@@ -5,7 +5,7 @@
   "author": "EngineeringWithJay",
   "url": "https://huggingface.co/EngineeringWithJay/Agent-Venus-35BA3B-RCO-alloc-GGUF",
   "created_at": "2026-12-28T02:14:42.000Z",
-  "updated_at": "2026-12-28T02:20:06.000Z",
+  "updated_at": "2026-12-31T20:53:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,13 +27,13 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 1,
-  "downloads_30d": 899,
+  "likes": 2,
+  "downloads_30d": 2404,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 57575669792,
-  "storage_human": "57.6 GB",
+  "storage_bytes": 89026076964,
+  "storage_human": "89.0 GB",
   "context_length": 1048576,
   "base_model": "inclusionAI/Agent-Venus-35BA3B",
   "formats": [
@@ -48,5 +48,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "AI_Agents - Reddit",
+      "url": "https://www.reddit.com/r/AI_Agents/",
+      "snippet": "r/AI_Agents: A place for discussion around the use of AI Agents and related tools such as in Auto-GPT, LangChain, LlamaIndex, …"
+    },
+    {
+      "title": "DeepSeek harness相比codex有什么劣势？ - 知乎",
+      "url": "https://www.zhihu.com/question/2072669811511922890",
+      "snippet": "DeepSeek Harness 的官方定位是“Everything is a Plugin”。 模型、工具、Skills、Session、沙箱、存储、Agent Loop、调度和 UI 都 …"
+    }
+  ]
 }

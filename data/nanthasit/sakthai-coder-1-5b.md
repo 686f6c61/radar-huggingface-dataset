@@ -1,85 +1,88 @@
 # Nanthasit/sakthai-coder-1.5b
 
 ## Resumen
-SakThai Coder 1.5B es, segun la propia model card, una copia en GGUF del modelo Qwen2.5-Coder-1.5B-Instruct de Qwen (Alibaba Cloud), concretamente el archivo `qwen2.5-coder-1.5b-instruct-q4_k_m.gguf`, replicado byte a byte. No se trata de un modelo entrenado ni afinado por SakThai: la ficha original llegó a describirlo erroneamente como un ajuste propio con datos y puntuaciones SakThai, y fue corregida el 25 de diciembre de 2026. El repositorio se mantiene únicamente para que sigan funcionando enlaces y descargas existentes; para proyectos nuevos la model card recomienda acudir a la página de Qwen.
 
-El modelo resuelve tareas de generacion de codigo de baja latencia en entornos con recursos muy limitados (portatiles, CPUs, GPUs de gama de entrada), gracias a sus 1.777.088.000 parametros y a una cuantizacion Q4_K_M de 1,1 GB que cabe en memoria RAM convencional. Es relevante ahora como artefacto de distribucion ligero y compatible con llama.cpp, pero su valor tecnico procede integramente del modelo base de Qwen, no del repositorio que lo aloja.
+`Nanthasit/sakthai-coder-1.5b` es un repositorio de Hugging Face que publica una copia en formato GGUF del modelo Qwen2.5-Coder-1.5B-Instruct de Alibaba Cloud, concretamente el archivo `qwen2.5-coder-1.5b-instruct-q4_k_m.gguf` (1,1 GB). El autor del repositorio, Nanthasit (bajo la marca "House of Sak"), aclara en la propia model card que no ha entrenado ni ajustado el modelo: el archivo es idéntico byte a byte al publicado por Qwen en `Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF`. Según la model card, una versión anterior de la página lo describía erróneamente como un modelo ajustado propio, con datos y puntuaciones de SakThai, y la corrección se aplicó el 25 de diciembre de 2026.
 
-El contexto, el entrenamiento y el rendimiento son los del modelo base Qwen2.5-Coder-1.5B-Instruct; en esta ficha se indica "no disponible" en cualquier dato que la informacion proporcionada no detalle.
+El modelo subyacente es un transformer causal de 1.777.088.000 parámetros, orientado a generación de código y a instrucciones conversacionales, con cuantización Q4_K_M para ejecución en CPU o GPU de gama baja mediante llama.cpp. Su relevancia práctica es la de un punto de partida ligero y de licencia Apache 2.0 para autocompletado, explicación y generación de código en portátiles, con un tamaño de repositorio de 1,2 GB y 2.987 descargas registradas en el momento de la consulta.
+
+Al tratarse de una redistribución, las capacidades reales dependen del modelo base Qwen2.5-Coder-1.5B-Instruct. La model card del repositorio no documenta arquitectura interna, datos de entrenamiento ni resultados de benchmarks propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-1.5B-Instruct; detalles no disponibles en la informacion proporcionada) |
-| Parametros totales | 1.777.088.000 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en los metadatos; el ejemplo de la model card usa `-c 4096` |
+| Arquitectura | Transformer causal (modelo base: Qwen2.5-Coder-1.5B-Instruct); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 1.777.088.000 (1,78 B) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible en la model card; el ejemplo de ejecucion usa `-c 4096` |
 | Tipos de cuantizacion | GGUF Q4_K_M (archivo `qwen2.5-coder-1.5b-instruct-q4_k_m.gguf`, 1,1 GB) |
-| Idiomas soportados | en |
-| Licencia | Apache 2.0 (de Qwen) |
-| Formato de pesos | GGUF |
+| Idiomas soportados | Ingles (`en`); el codigo fuente suele ser multilingue por naturaleza |
+| Licencia | Apache 2.0 (heredada de Qwen) |
+| Formato de pesos | GGUF (libreria `gguf`) |
 
 ## Arquitectura y entrenamiento
-No hay informacion detallada sobre la arquitectura interna en la documentacion proporcionada, salvo que se trata de un modelo de la familia Qwen2.5-Coder (transformer decoder-only con atencion causal, segun la convencion de la familia) y que el artefacto publicado es una conversion a GGUF con cuantizacion Q4_K_M. El modelo base es Qwen/Qwen2.5-Coder-1.5B-Instruct, desarrollado por Qwen (Alibaba Cloud).
 
-Tampoco se documentan en esta ficha el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o instruction tuning especificas. La model card unicamente declara la relacion de cuantizacion con el modelo base (`base_model_relation: quantized`) y la equivalencia byte a byte con el archivo publicado por Qwen. No se debe atribuir a este repositorio ningun proceso de entrenamiento, ajuste fino ni datos propios de SakThai.
+El repositorio no contiene detalles propios de arquitectura ni de entrenamiento: es una copia cuantizada del modelo base de Qwen. La unica informacion tecnica verificable es que se trata de un transformer causal de 1,78 mil millones de parametros, cuantizado en Q4_K_M, con el tag `base_model_relation: quantized` y orientado a `text-generation` conversacional (`conversational`, `endpoints_compatible`).
+
+La model card indica explicamente que el archivo es identico al publicado por Qwen y que el autor no ha realizado ajuste fino. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO u otras). Para obtener esa informacion habria que consultar la model card del modelo base.
 
 ## Capacidades
-- Generacion de texto y codigo en ingles, orientada a completados y explicaciones breves segun la propia model card.
-- Razonamiento de codigo y asistencia a la programacion (herencia de Qwen2.5-Coder-1.5B-Instruct; sin detalle de benchmarks en la informacion disponible).
-- Conversacion basica en formato instruct (tag `conversational` en los metadatos del Hub).
-- Compatibilidad con endpoints (`endpoints_compatible`) y con el pipeline `text-generation` de Hugging Face.
-- Ejecucion mediante llama.cpp / llama-server con soporte de plantilla Jinja (`--jinja`), lo que habilita el formato de chat del modelo.
-- Tool calling: la model card no lo atribuye a este archivo y remite explicitamente a SakThai 3B v8.1 para ese uso.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Capacidades de agente o razonamiento multi-paso: no documentadas en la informacion proporcionada.
+
+- Generacion de texto y finalizacion de codigo, segun la descripcion del autor: "pequenas completaciones y explicaciones de codigo en un portatil".
+- Modo conversacional (tag `conversational`), con soporte de plantilla de chat via `--jinja` en `llama-server`.
+- Generacion de codigo asistida: el modelo base es de la familia Qwen2.5-Coder, orientada a escritura y explicacion de codigo.
+- Ejecucion compatible con endpoints (`endpoints_compatible`), lo que facilita servir el modelo detras de APIs compatibles con OpenAI.
+- Capacidades multilingues: la model card solo declara ingles como idioma.
+- Tool calling: la model card remite a otro modelo del mismo autor (`Nanthasit/sakthai-context-3b-merged-v8.1`) para funciones de llamada a herramientas, por lo que no se garantiza esta capacidad en esta copia.
+- Capacidades multimodales (vision, audio) y modo de razonamiento explicito: no disponibles.
 
 ## Casos de uso
-- Autocompletado de codigo en portatil: con 1,1 GB en Q4_K_M y ejecucion via llama-server con `-c 4096`, el modelo permite sugerencias y completados locales sin GPU dedicada, adecuado para editores ligeros en equipos de gama baja.
-- Explicacion de fragmentos de codigo: el formato instruct permite pedir explicaciones en ingles de funciones o errores concretos; util como asistente de estudio en entornos sin conexion.
-- Integracion en pipelines existentes que ya apuntan a este repositorio: al mantenerse los enlaces y descargas, los scripts que referencian `Nanthasit/sakthai-coder-1.5b` siguen funcionando sin cambios.
-- Prototipado rapido de demos con llama.cpp: el archivo GGUF Q4_K_M se carga con `llama-server -m ... --jinja`, lo que permite levantar un endpoint de generacion de codigo en minutos para pruebas internas.
-- Generacion de codigo en CPU para entornos aislados: al no requerir GPU dedicada, encaja en maquinas virtuales o contenedores con RAM limitada donde no hay acelerador disponible.
-- Base para experimentos de evaluacion comparativa de cuantizaciones: al ser identico byte a byte al GGUF oficial de Qwen, sirve como referencia de la cuantizacion Q4_K_M de 1.5B para medir latencia y consumo de memoria.
-- Educacion y laboratorios docentes: permite mostrar inferencia local con GGUF y llama.cpp sin infraestructura de GPU, en el contexto de asignaturas de sistemas o IA aplicada.
+
+- Asistente de autocompletado en IDE o editor local: el archivo Q4_K_M de 1,1 GB puede ejecutarse con `llama-server` o `llama.cpp` en un portatil y servir sugerencias linea a linea, aprovechando su tamano reducido para baja latencia en CPU.
+- Explicacion de fragmentos de codigo: con una ventana practica de 4096 tokens (segun el ejemplo de la model card), el modelo puede resumir funciones, comentar bloques o describir errores en un entorno de desarrollo local sin conexion.
+- Generacion de tests unitarios en pipelines ligeros: el modelo puede proponer casos de prueba a partir de una funcion dada y validarse despues en un paso de CI; su licencia Apache 2.0 permite integrarlo sin restricciones de licencia.
+- Prototipado de scripts de automatizacion: util para generar pequenos scripts de shell, Python o SQL en tareas de administracion repetitivas, dado su caracter instructivo y su bajo coste de despliegue.
+- Servidor de API local compatible con OpenAI: al ser `endpoints_compatible`, puede exponerse detras de una capa de compatibilidad para pruebas de integracion de aplicaciones que consumen un endpoint de chat.
+- Educacion y aprendizaje de programacion: en entornos educativos con recursos limitados, un modelo de 1,5 B cuantizado permite experimentar con tecnicas de cuantizacion, plantillas de chat y despliegue en llama.cpp en equipos modestos.
+- Evaluacion de cuantizaciones: como el archivo es una copia directa de Qwen, sirve como referencia para comparar la calidad de Q4_K_M frente a otras cuantizaciones del mismo modelo base.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card corregida retira explicitamente las puntuaciones que una version anterior atribuia erroneamente al repositorio y no aporta metricas propias. Cualquier benchmark consultable debe buscarse en la documentacion oficial de Qwen/Qwen2.5-Coder-1.5B-Instruct.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni similares; una version anterior de la pagina atribuia puntuaciones propias que la propia model card desmiente.
 
 ## Requisitos de hardware
-- VRAM/RAM para inferencia: aproximadamente 1,1-1,3 GB con el archivo Q4_K_M de 1,1 GB, mas margen para el contexto (la model card usa 4096 tokens en su ejemplo).
-- Cabe en cualquier GPU de consumo moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090), con holgura sobrada; tambien en iGPUs y CPU.
-- GPU profesionales (A100, H100, L40S): compatibles, aunque el modelo es pequeno y no aprovecha su capacidad; son opciones sobredimensionadas.
-- Despliegue: llama.cpp / llama-server (`-m <archivo>.gguf -c 4096 --jinja`), Ollama y cualquier runtime compatible con GGUF. El tag `endpoints_compatible` indica compatibilidad con el servicio de inference endpoints de Hugging Face.
+
+- VRAM estimada: alrededor de 1,1-1,5 GB para el archivo Q4_K_M en inferencia aislada; con contexto de 4096 tokens y overhead de KV cache conviene reservar 2-3 GB.
+- GPU recomendadas: no especificadas en la model card. Por tamano, cualquier GPU consumer con al menos 4 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4070 o RTX 4090 pueden moverlo sobradamente. GPUs de datacenter (A100, H100) no son necesarias y estan sobredimensionadas.
+- Cabe en GPU consumer: si, incluidas GPUs integradas y portatiles con 4 GB o mas; tambien funciona en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server -m qwen2.5-coder-1.5b-instruct-q4_k_m.gguf -c 4096 --jinja`), y por compatibilidad de formato GGUF, Ollama y otros motores basados en llama.cpp. vLLM y TGI no son los formatos naturales de este repositorio (requieren safetensors del modelo base).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Tamaño del repositorio: 1,2 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SakThai Coder 1.5B (este repo) | 1.777.088.000 | no disponible (ejemplo con 4096) | GGUF Q4_K_M | Apache 2.0 | Hugging Face (Nanthasit/sakthai-coder-1.5b) |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1,5B (segun nombre) | no disponible | safetensors | Apache 2.0 | Hugging Face (oficial) |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF | 1,5B (segun nombre) | no disponible | GGUF (varias cuantizaciones) | Apache 2.0 | Hugging Face (oficial) |
-| Nanthasit/sakthai-context-3b-merged-v8.1 | 3B (segun nombre) | no disponible | no disponible | no disponible | Hugging Face; recomendado por la model card para tool calling |
-
-Observacion: el archivo de este repositorio es byte a byte identico a `qwen2.5-coder-1.5b-instruct-q4_k_m.gguf` de la pagina oficial de Qwen, por lo que la comparacion tecnica con el modelo oficial es una equivalencia exacta en pesos y cuantizacion.
+| `Nanthasit/sakthai-coder-1.5b` | 1,78 B | No disponible (ejemplo con 4096) | Apache 2.0 | GGUF en Hugging Face, 2.987 descargas | Copia cuantizada Q4_K_M del base |
+| `Qwen/Qwen2.5-Coder-1.5B-Instruct` | 1,78 B | No disponible en la informacion proporcionada | Apache 2.0 | Modelo base oficial en Hugging Face | Recomendado por la model card para proyectos nuevos |
+| `Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF` | 1,78 B | No disponible en la informacion proporcionada | Apache 2.0 | GGUF oficial de Qwen | Origen byte a byte del archivo publicado aqui |
+| `Nanthasit/sakthai-context-3b-merged-v8.1` | 3 B | No disponible | No disponible | Hugging Face | Recomendado por el autor para tool calling |
 
 ## Limitaciones y advertencias
-- No es un modelo propio de SakThai: la model card corrige una atribucion erronea anterior y pide usar la pagina de Qwen para proyectos nuevos.
-- Idiomas: solo se declara ingles (`en`); el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- Contexto: la longitud de contexto oficial no figura en los metadatos; el ejemplo de la model card usa 4096, pero debe verificarse en la ficha de Qwen antes de disenar aplicaciones con ventanas largas.
-- Alucinacion de codigo: como cualquier modelo de 1,5B, puede generar APIs inexistentes o fragmentos plausibles pero incorrectos; requiere revision humana y tests antes de usar en produccion.
-- Tool calling y agentes: la propia model card no lo atribuye a este archivo y redirige a SakThai 3B v8.1 para ese caso de uso.
-- Licencia Apache 2.0: permite uso comercial con obligaciones de atribucion y aviso de licencia; al provenir de Qwen, deben respetarse los terminos del modelo base.
-- Repositorio mantenido por compatibilidad: no debe asumirse soporte, actualizaciones ni mantenimiento activo; el canal vigente es la pagina oficial de Qwen.
-- Cualquier puntuacion de benchmark atribuida a este repositorio en versiones previas de la ficha debe considerarse invalida.
+
+- Sesgos conocidos: no documentados en la informacion proporcionada; al ser una copia del modelo base, heredara los sesgos de Qwen2.5-Coder en lo relativo a idiomas y dominio de entrenamiento.
+- Riesgo de alulcinacion: relevante en explicaciones tecnicas y en generacion de codigo; conviene validar y ejecutar el codigo generado en entornos controlados.
+- Limitaciones de contexto: la model card no declara la ventana nativa; el ejemplo de ejecucion usa 4096 tokens, por lo que no debe asumirse un contexto mayor sin verificar el base.
+- Idioma: la model card solo declara ingles; el rendimiento en castellano no esta verificado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, con obligaciones de atribucion y aviso de licencia.
+- Caveat de procedencia: el propio autor aclara que una version anterior de la pagina atribuia datos inexactos (ajuste fino, datos de entrenamiento y puntuaciones). Para proyectos nuevos, usar la pagina de Qwen.
+- Tool calling: el autor redirige a otro modelo de su familia para esta capacidad, por lo que no se recomienda usar esta copia como motor de agentes.
+- Estado de mantenimiento: la model card sugiere mantener el repositorio solo por compatibilidad con enlaces existentes.
 
 ## Enlaces
-- Hugging Face (repositorio): https://huggingface.co/Nanthasit/sakthai-coder-1.5b
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- GGUF oficial de Qwen: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF
-- Modelo recomendado para tool calling: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
-- Coleccion SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
-- Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
+
+- [Repositorio en Hugging Face: Nanthasit/sakthai-coder-1.5b](https://huggingface.co/Nanthasit/sakthai-coder-1.5b)
+- [Modelo base Qwen2.5-Coder-1.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF)
+- [SakThai 3B v8.1 (recomendado por el autor para tool calling)](https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1)
+- [Coleccion SakThai Model Family](https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02)
+- [SakThai Leaderboard (Space)](https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard)

@@ -1,102 +1,103 @@
 # Horizon-Labs/multilingual-toxicity-small
 
 ## Resumen
+`Horizon-Labs/multilingual-toxicity-small` es un clasificador multietiqueta de toxicidad en texto desarrollado por Horizon-Labs. Reutiliza las siete etiquetas del conocido clasificador Detoxify (`toxicity`, `severe_toxicity`, `obscene`, `threat`, `insult`, `identity_attack` y `sexual_explicit`) y las extiende a 34 idiomas, entre ellos el castellano. Está construido sobre `jhu-clsp/mmBERT-small`, un modelo de tipo encoder con arquitectura ModernBERT de 140,6 millones de parámetros y ventana de contexto de 512 tokens.
 
-Multilingual Toxicity (small) es un clasificador de comentarios toxicos multi-etiqueta desarrollado por Horizon-Labs. Se construye sobre el encoder mmBERT-small (140,6 millones de parametros) y reproduce el conjunto de etiquetas de Detoxify: toxicity, severe_toxicity, obscene, threat, insult, identity_attack y sexual_explicit. Su proposito es ofrecer un sustituto multilingue de los clasificadores de moderacion de contenido que hasta ahora solo funcionaban bien en ingles, cubriendo 34 idiomas.
+El modelo aborda la moderación de comentarios en plataformas multilingües: permite sustituir el valor por defecto en inglés de Detoxify o de LLM Guard por un único clasificador que cubre decenas de idiomas con la misma interfaz. Se entrenó sobre Civil Comments (CC0) y traducciones del mismo corpus, y se distribuye con licencia Apache-2.0 y pesos en safetensors y ONNX, incluyendo una versión int8 de 268 MB para CPU y navegador (transformers.js).
 
-El modelo resuelve un problema concreto de produccion: los pipelines de moderacion basados en Detoxify o en unbiased-toxic-roberta degradan su rendimiento de forma acusada fuera del ingles. Esta version entrena sobre Civil Comments (CC0) y traducciones del mismo corpus, de modo que mantiene las mismas etiquetas y la misma interfaz de salida (probabilidades independientes por etiqueta mediante sigmoide), lo que permite sustituir el modelo ingles sin reescribir la logica de negocio.
-
-Es relevante ahora porque incluye pesos en safetensors y ONNX (incluida una version int8 de 268 MB para CPU y navegador via transformers.js), esta publicado bajo licencia Apache-2.0 y es compatible con los escaneres de toxicidad de LLM Guard. Con 1.383 descargas y un tamano de repo de 1,4 GB, esta pensado para despliegues ligeros de moderacion en tiempo real, no para generacion de texto.
+Su relevancia actual radica en que ofrece una alternativa ligera y de código abierto para pipelines de moderación en producción: 1.684 descargas, integración verificada con LLM Guard 0.3.16 (probada sobre el modelo base de la familia, con la misma arquitectura y etiquetas) y una variante de mayor tamaño, `multilingual-toxicity-base` (308M), para casos que requieran más precisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT / mmBERT-small), clasificacion multi-etiqueta |
-| Parametros totales | 140.644.231 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (max_length usado en la configuracion de LLM Guard; no se especifica otro limite en la model card) |
-| Tipos de cuantizacion | fp32 (safetensors), int8 (ONNX cuantizado, 268 MB) |
-| Idiomas soportados | 34: en, de, fr, es, pt, it, nl, pl, ru, uk, cs, ro, sv, da, fi, hu, el, tr, ar, he, fa, hi, bn, ur, zh, ja, ko, vi, th, id, sw, am, tt |
+| Arquitectura | ModernBERT / mmBERT-small (encoder transformer) |
+| Parametros totales | 140.644.231 (141M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (según la configuración de uso con LLM Guard: `max_length=512`) |
+| Tipos de cuantizacion | ONNX int8 para embeddings (268 MB, diferencia media de 0,0009 frente a fp32 sobre 448 textos de prueba); también disponible en fp32 (safetensors/ONNX) y q8 para transformers.js |
+| Idiomas soportados | Multilingüe: 34 idiomas, entre ellos en, de, fr, es, pt, it, nl, pl, ru, uk, cs, ro, sv, da, fi, hu, el, tr, ar, he, fa, hi, bn, ur, zh, ja, ko, vi, th, id, sw, am, tt |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Formato de pesos | safetensors y ONNX (incluye `onnx/model_quantized.onnx`) |
 
 ## Arquitectura y entrenamiento
+El modelo es un encoder transformer de la familia ModernBERT, concretamente una destilación o variante pequeña denominada `mmBERT-small` del repositorio `jhu-clsp/mmBERT-small`. La cabeza de clasificación es multi-etiqueta con activación sigmoide independiente por etiqueta, igual que en Detoxify, de modo que cada una de las siete categorías recibe una probabilidad independiente y no mutuamente excluyente.
 
-El modelo es un encoder tipo ModernBERT en su variante mmBERT-small, con 140,6 millones de parametros, adaptado a clasificacion de texto multi-etiqueta. La cabeza de clasificacion produce siete logits independientes que se activan con sigmoide, de forma que cada etiqueta recibe una probabilidad propia y no compiten entre si, igual que en Detoxify. Esto permite que un mismo comentario sea simultaneamente obsceno e insultante, por ejemplo.
-
-El entrenamiento parte de Civil Comments (licencia CC0) y de un corpus de traducciones propio, Horizon-Labs/civil-comments-multilingual. La model card indica que los conjuntos de evaluacion se usaron solo para evaluacion y que se eliminaron del entrenamiento los textos que aparecian en ellos, lo que reduce el riesgo de contaminacion. No se detalla el numero exacto de tokens de entrenamiento ni si hubo una fase de RLHF o DPO; al tratarse de un clasificador, el ajuste se realiza con perdida supervisada por etiqueta. La innovacion practica mas destacable es la inclusion de artefactos ONNX listos para CPU y navegador: la version int8 presenta una desviacion media de 0,0009 en probabilidad respecto a fp32 sobre 448 textos de prueba.
+El entrenamiento se realizó sobre `google/civil_comments` (conjunto en inglés bajo licencia CC0) y `Horizon-Labs/civil-comments-multilingual`, que aporta traducciones a los idiomas de destino. Los benchmarks empleados para evaluación se reservaron exclusivamente para medir rendimiento y se eliminaron del conjunto de entrenamiento los textos que coincidían con ellos. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO; estos datos figuran como no disponibles.
 
 ## Capacidades
-
-- Clasificacion multi-etiqueta de toxicidad con siete etiquetas del conjunto Detoxify: toxicity, severe_toxicity, obscene, threat, insult, identity_attack y sexual_explicit.
-- Deteccion multilingue en 34 idiomas, incluidos espanol, aleman, frances, portugues, ruso, arabe, hindi, chino, japones y coreano.
-- Salida con probabilidad independiente por etiqueta (sigmoide), apta para umbrales configurables por plataforma.
-- Compatibilidad con transformers.js para inferencia en navegador con cuantizacion q8.
-- Integracion directa con los escaneres de toxicidad de LLM Guard, tanto de entrada (prompts) como de salida (respuestas).
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Clasificación multi-etiqueta de toxicidad en texto con siete etiquetas independientes: `toxicity`, `severe_toxicity`, `obscene`, `threat`, `insult`, `identity_attack` y `sexual_explicit`.
+- Detección multilingüe en 34 idiomas, con especial cobertura de lenguas europeas, árabe, hebreo, persa, hindi, bengalí, urdu, chino, japonés, coreano, vietnamita, tailandés, indonesio, suajili, amárico y tártaro.
+- Uso directo en pipelines de `transformers` (clasificación de texto con `top_k=None`).
+- Compatibilidad con `transformers.js` para inferencia en navegador (cuantización q8).
+- Integración con los escáneres de toxicidad de LLM Guard, tanto en entrada como en salida, sustituyendo el modelo inglés por defecto.
+- Exportación ONNX para ejecución en CPU y despliegue en entornos sin GPU.
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades de visión o audio: es exclusivamente un clasificador.
 
 ## Casos de uso
-
-- Moderacion de comentarios en foros y redes sociales: el modelo puntua cada comentario nuevo con las siete etiquetas y permite bloquear o enviar a revision humana los que superen el umbral de toxicity o insult, con cobertura en 34 idiomas sin cambiar de modelo por region.
-- Filtrado de resenas de producto en comercio electronico: se aplica sobre el texto enviado por el usuario antes de publicarlo, usando la etiqueta obscene y threat para retener automaticamente contenido que incumple las normas de la plataforma.
-- Escaneo de prompts y respuestas en aplicaciones de LLM: integrado como scanner de LLM Guard, intercepta entradas y salidas del modelo generativo para detectar insultos, amenazas o contenido sexual explicito antes de mostrarselos al usuario final.
-- Moderacion en chat en tiempo real: al ser un encoder de 141M con version ONNX int8 de 268 MB, puede ejecutarse en CPU con latencia baja y desplegarse en el mismo nodo que el servicio de chat, sin necesidad de GPU.
-- Clasificacion en el navegador con transformers.js: la version q8 permite filtrar comentarios en el cliente antes de enviarlos al servidor, reduciendo coste de backend y ancho de banda en aplicaciones web.
-- Analisis retrospectivo de corpus: procesar lotes de comentarios historicos para etiquetar toxicidad por categoria y generar informes de moderacion o datasets de entrenamiento para modelos posteriores.
-- Enrutamiento a equipos de confianza y seguridad: usar identity_attack y threat como senales para escalar casos a revision humana prioritaria, mientras el resto se gestiona de forma automatica.
+- Moderación de comentarios en foros y redes sociales: el modelo asigna probabilidades independientes a cada etiqueta y permite aplicar un umbral configurable (por defecto `toxicity >= 0.5`) para ocultar, marcar o escalar comentarios; su naturaleza multietiqueta permite distinguir insultos de amenazas o ataques a la identidad en una sola pasada.
+- Filtrado de entradas en aplicaciones de chat multilingües: integrado en LLM Guard como escáner de entrada, intercepta prompts abusivos en castellano, alemán, ruso o inglés antes de que lleguen al LLM, manteniendo la misma interfaz de Detoxify que el equipo ya conoce.
+- Moderación de respuestas generadas por LLM: el escáner de salida de LLM Guard evalúa la respuesta del modelo antes de mostrarla al usuario, lo que reduce el riesgo de que el LLM reproduzca lenguaje ofensivo por imitación del prompt.
+- Sistemas de ticketing y soporte al cliente: permite clasificar automáticamente el tono de las reclamaciones entrantes en múltiples idiomas para priorizar o derivar a equipos de escalado, con coste de cómputo bajo al ejecutarse en CPU con el modelo int8.
+- Detección en el navegador con transformers.js: aplicaciones web que necesitan filtrar contenido generado por usuarios sin enviar el texto a un servidor pueden cargar la versión q8 (268 MB) y ejecutar la inferencia localmente, lo que ayuda a cumplir requisitos de privacidad.
+- Análisis de corpus de investigación: con AUC media de 0,988 en Civil Comments (seis etiquetas) y ROC AUC de 0,835 en TextDetox (15 idiomas), el modelo sirve para etiquetar grandes volúmenes de comentarios con fines de estudio, monitorización de comunidades o construcción de datasets de moderación.
+- Pre-filtrado en pipelines de anotación humana: los casos con puntuaciones intermedias pueden enviarse a revisores humanos, mientras que los de baja toxicidad se descartan, lo que reduce el coste de anotación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Civil Comments test: 20.000 comentarios en ingles, AUC por etiqueta con binarizacion a >= 0,5; se muestra la media sobre las 6 etiquetas con al menos 20 positivos. TextDetox: binario toxico/no toxico en 15 idiomas, 1.000 textos equilibrados por idioma.
-
-| Modelo | Licencia | Civil Comments, AUC media (6 etiquetas) | Civil Comments, AUC toxicity | TextDetox (15 idiomas), AUC | TextDetox, F1 @ 0,5 | Etiquetas |
+| Modelo | Licencia | Civil Comments, AUC media (6 etiquetas) | Civil Comments, AUC de toxicity | TextDetox (15 idiomas), AUC | TextDetox, F1 @ 0.5 | Etiquetas |
 |---|---|---|---|---|---|---|
-| Este modelo (141M) | Apache-2.0 | 0,988 | 0,972 | 0,835 | 0,547 | 7 Detoxify, multilingue |
-| Horizon-Labs/multilingual-toxicity-base (308M) | Apache-2.0 | 0,988 | 0,971 | 0,854 | 0,433 | 7 Detoxify, multilingue |
-| unitary/unbiased-toxic-roberta (125M) | Apache-2.0 | 0,985 | 0,969 | 0,588 | 0,086 | 7 Detoxify + identidad, ingles |
-| unitary/toxic-bert (110M) | Apache-2.0 | 0,946 | 0,926 | 0,623 | 0,142 | 6 etiquetas, ingles |
-| s-nlp/roberta_toxicity_classifier (125M) | OpenRAIL | no disponible | no disponible | no disponible | no disponible | no disponible |
+| **Este modelo** (141M) | Apache-2.0 | 0,988 | 0,972 | 0,835 | 0,547 | 7 etiquetas Detoxify, multilingüe |
+| Horizon-Labs/multilingual-toxicity-base (308M) | Apache-2.0 | 0,988 | 0,971 | 0,854 | 0,433 | 7 etiquetas Detoxify, multilingüe |
+| unitary/unbiased-toxic-roberta (125M) | Apache-2.0 | 0,985 | 0,969 | 0,588 | 0,086 | 7 etiquetas Detoxify (+ identidad), inglés |
+| unitary/toxic-bert (110M) | Apache-2.0 | 0,946 | 0,926 | 0,623 | 0,142 | 6 etiquetas, inglés |
+| s-nlp/roberta_toxicity_classifier (125M) | Open R | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+Nota metodológica: la evaluación en Civil Comments se realizó sobre 20.000 comentarios aleatorios del test en inglés, con etiquetas binarizadas a partir de 0,5 y media calculada sobre las seis etiquetas con al menos 20 positivos (`severe_toxicity` no alcanza ese umbral). La evaluación en TextDetox emplea 1.000 textos equilibrados por idioma en 15 lenguas.
 
 ## Requisitos de hardware
-
-- VRAM para fp32: aproximadamente 0,6 GB para los pesos (141M parametros x 4 bytes), mas activaciones; cabe en cualquier GPU consumer.
-- VRAM para ONNX int8: unos 268 MB, ejecutable en CPU sin GPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Para alto throughput, una T4, L4 o RTX 4090 ofrecen margen sobrado. A100/H100 no son necesarias.
-- Cabe en GPU consumer: si, en cualquier modelo con al menos 1 GB de VRAM libre (GTX 1650, RTX 3060, etc.), y en CPU.
-- Opciones de despliegue: transformers (pipeline), ONNX Runtime, transformers.js, Text Embeddings Inference (tag text-embeddings-inference), LLM Guard con backend ONNX.
-- Latencia y throughput: no se publican cifras concretas. La model card solo indica que la version int8 difiere de fp32 en 0,0009 de probabilidad media, lo que sugiere que la cuantizacion es adecuada para produccion.
+- Inferencia en CPU con ONNX int8 (268 MB): adecuado para servidores de moderación sin GPU; el modelo int8 se desvía 0,0009 en promedio respecto a fp32 sobre 448 textos de prueba.
+- VRAM estimada: al tratarse de un encoder de 141M, la inferencia en fp32 ocupa aproximadamente entre 0,6 y 1 GB incluyendo overhead de activaciones; el modelo int8 reduce sustancialmente la huella de memoria.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM puede ejecutar el modelo holgadamente; para alto throughput se recomienda A100, H100 o L4 en entornos de servidor, o RTX 4090/3090 en estaciones de trabajo.
+- Cabe en GPU de consumo: sí, en GPUs consumer modestas (GTX 1660, RTX 3060 o superiores) sin problemas de memoria.
+- Opciones de despliegue: `transformers` en Python, `transformers.js` en navegador, ONNX Runtime en CPU, integración con LLM Guard, Text Embeddings Inference (TEI) y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles en la documentación proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| Horizon-Labs/multilingual-toxicity-small | 141M | 512 | 34 | Apache-2.0 | Version ligera, ONNX int8, F1 TextDetox 0,547 |
-| Horizon-Labs/multilingual-toxicity-base | 308M | no disponible | multilingue | Apache-2.0 | Mayor AUC en TextDetox (0,854) pero menor F1 a 0,5 (0,433) |
-| unitary/unbiased-toxic-roberta | 125M | 512 | ingles | Apache-2.0 | Referencia Detoxify; AUC TextDetox 0,588, F1 0,086 |
-| unitary/toxic-bert | 110M | 512 | ingles | Apache-2.0 | 6 etiquetas; AUC TextDetox 0,623 |
+| Criterio | multilingual-toxicity-small | multilingual-toxicity-base | unbiased-toxic-roberta | toxic-bert |
+|---|---|---|---|---|
+| Parámetros | 141M | 308M | 125M | 110M |
+| Idiomas | 34 (multilingüe) | Multilingüe | Inglés | Inglés |
+| Contexto | 512 tokens | No disponible | No disponible | No disponible |
+| Civil Comments AUC media | 0,988 | 0,988 | 0,985 | 0,946 |
+| TextDetox AUC (15 idiomas) | 0,835 | 0,854 | 0,588 | 0,623 |
+| TextDetox F1 @ 0,5 | 0,547 | 0,433 | 0,086 | 0,142 |
+| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 |
+
+El modelo obtiene la mayor puntuación F1 en TextDetox a umbral 0,5, mientras que la variante base logra mejor AUC en ese mismo benchmark a cambio de duplicar aproximadamente el número de parámetros. Frente a los modelos solo en inglés, la diferencia en TextDetox es sustancial (0,835 frente a 0,588 de unbiased-toxic-roberta), lo que confirma la mejora multilingüe.
 
 ## Limitaciones y advertencias
-
-- Las puntuaciones en textos no ingleses tienden a ser mas bajas que en ingles; la model card recomienda ajustar el umbral (por ejemplo, por debajo de 0,5) y validarlo con datos propios.
-- Riesgo de alucinacion no aplica al ser un clasificador, pero si de falsos positivos y falsos negativos: la calibracion depende del dominio y del idioma.
-- El modelo detecta toxicidad en comentarios, no peticiones daninas a un LLM (armas, autolesion); para eso el autor remite a content-safety-guard-small.
-- No cubre hate speech con identificacion del grupo objetivo; para ello existe multilingual-hate-speech-base.
-- La evaluacion multilingue se limita a 15 idiomas en TextDetox, aunque el modelo declara 34; el rendimiento en los idiomas no evaluados es incierto.
-- La etiqueta severe_toxicity no tiene positivos suficientes en Civil Comments a umbral 0,5, por lo que su AUC no se reporta en esa metrica.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios concretos; se recomienda validacion previa en produccion.
+- Las puntuaciones en textos no ingleses tienden a ser más bajas que en inglés (véase el F1 de TextDetox a 0,5), por lo que puede ser necesario rebajar el umbral para contenido multilingüe y calibrarlo con datos propios.
+- Riesgo de falsos positivos y negativos inherente a la clasificación: el umbral de 0,5 es una recomendación genérica que debe ajustarse a cada plataforma.
+- Sesgos potenciales heredados del corpus Civil Comments (predominantemente inglés y de una única plataforma) y de traducciones automáticas no auditadas; no se detallan análisis de sesgo por grupo demográfico.
+- El modelo detecta comentarios tóxicos, no solicitudes dañinas a un LLM (armas, autolesiones); para ese caso Horizon-Labs recomienda `content-safety-guard-small`.
+- No cubre específicamente discurso de odio con identificación del grupo objetivo; para ello se recomienda `multilingual-hate-speech-base`.
+- Licencia Apache-2.0 permisiva para uso comercial, pero se recomienda revisar los términos de los datasets fuente (Civil Comments es CC0; las traducciones de `Horizon-Labs/civil-comments-multilingual` figuran sin detalle adicional en la información disponible).
+- No se documentan latencias ni throughputs, por lo que el dimensionamiento de producción debe medirse en el entorno real.
+- La integración verificada con LLM Guard 0.3.16 se comprobó sobre el modelo base, no sobre esta variante; la equivalencia se basa en compartir arquitectura y etiquetas.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/multilingual-toxicity-small
-- Modelo base mmBERT-small: https://huggingface.co/jhu-clsp/mmBERT-small
-- Version base (308M): https://huggingface.co/Horizon-Labs/multilingual-toxicity-base
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
+- Variante de mayor tamaño: https://huggingface.co/Horizon-Labs/multilingual-toxicity-base
 - Guard de seguridad de contenido: https://huggingface.co/Horizon-Labs/content-safety-guard-small
-- Modelo de hate speech: https://huggingface.co/Horizon-Labs/multilingual-hate-speech-base
-- Dataset Civil Comments: https://huggingface.co/datasets/google/civil_comments
-- Dataset de traducciones: https://huggingface.co/datasets/Horizon-Labs/civil-comments-multilingual
-- Dataset TextDetox: https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset
-- Detoxify (repositorio): https://github.com/unitaryai/detoxify
-- unbiased-toxic-roberta: https://huggingface.co/unitary/unbiased-toxic-roberta
-- toxic-bert: https://huggingface.co/unitary/toxic-bert
+- Detección de discurso de odio: https://huggingface.co/Horizon-Labs/multilingual-hate-speech-base
+- Repositorio Detoxify (referencia de etiquetas): https://github.com/unitaryai/detoxify
+- Modelo de referencia en inglés: https://huggingface.co/unitary/unbiased-toxic-roberta
+- Alternativa en inglés: https://huggingface.co/unitary/toxic-bert
+- Alternativa en inglés: https://huggingface.co/s-nlp/roberta_toxicity_classifier
+- Dataset empleado: https://huggingface.co/datasets/google/civil_comments
+- Dataset multilingüe: https://huggingface.co/datasets/Horizon-Labs/civil-comments-multilingual
+- Dataset de evaluación TextDetox: https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset
 - LLM Guard: https://github.com/protectai/llm-guard

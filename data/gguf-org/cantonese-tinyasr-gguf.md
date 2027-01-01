@@ -1,73 +1,81 @@
 # gguf-org/cantonese-tinyasr-gguf
 
 ## Resumen
-c
 
-`gguf-org/cantonese-tinyasr-gguf` es una conversión a formato GGUF del modelo de reconocimiento automático de habla `TelegramMessenger/TinyASR`, publicada por el usuario `gguf-org` en Hugging Face. El modelo base es un sistema ASR compacto, con aproximadamente 72,8 millones de parámetros de pesos totales y un tamaño de repositorio de 0,4 GB, lo que lo sitúa en la categoría de modelos de huella mínima para transcripción de voz.
+`gguf-org/cantonese-tinyasr-gguf` es una cuantización en formato GGUF del modelo de reconocimiento automático del habla `TelegramMessenger/TinyASR`, publicada por `gguf-org` y orientada a transcripción de audio en cantonés. El modelo cuenta con aproximadamente 72,8 millones de parámetros y un tamaño de repositorio de 0,6 GB, lo que lo sitúa en la categoría de ASR ligero apto para ejecución local y despliegue en dispositivos con recursos limitados.
 
-La ficha del modelo oficial de `gguf-org` es especialmente escueta: esencialmente se limita a indicar la licencia, el modelo base y un comando de ejemplo (`ggk -m cantonese-tinyasr-f32.gguf --audio input.mp3 -o out.txt`). El nombre del repositorio sugiere una especialización hacia el cantonés, pero la model card no aporta idiomas declarados ni la configuración de exportación.
+La ficha del modelo documenta un flujo de uso mediante línea de comandos (`ggk`) para transcripción de ficheros de audio y un modo servidor para generación de subtítulos en directo, lo que indica que el objetivo práctico es la integración en aplicaciones de captioning en tiempo real. La relevancia actual reside en la combinación de un modelo de tamaño reducido con un formato GGUF y kernels propios del ecosistema `gguf-org`, que facilitan la inferencia sin depender de GPUs de gran capacidad.
 
-Su relevancia práctica reside precisamente en el formato y el tamaño: al ser un GGUF de 72,8 M de parámetros, no requiere GPU de escritorio ni infraestructura de servidor para inferencia y puede desplegarse en equipos modestos o en el borde. La ausencia de datos técnicos y de benchmarks en la información disponible obliga a invalidar por ahora su uso en producción sin validación propia.
+No obstante, la información pública disponible es escasa: no se detallan la arquitectura interna, la composición del dataset de entrenamiento, los idiomas oficialmente soportados ni resultados de benchmarks, por lo que varias especificaciones se indican como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base TinyASR; arquitetura concreta no documentada) |
-| Parámetros totales | 72.831.585 |
-| Parámetros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (la model card menciona un fichero `cantonese-tinyasr-f32.gguf`, compatible con F32; el repo no lista las variantes publicadas) |
-| Idiomas soportados | no disponible (el nombre del repo indica cantonés, pero no se confirma en la model card) |
+| Arquitectura | No disponible (modelo base `TelegramMessenger/TinyASR`; orientado a reconocimiento automático del habla) |
+| Parametros totales | 72.831.585 (~72,8 M) |
+| Parametros activos | No es MoE / no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se referencia el fichero `cantonese-tinyasr-f8_e4m3.gguf`, lo que sugiere al menos un formato de punto flotante de 8 bits FP8 E4M3; no se listan otras variantes) |
+| Idiomas soportados | Cantonés (según el nombre del repositorio); lista oficial de idiomas no disponible |
 | Licencia | GPL-3.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-No se han publicado en la información disponible detalles sobre la arquitectura interna del modelo base `TelegramMessenger/TinyASR`: no consta el tipo de red (transformer, conformer, RNN, híbrido), ni el número de capas o dimensiones de embedding, ni el mecanismo de atención. Con los 72.831.585 parámetros de pesos totales y un pipeline de ASR, se trata de un modelo de voz de tamaño reducido, pero no se puede afirmar más sin documentación adicional.
 
-Tampoco se dispone de información sobre los datos de entrenamiento: no se indica el número de horas de audio, la composición de los datasets, el idioma o dialectos cubiertos, ni si hubo fases de ajuste supervisado o preferencia (RLHF/DPO). La única innovación conocida en este artefacto es la propia conversión a GGUF, que permite inferencia cuantizada y ejecución en dispositivos con pocos recursos mediante la librería mencionada (`ggk`).
+El modelo es una conversión a GGUF del modelo base `TelegramMessenger/TinyASR`, del que no se proporciona información detallada sobre arquitectura interna, número de capas, dimensiones de atención ni mecanismo de codificación del audio. Por el nombre del modelo base y la tarea inferida (reconocimiento automático del habla), se trata de un modelo ASR compacto de unos 72,8 millones de parámetros.
+
+No se documentan el volumen de tokens o de horas de audio utilizadas en el entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se indica si el modelo incorpora decodificación especulativa, atención lineal u otras optimizaciones. La única innovación técnica explícitamente mencionada en la ficha es el uso del motor `gu`/`gk` («pig engine - the new gguf compute kernels») para la ejecución de los kernels de cómputo GGUF.
 
 ## Capacidades
-- Reconocimiento automático de habla (ASR): transcripción de audio a texto, por el pipeline del modelo base.
-- Conversión de ficheros de audio a texto mediante el comando `ggk -m cantonese-tinyasr-f32.gguf --audio input.mp3 -o out.txt`.
-- Ejecución en formato GGUF, lo que facilita el despliegue con runtimes de inferencia optimizados.
-- Especialización probable en cantonés según el nombre del repositorio; no confirmada en la model card.
-- Generación de texto, razonamiento, código, matemáticas, visión o tool calling: no disponibles o no aplicables (se trata de un modelo ASR).
-- Soporte de agentes y de razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
+
+- Reconocimiento automático del habla (ASR) en cantonés, según el nombre del repositorio.
+- Transcripción de ficheros de audio a texto mediante línea de comandos.
+- Modo servidor para generación de subtítulos en directo (`--serve --port`).
+- Integración con una interfaz web de subtítulos (`caption.gguf.org`).
+- Ejecución mediante kernels propios de GGUF (`gk`).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo de razonamiento explícito.
+- No se detallan capacidades multilingües más allá del cantonés.
 
 ## Casos de uso
-- Transcripción de reuniones internas en cantonés: el modelo convertiría el audio grabado a transcripción en texto aprovechando su reducida huella (72,8 M de parámetros), ideal para ejecución local sin enviar datos a terceros.
-- Subtitulado de contenido audiovisual: puede alimentar pipelines que generen ficheros de subtítulos a partir de vídeos cortos, con la ventaja de que el modelo GGUF puede correr en CPU si el throughput es suficiente.
-- Dictado en aplicaciones de escritorio: integrado mediante la librería `ggk` o un runtime GGUF compatible, permite transcribir entradas de voz durante la escritura en lugar de depender de servicios en la nube.
-- Catalogación de archivos de audio: permite transcribir lotes de grabaciones para indexar o buscar por texto dentro de una carpeta grande, dado el pequeño tamaño del artefacto (0,4 GB de repositorio).
-- Asistente de accesibilidad para personas con sordera: puede convertir mensajes de voz en texto en tiempo real en un dispositivo de bajo consumo, sin necesidad de conexión a internet.
-- Transcripción de llamadas en entornos con restricciones de privacidad: el modelo base es pequeño y la inferencia se puede hacer en local, evitando el envío de audio a un servidor externo.
-- Prototipos de investigación en ASR: sirve como baseline de 72,8 M de parámetros para comparar métodos de cuantización o de decodificación, aprovechando su licencia y su disponibilidad directa en formato GGUF.
+
+- **Subtitulado en directo de vídeos o streaming en cantonés**: el modelo puede lanzarse en modo servidor (`ggk -m cantonese-tinyasr-f8_e4m3.gguf --serve --port 8888`) y conectarse a la interfaz `caption.gguf.org` para generar subtítulos en tiempo real, aprovechando su tamaño reducido para mantener latencia baja en hardware modesto.
+- **Transcripción por lotes de archivos de audio**: mediante el comando `ggk -m cantonese-tinyasr-f8_e4m3.gguf --audio input.mp3 -o out.txt` se pueden procesar grabaciones de forma local, lo que resulta adecuado para archivado de reuniones o entrevistas en cantonés sin enviar datos a servicios en la nube.
+- **Procesamiento en el borde (edge) o en dispositivos sin GPU dedicada**: con ~72,8 M de parámetros y un repositorio de 0,6 GB, el modelo puede ejecutarse en equipos de consumo o en servidores pequeños, útil para aplicaciones de dictado o transcripción en entornos con privacidad estricta.
+- **Accesibilidad para contenido audiovisual en cantonés**: integración en reproductores o plataformas que necesiten generar pistas de subtítulos automáticas para vídeos en esta lengua, reduciendo la dependencia de APIs externas.
+- **Pipelines de análisis de llamadas o atención al cliente**: transcripción local de conversaciones telefónicas o de voz en cantonés para su posterior indexación o análisis, con la ventaja de que los datos no salen del entorno controlado.
+- **Prototipado e investigación en ASR de bajo coste**: el formato GGUF y los kernels `gk` permiten experimentar con cuantización FP8 E4M3 y medir el impacto en precisión y rendimiento en un modelo ASR pequeño, como banco de pruebas para técnicas de compresión.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible con precisión; un modelo de 72,8 M de parámetros en FP32 ocupa aproximadamente 0,29 GB solo en pesos, y en cuantizaciones de 4 bits o 8 bits se reduce sustancialmente. La model card solo referencia un fichero F32 (`cantonese-tinyasr-f32.gguf`).
-- GPU recomendadas: no disponibles. Por tamaño, cabe en cualquier GPU consumer actual (RTX 3060, RTX 4090, etc.) e incluso en iGPU; se recomienda validar el rendimiento real en cada plataforma.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de los pesos, aunque no hay confirmación oficial.
-- Opciones de despliegue: la model card (suministrada) muestra un comando de ejemplo con `ggk`; también son compatibles otros runtimes capaces de cargar GGUF (no documentado explícitamente).
-- Latencia y throughput: no disponibles.
+
+- **VRAM estimada para inferencia**: no disponible de forma explícita. Con ~72,8 M de parámetros y un fichero de pesos en FP8 E4M3, la huella de pesos sería del orden de decenas de megabytes, por lo que el modelo debería caber holgadamente en GPUs de consumo; sin embargo, no se proporcionan cifras oficiales.
+- **GPU recomendadas**: no disponible. Por tamaño, sería ejecutable en GPUs de gama media y baja, pero la ficha no especifica modelos concretos (A100, H100, RTX 4090, etc.).
+- **¿Cabe en consumer GPU?**: previsiblemente sí, dado el tamaño reducido, aunque no se documenta confirmación oficial.
+- **Opciones de despliegue**: ejecución mediante `ggk` (kernels GGUF de `gguf-org`) en modo CLI y en modo servidor HTTP con `--serve --port`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. No se conocen en la información proporcionada modelos comparables de la misma categoría (ASR cantonés de pequeño tamaño) con los que contrastar parámetros, contexto, rendimiento o licencia.
+
+No se dispone de información sobre modelos comparables en la documentación proporcionada (no se detallan alternativas ASR en cantonés ni sus métricas). Por tanto, la comparativa se indica como no disponible.
 
 ## Limitaciones y advertencias
-- Model card extremadamente escueta: no documenta arquitectura, datos de entrenamiento, idiomas ni benchmarks, lo que impide evaluar su calidad con rigor.
-- Especialización en cantonés no confirmada en la model card; solo el nombre del repositorio la sugiere.
-- Riesgo de alucinación en transcripciones de audio ruidoso o con acentos no cubiertos, imposible de valorar sin benchmarks propios ni una tarjeta técnica detallada.
-- Licencia GPL-3.0: impone obligaciones de código abierto sobre la obra derivada, restricciones relevantes si se integra en productos propietarios o en SaaS.
-- Riesgos de sesgos o de cobertura dialectal: no documentados; hay que realizar una validación con datos propios antes de usar en producción.
-- Longitud de contexto no disponible: condiciona la duración máxima de audio procesable de forma directa.
-- El código de ejemplo (`ggk -m cantonese-tinyasr-f32.gguf ...`) no documenta parámetros de decodificación ni si se admiten streaming o batching.
-- Repositorio sin descargas y con un solo "like" en el momento de la consulta: uso reducido, sin validación comunitaria.
+
+- **Licencia GPL-3.0**: es una licencia copyleft fuerte; el uso comercial es posible, pero implica obligaciones de distribución del código fuente derivado, lo que debe evaluarse antes de integrarlo en productos propietarios.
+- **Idioma limitado**: el repositorio indica cantonés, pero no se ofrece la lista oficial de idiomas soportados ni métricas por idioma.
+- **Riesgo de alucinación en ASR**: no se documentan tasas de error (WER/CER) ni comportamiento ante audio ruidoso, acentos o habla superpuesta.
+- **Información técnica incompleta**: no se detallan arquitectura, datos de entrenamiento, contexto ni benchmarks, lo que dificulta evaluar su calidad frente a alternativas.
+- **Dependencia del ecosistema `gk`**: el flujo de uso documentado depende de los kernels `gk` de `gguf-org`, lo que puede limitar la portabilidad a otros runners GGUF.
+- **Modelo base de terceros**: la licencia y condiciones del modelo base `TelegramMessenger/TinyASR` deben verificarse por separado, ya que la ficha solo refleja la licencia GPL-3.0 de la conversión.
+- **Sesgos**: no se documentan sesgos conocidos.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/gguf-org/cantonese-tinyasr-gguf
-- Modelo base: TelegramMessenger/TinyASR (referenciado en los metadatos, sin URL completa en la información disponible)
+
+- [Hugging Face: gguf-org/cantonese-tinyasr-gguf](https://huggingface.co/gguf-org/cantonese-tinyasr-gguf)
+- [Modelo base: TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR)
+- [Pig engine - gguf compute kernels (gk)](https://github.com/gguf-io/gk)
+- [Frontend de subtítulos: caption.gguf.org](https://caption.gguf.org)
+- [Repositorio gguf-desktop (imagen de referencia)](https://raw.githubusercontent.com/gguf-org/gguf-desktop/master/mask.jpg)

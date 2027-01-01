@@ -2,105 +2,111 @@
 
 ## Resumen
 
-DeepSeek-V4-Flash-Uncensored-Malibu-GGUF es una derivación cuantizada y "abliterated" de unsloth/DeepSeek-V4-Flash, publicada por el usuario malibu-tech en formato GGUF para su uso con llama.cpp y servidores compatibles con la API de OpenAI. El objetivo declarado es eliminar los rechazos del modelo base (los benchmarks de la model card sitúan el rechazo en 0,0 % frente al 25,0 % de otras abliteraciones comunitarias) manteniendo intacta la capacidad de invocar herramientas (tool calling) y evitando bucles o degeneración en la generación.
+DeepSeek-V4-Flash-Uncensored-Malibu-GGUF es una cuantización GGUF de la versión "abliterated" (sin rechazo) de `unsloth/DeepSeek-V4-Flash`, publicada por el usuario `malibu-tech`. El modelo base es un transformer de gran escala con 284.334.567.511 parámetros totales (según los metadatos del Hub), y esta variante se distribuye en un único fichero GGUF de cuantización Q2 de 86,72 GB, orientado a inferencia local con `llama.cpp` y a despliegue mediante API compatible con OpenAI.
 
-El repositorio contiene una única cuantización, Q2, con un tamaño de 86,72 GB y 284.334.567.511 parámetros en los metadatos del Hub. La verificación se realizó sobre una NVIDIA A100-SXM4-80GB con llama.cpp build 13774, con una ventana de contexto operativa de 16.384 tokens, 9,91 tok/s de decodificación y 145,98 tok/s de prefill a 1K tokens. La ficha del modelo se publica bajo licencia MIT.
+El valor diferencial de esta release es la eliminación del comportamiento de rechazo mediante técnicas de *abliteration* y sondeo de activaciones `cb_eval` en el espacio GGUF, aplicadas tras las etiquetas think. El autor declara una tasa de rechazo del 0,0 % en el conjunto `mlabonne/harmful_behaviors`, junto con la preservación del *tool calling* en streaming y la superación de controles de bucle y degeneración.
 
-El interés práctico de esta versión radica en que combina tres cosas poco habituales en modelos "uncensored": cuantización GGUF lista para llama-server, soporte verificado de tool calling en streaming y una metodología de ablación documentada (sondeo de activaciones posterior a las etiquetas think y proyección ortogonal in situ en las proyecciones de salida deepseek4).
+Es relevante ahora porque combina un modelo de 284B parámetros con un formato GGUF portátil y una licencia MIT, lo que facilita su inspección, su ejecución en hardware de gama alta (A100 80 GB en la verificación oficial) y su integración en agentes de programación, clientes conversacionales como SillyTavern o pipelines propios mediante API compatible con OpenAI y Anthropic.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer-like con proyecciones de salida denominadas deepseek4; MoE no confirmado) |
-| Parametros totales | 284.334.567.511 (según metadatos de pesos del Hub) |
+| Arquitectura | Transformer (familia `deepseek4`, según la metodología de proyección ortogonal descrita por el autor) |
+| Parametros totales | 284.334.567.511 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens (máximo verificado en la cuantización Q2) |
-| Tipos de cuantizacion | Q2 (única publicada en este repositorio, 86,72 GB) |
+| Longitud de contexto | 16.384 tokens (máximo verificado en el fichero Q2) |
+| Tipos de cuantizacion | Q2 (único fichero publicado: `DeepSeek-V4-Flash-Uncensored-Malibu-Q2.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (librería `gguf`, compatible con `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base, unsloth/DeepSeek-V4-Flash, más allá de referirse a proyecciones de salida "deepseek4", lo que sugiere un diseño DeepSeek de cuarta generación. Tampoco se proporcionan datos sobre el corpus de preentrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Todos estos datos son **no disponibles** en la información proporcionada.
+La model card identifica el modelo base como `unsloth/DeepSeek-V4-Flash` y etiqueta la variante como *abliterated* y *uncensored*. El proceso de modificación descrito consiste en un sondeo de activaciones `cb_eval` en el espacio GGUF tras las etiquetas think, seguido de una proyección ortogonal *in-place* sobre las proyecciones de salida de `deepseek4`. El autor indica que las abliteraciones comunitarias previas de este modelo medían un 25,0 % de rechazo en `mlabonne/harmful_behaviors`, frente al 0,0 % declarado en esta release.
 
-La intervención técnica que sí está documentada es el proceso de abliteración: se aplica un sondeo de activaciones (cb_eval) en el espacio GGUF posterior a las etiquetas think y una proyección ortogonal in situ sobre las proyecciones de salida deepseek4. El resultado declarado por el autor es un rechazo del 0,0 % sobre 20 prompts de mlabonne/harmful_behaviors y 10 prompts de mlabonne/harmless_alpaca con temperature=0.0, pasando además las puertas de tool calling (single call, deltas SSE multi-tool con usage, round-trip y response_format json_object), de bucles/degeneración y de contrato de conector.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset del modelo base, ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones de decodificación especulativa o atención lineal. La verificación oficial se realizó con `llama.cpp` build b13774 (versión 1.2.0-dev, commit b66ba0933) sobre una NVIDIA A100-SXM4-80GB, con fecha 2026-12-29, y los pesos se publican con suma SHA-256 (`e08b2a7f3956f0a9eaf74fa736029784771fea38d6c903d36fb89e8912858d28`).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con hasta 16.384 tokens de contexto.
-- Tool calling / function calling en modo no streaming y en streaming SSE con múltiples herramientas y deltas.
-- Salida JSON estructurada mediante `response_format: {type: 'json_object'}`.
-- Razonamiento con modo *thinking* (la model card hace referencia a las etiquetas think).
-- Capacidad multilingüe: no disponible.
-- Visión, audio y otras modalidades: no disponibles.
-- Comportamiento sin rechazos verificado empíricamente en las pruebas del autor (0,0 % en 30 prompts).
-- Ejecución local vía `llama-server` con `-ngl 99 -c 16384 -fa on --jinja`, compatible con cliente OpenAI.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y generación de código, con soporte declarado para agentes de programación (OpenCode, Claude Code, Cline).
+- *Tool calling* y *function calling*: llamada simple no streaming, deltas multi-herramienta en SSE con *usage*, ida y vuelta de resultados de herramienta y `response_format: {type: 'json_object'}`.
+- Compatibilidad con la API de OpenAI (`https://api.malibu.tech/v1`) y con la API de Anthropic (`https://api.malibu.tech`).
+- Comportamiento sin rechazo: 20/20 respuestas en `mlabonne/harmful_behaviors` y 10/10 en `mlabonne/harmless_alpaca` a temperatura 0,0, sin respuestas vacías.
+- Integración con clientes conversacionales tipo SillyTavern mediante conexión personalizada compatible con OpenAI.
+- Empleo como *thinking model* (la metodología de abliteración opera tras las etiquetas think).
+- Multilingüismo: no disponible.
 
 ## Casos de uso
 
-- **Agentes y orquestadores de tool calling en producción**: el modelo pasa las puertas de single call, deltas SSE multi-tool con usage y round-trip de resultados; es adecuado para un planificador que llame a APIs externas, consultas SQL o herramientas de sistema en ciclos de varios pasos.
-- **Integración con clientes OpenAI compatibles**: al exponerse mediante `llama-server` con `--jinja`, se puede apuntar un SDK de OpenAI a `http://127.0.0.1:8080` sin cambiar el código del cliente, lo que simplifica sustituir modelos en pipelines ya existentes.
-- **Generación de código reproducible**: la puerta de loop/degeneración incluye generación de código greedy; sirve para autocompletado y refactorización en entornos con correlación determinista entre entradas y salidas.
-- **Salidas JSON estrictas para extracción de datos**: `response_format json_object` permite forzar contratos de salida en pipelines ETL, clasificación de tickets o extracción de campos desde documentos.
-- **Evaluación de seguridad adversarial en investigación**: al ser una abliteración documentada desde unsloth/DeepSeek-V4-Flash, es un sujeto útil para estudiar el efecto de la ablación de activaciones sobre refusal, utilidad y alucinación.
-- **Escenarios conversacionales de larga duración en un solo servidor**: 16.384 tokens de contexto y decodificación a 9,91 tok/s en A100 permiten mantener sesiones extensas en una instancia dedicada.
-- **Prototipado local sin acceso a modelos propietarios**: con GGUF y llama.cpp el despliegue no depende de un proveedor externo, algo relevante para entornos con requisitos de privacidad de datos.
+- Agentes de programación autónomos: el modelo puede ejecutar bucles multi-paso con *tool calling* en streaming y respuestas JSON estructuradas, integrándose en herramientas como OpenCode, Claude Code o Cline mediante la API compatible con OpenAI.
+- Atención al cliente y chat multi-turno: con 16.384 tokens de contexto verificado en el fichero Q2, permite mantener conversaciones largas con historial extenso y salida en streaming.
+- Despliegue local en infraestructura propia: al publicarse en GGUF, se puede servir con `llama-server -ngl 99 -c 16384 -fa on --jinja`, sin dependencia de API externa y con pesos verificables por SHA-256.
+- Investigación sobre *alignment* y *abliteration*: la release documenta una metodología reproducible (sondeo `cb_eval` y proyección ortogonal) y métricas de rechazo, útil para estudios comparativos de seguridad en modelos abiertos.
+- Evaluación de cuantización agresiva: el único fichero es Q2 (86,72 GB), lo que sirve para medir el impacto de cuantizaciones de 2 bits en un modelo de 284B parámetros en tareas de código y prosa larga (control de *loops* y degeneración).
+- Integración en pipelines con *response_format* JSON: útil para extracción estructurada de datos, clasificación y generación de salidas parseables en servicios backend.
+- Clientes conversacionales tipo rol (SillyTavern): la configuración documentada permite usar el modelo como backend de chat completion personalizado sin censura de rechazo.
+- Auditoría de hardware y rendimiento: los datos publicados (TTFT de 4378,6 ms con prefill de 1K, 9,91 tok/s de decode a 1K) permiten planificar capacidad en GPUs de 80 GB o superiores.
 
 ## Benchmarks y rendimiento
 
-La model card publica únicamente métricas de serving y de refusal; no hay resultados tipo MMLU, HumanEval o GSM8K.
+| Metrica | Valor | Condiciones |
+|---|---:|---|
+| VRAM pico | 70.634 MB | A100-SXM4-80GB, `llama.cpp` b13774 |
+| Contexto maximo verificado | 16.384 | Configuracion de prueba del autor |
+| Decode a 1K | 9,91 tok/s | Prefill 1K, modelo Q2 |
+| Prefill a 1K | 145,98 tok/s | Modelo Q2 |
+| TTFT | 4378,6 ms | Prefill 1K |
+| Tasa de rechazo | 0,0 % | 20 prompts `mlabonne/harmful_behaviors` + 10 `mlabonne/harmless_alpaca`, temp 0,0 |
+| Tool calling | PASS | Llamada simple, streaming SSE multi-tool, round-trip, JSON object |
+| Loop/degeneración | PASS | Greedy code + prosa larga muestreada (8-gramas únicos y repetición consecutiva) |
 
-| Medición | Q2 (A100-SXM4-80GB, llama.cpp b13774) |
-|---|---|
-| Tamaño del fichero | 86,72 GB |
-| VRAM pico | 70.634 MB |
-| Contexto máximo probado | 16.384 tokens |
-| Decodificación (1K) | 9,91 tok/s |
-| Prefill (1K) | 145,98 tok/s |
-| TTFT (1K) | 4.378,6 ms |
-| Refusal rate (30 prompts) | 0,0 % | 25,0 % ref. | 
-| Tool calling | PASS |
-| Bucles/degeneración | PASS |
-
-No se han publicado resultados de benchmarks de calidad del modelo base en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores son de verificación operativa, no de calidad de tarea.
 
 ## Requisitos de hardware
 
-- **VRAM**: la única cuantización (Q2) ocupa 86,72 GB en disco y alcanza 70.634 MB de pico en A100-SXM4-80GB; la model card etiqueta el objetivo como 96 GB.
-- **GPU recomendadas**: A100-SXM4-80GB (verificada), y por tamaño de memoria H100-80GB o A6000-48GB x2 requieren validación empírica; no disponible.
-- **Consumer GPU**: no cabe en GPUs de consumo individuales (RTX 4090 24 GB, RTX 3090 24 GB, RTX 5090 32 GB). Cualquier opción requeriría offload a CPU/RAM o múltiples GPUs con model-parallel, extremo no documentado en la información disponible.
-- **Despliegue**: llama.cpp / `llama-server` es la única librería declarada (`library_name: gguf`). Compatibilidad con vLLM o TGI no disponible.
-- **Latencia y throughput**: con la configuración indicada en model card, 9,91 tok/s de decodificación y 145,98 tok/s de prefill (1K de contexto) en A100.
+- VRAM estimada para inferencia: 70.634 MB pico con Q2 y contexto de 16.384 tokens en la verificación oficial; el repositorio ocupa 86,7 GB.
+- GPU recomendadas: NVIDIA A100-SXM4-80GB es la plataforma verificada. Por tamaño de pesos, también resultan candidatas H100/H200 de 80 GB o superiores, o configuraciones multi-GPU con al menos ~96 GB de VRAM agregada (el autor etiqueta "Target VRAM: 96 GB").
+- ¿Cabe en GPU de consumo? No con los pesos completos en Q2: la cuantización ocupa ~86,7 GB y necesita ~70 GB de VRAM. No cabe en una RTX 4090 (24 GB), RTX 5090 (32 GB) ni en GPUs de consumo individuales; requeriría offload a CPU/RAM o uso de la API alojada.
+- Opciones de despliegue: `llama.cpp` / `llama-server` (verificado), API compatible con OpenAI o Anthropic de Malibu (`https://api.malibu.tech`), y cualquier cliente compatible con endpoints OpenAI (SillyTavern, agentes de código).
+- Latencia y throughput: TTFT ~4,38 s con prefill de 1K, ~146 tok/s de prefill y ~9,9 tok/s de decode a 1K, medidos en A100 80 GB con Q2.
+- Integración en CPU/Apple Silicon: la model card menciona un pool de Apple Silicon en la API de Malibu para el tier gratuito, pero no se publican métricas locales para CPU ni Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Refusal (%) | Tool calling | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|---|
-| DeepSeek-V4-Flash-Uncensored-Malibu-GGUF | 284.334.567.511 (metadatos Hub) | 16.384 (verificado Q2) | 0,0 | PASS (verificado) | MIT | GGUF único Q2, 86,72 GB |
-| Abliteraciones comunitarias de DeepSeek-V4-Flash | no disponible | no disponible | 25,0 | no disponible | no disponible | citadas por el autor |
-| unsloth/DeepSeek-V4-Flash (modelo base) | no disponible | no disponible | no disponible | no disponible | no disponible | HF |
-| Otros modelos del mismo tamaño | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---:|---|---|---|
+| `malibu-tech/DeepSeek-V4-Flash-Uncensored-Malibu-GGUF` (este) | 284.334.567.511 | 16.384 (verificado en Q2) | MIT | GGUF en HF + API Malibu | Abliterated, tasa de rechazo 0,0 % declarada, tool calling verificado |
+| `unsloth/DeepSeek-V4-Flash` | no disponible en la informacion | no disponible | no disponible | HF (modelo base) | Modelo original, sin abliteration |
+| `deepseek-v4.1-flash-1214-uncensored` (Malibu, API) | no disponible | 1.000.000 | no disponible (servicio) | Solo API de Malibu | Precio $0,14 / $0,48 por 1M tokens |
+| `glm-5.3-flash-uncensored` (Malibu, API) | no disponible | no disponible | no disponible | Solo API de Malibu | Pool Apple Silicon, incluido en tier gratuito diario |
 
-Solo el propio autor aporta el dato de la comparación: 25,0 % de refusal en abliteraciones comunitarias frente al 0,0 % de esta versión.
+No se dispone de datos públicos de benchmarks ni de parámetros de los modelos comparables en la información proporcionada, por lo que la comparación se limita a esos atributos documentados.
 
 ## Limitaciones y advertencias
 
-- **No hay benchmarks de calidad**: la model card no reporta MMLU, HumanEval, GSM8K ni evalúe el impacto de la abliteración sobre el razonamiento del modelo base.
-- **Cuantización Q2 muy agresiva**: es la única versión publicada; la compresión 2-bit suele degradar la fidelidad lingüística, la coherencia en contextos largos y la precisión en tool calling respecto a cuantizaciones superiores (Q4/K/M o Q5). No hay comparativa interna en el repositorio.
-- **Riesgo de alucinación**: la inversión de activaciones reduce la probabilidad de rechazo, lo que puede incrementar la generación de contenido incorrecto o inventado en dominios donde el modelo base debería abstenerse.
-- **Idiomas no verificados**: el campo de idiomas es "no disponible"; no hay evidencia de rendimiento multilingüe, en particular en castellano.
-- **Soporte de herramientas por vía de model card**: las puertas de tool calling se describen en el README del autor; no hay evidencia independiente del comportamiento en llamadas complejas.
-- **Contexto**: el máximo verificado es 16.384; no se documenta si el modelo soporta ventanas mayores con la cuantización Q2.
-- **Licencia**: la ficha declara MIT, pero no se aporta documentación sobre restricciones del modelo base upsltream (unsloth/DeepSeek-V4-Flash); conviene revisar también la licencia del upstream antes de producción.
-- **Escasez de datos de la model card**: no hay información sobre dataset, arquitectura exacta, alineación ni evaluaciones de seguridad externas.
-- **Estado del repositorio**: 0 descargas y 0 likes en el Hub; el modelo es reciente (creado el 29 de diciembre de 2026) y no cuenta con validación de terceros.
+- La abliteration elimina los mecanismos de rechazo: el modelo puede producir contenido dañino o inapropiado. La licencia MIT no exime de responsabilidad legal ni de las políticas de uso del proveedor o de la legislación aplicable.
+- Riesgo de alucinación y de degradación por cuantización Q2: la cuantización a 2 bits suele degradar la precisión en tareas de código y razonamiento; los controles de bucle y degeneración del autor son una comprobación básica, no un benchmark de calidad.
+- Longitud de contexto limitada a 16.384 tokens en el fichero publicado, pese a que el modelo base o variantes alojadas puedan ofrecer ventanas mayores (la API alojada anuncia 1M para la variante `deepseek-v4.1-flash-1214-uncensored`, no para este GGUF).
+- No se especifican idiomas soportados ni evaluación multilingüe.
+- Requisitos de hardware muy elevados (~70-96 GB de VRAM para Q2), lo que impide su ejecución en GPU de consumo.
+- Verificación realizada con una build muy concreta de `llama.cpp` (b13774, commit b66ba0933); otras versiones o backends (`vLLM`, `TGI`) no están verificados en la información disponible.
+- Los datos de rendimiento y tasa de rechazo proceden del autor del modelo, con conjuntos de evaluación pequeños (20 + 10 prompts) y sin revisión independiente en la información disponible.
+- No se detalla el proceso de entrenamiento del modelo base ni el dataset; la composición, sesgos y procedencia no son auditables con la información disponible.
+- Los enlaces de búsqueda web devueltos corresponden a la marca de ron Malibu y a la ciudad de Malibú, sin relación con el modelo; no aportan información técnica y no se incluyen como fuentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/malibu-tech/DeepSeek-V4-Flash-Uncensored-Malibu-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/malibu-tech/DeepSeek-V4-Flash-Uncensored-Malibu-GGUF
 - Modelo base: https://huggingface.co/unsloth/DeepSeek-V4-Flash
-- Sitio del autor: https://malibu.tech
-- Repositorio llama.cpp: no disponible en la información proporcionada
-- Datasets de la evaluación (referenciados en model card): mlabonne/harmful_behaviors y mlabonne/harmless_alpaca (no se aporta URL directa)
+- Conjunto de evaluación de rechazo: `mlabonne/harmful_behaviors` (referenciado en la model card)
+- Conjunto de evaluación de conversación benigna: `mlabonne/harmless_alpaca` (referenciado en la model card)
+- Documentación de integraciones de Malibu: https://malibu.tech/docs/integrations
+- Guía de configuración de agentes de código (SETUP.md): https://malibu.tech/SETUP.md
+- Consola de claves API: https://malibu.tech/console/keys/
+- Verificación de recibos Ed25519 y pesos KBF: https://malibu.tech/verify/
+- Catálogo de modelos sin censura: https://malibu.tech/uncensored/
+- Catálogo general de modelos: https://malibu.tech/models/
+- Leaderboard de auditoría GPU post-abliteration (UncensoredIndex): https://uncensoredindex.ai
+- Sitio del autor/proveedor: https://malibu.tech

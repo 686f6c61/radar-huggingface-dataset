@@ -1,108 +1,94 @@
 # IteraCompute/IteraCoder-9B-v3-FP8
 
 ## Resumen
+IteraCoder-9B-v3-FP8 es la versión cuantizada en FP8 (bloques de 128x128) de IteraCoder-9B-v3, un modelo afinado por IteraCompute sobre Qwen/Qwen3.5-9B orientado a generación de código, uso de herramientas y conversación multimodal. El modelo base tiene 9.653.104.368 parámetros y el repositorio en FP8 ocupa 12,4 GB, con un ahorro del 35,8 % frente a BF16 y una SQNR de 31,55 dB según la model card. La cuantización busca reducir huella de memoria y facilitar el despliegue en vLLM y SGLang sin perder calidad apreciable.
 
-IteraCoder-9B-v3-FP8 es la publicacion cuantizada en FP8 de IteraCoder-9B-v3, un modelo de lenguaje y vision de 9.653 millones de parametros desarrollado por IteraCompute y derivado de Qwen/Qwen3.5-9B. Su proposito principal es el codigo y el uso de herramientas (tool-use) en entornos conversacionales y de agentes, con soporte de entrada de imagen y texto (pipeline image-text-to-text), y esta preparado para servirse con vLLM y SGLang.
-
-La pieza diferencial de esta release es la cuantizacion por bloques de 128x128 en FP8, que reduce el peso a 11,54 GiB (un 35,8 % menos que el modelo en BF16) con un SQNR medido de 31,55 dB y un Pass@1 del 72,22 %, segun los datos declarados por el autor. Esto lo situa en un rango util para servidores con una o dos GPU de 24 GB, manteniendo calidad de inferencia cercana al modelo original.
-
-Su relevancia ahora radica en que permite desplegar un coder con capacidad de Vision y tool-use con infraestructura modesta, algo obligado si se integra en pipelines de CI/CD o en un asistente local de escritorio. La licencia Apache 2.0 facilita su adopcion comercial.
+La relevancia de esta ficha radica en que la propia model card publica benchmarks de terceros que muestran pérdidas de precisión frente a Qwen/Qwen3.5-9B en HumanEval+ (-6,10 pp) y BFCL v3 (-4,92 pp), pero también una reducción del 29,5 % y del 22,6 % en tokens de razonamiento respectivamente. Para quien evalúe modelos de código locales, estos datos permiten sopesar si el ahorro de memoria y de tokens compensa la caída de precisión.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, metadatos Hub: qwen3_5) |
-| Parametros totales | 9.653.104.368 (9.653 millones) |
-| Parametros activos | no aplica (no es un modelo Mixture-of-Experts) |
+| Arquitectura | Transformer (no se especifica si MoE o densa); familia qwen3_5 |
+| Parametros totales | 9.653.104.368 (pesos completos) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 por bloques 128x128 (release FP8) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Repo | 12,4 GB |
-| Pipeline | image-text-to-text |
-| Modelo base | IteraCompute/IteraCoder-9B-v3; Qwen/Qwen3.5-9B |
+| Tipos de cuantizacion | FP8 blockwise (128x128) sobre el base en BF16; el modelo base se distribuye en BF16 |
+| Idiomas soportados | no disponible (no se enumeran idiomas en los metadatos) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 12,4 GB; peso FP8 de 11,54 GiB) |
 
 ## Arquitectura y entrenamiento
+La información disponible indica que IteraCoder-9B-v3 deriva de Qwen/Qwen3.5-9B y que IteraCoder-9B-v3-FP8 es una cuantización blockwise FP8 del anterior, publicada con bloques de 128x128 y un valor de SQNR de 31,55 dB. No se detalla en los datos proporcionados si el modelo base emplea arquitectura densa o MoE, ni la longitud de contexto nativa, ni la composición del dataset de entrenamiento.
 
-El modelo hereda la arquitectura de la familia Qwen3.5 y se encuentra dentro de un linaje de ajuste propio de IteraCompute. La model card no describe con detalle la configuracion interna del transformer de base (dimensiones, numero de capas ni atencion), por lo que no se detallan esos campos. El parametro de pesos completo es de 9.653 millones, lo que concuerda con un modelo denso de ~9B.
-
-Sobre el proceso de entrenamiento, la informacion del repositorio solo apunta a la existencia de un pipeline de tres fases etiquetado como "SFT + ORPO + KL-RLVR" en los repositorios hermanos de la familia IteraCoder, y se menciona un conjunto de evaluacion determinista de 36 tareas. No se especifica en los datos disponibles el numero de tokens de entrenamiento, la composicion del dataset ni los hiperparametros. La cuantizacion FP8 se aplica por bloques 128x128 con una calidad declarada de 31,55 dB de SQNR.
+La model card del proyecto IteraCompute menciona una pipeline de tres fases "SFT + ORPO + KL-RLVR" para la familia IteraCoder, así como el uso de decodificación con modo thinking (etiquetas think) y una métrica de cierre de la etiqueta de cierre. Las cifras de benchmarks indican que el modelo de esta familia emplea reasoning interno antes de responder, y que esta versión reduce la longitud media de dichos tokens respecto al base. No se especifican detalles adicionales sobre la arquitectura ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Generacion de codigo y ajuste de codigo en contextos de conversacion y agenticos.
-- Soporte de tool calling / function calling, segun los tags del repositorio y la descripcion del ecosistema.
-- Capacidad de entrada de imagen (pipeline image-text-to-text), orientada a tareas de programacion multimodal.
-- Modo de razonamiento mediante etiquetas think, presente en la familia IteraCoder y optimizado para reduzir el uso de tokens de pensamiento.
-- Uso en agentes y razonamiento multi-paso, con acceso a herramientas y seguimiento de conversaciones multi-turno.
-- Capacidades multilingues: no disponibles en los metadatos del repositorio.
-- Compatibilidad con endpoints OpenAI/Anthropic de la plataforma IteraCompute (no probada en este repositorio en particular).
+- Generación de código y resolución de problemas de programación: la model card evalúa el modelo con EvalPlus HumanEval y HumanEval+ y lo describe como modelo de coding.
+- Uso de herramientas y function calling: evaluado en BFCL v3 (tool-use AST) con resultados cercanos a los del modelo base (82,42 % de precisión), lo que indica soporte para "tool calling" y llamadas estructuradas.
+- Razonamiento en modo "thinking": la model card referencia etiquetas think con longitudes medias de cientos de tokens y una tasa de cierre superior al 96 %.
+- Multimodalidad de tipo image-text-to-text: el pipeline del Hub es image-text-to-text, aunque la información disponible no desarrolla su alcance (visión y vídeo).
+- Conversación multi-turno: etiquetas y descripción conversacional en los metadatos del Hub.
+- Compatibilidad con despliegue: soporte declarado para vLLM y SGLang; también se etiqueta como "endpoints_compatible".
+- Idiomas: no disponible en los metadatos.
+- Capacidades de agente: no se detallan explícitamente en la información proporcionada más allá de las funciones de tool-use.
 
 ## Casos de uso
-
-- Asistencia de programacion en IDE: el modelo recibe el codigo y una pregunta del desarrollador y puede proponer parches o completados, con la capacidad añadida de analizar capturas de errores o diagramas por su entrada de imagen.
-- Pipelines de CI/CD: como paso de revision automatica de pull requests, puede aplicar tool calling para consultar ficheros, ejecutar pruebas o leer logs y proponer arreglos.
-- Atencion al cliente tecnica sobre productos de software: se usa en conversaciones multi-turno con historial de incidencias, y puede consultar endpoints internos via function calling.
-- Agentes autonomos de escritorio: encaja en un asistente local (por ejemplo, IteraBot) con ejecucion de herramientas y aprobacion humana en línea, prescindiendo de GPU de gran capacidad.
-- Generacion y correccion de código en entornos de investigación: investigar la calidad de modelos cuantizados y validar metricas deterministas de codigo con el harness público de EvalPlus/BFCL/LiveCodeBench.
-- Extraccion de informacion de documentacion tecnica ilustrada: al soportar imagen y texto, permite procesar manuales, capturas de terminal o esquemas y devolver codigo equivalente.
-- Prototipado rápido de backends de chat: al ser FP8 y compatible con vLLM y SGLang, se usa como backend de un endpoint compatible con la API de OpenAI para experimentacion o demos.
+- Migración local de asistente de programación: desplegar el modelo con `vllm serve` para autocompletar o revisar código dentro del IDE, aprovechando su formato FP8 para reducir el consumo de VRAM frente a la versión BF16.
+- Integración en pipelines de CI/CD con llamadas a herramientas: usar la compatibilidad con BFCL y tool-use para orquestar scripts que consultan APIs y servicios internos con respuestas estructurales.
+- Agentes de automatización de tareas de desarrollo: combinar el modo thinking con la reducción de tokens de razonamiento (-22,6 % en BFCL) para disminuir coste de cómputo y latencia en flujos multi-paso.
+- Análisis de imágenes y texto en tareas de soporte técnico: el pipeline image-text-to-text permite procesar capturas o diagramas junto a descripciones textuales, por ejemplo en triaje de incidencias de software.
+- Prototipado de aplicaciones conversacionales en local: al caber en el ecosistema vLLM con un único nodo de GPU de clase A100-80GB (evaluado por el autor), es adecuado para demos y pruebas de conversaciones multi-turno.
+- Evaluación comparativa de cuantizaciones FP8: el propio autor libera el harness de evaluación EvalPlus y BFCL, por lo que el modelo sirve también como banco de pruebas de pipelines de cuantización FP8 128x128 en entornos de investigación.
 
 ## Benchmarks y rendimiento
+La model card publica resultados oficiales de terceros con decodificación greedy determinista (do_sample=False, max_new_tokens=4096, vllm_bfloat16 sobre NVIDIA A100-SXM4-80GB, enable_thinking=True):
 
-La model card declara un único resultado de evaluación propio, no desglosado en benchmarks públicos completos:
+| Benchmark | Tareas | Qwen/Qwen3.5-9B (base) | IteraCoder-9B-v3 | Delta | Avg. think (base -> cand) | Cierre think |
+|---|---|---|---|---|---|---|
+| EvalPlus HumanEval+ | 164 | 87,80 % | 81,70 % | -6,10 pp | 690,5t -> 486,9t (-29,5 %) | 97,6 % -> 96,3 % |
+| BFCL v3 (Tool-Use AST) | 1240 | 87,34 % | 82,42 % | -4,92 pp | 163,0t -> 126,1t (-22,6 %) | 99,8 % -> 99,7 % |
 
-| Metrica | Valor |
-|---|---|
-| Pass@1 | 72,22 % |
-| SQNR de cuantizacion FP8 | 31,55 dB |
-| Tamaño de pesos frente a BF16 | 11,54 GiB (-35,8 %) |
+Otros datos incluidos en la model card:
+- HumanEval (base 164): Qwen/Qwen3.5-9B 93,30 % frente a IteraCoder-9B-v3 84,10 % (-9,20 pp).
+- Desglose BFCL v3: simple 89,8 % -> 89,0 %; multiple 91,0 % -> 93,5 % (+2,5 pp); parallel 86,0 % -> 84,5 %; parallel_multiple 83,5 % -> 79,0 %; irrelevance 84,6 % -> 63,3 % (-21,2 pp).
+- Calidad de la cuantización FP8 frente a BF16: 11,54 GiB totales, -35,8 %, SQNR de 31,55 dB, Pass@1 del 72,22 % (la métrica corresponde a la cuantización y no se especifica en qué benchmark concreto).
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de suite de benchmarks comparable en la informacion disponible. La model card indica que existen 36 tareas de evaluacion determinista, pero no se detallan sus resultados.
+No se proporcionan resultados de MMLU, GSM8K ni otros benchmarks generales.
 
 ## Requisitos de hardware
-
-- VRAM de inferencia: 11,54 GiB solo en pesos; con activaciones, cache de contexto y overhead de servidor se recomienda margen adicional. vLLM puede requerir por encima de 16 GB para configuraciones normales de servido.
-- GPU recomendadas: H100, A100 40/80 GB o L40S para despliegue de alto throughput; una RTX 4090 de 24 GB puede acomodar el peso y cache de contexto corto.
-- Consumer GPU: si, en RTX 4090, RTX 4080 Super y GPU de 24 GB o superiores, siempre con cuantizacion FP8 y el toolstack de vLLM; modelos de 16 GB de VRAM generan riesgo de OOM con longitudes medias.
-- Despliegue: vLLM (el comando de la model card es `vllm serve IteraCompute/IteraCoder-9B-v3-FP8 --dtype bfloat16 --gpu-memory-utilization 0.90`) y SGLang; el repositorio no publica versiones GGUF para este release.
-- Latencia y throughput: no disponibles; no se han publicado metricas de tokens por segundo.
+- VRAM estimada: el autor indica un peso FP8 de 11,54 GiB; a eso hay que sumar la memoria de activaciones y KV cache, que no cuantifica. La guía proporcionada usa `--gpu-memory-utilization 0.90` y `--dtype bfloat16`.
+- GPU recomendadas: NVIDIA A100-SXM4-80GB es la plataforma empleada por el autor para evaluar y servir el modelo con vLLM.
+- GPU de consumo: no se confirma compatibilidad con RTX (por ejemplo, RTX 4090 con 24 GB); no hay datos de FP8 en consumer card en el material proporcionado.
+- Opciones de despliegue: vLLM (comando explícito en la model card) y SGLang (etiqueta declarada). No se mencionan llama.cpp, Ollama ni TGI para este formato FP8.
+- Latencia y throughput: no disponible. Tan solo se indica que el modelo produce menos tokens de razonamiento que el base en los benchmarks (reducción del 29,5 % y del 22,6 %), lo cual sugiere menor tiempo de generación, pero sin cifras de latencia.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento (HumanEval / BFCL) | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|---|
-| IteraCoder-9B-v3-FP8 | 9,65B | no disponible | Pass@1 72,22 % (dato del autor) | Apache 2.0 | FP8 128x128, 11,54 GiB |
-| IteraCoder-4B-v4 | ~4B | no disponible | no disponible | Apache 2.0 | Variante ligera; release GGUF 2,62 GiB |
-| IteraCoder-27B-v4 | ~27B | no disponible | no disponible | Apache 2.0 | Variante flagship; FP8, BF16 y GGUF 15,84 GiB |
-| Qwen3.5-9B | ~9B | no disponible | no disponible | a verificar | Modelo base de la familia; aquí solo figura como ancestor |
-
-La comparativa de rendimiento con alternativas externas no esta disponible a partir de la informacion proporcionada.
+| IteraCoder-9B-v3-FP8 | 9,65 B (FP8) | no disponible | mismo base que IteraCoder-9B-v3: HumanEval+ 81,70 %, BFCL v3 82,42 % | Apache-2.0 | safetensors, FP8, Hugging Face |
+| Qwen/Qwen3.5-9B | ~9 B BF16 (no exacto en la info) | no disponible | HumanEval+ 87,80 %, BFCL v3 87,34 % | no disponible | Transformers, Hugging Face |
+| IteraCoder-9B-v3 (BF16) | 9,65 B | no disponible | HumanEval+ 81,70 %, BFCL v3 82,42 % | Apache-2.0 | safetensors, BF16, Hugging Face |
+| IteraCoder-27B-v4 | no disponible exacto (27 B) | no disponible | no disponible en esta ficha; la model card reporta -61,4 % think y 15,84 GiB GGUF | no disponible | BF16 / FP8 / GGUF |
 
 ## Limitaciones y advertencias
-
-- La cuantizacion FP8 introduce perdida numerica; el SQNR de 31,55 dB indica calidad alta pero no identica al modelo BF16.
-- Riesgo de alucinacion de codigo y de APIs inexistentes: el modelo no valida por si mismo sus salidas y necesitara harness de pruebas.
-- La ventana de contexto no esta documentada en el repositorio; no asumir mas de lo que el model card comunica.
-- Los idiomas soportados no estan disponibles; no se garantiza calidad en castellano ni en lenguas minoritarias.
-- No se especifica el conjunto de datos de entrenamiento ni los filtros cosmeticos, por lo que el sesgo y la contaminacion de datos no se pueden auditar.
-- La licencia Apache 2.0 permite uso comercial con atribucion, pero debe revisarse el repositorio base heredado y cumplir sus avisos de terceros.
-- En produccion, usar unicamente este release con un servidor de inferencia compatible con FP8 (vLLM, SGLang); los runtimes que no soportan el tipo de cuantizacion cargaran incorrectamente.
+- Pérdida de precisión frente al modelo base Qwen3.5-9B en HumanEval+ (-6,10 pp) y BFCL (-4,92 pp), lo que debe valorarse antes de sustituir al base en producción.
+- Caída notable en el subconjunto `irrelevance` de BFCL (-21,2 pp), lo que puede traducirse en menor tasa de rechazo de llamadas a herramientas irrelevantes.
+- Modo thinking: aunque más corto, sigue generando tokens de razonamiento; si el caso de uso exige respuestas rápidas, conviene medir latencia real.
+- Cuantización FP8: requiere hardware con soporte nativo FP8 (A100/H100/L40 y superiores); no hay datos sobre degradación en GPUs sin aceleración FP8.
+- Licencia Apache-2.0 del modelo, pero el modelo base Qwen/Qwen3.5-9B tiene su propia licencia no detallada en la información proporcionada, por lo que conviene verificar sus términos antes de uso comercial.
+- Idiomas y sesgos: no se documentan; no puede garantizarse cobertura multilingüe más allá de lo que herede del base.
+- Riesgo de alucinación: no se han publicado estudios específicos de alucinación o mecánica de refusal.
+- Datos incompletos: no hay información sobre longitud de contexto ni sobre el tipo de arquitectura (densa/MoE), lo que limita la planificación de deployments de largo contexto.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/IteraCompute/IteraCoder-9B-v3-FP8
-- Modelo base: https://huggingface.co/IteraCompute/IteraCoder-9B-v3
-- Ancestor: https://huggingface.co/Qwen/Qwen3.5-9B
-- Colección IteraCoder Adaptive Family: https://huggingface.co/collections/IteraCompute/iteracoder-adaptive-family-08b-2b-4b-9b-27b-6b18fca94c0b2c3f98c28deb
-- Colección cuantizaciones FP4/FP8: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Organización IteraCompute: https://huggingface.co/IteraCompute
-- Plataforma/API: https://iteracompute.com/
+- Hugging Face del modelo: https://huggingface.co/IteraCompute/IteraCoder-9B-v3-FP8
+- Modelo base afinado: https://huggingface.co/IteraCompute/IteraCoder-9B-v3
+- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-9B
+- Portada del modelo: https://huggingface.co/IteraCompute/IteraCoder-9B-v3-FP8/resolve/main/assets/iteracompute-cover.png
+- Plataforma IteraCompute: https://iteracompute.com/
 - Catálogo de modelos: https://iteracompute.com/models/
 - Documentación de la API: https://iteracompute.com/docs.html
-- IteraBot: https://iteracompute.com/harness/
-- Herramienta de cuantizacion (repositorio): https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Pipeline IteraCoder: https://github.com/IteraCompute/iteracoder-4b-adaptive
-- Agent Skills MCP: https://github.com/IteraCompute/agent-skills-mcp
+- Repositorio del toolkit de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Repositorio del pipeline IteraCoder: https://github.com/IteraCompute/iteracoder-4b-adaptive
+- Repositorio de skills y MCP: https://github.com/IteraCompute/agent-skills-mcp
+- Releases de IteraBot: https://github.com/IteraCompute/IteraBot-Releases

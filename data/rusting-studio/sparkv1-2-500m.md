@@ -2,114 +2,98 @@
 
 ## Resumen
 
-SparkV1.2-500M es un modelo de lenguaje bilingüe (inglés y alemán) en fase de preentrenamiento desarrollado por RustingStudio, un proyecto alemán que entrena el modelo desde cero en una única NVIDIA RTX 3060. El modelo combina un núcleo de 496,79 millones de parámetros con una memoria separada de 300 millones de valores aprendidos destinada a almacenar información sobre secuencias cortas de tokens (n-gram memory). Su objetivo declarado es responder de forma fiable a la misma pregunta tanto en inglés como en alemán sobre hardware local de consumo.
+SparkV1.2-500M es un modelo de lenguaje bilingüe (inglés y alemán) de 500 millones de parámetros anunciado por rusting-studio (RustingStudio) para uso local. Su objetivo declarado es responder preguntas sobre documentos, resumir conversaciones y extraer datos de texto cotidiano (por ejemplo, localizar un plazo de cancelación en una confirmación de reserva). La arquitectura, denominada MoR12, combina 12 bloques transformer densos con un enrutador de recursión que repite el paso por los bloques 6 y 7 para una selección de tokens, junto con tablas de memoria de n-gramas.
 
-Es relevante porque aborda la brecha de rendimiento entre inglés y alemán en modelos pequeños, un problema medido empíricamente por el autor: en su piloto con 299 pares de preguntas, algunos modelos de ~0,5B muestran diferencias de hasta 28 puntos porcentuales entre ambos idiomas en XNLI. SparkV1.2 se plantea corregir esa asimetría con un entrenamiento bilingüe equilibrado.
-
-**Advertencia importante:** según la model card, **todavía no hay pesos disponibles**. El repositorio tiene un tamaño de 0,0 GB y las métricas publicadas corresponden a cinco modelos de referencia, no a SparkV1.2. Esta ficha documenta un modelo en desarrollo.
+El estado del proyecto es de reinicio: el autor indica que el preentrenamiento volverá a empezar desde el paso cero con pesos inicializados de nuevo, porque el checkpoint anterior es incompatible con el diseño de 12 bloques. No existen todavía pesos publicados ni resultados de benchmark del propio modelo; el repositorio de Hugging Face ocupa 0,0 GB. El entrenamiento planificado cubre 8.283.045.888 posiciones de token (mitad inglés, mitad alemán), 442.645 actualizaciones y una ventana de contexto de hasta 65.536 tokens, en una única NVIDIA GeForce RTX 5060 Ti de 16 GB usando el framework RustingBrain.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con "mixture-of-recursions" y memoria n-gram separada (según tags y model card; detalles no disponibles) |
-| Parametros totales | 496,79M (núcleo) + 300,00M de valores en memoria n-gram |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (en validación se usan secuencias de 2.048 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en), alemán (de) |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (pesos no publicados) |
+| Arquitectura | MoR12: 12 bloques transformer densos con enrutador Mixture of Recursions (bloques 6 y 7 repetidos para tokens seleccionados), GQA en 10 bloques y MLA en los bloques 4 y 11, más memoria de n-gramas |
+| Parametros totales | 500.112.128 en el núcleo transformer; 800.117.120 valores aprendidos en total si se suman las tablas de n-gramas (300.004.992) |
+| Parametros activos | no disponible (el enrutador apunta a una tasa de repetición del 50% en los bloques 6 y 7, sin cifra de parámetros activos publicada) |
+| Longitud de contexto | 65.536 tokens (configurado); atención global vía MLA en bloques 4 y 11, ventana local de 2.048 tokens en los otros 10 bloques |
+| Tipos de cuantizacion | no disponible (el entrenamiento usa BF16 con FP8 opcional para operaciones matriciales) |
+| Idiomas soportados | en, de |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (no hay pesos publicados; repositorio de 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-SparkV1.2 tiene un núcleo de 496,79 millones de parámetros y una memoria separada de 300,00 millones de valores aprendidos que almacena información sobre secuencias cortas de tokens (n-gram memory), según la terminología de la model card. El entrenamiento se realiza con el framework propio RustingBrain, en precisión mixta y con AdamW con estado del optimizador en 8 bits. El modelo se entrena para predecir el siguiente token.
+MoR12 combina 12 bloques transformer densos con un enrutador Mixture of Recursions: todos los tokens atraviesan los bloques 6 y 7 una vez y el enrutador selecciona un subconjunto para una segunda pasada por los mismos pesos, con un objetivo de tasa de repetición del 50%. Diez bloques usan grouped-query attention sobre los 2.048 tokens más recientes, mientras que los bloques 4 y 11 usan multi-head latent attention sobre todo el texto precedente, lo que da acceso a pasajes distantes tanto antes como después de los bloques repetidos. Antes de los bloques 3 y 9, cada token lee un subconjunto pequeño de tablas de búsqueda de bigramas y trigramas (300.004.992 valores aprendidos). El núcleo transformer suma 500.112.128 parámetros; en conjunto, 800.117.120 valores aprendidos.
 
-El corpus inicial de 4B tokens contiene un 79,48% de inglés, un 10,00% de alemán y un 10,52% de Rust, procedente de páginas web educativas, artículos de enciclopedia, libros y repositorios de Rust. El objetivo para el entrenamiento completo es alcanzar proporciones de 45% inglés, 45% alemán y 10% Rust a lo largo de 7,07B posiciones de tokens. La curva de pérdida publicada cubre las primeras 3.000 actualizaciones, con 16.384 posiciones de token por actualización; entre las actualizaciones 1.000 y 3.000 la pérdida de validación disminuyó en los seis conjuntos de datos evaluados.
+El preentrenamiento planificado se ejecuta desde cero en una única RTX 5060 Ti de 16 GB con RustingBrain, AdamW con estados de optimizador en 8 bits y precisión mixta BF16 con operaciones FP8 opcionales. El plan abarca 8.283.045.888 posiciones de token en 442.645 actualizaciones, con 4.141.522.944 posiciones por idioma (inglés y alemán, incluidas las fronteras de documento). La mezcla incluye artículos educativos, libros, material de referencia y ejemplos resueltos; las secuencias cortas, de 8K, 32K y 64K se intercalan, y los documentos de 32K y 64K representan el 22,1% de las posiciones. El autor señala que falta verificar el entrenamiento a 64K en la GPU objetivo y medir la calidad de recuperación en ambos idiomas. En post-entrenamiento se prevé enseñar al modelo a razonar en pasos cortos y a responder directamente las peticiones simples, comparando ambos modos en precisión, longitud de respuesta y latencia.
 
 ## Capacidades
 
-- Generación de texto en inglés y alemán (modelo base en preentrenamiento; no hay variante instruct publicada).
-- Objetivo de rendimiento bilingüe simétrico: responder la misma pregunta en ambos idiomas con calidad comparable.
-- Modelado de secuencias cortas de tokens mediante la memoria n-gram separada.
-- Exposición a código Rust en el corpus de entrenamiento (10% planificado).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, visión ni audio.
-- No se documenta formato de chat ni plantilla de prompt.
+- Generación de texto y respuesta a preguntas sobre documentos en inglés y alemán.
+- Extracción de datos de textos cotidianos y detección de información ausente en un documento (por ejemplo, un plazo de cancelación que no aparece).
+- Resumen de conversaciones.
+- Razonamiento en pasos cortos previsto para el post-entrenamiento, con modo de respuesta directa para peticiones simples (aún no entrenado en la fecha de la ficha).
+- Ventana de contexto de hasta 65.536 tokens con acceso global vía MLA en los bloques 4 y 11.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible más allá del plan de post-entrenamiento.
+- Capacidades multilingües: limitadas a inglés y alemán.
+- Visión, audio y modo de pensamiento con etiquetas think: no disponible.
 
 ## Casos de uso
 
-- **Evaluación comparativa bilingüe en hardware de consumo:** el objetivo declarado del proyecto es ofrecer respuestas consistentes en inglés y alemán en una RTX 3060, lo que lo hace adecuado para prototipos de asistentes locales en entornos con restricciones de memoria. No es utilizable todavía al no haber pesos.
-- **Investigación sobre equilibrio lingüístico en modelos pequeños:** el protocolo de evaluación en pares de preguntas (Global-MMLU, XNLI, PAWS-X) sirve como metodología de referencia para medir la brecha inglés-alemán en modelos sub-1B.
-- **Generación asistida de código Rust:** el 10% de Rust en el corpus apunta a capacidades básicas de autocompletado o explicación de código Rust en un modelo pequeño, aunque no hay evidencia publicada de ello.
-- **Educación e investigación académica:** el proyecto documenta de forma transparente el entrenamiento desde cero en una sola GPU, lo que lo convierte en material didáctico replicable para entrenar modelos pequeños.
-- **Experimentos con memoria n-gram externa:** la arquitectura separa 300M valores de memoria para secuencias cortas, un diseño poco común que puede interesar a quien investiga alternativas a la atención pura en modelos de ~0,5B.
-- **Validación de seguridad y sesgos lingüísticos:** serviría como sujeto de pruebas para medir sesgos y alucinaciones en modelos muy pequeños, una vez publicados los pesos.
+- Extracción de cláusulas en documentos administrativos: el modelo puede procesar contratos, confirmaciones de reserva o facturas de hasta 65.536 tokens y devolver campos concretos como fechas límite, importes o condiciones, o indicar que el dato falta.
+- Resumen de hilos de conversación: con la ventana de 64K puede condensar hilos largos de correo o chat en inglés y alemán manteniendo los puntos accionables.
+- Clasificación y verificación de inferencias en alemán e inglés: con entrenamiento paritario en ambos idiomas, es adecuado para tareas de tipo NLI (¿se deduce esta afirmación de esta premisa?) y de paráfrasis en entornos bilingües.
+- Asistente local de documentación técnica: al ejecutarse en una RTX 5060 Ti de 16 GB y con pesos de 500M más tablas de n-gramas, puede desplegarse en estaciones de trabajo sin conexión para consultar manuales y referencias internas.
+- Prototipado de pipelines RAG bilingües: su contexto de 64K y su coste de inferencia bajo permiten usarlo como generador en pruebas de recuperación aumentada antes de escalar a modelos mayores.
+- Filtrado y anonimización de textos: extracción de entidades y detección de datos sensibles en documentos alemanes e ingleses en un equipo de escritorio.
+- Evaluación de investigación en arquitecturas recursivas: el diseño MoR12 con repetición enrutada de bloques y memoria de n-gramas sirve como banco de pruebas reproducible para estudiar eficiencia de parámetros frente a calidad.
 
 ## Benchmarks y rendimiento
 
-**SparkV1.2 no tiene resultados de benchmarks propios**, ya que no hay pesos disponibles. Los datos publicados corresponden a cinco modelos de referencia evaluados en 299 pares de preguntas comparables (mismas preguntas en inglés y alemán, prompt zero-shot único, respuesta de una sola letra).
+No se han publicado resultados de benchmarks del modelo en la información disponible. La model card incluye únicamente una tabla comparativa de cinco modelos de referencia evaluados con los mismos 299 pares de preguntas en inglés y alemán (piloto de desarrollo, prompt zero-shot, respuesta de una sola letra):
 
-| Modelo | Tarea | Pares | Inglés | Alemán | Brecha (pp) | Intervalo 95% (pp) |
+| Modelo | Tarea | Pares | Inglés | Alemán | Diferencia (pp) | Intervalo 95% (pp) |
 |---|---|---:|---:|---:|---:|---:|
 | Qwen2.5-0.5B-Instruct | Global-MMLU | 100 | 50,0% | 31,0% | -19,0 | -30,0 a -8,0 |
 | Qwen2.5-0.5B-Instruct | XNLI | 100 | 67,0% | 39,0% | -28,0 | -38,6 a -17,4 |
 | Qwen2.5-0.5B-Instruct | PAWS-X | 99 | 70,7% | 47,5% | -23,2 | -38,1 a -8,4 |
 | Qwen2.5-0.5B | Global-MMLU | 100 | 46,0% | 29,0% | -17,0 | -29,2 a -4,8 |
-| Qwen2.5-0.5B | XNLI | 100 | 68,0% | 37,0% | -31,0 | -43,6 a -18,4 |
-| Qwen2.5-0.5B | PAWS-X | 99 | 53,5% | 60,6% | +7,1 | -7,3 a +21,5 |
-| Qwen3-0.6B | Global-MMLU | 100 | 46,0% | 44,0% | -2,0 | -14,5 a +10,5 |
-| Qwen3-0.6B | XNLI | 100 | 36,0% | 37,0% | +1,0 | -8,8 a +10,8 |
-| Qwen3-0.6B | PAWS-X | 99 | 48,5% | 47,5% | -1,0 | -3,0 a +1,0 |
-| LFM2-350M | Global-MMLU | 100 | 26,0% | 18,0% | -8,0 | -18,3 a +2,3 |
-| LFM2-350M | XNLI | 100 | 41,0% | 39,0% | -2,0 | -10,3 a +6,3 |
-| LFM2-350M | PAWS-X | 99 | 56,6% | 42,4% | -14,1 | -27,0 a -1,2 |
-| SmolLM2-360M-Instruct | Global-MMLU | 100 | 28,0% | 28,0% | 0,0 | -12,8 a +12,8 |
-| SmolLM2-360M-Instruct | XNLI | 100 | 32,0% | 33,0% | +1,0 | -2,4 a +4,4 |
-| SmolLM2-360M-Instruct | PAWS-X | 99 | 52,5% | 45,5% | -7,1 | -26,4 a +12,3 |
+| Qwen2.5-0.5B | XNLI | 100 | 68,0% | 37,0% | -31,0 | -43,6 (resto de datos no incluido en la información disponible) |
 
-La brecha se calcula como precisión en alemán menos precisión en inglés, en puntos porcentuales. Los intervalos describen la incertidumbre de muestreo bajo este protocolo y no tienen en cuenta la elección del prompt ni comparaciones múltiples.
+Estos números corresponden a los modelos de referencia, no a SparkV1.2, y sirven como línea base para comparar la brecha inglés-alemán que el autor pretende reducir.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia:** no disponible. Con un núcleo de 496,79M parámetros, una inferencia en fp16 requeriría aproximadamente 1 GB de VRAM más la memoria n-gram de 300M valores (tamaño en VRAM no especificado).
-- **GPU recomendadas:** el entrenamiento se ejecuta en una NVIDIA RTX 3060, lo que indica que el modelo está diseñado para caber en GPUs de consumo.
-- **Cabe en consumer GPU:** sí, presumiblemente en GPUs con al menos 6-8 GB de VRAM según la cuantización, aunque no hay datos confirmados.
-- **Opciones de despliegue:** no disponible (sin pesos publicados); el framework de entrenamiento es RustingBrain.
-- **Latencia y throughput:** no disponibles.
+- VRAM estimada: no disponible con cifras oficiales. Con 500M parámetros del núcleo, la inferencia en BF16 requeriría alrededor de 1 GB solo para pesos; en cuantización de 8 bits o 4 bits el peso baja a rangos de cientos de MB, pero las tablas de n-gramas (300M valores aprendidos) y la caché KV para 64K tokens añaden memoria no cuantificada en la información disponible.
+- GPU de entrenamiento objetivo: una NVIDIA GeForce RTX 5060 Ti de 16 GB. El autor probó una actualización con un documento de 32.768 tokens en una RTX 3060 en BF16.
+- GPU recomendadas para inferencia: no disponible; por tamaño, cabe en GPU de consumo tipo RTX 3060 o RTX 5060 Ti, siempre que la memoria alcance para las tablas y la caché KV a la longitud de contexto deseada.
+- Opciones de despliegue: el autor usa el framework propio RustingBrain; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Evaluación bilingüe EN-DE | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SparkV1.2-500M | ~497M + 300M memoria n-gram | No disponible | No disponible (en entrenamiento) | No disponible | Pesos no publicados |
-| Qwen2.5-0.5B-Instruct | ~0,5B | Hasta 32.768 tokens (según modelo Qwen2.5) | Brecha de -19 a -28 pp | Apache 2.0 | Pesos públicos |
-| Qwen3-0.6B | ~0,6B | No disponible | Brecha de -2 a +1 pp | Apache 2.0 | Pesos públicos |
-| LFM2-350M | ~350M | No disponible | Brecha de -2 a -14,1 pp | No disponible | Pesos públicos |
-| SmolLM2-360M-Instruct | ~360M | No disponible | Brecha de 0 a ±7,1 pp | Apache 2.0 | Pesos públicos |
+| SparkV1.2-500M | 500M en el núcleo; 800,1M valores aprendidos con n-gramas | 65.536 tokens | en, de | no disponible | Sin pesos publicados (repositorio de 0,0 GB) |
+| Qwen2.5-0.5B-Instruct | 0,5B | no disponible en esta ficha | multilingüe | no disponible en esta ficha | Referenciado en la model card como modelo de referencia evaluado |
+| Qwen2.5-0.5B | 0,5B | no disponible en esta ficha | multilingüe | no disponible en esta ficha | Referenciado en la model card como modelo de referencia evaluado |
 
-SparkV1.2 se distingue por incluir memoria n-gram separada y por un objetivo explícito de paridad bilingüe EN-DE; no hay comparativa de rendimiento directa al no existir resultados propios.
+Los otros tres modelos de referencia mencionados en el piloto no aparecen identificados en la información disponible, de modo que la comparativa se limita a lo recogido en la model card. SparkV1.2 se posiciona como alternativa especializada en inglés-alemán frente a los Qwen2.5-0.5B, que muestran brechas de 17 a 31 puntos porcentuales entre inglés y alemán en el piloto.
 
 ## Limitaciones y advertencias
 
-- **Sin pesos publicados:** el repositorio está vacío (0,0 GB); el modelo no se puede descargar ni evaluar.
-- **Licencia no especificada:** no se puede determinar si se permite uso comercial.
-- **Modelo base:** no hay variante instruct ni plantilla de chat, así que no está pensado para uso conversacional directo.
-- **Cobertura limitada de idiomas:** solo inglés y alemán, sin soporte experimental documentado para español u otros.
-- **Comparativa de pérdidas entre fuentes no concluyente:** la propia model card advierte que una pérdida menor en alemán no necesariamente indica mejor comprensión en alemán, porque la tokenización y dificultad difieren entre fuentes.
-- **Piloto de evaluación pequeño:** 299 pares de preguntas con intervalos de confianza amplios (hasta ±13 pp), por lo que cualquier comparación es preliminar.
-- **Sensibilidad al orden de respuestas:** el autor documenta que en Qwen2.5-0.5B-Instruct el sesgo cambia 30 pp según la plantilla de chat, un caveat relevante para cualquier evaluación.
-- **No se documenta ningún dato de alucinación, sesgos ni seguridad.**
+- No hay pesos publicados ni resultados propios: el autor indica que el preentrenamiento se reinicia desde el paso cero y que las puntuaciones mostradas pertenecen a modelos de referencia.
+- Licencia no especificada, por lo que el uso comercial no puede darse por permitido hasta que se publique una licencia.
+- Sesgos conocidos: no disponibles; no se documenta composición detallada del dataset ni filtrado de datos.
+- Riesgo de alucinación: no medido; la tarea declarada de detectar datos ausentes en un documento exige verificación previa a producción.
+- Restricción de idioma: solo inglés y alemán; no se menciona soporte de castellano ni de otros idiomas.
+- La calidad de recuperación en 64K tokens aún no se ha medido y el entrenamiento a 64K no está verificado en la GPU objetivo.
+- El soporte de tool calling, agentes y modo de pensamiento con etiquetas think está en el plan de post-entrenamiento, no verificado.
+- El coste de memoria de las tablas de n-gramas (300M valores aprendidos) y de la caché KV a longitudes largas no se detalla en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rusting-studio/SparkV1.2-500M
-- Resultados y predicciones (JSON): https://huggingface.co/rusting-studio/SparkV1.2-500M/resolve/main/benchmarks.json
-- Framework de entrenamiento RustingBrain: https://github.com/RustingStudio/RustingBrain
+- Hugging Face: https://huggingface.co/rusting-studio/SparkV1.2-500M
+- Repositorio del framework RustingBrain: https://github.com/RustingStudio/RustingBrain/commit/5f5f07a32b5a93b0a000165018c7fc2f934a62ae
 - Dataset Global-MMLU: https://huggingface.co/datasets/CohereLabs/Global-MMLU
 - Paper XNLI: https://aclanthology.org/D18-1269/
 - Paper PAWS-X: https://aclanthology.org/D19-1382/
-- Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- LFM2-350M: https://huggingface.co/LiquidAI/LFM2-350M
-- SmolLM2-360M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct

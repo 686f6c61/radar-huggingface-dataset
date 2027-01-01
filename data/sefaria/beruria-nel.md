@@ -2,133 +2,124 @@
 
 ## Resumen
 
-BERURIA-NEL es un modelo de enlazado de entidades (entity linking) desarrollado por Sefaria, la organizacion sin animo de lucro responsable de la biblioteca digital de textos judios del mismo nombre. Su tarea consiste en tomar una mencion en ingles de una persona, un lugar o un termino de la Tora y vincularla a su entrada correspondiente en la base de conocimiento de Sefaria (un tema de Sefaria o una entrada de glosario), o bien abstenerse cuando no hay correspondencia fiable.
+BERURIA-NEL es un modelo de enlazado de entidades (entity linking) especializado en textos judíos en inglés, desarrollado por Sefaria sobre su modelo base BERURIA (basado en ModernBERT). Su función es recibir un span ya identificado como persona, lugar o término de Torá junto con su etiqueta y la referencia del pasaje, y devolver la entrada correspondiente del tesauro de Sefaria (un tópico de Sefaria o una entrada de glosario) o abstenerse. No detecta menciones: depende de BERURIA-NER, que debe ejecutarse antes en el pipeline.
 
-El modelo no detecta menciones por si mismo: depende de Sefaria/BERURIA-NER, que extrae los spans y asigna etiquetas Person, Place o Term. BERURIA-NEL se situa despues en la cadena de procesamiento y resuelve cada span etiquetado. Esta construido sobre Sefaria/BERURIA (una variante de ModernBERT) y combina una etapa de generacion de candidatos con una etapa de reranking mediante tres cross-encoders.
+El modelo es relevante en ingeniería de sistemas de conocimiento porque resuelve la desambiguación de entidades homónimas en el corpus talmúdico, uno de los problemas más difíciles del enlazado de entidades en textos religiosos: rabinos del Talmud que comparten nombre y se diferencian únicamente por contexto (generación, maestros, discípulos, rabinos que los citan). Reporta un 95,5% de precisión en enlaces mostrados y un 91,2% de menciones con entrada enlazadas correctamente sobre un conjunto de test de 1.096 menciones.
 
-Su relevancia radica en el dominio especializado: el texto talmudico contiene abundantes menciones ambiguas de rabinos homonimos, y el modelo alcanza un 95,1% de precision en los enlaces mostrados sobre un conjunto de test retenido de 1.096 menciones, con una cobertura del 91,3% de menciones que tienen entrada.
+El repositorio ocupa 17,3 GB e incluye tres cross-encoders (pliegues 0-2), un bi-encoder y la base de conocimiento; la licencia no está declarada en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (fine-tune de Sefaria/BERURIA); pipeline de dos etapas: lookup + bi-encoder para candidatos y tres cross-encoders para reranking |
+| Arquitectura | ModernBERT (fine-tuned desde Sefaria/BERURIA); pipeline de dos etapas: lookup de candidatos + bi-encoder + 3 cross-encoders de reranking |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256 tokens en el cross-encoder (ventana centrada en la mencion) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens de entrada (versión de Dic 29 2026; la versión previa usaba 256) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Idiomas soportados | en (inglés) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Modelo base | Sefaria/BERURIA |
+| Dataset de entrenamiento | Sefaria/BERURIA-NEL-data |
+| Tamaño del repo | 17,3 GB |
+| Dependencia | Sefaria/BERURIA-NER (revisión `65aa977acb`, v2, Dic 23 2026) |
 
 ## Arquitectura y entrenamiento
 
-BERURIA-NEL opera en dos fases, ambas con fine-tuning desde Sefaria/BERURIA. La primera fase genera candidatos mediante tres vias: busqueda por nombre en kb.jsonl (8.441 entradas: 2.352 personas, 770 lugares y 5.319 terminos), con coincidencia exacta plegada y luego difusa hasta un maximo de 10; recuperacion de las 5 mejores entradas del mismo tipo que la mencion mediante un bi-encoder que calcula similitud coseno contra embeddings de entidad precalculados; y una opcion explicita de "ninguna de estas". La segunda fase usa tres cross-encoders (fold0 a fold2, entrenados sobre tres de cinco folds de entrenamiento) que puntuan cada par (mencion, candidato); sus logits se promedian.
+El enlazado se organiza en dos etapas, ambas partiendo de `Sefaria/BERURIA` (ModernBERT). La primera etapa genera candidatos mediante búsqueda exacta plegada y propagación difusa sobre `kb.jsonl`, una base de 8.441 entradas (2.352 personas, 770 lugares y 5.319 términos) que se recorta a los 10 mejores resultados; a estos se añaden las 5 entradas del mismo tipo con mayor similitud de coseno según un bi-encoder (`biencoder/`) frente a embeddings de entidades precalculados, más una opción "ninguna de estas".
 
-La entrada del cross-encoder incluye la etiqueta del NER y la categoria del libro (por ejemplo, "Tag: Person. Category: Tanakh / Prophets."), la referencia del pasaje y una ventana del texto centrada en la mencion con un presupuesto de tokens repartido entre el texto anterior (que puede extenderse al segmento previo) y el posterior (hasta el siguiente), de modo que la mencion nunca queda truncada por el limite de 256 tokens. Cada candidato aporta su nombre, hasta tres alias y su descripcion. El umbral de enlace se fija en probabilidad >= 0,12, el valor mas bajo que produce 95% de precision sobre 10.599 menciones out-of-fold de la biblioteca. El modelo depende de la revision 65aa977acb (v2, 23 de diciembre de 2026) de BERURIA-NER; si el NER se reentrena, debe revisarse la precision antes de asumir el 95%.
+La segunda etapa son tres cross-encoders (`fold0`-`fold2`, entrenados cada uno en tres de los cinco pliegues de entrenamiento) que puntúan cada par (mención, candidato) y cuya media de logits se usa como decisión. La entrada del lado de la mención comienza con la etiqueta del NER y la categoría del libro (por ejemplo, `Tag: Person. Category: Tanakh / Prophets. | …`, tomadas de `book_cat.json`), seguidas de la referencia y una ventana de texto centrada en la mención con presupuesto de tokens repartido hacia atrás (hasta el segmento anterior) y hacia delante (hasta el siguiente), de modo que la mención nunca queda cortada por el límite de 512 tokens. Cada candidato aporta su nombre, hasta tres alias y su descripción. El enlace se emite solo con probabilidad ≥ 0,1; el umbral que da 95% de precisión out-of-fold sobre 10.599 menciones es 0,035, y se eligió 0,1 para conservar margen (95,4% out-of-fold). El entrenamiento usó 4 épocas en lugar de 2.
 
 ## Capacidades
 
-- Enlazado de entidades para menciones en ingles de personas, lugares y terminos de la Tora a entradas de Sefaria o de glosario.
-- Abstencion explicita cuando ningun candidato supera el umbral de confianza.
-- Resolucion de homonimias, en particular rabinos talmudicos con el mismo nombre, mediante etiqueta de tipo, categoria del libro, referencia y contexto centrado en la mencion.
-- Integracion en pipeline tras Sefaria/BERURIA-NER, del que consume spans y etiquetas Person, Place y Term (los spans de tipo Citation no se enlazan).
-- Entrada de una mencion cada vez mediante la clase Linker, con parametros ref, prev y next para el contexto del pasaje.
-- No incluye capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision ni audio.
+- Enlazado de menciones de tipo persona, lugar y término de Torá a entradas del tesauro de Sefaria (tópico o glosario), con opción explícita de abstención.
+- Desambiguación contextual de entidades homónimas apoyada en la etiqueta NER, la categoría del libro, la referencia y una ventana de texto centrada en la mención.
+- Reranking de pares (mención, candidato) mediante tres cross-encoders promediados.
+- Generación de candidatos por búsqueda exacta, aproximada y bi-encoder.
+- Funciona en inglés únicamente.
+- Requiere BERURIA-NER aguas arriba: no detecta spans ni asigna etiquetas.
+- Compatible con endpoints de la Hugging Face Inference API (`endpoints_compatible` en los tags).
+- No soporta tool calling, agentes ni salida generativa; es un clasificador/reranker.
 
 ## Casos de uso
 
-- Anotacion automatica de la biblioteca de Sefaria: procesar los textos ingleses de Tanakh, Talmud, Mishnah y midrash a traves de BERURIA-NER y BERURIA-NEL para generar enlaces a temas y glosarios revisables por el equipo editorial.
-- Estudio academico con referencias cruzadas: un investigador puede obtener las entidades enlazadas de un pasaje talmudico concreto (por ejemplo, Berakhot 2a) para navegar entre personas, lugares y terminos citados.
-- Enriquecimiento de indexacion y busqueda: almacenar los enlaces generados como metadatos para permitir consultas por personaje o termino a traves de toda la biblioteca.
-- Revision de enlaces existentes: dado que el modelo se compara con los enlaces propios de Sefaria, puede señalar menciones sin enlace o con enlace incorrecto, que el equipo editorial revisara manualmente.
-- Sistemas de recomendacion de textos: usar las entidades enlazadas de un pasaje para sugerir otros textos que mencionen a las mismas personas, lugares o terminos.
-- Evaluacion de calidad de pipelines NER/NEL en dominio religioso: el modelo sirve como referencia de precision medida (95,1%) para comparar implementaciones propias sobre textos talmudicos en ingles.
-- Construccion de grafos de conocimiento: exportar las relaciones mencion-entidad como aristas para estudios de prosopografia rabinica o de geografia historica.
+- Enriquecimiento automático del corpus de Sefaria: enlazar menciones de personas, lugares y términos en pasajes traducidos al inglés a tópicos y entradas de glosario, sustituyendo anotaciones manuales.
+- Desambiguación de rabinos homónimos en el Talmud: el modelo gana frente a la versión anterior precisamente en menciones de Bavli, Yerushalmi y Mishná con nombres compartidos (92,0% de precisión frente a 88,9% en el conjunto difícil de 4.635 menciones), gracias al contexto centrado y la categoría del libro.
+- Detección de errores de enlazado existentes: puede reejecutarse sobre enlaces de Sefaria para señalar los que faltan o son incorrectos (87,0% de precisión en el subconjunto de 80 menciones donde el enlace propio de Sefaria falla, frente al 84,2% de la versión previa).
+- Construcción de grafo de conocimiento para búsqueda y recomendación: los enlaces emitidos alimentan relaciones entre entidades del tesauro y pasajes, habilitando consultas tipo "pasajes donde aparece Rabbi X".
+- Preprocesado para pipelines de traducción o generación aumentada: marcar y sustituir menciones ambiguas por su identificador canónico antes de pasar el texto a otro modelo, reduciendo alucinación de identidades.
+- Control editorial asistido: priorizar menciones de probabilidad baja para revisión humana en lugar de publicar el enlace directamente.
+- Análisis filológico a escala: medir la distribución de personas, lugares y términos citados por libro, categoría o período dentro de la biblioteca de Sefaria.
 
 ## Benchmarks y rendimiento
 
-Conjunto de test retenido: 1.096 menciones de la biblioteca. Cobertura: toda mencion que tiene entrada, incluidas aquellas para las que la busqueda por nombre no encuentra nada. Etiquetas: dos jueces LLM (Claude Sonnet 5.5 y Gemini 3.1 Pro) con Claude Opus 5.5 dirimiendo desacuerdos, mas revision manual de la lista de entidades y de las etiquetas.
+Los resultados provienen de la model card: conjunto de test reservado de 1.096 menciones de biblioteca, con etiquetas de dos jueces LLM (Claude Sonnet 5.5, Gemini 3.1 Pro) y Claude Opus 5.5 dictaminando desacuerdos, más revisión manual de la lista de entidades y de las etiquetas.
 
-| Modelo | Precision de enlaces mostrados | Menciones con entrada enlazadas correctamente |
+| Configuracion | Precision de enlaces mostrados | Menciones con entrada enlazadas correctamente |
 |---|---|---|
-| Este modelo (3 folds, umbral 0,12) | 95,1% (IC bootstrap 95%: 93,6–96,5) | 91,3% (89,5–93,1) |
-| Este modelo, 1 fold (`folds=1`) | 95,2% | 90,5% |
-| `main` anterior (28 dic, 3 folds, umbral 0,29) | 95,3% (93,8–96,7) | 90,9% (89,0–92,8) |
+| Este modelo (3 folds, umbral 0,1) | 95,5% (IC 95% bootstrap 94,0-96,9) | 91,2% (89,3-93,0) |
+| Este modelo, 1 fold (`folds=1`) | 95,4% | 89,3% |
+| `main` anterior (Dic 29, 256 tokens, 3 folds, umbral 0,12) | 95,1% (93,6-96,5) | 91,3% (89,5-93,1) |
 
-Desglose por tipo (precision / enlazadas correctamente / numero de menciones):
+Por tipo de entidad (precisión / menciones enlazadas correctamente): personas 95,1% / 91,9% (559 menciones), lugares 93,2% / 92,0% (90), términos 96,2% / 90,5% (447).
 
-| Tipo | Precision | Enlazadas correctamente | Menciones |
-|---|---|---|---|
-| Personas | 94,6% | 91,9% | 559 |
-| Lugares | 95,7% | 89,3% | 90 |
-| Terminos | 95,5% | 91,2% | 447 |
-
-Subconjunto de rabinos talmudicos con nombre compartido, evaluado con el mismo criterio (media de tres folds, cada uno en su umbral out-of-fold):
+Conjuntos centrados en nombres compartidos (media de tres folds, cada uno con su propio umbral out-of-fold):
 
 | Conjunto | Este modelo | `main` anterior |
 |---|---|---|
-| Pool dificil: 4.635 menciones out-of-fold de Bavli, Yerushalmi y Mishnah de rabinos con el mismo nombre (etiquetas LLM) | 88,9% precision, 88,8% enlazadas | 87,8%, 85,6% |
-| 392 menciones nuevas de Talmud de personas con el mismo nombre, corregidas a mano | 96,1%, 95,6% | 95,5%, 91,8% |
-| Las 80 de esas menciones en las que el enlace propio de Sefaria falta o es incorrecto | 84,2%, 82,1% | 84,2%, 82,1% |
+| Pool difícil: 4.635 menciones out-of-fold de Bavli, Yerushalmi y Mishná de rabinos homónimos | 92,0% precisión, 89,7% enlazadas | 88,9%, 88,8% |
+| 392 menciones nuevas de Talmud, corregidas a mano | 96,6%, 95,4% | 96,1%, 95,6% |
+| Las 80 de esas menciones donde el enlace de Sefaria falta o es erróneo | 87,0%, 85,9% | 84,2%, 82,1% |
 
-La mejora en el pool dificil es de +3,2 puntos en enlazadas (IC bootstrap emparejado 95%: +2,4 a +4,0). En las 80 menciones mas dificiles ambos modelos estan al mismo nivel y por debajo del umbral del 95%.
-
-Cambios desde el 28 de diciembre:
-- Ventana de mencion centrada por presupuesto de tokens, con lectura en el siguiente segmento; antes el pasaje se cortaba a un numero fijo de caracteres y se truncaba por el final, lo que eliminaba la mencion en aproximadamente el 7% de pasajes largos del Talmud, sobre todo en el Yerushalmi con notas al pie extensas.
-- 3.043 menciones ambiguas de personas talmudicas reevaluadas por dos jueces LLM con un arbitro al que se mostraron generacion, maestros, discipulos y rabinos que los citan o responden cerca (349 etiquetas cambiaron). Las generaciones son borradores LLM usados solo para etiquetar.
-- Correcciones en la lista: Rav Aha b. Rava tiene entrada propia (sus alias estaban en Rav Adda b. Natan); "Rav Asi"/"Rav Assi" dejan de ser alias de Rabbi Assi; Rabbi Simon se fusiona en Rabbi Shimon b. Pazzi (132 etiquetas movidas).
-- Se publican tres folds en lugar de cinco.
-
-Cambios desde el 24 de diciembre:
-- Lista de entidades revisada: duplicados fusionados, personas que tambien son lugares separadas en una entrada de persona y otra de tierra y pueblo (Edom, Moab, las tribus), nuevas entradas para Jew, Yisrael (la casta no sacerdotal) y otras.
-- Regla escrita para el pueblo de Israel: Jewish People cuando los judios actuan o reciben accion como un pueblo; Jew cuando la palabra designa a personas judias como categoria o a algunas de ellas; Yisrael para la casta junto a Kohanim y Levites.
-- Menciones extra de entrenamiento minadas de la biblioteca: las 150 menciones mas dificiles de tribu o nacion frente a persona y 181 menciones de la casta israelita (solo entrenamiento; los conjuntos de evaluacion no cambian).
+A igualdad de umbral (95% de precisión en cada modelo), la mejora sobre el modelo de 256 tokens es de +1,3 puntos en menciones enlazadas en el pool difícil (IC 95% bootstrap +0,5 a +2,1) y de +3,8 en el subconjunto de 80 menciones más difíciles (0 a +8,9). No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K y similares) en la información disponible; son modelos de clasificación enlazada y no de generación.
 
 ## Requisitos de hardware
 
-- El tamano del repositorio es de 15,5 GB, por lo que la descarga y el almacenamiento exigen espacio en disco equivalente.
-- No se indican cifras de VRAM para inferencia. Los datos disponibles no especifican parametros totales, por lo que no se puede calcular con precision la VRAM requerida para cada cuantizacion.
-- El cross-encoder trabaja con un limite de contexto de 256 tokens, lo que mantiene la longitud de secuencia corta en la etapa de reranking y reduce la memoria de activaciones frente a modelos de contexto largo.
-- El modelo carga con la libreria transformers y se usa como pipeline de token-classification para BERURIA-NER, con apoyo de la clase Linker (fichero link.py) que gestiona candidatos y reranking.
-- No se proporcionan GPU recomendadas, ni si cabe en GPU de consumo, ni latencias o throughput estimados; no disponible.
-- No se indica soporte para vLLM, llama.cpp, Ollama ni TGI; el unico despliegue documentado es mediante transformers y el codigo Linker.
+- VRAM para inferencia: no disponible en la información proporcionada. El tamaño del repositorio (17,3 GB) incluye tres cross-encoders, un bi-encoder, la base de conocimiento y los embeddings precalculados, por lo que no equivale a la huella de un solo checkpoint cargado.
+- GPU recomendadas: no disponibles. Al ser cross-encoders de tupe ModernBERT con ventana de 512 tokens, las dimensiones reales del modelo deberían confirmarse antes de dimensionar hardware.
+- ¿Cabe en GPU de consumo?: no disponible.
+- Opciones de despliegue: librería `transformers` (pipeline `text-classification`) y endpoints compatibles de Hugging Face. No hay información sobre vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: la model card indica que la entrada de 512 tokens hace el enlazado aproximadamente el doble de lento que el modelo de 256 tokens. No se aportan cifras absolutas.
+- Dependencia en producción: requiere promover y ejecutar `Sefaria/BERURIA-NER` (revisión `65aa977acb`) en el mismo flujo.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible comparativas con modelos externos de enlazado de entidades. Las unicas referencias son los propios modelos de Sefaria:
+| Modelo | Tamano/arquitectura | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sefaria/BERURIA-NEL (este modelo) | ModernBERT + bi-encoder y 3 cross-encoders | 512 tokens | 95,5% precisión / 91,2% enlaces correctos en 1.096 menciones de test | no disponible | Hugging Face, 0 descargas, 1 like |
+| Sefaria/BERURIA-NEL `dec29-n256` | Misma arquitectura, 256 tokens | 256 tokens | 95,1% / 91,3% | no disponible | Rama `dec29-n256` |
+| Sefaria/BERURIA-NER | ModernBERT (NER) | no disponible | No disponible como EL, aporta spans y etiquetas | no disponible | Hugging Face |
+| Sefaria/BERURIA | ModernBERT base | no disponible | No disponible | no disponible | Hugging Face |
 
-| Modelo | Estado | Precision mostrada (test) | Enlazadas correctamente (test) |
-|---|---|---|---|
-| BERURIA-NEL (29 dic, 3 folds, umbral 0,12) | version actual | 95,1% | 91,3% |
-| BERURIA-NEL `main` (28 dic, 3 folds, umbral 0,29) | version anterior | 95,3% | 90,9% |
-| BERURIA-NEL (24 dic) | version anterior | no disponible | no disponible |
-| BERURIA-NEL `one-pass` y `two-pass` (24 dic) | experimentos | no disponible | no disponible |
-
-Modelos comparables de terceros para enlazado de entidades en dominio religioso o historico: no disponible.
+No hay en la información disponible otros modelos de enlazado de entidades sobre textos judíos comparables.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de BERURIA-NER: el modelo no localiza menciones por si mismo. Si BERURIA-NER se reentrena o cambia, la precision del 95% puede degradarse y debe revisarse.
-- Solo procesa menciones en ingles y spans de tipo Person, Place o Term; las menciones de tipo Citation no se enlazan.
-- Umbral calibrado (0,12) para 95% de precision: si se ajusta a la baja la cobertura puede mejorar a costa de precision. Las menciones en las 80 mas dificiles de nombre compartido (84,2% precision, 82,1% enlazadas) quedan por debajo del umbral y requieren revision humana.
-- Riesgo de alucinacion de enlaces: el modelo puede vincular una mencion a un candidato incorrecto cuando la lista de entidades no contiene la entrada adecuada o el contexto es insuficiente. La abstención esta integrada, pero los enlaces mostrados no son infalibles.
-- La licencia no esta declarada en la informacion disponible, por lo que no puede confirmarse el uso comercial; debe comprobarse en el repositorio antes de desplegar.
-- El modelo base y los datos (Sefaria/BERURIA y Sefaria/BERURIA-NEL-data) tienen sus propias condiciones; no se detallan en la informacion disponible.
-- Las etiquetas de entrenamiento y evaluacion fueron producidas en parte por jueces LLM, lo que introduce el sesgo de esos anotadores; las generaciones rabinicas usadas para etiquetar son borradores LLM.
-- La resolucion de homonimias rabinicas sigue siendo imperfecta: los pares de nombre compartido son el subconjunto con menor precision.
-- El repositorio no registra descargas ni likes y se creo el 24 de diciembre de 2026, por lo que es un modelo reciente con poca validacion externa; debe considerarse en fase de maduracion.
-- Parsing y trazabilidad: la revision del NER fijada para el entrenamiento es 65aa977acb (v2, 23 de diciembre de 2026); usar otra revision invalida la calibracion del umbral.
+- Solo procesa inglés; no cubre hebreo ni arameo.
+- No detecta menciones: sin BERURIA-NER aguas arriba no funciona. Si BERURIA-NER se reentrena, el 95% de precisión declarado deja de estar garantizado.
+- Los enlaces de la "mención tipo Citation" no se enlazan en este modelo.
+- Las 80 menciones de las que el enlazado de Sefaria carece o falla quedan por debajo del umbral del 95% (87,0% de precisión) y la model card recomienda revisión humana en ese caso.
+- Umbral sensible: el corte operativo es 0,1 y el mínimo que alcanza 95% out-of-fold es 0,035; un cambio de umbral altera directamente el equilibrio cobertura/precisión.
+- Cobertura acotada al tesauro de 8.441 entradas: las menciones sin entrada en `kb.jsonl` (que no aparezcan por nombre ni por similitud del bi-encoder) se pueden enlazar mal o abstenerse; la métrica de cobertura incluye esas menciones.
+- Riesgo de error al alucinar entidades: el modelo nunca inventa una entrada, pero puede asignar una entrada existente errónea; en personas homónimas del Talmud es donde se concentra el riesgo.
+- Sesgos de etiquetado: parte de las etiquetas de entrenamiento y evaluación son supervisiones de LLM juez, con arbitraje y revisión humana parcial; las generaciones de rabinos usadas para desambiguar son borradores de LLM.
+- Cambios recientes en la lista de entidades pueden afectar a la reproducibilidad: se fusionaron duplicados, se separaron personas y lugares (Edom, Moab, las tribus) y se añadieron entradas como Jew e Yisrael, con 132 etiquetas movidas por la fusión de Rabbi Simon en Rabbi Shimon b. Pazzi.
+- Coste computacional: 512 tokens duplican el tiempo de enlazado respecto a la versión de 256 tokens.
+- Licencia no especificada: no se puede confirmar el uso comercial sin consultar al autor.
+- Fiabilidad de producción: la disponibilidad declarada es de 0 descargas y 1 like; conviene validar el modelo en datos propios antes de desplegarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sefaria/BERURIA-NEL
-- Modelo NER requerido: https://huggingface.co/Sefaria/BERURIA-NER
-- Modelo base: Sefaria/BERURIA (no se dispone de URL directa en la informacion)
-- Dataset de entrenamiento: Sefaria/BERURIA-NEL-data (no se dispone de URL directa en la informacion)
-- Sitio de Sefaria: https://www.sefaria.org/
-- Biblioteca Tanakh: https://www.sefaria.org/texts/Tanakh
-- Traducciones al ingles: https://www.sefaria.org.il/translations/en?set-language-cookie
-- Sefaria online: https://kehot.sefaria.org/
+- Modelo NER del que depende: https://huggingface.co/Sefaria/BERURIA-NER
+- Modelo base: https://huggingface.co/Sefaria/BERURIA
+- Dataset de entrenamiento: https://huggingface.co/datasets/Sefaria/BERURIA-NEL-data
+- Biblioteca principal: https://www.sefaria.org/
+- Textos Tanakh: https://www.sefaria.org/texts/Tanakh
+- Sitio de Sefaria (Kehot): https://kehot.sefaria.org/
 - Sheets de Sefaria: https://voices.sefaria.org/getstarted/
-- Paper, blog o demo del modelo: no disponible
+- Traducciones al inglés: https://www.sefaria.org.il/translations/en?set-language-cookie
+- Ramas de versiones previas citadas en la model card: `dec29-n256`, `dec29-inputs2`
+- No se han encontrado papers ni blogs técnicos adicionales en la búsqueda web.

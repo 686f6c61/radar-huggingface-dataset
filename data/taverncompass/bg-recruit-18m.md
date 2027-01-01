@@ -2,84 +2,110 @@
 
 ## Resumen
 
-`TavernCompass/bg-recruit-18m` es una red neuronal de tipo transformer pequena (384 de ancho, 8 capas, 18,4 millones de parametros) disenada para jugar la fase de reclutamiento de Hearthstone Battlegrounds. Desarrollada por el proyecto TavernCompass, recibe el estado de un jugador en un momento dado, puntua cada accion posible y predice el puesto final de la partida.
+TavernCompass-BG1-18M es una red neuronal transformer de 18,4 millones de parámetros entrenada mediante aprendizaje por refuerzo (PPO) para jugar la fase de reclutamiento de Hearthstone Battlegrounds, el modo auto-battler de Hearthstone. El modelo, desarrollado por TavernCompass, recibe el estado visible de un jugador (tablero, mano, taberna, opciones y rivales, con el texto de cada carta) y devuelve una puntuación para cada una de las 245 acciones legales, además de una distribución sobre los ocho puestos finales posibles. Es la red que respalda el asistente de TavernCompass, un overlay de código abierto para este juego.
 
-El modelo se entrena mediante PPO (optimizacion de politica proximal) dentro de un simulador propio, en una unica tarjeta grafica de consumo, y utiliza exclusivamente el puesto final como senal de recompensa. Es relevante como ejemplo de aplicacion de reinforcement learning con modelos pequenos a dominios de juego estructurados, y como pieza de una herramienta abierta (un overlay denominado TavernCompass).
-
-El repositorio incluye dos lineas de entrenamiento: `long-b` (la red incluida en la primera version publica del overlay, entrenada hasta la ronda 960) y `long-b2` (la mas fuerte de la linea antigua, continuacion de `long-b` con reglas actualizadas y muestras rehechas, entrenada hasta la ronda 2480, con unos 1.300 millones de decisiones acumuladas).
+La relevancia del modelo radica en su enfoque: entrenamiento completamente en simulador, optimizando únicamente el puesto final en la partida y ejecutado en una sola GPU de consumo, con un resultado de 1,568 de puesto medio en el examen "fair" y un índice Top4Bench de 83,0 en la versión v1.1. El repositorio de pesos ocupa 0,2 GB y se distribuye en formato safetensors bajo licencia AGPL-3.0, con soporte de inglés y chino en la documentación y las etiquetas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (384 de ancho, 8 capas) |
-| Parametros totales | 18,4 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | Transformer (384 de anchura, 8 capas, 12 cabezas de atencion) |
+| Parametros totales | 18,4 M segun la model card (30.477.602 segun los metadatos del Hub) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible; la entrada se estructura como hasta 50 entidades del estado de juego |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Chino (zh), ingles (en) |
+| Idiomas soportados | Ingles y chino (etiquetas de idioma del Hub y model card) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (model.safetensors), con config.json y log.jsonl por linea |
+| Formato de pesos | PyTorch y safetensors (repositorio de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 384 dimensiones y 8 capas que lee la descripcion textual de las cartas y el estado de la partida, y produce puntuaciones por accion junto con una prediccion del puesto final. La red se entrena con PPO en un simulador propio del proyecto (`engine/`), validado frente a partidas reales, y la unica senal de recompensa es el puesto final obtenido en la partida.
+La red es un transformer compacto de 18,4 millones de parámetros con 384 de dimensión, 8 capas y 12 cabezas de atención. La entrada es el estado del juego tal como lo percibe un jugador, codificado como hasta 50 entidades (el jugador, el tablero, la mano, la taberna, las opciones y los oponentes, incluyendo el texto de cada carta). La salida combina dos cabezales: una puntuación por cada una de las 245 acciones legales y una distribución de probabilidad sobre los ocho puestos finales de la partida. El modelo está entrenado para la versión 26.07.47 del juego.
 
-La linea `long-b` parte de `td9` ampliado y se entrena durante 960 rondas; segun el autor, el aumento de tamano no aporto tanto como el entrenamiento prolongado. La linea `long-b2` continua `long-b` con reglas actualizadas y muestras regeneradas hasta la ronda 2480, acumulando aproximadamente 1.300 millones de decisiones. Cada carpeta de linea incluye pesos completos para continuar el entrenamiento, la configuracion de forma y parametros de entrenamiento, y un registro por ronda en `log.jsonl`. El detalle de todos los experimentos, incluidos los fallidos, esta documentado en `EXPERIMENTS.md` (en chino).
+El entrenamiento se realizó por aprendizaje por refuerzo con PPO en un simulador del juego, optimizando exclusivamente el puesto final obtenido. La versión v1.0 partió de un modelo de ablación denominado `lambda-0.9` ensanchado a la configuración 384x8, y se entrenó durante 960 rondas, lo que equivale a 504 millones de decisiones. La versión v1.1 continuó desde v1.0 con los mismos ajustes, reglas corregidas y muestras regeneradas, hasta alcanzar 2480 rondas y 1300 millones de decisiones; es la versión más fuerte de esta generación. No se documenta uso de RLHF, DPO ni datos de texto general fuera del simulador.
 
 ## Capacidades
 
-- Evaluacion de acciones en la fase de reclutamiento de Hearthstone Battlegrounds: puntua cada accion disponible a partir del estado de un jugador.
-- Prediccion del puesto final de la partida.
-- Lectura de la descripcion textual de las cartas.
-- Entrenamiento continuado a partir de pesos publicados (`--init`, `--ref` en la herramienta `tcai.ppo`).
-- Evaluacion comparativa entre redes (`tcai.exam`).
-- Capacidad de integracion con el overlay TavernCompass, que lee los registros del juego para ofrecer sugerencias.
-- Soporte de idiomas: chino e ingles (en documentacion y descripcion de cartas).
+- Evaluación de acciones: puntúa cada una de las 245 acciones legales de la fase de reclutamiento de Hearthstone Battlegrounds.
+- Predicción de puesto: emite una distribución de probabilidad sobre los ocho puestos finales posibles de la partida.
+- Procesamiento de estado estructurado: consume hasta 50 entidades del estado del juego, incluyendo el texto de las cartas.
+- Soporte de asistentes de partida: integrado en el overlay TavernCompass, que muestra recomendaciones al jugador en tiempo real.
+- Funcionamiento autónomo y guiado: la evaluación incluye pistas denominadas "guided", "start", "midway", "suited", "fair", "hard" y "unseen", lo que sugiere distintos niveles de asistencia o dificultad del escenario.
+- No dispone de capacidad de generación de texto libre, tool calling, capacidades multimodales ni razonamiento de propósito general: está especializado exclusivamente en la tarea de juego.
+- Soporte multilingüe: la documentación y las etiquetas cubren inglés y chino.
 
 ## Casos de uso
 
-- Sugerencia en tiempo real dentro de un overlay: el modelo puntua las acciones de reclutamiento y la interfaz muestra la recomendacion al jugador, sin automatizar la partida.
-- Analisis posterior de partidas: dado un registro de decisiones, se puede comparar la accion tomada con la mejor puntuada por el modelo para identificar errores de reclutamiento.
-- Entrenamiento de redes derivadas: los pesos completos y la configuracion permiten continuar el entrenamiento con PPO sobre nuevas reglas o con muestras adicionales.
-- Investigacion en reinforcement learning con modelos pequenos: servir como punto de partida reproducible (18,4 M de parametros, entrenamiento en una GPU de consumo) para estudiar PPO en dominios de estado estructurado y recompensa terminal.
-- Evaluacion de politicas: usar `tcai.exam` para comparar dos redes sobre el mismo conjunto de partidas simuladas y medir ganancias de puesto medio.
-- Integracion en herramientas de analisis de la comunidad: los nodos comunitarios comparten trazas anonimizadas que pueden alimentar procesos de evaluacion o reentrenamiento.
-- Prediccion de puesto final como estimador de calidad de posicion: util para estudiar el impacto de decisiones concretas en el resultado global de la partida.
+- **Asistente en tiempo real para Hearthstone Battlegrounds**: mediante el overlay TavernCompass, el modelo evalúa las acciones disponibles en cada turno de reclutamiento y recomienda la mejor jugada con la puntuación más alta; su tamaño reducido permite ejecutarlo en local sin latencia perceptible.
+- **Entrenamiento de bots del modo auto-battler**: el modelo puede inicializar y acelerar el entrenamiento de nuevos agentes mediante `tcai.ppo --init`, sirviendo de red de partida para experimentos de RL con menos muestras.
+- **Investigación en aprendizaje por refuerzo en juegos de información parcial**: la arquitectura y las versiones documentadas (v1.0 y v1.1) aportan un caso reproducible de entrenamiento PPO con recompensa basada en el puesto final.
+- **Evaluación comparativa de agentes en simulador**: los exámenes "fair", "hard", "unseen", "start", "guided", "midway" y "suited" permiten medir de forma controlada agentes propios contra un oponente de referencia con un índice Top4Bench y un Elo calculado.
+- **Análisis de posicionamiento en tablero**: la distribución de puestos finales puede utilizarse para herramientas que estiman la probabilidad de top-4 o de victoria a partir de una situación concreta de la partida.
+- **Ablaciones y experimentos de diseño de la red**: los repositorios de ablaciones publicados permiten estudiar la influencia de la anchura, la profundidad y la configuración de entrenamiento sobre el rendimiento final.
+- **Reentrenamiento con reglas actualizadas**: aunque el modelo está anclado a la versión 26.07.47, el código del proyecto permite afinar el modelo sobre nuevos datos del simulador cuando cambien las reglas del juego.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que las puntuaciones proceden unicamente de su simulador propio y que no se conoce todavia cuanto mejora un jugador humano al seguir las recomendaciones.
+Los siguientes resultados los declara el autor del modelo y no están verificados de forma independiente. Todos los valores de "mean placement" pertenecen al examen de TavernCompass indicado, en la fase de reclutamiento y con escala de 1 a 8 (menor es mejor).
+
+| Examen | Puesto medio (1 a 8) |
+|---|---|
+| TavernCompass exam: fair | 1,568 |
+| TavernCompass exam: hard | 2,533 |
+| TavernCompass exam: unseen | 1,371 |
+| TavernCompass exam: start | 4,21 |
+| TavernCompass exam: guided | 2,242 |
+| TavernCompass exam: midway | 2,056 |
+| TavernCompass exam: suited | 4,438 |
+
+Resultados declarados en la tabla Top4Bench de la model card. El índice va de 0 a 100 (100 significa quedar primero en todas las partidas) y el Elo se calcula en partidas en la misma mesa con el bot guionizado del motor fijado en 1000.
+
+| Jugador | Indice | Elo | Standard | Elite | Strangers | Takeover | New patch | Barehand | Off-meta |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| BG1-18M v1.1 | 83,0 | 1732 | 91,7 | 77,8 | 94,6 | 53,9 | 89,8 | 90,9 | 81,9 |
+| BG2-7M preview (en entrenamiento) | 82,9 | 1716 | 91,7 | 77,8 | 94,4 | 52,6 | 91,7 | 90,4 | 81,8 |
+| BG1-18M v1.0 | 81,0 | 1701 | 90,2 | 75,3 | 93,0 | 52,9 | 87,1 | 89,0 | 79,5 |
+| BG1-7M v1.0 | 80,5 | 1696 | 89,9 | 74,2 | 92,9 | 52,9 | 86,4 | 88,2 | 78,6 |
+| lambda-0.9 | 77,3 | 1669 | 88,1 | 72,0 | 90,0 | 51,3 | 77,5 | 85,9 | 76,6 |
+| mixed-opponents | 75,3 | 1654 | 85,5 | 70,6 | 87,7 | 50,2 | 76,0 | 83,1 | 74,2 |
+| Bot guionizado del motor | 31,0 | 1000 | 35,4 | 15,3 | 36,7 | 34,3 | 35,4 | 35,4 | 24,5 |
+| Cualquier accion legal | 4,7 | — | 1,4 | 0,2 | 1,0 | 27,2 | 1,2 | 1,3 | 0,8 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 18,4 M de parametros en precision de 32 bits los pesos ocupan aproximadamente 74 MB, por lo que la inferencia cabe en cualquier GPU de consumo actual.
-- GPU recomendadas: no hay datos especificos; el entrenamiento se realizo en una unica tarjeta grafica de consumo.
-- Cabe en GPU de consumo: si, por el tamano del modelo (18,4 M de parametros).
-- Opciones de despliegue: libreria PyTorch con las herramientas del propio proyecto (`tcai.hub`, `tcai.exam`, `tcai.ppo`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 18,4 millones de parámetros en precisión completa (aproximadamente 74 MB de pesos) debería caber en cualquier GPU de consumo actual, aunque el autor no publica cifras de consumo de memoria.
+- GPU recomendadas: no disponibles en la información proporcionada. El autor indica únicamente que el entrenamiento se realizó en una sola GPU de consumo.
+- Cabe en GPU de consumo: sí, por tamaño de modelo, aunque no se detallan modelos concretos.
+- Opciones de despliegue: el modelo se distribuye con el código del proyecto TavernCompass (`python3 -m tcai.hub take`, `python3 -m tcai.exam` y `python3 -m tcai.ppo`), y requiere los pesos y la infraestructura del simulador ARENA. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El modelo pertenece a un dominio muy especifico (fase de reclutamiento de Hearthstone Battlegrounds) y no se han proporcionado referencias a alternativas comparables en la informacion disponible.
+| Modelo | Parametros | Contexto | Conducta evaluada | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| TavernCompass-BG1-18M v1.1 | 18,4 M | No disponible | Indice Top4Bench 83,0 / Elo 1732 | AGPL-3.0 | Hugging Face |
+| TavernCompass-BG1-18M v1.0 | 18,4 M | No disponible | Indice 81,0 / Elo 1701 | AGPL-3.0 | Hugging Face (revision v1.0) |
+| TavernCompass-BG1-7M v1.0 | 7 M | No disponible | Indice 80,5 / Elo 1696 | AGPL-3.0 (mismo proyecto) | Hugging Face |
+| BG2-7M preview (en entrenamiento) | 7 M | No disponible | Indice 82,9 / Elo 1716 | AGPL-3.0 (mismo proyecto) | En entrenamiento, sin publicación confirmada |
+| Bot guionizado del motor | No disponible | No disponible | Indice 31,0 / Elo 1000 | No disponible | Incluido en el motor |
+
+No se han identificado otros modelos públicos comparables de auto-battlers distintos del propio proyecto TavernCompass.
 
 ## Limitaciones y advertencias
 
-- Simulacion unicamente: las puntuaciones provienen del motor propio del proyecto, validado frente a partidas reales, pero no se sabe cuanto mejora un jugador humano al seguir las recomendaciones.
-- Proporciona consejo, no juega: el overlay solo lee registros del juego; el autor solicita no construir bots con el modelo.
-- Una unica version de reglas (26.07.47): un parche nuevo cambia el pool y los identificadores de las cartas, lo que invalida su comportamiento.
-- Sesgo de estrategia: juega con Mech en casi todos los lobbies en los que estan disponibles y sube de nivel mas tarde que los humanos; el autor senala que es el principal problema no resuelto de esta linea.
-- No incluye partidas de jugadores: esas pertenecen a sus autores y se comparten como trazas anonimizadas mediante nodos comunitarios.
-- Licencia AGPL-3.0: lo construido a partir del modelo que se publique o se sirva debe permanecer abierto. Los datos y textos de cartas son propiedad de Blizzard Entertainment; el proyecto no esta afiliado a Blizzard ni a NetEase.
-- Riesgo de alucinacion no evaluado en la informacion disponible; al tratarse de un modelo de politica y no de generacion de texto libre, el modo de fallo es la eleccion de acciones suboptimas, no la generacion de datos inventados.
-- No hay datos sobre contexto, cuantizaciones ni benchmarks.
+- **Especialización estricta**: el modelo solo resuelve la fase de reclutamiento de Hearthstone Battlegrounds en la versión 26.07.47; no es un modelo de lenguaje general ni admite otros dominios.
+- **Dependencia del motor y del simulador**: la entrada debe construirse con el motor del proyecto TavernCompass y el simulador ARENA, por lo que no es desplegable de forma autónoma como modelo suelto.
+- **Resultados no verificados**: tanto las cifras de mean placement como la tabla Top4Bench están declaradas por el autor y no cuentan con verificación independiente.
+- **Posible sobreajuste a los exámenes**: el autor no indica el tamaño de las muestras ni la metodología de los exámenes; conviene validar el rendimiento con partidas propias.
+- **Riesgo de sesgo hacia el metajuego**: el entrenamiento se hizo en un simulador con una distribución de oponentes y estado del juego propia; el autor advierte de este extremo y la propia tabla muestra rendimientos más bajos en las pistas "Takeover" y "Off-meta".
+- **Licencia AGPL-3.0**: cualquier uso en producción o distribución, incluidos servicios en red, obliga a liberar el código correspondiente bajo la misma licencia; revisar la compatibilidad con el producto.
+- **Restricción legal sobre el uso del juego**: cualquier integración debe respetar los términos de servicio de Hearthstone y Blizzard; la información disponible no aclara cómo se gestiona esta relación.
+- **Contexto e idioma**: no hay datos sobre la longitud máxima de entrada más allá de las 50 entidades; el modelo no genera texto y sus idiomas solo aplican a la documentación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TavernCompass/bg-recruit-18m
-- Repositorio del proyecto: https://github.com/lihan3238/TavernCompass
-- Experimentos (en chino): https://github.com/lihan3238/TavernCompass/blob/main/ai/EXPERIMENTS.md
-- Motor de simulacion: https://github.com/lihan3238/TavernCompass/tree/main/engine
-- Protocolo de trazas comunitarias: https://github.com/lihan3238/TavernCompass/blob/main/docs/protocol.md
-- Pagina del autor en Hugging Face (pestana Community): https://huggingface.co/TavernCompass
-- Issues del proyecto: https://github.com/lihan3238/TavernCompass/issues
+- TavernCompass-BG1-7M: https://huggingface.co/TavernCompass/TavernCompass-BG1-7M
+- Ablaciones de TavernCompass-BG1: https://huggingface.co/TavernCompass/TavernCompass-BG1-Ablations
+- Repositorio TavernCompass: https://github.com/lihan3238/TavernCompass

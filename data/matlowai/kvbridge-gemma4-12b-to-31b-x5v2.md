@@ -2,104 +2,103 @@
 
 ## Resumen
 
-KVBridge Audio + Code KV Adapter (identificador `MATLOWAI/kvbridge-gemma4-12b-to-31b-x5v2`) es un adaptador de pesos publicado por MATLOWAI que actúa como puente de caché KV entre dos modelos de la familia Gemma 4: transfiere la caché KV global de `google/gemma-4-12B-it-qat-w4a16-ct` a `google/gemma-4-31B-it-qat-w4a16-ct`, de modo que un modelo de 31B sin codificador de audio nativo pueda "escuchar" audio hablado y recuperar bloques de código largos sin transcripción intermedia ni tokens de audio enviados al modelo grande.
+KVBridge Gemma4 12B→31B X5v2 es un adaptador de cache KV publicado por MATLOWAI que permite a un modelo de lenguaje Gemma-4-31B sin codificador de audio nativo procesar audio hablado y bloques de codigo, transfiriendo la cache KV global generada por el modelo mas pequeno Gemma-4-12B. En lugar de transcribir voz a texto (con la perdida de prosodia y la latencia asociada) o de entrenar un modelo multimodal de 31B desde cero, el puente proyecta directamente la cache KV del modelo de 12B en el de 31B mediante un proyector lineal entrenado y un LoRA gated de rango 4.
 
-El mecanismo combina un ancla Ridge congelada (`cb_weights_qat_matched.safetensors`, 480,16 MiB, 4 tensores FP32) con un delta de proyector lineal entrenado con replay mixto (125,9M de parámetros) y un Glue LoRA con compuerta de rango 4 (1,74M de parámetros). El adaptador se distribuye en formato `safetensors` sin pickle, con 80 tensores y 243,48 MiB en `model.safetensors`, y una compuerta (`gate = 0.0`) que permite desactivar el puente por completo con una deriva KL de 0,00000000 sobre cargas de texto y código.
+El checkpoint combina un ancla Ridge congelada (`cb_weights_qat_matched.safetensors`, 480,16 MiB, 4 tensores FP32) con un delta de proyector de 125,9M de parametros y un LoRA de 1,74M de parametros. La compuerta `gate = 0.0` restablece un comportamiento bit-exacto del 31B sin modificar (deriva KL de 0,00000000). El repositorio, de 0,8 GB, se distribuye en safetensors sin pickle y con licencia Apache-2.0.
 
-Su relevancia radica en que propone una vía alternativa al ajuste fino multimodal masivo: reutilizar la geometría compartida de 10 capas de atención global entre los dos modelos de la familia en lugar de entrenar un codificador de audio desde cero. La model card documenta tanto resultados favorables (97,92% de recuperación literal limpia, 83,33% de QA técnica abierta, 92,7% en recuperación de código) como fallos explícitos en escenarios entre familias y entre generaciones distintas.
+Su relevancia es experimental pero interesante: demuestra un mecanismo de "injerto" de capacidades (audio y codigo) entre escalas de una misma familia sin reentrenar el modelo grande, con una caida de rendimiento nula del puente hasta +6 dB de ruido de ventilador segun el autor. El modelo se encuentra en fase alpha y su recuento de parametros no esta verificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de puente de caché KV (proyector lineal + Glue LoRA con compuerta r=4) sobre la familia Gemma 4; los modelos base son transformers multimodales con 10 capas de atención global |
-| Parametros totales | No disponible como cifra única del adaptador; se documentan 125,9M en el delta del proyector y 1,74M en el Glue LoRA, más un ancla Ridge congelada de 4 tensores FP32 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible de forma explícita; la model card menciona ventanas de 2k, 4k, 8k y un relé de 16,2k tokens |
-| Tipos de cuantizacion | Los modelos base son QAT w4a16 (`qat-w4a16-ct`); el adaptador se distribuye en FP32/BF16 según tensor (ancla en FP32) |
+| Arquitectura | Adaptador de cache KV sobre Gemma-4 (proyector lineal + LoRA gated r=4) |
+| Parametros totales | No disponible (recuento sin verificar; el delta reportado suma 125,9M + 1,74M) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (el autor cita pruebas a 16,2k tokens) |
+| Tipos de cuantizacion | No disponible (los modelos base son QAT w4a16) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (sin pickle): `model.safetensors` (243,48 MiB, 80 tensores) y `cb_weights_qat_matched.safetensors` (480,16 MiB, 4 tensores FP32) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (model.safetensors y cb_weights_qat_matched.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador explota que `Gemma-4-12B-QAT` y `Gemma-4-31B-QAT` comparten tokenizador y geometría de familia, incluidas 10 capas de atención global. Para cada una de esas 10 capas objetivo se construye una ventana con k=6 capas fuente del modelo de 12B, y se proyectan las claves y valores (`Wk`, `Wv`, `bk`, `bv`) hacia el espacio del modelo de 31B. La reconstrucción de pesos efectivos se hace sumando el ancla congelada (`Wk_base + dWk`, etc.), de modo que el adaptador no necesita almacenar los pesos completos del proyector.
+El puente explota el hecho de que Gemma-4-12B-QAT y Gemma-4-31B-QAT comparten tokenizador, geometria de familia y 10 capas de atencion global. El adaptador combina un ancla Ridge congelada con un delta de proyector lineal entrenado con replay mixto (125,9M de parametros) y un LoRA gated de rango 4 (1,74M de parametros) aplicado a `q_proj` y `o_proj`. La reconstruccion de pesos efectivos se realiza sumando el delta al ancla, tal y como muestra el quickstart del autor con `safe_open` y `load_file`.
 
-Sobre esa proyección se añade un Glue LoRA con compuerta de rango 4 en las proyecciones `q_proj` y `o_proj` de las capas globales, con parámetros `adapter_state.L{gl}.{q_proj,o_proj}.lora_{A,B}`. La compuerta permite anular el puente: con `gate = 0.0` el modelo de 31B recupera su comportamiento original con deriva KL exacta de 0,00000000. El entrenamiento del delta se realizó con replay mixto y el ancla Ridge se mantiene congelada como referencia estable. La model card no detalla el número de tokens de entrenamiento ni la composición del dataset.
+Segun la model card, el checkpoint es autocontenido y libre de pickle, con 80 tensores y 0 valores NaN/Inf. La compuerta permite desactivar por completo el puente con deriva KL nula sobre cargas de texto y codigo. El autor documenta tambien resultados negativos relevantes: los puentes entre familias distintas (MOSS-Audio-8B basado en Qwen3 hacia Gemma-4-31B) fallaron por completo en recuperacion literal, y los puentes entre generaciones distintas con pocos datos (MOSS-Audio-8B hacia Qwen4-35B-A3B) no lograron decodificacion lexica especifica de cada clip, con prueba de Wilcoxon p = 0,1731.
 
 ## Capacidades
 
-- Recuperación literal de audio hablado: 97,92% de recall verbatim limpio y 83,33% en QA técnica abierta, con 0,00 pp de caída por ruido de ventilador de PC hasta +6 dB.
-- Recuperación de código de contexto largo: 92,7% en modo estándar y 89,6% en modo Needle-Free SWA sobre bloques de 2k, 4k y 8k tokens.
-- Relé multi-modelo sin entrenamiento adicional: 96,9% (31/32) de recall hablado a 16,2k tokens, cuatro veces su horizonte de entrenamiento.
-- Inyección directa de caché KV: no requiere transcripción de voz a texto ni envío de tokens de audio al modelo de 31B.
-- Desactivación exacta del puente mediante `gate = 0.0`, con deriva KL nula sobre texto y código.
-- Compatibilidad estricta con la familia Gemma 4 (12B a 31B); no está diseñado para acoplarse a otros modelos como Qwen4-35B-A3B.
-- Soporte de etiquetas think: no disponible en la información proporcionada.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Recuperacion literal de voz hablada limpia con 97,92% segun el autor, transmitiendo audio a traves de la cache KV sin transcripcion.
+- Preguntas y respuestas tecnicas abiertas con 83,33% de acierto segun el autor.
+- Robustez frente a ruido: caida de 0,00 puntos porcentuales del puente hasta +6 dB de ruido de ventilador de PC, sin reentrenamiento.
+- Recuperacion de bloques de codigo de 2k, 4k y 8k tokens out-of-distribution, con 92,7% en modo estandar y 89,6% en modo Needle-Free SWA.
+- Relevo multi-modelo sin entrenamiento hasta 16,2k tokens con 96,9% de recuperacion hablada (31 de 32).
+- Capacidad de activar o desactivar el puente con `gate = 0.0`, recuperando el comportamiento bit-exacto del 31B.
+- Soporte multimodal limitado a audio inyectado via cache KV; no incluye codificador de audio nativo.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento think en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de voz sin transcripción intermedia: el adaptador permite que un modelo de 31B sin codificador de audio procese voz directamente desde la caché KV del modelo de 12B, preservando prosodia y tono que se perderían en una cascada de speech-to-text.
-- Análisis de llamadas en entornos ruidosos: con 0,00 pp de caída hasta +6 dB de ruido de ventilador, es adecuado para centros de atención telefónica o grabaciones de campo donde el audio no es limpio.
-- Revisión de código en contextos largos: la recuperación de bloques de 8k tokens con 92,7% de precisión permite auditar ficheros extensos o parches sin truncar el contexto.
-- Relé multi-modelo para documentación técnica: el encadenamiento con bloques externos de código a 16,2k tokens (96,9% de recall) sirve para pipelines que combinan varias fuentes de contexto.
-- Investigación en acoplamiento de caché KV: el adaptador es un caso de estudio reproducible de transferencia entre escalas dentro de una misma familia, con métricas honestas de fallo entre familias.
-- Evaluación de robustez y ruido: los resultados documentados con placebo de audio barajado (0%) permiten usarlo como banco de pruebas para detectar si un sistema multimodal depende realmente del audio.
-- Despliegue con degradación controlada: la compuerta `gate = 0.0` permite desactivar el puente en producción sin cambiar de checkpoint si se detectan anomalías.
+- Búsqueda en grabaciones de reuniones o llamadas: el puente permite lanzar preguntas tecnicas sobre el audio sin transcribirlo previamente, conservando prosodia y evitando la latencia de un paso ASR intermedio.
+- Agentes de voz en entornos ruidosos: la robustez documentada hasta +6 dB de ruido de ventilador permite usar el modelo en escritorios o salas con maquinaria, donde un pipeline ASR convencional degradaria mas.
+- Analisis de bloques de codigo leidos en voz alta o pegados como contexto largo: los 8k tokens de codigo recuperados con 92,7% permiten alimentar al 31B con contexto de repositorio sin reentrenar un modelo multimodal.
+- Experimentacion academica sobre injerto de cache KV entre escalas: el checkpoint sirve como referencia reproducible para estudiar transferencia de capacidades entre 12B y 31B de la misma familia.
+- Evaluacion de mecanismos de compuerta (gate) en produccion: el comportamiento bit-exacto con `gate = 0.0` facilita comparativas A/B controladas frente al 31B puro.
+- Relevo de contexto largo entre modelos (16,2k tokens): util para tareas de recuperacion de informacion encadenando varios modelos sin entrenamiento adicional.
 
 ## Benchmarks y rendimiento
 
+Datos publicados por el autor en la model card (sin comparativa con modelos de terceros):
+
 | Metrica | Resultado |
 |---|---|
-| Recuperación verbatim limpia (C1) | 97,92% |
-| QA técnica abierta (C2) | 83,33% |
-| Caída por ruido de ventilador hasta +6 dB | 0,00 pp |
-| Placebo con audio barajado | 0% |
-| Recuperación de código 2k/4k/8k (estándar) | 92,7% |
-| Recuperación de código Needle-Free SWA | 89,6% |
-| Relé multi-modelo a 16,2k tokens | 96,9% (31/32) |
+| Recuperacion literal C1 (voz limpia) | 97,92% |
+| QA tecnica C2 | 83,33% |
+| Caida del puente hasta +6 dB de ruido de ventilador | 0,00 pp |
+| Placebo con audio aleatorizado | 0% |
+| Recuperacion de codigo 2k/4k/8k (estandar) | 92,7% |
+| Recuperacion de codigo (Needle-Free SWA) | 89,6% |
+| Relevo multi-modelo 16,2k tokens | 96,9% (31/32) |
 | Deriva KL con `gate = 0.0` | 0,00000000 |
-| NaN/Inf en pesos | 0 |
+| WER compilado MTP-0 (modelo relacionado PlatoEar) | 17,55% |
+| WER PyTorch (PlatoEar) | 15,67% |
+| QA C2a (PlatoEar) | 87,50%-93,75% |
+| Rendimiento MTP-0 / MTP-7 (PlatoEar) | 842,39 / 1.193,95 tok/s |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores son métricas internas del autor sobre tareas de recuperación de audio y código.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; el adaptador ocupa 243,48 MiB (`model.safetensors`) más 480,16 MiB del ancla (`cb_weights_qat_matched.safetensors`), aproximadamente 0,72 GiB en disco, a los que hay que sumar los modelos base de 12B y 31B en cuantización QAT w4a16.
-- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño de los modelos base, se requiere hardware capaz de alojar simultáneamente el modelo de 12B y el de 31B.
-- Cabe en GPU de consumo: no disponible; la información no especifica el hardware de referencia.
-- Opciones de despliegue: la model card referencia el runtime compilado `matlowai/hyperflare-inference`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles para este adaptador; la model card cita cifras de otro modelo distinto (PlatoEar) que no deben atribuirse a este.
+- VRAM estimada para inferencia: no disponible; el repositorio pesa 0,8 GB solo en pesos del adaptador, pero requiere cargar los modelos base Gemma-4-12B-QAT y Gemma-4-31B-QAT.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; la libreria es `custom` y el quickstart usa `safetensors` y PyTorch en CPU.
+- Latencia y throughput: no disponible para este checkpoint; el autor cita 842,39 tok/s a 1.193,95 tok/s para el modelo relacionado PlatoEar en `matlowai/hyperflare-inference @ bac220a1`, no para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tamano | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KVBridge Gemma-4 12B a 31B (este) | Delta de 125,9M + LoRA de 1,74M + ancla de 4 tensores | 2k a 16,2k tokens documentados | Puente de caché KV intra-familia | Apache 2.0 | Hugging Face, 0 descargas |
-| PlatoEar (MOSS-0.6B a Qwen4-35B) | 52 MB | No disponible | Audio neural directo sobre Qwen4-35B-A3B | No disponible | Hugging Face |
-| Gemma-4-31B-it-qat-w4a16-ct (base) | Modelo base de 31B | No disponible | Modelo multimodal nativo | Apache 2.0 | Hugging Face |
-| MOSS-Audio-8B (Qwen3) | No disponible | No disponible | Audio sobre familia Qwen3 | No disponible | No disponible |
-
-La comparativa con modelos de la misma categoría (adaptadores de caché KV) es limitada porque no se han identificado alternativas públicas equivalentes en la información proporcionada.
+| KVBridge Gemma4 12B→31B X5v2 | 0,8 GB (adaptador) | 16,2k probado | 97,92% C1, 83,33% QA | Apache-2.0 | Hugging Face |
+| PlatoEar (MOSS-0.6B → Qwen4-35B) | 52 MB | no disponible | 15,67% WER PyTorch, 8/8 KL 0 | no disponible | Hugging Face |
+| Gemma-4-12B-it-qat-w4a16-ct | 12B | no disponible | no disponible | Apache-2.0 | Modelo base |
+| Gemma-4-31B-it-qat-w4a16-ct | 31B | no disponible | no disponible | Apache-2.0 | Modelo base |
 
 ## Limitaciones y advertencias
 
-- Frontera de familia estricta: el adaptador solo funciona entre `Gemma-4-12B-QAT` y `Gemma-4-31B-QAT`; no se acopla a Qwen4-35B-A3B ni a otras familias.
-- Fallo documentado entre familias: los puentes lineales y no lineales (SwiGLU de 301,7M + Q-Former) de MOSS-Audio-8B (Qwen3) a Gemma-4-31B obtuvieron 0% en C1 y 25,0%-33,3% en C2 SA.
-- Fallo documentado entre generaciones con pocos datos: el puente de 147M de MOSS-Audio-8B a Qwen4-35B-A3B no logró decodificación léxica específica por clip (Wilcoxon p = 0,1731).
-- Estado alfa: la propia model card se etiqueta como "Alpha Direct Neural Audio Organ" y advierte de sus límites.
-- Riesgo de alucinación: no cuantificado en la información disponible; el placebo con audio barajado (0%) sugiere que el puente no inventa recuperación cuando no hay señal, pero no se reportan tasas de alucinación en generación abierta.
-- Idiomas soportados: no disponibles, lo que impide garantizar cobertura multilingüe.
-- Restricciones de licencia: Apache 2.0 sin addenda de usos prohibidos, según la model card, tanto para los checkpoints base como para los pesos del puente.
-- Dependencia de runtime propio: el despliegue se apoya en `matlowai/hyperflare-inference`, lo que limita la portabilidad a stacks estándar.
-- Sin verificación de parámetros: el recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+- Fase alpha declarada por el autor; el recuento de parametros no esta verificado.
+- El puente es estrictamente especifico de la familia Gemma-4-12B-QAT hacia Gemma-4-31B-QAT y no funciona con Qwen4-35B-A3B ni con otras combinaciones.
+- Los puentes entre familias distintas (MOSS-Audio-8B hacia Gemma-4-31B) fallaron por completo en recuperacion literal (0% C1).
+- Los puentes entre generaciones distintas con pocos datos no muestran decodificacion lexica especifica (p = 0,1731).
+- Riesgo de alucinacion no cuantificado; no hay benchmarks estandar publicados.
+- Idiomas soportados y longitud de contexto oficial no disponibles.
+- Requiere desplegar dos modelos base (12B y 31B) ademas del adaptador, con el coste de memoria y computo asociado.
+- Licencia Apache-2.0 sin restricciones comerciales aparentes, segun la informacion disponible.
+- La libreria de despliegue es `custom`, por lo que la integracion con stacks estandar (vLLM, TGI, Ollama) no esta documentada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MATLOWAI/kvbridge-gemma4-12b-to-31b-x5v2
-- Modelo base 12B: https://huggingface.co/google/gemma-4-12B-it-qat-w4a16-ct
-- Modelo base 31B: https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct
-- Runtime de inferencia: https://github.com/matlowai/hyperflare-inference
-- Adaptador relacionado (PlatoEar): https://huggingface.co/MATLOWAI/platoear-moss-to-qwen4-35b
+- [Hugging Face - MATLOWAI/kvbridge-gemma4-12b-to-31b-x5v2](https://huggingface.co/MATLOWAI/kvbridge-gemma4-12b-to-31b-x5v2)
+- [Modelo relacionado - MATLOWAI/platoear-moss-to-qwen4-35b](https://huggingface.co/MATLOWAI/platoear-moss-to-qwen4-35b)
+- [Repositorio - matlowai/hyperflare-inference](https://github.com/matlowai/hyperflare-inference)

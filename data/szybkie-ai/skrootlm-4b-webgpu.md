@@ -1,84 +1,82 @@
 # szybkie-ai/SkrootLM-4B-WebGPU
 
 ## Resumen
+SkrootLM-4B-WebGPU es una version cuantizada a 4 bits de SKROOT-LM-4B, empaquetada por szybkie-ai para su motor de inferencia basado en WebGPU. El objetivo es ejecutar un modelo de lenguaje de 4.000 millones de parametros directamente en un navegador de escritorio, sin servidores intermedios y sin aceleracion por hardware dedicado mas alla de la GPU integrada en el propio equipo.
 
-SkrootLM-4B-WebGPU es la variante empaquetada para el motor WebGPU de szybkie.ai del modelo base SkrootLM-4B de 4.000 millones de parámetros, desarrollado por szybkie-ai. Esta versión concreta redistribuye los pesos en cuantización de 4 bits con una única tabla de embeddings compartida y una capa de predicción multi-token pensada para decodificación especulativa, con el objetivo de ejecutar inferencia directamente en un navegador de escritorio. El modelo base está vinculado a Qwen3.5-4B a través del enlace de licencia de la model card, aunque la relación exacta con ese linaje no se detalla en la información disponible. El tamaño del repositorio es de 2,5 GB y la licencia declarada es Apache 2.0. Es relevante ahora porque permite despliegues de un LLM de 4B completamente en cliente, sin servidor ni API, reduciendo costes de infraestructura y evitando la salida de datos del dispositivo. No se dispone de datos sobre arquitectura interna, longitud de contexto ni composición del entrenamiento más allá de lo indicado.
+El modelo base, SKROOT-LM-4B, se distribuye bajo licencia Apache 2.0, con enlaces de licencia que apuntan al repositorio de Qwen3.5-4B, lo que sugiere una relacion de derivacion o de compatibilidad con esa familia. El repositorio empaquetado ocupa 2,5 GB e incorpora una tabla de embeddings compartida (tied embedding table) y una capa de prediccion de multiples tokens orientada a decodificacion especulativa, pensada para reducir la latencia de generacion en el navegador.
+
+Es relevante porque demuestra una ruta tecnica concreta para despliegue de LLM en cliente: cuantizacion agresiva, pesos preparados para WebGPU y decodificacion especulativa multiplican la velocidad percibida, reduciendo la dependencia de infraestructura en la nube. La ficha se limita a lo que la model card y los metadatos del repositorio exponen; muchos datos tecnicos no estan publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base SkrootLM-4B; la model card menciona una capa de predicción multi-token para decodificación especulativa) |
-| Parametros totales | 4B (según el nombre del modelo; no se detalla el desglose) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (WebGPU); el modelo base también ofrece 16 bits, GGUF y MLX 4-bit |
-| Idiomas soportados | No disponible |
+| Arquitectura | transformer con tabla de embeddings compartida (tied embeddings) y capa de multi-token prediction; no disponible el detalle de bloques y dimensiones |
+| Parametros totales | aproximadamente 4.000 millones (por el nombre del modelo y el modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits (WebGPU empaquetado); el autor ofrece tambien 16-bit, GGUF y MLX 4-bit en repositorios separados |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos empaquetados para el motor WebGPU de szybkie.ai (no se especifica el formato contenedor exacto) |
+| Formato de pesos | pesos empaquetados para el motor WebGPU de szybkie.ai; no se especifica el formato exacto (el repo mantiene el tag `base_model:quantized`) |
 
 ## Arquitectura y entrenamiento
+La model card describe un modelo base de aproximadamente 4.000 millones de parametros con una arquitectura tipo transformer. En la version WebGPU, el autor destaca tres decisiones tecnicas: pesos cuantizados a 4 bits, una unica tabla de embeddings compartida entre la capa de entrada y la de salida (tied embedding table) y una capa adicional de multi-token prediction diseccionada a la decodificacion especulativa. Esta ultima predice varios tokens por paso de paso y el motor los verifica, lo que reduce el numero de pasos secuenciales en la generacion.
 
-La información proporcionada no detalla la arquitectura del modelo base (no se confirma si es un transformer denso, MoE o híbrido). Lo que sí se indica es que esta variante WebGPU incluye una capa de predicción multi-token que habilita decodificación especulativa, una técnica que genera varios tokens candidatos por paso y los verifica, reduciendo el número de pasos secuenciales y la latencia en el navegador. También se especifica una única tabla de embeddings compartida (tied embeddings), lo que reduce el número de parámetros almacenados.
-
-No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones adicionales como atención lineal o mecanismos híbridos. El enlace de licencia apunta al repositorio de Qwen3.5-4B, lo que sugiere una posible ascendencia o inspiración en esa familia, pero no se confirma en la model card.
+No se publican en la informacion disponible datos sobre el corpus de entrenamiento, el numero de tokens vistos, la composicion del dataset ni la existencia de fases de ajuste como RLHF o DPO. Tampoco se detalla si la cuantizacion a 4 bits se aplica solo a las capas lineales o a los pesos de embedding, ni que esquema de cuantizacion se usa.
 
 ## Capacidades
-
-- Generación de texto en el navegador mediante WebGPU, sin backend remoto.
-- Decodificación especulativa con una capa de predicción multi-token para acelerar la generación.
-- Ejecución local en cliente con pesos de 4 bits y tabla de embeddings compartida, lo que facilita el despliegue en dispositivos de escritorio.
-- Disponibilidad en múltiples formatos del mismo modelo base: 16 bits, GGUF y MLX 4-bit, además de esta versión WebGPU.
-- No se documentan capacidades específicas de razonamiento, código, matemáticas, visión, tool calling, agentes o multilingüismo; no disponible.
+- Generacion de texto autoregresiva en el navegador, en principio sin backend remoto.
+- Multi-token prediction y decodificacion especulativa en el propio modelo para acelerar la inference.
+- Base de 4.000 millones de parametros, adecuada para tareas conversacionales y de razonamiento ligero, segun la familia base.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; no se enumeran idiomas ni niveles de calidad.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Asistente de texto embebido en una aplicación web: el modelo se ejecuta en el navegador del usuario, por lo que la aplicación puede ofrecer generación de texto sin servidor de inferencia ni coste por token.
-- Procesamiento de documentos sensibles en cliente: al no enviar datos a un servidor externo, es adecuado para resúmenes o extracción de información sobre textos que el usuario no quiere subir a la nube.
-- Demos y prototipos interactivos: el enlace de demo pública en szybkie.ai permite integrar un chat funcional en una página sin levantar infraestructura de GPU.
-- Aplicaciones offline o de baja conectividad: una vez cargados los pesos, la inferencia en WebGPU no depende de una API remota, lo que encaja en entornos con red intermitente.
-- Educación y experimentación con LLM: estudiantes e investigadores pueden probar un modelo de 4B directamente en el navegador con un coste de infraestructura nulo.
-- Herramientas de escritorio basadas en web (Electron, Tauri con WebView): el paquete WebGPU encaja en aplicaciones de escritorio que usan tecnologías web y quieren incorporar generación de texto local.
-- Reducción de latencia en flujos interactivos: la capa de predicción multi-token está pensada para disminuir el tiempo por token percibido en interfaces de conversación, aunque no se aportan cifras medidas.
+- Demostracion interactiva en navegador: usar el enlace oficial de szybkie.ai para probar el modelo en un equipo de escritorio equipado con WebGPU, sin servidor y sin instalar dependencias.
+- Asistentes embebidos en aplicaciones web: integrar la generacion de texto en una pagina para tareas de redaccion o resumen cortas, aprovechando la inferencia local para evitar costes de API y datos salientes.
+- Prototipado de chatbots en cliente: validar flujos conversacionales y UX antes de mover cargas a un backend con GPUs dedicadas.
+- Privacidad de datos en entornos sensibles: procesar texto del usuario en el dispositivo, por ejemplo en aplicaciones sanitarias o legales donde no conviene enviar contenido a la nube.
+- Educacion y herramientas offline: generacion de texto y preguntas de repaso en aulas con conectividad limitada, con el modelo ejecutandose en los propios equipos.
+- Comparacion de formatos de despliegue: usar los repositorios 16-bit, GGUF y MLX 4-bit del mismo modelo base para medir latencia, calidad y consumo de memoria frente a la version WebGPU.
+- Decodificacion especulativa en cliente: escenarios donde interesan respuestas rapidas en portatiles con GPUs integradas, aprovechando la capa de multi-token prediction incluida en el paquete.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de latencia o throughput para este empaquetado WebGPU.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita. Con 4B parámetros en 4 bits y tabla de embeddings compartida, el repositorio ocupa 2,5 GB, lo que da una cota superior aproximada del espacio de pesos en memoria; el consumo real de GPU en WebGPU no se documenta.
-- GPU recomendadas: no se especifican modelos concretos. La ejecución depende de que el navegador y el sistema operativo expongan WebGPU sobre la GPU del dispositivo.
-- Cabe en GPU de consumo: previsiblemente sí en tarjetas de escritorio con WebGPU habilitado, dado el tamaño de 2,5 GB del repositorio, pero no hay confirmación ni lista de modelos soportados en la información disponible.
-- Opciones de despliegue: motor WebGPU propio de szybkie.ai en navegador de escritorio; para otros entornos existen las variantes 16 bits, GGUF (compatible con llama.cpp y derivados) y MLX 4-bit (Apple Silicon).
-- Latencia y throughput: no disponibles. La model card menciona la decodificación especulativa como mecanismo de aceleración, pero no publica cifras.
+- VRAM estimada para inferencia: no se publica valor concreto. Con cuantizacion a 4 bits y alrededor de 4.000 millones de parametros, la huella de pesos se situa teoricamente en un rango de 2 a 3 GB, pero no es un dato confirmado por el autor.
+- GPU recomendadas: no disponibles; el unico requisito declarado es disponer de WebGPU en un navegador de escritorio.
+- Cabe en GPU consumer: no confirmado, aunque por su tamano es previsible en GPUs integradas y dedicadas modernas con WebGPU.
+- Opciones de despliegue: motor WebGPU propietario de szybkie.ai (version principal), y repositorios alternativos del mismo modelo base en 16-bit, GGUF y MLX 4-bit.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente para construir una comparativa con alternativas concretas: no se dispone de benchmarks ni de especificaciones detalladas del propio modelo base (contexto, idiomas, arquitectura). Como referencia de linaje, la model card enlaza la licencia de Qwen3.5-4B, pero no se confirma que SkrootLM-4B-WebGPU sea una cuantización directa de ese modelo ni se aportan datos de rendimiento comparables.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| SKROOT-LM-4B-WebGPU | ~4B (por el nombre) | no disponible | 4 bits (WebGPU) | Apache 2.0 | Motor WebGPU de szybkie.ai |
+| SKROOT-LM-4B (16-bit) | ~4B | no disponible | 16 bits | Apache 2.0 | Backend tradicional |
+| SKROOT-LM-4B-GGUF | ~4B | no disponible | GGUF (no especificada) | Apache 2.0 | llama.cpp, Ollama, otros clientes GGUF |
+| SKROOT-LM-4B-MLX-4bit | ~4B | no disponible | 4 bits | Apache 2.0 | MLX (Apple Silicon) |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SkrootLM-4B-WebGPU | 4B (según el nombre) | No disponible | Apache 2.0 | Hugging Face y demo en szybkie.ai |
-| SkrootLM-4B (16 bits) | 4B (según el nombre) | No disponible | Apache 2.0 | Hugging Face |
-| SkrootLM-4B-GGUF | 4B (según el nombre) | No disponible | Apache 2.0 | Hugging Face |
-| Qwen3.5-4B | No disponible | No disponible | Apache 2.0 (enlace de licencia del repositorio) | Hugging Face |
+No se dispone de datos de rendimiento comparativo con estos formatos ni con modelos de otros autores.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles; no se documenta el dataset de entrenamiento ni procesos de alineación.
-- Riesgo de alucinación: no cuantificado; como cualquier LLM de 4B sin benchmarks publicados, el riesgo no puede evaluarse con datos.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no se indican, por lo que no se puede garantizar su comportamiento en tareas de contexto largo ni en castellano.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, que permite uso comercial, pero el enlace de licencia apunta a Qwen3.5-4B; conviene verificar que las condiciones de la model card y del modelo base sean coherentes antes de un despliegue comercial.
-- Dependencia de WebGPU: la inferencia en navegador requiere un navegador y un sistema operativo con WebGPU habilitado; no se detallan las combinaciones soportadas ni el comportamiento en dispositivos sin esa capacidad.
-- Cuantización de 4 bits: puede degradar la calidad respecto a la variante de 16 bits; no se publican comparativas de calidad entre ambas versiones.
-- Madurez del artefacto: el repositorio se creó el 28 de diciembre de 2026 y no tiene descargas ni likes registrados en el momento de la consulta, por lo que su validación por la comunidad es mínima.
+- La documentacion del repositorio es minima: no se indican los idiomas soportados, la longitud de contexto, el esquema de cuantizacion ni los datos de entrenamiento.
+- Al ser un modelo base de 4.000 millones de parametros, se espera una tasa de alucinacion mayor que en modelos mas grandes, aunque no hay evaluaciones publicadas.
+- La cuantizacion a 4 bits degrada la calidad respecto al modelo en 16-bit; el impacto no esta cuantificado.
+- Sesgos conocidos: desconocidos, al no publicarse informacion del corpus de entrenamiento.
+- La licencia Apache 2.0 se aplica al empaquetado, pero el enlace de licencia apunta a Qwen3.5-4B; conviene revisar las condiciones del modelo base antes de uso comercial.
+- Depende de WebGPU: en navegadores o sistemas sin soporte, o con drivers antiguos, el modelo no es utilizable.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: es un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/szybkie-ai/SkrootLM-4B-WebGPU
-- Demo en navegador: https://www.szybkie.ai/en/skrootlm/play/
-- Modelo base (16 bits): https://huggingface.co/szybkie-ai/SkrootLM-4B
-- Variante GGUF: https://huggingface.co/szybkie-ai/SkrootLM-4B-GGUF
-- Variante MLX 4-bit: https://huggingface.co/szybkie-ai/SkrootLM-4B-MLX-4bit
-- Licencia referenciada (Qwen3.5-4B): https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+- Repositorio Hugging Face: https://huggingface.co/szybkie-ai/SkrootLM-4B-WebGPU
+- Demo Playground: https://www.szybkie.ai/en/skroot-lm/play/
+- Modelo base 16-bit: https://huggingface.co/szybkie-ai/SKROOT-LM-4B
+- Version GGUF: https://huggingface.co/szybkie-ai/SKROOT-LM-4B-GGUF
+- Version MLX 4-bit: https://huggingface.co/szybkie-ai/SKROOT-LM-4B-MLX-4bit
+- Licencia referenciada: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE

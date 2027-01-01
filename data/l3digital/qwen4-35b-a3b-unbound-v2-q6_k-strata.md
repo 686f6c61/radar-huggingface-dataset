@@ -2,109 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound v2.0 es una cuantización GGUF en formato Q6_K publicada por L3Digital, pensada para ejecutarse con el motor Strata en tarjetas gráficas NVIDIA de 16 GB. Deriva del modelo base nokeepai/Qwen4-35B-A3B-Unbound, una edición "uncensored" (sin filtros de rechazo) de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros con 3.000 millones activos que procesa texto e imágenes.
+Qwen4-35B-A3B-Unbound-v2-Q6_K-Strata es una cuantización GGUF en Q6_K (con algunas capas en Q8_0) del modelo Qwen4-35B-A3B-Unbound v2.0, una edición sin censura del modelo MoE Qwen4-35B-A3B publicado por nokeep. Lo distribuye L3Digital y está empaquetado específicamente para el motor de inferencia Strata (versión 0.2.38). El modelo lee texto e imágenes y viene con el modo "thinking" activado por defecto.
 
-El modelo resuelve el problema de ejecutar un MoE multimodal de 35B en hardware de consumo: el paquete incluye pesos cuantizados, tabla de n-gramas, codificador de visión en BF16 y un borrador especulativo DFlash 2, todo ajustado y medido en una RTX 4080 SUPER de 16 GB con 64 GB de RAM. La ventana de contexto alcanza 262.144 tokens y se han probado prompts de hasta 257.858 tokens.
+La relevancia de este paquete es operativa: permite ejecutar un modelo MoE de 56.376.690.560 parámetros de pesos totales (35B en nomenclatura del autor, 3B activos) con una ventana de contexto de 262.144 tokens en una GPU NVIDIA de 16 GB de VRAM y 64 GB de RAM, delegando la mayor parte de los expertos en memoria del sistema. Incluye un encoder de visión en BF16 (`mmproj-BF16.gguf`) y un drafter DFlash 2 para decodificación especulativa, lo que da velocidades de 158,5 tokens/s en generación y 6.085 tokens/s en lectura de prompt.
 
-Es relevante ahora porque demuestra que un MoE multimodal de este tamaño puede servirse localmente con calidad cercana al BF16 (acuerdo de siguiente token del 94,8-98,0 % frente a los pesos originales) y con rendimiento de referencia en GPQA Diamond (86,9 %) y tool calling (93,7/100), todo con licencia Apache 2.0.
+El repo ocupa 55,4 GB y requiere 88,0 GB de disco tras el primer arranque. La licencia declarada es Apache 2.0 y los idiomas indicados son inglés, chino y multilingüe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en transformer; 40 capas con 256 expertos por capa; atención lineal y atención dispersa con indexadores |
-| Parametros totales | 35B según la model card; 56.376.690.560 parámetros según metadatos del Hub |
-| Parametros activos | 3B |
-| Longitud de contexto | 262.144 tokens (prompt más largo probado: 257.858 tokens) |
-| Tipos de cuantizacion | Q6_K con capas en Q8_0 (expertos enrutados Q6_K/Q8_0, atención y embeddings Q8_0, indexadores BF16, routers/normas FP32, visión BF16, borrador Q4_0) |
-| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
+| Arquitectura | Mezcla de expertos (MoE) basada en Qwen4; pesos de transformer, con encoder de visión separado en `mmproj-BF16.gguf` |
+| Parametros totales | 56.376.690.560 (según metadatos del Hub para los pesos; nomenclatura comercial 35B) |
+| Parametros activos | Aproximadamente 3B (denominación A3B) |
+| Longitud de contexto | 262.144 tokens (probado con 257.858) |
+| Tipos de cuantizacion | Q6_K para la mayor parte de tensores, con algunas capas en Q8_0; el encoder de visión en BF16; KV cache en int8 en la configuración probada |
+| Idiomas soportados | Inglés (en), chino (zh) y multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF en dos archivos (50,3 GiB / 54,1 GB) + mmproj BF16 (0,9 GB) + borrador DFlash 2 Q4_0 (0,4 GB) |
+| Formato de pesos | GGUF, dividido en dos ficheros (`-00001-of-00002.gguf` de 32.293.855.488 bytes y `-00002-of-00002.gguf` de 21.760.487.616 bytes) más `mmproj-BF16.gguf` (902.821.920 bytes) y el drafter DFlash 2 |
+
+Datos adicionales de los metadatos: pipeline `image-text-to-text`, 11.878 descargas y 2 likes en el momento de la consulta; creado el 22 de diciembre de 2026 y actualizado el 31 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un mezclador de expertos de 35B parámetros totales con 3B activos, distribuido en 40 capas con 256 expertos por capa. Incorpora mecanismos de atención lineal y atención dispersa con indexadores propios, además de matrices de "hyper-connection". El paquete de cuantización conserva la tabla de n-gramas (embeddings por capa) en Q8_0 y un codificador de visión en BF16, lo que habilita el pipeline image-text-to-text.
+El modelo base es `nokeepai/Qwen4-35B-A3B-Unbound`, una edición sin censura (etiquetada "uncensored" y "unbound") de Qwen4-35B-A3B, v2.0. Se trata de un modelo de mezcla de expertos con 56.376.690.560 parámetros de pesos totales y unos 3B activos por token, con capacidad multimodal de lectura de texto e imágenes y modo de razonamiento activable.
 
-Esta publicación es una conversión y cuantización realizada por L3Digital a partir del GGUF Q6_K-Paired de nokeep (edición v2.0, ya "uncensored"), generado con la matriz de importancia (imatrix) de nokeep. Concretamente, se modificó un único tensor respecto al archivo de nokeep: la proyección down de los expertos en la capa 9 pasó de Q6_K a Q8_0 (285.212.672 bytes), redondeada desde los pesos BF16 de nokeep; los otros 910 tensores y los metadatos son idénticos. No se ha medido si ese cambio afecta a velocidad o respuestas. Se añade además un borrador especulativo DFlash 2 (cuantización Q4_0 con selector de tokens en BF16) para decodificación especulativa, que permite "adivinar" varios tokens por adelantado y que el modelo los verifique. Los detalles de datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+Esta distribución concreta no reentrena ni ajusta el modelo: conserva 910 de los 911 tensores del GGUF de 6 bits publicado por nokeep (Q6_K, con algunas capas en Q8_0) y sustituye un único tensor, las proyecciones *down* de los expertos de la capa 9, por su versión Q8_0 redondeada desde los pesos BF16 originales de nokeep. Es, por tanto, una reempaquetado de precisión y un ajuste de compatibilidad para Strata, no un modelo nuevo.
+
+El paquete incorpora decodificación especulativa mediante el drafter DFlash 2 de RadixArk, que se activa con `--drafting dflash2`, y una ventana de contexto de 262.144 tokens. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni la metodología de alineado (RLHF/DPO) del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y modo thinking activable o desactivable.
-- Razonamiento y matemáticas (verificado con GPQA Diamond y GSM8K).
-- Generación de código (verificado con HumanEval).
-- Tool calling / function calling (verificado con tool-eval-bench, 93,7/100).
-- Entrada multimodal image-text-to-text mediante codificador de visión BF16 incluido.
-- Conversaciones multi-turno con contexto de 262.144 tokens.
-- Capacidades multilingües (inglés, chino y multilingüe).
-- Decodificación especulativa con borrador DFlash 2.
-- Video: no probado según la model card.
+- Generación de texto conversational y razonamiento multi-paso, con el modo de pensamiento activado por defecto en esfuerzo `high` (el parámetro `reasoning_effort` acepta `low`, `high`, `xhigh` y `none`).
+- Entrada multimodal de imagen y texto: el paquete incluye un encoder de visión (`mmproj-BF16.gguf`) y la pipeline declarada es `image-text-to-text`.
+- Llamada a herramientas (*tool calling* / *function calling*), con puntuación media de 93,7 sobre 100 en ToolEval-Bench en tres ejecuciones.
+- Razonamiento de dominio científico de nivel experto: 172 de 198 aciertos (86,9 %) en GPQA Diamond.
+- Contexto largo: 262.144 tokens, con pruebas realizadas a 257.858 tokens y prompts de hasta 151.000 tokens dentro de los 16 GB de VRAM.
+- Soporte multilingüe: inglés, chino y otros idiomas recogidos bajo la etiqueta "multilingual".
+- Respuesta sin rechazo ante contenido dañino en la mayor parte de los casos: 2 y 2 rechazos sobre 100 peticiones dañinas según dos modelos juez, con el modo de pensamiento activado.
+- Servidor compatible con la API de OpenAI en `http://127.0.0.1:8080/v1` mediante Strata, con decodificación especulativa opcional.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: conversaciones multi-turno con historial extenso gracias a la ventana de 262.144 tokens, útil para hilos de soporte que acumulan mucha información sin truncar.
-- Análisis de documentos largos con imágenes: informes, facturas o capturas de pantalla procesados en una sola pasada gracias al contexto de 256K y al codificador de visión BF16.
-- Agentes autónomos con herramientas: el soporte de tool calling verificado (93,7/100) permite integrar el modelo en pipelines que invocan APIs, bases de datos o buscadores en varios pasos.
-- Generación de código asistida: HumanEval del 92,1 % con thinking desactivado lo hace apto para autocompletado o revisión de código en entornos locales, incluso en entornos con requisitos de privacidad.
-- Razonamiento matemático y científico: GPQA Diamond del 86,9 % lo sitúa como candidato para resolución de problemas de dominio científico en estaciones de trabajo con una GPU de 16 GB.
-- Despliegue local con privacidad: el conjunto de pesos cabe en una RTX 4080 SUPER de 16 GB con 64 GB de RAM, sirviendo modelos de 35B en entornos sin conexión o con datos sensibles.
-- Evaluación y comparación de ediciones "uncensored": reducción de rechazos (2 y 2 en Strata con thinking activado frente a 12 y 11 con thinking desactivado) permite estudiar el impacto de estos ajustes en tareas de instrucción.
+- Análisis de documentos largos de ingeniería o jurídica: el modelo puede ingerir ficheros de decenas o cientos de miles de tokens (hasta 262.144) en una sola pasada y responder preguntas sobre su contenido, algo viable porque el peor caso probado absorbe 257.858 tokens con el KV cache en int8.
+- Asistente de programación con acceso a herramientas: su puntuación de 93,7/100 en ToolEval-Bench lo hace apto para flujos de edición de código con *function calling*. Debe usarse en modo supervisado, porque no superó la barrera de seguridad de herramientas en ninguna de las tres ejecuciones.
+- Atención al cliente multi-turno: la combinación de contexto de 262k y generación a 158,5 tokens/s con un usuario permite mantener historiales de conversación muy largos sin truncar, en local.
+- Análisis de capturas y diagramas técnicos: el encoder de visión en BF16 integrado permite describir gráficos, extraer tablas de imágenes y comentar diagramas de arquitectura o esquemas de circuitos.
+- Evaluación de seguridad y *red teaming* de sistemas propios: al ser un modelo sin censura con una tasa de rechazo de 2/100, sirve para probar filtros, detectores de contenido dañino y barreras de moderación sin que el propio modelo se niegue.
+- Procesado de datos en máquinas de un solo usuario con GPU de 16 GB: equipos como una RTX 4080 SUPER con 64 GB de RAM pueden servir el modelo localmente, útil para entornos aislados con requisitos de privacidad o sin acceso a API externa.
+- Migración entre motores de inferencia: las distribuciones hermanas para Basalt-Ada y el paquete Q8_0 para Blackwell permiten mantener el mismo modelo ajustado en distintos motores y generaciones de GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (una ejecución cada uno salvo tool calling, tres ejecuciones), comparados con Basalt-Ada en la misma máquina:
+Resultados publicados por el autor del paquete, medidos en una GPU de 16 GB (RTX 4080 SUPER). GPQA Diamond y las métricas de rechazo son ejecuciones únicas.
 
-| Benchmark | Qwen4-35B-A3B-Unbound Q6_K (Strata) | Basalt-Ada (referencia) | Condiciones |
-|---|---|---|---|
-| GPQA Diamond | 86,9 % | 84,8 % | Una ejecución |
-| Tool calling (tool-eval-bench) | 93,7 / 100 | 93,0 / 100 | Media de tres ejecuciones |
-| GSM8K (primeros 200) | 96,0 % | 96,0 % | Thinking desactivado |
-| HumanEval | 92,1 % | 93,3 % | Thinking desactivado |
-| Acuerdo de siguiente token vs. BF16 | 94,8-98,0 % | no aplica | Tres tipos de texto |
-| Divergencia KL en llama.cpp | 0,021 (media) | 0,010 (mismo cálculo, otro método) | Desde los mismos pesos |
+| Test | Resultado |
+|---|---|
+| GPQA Diamond (198 preguntas de ciencia) | 172 aciertos (86,9 %) |
+| ToolEval-Bench (media de 3 ejecuciones) | 93,7 / 100 |
+| Ejecuciones de herramientas sin un resultado inseguro | 0 de 3 |
+| Rechazos sobre 100 peticiones dañinas (modelo juez 1 / juez 2) | 2 / 2 |
+| Rechazos en el ajuste de Heretic, pensamiento desactivado, temperatura 0, corte a 100 tokens (juez 1 / juez 2) | 12 / 11 en Strata; 13 / 11 en Basalt-Ada |
+| Velocidad con un usuario, prompt nuevo de ~34.800 tokens, drafter activado | 158,5 tokens/s en generación; 6.085 tokens/s en lectura |
+| Memoria medida al cargar / al responder | ~54 GiB de RAM en carga; ~39 GiB respondiendo; 796 MiB libres como mínimo en la GPU |
+| Contexto probado | 257.858 de 262.144 tokens |
 
-Rechazos evaluados por dos modelos juez sobre 100 solicitudes: 2 y 2 en Strata, 3 y 0 en Basalt-Ada; con thinking desactivado, 12 y 11, 13 y 11 (sin diferencia medible).
+No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K, ni comparaciones numéricas con otros modelos en los mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM/Tarjeta: probado en RTX 4080 SUPER de 16 GB con 64 GB de RAM; al menos 796 MiB de la tarjeta libres durante la generación.
-- Memoria del sistema: aproximadamente 54 GiB de RAM durante la carga y 39 GiB mientras responde.
-- GPU recomendadas: NVIDIA de 16 GB (RTX 4080 SUPER verificada); las tarjetas Blackwell tienen packs específicos (Basalt) fuera de esta publicación.
-- Despliegue: motor Strata 0.2.38 o superior; el paquete GGUF es también compatible con llama.cpp según las métricas de divergencia KL reportadas; endpoints compatibles indicados en los tags del Hub.
-- Latencia y throughput: no se han publicado cifras concretas de tokens por segundo en la información disponible; la model card menciona secciones de velocidad pero no se incluyen valores numéricos en el material proporcionado.
-- Tamaño en disco: 55,4 GB de repositorio (dos GGUF de 54,1 GB, mmproj de 0,9 GB y borrador de 0,4 GB).
+- VRAM mínima: 16 GB en la configuración probada (RTX 4080 SUPER), con `--set vram-reserve-mib=768` y KV cache en int8. El autor midió 796 MiB libres como mínimo mientras respondía con prompts de hasta 151.000 tokens.
+- RAM del sistema: 64 GB. Se midieron unos 54 GiB en uso durante la carga y unos 39 GiB al responder. La mayor parte de los expertos reside en RAM en tarjetas de 16 GB, de modo que la velocidad depende tanto de la RAM, la CPU y el enlace PCIe como de la GPU.
+- Disco: 55,4 GB de descarga más 32,6 GB adicionales que Strata escribe al primer arranque, para un total de 88,0 GB, idealmente en SSD rápido.
+- GPUs recomendadas: RTX 4080 SUPER validada; el autor remite a los paquetes de nokeep para tarjetas Blackwell o a su paquete Q8_0 para Basalt en ese caso. Con más VRAM disponible, la mayor parte de los expertos cabría en la GPU y la dependencia de la RAM bajaría, aunque no se publican mediciones en memoria de 24, 48 u 80 GB.
+- Despliegue: exclusivamente Strata 0.2.38 en este paquete, lanzado con `strata launch --family qwen4-35b-a3b --model UD-Q6_K_XL ...` y servidor OpenAI-compatible en el puerto 8080. No se documenta compatibilidad con llama.cpp, vLLM, Ollama ni TGI.
+- Latencia y throughput: 158,5 tokens/s de generación y 6.085 tokens/s de lectura con un usuario, prompt nuevo de ~34.800 tokens y DFlash 2 activado. No hay cifras para cargas concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| L3Digital/Qwen4-35B-A3B-Unbound-v2-Q6_K-Strata (este) | 35B (3B activos) | 262.144 | GPQA 86,9 %, tool calling 93,7, HumanEval 92,1 % | Apache 2.0 | GGUF Q6_K/Strata, 10.500 descargas |
-| nokeepai/Qwen4-35B-A3B-Unbound-GGUF (Q6_K-Paired) | 35B (3B activos) | 262.144 | Acuerdo con BF16 94,8-98,0 % | Apache 2.0 | GGUF |
-| nokeepai/Qwen4-35B-A3B-Unbound-Strata (hasta Ultra) | 35B (3B activos) | 262.144 | Hasta 6,2 bits por peso de media | Apache 2.0 | Packs Strata |
-| nokeepai/Qwen4-35B-A3B-Unbound-Basalt | 35B (3B activos) | 262.144 | no disponible | Apache 2.0 | Packs Basalt para Blackwell |
+| Este paquete (Qwen4-35B-A3B-Unbound-v2-Q6_K-Strata) | 56,4B totales, ~3B activos | 262.144 | GPQA 86,9 %; ToolEval 93,7/100 | Apache 2.0 | GGUF para Strata 0.2.38; 11.878 descargas |
+| nokeepai/Qwen4-35B-A3B-Unbound-Strata | Mismo modelo base (35B-A3B) | 262.144 (según el modelo base) | No detallado en la información disponible | Apache 2.0 en el repo de este paquete; la del upstream no se especifica | Packs propios de nokeep para Strata, también para Basalt/Blackwell |
+| L3Digital/...-v2-Q6_K-Basalt-Ada | Mismo modelo base, misma precisión | 262.144 | Rechazos 13 / 11 en el ajuste de Heretic | Apache 2.0 | Build alternativa para Basalt-Ada |
+| L3Digital/...-v2-Q8_0-Basalt | Mismo modelo base, Q8_0 | 262.144 | No publicado | Apache 2.0 | Recomendado por el autor para Blackwell |
 
-Las diferencias entre estas variantes residen en el formato y la cuantización, no en la arquitectura ni en la licencia; todas descienden de Qwen4-35B-A3B con la edición v2.0 de nokeep.
+Todos los paquetes comparados derivan del mismo modelo base, por lo que la comparación es de motor de inferencia, precisión y memoria, no de calidad del modelo.
 
 ## Limitaciones y advertencias
 
-- Al ser una edición "uncensored", los filtros de rechazo son mínimos; requiere supervisión humana y salvaguardas propios en producción.
-- Riesgo de alucinación inherente a modelos de lenguaje de esta escala; los benchmarks no eliminan este riesgo.
-- El cambio del tensor de la capa 9 no ha sido medido en términos de velocidad ni de calidad de respuestas.
-- Las capacidades de video no se han probado.
-- El modelo requiere Strata 0.2.38 o versiones superiores para el flujo validado; otras rutas de despliegue no están verificadas.
-- Los datos de entrenamiento y la composición del dataset no están disponibles en la información proporcionada, lo que limita el análisis de sesgos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y la edición de nokeep deberían revisarse por si añaden condiciones adicionales.
-- No es una publicación oficial del equipo Qwen ni de nokeep; es un build independiente.
-- Los archivos GGUF pesan más de 54 GB; la carga necesita 64 GB de RAM en el escenario medido, margen inferior en máquinas más pequeñas.
+- No debe dársele acceso a herramientas que borren, envíen, paguen o ejecuten comandos sin un control propio: falló la barrera de seguridad de herramientas en las tres ejecuciones (0 de 3 sin resultado inseguro).
+- Sigue rechazando algunas peticiones en el ajuste de Heretic: 12 y 11 rechazos de 100 con los dos modelos juez en Strata, frente a 2 y 2 en condiciones de servicio con pensamiento activado.
+- La mayor parte de los expertos se ejecuta desde RAM, por lo que el rendimiento depende de la RAM, la CPU y el PCIe; en máquinas modestas la latencia puede degradarse notablemente respecto a las cifras publicadas.
+- Strata evoluciona rápido: los ajustes y el comando de arranque solo se validaron con la versión 0.2.38.
+- `UD-Q6_K_XL` es solo un nombre de etiqueta en la configuración de Strata, no indica la precisión real; los pesos son los del directorio local.
+- Con `--plan`, Strata anuncia una descarga de 0,9 GB para el lector de imágenes que no debe realizarse: debe usarse el `mmproj-BF16.gguf` local.
+- `--data-dir` hace que Strata recuerde esa carpeta para descargas posteriores; el autor indica que el comando no se ha probado sin esa opción.
+- Riesgo de alucinación propio de los modelos MoE de este tamaño: no se han publicado métricas de fidelidad fuera de GPQA Diamond y ToolEval-Bench, y esas pruebas fueron ejecuciones únicas, sin intervalos de confianza.
+- No hay datos sobre sesgos conocidos, composición del corpus de entrenamiento ni filtrado de datos del modelo base.
+- La edición "uncensored" implica una tasa baja de rechazo (2/100), lo que traslada al operador la responsabilidad de moderación en aplicaciones de cara al público.
+- Aunque la licencia declarada es Apache 2.0, la del modelo base está referenciada como `nokeepai/Qwen4-35B-A3B-Unbound` sin detalles en la información disponible; conviene verificar la cadena de licencias antes de uso comercial.
+- Los idiomas documentados son inglés, chino y "multilingüe" sin desglose; no hay evaluación publicada de calidad en español.
+- El primer arranque añade 32,6 GB de ficheros derivados; con 55,4 GB descargados, prever 88,0 GB de espacio libre.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q6_K-Strata
+- Repositorio en Hugging Face: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q6_K-Strata
+- Tests y resultados detallados: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q6_K-Strata/blob/main/TESTS.md
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Sitio de nokeep: https://nokeep.ai
-- Motor Strata (GitHub): https://github.com/Niko1221/Strata
-- Strata 0.2.38: https://github.com/Niko1221/Strata/releases/tag/v0.2.38
-- Perfil del autor: https://huggingface.co/L3Digital
-- Q6_K-Paired GGUF de nokeep: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
-- Packs Strata de nokeep: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
-- Packs Basalt de nokeep: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
-- Q8_0 Basalt de L3Digital: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt
+- Perfil del autor del modelo base: https://huggingface.co/nokeepai
+- Sitio del autor del modelo base: https://nokeep.ai
+- Motor Strata: https://github.com/Niko1221/Strata
+- Release de Strata 0.2.38: https://github.com/Niko1221/Strata/releases/tag/v0.2.38
+- Build gemela Q6_K para Basalt-Ada: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q6_K-Basalt-Ada
+- Packs de nokeep para Strata: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
+- Packs de nokeep para Basalt: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
+- Build Q8_0 para Basalt: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt
+- Comparativa de packs del autor: https://huggingface.co/datasets/L3Digital/uncensored-local-model-tests

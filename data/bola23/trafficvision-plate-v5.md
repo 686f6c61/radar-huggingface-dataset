@@ -2,90 +2,99 @@
 
 ## Resumen
 
-TrafficVision Plate V5 es un componente de deteccion y verificacion de matrículas publicado por el usuario bola23 dentro del proyecto TrafficVision AI. No es un modelo generativo ni de lenguaje: es un paquete con dos checkpoints de vision, un detector de objetos YOLO26n que propone cajas de matrícula dentro de recortes de vehiculos y un clasificador verificador MobileNetV3 Small que puntua cada recorte para descartar falsos positivos visualmente parecidos, como rejillas o soportes de matrícula vacios. El repositorio de Hugging Face ocupa 0.0 GB y acumula 0 descargas y 0 likes en el momento de la consulta.
+TrafficVision V5 es un paquete de detección y verificación de matrículas de vehículos publicado por el autor bola23 (Bola Maged) en Hugging Face. El sistema sigue una estrategia de dos etapas: un detector YOLO26n localiza candidatos a matrícula dentro de recortes de vehículos y un clasificador MobileNetV3-Small puntúa cada recorte para descartar objetos visualmente parecidos, como parrillas o soportes vacíos. La OCR y el recuperador temporal se ejecutan fuera de este paquete, en la aplicación TrafficVision.
 
-El pipeline completo del que forma parte encadena deteccion de vehiculos (RF-DETR), deteccion y verificacion de matrícula (este repo) y reconocimiento OCR (CCT-S), con recuperacion temporal usando fotogramas cercanos. La propuesta tecnica es relevante porque separa la verificacion de candidatos de la lectura de caracteres, una estrategia que reduce errores de OCR cuando el detector confunde elementos con forma de matrícula. El verifier reporta 142 de 152 recortes positivos retenidos sobre una particion agrupada por identidad de matrícula, dato que no mide tasa de falsos positivos ni exactitud extremo a extremo.
+El repositorio incluye dos checkpoints (plate-detector-v4.pt y plate-verifier-v5.pt) más un fichero SHA256SUMS para verificar integridad. La relevancia del modelo radica en la combinación de detección ligera con un verificador de muy bajo coste computacional, lo que permite procesar vídeo de tráfico en entornos con recursos limitados. La licencia es mixta: AGPL-3.0 para el detector (sujeto a términos de Ultralytics) y CC BY 4.0 para las contribuciones del autor en el verificador.
 
-La ficha cubre un modelo de vision para deteccion de objetos, por lo que varias filas de especificaciones (idiomas, cuantizacion, parametros exactos) no estan disponibles en la informacion publicada.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Dos etapas: detector YOLO26n (ultralytics) + verificador MobileNetV3 Small con cabeza lineal de dos clases |
-| Parametros totales | no disponible (no se publican conteos de parametros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision); entrada del detector 640 px, entrada del verificador 96 x 160 RGB |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible en la tarjeta; remite a los terminos de Ultralytics y a permisos de las fuentes de entrenamiento |
-| Formato de pesos | PyTorch (`.pt`): `plate-detector-v4.pt` y `plate-verifier-v5.pt`, mas `SHA256SUMS` |
+| Arquitectura | Two-stage: YOLO26n (detector) + MobileNetV3-Small (verificador) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponibles (modelo de visión, sin idioma) |
+| Licencia | Mixta: AGPL-3.0 (detector, términos Ultralytics) + CC BY 4.0 (verificador) |
+| Formato de pesos | PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-El primer modulo es un YOLO26n de una sola clase (matrícula) con inferencia a 640 pixeles y un umbral de suelo del detector de 0.20. El segundo es una MobileNetV3 Small que recibe recortes de 96 x 160 en RGB con normalizacion ImageNet y produce dos clases mediante una cabeza lineal. El detector propone cajas dentro de vehiculos ya rastreados y el verificador puntua cada recorte; en el pipeline V5 se aplica ademas recuperacion temporal con fotogramas cercanos para detecciones inciertas, y el OCR actua por separado sobre recortes aceptados de al menos 25 pixeles de ancho.
+El pipeline consta de dos modelos independientes. El detector plate-detector-v4.pt es un YOLO26n con una única clase (matrícula), inferencia a 640 píxeles y un umbral de detección de 0.20. Propone cajas de matrícula dentro de vehículos previamente rastreados. El verificador plate-verifier-v5.pt es una MobileNetV3-Small con entrada RGB de 96×160 píxeles, normalización ImageNet y una cabeza lineal de dos clases que puntúa cada recorte para filtrar falsos positivos. La OCR se ejecuta por separado sobre los recortes aceptados de al menos 25 píxeles de ancho.
 
-No se publican el volumen de tokens ni el dataset de entrenamiento (son modelos de vision, no de lenguaje), ni si hubo tecnicas de refuerzo o destilacion. Si se detalla que el detector fue reserializado para eliminar historial de entrenamiento y rutas de maquina, que sus 708 tensores de estado coinciden con el origen tras cargar con Ultralytics 8.4.231, y que el verificador es byte a byte identico al checkpoint congelado. El hash del archivo del detector difiere del baseline interno.
+El detector reporta un mAP50–95 de 76.81% en un conjunto de 3,573 imágenes de prueba (frente a 74.26% en la ronda 1). El verificador retuvo 125 de 152 recortes positivos con umbral 0.50 (frente a 96/152 del piloto); bajando el umbral a 0.1380 retuvo 142 de 152. La card también cita resultados de los modelos auxiliares del pipeline completo: RF-DETR Medium (62.7% mAP50–95 sobre 7,114 imágenes, +7.4 pp sobre línea base COCO) y CCT-S (80.1% exact match, 4.0 pp más). No se detallan en la información disponible la composición del dataset de entrenamiento, el número de tokens ni el uso de técnicas de refuerzo como RLHF o DPO.
 
 ## Capacidades
 
-- Deteccion de matrículas: localizacion de cajas de matrícula dentro de recortes de vehiculos con una unica clase.
-- Verificacion de candidatos: clasificacion binaria de recortes para filtrar rejillas, soportes vacios y otros lookalikes.
-- Integracion en pipeline de video: encaja entre deteccion de vehiculos (RF-DETR) y OCR, con recuperacion temporal usando fotogramas cercanos.
-- Procesamiento GPU: el script de ejemplo admite `--device cuda:0`.
-- Sin capacidades en la informacion disponible de: generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, vision generalista, audio o modo de pensamiento.
-- No hay soporte multilingue que documentar: no se publica identificacion de idioma ni de clases textuales.
+- Detección de matrículas en recortes de vehículos con YOLO26n a 640 px y umbral 0.20.
+- Verificación binaria (matrícula / no matrícula) de recortes con MobileNetV3-Small a 96×160 RGB.
+- Filtrado de falsos positivos visualmente parecidos: parrillas, soportes vacíos.
+- Puntuación de confianza por recorte para decidir qué pasa a OCR (≥25 px de ancho).
+- Integración con recall temporal: el pipeline completo recupera detecciones inciertas usando fotogramas adyacentes e IDs de track.
+- Verificación de integridad de pesos mediante SHA256SUMS.
+- Modo de inferencia con GPU (`--device cuda:0`) o CPU.
+- Sin capacidades de texto, tool calling, agentes ni multilingües (es un modelo puramente visual).
 
 ## Casos de uso
 
-- Control de acceso en aparcamiento: el detector localiza matrículas en recortes de vehiculos y el verificador elimina falsos positivos antes de pasar el recorte al OCR, de modo que solo se leen candidatos con alta probabilidad de ser matrícula real.
-- Lectura de matrículas en tramos de carretera o peajes: con el detector como primera fase y la recuperacion temporal del pipeline V5, se puede consolidar la lectura de una matrícula a partir de varios fotogramas cuando una deteccion individual es incierta.
-- Analisis offline de grabaciones: se procesa un MP4 con `scripts/annotate_traffic_v5.py` para anotar la salida con cajas de matrícula y verificacion, util en auditoria de trafico o inventario de flota.
-- Filtrado de candidatos en pipelines de OCR existentes: el verificador MobileNetV3 Small (96 x 160) es barato de ejecutar y puede insertarse antes de un OCR propio para reducir llamadas y errores por recortes erroneos.
-- Prototipos de investigacion en vision: el repo sirve como base para estudiar la separacion entre deteccion y verificacion en tareas de deteccion de objetos con clases visualmente confundibles.
-- Integracion en sistemas de videovigilancia en borde: al tratarse de dos modelos ligeros (YOLO26n y MobileNetV3 Small) con entradas de 640 px y 96 x 160, son candidatos razonables para GPUs de consumo o embebidas, aunque no se publican latencias medidas.
+- Control de acceso en aparcamientos: el detector localiza matrículas en fotogramas de entrada y el verificador descarta falsos positivos antes de pasar el recorte a OCR, con umbral ajustable según la tasa de falsos positivos tolerada.
+- Analítica de tráfico urbano: procesar vídeo de cámaras fijas para contar vehículos y extraer matrículas combinando este paquete con OCR y el tracker de TrafficVision.
+- Sistemas de peaje o telepeaje: detectar y verificar matrículas en flujo continuo con hardware modesto gracias a la ligereza de YOLO26n y MobileNetV3-Small.
+- Auditoría de infracciones en vía pública: combinar detección de matrícula con el detector de vehículos (RF-DETR) del proyecto principal para registrar eventos.
+- Prototipado en borde (edge): desplegar el par detección + verificación en dispositivos con GPU consumer o incluso CPU para demos y pruebas de concepto.
+- Canalización de OCR selectivo: usar el verificador con umbral calibrado (0.50 o 0.1380) para reducir el número de recortes enviados a OCR y abaratar el coste de inferencia.
+- Recuperación temporal en vídeo: aprovechar los IDs de track y los fotogramas adyacentes del pipeline TrafficVision para reducir cambios de decisión (el autor reporta reducción de 54 a 44 en replay de un minuto).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo y métrica | Línea base | Adaptado | Cambio | Conjunto de prueba |
+|---|---:|---:|---:|---|
+| RF-DETR Medium · mAP50–95 (5 clases) | 55.3% (COCO) | 62.7% | +7.4 pp | 7,114 imágenes |
+| YOLO26n · mAP50–95 (matrícula) | 74.26% (ronda 1) | 76.81% (V4) | +2.55 pp | 3,573 imágenes |
+| MobileNetV3-Small · positivos retenidos @0.50 | 96/152 (piloto) | 125/152 (V5) | +29 recortes | 152 recortes positivos |
+| CCT-S · exact match | 76.1% (v2 original) | 80.1% (blend) | +4.0 pp | 841 recortes de 270 matrículas |
 
-El unico dato cuantitativo publicado es del verificador: con un umbral de 0.13802316784858704 retuvo 142 de 152 recortes positivos sobre una particion agrupada por identidad de matrícula. La propia tarjeta advierte que esta medida no mide tasa de falsos positivos ni exactitud extremo a extremo. No hay cifras de mAP, precision o recall para el detector, ni de OCR en este repositorio.
+Replay temporal de un minuto: el filtro temporal aceptó 3,310 de 5,178 propuestas; la recuperación subió a 3,393 y redujo los cambios de decisión de 54 a 44. No hay etiquetas exhaustivas para estimar precisión en ese replay.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al tratarse de YOLO26n y MobileNetV3 Small, el consumo previsible es bajo (tipicamente por debajo de 2-4 GB en FP16 con lotes pequenos), pero no hay medicion publicada.
-- GPU recomendadas: no disponible de forma explicita. El ejemplo usa `device cuda:0`; por tamano de los modelos son compatibles con GPUs de consumo, pero no se documenta que modelos concretos se han probado.
-- Cabe en GPU de consumo: previsiblemente si (YOLO26n a 640 px y MobileNetV3 Small a 96 x 160 son arquitecturas ligeras), sin datos verificados.
-- Opciones de despliegue: PyTorch con Ultralytics 8.4.231 para el detector y el verificador; el repo no documenta exportaciones a ONNX, TensorRT, GGUF ni integraciones con vLLM, llama.cpp, Ollama o TGI (estas ultimas no aplican a modelos de vision).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible explícitamente; por el tamaño de los modelos (YOLO26n y MobileNetV3-Small) se trata de un paquete muy ligero, apto para GPU consumer e incluso CPU.
+- GPU recomendadas: no especificadas en la información; el único ejemplo de uso emplea `cuda:0`, es decir, una GPU discreta.
+- Compatibilidad con consumer GPU: muy alta por el tamaño de los modelos (no requiere A100/H100).
+- Opciones de despliegue: el autor distribuye código de inferencia desde el repositorio TrafficVision-AI (`scripts/annotate_traffic_v5.py`) y una imagen Docker (`bmaged23/trafficvision`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de visión de este tipo).
+- Latencia y throughput: no disponibles. Sí se reporta el conteo de propuestas procesadas en el replay temporal (5,178 propuestas en un minuto de vídeo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| TrafficVision Plate V5 | YOLO26n + MobileNetV3 Small | no disponible | 640 px (detector), 96 x 160 (verificador) | 142/152 positivos retenidos por el verificador | no disponible (remite a Ultralytics) | Hugging Face, 0 descargas |
-| Detector YOLO generico de ultralytics | Detector de objetos | no disponible en la fuentes | 640 px | no disponible | AGPL / terminos Ultralytics | disponibilidad publica de Ultralytics |
-| Modelos OCR de matrículas especificos | Reconocimiento de texto | no disponible | variable | no disponible | variable | no disponible |
+| Modelo | Arquitectura | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TrafficVision V5 (detector + verificador) | YOLO26n + MobileNetV3-Small | 640 px (detector), 96×160 (verificador) | 76.81% mAP50–95 (detector) | Mixta: AGPL-3.0 + CC BY 4.0 | Hugging Face (bola23/trafficvision-plate-v5) |
+| RF-DETR Medium (usado en el pipeline completo) | Transformer de detección | No disponible | 62.7% mAP50–95 (5 clases) | No disponible | Proyecto TrafficVision-AI |
+| CCT-S (lector OCR del pipeline) | No disponible | Recortes de matrícula | 80.1% exact match | No disponible | Proyecto TrafficVision-AI |
 
-La comparativa se limita a categorias: no hay en la informacion proporcionada datos de benchmarks de terceros ni de modelos comparables concretos dentro del mismo proyecto TrafficVision, por lo que no es posible cuantificar diferencias de precision o velocidad.
+Nota: RF-DETR y CCT-S se mencionan en la card como componentes auxiliares del pipeline completo, no como sustitutos directos del detector+verificador publicado aquí.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos de dataset ni de dominio; la tarjeta senala que rotulaciones de camiones, soportes vacios, brillos y oclusiones pueden confundir al sistema.
-- Riesgo de alucinacion: no aplica en sentido estricto (no es un modelo de lenguaje), pero si hay riesgo de falsos positivos y falsos negativos en las cajas propuestas por el detector y de errores de lectura en la fase OCR.
-- El unico dato de evaluacion (142/152) no mide tasa de falsos positivos ni exactitud extremo a extremo; el rendimiento real del pipeline no esta cuantificado.
-- Cada fase necesita modelos adicionales: deteccion de vehiculos (RF-DETR) y OCR (CCT-S); este repositorio por si solo no completa el flujo.
-- Licencia: no disponible en la tarjeta. Se remite a los terminos de Ultralytics y a los permisos de las fuentes de entrenamiento; la tarjeta no otorga derechos independientes sobre los datos de entrenamiento. Antes de redistribuir o usar comercialmente hay que revisar esas condiciones.
-- Es un candidato de investigacion segun la propia tarjeta; no esta marcado como listo para produccion.
-- Los identificadores reconocidos deben considerarse datos sensibles y verificarse manualmente.
-- Los archivos son checkpoints PyTorch: hay que comprobar los hashes con `SHA256SUMS` antes de cargarlos.
-- El hash del detector difiere del baseline interno, aunque los tensores de estado coinciden tras cargar con Ultralytics 8.4.231.
+- Sesgos: no se documentan sesgos específicos en la información disponible; el rendimiento puede degradarse con matrículas mal iluminadas, parcialmente ocluidas o muy pequeñas (el OCR exige recortes de ≥25 px de ancho).
+- Riesgo de alucinación/falso positivo: el verificador tiene una tasa explícitamente no cuantificada; la card advierte que los conteos de positivos retenidos no miden falsos positivos ni precisión end-to-end.
+- Licencia: mixta (AGPL-3.0 para el detector bajo términos de Ultralytics; CC BY 4.0 para el verificador). Revisar cada permiso antes de redistribuir; el uso comercial del detector está condicionado a la AGPL-3.0 y a los términos de Ultralytics.
+- Restricciones de redistribución: las imágenes de entrenamiento y los componentes de terceros conservan sus propios términos y no están cubiertos por la licencia del autor.
+- Dependencia del pipeline completo: el paquete publicado solo cubre detección y verificación; la OCR, el recuperador temporal y el detector de vehículos (RF-DETR) son descargas separadas del proyecto TrafficVision.
+- Seguridad: la card recomienda verificar los checkpoints con `sha256sum -c SHA256SUMS` antes de cargarlos, dado que son ficheros PyTorch.
+- Revisión: el repositorio se creó el 29 de diciembre de 2026 y tiene 62 descargas y 1 like; no hay evidencia de adopción amplia.
 
 ## Enlaces
 
-- [Ficha en Hugging Face](https://huggingface.co/bola23/trafficvision-plate-v5)
-- [Archivos del repositorio (revision fijada)](https://huggingface.co/bola23/trafficvision-plate-v5/tree/11deb4f2674c8498cf17eee0cb6d87b3d89b820d)
-- [Proyecto TrafficVision AI en GitHub](https://github.com/bmaged23/TrafficVision-AI)
-- [Modelo de deteccion de vehiculos (RF-DETR Medium)](https://huggingface.co/bola23/trafficvision-vehicle-rfdetr-medium)
-- [Modelo de OCR de matrículas (CCT-S)](https://huggingface.co/bola23/trafficvision-plate-ocr-cct-s)
-- [Licencia de Ultralytics](https://www.ultralytics.com/license)
+- Hugging Face: https://huggingface.co/bola23/trafficvision-plate-v5
+- Repositorio GitHub: https://github.com/bmaged23/TrafficVision-AI
+- Imagen Docker: https://hub.docker.com/r/bmaged23/trafficvision
+- Tablas de evaluación: https://github.com/bmaged23/TrafficVision-AI/blob/master/docs/evaluation/README.md
+- Peso del detector: https://huggingface.co/bola23/yolo26n-plate-detection
+- Peso del verificador: https://huggingface.co/bola23/mobilenetv3-small-plate-verification
+- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html
+- Términos de Ultralytics: https://www.ultralytics.com/license
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Fichero de licencia del repo: https://huggingface.co/bola23/trafficvision-plate-v5/blob/main/LICENSE.md
+- Árbol de ficheros: https://huggingface.co/bola23/trafficvision-plate-v5/tree/main

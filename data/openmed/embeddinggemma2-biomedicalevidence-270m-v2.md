@@ -2,105 +2,102 @@
 
 ## Resumen
 
-EmbeddingGemma2-BiomedicalEvidence-270M-v2 es un modelo de embeddings de frases especializado en recuperación de evidencia biomédica, desarrollado por OpenMed como ajuste fino de google/embeddinggemma-2. Convierte preguntas de salud en inglés y pasajes de respuesta en vectores de 768 dimensiones normalizados, de modo que cada pregunta queda más cerca de los pasajes que la responden. Está entrenado y evaluado para buscar respuestas en FAQ médicas e información para pacientes.
+EmbeddingGemma2-BiomedicalEvidence-270M-v2 es un modelo de embeddings densos orientado a la recuperacion de respuestas a preguntas medicas en ingles. Lo desarrolla OpenMed, un proyecto que publica modelos y herramientas abiertas para texto clinico y biomedico, y se obtiene mediante ajuste fino del modelo base google/embeddinggemma-2. Su funcion es convertir preguntas y pasajes en vectores de 768 dimensiones normalizados, de modo que cada pregunta quede mas proxima a los fragmentos que la responden.
 
-El modelo tiene 271.002.648 parámetros (solo el codificador de texto), una ventana máxima de entrada de 512 tokens y un tamaño de repositorio de 1,1 GB en formato safetensors. Se publica con licencia Apache-2.0 y puede ejecutarse en CPU, lo que lo hace apto para despliegues locales con requisitos de privacidad propios del ámbito clínico. Su relevancia actual reside en la combinación de un tamaño reducido, licencia permisiva y prefijos de tarea definidos explícitamente para consultas y documentos.
+Con 271,0 millones de parametros y una ventana maxima de 512 tokens, el modelo esta pensado para busqueda semantica sobre bases de FAQ medicas e informacion para pacientes, no para generacion de texto. Se distribuye con licencia Apache-2.0 y con la libreria sentence-transformers, lo que facilita su despliegue en CPU o GPU. Su relevancia actual radica en que ofrece una alternativa abierta y ligera para sistemas de recuperacion en el ambito sanitario, con prefijos de tarea especificos para consultas y documentos y un conjunto de metricas declaradas sobre MedQuAD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo transformer derivado de EmbeddingGemma 2 (modelo de embeddings de oraciones) |
-| Parametros totales | 271.002.648 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens de entrada máxima |
-| Tipos de cuantizacion | Precisión nativa en float32 o bfloat16 (el autor indica explícitamente no usar float16); no se declaran cuantizaciones GGUF ni formatos comprimidos |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Encoder de texto tipo EmbeddingGemma 2 (solo codificador de texto, sin pesos de imagen, audio o video) |
+| Parametros totales | 271.002.648 (271,0 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens maximos de entrada |
+| Tipos de cuantizacion | float32 o bfloat16; nunca float16 |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Dimension de salida | 768 (vector de norma unitaria) |
-| Prefijos de tarea | Consultas: `task: search result | query: `; documentos: `title: none | text: ` |
-| Modelo base | google/embeddinggemma-2 |
+| Formato de pesos | safetensors (repo de 1,1 GB) |
+| Dimension del embedding | 768, vector de longitud unitaria (producto escalar = similitud coseno) |
+| Prefijos de tarea | Preguntas: `task: search result \| query: `; respuestas: `title: none \| text: ` |
 | Libreria | sentence-transformers |
 | Pipeline | sentence-similarity |
+| Modelo base | google/embeddinggemma-2 (finetune) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al codificador de texto de EmbeddingGemma 2, un transformer de 271 millones de parámetros que produce embeddings de 768 dimensiones. El autor aclara que el repositorio contiene únicamente el codificador de texto: no hay pesos de imagen, audio ni vídeo, aunque el procesador de EmbeddingGemma 2 importa clases de imagen al cargarse y por ello se recomienda la instalación con el extra de imagen. Los vectores de salida tienen norma unitaria, de modo que el producto escalar entre dos vectores equivale a su similitud coseno.
+El modelo es un encoder de texto de arquitectura EmbeddingGemma 2 que produce representaciones densas de 768 dimensiones. Se obtiene por ajuste fino (finetune) del modelo google/embeddinggemma-2, del que hereda el procesador y la logica de prefijos de tarea. No existe en este repositorio ninguna rama multimodal: la model card indica explicitamente que solo se incluyen pesos del codificador de texto y que no hay pesos de imagen, audio ni video. La libreria `sentence-transformers` requiere instalar el extra `[image]` porque el procesador de EmbeddingGemma 2 importa sus clases de imagen al cargarse, aunque la carga sea solo de texto.
 
-El ajuste fino está orientado a una tarea concreta: recuperación densa de pregunta médica a pasaje de respuesta. El modelo utiliza prefijos de tarea diferenciados para consultas y documentos, lo que condiciona tanto el entrenamiento como la evaluación. No se dispone en la información proporcionada de datos sobre volumen de tokens de entrenamiento, composición del corpus, ni sobre el uso de técnicas de alineación como RLHF o DPO. El autor recomienda ejecutar el modelo en float32 o bfloat16 y advierte de que no debe usarse float16.
+El entrenamiento y la evaluacion corren a cargo de OpenMed y se orientan a una tarea concreta: recuperacion de respuestas medicas pregunta-fragmento. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; estos datos figuran como no disponibles. El detalle operativo mas relevante es el esquema de prefijos diferenciado para consulta y documento, obligatorio para reproducir el comportamiento esperado, y la restriccion de precision (float32 o bfloat16, nunca float16).
 
 ## Capacidades
 
-- Generación de embeddings de texto con `sentence-transformers` para tareas de similitud de oraciones y extracción de características.
-- Recuperación densa de evidencia (dense retrieval): mapea preguntas médicas y pasajes de respuesta al mismo espacio vectorial de 768 dimensiones.
-- Búsqueda semántica sobre corpus biomédicos y de salud para consumidores.
-- Respuesta a preguntas extractiva mediante recuperación: selecciona los pasajes más probables de contener la respuesta a una pregunta formulada.
-- Uso de prefijos de tarea predefinidos para separar el rol de consulta y el de documento, lo que mejora la coherencia de las puntuaciones.
-- Ejecución local en CPU, sin necesidad de GPU, y compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
-- No dispone de capacidades de generación de texto, razonamiento conversacional, tool calling, agentes, visión, audio ni modo de pensamiento; es un codificador de embeddings, no un modelo generativo.
+- Generacion de embeddings densos de 768 dimensiones normalizados a longitud unitaria, aptos para busqueda por similitud coseno.
+- Recuperacion semantica pregunta-respuesta en dominios medicos y biomedicos.
+- Codificacion de consultas y de pasajes mediante prefijos de tarea especificos (`task: search result | query: ` y `title: none | text: `).
+- Similitud semantica de frases y textos cortos (pipeline sentence-similarity).
+- Extraccion de caracteristicas (feature-extraction) para sistemas de ranking o clasificacion aguas abajo.
+- Funcionamiento en CPU, segun indica la model card.
+- Soporte de entrada solo textual, en ingles.
+- No dispone de tool calling, function calling, capacidad de agentes, razonamiento multi-paso, modo de pensamiento ni vision, al no ser un modelo generativo.
 
 ## Casos de uso
 
-- Buscador de respuestas en FAQ médicas: indexar un conjunto de respuestas (por ejemplo, las 15.139 respuestas de MedQuAD) y recuperar las más relevantes para cada pregunta del paciente mediante similitud coseno sobre los embeddings. El modelo está entrenado y evaluado precisamente para esta tarea.
-- Asistente de información para pacientes en local: desplegar en CPU un motor de recuperación que devuelva pasajes sobre síntomas, tratamientos y vacunas sin enviar datos de salud a servicios externos, gracias a la licencia Apache-2.0 y a su tamaño de 271M.
-- Triage de consultas sanitarias: clasificar o enrutar preguntas entrantes hacia secciones de un manual clínico comparando el embedding de la consulta con los de cada sección mediante un pipeline de RAG sobre corpus internos.
-- Búsqueda semántica en portales de salud pública: permitir consultas en lenguaje natural sobre documentación de salud usando los prefijos `task: search result | query: ` y `title: none | text: ` para indexar y consultar de forma consistente.
-- Construcción de índices vectoriales para sistemas de RAG en aplicaciones de investigación biomédica: el modelo actúa como codificador de recuperación y se combina con un generador posterior que redacte la respuesta a partir de los pasajes recuperados.
-- Evaluación y verificación de respuestas de modelos generativos: recuperar la evidencia que sustenta una afirmación médica comparando el embedding de la afirmación con los de un corpus de referencia, útil como paso de comprobación de alucinaciones.
-- Deduplicación y agrupación de pasajes clínicos: calcular embeddings de fragmentos de documentación médica para detectar contenidos redundantes o agrupar temas relacionados mediante similitud.
+- Busqueda de respuestas en FAQ medicas: se codifica cada pregunta con el prefijo de consulta y cada respuesta con el prefijo de documento; el recuperador devuelve las respuestas con mayor similitud coseno. El modelo esta optimizado para este escenario (MedQuAD, 15.139 respuestas).
+- Asistentes de informacion para pacientes: al indexar una base de informacion sanitaria en ingles, un chatbot puede recuperar primero los fragmentos relevantes y pasarlos despues a un LLM generador, reduciendo el riesgo de respuestas sin respaldo documental.
+- Deduplicacion y agrupacion de preguntas frecuentes: al proyectar preguntas en el espacio de 768 dimensiones, se detectan consultas duplicadas o equivalentes para consolidar un banco de preguntas.
+- Enrutado de consultas a especialidades: se construyen embeddings de referencia por especialidad y se asigna cada consulta nueva a la mas proxima, como paso previo a un sistema de triaje de texto no diagnostico.
+- Clasificacion y etiquetado de corpus clinicos: los embeddings sirven como entrada para clasificadores ligeros (regresion logistica, SVM) sobre textos breves de salud.
+- Recuperacion dentro de pipelines RAG sobre documentacion en ingles: el modelo cabe holgadamente en memoria y puede ejecutarse en CPU o en GPU de gama baja, por lo que es viable indexar y consultar en entornos con recursos limitados.
+- Sistemas de busqueda interna para equipos que trabajan con material formativo sanitario en ingles: 512 tokens de contexto son suficientes para pasajes y respuestas de FAQ.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index, no verificados, sobre MedQuAD (1.966 preguntas de desarrollo reservadas y 15.139 respuestas):
+Resultados declarados por el autor en la model card (`verified: false`), en la tarea de recuperacion de respuestas de FAQ medicas sobre el split de desarrollo reservado de MedQuAD (1.966 preguntas, 15.139 respuestas):
 
-| Metrica | Valor |
-|---|---|
-| NDCG@10 | 91,76 |
-| Recall@10 | 95,79 |
-| MRR@10 | 91,12 |
-| Recall@1 | 82,95 |
+| Modelo | Dataset | NDCG@10 | MRR@10 | Recall@10 | Recall@1 |
+|---|---|---|---|---|---|
+| EmbeddingGemma2-BiomedicalEvidence-270M-v2 | MedQuAD (held-out development) | 91,76 | 91,12 | 95,79 | 82,95 |
 
-No se han publicado en la información disponible comparaciones con otros modelos en estos benchmarks, ni resultados sobre tareas distintas de la recuperación de respuestas de FAQ médicas.
+No se han publicado en la informacion disponible resultados de benchmarks adicionales ni comparaciones oficiales con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB en float32 (271M parámetros); en bfloat16, alrededor de 0,55 GB.
-- El autor indica que el modelo funciona en CPU, por lo que no requiere GPU y puede ejecutarse en máquinas sin acelerador.
-- GPU recomendadas: no disponibles como requisito; cualquier GPU con al menos 2 GB de memoria puede alojarlo en float32. No procede cuantización a float16 según el autor.
-- Cabe en GPUs de consumo (por ejemplo, RTX 3060 o superiores) y en entornos sin GPU. El tamaño reducido lo hace adaptable a contenedores y servicios con memoria limitada.
-- Opciones de despliegue: carga directa con `sentence-transformers` (`pip install -U "sentence-transformers[image]"`); los tags del Hub incluyen `endpoints_compatible`, por lo que es compatible con los endpoints de Hugging Face. No se declaran formatos GGUF ni integración explícita con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 271 M de parametros, aproximadamente 1,1 GB en float32 y unos 0,55 GB en bfloat16, mas el overhead de activaciones y del tokenizador; cantidades modestas que permiten ejecucion en CPU.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; no se requiere hardware de datacenter. Modelos como RTX 4090, A100 o H100 son sobredimensionados para esta carga.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna; tambien se ejecuta en CPU, como afirma la model card.
+- Opciones de despliegue: sentence-transformers (libreria principal); al ser un encoder de texto en safetensors, puede exponerse mediante marcos de embeddings y servidores de inferencia compatibles con sentence-transformers. No se documentan en la informacion disponible adaptaciones especificas a llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput estimados: no disponible; no se proporcionan mediciones.
+- Restriccion de precision: usar float32 o bfloat16, nunca float16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OpenMed/EmbeddingGemma2-BiomedicalEvidence-270M-v2 | 271M | 512 tokens | Recuperación densa biomédica (inglés) | Apache-2.0 | Hugging Face / sentence-transformers |
-| google/embeddinggemma-2 | No disponible | No disponible | Embeddings de texto generalistas | No disponible en la información proporcionada | Base del modelo de esta ficha en Hugging Face |
-| Alternativas biomédicas de misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos comparativos oficiales en la informacion proporcionada. Como referencia estructural, el modelo base google/embeddinggemma-2 comparte arquitectura y tamano (271 M), pero no se han publicado en esta ficha sus metricas en MedQuAD ni resultados comparables con otras variantes biomedicas de OpenMed.
 
-En la información proporcionada solo se identifica el modelo base google/embeddinggemma-2 como referencia directa; no se dispone de datos comparativos de parámetros, contexto, rendimiento ni licencias de otros encoders biomédicos de recuperación de tamaño comparable.
+| Modelo | Parametros | Contexto | Licencia | Datos comparativos |
+|---|---|---|---|---|
+| EmbeddingGemma2-BiomedicalEvidence-270M-v2 | 271 M | 512 tokens | Apache-2.0 | NDCG@10 91,76 en MedQuAD (declarado) |
+| google/embeddinggemma-2 (base) | 271 M | no disponible | no disponible en la informacion | no disponible |
+| Otras variantes de OpenMed | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; las consultas o pasajes en otros idiomas no han sido entrenados ni evaluados.
-- La ventana máxima de entrada es de 512 tokens, por lo que pasajes más largos deben trocearse antes de codificarse.
-- El autor advierte explícitamente de que no se debe usar float16; debe usarse float32 o bfloat16.
-- Es un codificador de texto: no hay peso de imagen, audio o vídeo, y no genera texto ni responde preguntas por sí solo.
-- La evaluación se limita a una tarea de recuperación sobre MedQuAD; no se declaran resultados en otros dominios clínicos ni para otros idiomas.
-- Riesgo de alucinación: derivado del uso posterior en pipelines RAG; el modelo solo recupera pasajes, pero un generador que consuma estos resultados puede producir respuestas no sustentadas, especialmente si el recall@1 es del 82,95 % y la evidencia correcta queda fuera del primer resultado.
-- No se documentan sesgos demográficos o clínicos específicos en la información disponible, pero un modelo entrenado para recuperación sobre FAQ médicas puede reproducir los sesgos del corpus fuente.
-- La licencia Apache-2.0 permite uso comercial sin restricciones de redistribución, siempre que se conserven las condiciones de la licencia.
-- El ejemplo de la model card requiere prefijos específicos; omitirlos degrada la calidad de las puntuaciones de similitud.
-- No se documentan garantías clínicas ni validación regulatoria; el modelo no debe utilizarse como herramienta de diagnóstico sin supervisión profesional.
+- Solo ingles: la model card declara el idioma `en`; no se garantiza rendimiento en castellano ni en otros idiomas.
+- Ventana de entrada limitada a 512 tokens: los documentos largos deben fragmentarse antes de la codificacion.
+- El modelo no genera texto ni razona: es un codificador de embeddings; cualquier respuesta final debe producirla otro componente.
+- Sesgos: no se documentan analisis de sesgos en la informacion disponible; al entrenarse sobre datos medicos en ingles (MedQuAD), puede reflejar sesgos del corpus sanitario de origen.
+- Riesgo de alucinacion: no aplica directamente a un modelo de embeddings, pero los resultados de recuperacion pueden ser erroneos si los prefijos no se aplican correctamente o si el corpus de destino difiere del dominio de entrenamiento.
+- Precision: no usar float16; la model card solo valida float32 y bfloat16.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribucion correspondientes; no se describen restricciones adicionales en la informacion disponible.
+- Metrica de evaluacion no verificada: los resultados de MedQuAD figuran con `verified: false`, por lo que conviene reproducirlos antes de tomar decisiones de produccion.
+- Advertencia de uso clinico: aunque el dominio sea sanitario, no se documentan validaciones clinicas; el uso en entornos asistenciales reales requiere evaluacion propia y supervision profesional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OpenMed/EmbeddingGemma2-BiomedicalEvidence-270M-v2
-- Organización OpenMed: https://huggingface.co/OpenMed
-- SDK OpenMed en GitHub: https://github.com/maziyarpanahi/openmed
-- Paquete OpenMed en PyPI: https://pypi.org/project/openmed/
+- Organizacion OpenMed en Hugging Face: https://huggingface.co/OpenMed
+- OpenMed SDK (GitHub): https://github.com/maziyarpanahi/openmed
+- OpenMed SDK (PyPI): https://pypi.org/project/openmed/
 - OpenMed en X: https://x.com/OpenMed_AI
-- Artículo arXiv 2508.01630: https://arxiv.org/abs/2508.01630
-- Artículo arXiv 2610.37364: https://arxiv.org/abs/2610.37364
+- Modelo base: google/embeddinggemma-2 (referenciado en los metadatos como `base_model`)
+- Articulos referenciados en los tags del repo: arXiv:2508.01630 y arXiv:2610.37364

@@ -2,92 +2,99 @@
 
 ## Resumen
 
-standard-CPT.Qwen3-8B-Base.40M.statML-arxiv.best es un modelo derivado de Qwen/Qwen3-8B-Base obtenido mediante continued pretraining (CPT) con prediccion estandar del siguiente token, sin modo de razonamiento explicito (el autor lo etiqueta como "thoughtless"). Lo desarrolla el usuario JackHsieh y se publica bajo licencia Apache 2.0. El objetivo del experimento es adaptar el modelo base a un dominio concreto de estadistica y machine learning extraido de arXiv, midiendo el efecto de distintas tasas de aprendizaje y de la mezcla de datos de replay.
+standard-CPT.Qwen3-8B-Base.40M.statML-arxiv.best es un checkpoint derivado de Qwen/Qwen3-8B-Base obtenido mediante continuación de pre-entrenamiento (CPT, *continued pre-training*) "estándar", es decir, sin generar pensamientos o trazas de razonamiento intermedias. Lo publica el usuario JackHsieh (Hugging Face) como parte del trabajo TRIP ("Thoughtful Prediction for Data-Efficient Pretraining", arXiv 2612.05253), donde actúa como línea base del ajuste de Qwen3-8B sin pensamientos en el apartado §5.2.
 
-El modelo conserva la arquitectura y el tamano del Qwen3-8B-Base original: 8.190.735.360 parametros totales en formato safetensors, con un repositorio de 32,8 GB que corresponde a los pesos en fp32 exportados sin casting. El entrenamiento se realizo sobre una ventana i.i.d. de 40 millones de tokens del corpus statML-arxiv, con un 25 % de replay procedente de DCLM, durante 2 epocas y 812 pasos, usando 8 GPU H100 con FSDP2, pesos maestros en fp32 y computo en bf16.
+El modelo parte de los 8.190.735.360 parámetros de Qwen3-8B-Base y se especializa en el dominio stat.ML de arXiv: se entrenó sobre los primeros 9.728 documentos de la ventana de entrenamiento de 40 millones de tokens del dataset statML-arxiv.train-160M.test-20M, con un 25 % de reinyección de documentos de replay procedentes de dclm-replay.32B-tokens para mitigar el olvido catastrófico. La relevancia actual radica en que sirve como referencia metodológica: mide cuánto se obtiene con CPT convencional frente a los métodos propuestos en TRIP sobre el mismo presupuesto de datos y la misma inicialización.
 
-La relevancia de esta ficha es acotada: no se trata de un modelo generalista nuevo ni de un lanzamiento con benchmarks publicos, sino de un checkpoint de investigacion que documenta una receta reproducible de CPT sobre Qwen3-8B-Base. Su interes esta en el detalle de hiperparametros, la curva de validacion (1,19870 nats/token en el split de test de 20M de tokens) y la posibilidad de reutilizar el pipeline para adaptar Qwen3-8B a otros dominios tecnicos.
+El resultado reportado por el autor es una NLL de validación de 1,1943 nats por token. Se distribuye en formato safetensors bajo licencia Apache 2.0 y es compatible con transformers y text-generation-inference, con un tamaño de repositorio de 32,8 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B-Base) |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (documentos de entrenamiento de 4096 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only de la familia Qwen3 (heredada de Qwen/Qwen3-8B-Base) |
+| Parámetros totales | 8.190.735.360 |
+| Parámetros activos | no disponible (no es un modelo MoE según los metadatos) |
+| Longitud de contexto | no disponible en la model card; la longitud de secuencia usada en entrenamiento fue de 4.096 tokens |
+| Tipos de cuantización | no disponible (el repo solo publica pesos en safetensors; no se listan variantes GGUF ni AWQ/GPTQ) |
+| Idiomas soportados | inglés (etiqueta `en` en la model card; el campo de idiomas del Hub figura como no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (copia maestra fp32, exportada sin casting) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-8B-Base, un transformer decoder-only de 8,19 mil millones de parametros. El CPT no introduce cambios arquitectonicos: se reutiliza el mismo grafo y se ajustan los pesos con prediccion estandar del siguiente token, sin etiquetas de razonamiento ni fases de RLHF o DPO posteriores segun la model card. El autor describe el proceso como "thoughtless", es decir, sin modo de pensamiento explicito.
+El checkpoint es un ajuste por continuación de pre-entrenamiento sobre Qwen/Qwen3-8B-Base, un transformer decoder-only denso de 8.190.735.360 parámetros. No se introduce ningún cambio estructural respecto al modelo base; el proceso consiste únicamente en exponer el modelo a más tokens del dominio objetivo con un esquema de optimización conservador.
 
-El entrenamiento usa una ventana i.i.d. de 40 millones de tokens del dataset JackHsieh/statML-arxiv-iid-160M-20M (concretamente train[:9728], documentos de 4096 tokens), mezclada con un 25 % de replay de JackHsieh/dclm-replay.seq-4096.tokens-32B y reordenada en cada epoca. La optimizacion emplea AdamW con lr 3e-06, betas 0,9/0,95, eps 1e-08, weight decay 0,01, schedule coseno con 5 % de warmup hasta 0, grad clip 1,0, batch de 32 documentos, 2 epocas (812 pasos) y semilla 0. El sistema es FSDP2 full-shard con pesos maestros en fp32, computo bf16 y flash-attention-2 sobre 8 GPU H100. El checkpoint publicado corresponde a la mejor celda del barrido de learning rate x replay, seleccionada por la perdida de validacion final y reejecutada con checkpoint final.
+La receta de entrenamiento, documentada en la model card, emplea los documentos `train[:9728]` de JackHsieh/statML-arxiv.train-160M.test-20M con un 25 % de documentos de replay procedentes de JackHsieh/dclm-replay.32B-tokens. Se fijó una tasa de aprendizaje de 3e-6, 2 épocas (812 pasos), optimizador AdamW con β = (0,9; 0,95), ε = 1e-8 y decaimiento de peso 0,01, planificador coseno con un 5 % de calentamiento, recorte de gradiente de 1,0, tamaño de lote de 32 documentos, longitud de secuencia de 4.096 y semilla 0. La tasa de aprendizaje, la proporción de replay y el número de épocas se seleccionaron según la NLL de validación (apéndice A.6 del artículo). La NLL de validación obtenida es de 1,1943 nats por token y la ejecución está registrada en Weights & Biases (`pil970sf`).
+
+La particularidad metodológica es que este run no emplea generación de pensamientos: es el "CPT without thoughts" que actúa como referencia frente a las variantes de TRIP en el mismo entorno, tanto en inicialización como en presupuesto de tokens.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva estandar, heredada de Qwen3-8B-Base.
-- Razonamiento y conocimiento tecnico en estadistica y machine learning, presumiblemente reforzado por el corpus statML-arxiv, aunque no hay evaluacion publicada que lo cuantifique.
-- Generacion de codigo y matematicas: capacidad heredada del modelo base, sin validacion especifica en esta model card.
-- Tool calling / function calling: no disponible como capacidad declarada en la model card.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada.
-- Capacidades multilingues: no disponibles; la model card no especifica idiomas.
-- Modo de pensamiento explicito: no incluido (el autor lo etiqueta como "thoughtless").
-- Vision y audio: no disponibles.
+- Generación de texto autoregresiva en inglés con soporte estándar de transformers y text-generation-inference.
+- Especialización de dominio en estadística y aprendizaje automático derivada del corpus stat.ML de arXiv, lo que mejora la modelización de la terminología y el estilo de ese subdominio.
+- Compatibilidad con endpoints de inferencia de tipo conversacional declara la etiqueta `conversational` del Hub, aunque no se documenta plantilla de chat específica.
+- Etiquetas de pensamiento: la model card indica explícitamente que este checkpoint se entrenó "sin pensamientos" (sin etiquetas think generadas), a diferencia de las variantes de TRIP.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles; el modelo está etiquetado solo como inglés.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Adaptacion a dominio estadistico: el modelo puede emplearse como base para tareas de comprension y generacion de texto tecnico en estadistica y machine learning, aprovechando el CPT sobre statML-arxiv. Es adecuado porque el corpus de ajuste esta centrado en ese dominio, aunque conviene validar con datos propios.
-- Generacion de resumenes de articulos tecnicos: dado un paper o fragmento de arXiv, el modelo puede producir resumenes o explicaciones, apoyandose en el vocabulario y las convenciones del dominio aprendidas durante el CPT.
-- Punto de partida para fine-tuning supervisado: al ser un checkpoint CPT sobre Qwen3-8B-Base, sirve como inicializacion para SFT o DPO en tareas especificas, con la ventaja de partir de un modelo ya expuesto a literatura estadistica.
-- Experimentacion academica en CPT: el repositorio documenta hiperparametros, dataset y curva de validacion, lo que lo hace util para reproducir o comparar recetas de continued pretraining sobre Qwen3-8B.
-- Asistencia en redaccion tecnica: generacion de borradores de secciones metodologicas o descripciones de experimentos, con revision humana obligatoria por el riesgo de alucinacion.
-- Evaluacion de tecnicas de replay: el modelo permite estudiar como afecta una mezcla del 25 % de DCLM al olvido catastrofico en modelos de 8B, comparando con el base original.
-- Prototipado de pipelines de inferencia: al estar en safetensors y ser compatible con el ecosistema Qwen3, puede cargarse en frameworks estandar para pruebas de integracion, siempre que se cuantice previamente para reducir VRAM.
+- Línea base de investigación en CPT: reproduce el coste de referencia (NLL 1,1943 nats/token) para comparar métodos de pre-entrenamiento más eficientes en datos, como los propuestos en TRIP, bajo inicialización y presupuesto idénticos.
+- Evaluación de protocolos de replay: permite medir el efecto de una proporción de replay del 25 % sobre el olvido de capacidades generales frente a checkpoints afinados sin replay.
+- Modelado de lenguaje en literatura de estadística y aprendizaje automático: útil para completar, resumir o puntuar texto técnico de arXiv en el subdominio stat.ML, dado el corpus de continuación.
+- Puntuación de perplejidad por dominio: sirve como modelo de referencia para calcular NLL sobre textos matemáticos y detectar deriva de distribución en pipelines de curación de datos.
+- Estudios de continuidad de pre-entrenamiento a escala de 40 millones de tokens: entorno controlado (semilla 0, receta fijada) para aislar el efecto de hiperparámetros como la tasa de aprendizaje o las épocas.
+- Base para ajuste posterior: al conservar la licencia Apache 2.0 y el formato transformers, puede usarse como punto de partida para SFT o DPO en tareas técnicas en inglés, siempre que se valide que la especialización en stat.ML no degrada el rendimiento general.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida de validacion final: 1,19870 nats/token en el split de test de 20M de tokens (1,19866 en la celda del barrido).
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. El único dato cuantitativo reportado es la NLL de validación sobre el conjunto de evaluación statML-arxiv.test-20M.
+
+| Métrica | Valor |
+|---|---|
+| NLL de validación (statML-arxiv) | 1,1943 nats por token |
+| Pasos de entrenamiento | 812 (2 épocas) |
+| Tokens de entrenamiento (ventana) | 40 millones (documentos `train[:9728]`), 25 % de replay |
+| Longitud de secuencia de entrenamiento | 4.096 tokens |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 32,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica requiere GPUs de 40-80 GB.
-- VRAM estimada en bf16/fp16: alrededor de 16,4 GB para pesos, mas overhead; cabe en GPUs de 24 GB con cuantizacion o en 40-80 GB sin ella.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 8-9 GB para pesos; viable en RTX 4090 (24 GB) y GPUs consumer de gama alta.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 4-5 GB para pesos; viable en GPUs consumer de 8-12 GB, con perdida de calidad no evaluada.
-- GPU recomendadas: H100 o A100 para inferencia sin cuantizar; RTX 4090, RTX 3090 o L40S para cuantizaciones de 8 y 4 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama tras conversion a GGUF, y transformers con accelerate; la model card no confirma compatibilidad explicita con cada framework.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precisión completa (bf16/fp16): en torno a 16-17 GB solo para pesos, más caché KV; aproximadamente 18-20 GB con contexto de 4.096 tokens. En fp32 serían ~33 GB.
+- Cuantización a 8 bits: ~9-10 GB de pesos; a 4 bits: ~5-6 GB, más caché KV. No se publican checkpoints cuantizados, por lo que habría que generarlos localmente.
+- GPU recomendadas: A100 40/80 GB o H100 para servir en bf16 con lotes grandes; L40S o A6000 (48 GB) para despliegues de producción con contexto extendido.
+- GPU de consumo: cabe en una RTX 4090 (24 GB) en bf16 con contexto moderado y en GPUs de 8-12 GB solo mediante cuantización a 4/8 bits.
+- Opciones de despliegue: transformers, text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el Hub), vLLM. Para llama.cpp/Ollama sería necesario convertir los safetensors a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| standard-CPT.Qwen3-8B-Base.40M.statML-arxiv.best | 8,19B | no disponible | Apache 2.0 | CPT de dominio sobre statML-arxiv, sin benchmarks publicados |
-| Qwen/Qwen3-8B-Base | 8,19B | no disponible | Apache 2.0 | Modelo base original, sin CPT de dominio |
-| Qwen/Qwen3-8B | 8,19B | no disponible | Apache 2.0 | Variante instruct con modo de razonamiento |
-| Llama 3.1 8B | 8,03B | 128K (segun documentacion del modelo) | Llama 3.1 Community License | Alternativa generalista de tamano similar, con benchmarks publicos |
+| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| standard-CPT.Qwen3-8B-Base.40M.statML-arxiv.best | 8,19 B | no disponible (entrenado a 4.096) | NLL 1,1943 nats/token en statML-arxiv | Apache 2.0 | Hugging Face (67 descargas) |
+| Qwen/Qwen3-8B-Base | 8,19 B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Variantes TRIP con pensamientos (mismo artículo) | ~8,19 B | no disponible | no disponible en la información proporcionada | no disponible | no disponible |
 
-La comparacion de rendimiento no es posible con los datos disponibles: el checkpoint no publica evaluaciones y el autor no reporta comparaciones con el base original mas alla de la perdida de validacion.
+No se dispone de datos comparativos de benchmarks frente a alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo, toxicidad o alineacion para este checkpoint.
-- Riesgo de alucinacion elevado en tareas factuales, ya que se trata de un modelo base sin fase instruct ni RLHF.
-- La model card no especifica idiomas soportados; el CPT se realizo sobre un corpus en ingles de arXiv, lo que puede degradar el rendimiento en castellano respecto al base.
-- El modelo no incluye modo de razonamiento explicito ("thoughtless"), por lo que no debe esperarse el comportamiento de Qwen3-8B en tareas de cadena de pensamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar las condiciones del modelo base Qwen3-8B-Base.
-- El checkpoint esta publicado en fp32, lo que multiplica el espacio en disco y la VRAM necesaria; es necesario cuantizar para despliegues en produccion.
-- Al ser un CPT de dominio, existe riesgo de olvido catastrofico de capacidades generales; el 25 % de replay mitiga pero no elimina este efecto.
-- No hay informacion sobre latencia, throughput ni comportamiento en contextos largos, por lo que no se recomienda su uso en produccion sin una evaluacion previa.
+- El modelo está entrenado específicamente sobre el subdominio stat.ML de arXiv y etiquetado únicamente en inglés; su uso en otros idiomas o dominios no está respaldado por la documentación.
+- El autor lo describe como línea base "sin pensamientos": no debe esperarse el comportamiento de razonamiento explícito de otros miembros de la familia Qwen3.
+- Riesgo de olvido catastrófico: aunque se emplea un 25 % de replay, la continuación de pre-entrenamiento sobre un corpus pequeño puede degradar capacidades generales; se recomienda validar antes de uso en producción.
+- Sesgos: no se documenta ningún análisis de sesgos en la model card; al derivar de Qwen3-8B-Base hereda los sesgos del modelo original.
+- Riesgo de alucinación: no se reporta evaluación de fidelidad; el checkpoint no ha pasado por RLHF ni DPO, por lo que no hay alineación adicional.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero el modelo base también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- El campo de idiomas del Hub figura como "no disponible" frente al `en` de la model card; conviene verificar el comportamiento multilingüe antes de asumirlo.
+- La longitud máxima de contexto del modelo no está documentada en la ficha del checkpoint; la longitud de entrenamiento (4.096) no debe confundirse con el contexto máximo soportado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JackHsieh/standard-CPT.Qwen3-8B-Base.40M.statML-arxiv.best
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base
-- Dataset de entrenamiento: https://huggingface.co/datasets/JackHsieh/statML-arxiv-iid-160M-20M
-- Dataset de replay: https://huggingface.co/datasets/JackHsieh/dclm-replay.seq-4096.tokens-32B
-- Registro de entrenamiento (wandb): https://wandb.ai/latent-thoughts/prestar/runs/pil970sf
+- Dataset de entrenamiento/evaluación: https://huggingface.co/datasets/JackHsieh/statML-arxiv.train-160M.test-20M
+- Dataset de replay: https://huggingface.co/datasets/JackHsieh/dclm-replay.32B-tokens
+- Artículo TRIP: https://arxiv.org/abs/2612.05253
+- Registro de entrenamiento en Weights & Biases: https://wandb.ai/latent-thoughts/prestar/runs/pil970sf

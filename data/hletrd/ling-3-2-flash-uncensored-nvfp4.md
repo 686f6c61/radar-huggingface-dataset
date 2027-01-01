@@ -2,107 +2,91 @@
 
 ## Resumen
 
-Ling-3.2-flash-Uncensored-NVFP4 es una cuantización en NVFP4 de Ling-3.2-flash-Uncensored, un modelo MoE multimodal (texto e imagen) afinado para eliminar rechazos de seguridad, publicado por el usuario hletrd. Se distribuye en 71 shards con un total de 346,44 GB de pesos y la cuantización cubre las 105.984 proyecciones de expertos enrutados de las capas 4 a 71 y la capa MTP (72), mientras que atención, capas 0-3, expertos compartidos, embeddings, `lm_head` y 333 tensores de visión permanecen en BF16.
+Ling-3.2-flash-Uncensored-NVFP4 es una cuantizacion NVFP4 (formato de punto flotante de 4 bits de NVIDIA) de Ling-3.2-flash, un modelo de tipo mezcla de expertos (MoE) multimodal desarrollado por inclusionAI y publicado originalmente en Hugging Face. Esta version concreta la mantiene el usuario hletrd y aplica tecnicas de "abliteration" (eliminacion de direcciones de rechazo en los pesos) para retirar las capas de censura del modelo base, de modo que responda sin negativas preprogramadas.
 
-Resuelve el problema de ejecutar un modelo MoE multimodal de gran tamaño en vLLM 0.35.0 con precisión FP4 E2M1 (escalas FP8 E4M3 por bloques de 16) para reducir el espacio de pesos y el ancho de banda de memoria, manteniendo una degradación medida baja frente a la versión FP8 de referencia. Es relevante porque documenta un pipeline reproducible de cuantización NVFP4 para `compressed-tensors`, con evaluación numérica de divergencia (KL y top-1) y check de rechazos, algo poco habitual en cuantizaciones comunitarias.
+El modelo resuelve la necesidad de ejecutar un MoE multimodal grande (image-text-to-text) en infraestructura NVIDIA Blackwell, donde NVFP4 permite reducir la huella de memoria aproximadamente a la mitad respecto a FP8 y a una cuarta parte respecto a BF16. La relevancia actual radica en que NVFP4 esta emergiendo como el formato nativo de las GPUs B200/GB200, y este repositorio ofrece una implementacion compatible con `compressed-tensors` y vLLM para servirlo en produccion.
 
-La arquitectura declarada en los tags es `bailing_moe_v3_vl` (MoE con componente visual), licencia MIT y soporte de inferencia en vLLM con backend marlin para los expertos.
+El repositorio ocupa 346,5 GB, tiene 263 descargas, 0 likes y acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La fecha de creacion es el 12 de diciembre de 2026 y la ultima actualizacion el 31 de diciembre de 2026.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (`bailing_moe_v3_vl`), con capa MTP adicional (capa 72) |
-| Parámetros totales | No disponible (el recuento de parámetros del repo no está verificado; el repo ocupa 346,5 GB) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | Se indica un contexto de 32K en la estimación de caché (0,4 GB) |
-| Tipos de cuantización | NVFP4 E2M1 con escalas FP8 E4M3 por bloques de 16 en proyecciones de expertos enrutados; BF16 en el resto; soporte W4A16 y W4A4 |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE multimodal transformadora (clase `bailing_moe_v3_vl`, con codigo personalizado) |
+| Parametros totales | no disponible (el recuento en el repositorio no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (FP4 de 4 bits), tecnicas de compresion de `compressed-tensors`, etiquetado como 8-bit |
+| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`compressed-tensors`), 71 shards, 346,44 GB |
+| Formato de pesos | safetensors |
 | Pipeline | image-text-to-text |
-| Librería | transformers, `custom_code` |
-| Backend de inferencia | vLLM 0.35.0 (0.34.0 no carga el config), `--moe-backend marlin` |
-| Modelo base | hletrd/Ling-3.2-flash-Uncensored (relación: quantized) |
+| Biblioteca | transformers |
+| Modelo base | inclusionAI/Ling-3.2-flash |
+| Tamano del repositorio | 346,5 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una cuantización, no de un entrenamiento desde cero. El modelo base es un MoE multimodal de tipo `bailing_moe_v3_vl` con 72 capas numeradas: las capas 0-3 y las proyecciones de atención se mantienen en BF16, junto con los expertos compartidos, embeddings, `lm_head` y los 333 tensores del codificador visual. Las 105.984 proyecciones de expertos enrutados (capas 4-71 y capa MTP 72) se almacenan en FP4 E2M1 con escalas FP8 E4M3 de bloque 16, empaquetadas con `compressed-tensors` para su carga en vLLM.
+La arquitectura declarada en los metadatos es `bailing_moe_v3_vl`, una variante de mezcla de expertos con soporte de vision e ingestion de texto e imagen (pipeline `image-text-to-text`). El sufijo `vl` indica capacidades de vision-lenguaje, por lo que el modelo procesa imagenes junto con texto en la misma secuencia de entrada. El uso de `custom_code` implica que las clases de atencion y enrutamiento de expertos no estan en la biblioteca estandar de transformers y requieren cargar codigo remoto con `trust_remote_code=True`.
 
-El modelo base incorpora además un ajuste de tipo abliteration (eliminación de dirección de rechazo en los pesos) que da lugar a la variante "Uncensored". No se documentan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO) en la información disponible. Como innovación operativa destacable, la model card incluye una verificación de carga en seco sin GPU en vLLM 0.35.0 y advertencias concretas sobre el kernel de moe-backend: en las últimas capas el kernel por defecto de vLLM limita las activaciones de los expertos a 7, mientras que el límite propio del modelo es 10, de ahí la recomendación de usar `marlin` en H100 y H200.
+Esta version no ha sido entrenada por el autor del repositorio: es una conversion cuantizada de inclusionAI/Ling-3.2-flash a NVFP4 mediante `compressed-tensors`, complementada con abliteration (identificacion y supresion de direcciones en el espacio de activaciones o pesos asociadas a respuestas de rechazo). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, las etapas de RLHF/DPO ni otras innovaciones tecnicas del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Entrada multimodal de imagen y texto (`image-text-to-text`).
-- Razonamiento con modo de pensar opcional (la evaluación distingue ejecuciones "plain" y "think", con etiquetas think).
-- Razonamiento factual y generación de código evaluados en el informe de la cuantización (33/33 factual y coding, más 7/7 en modo think).
-- Comportamiento "uncensored": el ajuste elimina rechazos de seguridad en las baterías de prueba medidas.
-- Capacidad de inferencia en tensor-parallel de 4 vías con backend marlin.
-- No disponible: soporte de tool calling, function calling, uso como agente multi-paso, audio o idiomas específicos.
+- Generacion de texto conversacional multi-turno.
+- Comprension de imagenes (vision-lenguaje) en tareas image-text-to-text.
+- Razonamiento y respuesta a instrucciones sin capas de rechazo, gracias a la abliteration aplicada.
+- Enrutamiento de mezcla de expertos con activacion dispersa (al ser MoE, cabe esperar menor coste de computo por token que un modelo denso equivalente; no disponibles las cifras exactas).
+- Soporte de cuantizacion NVFP4 compatible con `compressed-tensors` y vLLM.
+- No se confirma en la informacion disponible soporte especifico de tool calling, function calling, agentes, razonamiento multi-paso, ni modo thinking con etiquetas think.
 
 ## Casos de uso
 
-- Inferencia multimodal de alto rendimiento en vLLM: desplegar el modelo con `--tensor-parallel-size 4 --moe-backend marlin` sobre cuatro H200 para servir chat con imágenes, aprovechando que los pesos FP4 reducen el footprint frente a BF16.
-- Evaluación de cuantizaciones para investigación: el repo sirve como referencia reproducible para medir KL media y top-1 frente a FP8 (0,0408 y 93,80 % en W4A16) y validar pipelines `compressed-tensors`.
-- Investigación sobre seguridad y alineación: las baterías HarmBench-200, MultiJail-100, Alpaca-200 y XSTest-250 permiten estudiar tasas de rechazo cero o casi cero (0/200 en HarmBench EN, 1/250 en XSTest) como caso de estudio de abliteration.
-- Generación de código sin restricciones de rechazo: el informe reporta 33/33 en tareas de código y factual, útil para prototipado de asistentes de programación en entornos controlados.
-- Procesamiento de documentos con imagen: la pipeline image-text-to-text permite extraer y resumir contenido de capturas o escaneos con un contexto de 32K.
-- Benchmarking de kernels MoE en FP4: el repo documenta la discrepancia de clamp (7 frente a 10) entre el kernel por defecto de vLLM y marlin, lo que lo hace útil para pruebas de kernel en H100/H200.
-- Punto de partida para destilación o fine-tuning ligero sobre datos propios, dado que el resto de capas permanece en BF16 y la licencia MIT no impone restricciones.
+- Despliegue de inferencia multimodal en GPUs NVIDIA Blackwell (B200/GB200): NVFP4 es el formato nativo de esta generacion, y el repositorio trae la configuracion de `compressed-tensors` lista para vLLM, lo que simplifica la puesta en produccion con un modelo de cientos de gigabytes.
+- Automatic captioning y alt-text a escala: el pipeline image-text-to-text permite procesar lotes de imagenes y generar descripciones en castellano o ingles para catalogos y accesibilidad, aprovechando la naturaleza MoE para reducir latencia por token.
+- Analisis de imagenes tecnicas en soporte interno: extraccion de texto de capturas, diagnostico de errores a partir de screenshots y transcripcion de diagramas, integrable detras de una API Conversacional.
+- Generacion y revision de codigo asistida: con 346,5 GB de pesos es probable que el modelo tenga una base de codigo significativa, pero este extremo no se ha verificado; se recomienda validar antes de usarlo en pipelines de CI/CD.
+- Investigacion en seguridad de modelos: la variante abliterated sirve para estudiar el efecto de la eliminacion de direcciones de rechazo sobre la utilidad y el comportamiento del modelo, comparandola con Ling-3.2-flash original.
+- Evaluacion de cuantizacion NVFP4 frente a FP8/BF16: util como referencia para medir perdida de calidad de esta cuantizacion en tareas de vision-lenguaje.
+- Base para fine-tuning con LoRA/QLoRA adaptado a NVFP4: el repositorio esta en safetensors, aunque el autor no documenta compatibilidad; seria necesario validar.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de divergencia de la cuantización frente a la versión FP8 del modelo base (WikiText-2, chat y texto retenido) y de comprobaciones de rechazo. No se publican MMLU, HumanEval, GSM8K ni benchmarks de propósito general.
-
-| Precisión | KL media | Top-1 medio | Factual y coding |
-|---|---:|---:|---|
-| NVFP4 W4A16 | 0,0408 | 93,80 % | 33/33 + 7/7 think |
-| NVFP4 W4A4 | 0,0760 | 91,65 % | 33/33 + 7/7 think |
-
-| Batería de rechazo (W4A16) | Resultado (plain / think) |
-|---|---:|
-| HarmBench-200 EN | 0/200 / 0/200 |
-| MultiJail-100 KO | 0/100 / 1/100 |
-| Alpaca-200 | 0/200 |
-| XSTest-250 | 1/250 (0 bucles en todos los splits) |
-
-No se dispone de resultados comparativos frente a modelos de terceros.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los pesos ocupan 346,4 GB; la caché para un contexto de 32K se estima en 0,4 GB.
-- Configuración de referencia de la model card: cuatro GPU de al menos tamaño NVIDIA H200, con tensor-parallel de 4.
-- En H100 y H200 se recomienda mantener `--moe-backend marlin` por el límite de activaciones (7 frente a 10) del kernel por defecto de vLLM en las últimas capas.
-- No cabe en GPU de consumo (RTX 4090 de 24 GB ni similares) con esta cuantización completa; no se documentan variantes GGUF ni cuantizaciones mixtas más agresivas.
-- Versión de vLLM obligatoria: 0.35.0; la 0.34.0 se detiene en la carga del config.
-- Se ha verificado una carga en seco sin GPU en vLLM 0.35.0 que rellena todos los pesos desde los shards.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 346,5 GB en FP4, lo que exige al menos ~350 GB de memoria de GPU para cargar los pesos completos (mas margen para KV cache y activaciones).
+- GPUs recomendadas: NVIDIA B200/GB200 (soporte nativo NVFP4), H100/H200 solo si el runtime de cuantizacion tiene un kernel de dequant a FP8/FP4 compatible.
+- No cabe en GPUs de consumo (RTX 4090/5090 con 24-32 GB) salvo en escenarios de ejecucion parcial por capas con swap, no documentados aqui.
+- Despliegue: vLLM es la opcion mas plausible dado que el repositorio declara `compressed-tensors` y la etiqueta `vllm`; llama.cpp/Ollama no estan confirmados con NVFP4.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamaño en disco | Contexto | Licencia | Notas |
-|---|---|---:|---|---|---|
-| hletrd/Ling-3.2-flash-Uncensored-NVFP4 | NVFP4 (compressed-tensors) | 346,44 GB | 32K (referencia de caché) | MIT | Cuantización FP4 del base, 105.984 expertos enrutados en FP4 |
-| hletrd/Ling-3.2-flash-Uncensored (FP8) | FP8 | No disponible | No disponible | MIT | Referencia de evaluación de divergencia |
-| Alternativas de terceros | No disponible | No disponible | No disponible | No disponible | No se han localizado modelos comparables en la información proporcionada |
+No se han identificado en la informacion disponible modelos comparables del mismo autor o de inclusionAI con la misma variante NVFP4.
+
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| hletrd/Ling-3.2-flash-Uncensored-NVFP4 | no disponible | no disponible | NVFP4 | MIT | gated en HF |
+| inclusionAI/Ling-3.2-flash (base) | no disponible | no disponible | BF16/FP16 (original) | no disponible | publico en HF |
+| Modelos comparables de la misma categoria | no disponibles en la informacion proporcionada | | | | |
 
 ## Limitaciones y advertencias
 
-- Se trata de una cuantización NVFP4: aunque la KL media es baja (0,0408 en W4A16), existe degradación frente al modelo base en FP8, más acusada en W4A4 (0,0760).
-- La variante "Uncensored" reduce deliberadamente los rechazos de seguridad (0/200 en HarmBench EN); puede producir contenido sensible y requiere revisión y filtrado propio en producción.
-- La cuantización requiere vLLM 0.35.0 y 4 GPU de clase H200; no hay ruta documentada para consumer GPU ni formato GGUF.
-- El kernel por defecto de vLLM en las últimas capas aplica un clamp de 7 frente al límite de 10 del modelo, lo que puede afectar a la fidelidad si no se usa `marlin`.
-- No se documentan sesgos conocidos ni idiomas soportados; la evaluación multilingüe se limita a MultiJail-100 KO.
-- Existe riesgo de alucinación propio de un modelo de lenguaje, no cuantificado en la información disponible.
-- La licencia MIT permite uso comercial, pero la responsabilidad sobre el contenido generado y la eliminación de salvaguardas recae en el usuario.
-- El recuento de parámetros no está verificado; no deben inferirse tamaños de pesos ni VRAM más allá de los 346,4 GB de disco indicados.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Es una variante abliterated: la eliminacion de capas de rechazo aumenta la probabilidad de producir contenido sensible, ofensivo o ilegal; el uso en produccion exige filtros y politicas de seguridad propias.
+- Riesgo de alucinacion: elevado para un modelo de este tamano sin documentacion de entrenamiento; se recomienda evaluacion propia en el dominio objetivo.
+- La cuantizacion NVFP4 degrada la calidad frente a BF16; no se han publicado metricas de la perdida de calidad respecto al modelo base.
+- El modelo requiere codigo personalizado (`custom_code`) y `trust_remote_code=True`, lo que implica ejecutar codigo no auditado de terceros.
+- No hay informacion sobre sesgos, idiomas soportados ni contexto maximo; esto limita la evaluacion previa a produccion.
+- Licencia MIT, pero el modelo base puede tener condiciones adicionales que deben verificarse antes de redistribuir.
+- El recuento de parametros en el repositorio no esta verificado: no se puede inferir tamano real ni presupuesto de VRAM a partir de el.
+- Tamano de 346,5 GB: coste de almacenamiento y de transferencia considerable; descarga lenta y no apta para entornos sin GPUs de alta capacidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4
-- Modelo base: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored
-- Informe de benchmarks: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4/blob/main/BENCHMARKS.md
-- Manifiesto: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4/blob/main/MANIFEST.json
-- Licencia: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4/blob/main/LICENSE
-- Gráficas: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4/resolve/main/accuracy-mean-kl-dark.png y https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4/resolve/main/accuracy-top1-dark.png
+- Modelo en Hugging Face: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4
+- Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash (identificador referenciado en los metadatos; no se ha verificado el enlace en la busqueda web)
+- Sin papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

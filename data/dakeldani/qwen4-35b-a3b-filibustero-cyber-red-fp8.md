@@ -2,91 +2,89 @@
 
 ## Resumen
 
-`dakeldani/qwen4-35b-a3b-filibustero-cyber-red-FP8` es un checkpoint cuantizado en FP8 del modelo base `Qwen/Qwen4-35B-A3B`, publicado por el usuario dakeldani en Hugging Face el 28 de diciembre de 2026. Se trata de un modelo de lenguaje conversacional con arquitectura MoE (los tags `qwen4_moe` y `moe` lo confirman) que soporta entradas de imagen y texto de forma conjunta (`image-text-to-text`) y genera texto como salida.
+El modelo `dakeldani/qwen4-35b-a3b-filibustero-cyber-red-FP8` es una cuantización en FP8 del checkpoint Qwen/Qwen4-35B-A3B, publicada por el usuario dakeldani en Hugging Face el 28 de diciembre de 2026. Se trata de un modelo de tipo Mixture of Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos, según se desprende de la nomenclatura del checkpoint base, y está orientado a tareas de generación de texto y de razonamiento sobre entradas mixtas de imagen y texto (`image-text-to-text`).
 
-La nomenclatura del identificador indica que el modelo base es un MoE de 35.000 millones de parametros totales con 3.000 millones de parametros activos por token. La variante FP8 es una cuantizacion de precision reducida del checkpoint base, orientada a reducir el uso de memoria frente al formato original. El prefijo del repositorio sugiere un fine-tuning o variante de tipo "filibustero-cyber-red", aunque no se ha publicado informacion detallada al respecto.
+El problema que resuelve esta publicación es la reducción de huella de memoria del modelo base mediante cuantización a punto flotante de 8 bits (FP8), lo que facilita su despliegue en hardware con menor memoria VRAM manteniendo el formato de serialización `safetensors` y la compatibilidad con `transformers`. Es relevante ahora porque permite ejecutar un MoE de este tamaño en GPUs profesionales de la generación anterior a la que requeriría el modelo en bf16.
 
-Su relevancia practica radica en ser una extraccion FP8 de un modelo multimodal MoE grande con licencia Apache 2.0, pero el repositorio presenta cero descargas, cero likes, acceso restringido (gated) y no incluye una model card extensa con benchmarks, composicion de entrenamiento o estandares de idioma. El tamano completo del repo (61,0 GB) es notablemente superior al esperado para un checkpoint FP8 de 35B, lo que puede deberse a artefactos adicionales no documentados.
+La ficha se elabora a partir de la información disponible en el repositorio de Hugging Face; los datos no publicados se indican explícitamente como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts); tag `qwen4_moe` |
-| Parametros totales | 35.000 millones (segun el identificador del modelo; no verificado) |
-| Parametros activos | 3.000 millones (segun el identificador del modelo; no verificado) |
+| Arquitectura | Mixture of Experts (MoE), según el identificador `qwen4_moe` del repositorio |
+| Parametros totales | 35.000 millones (indicado en el nombre del modelo) |
+| Parametros activos | 3.000 millones (indicado en el nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 |
+| Tipos de cuantizacion | FP8 (cuantización a 8 bits en punto flotante) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tambien compatible con libreria transformers) |
-
-Nota: Hugging Face indica explicitamente que el recuento de parametros no esta verificado y solicita no inferir tamano de pesos ni VRAM a partir de los nombres.
+| Formato de pesos | safetensors (biblioteca `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio declara el tag `qwen4_moe`, lo que implica una arquitectura de mezcla de expertos. Para un MoE de tipo Qwen con aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token, es razonable esperar una activacion dispersa de un numero reducido de expertos por token, aunque el numero exacto de expertos, el top-k, la dimension de las cabezas de atencion y el tipo de atencion (estandar, sliding window, GQA) no estan documentados en la informacion disponible.
+La arquitectura del modelo base es Mixture of Experts (MoE), un tipo de transformer en el que cada capa de atención o de feed-forward activa únicamente un subconjunto de expertos por token, lo que reduce el coste computacional por token activo. El checkpoint base, Qwen/Qwen4-35B-A3B, presenta 35.000 millones de parámetros totales y 3.000 millones de parámetros activos por token, una proporción típica de los MoE modernos (activa en torno al 8,6 % del total).
 
-El tag `image-text-to-text` indica capacidad multimodelo con entrada de vision y texto. El tag `fp8` y el campo `base_model:quantized:Qwen/Qwen4-35B-A3B` confirman que este checkpoint es una cuantizacion FP8 del modelo base, no un modelo entrenado desde cero. Los datos de entrenamiento del modelo base (numero de tokens, composicion del corpus, uso de RLHF/DPO o preferencias) no estan disponibles en la informacion proporcionada. Tampoco hay informacion publicada sobre el proceso de cuantizacion FP8 (escala por canal, per-tensor o dinamica, calibracion).
+Sobre el entrenamiento no se dispone de información detallada en el repositorio: no constan datos sobre número de tokens, composición del dataset, proceso de alineación (RLHF, DPO) ni innovaciones técnicas específicas del modelo base. La contribución de este repositorio concreto es la cuantización a FP8 de los pesos del modelo base, realizada sin indicar en la información disponible qué método de cuantización se ha aplicado (por ejemplo, per-tensor, per-channel o block-wise) ni si se ha verificado la degradación de calidad resultante.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (`conversational`, `text-generation`).
-- Capacidad multimodelo con texto e imagen como entrada (`image-text-to-text`).
-- Arquitectura MoE que reduce el coste por token pese al total de parametros.
-- Precision FP8 para inferencia con menor huella de memoria.
-- Compatibilidad con la libreria `transformers` y con la etiqueta `endpoints_compatible`, que sugiere alojamiento en infraestructura gestionada.
-- No hay evidencia publicada sobre tool calling, function calling, modo de razonamiento extendido, agentes, matemáticas o generacion de codigo especifica para este checkpoint.
-- Idiomas soportados: no disponible.
+- Generación de texto conversacional, según la etiqueta `conversational`.
+- Procesamiento conjunto de imagen y texto (`image-text-to-text`), lo que habilita tareas de comprensión multimodal de entrada (descripción de imágenes, respuesta a preguntas visuales).
+- Razonamiento y matemáticas, en la medida en que el modelo base los soporte; no se dispone de detalles específicos.
+- Generación de código y soporte de tool calling: no se indica explícitamente en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no se indica explícitamente.
+- Capacidades multilingües: no disponibles; el campo de idiomas del repositorio está vacío.
+- Capacidades especiales (modo thinking, visión, audio): el modelo declara `image-text-to-text`, por lo que la visión está presente en el pipeline; no se confirma modo thinking ni audio.
 
 ## Casos de uso
 
-- Servicio de chat multimodal en produccion: el modelo acepta imagenes y texto y puede gestionar conversaciones multi-turno; su activacion MoE de 3B parametros activos reduce el coste computacional frente a un modelo denso equivalente en inferencia.
-- Inferencia en GPUs de memoria limitada: la cuantizacion FP8 permite cargar el checkpoint con menor huella que el formato original, facilitando el despliegue en plataformas con GPUs H100/L40S o A100 80 GB.
-- Prototipado con transformers: es compatible con el pipeline `text-generation` y con `AutoModelForImageTextToText`, lo que permite integrarlo rapidamente en una aplicacion Python existente.
-- Tareas de descripcion y analisis de imagenes: el soporte image-text-to-text permite generar descripciones, responder preguntas sobre imagenes o resumir capturas en un flujo de trabajo interno.
-- Despliegue en endpoints gestionados: el tag `endpoints_compatible` indica que puede servirse via Hugging Face Inference Endpoints sin cambios de infraestructura.
-- Experimentacion academica con MoE cuantizado: util como referencia para estudiar el impacto de FP8 en modelos MoE de 35B, comparando calidad frente al checkpoint original.
-- Base para fine-tuning adicional: al ser Apache 2.0 y safetensors, es tecnica y legalmente posible aplicar adapters o LoRA en un dominio especifico, aunque no se documentan recetas.
+- Despliegue en servidores con VRAM limitada: al estar cuantizado a FP8 en lugar de bf16, el checkpoint puede cargarse en GPUs que con el modelo base requerirían más memoria, manteniendo la precisión de 8 bits.
+- Comprensión de documentos con imágenes: el modelo acepta entradas `image-text-to-text`, lo que permite extraer información de capturas, gráficos o diagramas acompañados de instrucciones en texto.
+- Chat conversacional con contexto largo: útil en atención al cliente automatizada o asistentes internos, siempre que el contexto real se verifique (no disponible en esta ficha).
+- Prototipado de aplicaciones multimodales: integración rápida mediante `transformers` y `safetensors` en entornos de investigación o demos de Hugging Face Spaces, dado que el formato es estándar y no requiere conversión.
+- Experimentación con arquitecturas MoE: el modelo sirve como referencia práctica para estudiar el comportamiento de un MoE de 35B/3B activos cuantizado en FP8 frente a su versión bf16.
+- Evaluación de degradación de cuantización: comparar salidas del checkpoint FP8 con el modelo base Qwen4-35B-A3B para medir pérdida de calidad por cuantización en tareas concretas.
+- Fine-tuning o adaptación LoRA: si la compatibilidad con PEFT se verifica, el checkpoint FP8 puede servir de base para ajustes ligeros en dominios específicos; no obstante, el entrenamiento sobre pesos FP8 suele requerir de-cuantizar o técnicas específicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio: 61,0 GB. Para un modelo de 35B en FP8 el peso esperado ronda los 35-40 GB, por lo que los ~20 GB extra del repositorio pueden deberse a ficheros adicionales (optimizador, tokenizer, variantes) no documentados.
-- VRAM estimada para inferencia: no disponible de forma exacta; con cuantizacion FP8 y carga completa se situaria previsiblemente en el rango de 40-50 GB para activar el modelo, aunque no se ha verificado el recuento de parametros.
-- GPU recomendadas: H100 80 GB, A100 80 GB, L40S 48 GB (esta ultima con margen ajustado), multiples GPUs con tensor parallelism si el total no cabe en un solo dispositivo.
-- Cabe en GPU consumer: con activacion completa en FP8 probablemente no en RTX 4090 (24 GB) sin offloading; no se documenta configuracion de offloading a CPU.
-- Opciones de despliegue: `transformers` (soporte confirmado), vLLM, TGI, llama.cpp/GGUF (no confirmado en el repo, dependera de si existen conversiones FP8 o de la participacion de los kernels cuantizados). Ollama no esta confirmado.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible en el repositorio. Como referencia orientativa, 35.000 millones de parámetros en FP8 suponen aproximadamente 35 GB solo de pesos, más overhead de activaciones y KV cache; el dato exacto debe medirse en la propia máquina.
+- GPU recomendadas: no disponibles en el repositorio. Para cargar el checkpoint completo en memoria se necesitan GPUs con más de ~40 GB de VRAM (por ejemplo, A100 80 GB o H100 80 GB), o bien H200/B200 si se requiere más margen.
+- Consumo en GPU consumer: con 35 GB de pesos en FP8, las RTX 4090 (24 GB) y RTX 5090 (32 GB) no pueden cargar el checkpoint completo en una sola tarjeta; sería necesario sharding multip-GPU o cuantizaciones adicionales (por ejemplo, a 4 bits).
+- Opciones de despliegue: `transformers` y, en principio, servidores compatibles con `safetensors` (vLLM, TGI, SGLang) siempre que la cuantización FP8 esté soportada; no se confirma en la información disponible. El repositorio tiene la etiqueta `endpoints_compatible`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| dakeldani/qwen4-35b-a3b-filibustero-cyber-red-FP8 | 35B totales / 3B activos (no verificado) | no disponible | Apache 2.0 | Cuantizacion FP8, repo de 61 GB, 0 descargas, gated |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (no verificado) | no disponible | Apache 2.0 (segun el campo del repo) | Modelo base original; referencia para comparar calidad FP8 frente a precision completa |
-| Alternativas MoE abiertas de tamano comparable | no disponible | no disponible | no disponible | No se proporcionan datos para una comparativa rigurosa |
+| Modelo | Parámetros (total/activos) | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| dakeldani/qwen4-35b-a3b-filibustero-cyber-red-FP8 | 35B / 3B | no disponible | Apache 2.0 | Gated en HF | Cuantización FP8 de Qwen4-35B-A3B |
+| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | Apache 2.0 | HF | Modelo base en bf16/fp16 |
+| Otros modelos FP8 equivalentes | no disponible | no disponible | no disponible | no disponible | Sin datos |
 
-Comparativa limitada a los datos disponibles. No hay informacion publicada en el repositorio sobre calidad, benchmarks ni idiomas que permita contrastar con otros modelos abiertos.
+No se dispone de información adicional sobre modelos comparables publicados en la misma fecha o con la misma configuración; la comparativa completa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): para descargar el modelo es necesario aceptar condiciones en Hugging Face. No es un modelo de descarga directa sin autenticacion.
-- Cero descargas y cero likes: no hay evidencia publica de uso ni validacion por parte de la comunidad.
-- Recuento de parametros no verificado: el autor y la plataforma indican que el numero de parametros no esta comprobado; no se debe asumir 35B/3B sin verificacion.
-- Tamano de repo (61 GB) superior al esperado para FP8 de 35B: puede contener artefactos no documentados o pesos en precisiones adicionales.
-- Ausencia de model card detallada: no hay datos sobre datos de entrenamiento, sesgos, idiomas soportados, alineacion ni evaluacion de seguridad.
-- La cuantizacion FP8 puede degradar calidad frente al modelo original en tareas de razonamiento, matematicas y generacion larga; no hay evaluaciones publicadas que cuantifiquen esta degradacion.
-- Nombre del repositorio ("filibustero-cyber-red") sugiere un fine-tuning orientado a un dominio o estilo especifico, sin documentacion sobre el contenido o proposito.
-- Riesgo de alucinacion: inherente a modelos de lenguaje; sin evaluaciones, no es cuantificable.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado es recomendable revisar tambien la licencia del modelo base y los terminos del autor del checkpoint cuantizado.
-- Advertencia de produccion: no usar en entornos criticos sin evaluar previamente calidad, seguridad y sesgos mediante pruebas propias.
+- La cuantización a FP8 puede introducir degradación en tareas sensibles a precisión numérica (matemáticas, código, razonamiento matemático); no se han publicado evaluaciones que cuantifiquen esta pérdida.
+- El acceso al repositorio está restringido (gated): requiere aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- No se especifican los idiomas soportados, lo que impide garantizar calidad multilingüe; en particular, no consta un soporte optimizado para castellano.
+- No se dispone de información sobre la longitud de contexto real, lo que limita la planificación de aplicaciones que dependan de ventanas largas.
+- No se han publicado resultados de benchmarks oficiales, por lo que cualquier afirmación de rendimiento es provisional.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base puede arrastrar condiciones propias de su licencia y del acuerdo alojado en el modelo original; conviene revisar ambas antes de producción.
+- Riesgo de alucinación inherente a modelos de lenguaje generativos; no se han publicado evaluaciones específicas para este checkpoint.
+- El campo de parámetros del repositorio está marcado como "unverified"; no se debe inferir el tamaño de los pesos ni la VRAM a partir de esa cifra.
+- El tamaño total del repositorio es de 61,0 GB, mayor que la estimación de 35 GB de pesos FP8, lo que sugiere archivos adicionales (tokenizer, configuraciones o posibles duplicados); conviene verificar el contenido antes de descargar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dakeldani/qwen4-35b-a3b-filibustero-cyber-red-FP8
+- Repositorio Hugging Face: https://huggingface.co/dakeldani/qwen4-35b-a3b-filibustero-cyber-red-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Paper del modelo base: no disponible en la información proporcionada.
+- Blog o demo del modelo base: no disponible en la información proporcionada.
+- Repositorio de código: no disponible en la información proporcionada.

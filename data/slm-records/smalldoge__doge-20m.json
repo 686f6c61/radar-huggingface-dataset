@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/SmallDoge__Doge-20M",
+  "slug": "slm-records-smalldoge__doge-20m",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/SmallDoge__Doge-20M",
+  "created_at": "2026-12-31T20:45:38.000Z",
+  "updated_at": "2026-12-31T20:45:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "doge",
+    "text-generation",
+    "pt",
+    "conversational",
+    "en",
+    "dataset:HuggingFaceTB/smollm-corpus",
+    "arxiv:2412.11834",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 13118728,
+  "parameters_human": "13.1M",
+  "storage_bytes": 52656467,
+  "storage_human": "53 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

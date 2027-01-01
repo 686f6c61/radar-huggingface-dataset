@@ -1,87 +1,79 @@
 # DZgas/gemma-4-31B-it-ik-IQ3_NT.gguf
 
 ## Resumen
+`gemma-4-31B-it-ik-IQ3_NT.gguf` es una cuantizacion GGUF de baja precision del modelo instructivo `google/gemma-4-31B-it`, publicada por el usuario DZgas en Hugging Face. El objetivo de la ficha es ofrecer una version comprimida (13,7 GB de repositorio) que pueda ejecutarse en equipos con 16 GB de RAM en CPU (con soporte AVX2) o en GPUs de gama consumidora con esa misma capacidad de VRAM, sacrificando fidelidad respecto al modelo original a cambio de una huella de memoria notablemente menor.
 
-Esta ficha describe `DZgas/gemma-4-31B-it-ik-IQ3_NT.gguf`, una cuantizacion GGUF de 13 GB del modelo `google/gemma-4-31B-it`. No es un modelo nuevo, sino un experimento de cuantizacion agresiva con tipos IQ3_NT e IQ4_NT generado por el usuario DZgas, pensado para ejecutar en CPU en equipos con 16 GB de RAM. El repositorio se publico el 29 de diciembre de 2026 y no registra descargas ni likes en el momento de redactar la ficha.
+La cuantizacion emplea el motor `ik_llama.cpp` con cuantizacion de tipo IQ3_NT para las capas FFN y IQ4_NT para los embeddings y la atencion, calibrada mediante `estimate-imatrix`. El autor documenta que este esquema logra "calidad sorprendentemente buena" en este formato, aunque advierte de que el contexto largo y los idiomas distintos del ingles son los aspectos mas deteriorados. El modelo base tiene 30.714.263.716 parametros, se distribuye bajo licencia Apache 2.0 y esta orientado a uso conversacional.
 
-La cuantizacion distribuye los pesos de la siguiente manera: `token_embd` y todas las capas de atencion en IQ4_NT, y las capas de feed-forward (FFN) en IQ3_NT, usando `estimate-imatrix` como metodo de calibracion. El autor indica que, a pesar del tamano reducido, la calidad observada es sorprendentemente buena y que el formato IQx_NT requiere AVX2 en la CPU. El tiempo de cuantizacion documentado fue de aproximadamente 9 horas y 52 minutos.
-
-El modelo base, Gemma-4 31B it, es la variante instruccional de 31 mil millones de parametros de Google. No se dispone de informacion detallada sobre arquitectura, longitud de contexto o datos de entrenamiento en la documentacion proporcionada.
+Es relevante ahora porque permite desplegar un modelo de 31B en hardware modesto (16 GB de RAM/VRAM) sin dependencias de GPU de gama alta, algo util para desarrolladores que quieren probar modelos grandes en local, aunque requiere compilar manualmente `ik_llama.cpp`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles) |
-| Parametros totales | 31B (segun nombre del modelo base) |
+| Arquitectura | Transformer (arquitectura del modelo base google/gemma-4-31B-it; detalles especificos no disponibles) |
+| Parametros totales | 30.714.263.716 (pesos completos segun metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_NT (FFN), IQ4_NT (`token_embd` y atencion); versiones hermanas IQ4_NT e IQ5_K disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (13 GB) |
+| Tipos de cuantizacion | IQ3_NT (capas FFN), IQ4_NT (token_embd y atencion); cuantizacion mixta con `estimate-imatrix` |
+| Idiomas soportados | no disponibles (el autor advierte de que los idiomas distintos del ingles se degradan mas con cuantizaciones Q3-Q4) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+La ficha corresponde a un archivo GGUF cuantizado del modelo base `google/gemma-4-31B-it`, un transformer de 30.714.263.716 parametros. La cuantizacion se realizo a partir del modelo original (no de una version QAT, segun la model card) mediante el motor `ik_llama.cpp` con la herramienta `estimate-imatrix`, que segun el autor no introduce sesgo de idioma y mejora la calidad respecto a imatrix clasico. El proceso de cuantizacion completo llevo 35.548.582,09 ms (aproximadamente 9 h 52 min).
 
-El modelo base es `google/gemma-4-31B-it`, una variante instruccional de 31 mil millones de parametros. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO.
-
-El trabajo de cuantizacion realizado por DZgas sigue un analisis de sensibilidad por capas documentado en la model card. Segun sus notas, el orden de sensibilidad de mayor a menor es: atencion global, atencion local, `token_embd`, FFN up/gate y FFN down. El autor advierte de que cuantizar la atencion global o local por debajo de Q3 inutiliza el modelo, y que bajar `token_embd` a Q3 o menos hace que el modelo deje de reconocer palabras. Tambien senala que `estimate-imatrix` (implementado en ik_llama.cpp) mejora notablemente la calidad, incluso con IQ5_K, y no introduce sesgo de idioma.
+El esquema de cuantizacion asigna IQ4_NT a los embeddings y a todas las capas de atencion, e IQ3_NT a todas las capas FFN. El autor documenta un orden de sensibilidad del modelo base: la atencion global es la mas sensible, seguida de la atencion local, los embeddings, `ffn_up`/`ffn_gate` y, en ultimo lugar, `ffn_down`. No se proporcionan datos sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, si hubo RLHF/DPO) al no estar en la informacion disponible.
 
 ## Capacidades
-
-- Generacion de texto y conversacion instruccional (heredadas del modelo base `google/gemma-4-31B-it`).
-- Razonamiento y codigo (capacidades del modelo base, sin validacion especifica en esta cuantizacion).
-- Soporte multilingue no confirmado en la cuantizacion: el autor advierte de que los idiomas distintos del ingles son los mas perjudicados por la cuantizacion Q3-Q4.
-- Contexto largo teoricamente soportado por el modelo base, pero el autor recomienda no usar cuantizacion de KV cache y mantener el contexto en f16 para preservar calidad.
-- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
+- Generacion de texto conversacional (etiqueta `conversational` en el Hub; pipeline no disponible).
+- Razonamiento y generacion de codigo: heredados del modelo base, aunque no se detallan en la ficha.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: el modelo base parece soportarlas, pero el autor advierte de que las cuantizaciones Q3-Q4 degradan especialmente los idiomas distintos del ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Compatibilidad con endpoints: etiqueta `endpoints_compatible` en el Hub.
 
 ## Casos de uso
-
-- Ejecucion local en CPU con 16 GB de RAM: pensado para usuarios sin GPU que quieran ejecutar un modelo de 31B; requiere compilar `ik_llama.cpp` manualmente con soporte AVX2.
-- Prototipado e investigacion de cuantizacion: sirve como referencia para estudiar el impacto de IQ_NT en modelos grandes, con tabla de sensibilidad por capa publicada por el autor.
-- Evaluacion comparativa de formatos: el repositorio ofrece tres variantes (IQ3_NT, IQ4_NT, IQ5_K) que permiten medir el compromiso entre tamano y calidad.
-- Experimentos academicos con hardware modesto: util para validar tecnicas de cuantizacion no lineal en entornos sin acelerador.
-- Pruebas de pipelines de inferencia en `ik_llama.cpp`: los ficheros solo son compatibles con este fork, no con `llama.cpp` estandar, por lo que sirven para validar integraciones con este runtime.
-- Escenarios de baja exigencia en ingles: el autor sugiere que la calidad es "sorprendentemente buena", aunque no recomienda su uso en produccion con contexto largo o idiomas distintos del ingles.
+- Inferencia local en CPU con 16 GB de RAM: el archivo de 13 GB cabe en equipos de escritorio modestos con soporte AVX2, permitiendo ejecutar un modelo de 31B sin GPU dedicada.
+- Prototipado rapido en portatiles con GPU de 16 GB: el modelo puede cargarse en VRAM de tarjetas consumidoras de 16 GB para tareas conversacionales y pruebas de concepto.
+- Despliegue en entornos con restricciones de memoria: para servidores o workstations que no pueden alojar la version completa del modelo base, esta cuantizacion reduce el consumo sin abandonar la familia Gemma 4.
+- Evaluacion comparativa de cuantizaciones: util como referencia para desarrolladores que quieran comparar IQ3_NT frente a las variantes IQ4_NT (18 GB) e IQ5_K (22 GB) del mismo autor.
+- Generacion de texto en tareas de idioma ingles: el autor indica que la calidad es "sorprendentemente buena" en este formato para texto general en ingles.
+- Integracion en pipelines con `ik_llama.cpp`: permite servir el modelo mediante la API compatible del motor, aunque requiere compilacion manual previa.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una imagen (`unslop-test.png`) sin datos numericos, y el autor menciona observaciones cualitativas sobre calidad, pero no cifras de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor incluye una imagen de prueba (`unslop-test.png`) pero no se proporcionan cifras numericas de MMLU, HumanEval, GSM8K u otros.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: 13 GB de pesos en disco y en memoria para la version IQ3_NT. Con KV cache en f16 y contexto moderado cabe en un equipo de 16 GB de RAM.
-- GPU recomendadas: no disponibles en la documentacion. El repositorio esta orientado a CPU, especificamente con la configuracion del autor (Ryzen 5 7600, AVX512 habilitado).
-- Cabe en GPU consumer: previsiblemente si en tarjetas con 16 GB de VRAM o mas (e.g. RTX 4080, RTX 4090, RTX 5080) usando `ik_llama.cpp` con backend CUDA, aunque no esta documentado por el autor.
-- Requisito critico: la CPU debe soportar AVX2 como minimo, por los formatos IQx_NT.
-- Despliegue: solo con `ik_llama.cpp` compilado manualmente; no es compatible con `llama.cpp` estandar, Ollama, vLLM ni TGI. Dentro de `ik_llama.cpp` funciona con backend CPU y, segun el fork, CUDA.
-- Latencia y throughput: no disponibles. El autor solo menciona que se ejecuta en su Ryzen 5 7600 con AVX512.
+- VRAM/RAM estimada para inferencia: 13,7 GB de repositorio; el autor indica que el modelo esta pensado para equipos con 16 GB.
+- GPU recomendadas: no disponibles de forma especifica; cualquier GPU con 16 GB de VRAM podria cargarlo, aunque no se detalla.
+- Cabe en GPU de gama consumidora: previsiblemente si, en tarjetas con 16 GB de VRAM (el autor menciona "16 GB" de forma generica).
+- CPU: requiere soporte AVX2 como minimo; el autor indica que es adecuado para CPU con 16 GB de RAM y AVX2.
+- Opciones de despliegue: `ik_llama.cpp` (requiere compilacion manual, por ejemplo con msys2-ucrt64 en Windows). No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Recomendacion del autor: no usar cuantizacion del KV cache; mantener el contexto en f16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Runtime | Tamano |
-|---|---|---|---|---|---|---|
-| gemma-4-31B-it-ik-IQ3_NT (este) | 31B | no disponible | GGUF IQ3_NT/IQ4_NT | Apache 2.0 | ik_llama.cpp | 13 GB |
-| gemma-4-31B-it-ik-IQ4_NT | 31B | no disponible | GGUF IQ4_NT | Apache 2.0 | ik_llama.cpp | 18 GB |
-| gemma-4-31B-it-ik-IQ5_K | 31B | no disponible | GGUF IQ5_K | Apache 2.0 | ik_llama.cpp | 22 GB |
-
-No se dispone de datos de modelos alternativos de otros autores para comparar calidad o rendimiento, ya que no se han encontrado benchmarks en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DZgas/gemma-4-31B-it-ik-IQ3_NT.gguf (13 GB) | 30.714.263.716 | no disponible | no disponible | apache-2.0 | Hugging Face, 1554 descargas |
+| DZgas/gemma-4-31B-it-ik-IQ4_NT.gguf (18 GB) | 30.714.263.716 | no disponible | no disponible | apache-2.0 (presumible, misma serie) | Hugging Face (mismo autor) |
+| DZgas/gemma-4-31B-it-ik-IQ5_K.gguf (22 GB) | 30.714.263.716 | no disponible | no disponible | apache-2.0 (presumible, misma serie) | Hugging Face (mismo autor) |
+| google/gemma-4-31B-it (original) | 30.714.263.716 | no disponible | no disponible | apache-2.0 | Hugging Face (modelo base) |
 
 ## Limitaciones y advertencias
-
-- Cuantizacion agresiva: el autor advierte de que los idiomas distintos del ingles y el contexto largo son las areas mas degradadas con Q3-Q4.
-- No usar cuantizacion de KV cache: el autor recomienda mantener el contexto en f16 para preservar calidad.
-- Requisito AVX2: sin soporte AVX2 en la CPU, el modelo no funciona; el build debe hacerse con indicadores adecuados.
-- Compatibilidad limitada: solo funciona con `ik_llama.cpp`, no con el `llama.cpp` estandar ni con otros runtimes (Ollama, TGI, vLLM). Requiere compilacion manual.
-- Sensibilidad de capas: no bajar la atencion global o local por debajo de Q3 o el modelo se vuelve inutilizable; no bajar `token_embd` a Q3 o el modelo deja de reconocer palabras.
-- Riesgo de alucinacion: aplica el riesgo del modelo base, que no es evaluable en esta cuantizacion por falta de benchmarks.
-- Licencia Apache 2.0 en este repositorio, aunque la licencia del modelo base Google Gemma puede tener condiciones adicionales que el autor del modelo cuantizado no detalla; se recomienda revisar la licencia del modelo original antes de uso comercial.
-- Repositorio sin adopcion: 0 descargas y 0 likes; no hay validacion externa de la calidad de la cuantizacion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el modelo base puede heredar sesgos del entrenamiento de Gemma 4.
+- Riesgo de alucinacion: no disponible de forma especifica; toda cuantizacion agresiva a IQ3_NT en las capas FFN incrementa el riesgo de degradacion de calidad.
+- Limitaciones de contexto e idioma: el autor advierte de que el contexto largo y los idiomas distintos del ingles son los aspectos mas danados por la cuantizacion Q3-Q4. Recomienda firmemente no cuantizar el KV cache y usar f16 para el contexto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `google/gemma-4-31B-it`.
+- Caveat de produccion: las capas de atencion no deben bajarse a Q3 ni a cuantizaciones inferiores (el modelo se vuelve inutilizable) y los embeddings tampoco deben bajarse a Q3 (el modelo deja de reconocer palabras). El autor recomienda no usar cuantizaciones lineales para embeddings (Q5_K funciona peor que IQ5_K).
+- Requiere compilacion manual de `ik_llama.cpp` y CPU con AVX2; no funciona en entornos preempaquetados habituales.
+- Degradacion esperada respecto al modelo original: el propio autor indica que la cuantizacion IQ3_NT es la mas agresiva de su serie y que la atencion es el componente mas sensible.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/DZgas/gemma-4-31B-it-ik-IQ3_NT.gguf
+- Variante IQ4_NT (18 GB): https://huggingface.co/DZgas/gemma-4-31B-it-ik-IQ4_NT.gguf
+- Variante IQ5_K (22 GB): https://huggingface.co/DZgas/gemma-4-31B-it-ik-IQ5_K.gguf
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Variante IQ5_K: https://huggingface.co/DZgas/gemma-4-31B-it-ik-IQ5_K.gguf
-- Variante IQ4_NT: https://huggingface.co/DZgas/gemma-4-31B-it-ik-IQ4_NT.gguf
-- Fork de runtime: `ik_llama.cpp` (repositorio no enlazado en la model card).

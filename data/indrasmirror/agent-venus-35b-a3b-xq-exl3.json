@@ -5,16 +5,17 @@
   "author": "IndrasMirror",
   "url": "https://huggingface.co/IndrasMirror/Agent-Venus-35B-A3B-XQ-EXL3",
   "created_at": "2026-12-30T19:59:41.000Z",
-  "updated_at": "2026-12-31T00:40:54.000Z",
+  "updated_at": "2026-12-31T22:13:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "xolotl",
   "languages": [
     "en",
     "zh"
   ],
   "tags": [
+    "xolotl",
     "exl3",
     "qwen",
     "qwen4",
@@ -22,7 +23,6 @@
     "moe",
     "quantized",
     "mixed-precision",
-    "xolotl",
     "xolotl-ada",
     "consumer-gpu",
     "uncensored",

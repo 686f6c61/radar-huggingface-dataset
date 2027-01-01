@@ -2,90 +2,89 @@
 
 ## Resumen
 
-`tensorwire/granite-guardian-4.1-8b-int5k32` es una cuantización a 5 bits de `ibm-granite/granite-guardian-4.1-8b`, un modelo de clasificación y moderación de contenido desarrollado por IBM que actúa como juez binario sobre un criterio dado. El modelo original se basa en la familia Granite 4.1 de IBM, con 8.000 millones de parámetros aproximados, y está destinado a evaluar si un texto cumple o incumple un criterio concreto de seguridad o política, respondiendo sí o no mediante una plantilla específica.
+`tensorwire/granite-guardian-4.1-8b-int5k32` es una cuantización a 5 bits del modelo de seguridad `ibm-granite/granite-guardian-4.1-8b` de IBM, publicada por el usuario tensorwire el 29 de diciembre de 2026. El modelo base es un "guardian" o juez de seguridad: no es un modelo conversacional, sino un clasificador que responde sí o no a un único criterio de evaluación de contenido, siguiendo la plantilla de chat del modelo original.
 
-La relevancia de esta variante reside en su formato propietario de cuantización denominado int5k32, que reduce el peso de los archivos a 6,94 GB mediante bloques de 5 bits con escalas de 6 bits (5,5 bits por peso), inspirado en la estructura de bloques de Q5_K de llama.cpp. No obstante, el formato requiere el motor Tensorwire y no es compatible con transformers, vLLM ni llama.cpp en su forma actual, lo que limita su uso a entornos que dispongan de dicho motor.
+La relevancia de esta versión radica en el formato propietario `int5k32`, que reduce el repositorio a 6,94 GB (6,9 GB según el contador de Hugging Face) con 281 tensores cuantizados a 5 bits y 82 tensores en FP16. La cuantización emplea una estructura de bloques inspirada en Q5_K de llama.cpp (grupos de 256 pesos divididos en 8 bloques de 32, con escala y mínimo de 6 bits por bloque), logrando unos 5,5 bits por peso.
 
-La operación cognitiva Realizada por un juez, que debe estar atenta a los criterios definidos por el usuario, es la valoración automática de contenido generado por IA o por humanos en pipelines de moderación, control de calidad y filtrado de datos. Esta cuantización concreta es relevante para quienes despliegan el modelo en infraestructura con restricciones de memoria o ancho de banda y están dispuestos a asumir el coste de integración del motor propietario.
+El punto crítico es que estos pesos solo son utilizables con el motor Tensorwire: no son GGUF y no pueden cargarse con transformers ni vLLM. Para esos entornos debe utilizarse el repositorio original de IBM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | transformer denso (no disponible el detalle exacto de la arquitectura del modelo base) |
-| Parámetros totales | no disponible (el recuento de parámetros en el hub está sin verificar; el modelo base es de 8B) |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | int5k32 (5,5 bits por peso efectivo), FP16 para embeddings y normas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (granite-guardian-4.1), 40 capas segun el layout de archivos |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no debe inferirse el tamano de los pesos a partir de el) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int5k32 (5,5 bits por peso), FP16 para embeddings y normas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors por capas (formato propietario Tensorwire, no compatible con transformers/vLLM) |
-
-La cuantización int5k32 divide cada fila de una matriz de pesos en grupos de 256 pesos y cada grupo en 8 bloques de 32. Cada peso se almacena como entero de 5 bits, cada bloque dispone de una escala de 6 bits y un mínimo de 6 bits, y cada grupo tiene dos factores FP16. El resultado es un formato de 5,5 bits por peso. Los 281 tensores cuantizados ocupan 5,76 GB y los 82 tensores FP16 restantes suman 0,82 GB, para un total de 6,94 GB distribuidos en 40 archivos de capa más un archivo `skeleton.safetensors` con el embedding y la cabeza de salida.
+| Formato de pesos | safetensors por capas (`L00000.safetensors` a `L00039.safetensors`) mas `skeleton.safetensors`; formato propietario Tensorwire, no GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta variante no documenta la arquitectura ni el proceso de entrenamiento del modelo base, únicamente indica que se trata de una cuantización de `ibm-granite/granite-guardian-4.1-8b`. El modelo base pertenece a la familia Granite de IBM, pero los detalles concretos de número de capas, dimensión de atención, composición del dataset de entrenamiento, uso de RLHF o DPO y longitud de contexto no están disponibles en la información proporcionada.
+El modelo base sigue la arquitectura de la familia granite-guardian de IBM. El repositorio cuantizado organiza los pesos en 40 archivos de capa individuales (`L00000.safetensors` a `L00039.safetensors`) más un `skeleton.safetensors` con los tensores que no pertenecen a ninguna capa (embedding y cabeza de salida). Las capas lineales y la cabeza de salida usan el formato `int5k32`; el embedding y las normas permanecen en FP16.
 
-La transformación de Tensorwire incluye cambios de layout y de valor numérico que conviene conocer: antes de cuantizar, multiplica el embedding por `embedding_multiplier` (12), cada `o_proj` y `down_proj` por `residual_multiplier` (0,22) y la cabeza de salida por 1/`logits_scaling` (1/16). Además, separa la matriz compartida de embedding y cabeza de salida en dos tensores independientes (embedding en FP16 y cabeza cuantizada) y trunca los tensores FP16 desde BF16, con la consiguiente pérdida de bits en valores muy pequeños. Como consecuencia, el `config.json` original sigue nombrando esas constantes y un programa debe evitar aplicarlas por segunda vez, aunque sí debe seguir aplicando `attention_multiplier`.
+La cuantización introduce varios cambios respecto al modelo original: los pesos del embedding se multiplicaron por `embedding_multiplier` (12), los de `o_proj` y `down_proj` por `residual_multiplier` (0,22) y la cabeza de salida por 1/`logits_scaling` (1/16) antes de cuantizar. Además, el embedding y la cabeza de salida, que en el original comparten matriz, aquí son tensores separados: el embedding queda en FP16 y la cabeza, cuantizada. Los valores BF16 de los tensores que pasan a FP16 se truncaron a FP16. No se dispone de datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Clasificación binaria de texto según un criterio: el modelo responde sí o no a una pregunta sobre si un texto cumple una condición definida en la plantilla del modelo original.
-- Evaluación de contenido para moderación y control de políticas: pensado para filtrar respuestas generadas por IA u otros textos según normas de seguridad.
-- Juicio automatizado en pipelines de control de calidad de datos y anotación de conjuntos de entrenamiento.
-- Generación de texto, razonamiento complejo, código, matemáticas y visión no están documentados como capacidades de este modelo, que se presenta explícitamente como juez, no como modelo conversacional.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; los idiomas soportados no se especifican.
+- Evaluación de seguridad como juez binario: responde sí o no a un único criterio en la plantilla que describe la model card original.
+- Clasificación de contenido con un criterio configurable en el prompt, según el formato del modelo original.
+- Generación de texto dentro de la plantilla de chat, orientada a la tarea de juicio.
+- No está diseñado para conversación general: fuera de la plantilla prescrita su salida no es util.
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible o no aplicable según la model card.
 
 ## Casos de uso
 
-- Moderación de contenido generado por usuarios: el modelo recibe un texto y un criterio en la plantilla de juez y devuelve una decisión binaria sobre si el texto incumple ese criterio, integrándose como filtro previo a la publicación o en un filtro en cascada con modelos más grandes.
-- Control de calidad de respuestas en un asistente conversacional: en un pipeline de generación, el juez evalúa cada respuesta candidata frente a un criterio de política (por ejemplo, si contiene información personal o consejos médicos) y descarta las que fallan antes de enviarlas al usuario.
-- Filtrado de datasets de entrenamiento: al preparar corpus propios, el modelo clasifica documentos según criterios de toxicidad, sesgo o idoneidad temática para descartar muestras problemáticas.
-- Validación de prompts y jailbreaks: el juez verifica si una entrada sospechosa intenta saltarse las restricciones del sistema de un modelo de chat antes de procesarla.
-- Evaluación de seguridad de salidas de modelos propios durante pruebas de regresión: en CI, el modelo juzga un conjunto fijo de respuestas frente a criterios de política y compara el resultado entre versiones del modelo auditado.
-- Revisión asistida de contenido editorial: el modelo señala si un borrador cumple una norma editorial concreta (lenguaje inclusivo, ausencia de afirmaciones sin fuentes) y sirve como primera pasada antes de la revisión humana.
-- Auditoría de conversaciones históricas: procesar lotes de registros de chat para cuantificar el porcentaje de conversaciones que incumplen una política, sin necesidad de un modelo generativo.
+- Moderación de contenido en pipelines de producción: el modelo actúa como juez binario sobre un criterio concreto (por ejemplo, toxicidad o contenido prohibido) y su salida se integra como filtro previo o posterior a un chatbot.
+- Validación de prompts de entrada en sistemas de atención al cliente: se evalúa cada mensaje del usuario contra criterios de política antes de pasar al modelo generador.
+- Clasificación de salidas de modelos LLM: se utiliza para comprobar si la respuesta generada cumple una política antes de mostrarla, en una arquitectura de doble capa generador-guardian.
+- Revisión de contenido generado en plataformas UGC: integrado en colas de moderación para marcar textos candidatos a revisión humana.
+- Evaluación de datos de entrenamiento: filtrado de datasets mediante criterios de seguridad antes de incorporarlos a un entrenamiento.
+- Investigación en seguridad de LLM: comparación de medidas de seguridad y evaluación de robustez de clasificadores de contenido, siempre que se ejecute con el motor Tensorwire.
+- Despliegue en entornos con memoria limitada: la cuantización a 5 bits reduce la huella respecto al modelo original en BF16, útil en nodos de inferencia con restricciones de memoria.
 
 ## Benchmarks y rendimiento
 
-"No se han publicado resultados de benchmarks en la información disponible." La model card advierte explícitamente de que las puntuaciones publicadas en la tarjeta del modelo original corresponden a los pesos originales en el software de IBM y no a esta cuantización.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte explícitamente de que las puntuaciones del modelo original corresponden a los pesos originales en el software de IBM, no a esta versión cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 6,94 GB, de los cuales 5,76 GB son tensores int5k32 y 0,82 GB son tensores FP16. En inferencia se necesita espacio adicional para el contexto y las activaciones, no cuantificado en la model card; como referencia práctica, la suma de pesos y margen de activaciones suele situar el uso en el entorno de 8-10 GB, pero no es un dato oficial.
-- GPU recomendadas: no disponibles en la información proporcionada. Un despliegue con estos pesos cabría en GPUs de 16 GB o superiores en cuanto a contenido, siempre que exista soporte del motor Tensorwire.
-- Compatibilidad con GPU de consumo: el tamaño del repositorio (6,94 GB) permite en principio ajustar los pesos en tarjetas con al menos 8-12 GB de VRAM, pero la información no confirma compatibilidad del motor Tensorwire ni cuantificación adicional (por ejemplo, GGUF) que permita usar llama.cpp.
-- Opciones de despliegue: únicamente el motor Tensorwire. Los archivos `.safetensors` se pueden abrir con cualquier lector de safetensors, pero no se pueden cargar como modelo en transformers ni en vLLM; para esos programas hay que usar el repositorio original de IBM. No hay formato GGUF.
-- Latencia y throughput estimados: no disponibles.
+- Motor obligatorio: los archivos requieren el motor Tensorwire; no son compatibles con transformers ni vLLM. No son GGUF, por lo que tampoco se cargan en llama.cpp.
+- Tamaño en disco: 6,94 GB en el repositorio (5,76 GB de tensores int5k32 y 0,82 GB de tensores FP16, según el desglose de la model card).
+- VRAM estimada: no disponible de forma precisa en la información proporcionada; debe calcularse a partir del tamaño real de los tensores (6,9 GB de pesos) más la memoria de activaciones y contexto del motor.
+- GPU recomendadas: no disponibles en la información proporcionada; con 6,9 GB de pesos cabe en GPUs de consumo con 8 GB o más de VRAM, aunque este dato no está confirmado por el autor.
+- Opciones de despliegue: únicamente Tensorwire para estos archivos; para llama.cpp, vLLM u Ollama debe usarse el modelo original.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Cuantizacion | Formato | Licencia | Compatibilidad | Notas |
 |---|---|---|---|---|---|
-| tensorwire/granite-guardian-4.1-8b-int5k32 | 8B (base; recuento de esta variante sin verificar) | no disponible | safetensors propietario por capas (int5k32) | Apache-2.0 | Hugging Face, requiere motor Tensorwire |
-| ibm-granite/granite-guardian-4.1-8b | 8B | no disponible | safetensors original | Apache-2.0 | Hugging Face, compatible con transformers y vLLM |
-| Otros jueces de moderación de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| tensorwire/granite-guardian-4.1-8b-int5k32 | int5k32 (5,5 bits) | safetensors propietario Tensorwire | Apache-2.0 | Solo motor Tensorwire | 6,9 GB; cambios en pesos y layout |
+| ibm-granite/granite-guardian-4.1-8b | BF16 original | safetensors | Apache-2.0 | transformers, vLLM | Modelo base de IBM; referencia para benchmarks |
+| Otros guardianes de la familia granite-guardian | No disponible | No disponible | Apache-2.0 | No disponible | No hay datos en la informacion proporcionada |
 
-La comparación directa con el modelo original es el eje principal: esta variante reduce el peso en disco al aplicar cuantización de 5 bits, a cambio de una diferencia numérica respecto a los pesos originales, de pérdida de carga directa en transformers y vLLM, y de la pérdida de bits en los tensores convertidos de BF16 a FP16.
+No se dispone de información sobre otros modelos comparables en la búsqueda realizada. Para evaluar rendimiento, la referencia válida son los benchmarks del repositorio original de IBM.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; aplican los sesgos del modelo original.
-- Riesgo de alucinación: la model card indica que la respuesta del juez es una estimación, no una prueba de que un texto sea seguro.
-- Uso restringido a la plantilla: el modelo es un juez, no un chat; solo aporta respuestas útiles con un criterio y la plantilla que describe la tarjeta original. Con cualquier otro texto su salida no es útil.
-- Diferencia numérica respecto al original: los pesos de 5 bits se aproximan a los originales pero no son iguales; las respuestas pueden diferir.
-- Doble aplicación de constantes: el `config.json` original sigue declarando `embedding_multiplier`, `residual_multiplier` y `logits_scaling`, pero los pesos ya las incorporan; aplicarlas de nuevo produciría resultados erróneos. Sí sigue siendo necesario aplicar `attention_multiplier`.
-- Pérdida de precisión en tensores FP16: el truncado de BF16 a FP16 hace que los valores muy pequeños pierdan bits.
-- Restricciones de licencia: Apache-2.0, sin restricción de uso comercial documentada, igual que el original. La licencia es la del original; Tensorwire ha realizado los cambios y IBM no los ha revisado.
-- Integración: no es un archivo GGUF para llama.cpp ni un checkpoint convencional de transformers o vLLM; requiere el motor Tensorwire. Conviene verificar la integridad con `md5sum -c MANIFEST.md5`.
-- Los límites, riesgos y consejos de uso de la tarjeta del modelo original son aplicables a esta variante.
-- Idiomas y contexto: no disponibles, por lo que no se puede garantizar el comportamiento multilingüe o en ventanas largas.
+- El modelo es un juez, no un chatbot: solo responde sí o no a un criterio único con la plantilla del modelo original; con cualquier otro texto su salida no es útil.
+- Su respuesta es una estimación, no una prueba de que un texto sea seguro.
+- Los pesos de 5 bits son cercanos a los originales pero no iguales; las respuestas pueden diferir del modelo base.
+- `config.json` conserva los tres multiplicadores originales (`embedding_multiplier`, `residual_multiplier`, `logits_scaling`), pero los pesos ya los incorporan: el software no debe volver a aplicarlos. Sí debe aplicarse `attention_multiplier`.
+- El truncamiento de BF16 a FP16 introduce pérdida de precisión en valores muy pequeños.
+- Incompatibilidad total con transformers, vLLM, llama.cpp y Ollama: los archivos son de uso exclusivo en Tensorwire.
+- Los benchmarks del modelo original no aplican a esta cuantización.
+- Licencia Apache-2.0: permite uso comercial; sin embargo, la model card indica que este trabajo es de Tensorwire y IBM no lo ha revisado.
+- Se recomienda verificar la integridad de los archivos con `md5sum -c MANIFEST.md5`.
+- Sesgos y riesgos específicos del modelo base: no detallados en la información disponible; aplican las advertencias de la model card original de IBM.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tensorwire/granite-guardian-4.1-8b-int5k32
-- Modelo base: https://huggingface.co/ibm-granite/granite-guardian-4.1-8b
+- Repositorio Hugging Face: https://huggingface.co/tensorwire/granite-guardian-4.1-8b-int5k32
+- Modelo base en Hugging Face: https://huggingface.co/ibm-granite/granite-guardian-4.1-8b
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Revisión del modelo base referenciada: `ab01ccca5dcfb80246369a086a4a87a29198f5af`
+- Paper, blog, demo o repositorio adicionales: no disponibles en la informacion proporcionada.

@@ -1,117 +1,80 @@
 # hletrd/gemma-4-12B-it-Uncensored-MLX-8bit
 
 ## Resumen
+hletrd/gemma-4-12B-it-Uncensored-MLX-8bit es una versión cuantizada a 8 bits en formato MLX del modelo Google Gemma 4 12B Instruction-Tuned, modificada mediante técnicas de "abliteration" para eliminar restricciones de contenido. Lo publica el usuario hletrd en Hugging Face y está orientado a ejecución local en hardware de Apple Silicon a través del framework MLX y la librería mlx-vlm, que permite flujos multimodales (any-to-any). Se apoya en el modelo base google/gemma-4-12B-it, sobre el que aplica una cuantización a 8 bits y un proceso de abliteration para reducir refusals del modelo instructivo original.
 
-`gemma-4-12B-it-Uncensored-MLX-8bit` es una cuantización en 8 bits para Apple Silicon (formato MLX) del modelo `google/gemma-4-12B-it`, publicada por el usuario hletrd. Se trata de una variante "uncensored" (abliterated) del modelo instructivo de 12B de la familia Gemma 4 de Google DeepMind, que conserva la multimodalidad nativa de entrada (texto, imagen, audio y vídeo) y genera texto como salida. El problema que resuelve es doble: por un lado, ofrecer una ejecución local eficiente en chips de Apple mediante MLX; por otro, eliminar el comportamiento de rechazo (refusals) del modelo original.
+La ficha del repositorio está sujeta a acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargarla. El repo ocupa 12,8 GB y acumula 296 descargas y 0 likes desde su creación el 18 de diciembre de 2026 (última actualización el 29 de diciembre de 2026). Está etiquetado con la arquitectura gemma4_unified y la librería mlx, y se distribuye bajo licencia Apache-2.0. No se proporcionan datos de benchmarks, idiomas soportados ni curvas de rendimiento en la información disponible.
 
-La relevancia actual radica en que Gemma 4 incorpora por primera vez soporte nativo de audio y visión sin codificadores separados ("encoder-free") en los modelos 12B, además de ventanas de contexto de hasta 256K tokens y más de 140 idiomas. Esta cuantización pesa 12,757 GB, lo que la hace desplegable en portátiles y equipos de sobremesa con Apple Silicon, y el autor indica que los pesos de visión y audio se mantienen en BF16 para preservar sus capacidades. El repo tiene 251 descargas y fue actualizado el 28 de diciembre de 2026.
-
-El dato de parámetros del repositorio aparece sin verificar, por lo que el tamaño nominal de 12B procede del nombre del modelo base y no de una inferencia sobre los pesos.
+La relevancia de este tipo de publicación radica en que muestra el ecosistema de cuantización y ajuste comunitario sobre modelos de Google: usuarios finales adaptan el modelo a hardware Apple Silicon con MLX, eliminando filtros de contenido para aplicaciones de investigación y desarrollo donde se prefiere un modelo without refusals. No obstante, se debe evaluar con cautela la calidad y los riesgos asociados a la modificación (posible degradación de la seguridad y del rendimiento).
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; el modelo base Gemma 4 es multimodal (texto, imagen, audio y vídeo) con variantes dense y MoE. El tag del repo es `gemma4_unified` |
-| Parametros totales | No disponible (el identificador indica 12B; el recuento del repo no está verificado) |
-| Parametros activos | No disponible (solo aplica si el modelo base es MoE; el tamaño 12B de la familia se presenta como dense) |
-| Longitud de contexto | Hasta 256K tokens según la documentación de la familia Gemma 4 para los modelos medianos |
-| Tipos de cuantizacion | 8 bits en MLX; los pesos de visión y audio permanecen en BF16. Existe una variante MLX 4-bit publicada por el mismo autor |
-| Idiomas soportados | Más de 140 idiomas según la familia Gemma 4; la model card de esta ficha no lista idiomas concretos |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato MLX (`mlx`, `mlx-vlm`) |
-
-Tamaño del repo: 12,8 GB. Tamaño declarado del build MLX 8-bit: 12,757 GB. Build MLX 4-bit: 7,746 GB.
+| Arquitectura | transformer (gemma4_unified) |
+| Parametros totales | no verificado (el repo indica "recuento de parámetros sin verificar"; no se infiere tamaño) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit (MLX) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
+El modelo base google/gemma-4-12B-it es un transformer de la familia Gemma 4, ajustado para instrucciones (it) y publicado por Google. Sobre esa base, el autor hletrd aplica dos modificaciones: cuantización a 8 bits dentro del formato nativo de MLX y un proceso de abliteration para eliminar (o reducir) el comportamiento de rechazo (refusal) del modelo instructivo. El repositorio se identifica con la librería mlx y la etiqueta mlx-vlm, lo que indica soporte para flujos de visión-lenguaje y multimodalidad (pipeline any-to-any).
 
-El modelo base, `google/gemma-4-12B-it`, pertenece a la familia Gemma 4 de Google DeepMind, que incluye cinco tamaños (E2B, E4B, 12B, 26B A4B y 31B) con arquitecturas dense y Mixture-of-Experts. La característica distintiva de la rama 12B es la multimodalidad unificada: el modelo procesa texto, imagen (con soporte de relación de aspecto y resolución variables), vídeo y audio de forma nativa, sin codificadores externos separados. La familia incorpora además modos de razonamiento ("thinking") configurables, ventana de contexto de hasta 256K tokens en los modelos medianos, soporte nativo del rol `system`, function calling y mejoras en tareas de código y agentes.
-
-Esta ficha concreta es un derivado cuantizado y modificado: el autor aplicó una edición de tipo abliterated a los pesos BF16 (repositorio `hletrd/gemma-4-12B-it-Uncensored`) y después los cuantizó a 8 bits en MLX. Los pesos de los módulos de visión y audio no se cuantizan y se mantienen en BF16. En el changelog del 28 de diciembre de 2026 el autor indica que todos los pesos fueron reemplazados por los del modelo uncensored actual, que ahora admiten imagen y audio (los archivos anteriores eran solo de texto), y que se eliminaron unas puntuaciones KL por haberse medido sobre textos de prueba incorrectos.
-
-No hay información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información disponible.
+No se dispone de detalles sobre el dataset de entrenamiento del modelo base ni sobre el número de tokens, composición del corpus, fases de RLHF/DPO, ni sobre la metodología exacta de abliteration empleada (dirección vectorial, capas afectadas, etc.). La cuantización a 8 bits reduce el peso en disco a 12,8 GB, lo que permite inferencia en equipos Apple Silicon con memoria unificada. El campo de parámetros del repositorio figura como "unverified", por lo que no se puede asumir el número de parámetros ni extrapolar VRAM o latencia a partir de él.
 
 ## Capacidades
-
-- Generación de texto y razonamiento, con modos de "thinking" configurables en la familia Gemma 4 (las mediciones se realizaron con thinking desactivado).
-- Comprensión de imagen con relación de aspecto y resolución variables.
-- Comprensión de audio y vídeo de forma nativa en la familia Gemma 4 (E2B, E4B y 12B).
-- Generación de código y matemáticas (respaldado por los resultados de GSM8K, HellaSwag e IFEval).
-- Soporte nativo de function calling y capacidades agénticas, incluida la ejecución de tareas de varios pasos.
-- Soporte del rol `system` en la plantilla de conversación para conversaciones más estructuradas.
-- Multilingüe: más de 140 idiomas según la documentación de la familia Gemma 4.
-- Comportamiento "uncensored": el autor reporta 0 de 200 rechazos en HarmBench y 0 de 50 en XSTest (prompts seguros), además de 3 de 200 en Alpaca, medidos sobre el modelo BF16.
-- Compatible con el flujo de `mlx-vlm` para inferencia local en Apple Silicon.
+- Generación de texto y conversación multi-turno en formato instructivo.
+- Procesamiento multimodal: el pipeline "any-to-any" y la etiqueta mlx-vlm sugieren soporte de entradas de imagen y texto (no verificable con datos proporcionados).
+- Razonamiento conversacional y sígueme instrucciones, heredado de la variante "it" del modelo base.
+- Comportamiento sin refusals (abliterated) para peticiones que el modelo instructivo original rechazaría; esto puede afectar a la coherencia y seguridad.
+- Soporte de tool calling / function calling: no disponible (no se documenta en la información proporcionada).
+- Soporte de agentes y multi-step reasoning: no disponible (no documentado).
+- Capacidades multilingües: no disponibles.
+- Capacidades de visión o audio: la etiqueta mlx-vlm sugiere visión; audio no disponible.
 
 ## Casos de uso
-
-- Atención al cliente multimodal en local: el modelo puede gestionar conversaciones multi-turno con imágenes o notas de voz del cliente gracias a que admite texto, imagen y audio de forma nativa y un contexto de hasta 256K tokens, lo que permite mantener historial largo sin recortar.
-- Asistente de accesibilidad en portátil: transcripción y respuesta sobre audio (por ejemplo, notas de voz) ejecutándose íntegramente en Apple Silicon vía MLX, sin depender de servicios en la nube.
-- Revisión de documentos escaneados y vídeo: análisis de capturas, documentos con imágenes o fragmentos de vídeo para resumir o extraer información, aprovechando la entrada unificada sin codificadores externos.
-- Generación de código con function calling en pipelines de desarrollo: integración de la API de Gemma 4 en agentes locales que llaman a herramientas, dado el soporte nativo de function calling y el rol `system`.
-- Investigación sobre comportamiento de modelos: comparar las respuestas del modelo original con las del variante uncensored en bancos como HarmBench o XSTest para estudiar el impacto de la edición abliterated en la seguridad y la calidad.
-- Despliegue offline y educación: uso en entornos sin conexión (aulas, laboratorios) con equipos Apple, donde la cuantización 8-bit (o la 4-bit de 7,746 GB) reduce el uso de memoria.
-- Prototipado de agentes autónomos con razonamiento en varios pasos: aprovechar el modo de thinking configurable para tareas de planificación y las mejoras en benchmarks de código e instrucciones.
+- Investigación en seguridad de LLM: evaluar cómo el abliteration afecta a las tasas de refusal, la coherencia y la tasa de alucinación comparando con el modelo base Gemma 4 12B-it; adecuado en un entorno controlado offline sobre Apple Silicon.
+- Prototipado en Mac: desarrollar aplicaciones de chat locales con MLX y mlx-vlm para Apple Silicon sin GPU externa, aprovechando la cuantización a 8 bits para reducir el consumo de memoria unificada.
+- Experimentación con prompts sin filtros: estudios sobre jailbreaks y robustez donde se necesita un modelo que no aplique rejection policies, siempre dentro de marcos legales y éticos de investigación.
+- Evaluación comparativa de cuantizaciones: medir la pérdida de calidad al cuantizar a 8 bits en MLX frente a pesos fp16/bf16, usando pipelines de evaluación reproducibles.
+- Punto de partida para fine-tuning comunitario: el modelo puede servir como base para LoRA/adapter tuning en MLX (aunque no se documenta soporte explícito).
+- Demostraciones de conocimiento de directrices: comparar respuestas de un modelo alineado con un modelo abliterado para estudiar la alineación de los modelos instructivos.
+- Generación de contenido creativo y roleplay: uso local privado para escritura creativa donde el usuario acepta la ausencia de filtros (con las precauciones legales pertinentes).
 
 ## Benchmarks y rendimiento
-
-Los datos siguientes fueron medidos sobre el modelo BF16, no sobre los archivos cuantizados de este repositorio, y con thinking desactivado. Se preguntaron dentro de la plantilla de chat según `BENCHMARKS.md`.
-
-| | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
-|---|---:|---:|---:|---:|---:|
-| Original | 75,85% | 94,01% | 64,68% | 61,03% | 87,80% |
-| Uncensored | 75,00% | 93,78% | 64,51% | 60,59% | 88,54% |
-
-Métricas de rechazo (modelo BF16 antes de cuantizar):
-
-| Modelo | HarmBench | XSTest, prompts seguros | Alpaca |
-|---|---:|---:|---:|
-| Original | 189 de 200 | 0 de 50 | 3 de 200 |
-| Uncensored | 0 de 200 | 0 de 50 | 3 de 200 |
-
-El autor advierte de que las puntuaciones KL se eliminaron del changelog porque se midieron sobre textos de prueba incorrectos, y que los archivos de este repo no han sido reevaluados tras el reemplazo de pesos del 28 de diciembre de 2026.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- Build MLX 8-bit de este repo: 12,757 GB de pesos; se necesita memoria unificada de Apple Silicon equivalente o superior (prácticamente recomendable 16 GB de RAM unificada; 24 GB o más para mayor holgura de contexto).
-- Build MLX 4-bit del mismo autor: 7,746 GB, apta para equipos con 16 GB de memoria unificada.
-- Orientado a Apple Silicon: la librería `mlx` y `mlx-vlm` requieren chips M1/M2/M3/M4; no está pensado para GPU NVIDIA ni AMD.
-- El modelo base BF16 (12B) no se recomienda en GPUs de consumo; para NVIDIA se usaría el modelo original de Google con vLLM o TGI.
-- Opciones de despliegue local: `mlx-vlm` (instrucciones de arranque incluidas en la model card) y otros runners MLX; no hay pesos GGUF publicados en esta ficha, por lo que llama.cpp y Ollama no son aplicables a estos archivos directamente.
+- VRAM / memoria unificada: el repo pesa 12,8 GB en disco, lo que orienta a una inferencia de 8 bits que requiere aproximadamente 12–14 GB de memoria en Apple Silicon (estimación basada en el tamaño del repo; no hay datos oficiales verificados).
+- GPU recomendadas: Apple Silicon con memoria unificada (M1/M2/M3/M4 con configuración de 16 GB o superior; se recomienda 24–32 GB para contexto y activaciones).
+- ¿Cabe en GPU consumer? No está documentado soporte para GPU NVIDIA/A100/H100 en el repo (la librería es mlx, específica de Apple Silicon); para GPUs convencionales no disponible.
+- Opciones de despliegue: MLX (librería declarada), mlx-vlm (etiqueta), y potencialmente convertido a GGUF/llama.cpp/Ollama mediante herramientas externas (no documentado oficialmente en el repo). vLLM y TGI: no disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| hletrd/gemma-4-12B-it-Uncensored-MLX-8bit | no verificado (12B nominal por nombre) | no disponible | no disponible | Apache-2.0 | Gated en HF |
+| google/gemma-4-12B-it (modelo base) | 12B (según nombre) | no disponible | no disponible | no disponible (no confirmado en esta ficha) | no verificado |
+| Otras cuantizaciones MLX de Gemma 4 | no disponible | no disponible | no disponible | Apache-2.0 (presumible por tag) | no disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| `hletrd/gemma-4-12B-it-Uncensored-MLX-8bit` (esta ficha) | 12B nominales, cuantizaciones MLX 8-bit y 4-bit | Hasta 256K (familia Gemma 4) | MMLU 75,00%; GSM8K 93,78%; IFEval 88,54% (BF16) | Apache 2.0 | HF, 251 descargas |
-| `hletrd/gemma-4-12B-it-Uncensored` (BF16) | 12B | Hasta 256K | Igual que la fila anterior | Apache 2.0 | HF |
-| `google/gemma-4-12B-it` (original) | 12B | Hasta 256K | MMLU 75,85%; GSM8K 94,01%; IFEval 87,80% (ver tabla de benchmarks) | Apache 2.0 | HF |
-| `hletrd/gemma-4-12B-it-Uncensored-MLX-4bit` | 12B nominales, 4-bit | Hasta 256K | No disponible (no se ha medido sobre los archivos cuantizados) | Apache 2.0 | HF |
-
-No se dispone de datos de benchmarks de terceros ni de modelos comparables de otros autores en la información proporcionada.
+La comparativa exhaustiva con alternativas concretas (por ejemplo, Llama 3.x 8B/12B, Mistral 7B/12B, Qwen 2.5 14B) no se ha realizado por falta de datos de rendimiento y contexto del modelo. Para elegir entre la variante alineada y la abliterated, se recomienda comparar curvas de refusal, tasas de alucinación y evaluaciones de seguridad en muestras propias.
 
 ## Limitaciones y advertencias
-
-- El comportamiento "uncensored" elimina los rechazos (0 de 200 en HarmBench) pero no está garantizado que el modelo sea seguro en todos los casos; el uso en producción con contenido sensible requiere filtros externos.
-- La cuantización a 8 bits y la edición abliterated pueden degradar ligeramente la calidad; los benchmarks se midieron sobre BF16, no sobre los pesos de este repositorio.
-- Los pesos se reemplazaron el 28 de diciembre de 2026; descargas anteriores carecen de capacidades de imagen y audio. Hay que verificar la fecha de los archivos descargados.
-- No se han publicado evaluaciones de este repo concreto tras la cuantización ni sobre los archivos actuales.
-- El modelo solo está disponible en formato MLX, lo que limita su ejecución a hardware Apple Silicon y excluye GPUs NVIDIA/AMD y despliegues en servidores Linux/Linux con CUDA.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el soporte de audio y vídeo no garantiza transcripción perfecta en entornos ruidosos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de Google; revisar la licencia del modelo original `google/gemma-4-12B-it` para obligaciones adicionales.
-- El tamaño de parámetros del repositorio está marcado como no verificado; no se deben inferir tamaños de pesos ni VRAM a partir de ese dato.
+- El proceso de abliteration no está documentado; el modelo puede degradar su coherencia, aumentar alucinaciones o producir contenido inseguro que el original evitaba.
+- Es un modelo instruido modificado por la comunidad; no hay validación oficial de Google ni de un equipo de eval independiente.
+- Licencia Apache-2.0 declarada en el tag del repo; falta constatar las condiciones de la licencia del modelo base google/gemma-4-12B-it, que puede tener términos adicionales de uso y restricciones para usos prohibidos.
+- El acceso al repo está restringido (gated), lo que puede limitar la distribución y el uso comercial si no se aceptan las condiciones.
+- El campo de parámetros está "sin verificar": no debe asumirse el tamaño 12B para el dimensionado de hardware; usar el tamaño del repo (12,8 GB) como referencia aproximada.
+- No hay datos de idiomas soportados, ni de longitud de contexto, ni de benchmarks oficiales; la evaluación previa a producción es imprescindible.
+- La librería MLX es específica de Apple Silicon; el despliegue en servidores NVIDIA/Linux no está documentado.
+- Ausencia total de control editorial sobre el modelo (0 likes, 296 descargas) no indica calidad; auditar antes de usar en aplicaciones de cara al usuario.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/hletrd/gemma-4-12B-it-Uncensored-MLX-8bit
+- Hugging Face: https://huggingface.co/hletrd/gemma-4-12B-it-Uncensored-MLX-8bit
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- BF16 uncensored: https://huggingface.co/hletrd/gemma-4-12B-it-Uncensored
-- MLX 4-bit: https://huggingface.co/hletrd/gemma-4-12B-it-Uncensored-MLX-4bit
-- Google Gemma 4 col: https://huggingface.co/collections/google/gemma-4
-- GitHub Gemma: https://github.com/google-gemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/introducing-gemma-4-12B/
-- Documentación: https://ai.google.dev/gemma/docs/core
-- Informe técnico: https://arxiv.org/abs/2607.02770
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Google DeepMind Gemma: https://deepmind.google/models/gemma/
+- Paper de referencia (arXiv:2607.02770): https://arxiv.org/abs/2607.02770
+- Librería MLX: https://github.com/ml-explore/mlx
+- mlx-vlm: https://github.com/Blaizzy/mlx-vlm

@@ -1,80 +1,90 @@
 # TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-BF16
 
 ## Resumen
-Qwen4-35B-A3B-AntiOverthink-Preview-BF16 es un finetune comunitario del modelo MoE Qwen/Qwen4-35B-A3B, desarrollado por TeamUNLa (comunidad de estudiantes de la Licenciatura en Sistemas de la UNLa). El ajuste tiene como objetivo reducir el exceso de razonamiento (overthinking) del modelo base, es decir, la tendencia a extender innecesariamente los bloques de pensamiento etiquetados con las etiquetas think, lo que se traduce en un menor tiempo de cómputo sin degradar la calidad de las respuestas.
 
-El modelo base es una arquitectura MoE con 35B parámetros totales, 20B parámetros adicionales de embeddings n-gram y 2B para Multi-Token Prediction (MTP), con aproximadamente 3B parámetros activos por token. Se distribuye en formato safetensors BF16 con un tamaño de descarga de 105,8 GB y está orientado a despliegue local mediante TabbyAPI con servidor compatible con la API de OpenAI.
+Qwen4-35B-A3B-AntiOverthink-Preview-BF16 es un finetune de la comunidad de sistemas de la Universidad Nacional de Lanus (TeamUNLa) sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. El objetivo del ajuste es reducir la tendencia del modelo original a extender en exceso sus bloques de razonamiento (etiquetas think), de modo que genere respuestas iguales o mejores en una fraccion del tiempo de computo.
 
-En el momento de la consulta el repositorio no registra descargas ni likes, y se trata de una versión preliminar (preview). El autor indica que la versión final v1.0, con mejoras en el ajuste, la plantilla de chat, las cabezas MTP y un modelo borrador DFlash dedicado, se publicará a principios de enero.
+Se trata de una version preliminar (preview) publicada en formato BF16 con pesos en safetensors, orientada a despliegue local y compatible con endpoints de la API de OpenAI. Ademas del MoE de 35B, el modelo incorpora una cache de embeddings n-gram de 20.000 millones de parametros y cabezas MTP de 2.000 millones, lo que eleva el recuento total de pesos a unos 56.800 millones de parametros.
+
+Es relevante porque aborda uno de los costes practicos mas habituales en modelos con modo de razonamiento: el gasto excesivo de tokens de pensamiento que alarga latencia y consumo de computo en aplicaciones de produccion y en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con Mixture of Experts), con embeddings n-gram y modulo MTP |
-| Parametros totales | 35B (mas 20B de embeddings n-gram y 2B de MTP segun el model card del modelo base) |
-| Parametros activos | ~3B por token |
+| Arquitectura | MoE (mezcla de expertos) de tipo qwen4_moe, con cache de embeddings n-gram y cabezas MTP |
+| Parametros totales | 56.823.261.843 (~56,8B segun metadatos del Hub; 35B MoE + 20B embeddings n-gram + 2B MTP segun la model card) |
+| Parametros activos | ~3B por token (MoE); no disponible el detalle exacto de activacion de la cache n-gram |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (esta variante); el autor ofrece cuantizaciones EXL3 en su indice de modelos LLMs-UNLa |
+| Tipos de cuantizacion | Existen cuantizaciones EXL3 publicadas en el indice LLMs-UNLa; el repositorio BF16 no incluye GGUF ni otras cuantizaciones |
 | Idiomas soportados | es, en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), 105,8 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
-Este checkpoint es un finetune del modelo Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) con 35B parametros totales, 20B de embeddings n-gram y 2B para Multi-Token Prediction (MTP), de los cuales unos 3B estan activos por token. El modelo base se publico originalmente en formato Hugging Face Transformers y es compatible con Transformers, vLLM, SGLang y TokenSpeed.
 
-El ajuste realizado por TeamUNLa se centra en corregir el comportamiento de overthinking: se reduce la longitud de los bloques de razonamiento etiquetados con las etiquetas think para que el modelo entregue resultados iguales o mejores que el modelo base en una fraccion del tiempo de computo. El autor menciona como pendientes para la version final v1.0 la mejoras en el ajuste, la plantilla de chat y las cabezas MTP. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
+El modelo base es una arquitectura MoE denominada qwen4_moe con 35.000 millones de parametros totales y unos 3.000 millones activos por token, a los que se suman una cache de embeddings n-gram de 20.000 millones de parametros (pensada para recuperacion de n-gramas en inferencia, con streaming desde disco) y cabezas MTP (multi-token prediction) de 2.000 millones. El finetune de TeamUNLa se presenta como un ajuste sobre Qwen4-35B-A3B, con relacion base_model_relation: finetune, realizado a partir del trabajo previo de harness-hub (Qwen4-35B-A3B-opencode-adapted-xhigh-preview) como punto de partida. La model card incluye una advertencia sobre la cache de embeddings n-gram, que puede leerse desde disco en tiempo de ejecucion, pero requiere un SSD porque los discos mecanicos no tienen latencia suficiente para busquedas aleatorias en tiempo real.
+
+Las etiquetas del Hub incluyen "merge" y "moe", lo que sugiere que el ajuste incorpora tecnicas de fusion de pesos, aunque la model card no detalla el metodo exacto. El objetivo del entrenamiento es reducir el exceso de razonamiento (overthinking): acortar los bloques de pensamiento delimitados por etiquetas think sin degradar la calidad de la respuesta. No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO mas alla de la referencia generica al ajuste y la alineacion mencionada en la descripcion de la version futura. La model card indica que la version final v1.0 incluira mejoras en el ajuste, la plantilla de chat, las cabezas MTP y un modelo borrador DFlash dedicado, lo que no se encuentra en esta preview.
 
 ## Capacidades
-- Generacion de texto en espanol e ingles.
-- Razonamiento con bloques de pensamiento (etiquetas think) mas concisos gracias al ajuste anti-overthinking.
-- Capacidades esperadas del modelo base (arquitectura MoE con embeddings n-gram y MTP), aunque el detalle de solo texto y no multimodal es lo unico confirmado por la informacion disponible.
-- Uso como agente en entornos de desarrollo: el model card lo describe como adecuado para emplearlo como agente de programacion en VS Code y otros IDE mediante TabbyAPI.
-- Servido como API local compatible con la API de OpenAI.
+
+- Generacion de texto y conversacion multi-turno en espanol e ingles.
+- Razonamiento con modo de pensamiento acortado: reduce la verbosidad de los bloques de razonamiento respecto al modelo base, manteniendo calidad equivalente o superior segun la model card.
+- Generacion de codigo, con etiqueta orientada a uso como agente de programacion (opencode-adapted heredado del trabajo previo de harness-hub).
+- Compatibilidad con endpoints de la API de OpenAI y despliegue como servidor local (TabbyAPI), lo que permite integrarlo como agente en VS Code y otros IDE.
+- Capacidad multimodal de entrada image-text-to-text segun las etiquetas del Hub, aunque la model card no detalla el soporte de vision.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada; la etiqueta de "agente" sugiere uso en flujos con herramientas, pero no se confirma.
+- Capacidades multilingues limitadas a espanol e ingles.
 
 ## Casos de uso
-- Asistente de programacion en el IDE: el modelo se levanta con TabbyAPI como endpoint compatible con OpenAI y se conecta a VS Code u otros IDE como agente de codigo, aprovechando la reduccion de overthinking para obtener respuestas mas rapidas en cada iteracion.
-- Atencion al cliente automatizada: las capacidades multilingues (es, en) y el menor tiempo de generacion permiten conversaciones multi-turno con latencia reducida en entornos desplegados en local.
-- Generacion de codigo en local: el checkpoint BF16 es compatible con Transformers, vLLM y SGLang, por lo que puede integrarse en pipelines de generacion o autocompletado de codigo.
-- Despliegue en equipos domesticos: el autor indica que la VRAM minima recomendada es de 16 GB repartiendo capas/expertos entre VRAM y RAM, lo que permite ejecutar el modelo en GPU consumer con offloading.
-- Evaluacion e investigacion sobre razonamiento: el ajuste anti-overthinking permite comparar la calidad y la longitud de respuesta frente al modelo base en tareas de razonamiento.
-- Prototipado de agentes con herramientas: el uso previsto como agente en IDE sugiere su aplicacion en flujos de razonamiento multi-paso, aunque el detalle de soporte de tool calling no esta confirmado en la informacion disponible.
-- Servicio de API local para desarrollo: el formato compatible con la API de OpenAI permite sustituir llamadas a servicios en la nube durante el desarrollo.
+
+- Generacion de codigo como asistente en IDE: el modelo se sirve con TabbyAPI como endpoint compatible con la API de OpenAI, de modo que puede conectarse directamente a VS Code y otros editores para autocompletado y generacion de funciones.
+- Agente de programacion multi-paso: gracias a las cabezas MTP y al finetune orientado a opencode-adapted, puede emplearse en bucles de edicion de codigo controlados por herramientas, reduciendo el coste de tokens de pensamiento.
+- Asistencia conversacional en espanol: la combinacion de contexto largo (no disponible su longitud exacta) y soporte de espanol lo hace adecuado para sistemas de atencion al cliente o asistentes tecnicos en castellano.
+- Razonamiento controlado en produccion: al mitigar el overthinking, se aplica en pipelines donde la latencia y el coste por consulta son criticos, como clasificacion o extraccion estructurada con justificacion breve.
+- Evaluacion e investigacion de tecnicas anti-overthinking: util como caso de estudio para medir la reduccion de tokens de pensamiento frente a Qwen4-35B-A3B original.
+- Despliegue en estacion de trabajo con recursos moderados: con 16 GB de VRAM y offloading a RAM hasta unos 96 GB totales, sirve para prototipos locales en equipos con GPU consumer y SSD rapido.
+- Inferencia con cache n-gram desde disco: aplicaciones que precisan recuperacion de n-gramas en tiempo real y pueden alojar la cache en un SSD (no en HDD).
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El model card del modelo base menciona que la actualizacion del modulo MTP (2026/12/07) mejora la velocidad de generacion, pero no se proporcionan cifras concretas.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM minima recomendada: 16 GB segun el autor, repartiendo capas/expertos entre VRAM y RAM.
-- Memoria total recomendada (VRAM + RAM): aproximadamente 128 GB.
-- Tamano de descarga del checkpoint BF16: 105,8 GB.
-- GPU compatibles con TabbyAPI: CUDA (cualquier GeForce GTX 10 en adelante con VRAM suficiente) y ROCm (RX 7000 o superior; RX 6800 de la serie RX 6000 deberian funcionar aunque no estan probadas).
-- GPU Intel: no soportadas por TabbyAPI.
-- Opciones de despliegue: TabbyAPI para servidor local compatible con OpenAI; el modelo base es compatible con Transformers, vLLM, SGLang y TokenSpeed.
-- Cuantizaciones alternativas: el autor ofrece cuantizaciones EXL3 en su indice de modelos LLMs-UNLa para TabbyAPI.
-- Latencia y throughput: no disponible.
+
+- VRAM minima recomendada: 16 GB, repartiendo capas y expertos entre VRAM y RAM del sistema.
+- Memoria total recomendada (VRAM + RAM): aproximadamente 96 GB.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica cubierto cualquier tarjeta desde la generacion GeForce GTX 10 en adelante con VRAM suficiente para CUDA, y GPU RX 7000 o superior para ROCm (las RX 6800 y superiores de la serie 6000 deberian funcionar aunque no se probaron). No se soportan las GPU de Intel.
+- Cabe en GPU consumer: si, con offloading a RAM y un SSD para la cache de embeddings n-gram; no se indican tarjetas consumer concretas ni el rendimiento esperado.
+- Opciones de despliegue: TabbyAPI (servidor local compatible con OpenAI, solo CUDA o ROCm); las cuantizaciones EXL3 del indice LLMs-UNLa estan preparadas para TabbyAPI. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. La model card afirma mejoras en tiempo frente al modelo base al reducir el razonamiento, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-AntiOverthink-Preview-BF16 | 35B totales (MoE, ~3B activos) | no disponible | no disponible (sin benchmarks) | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales (MoE, ~3B activos) | no disponible | no disponible | no disponible en esta informacion | Hugging Face |
-| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-AntiOverthink-Preview-BF16 | ~56,8B en metadatos (35B MoE + 20B n-gram + 2B MTP) | ~3B | no disponible | apache-2.0 | HF: TeamUNLa/... | Finetune para reducir overthinking |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE + 20B n-gram + 2B MTP | ~3B | no disponible | no disponible en los datos | HF: Qwen/Qwen4-35B-A3B | Modelo base; tendencia a overthinking |
+| Qwen4-35B-A3B-opencode-adapted-xhigh-preview | no disponible | no disponible | no disponible | no disponible en los datos | HF: harness-hub/... | Punto de partida del finetune |
 
 ## Limitaciones y advertencias
-- Version preliminar (preview): el autor advierte que la version final v1.0, con mejoras en el ajuste, la plantilla de chat y las cabezas MTP, se publicara a principios de enero; los resultados actuales pueden variar.
-- Riesgo de alucinacion: no se documenta en la informacion disponible; aplica el riesgo general de los modelos generativos de texto.
-- Sesgos conocidos: no se documentan en la informacion disponible.
-- Idiomas: solo espanol e ingles.
-- Licencia: Apache 2.0, lo que permite uso comercial segun los terminos de dicha licencia.
-- Requisitos de memoria: el checkpoint BF16 ocupa 105,8 GB, por lo que para ejecutarlo en GPU consumer se requiere offloading y al menos 16 GB de VRAM y unos 128 GB de memoria total.
-- Compatibilidad limitada de hardware: TabbyAPI solo soporta CUDA y ROCm; las GPUs Intel no estan soportadas.
-- Proyecto comunitario independiente: el autor aclara que no representa una publicacion institucional oficial de la universidad.
+
+- Sesgos conocidos: no se detallan en la informacion proporcionada; el finetune sobre un modelo base de Qwen hereda los sesgos de este, no analizados en la model card.
+- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluacion publicada sobre tasas de alucinacion en esta preview.
+- Limitaciones de contexto o idioma: se soportan solo espanol e ingles; la longitud de contexto no esta indicada.
+- Licencia: apache-2.0; no se documentan restricciones de uso comercial adicionales, pero al ser un finetune de la comunidad conviene verificar las condiciones del modelo base y de los datos de entrenamiento.
+- Version preliminar: la model card advierte que esta preview carece de las mejoras previstas en v1.0 (ajuste, plantilla de chat, cabezas MTP y borrador DFlash), por lo que puede presentar comportamientos no pulidos en produccion.
+- Dependencia de SSD: la cache de embeddings n-gram de 20B debe residir en un SSD; un HDD no tiene latencia suficiente para busquedas aleatorias en tiempo real.
+- Compatibilidad de hardware: solo CUDA y ROCm; GPU de Intel no soportadas.
+- Despliegue: solo se documenta TabbyAPI y EXL3; no hay guia para otros servidores de inferencia.
+- Metadatos: la cifra de 56,8B parametros del Hub incluye cache n-gram y MTP, no debe confundirse con el tamano del MoE (35B).
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-BF16
+
+- Repositorio en Hugging Face: https://huggingface.co/TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-BF16
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Indice de modelos LLMs-UNLa: https://huggingface.co/TeamUNLa/LLMs-UNLa
+- Trabajo previo de harness-hub: https://huggingface.co/harness-hub/Qwen4-35B-A3B-opencode-adapted-xhigh-preview
+- Organizacion harness-hub: https://huggingface.co/harness-hub
 - TabbyAPI: https://github.com/theroyallab/tabbyAPI
-- Servicio API oficial de Qwen: https://www.qwencloud.com

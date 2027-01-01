@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "mihai/LightOnOCR-3-4B-NInfer",
+  "slug": "mihai-lightonocr-3-4b-ninfer",
+  "author": "mihai",
+  "url": "https://huggingface.co/mihai/LightOnOCR-3-4B-NInfer",
+  "created_at": "2026-12-31T10:43:45.000Z",
+  "updated_at": "2026-12-31T10:44:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "ninfer",
+  "languages": [],
+  "tags": [
+    "ninfer",
+    "ocr",
+    "qwen3_5",
+    "vision",
+    "base_model:lightonai/LightOnOCR-3-4B",
+    "base_model:finetune:lightonai/LightOnOCR-3-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8643392512,
+  "storage_human": "8.6 GB",
+  "context_length": null,
+  "base_model": "lightonai/LightOnOCR-3-4B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Prénom Mihai : Origine - Caractère - Signification - Etymologie",
+      "url": "https://www.parents.fr/prenoms/mihai-49842",
+      "snippet": "Signification et étymologie du prénom Mihai Le prénom Mihai est d'origine roumaine. Ce prénom veut dire « don de Dieu ». Associés …"
+    },
+    {
+      "title": "Prénom Mihai (garçon) : signification, origine, caractère, saint, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/mihai/prenom-67069",
+      "snippet": "Quelle est l'origine du prénom Mihai ? Mihai est principalement un prénom roumain."
+    },
+    {
+      "title": "Mihai - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Mihai",
+      "snippet": "Mihai Mihai (Romanian pronunciation: [miˈhaj]) is a Romanian given name for males or a surname. It is equivalent to the English …"
+    },
+    {
+      "title": "Michel Ier (roi de Roumanie) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Michel_Ier_(roi_de_Roumanie)",
+      "snippet": "Michel Ier (en roumain : Mihai I), né le 25 octobre 1921 à Sinaia (Roumanie) et mort le 5 décembre 2017 à Aubonne (Suisse), est le …"
+    },
+    {
+      "title": "Nom de famille MIHAI : origine et signification - Geneanet",
+      "url": "https://www.geneanet.org/nom-de-famille/MIHAI",
+      "snippet": "Ce patronyme dans les arbres en ligne Découvrez ci-dessous les arbres généalogiques des utilisateurs de Geneanet qui contiennent …"
+    }
+  ]
+}

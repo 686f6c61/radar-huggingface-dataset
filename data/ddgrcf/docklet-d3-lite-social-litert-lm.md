@@ -2,98 +2,96 @@
 
 ## Resumen
 
-Docklet-D3-Lite-Social-LiteRT-LM es un modelo de clasificación de texto derivado de `vllm-sr/d3-lite`, publicado por DDGRCF y empaquetado en formato LiteRT-LM para su despliegue en dispositivos. Su función no es generar conversación, sino seleccionar la acción de un "compañero" (partner) en chats individuales y grupales de la aplicación Docklet: recibe un estado estructurado y un conjunto de opciones, y devuelve únicamente un código de opción en mayúsculas.
+Docklet D3 Lite Social es un modelo de clasificación de texto derivado de `vllm-sr/d3-lite` y publicado por el usuario DDGRCF en formato LiteRT-LM (Google). Su función es muy concreta: seleccionar la acción, la orientación y la amplitud de movimiento de los avatares de la aplicación Docklet, tanto en chats individuales como grupales. No genera texto conversacional ni imágenes: recibe una representación textual del estado del chat y devuelve un código de dos letras que la aplicación traduce a una animación de interfaz.
 
-El modelo reutiliza el tronco textual y la capa de lectura originales del modelo base, con LoRA Q/V fusionado en seis capas de atención completa, tras 4.261 pasos de entrenamiento con datos sintéticos. La cuantización es mixta: INT4 por grupos de 32 pesos en las proyecciones gate y up del MLP, INT8 en embeddings y matrices grandes, y FP32 en matrices pequeñas y en la cabeza de decisión. No admite entradas de imagen ni audio y solo está declarado para chino (`zh`).
+El modelo se obtiene por ajuste fino (fine-tuning) mediante LoRA sobre el tronco de texto de `vllm-sr/d3-lite` y emplea el protocolo `d3-dual-v1`, con dos cabezas de clasificación que comparten la codificación del texto. Se distribuye como un único archivo `d3.litertlm` de 687.128.601 bytes (el repositorio completo ocupa 1,4 GB) y está pensado para inferencia en LiteRT-LM 0.21.0, con backend de CPU. Es relevante para desarrolladores que integren animaciones reactivas en chats multiagente sin depender de un modelo generativo completo.
 
-Su relevancia radica en el modelo de despliegue: un único archivo `d3.litertlm` de 687.767.577 bytes, ejecutable con LiteRT-LM 0.21.0 en sesiones aisladas de hasta 448 posiciones y 3 tokens de salida, pensado para inferencia en local (CPU o GPU de escritorio) en lugar de servidores. Es un componente de decisión acotado, no un asistente generalista.
+El alcance es deliberadamente limitado: solo idioma chino, ventana de 128 tokens y salida restringida a un código de dos caracteres. No debe confundirse con un modelo de chat.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de `vllm-sr/d3-lite`, con LoRA Q/V fusionado en 6 capas de atencion completa |
-| Parametros totales | No disponible (repo de 0,7 GB; archivo `d3.litertlm` de 687.767.577 bytes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Maximo 448 posiciones; ventana efectiva de 444 tokens para el enunciado |
-| Tipos de cuantizacion | Mixta: INT4 (grupos de 32 pesos) en gate/up del MLP, INT8 en embeddings y matrices grandes, FP32 en matrices pequenas y cabeza de lectura |
-| Idiomas soportados | Zh (chino) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | LiteRT-LM (`d3.litertlm`); no se distribuyen safetensors ni GGUF |
+| Arquitectura | Transformer con dos cabezas de clasificación compartiendo encoder (protocolo d3-dual-v1) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128 posiciones (escenario + miembros + mensajes: máximo 122 tokens) |
+| Tipos de cuantización | INT4 (proyecciones gate y up del MLP, grupos de 32 pesos), INT8 (embeddings y resto de matrices grandes), FP32 (activaciones y lectura) |
+| Idiomas soportados | chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | LiteRT-LM (`d3.litertlm`, 687.128.601 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una revisión fijada de `vllm-sr/d3-lite` (commit `6c01fba14e74f63b70e1ef442b0b6d1b934339d5`), de la que conserva el tronco de texto y la capa de lectura original. Sobre ese tronco se aplicó LoRA en las proyecciones Q y V de seis capas de atención completa, que posteriormente se fusionaron en los pesos. El ajuste se realizó con datos sintéticos durante 4.261 pasos. La tarea es de clasificación: el modelo emite un código de opción (A–X en la pregunta de intención, A–M en la pregunta de expresión), no texto libre.
+El modelo parte del tronco de texto de la revisión fijada `vllm-sr/d3-lite` (commit `6c01fba14e74f63b70e1ef442b0b6d1b934339d5`) y del LoRA del paso 4.261 de Docklet, y se continúa entrenando durante 3.269 pasos adicionales. El conjunto de entrenamiento consta de 104.604 vistas sintéticas, de las cuales 31.733 llevan etiqueta de expresión; las dos cabezas de clasificación (intención y expresión) comparten la representación codificada. Los LoRA Q/V de seis capas con atención completa ya están fusionados en los pesos publicados.
 
-El proceso de cuantización es deliberadamente selectivo para reducir el tamaño sin degradar la cabeza de decisión: las matrices grandes del MLP se comprimen a INT4 con granularidad de 32 pesos, los embeddings y el resto de matrices extensas a INT8, y tanto las matrices pequeñas como la capa de lectura se mantienen en FP32. LiteRT-LM 0.21.0 se usa con una sesión independiente por pregunta; para la pregunta de expresión, el modelo se invoca solo si la intención no ha sido "silencio" (código A). El contexto se gestiona reteniendo como máximo los 8 mensajes más recientes, eliminando primero los más antiguos y recortando por punto de código Unicode la cola del último mensaje si excede el límite.
+La cuantización es mixta: las proyecciones gate y up del MLP usan INT4 en grupos de 32 pesos, los embeddings y el resto de matrices grandes usan INT8, y las activaciones y la lectura se mantienen en FP32. La inferencia se ejecuta con LiteRT-LM 0.21.0, con sampler configurado a `top_k=1`, `top_p=1.0`, `temperature=1.0` y semilla fija, y un máximo de 3 tokens de salida. El marcado de conversación se gestiona con etiquetas especiales del tipo `im_end`, `fim_pad` y `fim_prefix`; el prompt debe añadirlas manualmente y escapar secuencias `|` iniciales antes de ejecutar el prefill sobre el estado textual del chat.
 
 ## Capacidades
 
-- Clasificación de intención y selección de acción a partir de un estado estructurado de conversación (formato `direct`/`group` con campos de rol, herramienta, avatar, personalidad y estado de trabajo).
-- Clasificación con múltiples opciones candidatas etiquetadas de A en adelante, con respuesta restringida a un único código.
-- Soporte de conversaciones individuales y grupales con hasta dos compañeros (`peer1`, `peer2`) y direccionamiento explícito de mensajes mediante `@`.
-- Procesamiento de estados que contienen mensajes en JSON codificado, con escape de caracteres especiales mediante sustitución de `<|` por `<¦`.
-- Gestión de ventana mediante truncado por descarte de mensajes antiguos y recorte por punto de código.
-- No genera texto conversacional, no razona en cadena abierta y no procesa imagen ni audio.
-- Modo de pensamiento desactivado por construcción: la plantilla incluye etiquetas think vacías seguidas de los marcadores de control de formato.
+- Clasificación de intención y expresión de personajes en chats individuales y grupales, devolviendo un código de dos letras.
+- Generación de acciones de interfaz: acción (un carácter), pose (un carácter) y amplitud, según el protocolo `d3-dual-v1`.
+- Manejo de contexto multiagente: hasta 122 tokens combinados entre escenario, miembros (self, peer1, peer2) y mensajes.
+- Retención de los últimos ocho mensajes, con recorte por antigüedad y truncado por puntos de código Unicode si una sola entrada excede el límite.
+- Soporte de chat grupal con direccionamiento por `rol@destinatarios` y estados `direct` y `group`.
+- No genera chat, imágenes ni audio.
+- No dispone de tool calling, razonamiento multi-paso ni modo de pensamiento.
+- Solo chino.
 
 ## Casos de uso
 
-- Selección de acción social en chats de uno a uno: el modelo recibe el estado del compañero y del usuario (`direct`, `self=...`, mensaje JSON) y devuelve el código de intención, permitiendo que el sistema elija entre permanecer en silencio o iniciar una acción sin generar texto.
-- Coordinación de conversaciones grupales con dos compañeros: la entrada en formato `group` con `peer1` y `peer2` permite decidir a quién dirigirse y con qué intensidad, con la misma numeración de miembros compartida entre la pregunta de intención y la de expresión.
-- Control de personajes en aplicaciones de compañía digital: el clasificador aporta la capa de decisión (intención y luego orientación/amplitud) mientras el modelo generativo se reserva únicamente para redactar la respuesta final.
-- Enrutado ligero en local para asistentes embebidos: al ocupar un único archivo de 687.767.577 bytes y ejecutarse con LiteRT-LM, es viable incluirlo en una aplicación de escritorio sin infraestructura de servidor.
-- Filtrado de intervenciones innecesarias: el código A de la pregunta de intención indica silencio, lo que permite suprimir la generación de respuestas en turnos donde el compañero no debe hablar.
-- Evaluación de la capa de decisión de un pipeline mayor: el modelo permite medir por separado la precisión de intención y de expresión (en la tabla del autor, 101/105 en el conjunto diario, 65/72 en escenarios difíciles y 178/212 en multijugador, con 146/212 aciertos conjuntos en multijugador).
+- Animación base de avatares en chats individuales: el cliente construye una cadena de estado con el perfil del personaje y el mensaje del usuario, ejecuta inferencia y traduce el código de dos letras a la animación correspondiente del avatar.
+- Chats grupales con varios personajes: el modelo recibe `group` como primera línea, seguido de `self`, `peer1` y `peer2` con sus metadatos (herramienta, ID de imagen, personalidad y estado de trabajo) y de mensajes con destinatarios, y decide quién debe reaccionar y con qué pose.
+- Reacciones silenciosas o nulas: el modelo puede indicar silencio, ausencia de objetivo o que el destinatario no está presente, evitando animaciones erróneas en pantalla; la propia model card recomienda no sustituir a un peer ausente por otro.
+- Dinámica de personajes en asistentes multiagente: se aplica en entornos donde varios agentes conversan y la interfaz necesita una señal visual coherente sin coste de un modelo generativo completo.
+- Prototipado plegable en dispositivos: al ser un archivo único LiteRT-LM con ejecución en CPU (por ejemplo, `Backend.CPU(thread_count=6)`), encaja en proyectos de UI que requieren integración rápida sin servidor GPU.
+- Control de estado de animación en pipelines de interfaz: el código de salida es determinista con `top_k=1`, lo que permite validar y probar el mapeo de animación mediante pruebas unitarias sobre `questions.json`.
 
 ## Benchmarks y rendimiento
 
-Resultados de clasificación declarados por el autor en un conjunto sintético de retención, medidos en GPU de escritorio tras la cuantización:
+No se han publicado resultados de benchmarks estandarizados en la información disponible. La model card incluye únicamente la evaluación interna siguiente, realizada en GPU de escritorio sobre un conjunto sintético de rutina diaria:
 
-| Particion | Aciertos de intencion | Sin retroalimentacion |
-|---|---:|---:|
-| Prueba diaria | 101/105 | 0 |
-| Escenarios dificiles | 65/72 | 2 |
-| Multiples companeros | 178/212 | 0 |
+| Prueba | Resultado |
+|---|---|
+| Rutina diaria sintética (coincidencia exacta) | 97/105 |
+| Escenarios difíciles (intención) | 69/72 |
+| Personajes registrados, multijugador (intención) | 176/212 |
+| Personajes registrados, multijugador (intención y expresión) | 153/212 |
+| Reproducciones omitidas / erróneas (rutina diaria) | 0 / 0 |
+| Reproducciones omitidas / erróneas (multijugador) | 10 / 3 |
+| Latencia mediana por decisión completa (sin carga de motor) | 136,6 ms |
 
-En los escenarios multijugador (dos preguntas por estado) se registran 146/212 estados con ambas respuestas correctas. El autor advierte que estos datos no representan la precisión en conversaciones reales. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible.
+Estos valores no representan la precisión en conversación real ni la velocidad en teléfono.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como cifra declarada; el archivo único ocupa 687.767.577 bytes (aproximadamente 0,64 GiB) y, por el esquema mixto INT4/INT8/FP32, el pico de memoria ronda el tamaño del archivo más el estado de ejecución de una sesión de hasta 448 posiciones.
-- GPU recomendadas: no especificadas por el autor; las mediciones se realizaron en GPU de escritorio.
-- Uso en GPU de consumo: no tratado específicamente por el autor, pero el tamaño del archivo lo sitúa dentro del rango habitual de VRAM de tarjetas de consumo con 8 GB o más.
-- Opciones de despliegue: LiteRT-LM 0.21.0 con sesión raw, activación en FLOAT32, máximo 448 posiciones, 3 tokens de salida y top-k = 1. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, ni formatos GGUF o safetensors.
-- Latencia y throughput: no disponibles. El autor indica que existe un sondeo adicional en CPU nativa con 4 preguntas diarias y 4 grupos multijugador, y que los resultados pueden variar según dispositivo y backend; las pesas finales no se han validado en teléfono.
-- Latencia percibida: al limitar la salida a 3 tokens y activar top-k = 1, la generación es determinista y acotada, lo que reduce la variabilidad del coste de decodificación por pregunta.
+- VRAM estimada: no disponible; el modelo está cuantizado en INT4/INT8 y el archivo pesa 687 MB, pero la model card no ofrece cifras de memoria de ejecución.
+- Ejecución documentada en CPU mediante LiteRT-LM 0.21.0 (`Backend.CPU` con `thread_count=6`), con `max_num_tokens=128` y activaciones en FP32.
+- GPU recomendadas: no disponible; las pruebas se realizaron en "GPU de escritorio", sin modelo especificado.
+- Idoneidad en GPU de consumo: no disponible en la documentación. El diseño de cuantización mixta apunta a despliegues en dispositivos móviles y escritorio, pero no se detallan requisitos mínimos.
+- Opciones de despliegue: LiteRT-LM (motor principal). No hay soporte anunciado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de 136,6 ms por decisión completa en GPU de escritorio, excluyendo la carga del motor y sin datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Docklet-D3-Lite-Social-LiteRT-LM | No disponible (archivo de 687.767.577 bytes) | 448 posiciones | Clasificacion de intencion/accion en chat social, solo zh | Apache-2.0 | Hugging Face, formato LiteRT-LM |
-| `vllm-sr/d3-lite` (modelo base) | No disponible | No disponible | Generacion de texto | No disponible | Hugging Face |
-| Modelos de clasificacion de intencion genericos en chino | No disponible | No disponible | Clasificacion por etiquetas fijas | No disponible | No disponible |
-
-No se dispone de datos publicados para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No hay comparativas publicadas ni modelos comparables documentados en la información disponible. Los modelos de clasificación de inteligencia de personajes en chats no tienen una categoría estándar con la que contrastar parámetros, contexto o licencia. El tronco subyacente `vllm-sr/d3-lite` puede consultarse como referencia, pero no se aportan métricas comparativas.
 
 ## Limitaciones y advertencias
 
-- Solo está declarado para chino; el autor conserva explícitamente el chino en las cadenas de estado, pero no se documenta comportamiento en otros idiomas.
-- El modelo no genera respuestas de chat; la salida se restringe a un código de opción, por lo que no es utilizable como asistente conversacional.
-- No hay entrada de imagen ni audio.
-- La ventana de análisis es de 448 posiciones como máximo (444 tokens de enunciado), y la gestión de contexto descarta los mensajes más antiguos, con posibles pérdidas de información relevante en conversaciones largas.
-- Los resultados de evaluación provienen de un conjunto sintético de retención y, según el propio autor, no son representativos de conversaciones reales.
-- Existe riesgo de alucinación de opción: el modelo puede emitir un código fuera del conjunto ofrecido o mantener opciones inválidas con su plantilla; el consumo del código debe validarse en la aplicación.
-- No se ha verificado el comportamiento de las pesas finales en teléfono ni el rendimiento en distintos backends de LiteRT-LM.
-- El repositorio no incluye el conjunto de entrenamiento ni adaptadores por separado, lo que limita la reproducibilidad exacta del ajuste.
-- Requiere la versión específica de LiteRT-LM 0.21.0 y una plantilla de prompt concreta (marcadores `<|fim_prefix|>` o `<|fim_middle|>`, etiquetas think vacías y marcadores de control); desviarse de ella degrada la precisión de la clasificación.
-- La licencia Apache-2.0 permite uso comercial, pero hereda las obligaciones del modelo base `vllm-sr/d3-lite`, cuyas condiciones no están detalladas en la información disponible.
+- Solo admite chino; cualquier texto en otro idioma queda fuera de su entrenamiento.
+- La ventana de 128 tokens obliga a recortar mensajes; entradas largas se truncan por antigüedad y, si exceden, por puntos de código Unicode, con la consecuente pérdida de contexto.
+- No es un modelo de chat ni de generación abierta: la salida siempre es un código de dos Letras y no debe integrarse como chatbot.
+- Las evaluaciones publicadas usan datos sintéticos; la propia model card reconoce que no reflejan precisión en conversación real y que los errores de reproducción en multijugador fueron 10 omitidos y 3 erróneos frente a 13 de 212 casos.
+- El paquete de entrenamiento se generó antes de una corrección en los perfiles de personaje, por lo que puede arrastrar sesgos de la versión previa.
+- El protocolo `d3-dual-v1` requiere actualizar la lógica de entrada y de decodificación en la aplicación antes de usar esta versión; el mapeo de caracteres a etiquetas depende del orden de `questions.json` y del alfabeto fijo definido por el autor.
+- La licencia Apache 2.0 permite uso comercial, pero la aplicación asume responsabilidad sobre los avatares y el contenido mostrado.
+- No hay soporte de tool calling ni razonamiento multi-paso; el estado de trabajo de cada personaje se pasa como texto y el modelo no lo infiere.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DDGRCF/Docklet-D3-Lite-Social-LiteRT-LM
+- Modelo en Hugging Face: https://huggingface.co/DDGRCF/Docklet-D3-Lite-Social-LiteRT-LM
 - Modelo base: https://huggingface.co/vllm-sr/d3-lite
-- Revision fijada del modelo base: https://huggingface.co/vllm-sr/d3-lite/tree/6c01fba14e74f63b70e1ef442b0b6d1b934339d5
-- Archivo de definicion de preguntas: `questions.json` (en el repositorio)
-- Sumas de verificacion: `SHA256SUMS` (en el repositorio)
+- Revisión fijada del modelo base: https://huggingface.co/vllm-sr/d3-lite/tree/6c01fba14e74f63b70e1ef442b0b6d1b934339d5
+- Fichero de etiquetas referenciado en la model card: `questions.json` (disponible en el repositorio del modelo)
+- Sumas de verificación referenciadas: `SHA256SUMS` (disponible en el repositorio del modelo)
+- LiteRT-LM: no disponible en los datos proporcionados.

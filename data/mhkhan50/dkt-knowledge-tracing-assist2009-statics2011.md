@@ -1,85 +1,88 @@
 # MHkhan50/dkt-knowledge-tracing-assist2009-statics2011
 
 ## Resumen
-Repositorio de Hugging Face que contiene dos modelos LSTM pequenos de Deep Knowledge Tracing (DKT), entrenados para predecir la probabilidad de que un estudiante acierte la siguiente respuesta a partir de su historial de interacciones (habilidad, acierto/error). El modelo sigue el planteamiento original de Piech et al. (2015) y se distribuye en dos carpetas, una para ASSISTments 2009 (actualizado) y otra para STATICS 2011, con particiones de entrenamiento y prueba en las que los estudiantes de test no aparecen en entrenamiento.
+El repositorio `MHkhan50/dkt-knowledge-tracing-assist2009-statics2011` contiene dos modelos LSTM pequenos de Deep Knowledge Tracing (DKT), la formulacion clasica de Piech et al. (2015) para predecir si una siguiente respuesta de un estudiante ante un conjunto de ejercicios sera correcta. El autor es Muzammal Hussain, ingeniero de software, cientifico de datos e investigador en IA (Glasgow, Reino Unido), y lo publica dentro de un proyecto mas amplio de aprendizaje personalizado comparado con modelos basados en conteo.
 
-Lo desarrolla Muzammal Hussain (MHKhan50), ingeniero de software e investigador, y forma parte de un proyecto sobre aprendizaje personalizado que compara modelos neuronales de knowledge tracing con modelos basados en conteo como PFA. Su relevancia es practica para investigacion educativa: ofrece pesos ligeros (LSTM de 100 unidades) que permiten reproducir experimentos de modelado de conocimiento del estudiante sin depender del dataset original durante la inferencia. No es un modelo generativo de lenguaje: es un clasificador tabular/secuencial sobre interacciones de aprendizaje.
+Los modelos se entrenan en dos conjuntos estandarizados de la literatura de knowledge tracing: ASSISTments 2009 (updated) y STATICS 2011, usando los splits train/test habituales de la linea DKVMN y manteniendo estudiantes de test completamente fuera del entrenamiento. Cada carpeta (`assist2009/` y `statics2011/`) incluye `model.safetensors` y `config.json`, y reproduce la arquitectura DKT original: embedding de la entrada (habilidad mas multiplicador de correccion) de dimension 100, una capa LSTM de 100 unidades, dropout 0.2 y una capa lineal con una salida por habilidad.
+
+Es relevante ahora por su enfoque reproducible y comparativo: el autor publica junto a los pesos el codigo de preparacion de datos, el entrenamiento y una comparacion frente a modelos count-based (PFA con efecto de estudiante), reportando en la model card medias de AUC en test de 0.820 y 0.830 frente a 0.734 y 0.818 respectivamente. Con 76 descargas y 2 likes en el momento de la consulta, su utilidad principal es de investigacion y replicacion, no de despliegue en produccion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM de una capa (100 unidades) con embedding de habilidad y resultado y capa lineal de salida por habilidad |
-| Parametros totales | no disponible (modelo pequeno; repo de 0.0 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventanas de 200 respuestas |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32/fp16) |
-| Idiomas soportados | no disponibles (datos numericos/categoricos, sin texto) |
+| Arquitectura | LSTM de una capa (deep knowledge tracing): embedding de tamano 100 + LSTM 100 unidades + dropout 0.2 + capa lineal de salida por habilidad |
+| Parametros totales | no disponible (dos modelos pequenos, uno por dataset; no se indica el recuento exacto) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | secuencias de hasta 200 respuestas por ventana (ventana fija de 200) |
+| Tipos de cuantizacion | no disponible (safetensors en precision nativa de PyTorch; no se indican variantes) |
+| Idiomas soportados | no disponible (los datos son eventos (habilidad, acierto/error) estructurados) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`) + `config.json` por carpeta |
+| Formato de pesos | safetensors (PyTorch), con `config.json` por carpeta; un repositorio que agrupa `assist2009/` y `statics2011/` |
 
 ## Arquitectura y entrenamiento
-Cada carpeta contiene un modelo DKT con la misma estructura descrita por el autor: un embedding de tamano 100 que codifica la combinacion de habilidad (`skill`) y resultado (`correct`) mediante la indexacion `skill + n_skills x correct`, seguido de una unica capa LSTM de 100 unidades con dropout 0.2 y una capa lineal con una salida por habilidad. En inferencia se lee la salida correspondiente a la siguiente habilidad para obtener la probabilidad de acierto. Las secuencias de entrada se trocean en ventanas de 200 respuestas.
+Cada modelo implementa la formulacion original de Deep Knowledge Tracing: la entrada de cada paso es un embedding que combina la habilidad ejercitada con un multiplicador `n_skills` de la correccion (`skill + n_skills × correct`), de dimension 100. Ese embedding pasa por una unica capa LSTM de 100 unidades con dropout 0.2 y una capa lineal final con una salida por habilidad, de la que se lee la prediccion de la siguiente habilidad. Las secuencias de respuesta de cada estudiante se trocean en ventanas de 200 respuestas. El entrenamiento usa Adam con tasa de aprendizaje 0.001, 20 epocas y tamano de lote 64; no se menciona uso de RLHF, DPO ni ajuste fino adicional.
 
-El entrenamiento usa Adam con tasa de aprendizaje 0.001, 20 epocas y tamano de lote 64, sobre las particiones estandar de DKVMN para ASSISTments 2009 (actualizado) y STATICS 2011, garantizando que los estudiantes de test no se han visto en entrenamiento. No se menciona uso de RLHF/DPO ni tecnicas de decodificacion especulativa; tampoco se detalla el numero de tokens (no aplica, al ser datos tabulares/secuenciales) ni la composicion exacta de los datasets mas alla de las fuentes citadas.
+Los datos provienen de ASSISTments 2009 (updated) y STATICS 2011, gestionados segun los splits estandarizados del repositorio DKVMN, de modo que los estudiantes de test no aparecen en entrenamiento. La model card reporta como referencia tres medias semilla de AUC en test de 0.820 (ASSIST 2009) y 0.830 (STATICS 2011), junto al mejor modelo count-based de comparacion (PFA con estudiante): 0.734 y 0.818 respectivamente. La reconstruccion del modelo a partir de los pesos se hace con `learnpath.dkt` conservando los nombres de capa (`emb`, `lstm`, `out`); no se documenta ninguna tecnica adicional como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Prediccion de la probabilidad de acierto en la siguiente interaccion de un estudiante a partir de su historial.
-- Modelado secuencial de conocimiento del estudiante (knowledge tracing) sobre habilidades discretas.
-- Clasificacion tabular/secuencial (pipeline `tabular-classification`).
-- Dos dominios preentrenados: ASSISTments 2009 (actualizado) y STATICS 2011.
-- Carga de pesos mediante `safetensors` y reconstruccion con `learnpath.dkt` (nombres de capa `emb`, `lstm`, `out`).
-- No dispone de generacion de texto, razonamiento linguistico, codigo, vision, audio, tool calling ni capacidades de agente.
+- Prediccion de probabilidad de acierto de una siguiente respuesta (una salida por habilidad) a partir de la secuencia historica de eventos `(habilidad, correcto/incorrecto)`.
+- Modelado envelope de trazas de estudiante en formato tabular clasificacion secuencial, con utilidad directa para research de tutoring policies.
+- Ejecucion sobre secuencias largas (ventanas de 200 respuestas) sin reentrenamiento.
+- Generacion de texto, razonamiento, codigo, matematicas, vision: no disponible (modelo de prediccion tabular/secuencial, no generativo).
+- Tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
+- Multilingue: no disponible (no aplica; los datos son estructurados y sin texto).
+- Capacidades especiales: no dispone de thinking mode, vision ni audio.
 
 ## Casos de uso
-- Investigacion en knowledge tracing: reproducir y comparar DKT frente a modelos basados en conteo (PFA, PFA + estudiante) usando las particiones estandar y los pesos ya entrenados.
-- Evaluacion de politicas de tutoria: utilizar las probabilidades predichas como senal para simular cuando intervenir o recomendar el siguiente ejercicio.
-- Sistemas de recomendacion de ejercicios en plataformas educativas: ordenar habilidades segun la probabilidad estimada de acierto para priorizar refuerzo.
-- Estudios de personalizacion del aprendizaje: comparar el rendimiento del modelo cuando se incorpora informacion del estudiante frente a aproximaciones agregadas, como plantea el repositorio asociado.
-- Docencia universitaria y trabajo de fin de master: emplear los modelos como linea base reproducible en asignaturas de mineria de datos educativos.
-- Prototipos de analitica de aprendizaje: integrar la salida probabilistica en paneles que muestren la progresion estimada del estudiante a lo largo de una secuencia de hasta 200 interacciones.
-- Validacion metodologica: comprobar el efecto de la fuga de datos (data leakage) comparando las particiones estandar de DKVMN con evaluaciones mas estrictas.
+- Investigacion de knowledge tracing reproducible: reproducible y comparar con el baseline clásico DKT sobre ASSISTments 2009 y STATICS 2011, con pesos y codigo de entrenamiento publicados, para validar hipotesis de prediccion de aprendizaje.
+- Diseno de politicas de tutoria personalizada: usar las probabilidades de acierto por habilidad como senal para decidir que ejercicio recomendar o repetir en un tutor inteligente, sin usar el modelo para calificar.
+- Evaluacion de estudiantes-unaware frente a baselines count-based: medir la ganancia de modelos secuenciales frente a PFA con efecto de estudiante (0.820 frente a 0.734 en ASSIST 2009), util para justificar decisiones de arquitectura en un sistema de recomendacion educativa.
+- Benchmark interno de nuevos modelos de KT: usar estos modelos como punto de partida y comparar AUC en los mismos splits estandarizados de DKVMN antes de adoptar arquitecturas mas grandes como transformers de knowledge tracing.
+- Analisis de la curva de aprendizaje por habilidad: interpretar las salidas de la capa lineal para un alumno concreto y visualizar, en un dashboard de analitica docente, la probabilidad de dominio a lo largo de una secuencia de hasta 200 respuestas.
+- Prototipado rapido en notebook: desarrollar y validar una caja de arena de simulaciones de tutor con los pesos ya entrenados (`load_file` sobre `model.safetensors`) y variar la politica de seleccion de ejercicios con bajo coste computacional.
 
 ## Benchmarks y rendimiento
-Los datos publicados en la model card son los siguientes (AUC en el conjunto de test):
-
-| Dataset | Test AUC (modelo DKT, media de 3 semillas) | Mejor modelo de conteo (PFA + estudiante) |
+| Modelo | Dataset | Metrica (AUC en test) |
 |---|---|---|
-| ASSISTments 2009 (actualizado) | 0.820 | 0.734 |
-| STATICS 2011 | 0.830 | 0.818 |
+| DKT (este repo, media de 3 semillas) | ASSISTments 2009 (updated) | 0.820 |
+| PFA + student (baseline count-based) | ASSISTments 2009 (updated) | 0.734 |
+| DKT (este repo, media de 3 semillas) | STATICS 2011 | 0.830 |
+| PFA + student (baseline count-based) | STATICS 2011 | 0.818 |
 
-El autor remite a `results.json` de cada carpeta para la AUC de la semilla concreta almacenada. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El valor de AUC por semilla concreta se remite a `results.json` en el repositorio de codigo del autor. No se publican resultados de benchmarks habituales de LLM (MMLU, HumanEval, GSM8K, etc.) porque el modelo no es generativo.
 
 ## Requisitos de hardware
-- VRAM estimada: minima; al ser una LSTM de 100 unidades y un embedding de tamano 100, el modelo cabe en CPU y en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; cualquier GPU (incluso integrada) es suficiente. No se especifica hardware de referencia.
-- Cabe holgadamente en tarjetas consumer como RTX 3060, RTX 4060 o superiores, y tambien en CPU.
-- Opciones de despliegue: PyTorch con `safetensors` y reconstruccion mediante `learnpath.dkt`, tal como muestra la model card; no se documenta soporte directo para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia y throughput: no disponibles; por el tamano y la ventana de 200 pasos se espera inferencia en milisegundos en CPU, aunque no hay cifras oficiales.
+- VRAM estimada para inferencia: muy baja; el modelo es un LSTM de 100 unidades con embedding de 100 dimensiones, del orden de decenas o cientos de miles de parametros. No se ofrece cifra exacta en la informacion disponible.
+- GPU recomendadas: no disponible; cualquiera con CUDA es suficiente, y la inferencia en CPU es practica.
+- Cabe en GPU de consumo: sí; en cualquier RTX o incluso en CPU, dado el tamano del modelo (por ejemplo, RTX 4090, RTX 3060, Apple Silicon). No se documenta requisito especifico.
+- Opciones de despliegue: PyTorch (`torch` + `safetensors` + `learnpath.dkt`); llama.cpp, Ollama, vLLM y TGI no aplican por no ser un transformer generativo.
+- Latencia y throughput estimados: no disponibles; el coste real depende del sistema anfitrion y de la gestion de secuencias.
 
 ## Comparativa con modelos similares
+| Modelo | Tipo | Entrada | Metrica publicada | Licencia |
+|---|---|---|---|---|
+| DKT (este repo, ASSIST 2009) | LSTM | eventos (habilidad, correcto), ventana 200 | AUC 0.820 (3 semillas) | MIT |
+| DKT (este repo, STATICS 2011) | LSTM | eventos (habilidad, correcto), ventana 200 | AUC 0.830 (3 semillas) | MIT |
+| PFA + student (baseline) | count-based | conteo de aciertos/errores por habilidad | AUC 0.734 / 0.818 | no disponible |
+| DKVMN (referencia citada para splits) | memoria dinamica | eventos (habilidad, correcto) | no disponible en esta ficha | no disponible |
 
-| Modelo | Enfoque | Contexto/secuencia | AUC citada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DKT (este repositorio) | LSTM (Piech et al., 2015) | Ventanas de 200 respuestas | 0.820 (ASSISTments 2009), 0.830 (STATICS 2011) | MIT | Hugging Face |
-| PFA + informacion del estudiante | Modelo de conteo (referencia del autor) | No secuencial | 0.734 (ASSISTments 2009), 0.818 (STATICS 2011) | No disponible en la informacion | Implementado en el repositorio del autor |
-| DKVMN | Memoria dinamica con clave-valor | No disponible en la informacion | No disponible | No disponible | Particiones estandar usadas por este proyecto |
-| SAKT u otros transformers de knowledge tracing | Atencion | No disponible | No disponible | No disponible | No disponible en la informacion |
-
-No se dispone de comparativas adicionales con modelos fuera de la documentacion del autor.
+La comparativa se limita a los experimentos del propio autor, porque no se dispone de cifras de terceros en la informacion consultada.
 
 ## Limitaciones y advertencias
-- El autor indica explicitamente que los modelos no estan ajustados (una sola configuracion de hiperparametros) y que las predicciones son para investigacion sobre politicas de tutoria, no para calificar estudiantes.
-- Riesgo de alucinacion no aplica como tal, pero si existe riesgo de extrapolacion: las predicciones dependen de la distribucion de habilidades vista en entrenamiento y las secuencias se truncan a ventanas de 200 respuestas.
-- Los pesos no contienen datos de estudiantes, pero los datasets originales (ASSISTments y STATICS, via el repositorio DKVMN) mantienen sus propios terminos de uso, que deben respetarse.
-- Solo se ha evaluado en dos dominios concretos y en ingles/contexto estadounidense (ASSISTments y STATICS); no hay validacion en otros idiomas ni sistemas educativos.
-- La licencia MIT del repositorio cubre los pesos y el codigo, pero no exime del cumplimiento de las condiciones de los datos de origen.
-- No soporta texto libre ni funciona como modelo de lenguaje: cualquier uso fuera del knowledge tracing requiere reentrenamiento.
+- No esta ajustado: el autor indica que se usa un unico ajuste de hiperparametros, por lo que el rendimiento no esta optimizado frente a alternativas mas modernas de knowledge tracing.
+- Uso previsto: investigacion sobre politicas de tutoria; explicitamente no debe usarse para calificar a estudiantes.
+- Posibles sesgos: no se documentan evaluaciones de equidad ni analisis por subgrupos de estudiantes; el entrenamiento depende de los datos de ASSISTments y STATICS y hereda sus sesgos y reglas de recogida.
+- Riesgo de alucinacion: no aplica en el sentido de texto generado, pero las probabilidades predictivas pueden ser mal calibradas fuera de la distribucion de los datasets.
+- Idiomas: no disponible; el modelo no procesa texto libre y depende de la definicion de habilidades del dataset original.
+- Licencia MIT para los pesos; los datos de entrenamiento conservan sus terminos propios (ASSISTments y STATICS, via repositorio DKVMN), por lo que su uso comercial debe revisarse a nivel de datos.
+- Disponibilidad y mantenimiento: el repositorio tiene un uso muy bajo (76 descargas, 2 likes en el momento de la consulta) y un autor uni-personal; no hay garantias de versiones futuras.
+- Requiere codigo externo (`learnpath.dkt`) para reconstruir y ejecutar el modelo, ya que no se distribuye un `pipeline` de transformers estandar.
 
 ## Enlaces
 - Modelo en Hugging Face: https://huggingface.co/MHkhan50/dkt-knowledge-tracing-assist2009-statics2011
-- Repositorio del proyecto (codigo, preparacion de datos y comparativa con modelos de conteo): https://github.com/MHKhan50/education-personalised-learning-agents
-- Perfil del autor: https://masmatixinnovations.co.uk/muzammal-hussain.html
+- Codigo, preparacion de datos y comparativa: https://github.com/MHKhan50/education-personalised-learning-agents
 - ORCID del autor: https://orcid.org/0009-0001-2570-5686
-- Articulo de referencia de DKT (Piech et al., 2015): no disponible como enlace en la informacion proporcionada
-- Repositorio DKVMN para las particiones de datos: no disponible como enlace en la informacion proporcionada
+- Pagina personal del autor: https://masmatixinnovations.co.uk/muzammal-hussain.html
+- Paper original de DKT (Piech et al., 2015): no disponible en la informacion consultada
+- Repositorio DKVMN para los splits de datos: no disponible en la informacion consultada

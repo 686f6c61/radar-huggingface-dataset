@@ -1,92 +1,95 @@
 # BVA-descen7/Qwen3.8-Flash-Next-Q8_0-Guillotine-320E-GGUF
 
 ## Resumen
-BVA-descen7/Qwen3.8-Flash-Next-Q8_0-Guillotine-320E-GGUF es una version podada del modelo MoE Qwen3.8-Flash-Next (arquitectura `qwen4exp`, 48 capas MoE) en cuantizacion Q8_0 y formato GGUF, publicada por el usuario BVA-descen7 en Hugging Face. El recorte reduce los expertos por capa de 512 a 320 (un 37,5 % menos) mediante el metodo GGUF Guillotine, que corta fisicamente los tensores `[ne0, ne1, n_experts]` en GGUF v3 y reindexa el router sin recuantizar. El resultado baja el repositorio de 188,23 GB a 140,00 GB, repartidos en seis shards.
 
-La seleccion de expertos a conservar se hizo con una calibracion "MRI" sobre un set de 58 prompts y 28.939 tokens con siete dominios protegidos (codigo, ruso, matematicas y logica, ingles tecnico, HTML/CSS y tool calling) y un antidominio de lastre basado en lenguas CJK. Segun la model card, se conserva el 90,01 % de la masa MRI de los dominios objetivo y se elimina el 72,84 % de la masa del antidominio.
+Qwen3.8-Flash-Next-Q8_0-Guillotine-320E-GGUF es una version podada del modelo Qwen3.8-Flash-Next (arquitectura `qwen4exp` con 48 capas MoE) publicada por el usuario BVA-descen7. La poda reduce el numero de expertos por capa de 512 a 320 (−37.5 %) mediante la herramienta GGUF Guillotine, que corta fisicamente los tensores de expertos en GGUF v3 y reindexa el router, sin recuantizar los pesos Q8_0 (se copian byte a byte).
 
-Es relevante para desarrolladores que quieran ejecutar un MoE muy grande en infraestructura modesta: la poda baja el tamaño del modelo, los metadatos del Hub indican 131.621.823.360 parametros y el modelo se carga con llama.cpp estandar (sin parches) o con PolyStrata usando el archivo `.prof` adjunto. La licencia "other" se hereda de Qwen y no se detalla; el modelo tiene 0 descargas y 0 likes en el momento de redactar la ficha, y los idiomas soportados no estan declarados.
+El resultado es un GGUF de 140 GB (6 shards) frente a los 188.23 GB del original, con un 90.01 % de masa MRI retenida en los dominios objetivo (codigo, ruso, matematicas/logica, ingles tecnico, HTML/CSS, tool-calling) y un 72.84 % de masa descartada en el dominio antiobjetivo (lenguas CJK). No hay informacion publicada sobre el numero de parametros activos ni la longitud de contexto del modelo base.
+
+Su relevancia radica en que ofrece una alternativa mas ligera para desplegar un modelo MoE de gran tamano en hardware con VRAM limitada usando llama.cpp o PolyStrata, manteniendo los pesos en Q8_0 y sin necesidad de parches en el runtime.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE, arquitectura `qwen4exp`, 48 capas MoE (segun la model card) |
-| Parametros totales | 131.621.823.360 (metadatos del Hub) |
+| Arquitectura | Transformer MoE (arquitectura `qwen4exp`, 48 capas MoE) |
+| Parametros totales | 131.621.823.360 (metadatos del Hub); el modelo podado conserva 320 de 512 expertos por capa |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa `-c 8192`) |
-| Tipos de cuantizacion | Q8_0 (sin recuantizacion: los pesos se copian 1-a-1); metadatos: `imatrix` |
-| Idiomas soportados | no disponible (la calibracion prioriza ruso e ingles tecnico) |
-| Licencia | other (heredada de la base Qwen; terminos no especificados) |
-| Formato de pesos | GGUF v3, 6 shards (`-00001-of-00006` a `-00006-of-00006`) |
-| Expertos por capa | 512 originales, 320 tras poda (-37,5 %) |
-| Tamano del repositorio | 140,0 GB (reduce de 188,23 GB) |
-| Modelo base | Qwen (campo `base_model` del Hub) |
-| Tags | gguf, moe, expert-pruning, guillotine, text-generation, imatrix, conversational, endpoints_compatible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (unica variante publicada; sin recuantizacion tras la poda) |
+| Idiomas soportados | no disponible en la model card (el calibrado protege ruso e ingles tecnico y descarta CJK) |
+| Licencia | other (heredada del modelo base Qwen; condiciones no detalladas) |
+| Formato de pesos | GGUF v3 (6 shards: `Qwen3.8-Flash-Next-Q8_0-320E-0000{1..6}-of-00006.gguf`) |
 
 ## Arquitectura y entrenamiento
-El modelo original sigue la arquitectura `qwen4exp` con 48 capas MoE y 512 expertos por capa. La intervencion es de poda estructural de expertos, no de entrenamiento: GGUF Guillotine corta los tensores de expertos a lo largo del eje `n_experts` en el contenedor GGUF v3 y reindexa el router, de modo que el modelo resultante conserva 320 expertos por capa. Como los pesos Q8_0 se copian sin recuantizar, no hay perdida de precision adicional atribuible a la transformacion, solo a la eliminacion de expertos.
 
-La eleccion de que expertos conservar se hizo con un "MRI" (escaneo de importancia de expertos) mediante un llama.cpp parcheado (`LLAMA_MOE_MRI=1`) y un calibrador de 58 prompts y 28.939 tokens con siete dominios protegidos y un antidominio CJK. Se conservo el 90,01 % de la masa MRI de los dominios objetivo y se podo el 72,84 % de la del antidominio. El calibrador y el mapa MRI se enviaron al autor del proyecto en el PR #4 de `gguf-guillotine`. No hay informacion sobre datos de preentrenamiento, tokens vistos, RLHF/DPO, decodificacion especulativa ni atencion lineal en la informacion disponible.
+El modelo base es Qwen3.8-Flash-Next, un transformer MoE con arquitectura `qwen4exp` y 48 capas de mezcla de expertos, con 512 expertos por capa en su version original. Esta publicacion no reentrena el modelo: aplica una poda estructural de expertos mediante GGUF Guillotine, que realiza un corte fisico de los tensores `[ne0, ne1, n_experts]` dentro del contenedor GGUF v3 y reindexa el router para que apunte a los expertos supervivientes. Los pesos Q8_0 se copian sin modificacion, por lo que no hay perdida adicional por recuantizacion.
+
+La seleccion de expertos se guio por un escaneo MRI (con llama.cpp parcheado, `LLAMA_MOE_MRI=1`) sobre un conjunto de calibracion ampliado de 7 dominios (`scanner/calibrate_moe.py`, 58 prompts, 28,939 tokens). Los dominios protegidos fueron codigo, ruso, matematicas/logica, ingles tecnico, HTML/CSS y tool-calling; el dominio de lastre (antiobjetivo) fueron las lenguas CJK. Con 320 expertos por capa se retuvo el 90.01 % de la masa MRI en los dominios objetivo y se descarto el 72.84 % en el antiobjetivo. El autor no documenta datos de preentrenamiento, RLHF/DPO ni innovaciones de decodificacion del modelo base.
 
 ## Capacidades
-- Generacion de texto conversacional (`pipeline_tag: text-generation`, tag `conversational`).
-- Tool calling y function calling: dominio protegido durante la calibracion (el autor lo cita como uno de los siete dominios).
-- Codigo y HTML/CSS: dominios protegidos en la calibracion, junto a pruebas de humo con `assert` en Python.
-- Matematicas y logica: dominio protegido en la calibracion, con prueba de humo aritmetica.
-- Razonamiento en ruso e ingles tecnico: idiomas priorizados por el set de calibracion.
-- Capacidades multilingues estaban presentes en el modelo base, pero la poda degrada deliberadamente las lenguas CJK; no se declara la lista de idiomas soportados.
-- Compatibilidad con endpoints (`endpoints_compatible`) en el Hub.
+
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento matematico y logico (dominio protegido durante el calibrado; se mencionan pruebas de aritmetica superadas).
+- Generacion y comprension de codigo en Python y otros lenguajes (dominio protegido; prueba de `assert` en Python superada).
+- Soporte de tool calling / function calling (dominio protegido durante el calibrado).
+- Generacion de HTML/CSS (dominio protegido).
+- Multilinguee parcial: ruso e ingles tecnico protegidos; las lenguas CJK fueron degradadas deliberadamente por el calibrado.
+- Compatible con endpoints (`endpoints_compatible` en las etiquetas del Hub).
+- No se documentan capacidades de vision, audio, modo thinking ni agentes multi-paso.
 
 ## Casos de uso
-- Asistente de codigo en local: con 320 expertos por capa y Q8_0, el modelo cabe en un servidor con dos GPU de 32 GB mas CPU para los expertos, segun el comando de la model card; el dominio de codigo fue uno de los protegidos en la calibracion, por lo que es razonable para autocompletado, explicaciones y correccion de errores.
-- Agentes con tool calling: el calibrador protegio explicitamente tool calling, de modo que se puede usar con un bucle de herramientas y APIs encadenadas en `llama-server` (`--port 8080` en el ejemplo).
-- Razonamiento tecnico y matematico en castellano o ingles: util para resumir documentacion tecnica, generar expresiones y comprobar resultados con pruebas de humo como las del autor.
-- Chat conversacional con contexto acotado: al no declararse la ventana, el despliegue del ejemplo fija `-c 8192`; encaja en atencion al cliente o asistencia interna con historial de hasta 8.192 tokens, siempre con validacion propia.
-- Procesamiento de HTML/CSS: dominio recortado pero protegido, aplicable a tareas de maquetacion, refactoring de plantillas o revision de estilos.
-- Experimentacion en investigacion sobre poda de MoE: los archivos `calib_ru_code_math_flash.json` y el `.guillotine.json` permiten reproducir el recorte y regenerar variantes con distinto `--keep` (por ejemplo 384 expertos) desde el original de 512.
-- Punto de partida para despliegue en PolyStrata: el `.prof` adjunto configura el reparto de expertos por capa, caso util en entornos con memoria heterogenea.
+
+- Asistente de programacion en local: el modelo conserva los expertos asociados a codigo y HTML/CSS, por lo que puede usarse como copiloto de autocompletado y generacion de scripts ejecutado con llama-server en estaciones de trabajo con 64-128 GB de VRAM o con offload parcial a CPU.
+- Automatizacion con tool calling: al ser un dominio protegido en el calibrado, es adecuado para pipelines que requieren function calling (consulta de APIs, ejecucion de comandos) mediante el servidor HTTP de llama.cpp.
+- Atencion al cliente en ruso o ingles tecnico: los dominios linguisticos protegidos permiten conversaciones multi-turno en esos idiomas; la longitud de contexto debe fijarse segun la configuracion del servidor (el ejemplo de la model card usa 8192 tokens).
+- Procesamiento de documentacion tecnica en ingles: el dominio de ingles tecnico se mantiene al 90 % de masa MRI, util para resumenes y extraccion de informacion de manuales y referencias de API.
+- Razonamiento matematico y logico en entornos educativos o de analisis: las pruebas de aritmetica superadas y la proteccion del dominio matematico/logico lo hacen apto para resolucion de problemas paso a paso.
+- Despliegue en infraestructura con VRAM mixta: la configuracion de ejemplo de la model card reparte expertos entre dos GPU de 32 GB y CPU (`-ot` por bloques y `--tensor-split 1,1`), lo que permite servir el modelo en nodos con 64 GB de VRAM mas RAM del sistema.
+- Investigacion sobre poda de MoE: los ficheros `.guillotine.json` (plan de poda por capa), `.prof` (perfil para PolyStrata) y `calib_ru_code_math_flash.json` (mapa MRI de 512 expertos) permiten reproducir el recorte o generar variantes con otro presupuesto (`--keep 384`).
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas del proceso de poda y pruebas de humo cualitativas (aritmetica, eleccion entre "одеть/надеть" y un `assert` en Python), sin MMLU, HumanEval ni GSM8K.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas del proceso de poda:
 
 | Metrica | Valor |
 |---|---|
-| Expertos por capa | 512 → 320 (-37,5 %) |
-| Tamano | 188,23 GB → 140,00 GB (Q8_0, 6 shards) |
-| Masa MRI de dominios objetivo conservada | 90,01 % |
-| Masa de antidominio podada | 72,84 % |
-| Pruebas de humo | superadas (aritmetica, ruso, Python `assert`) |
+| Expertos por capa | 512 → 320 (−37.5 %) |
+| Tamano del modelo | 188.23 GB → 140.00 GB (Q8_0, 6 shards) |
+| Masa MRI retenida en dominios objetivo | 90.01 % |
+| Masa MRI descartada en dominio antiobjetivo | 72.84 % |
+| Pruebas de humo (aritmetica, gramatica rusa, `assert` en Python) | superadas |
 
 ## Requisitos de hardware
-- VRAM: el repositorio pesa 140,0 GB en Q8_0; no cabe en un unico acelerador de gama alta (H100 80 GB) sin offload. La model card propone un reparto con dos GPU de 32 GB y el resto de expertos en CPU.
-- Disposicion del ejemplo: `-ngl 99 -c 8192 --tensor-split 1,1` con `-ot "blk.[0-9].ffn_.*_exps.=CUDA0"`, `-ot "blk.1[0-9].ffn_.*_exps.=CUDA1"` y `-ot ".ffn_.*_exps.=CPU"`.
-- GPU recomendadas: par de RTX 5090/RTX 6000 Ada de 32 GB o similar; en una 4090 de 24 GB solo se puede colocar una fraccion de las capas y el rendimiento depende de la memoria del sistema para los expertos en CPU. No hay datos de VRAM exacta por cuantizacion mas ligera.
-- Opciones de despliegue: `llama-server` de llama.cpp (lee el numero de expertos del encabezado GGUF sin parches) y PolyStrata con el archivo `.prof` adjunto y `--tail-skip` desactivado. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Con la mayoria de expertos en CPU, la latencia sera alta y dependera del ancho de banda de memoria del sistema.
+
+- VRAM estimada: el modelo Q8_0 ocupa 140 GB en disco; la inferencia completa en GPU requiere al menos ~140 GB de VRAM, por lo que es necesario offload de expertos a CPU o reparto entre varias GPU.
+- GPU recomendadas: configuracion de ejemplo del autor con 2 GPU de 32 GB (por ejemplo, 2x V100 32 GB o 2x A100 40 GB) mas CPU para los expertos; tambien encaja en H100 80 GB en pares.
+- Consumer GPU: no cabe completo en una RTX 4090 (24 GB); solo es viable con una fraccion de capas en GPU y el resto en CPU/RAM, con rendimiento muy reducido.
+- Opciones de despliegue: llama.cpp (`llama-server` con `-ngl 99`, `-ot` y `--tensor-split`) y PolyStrata (usando el fichero `.prof` incluido y con `--tail-skip` desactivado). No se documenta soporte para vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next Q8_0 Guillotine 320E (este) | 131,6 B totales, 320 expertos por capa, 48 capas MoE | no disponible | sin benchmarks publicados | other (heredada de Qwen) | GGUF, 140,0 GB, 0 descargas |
-| Qwen3.8-Flash-Next Q8_0 original (512 expertos) | 512 expertos por capa | no disponible | no disponible | Qwen (no detallada) | origen de la poda, no referenciado con URL |
-| shpongleholic/Qwen4-35B-A3B-Guillotine-160E-GGUF | 35 B totales, ~3 B activos, 160 expertos | no disponible | no disponible | no disponible | GGUF en Hugging Face, citado como referencia del metodo |
-| gguf-guillotine (software) | no aplica | no aplica | no aplica | MIT | repositorio GitHub |
 
-No hay datos de benchmarks que permitan comparar calidad entre estas variantes; la unica comparacion cuantitativa es de tamano (188,23 GB frente a 140,00 GB) y de expertos por capa (512 frente a 320 y 160 en el caso del modelo de 35 B).
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-Q8_0-Guillotine-320E (este) | 131.6 B (metadatos), 320/512 expertos | no disponible | sin benchmarks; 90.01 % masa MRI retenida | other (heredada de Qwen) | GGUF, 140 GB, 157 descargas |
+| Qwen3.8-Flash-Next Q8_0 original (512 expertos) | 131.6 B (metadatos) | no disponible | referencia del podado | other (Qwen) | GGUF, 188.23 GB |
+| Qwen4-35B-A3B-Guillotine-160E-GGUF (shpongleholic) | 35 B totales, 3 B activos, 160 expertos | no disponible | no disponible | no disponible | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
-- Poda agresiva: se elimina el 37,5 % de los expertos por capa; la calidad en dominios no cubiertos por la calibracion (Espanol, lenguas CJK, otros idiomas) puede degradarse de forma notable que no se mide en la ficha.
-- El antidominio CJK fue eliminado deliberadamente (72,84 % de su masa): el soporte de chino, japones y coreano es previsiblemente pobre.
-- No se publican benchmarks; hay que hacer evaluacion propia antes de usar en produccion.
-- Riesgo de alucinacion propio de un modelo de lenguaje, agravado por la poda y por la ausencia de validacion numerica.
-- La licencia "other" hereda los terminos de Qwen pero no se incluye en el repo ninguna copia ni resumen; verificar las condiciones de la licencia base antes de uso comercial.
-- Los archivos `.prof` y el plan `.guillotine.json` corresponden exactamente a esta variante: usar el `.prof` antiguo de 512 expertos o activar `--tail-skip` puede producir errores de carga en PolyStrata.
-- El repositorio tiene 0 descargas y 0 likes y se creo el 28 de diciembre de 2026; el autor no es el de Qwen. Fiabilidad no verificada.
-- La ventana de contexto no esta declarada: el despliegue del ejemplo usa 8.192 tokens y no hay garantia de mayor contexto.
-- Descargar 140 GB y ejecutar con offload a CPU implica requisitos de RAM y de ancho de banda elevados.
+
+- La poda elimina el 27.16 % de la masa MRI en dominios objetivo: se espera degradacion de calidad respecto al modelo original de 512 expertos, aunque no se han publicado benchmarks que la cuantifiquen.
+- Las lenguas CJK (chino, japones, coreano) fueron el dominio antiobjetivo del calibrado, con un 72.84 % de masa descartada: el rendimiento en esos idiomas sera notablemente inferior al original.
+- Riesgo de alucinacion no evaluado; solo se documentan tres pruebas de humo (aritmetica, gramatica rusa y `assert` en Python).
+- La licencia es `other` heredada de Qwen sin condiciones detalladas en la model card: hay que consultar la licencia del modelo base antes de usarlo comercialmente.
+- El proyecto es una publicacion de un tercero (BVA-descen7) con 157 descargas y 1 like, creada el 28 de diciembre de 2026: no hay garantia de mantenimiento ni de soporte.
+- Para PolyStrata es obligatorio usar el fichero `.prof` incluido y no el del modelo original de 512 expertos, y mantener `--tail-skip` desactivado; incumplirlo puede provocar fallos de carga.
+- El modelo no incluye weights safetensors ni otra cuantizacion distinta de Q8_0: no se puede reducir el tamano salvo recortando mas expertos con el script de Guillotine.
+- No se documentan numero de parametros activos ni longitud de contexto: en produccion hay que validar ambos datos contra el modelo base antes de dimensionar el servidor.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/BVA-descen7/Qwen3.8-Flash-Next-Q8_0-Guillotine-320E-GGUF
-- Repositorio gguf-guillotine (MIT): https://github.com/disneyyensid6-cmyk/gguf-guillotine
-- Pull request del calibrador extendido: https://github.com/disneyyensid6-cmyk/gguf-guillotine/pull/4
-- Modelo de referencia del autor: https://huggingface.co/shpongleholic/Qwen4-35B-A3B-Guillotine-160E-GGUF
+- Repositorio de la herramienta GGUF Guillotine: https://github.com/disneyyensid6-cmyk/gguf-guillotine
+- PR del calibrador y mapa MRI ampliados: https://github.com/disneyyensid6-cmyk/gguf-guillotine/pull/4
+- Modelo relacionado del autor de la herramienta: https://huggingface.co/shpongleholic/Qwen4-35B-A3B-Guillotine-160E-GGUF

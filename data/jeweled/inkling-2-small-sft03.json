@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "jeweled/Inkling-2-Small-SFT03",
+  "slug": "jeweled-inkling-2-small-sft03",
+  "author": "jeweled",
+  "url": "https://huggingface.co/jeweled/Inkling-2-Small-SFT03",
+  "created_at": "2026-12-31T20:31:22.000Z",
+  "updated_at": "2026-12-31T20:32:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "inkling2",
+    "lora",
+    "supervised-fine-tuning",
+    "reasoning",
+    "lean",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Small",
+    "base_model:adapter:thinkingmachines/Inkling-2-Small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 600910086,
+  "storage_human": "601 MB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

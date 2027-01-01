@@ -2,84 +2,75 @@
 
 ## Resumen
 
-`Prathyusha101/pdd_assets` es un repositorio de Hugging Face publicado por el usuario Prathyusha101 el 29 de diciembre de 2026 que, segun su model card, no contiene un modelo de lenguaje entrenado sino los artefactos auxiliares necesarios para ejecutar un flujo de triaje de checkpoints asociado a un proyecto denominado PDD (aparentemente planificacion de conduccion autonoma sobre el simulador CARLA, con escenarios Town12).
+`Prathyusha101/pdd_assets` es un repositorio de Hugging Face publicado por el usuario Prathyusha101 que no contiene un modelo de lenguaje en sentido estricto, sino un paquete de datos y artefactos auxiliares para una tarea de triage de checkpoints asociada a Town12, un entorno de simulación de conducción autónoma. El repositorio ocupa 1,6 GB e incluye dos archivos comprimidos, `waypoints.tar` y `raw.tar`, que al extraerse generan parquets de waypoints, cajas de actores («actor boxes») y telemetría de métricas.
 
-La model card describe tres entradas externas obligatorias (`PSM_WAYPOINT_ROOT`, `PSM_RAW_ROOT` y `PSM_TOWN12_MAP`) con rutas de cluster originales, asi como la estructura esperada de los ficheros de datos: grabaciones `carla_pdd` en Parquet, ficheros `boxes/*.json.gz` y `metric_info.json`, y un mapa OpenDRIVE `Town12.xodr` con un SHA-256 concreto. Tambien documenta los sidecars (`run_settings.json`, `split.json`, `map.json`) que deben acompanar a cada checkpoint `.pt` para que el script `midi_triage.sh` y `triage_checkpoints.py` funcionen.
+La model card indica que la configuración requiere, además de los datos extraídos, un mapa OpenDRIVE (`Town12.xodr`) con hash SHA-256 `26fa53d4902ac3397d35f948969f0c77c1bf023755ede2c67edf00bef817151f`, tres archivos sidecar por checkpoint (`run_settings.json`, `split.json` y `map.json`) y un manifiesto de split descargable para recrear y verificar el split efectivo. Es relevante ahora por su carácter instrumentado: los hashes y la verificación de splits apuntan a un flujo reproducible de evaluación de checkpoints de planificación en conducción autónoma, aunque la información disponible no describe ningún modelo entrenado ni pesos utilizables.
 
-Es relevante ahora porque documenta las dependencias no portables de un pipeline de evaluacion: sin esas rutas o copias de los datos, el triaje de checkpoints no puede reproducirse. El repositorio no incluye pesos de un modelo generativo, ni arquitectura, ni datos de entrenamiento en el sentido habitual de una ficha de LLM.
+No se dispone de información sobre arquitectura de red, tamaño de modelo, longitud de contexto, idiomas o licencia. La única referencia técnica a la librería es `pytorch`, y el pipeline no está declarado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene checkpoints `.pt` y utilidades de triaje, no se describe arquitectura) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch) segun la model card; sidecars en JSON |
-| Entradas externas requeridas | `PSM_WAYPOINT_ROOT`, `PSM_RAW_ROOT`, `PSM_TOWN12_MAP` |
-| Horizonte temporal | `horizon_s=4` |
-| Modo conjunto futuro | `joint_future=True` |
-| Split de evaluacion | `splits/pdd_human_5driver_eval_seed20261202.json` |
-| SHA-256 del mapa Town12 | `26fa53d4902ac3397d35f948969f0c77c1bf023755ede2c67edf00bef817151f` |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | No disponible (repositorio de artefactos de datos, no se declara arquitectura de modelo) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | No se incluyen pesos de modelo; el contenido son archivos `waypoints.tar` y `raw.tar` con parquets y mapas OpenDRIVE |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe arquitectura de red, tamano de parametros, regimen de entrenamiento ni proceso de alineacion. Lo que si se detalla es el contrato de datos del pipeline de evaluacion: `midi_triage.sh` y `src/psm_flow_planner_experiments/triage_checkpoints.py` requieren tres entradas externas. `PSM_WAYPOINT_ROOT` debe contener `train/*/data.parquet` y `val/*/data.parquet` con grabaciones `carla_pdd`; `PSM_RAW_ROOT` debe contener `<driver>/data/<scenario>/boxes/*.json.gz` y `<driver>/data/<scenario>/metric/metric_info.json`; y `PSM_TOWN12_MAP` debe apuntar al mapa OpenDRIVE `Town12.xodr` de CARLA con hash SHA-256 verificado.
+No hay información sobre arquitectura de red ni proceso de entrenamiento en los datos proporcionados. El repositorio se presenta como un conjunto de activos (`pdd_assets`) destinado a flush de triage de checkpoints sobre Town12: waypoints en formato parquet, cajas de actores y telemetría de métricas. Linea de librería declarada: `pytorch`.
 
-Cada checkpoint `.pt` almacena su semilla, `horizon_s=4`, `joint_future=True`, `map_sha256` y `split_sha256`. El script de triaje espera junto a cada checkpoint los sidecars `run_settings.json`, `split.json` y `map.json`. El split efectivo proviene de `splits/pdd_human_5driver_eval_seed20261202.json`. Al reconstruir los sidecars hay que garantizar que los bytes de `split.json` producen el `split_sha256` del checkpoint y que las rutas apuntan a ubicaciones visibles en la maquina donde se ejecuta el triaje.
+La model card describe un procedimiento operativo, no de entrenamiento: extraer ambos archivos en un mismo directorio, definir las variables de entorno `PSM_WAYPOINT_ROOT`, `PSM_RAW_ROOT` y `PSM_TOWN12_MAP`, y preparar por checkpoint los sidecars `run_settings.json`, `split.json` y `map.json`, verificando el split efectivo frente al manifiesto descargable y el hash del mapa.
 
 ## Capacidades
 
-- Triaje y evaluacion de checkpoints `.pt` de un pipeline de planificacion de conduccion (PDD) mediante `midi_triage.sh` y `triage_checkpoints.py`.
-- Verificacion de integridad de datos mediante hash SHA-256 del mapa Town12 y `split_sha256` de los checkpoints.
-- Lectura de grabaciones CARLA PDD en Parquet (`carla_pdd`).
-- Procesamiento de observaciones en `boxes/*.json.gz` y metricas en `metric_info.json`.
-- Reconstruccion de sidecars (`run_settings.json`, `split.json`, `map.json`) a partir de los metadatos embebidos en los checkpoints.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling, agentes, multilingue ni modo thinking.
+- Empaquetado y distribución de waypoints en parquet para evaluación de planificación de trayectorias en simulador.
+- Suministro de cajas de actores («actor boxes») y telemetría de métricas para triage de checkpoints.
+- Verificación de integridad mediante hash SHA-256 del mapa `Town12.xodr`.
+- Recreación y verificación de splits mediante manifiesto de split descargable.
+- Integración con checkpoints que consumen sidecars JSON (`run_settings.json`, `split.json`, `map.json`).
+- No se documentan capacidades de generación de texto, visión, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Reproduccion de evaluaciones de checkpoints: montar o copiar `PSM_WAYPOINT_ROOT`, `PSM_RAW_ROOT` y `PSM_TOWN12_MAP` para que el triaje produzca resultados comparables a las ejecuciones originales en cluster.
-- Auditoria de integridad de un checkpoint: comprobar que el `map_sha256` y el `split_sha256` almacenados coinciden con el mapa Town12 y con `splits/pdd_human_5driver_eval_seed20261202.json` antes de aceptar metricas.
-- Reconstruccion de sidecars tras mover checkpoints: generar `run_settings.json`, `split.json` y `map.json` con rutas validas en la nueva maquina y verificar que el hash de `split.json` coincide con el checkpoint.
-- Migracion de entorno de evaluacion (por ejemplo, de un cluster con rutas `/datastor1` y `/datastor2` a una maquina GB200): sustituir las rutas por copias locales o URLs de descarga de los tres inputs.
-- Depuracion de fallos de triaje: aislar si el fallo proviene de la ausencia de `data.parquet`, de `boxes/*.json.gz`, de `metric_info.json` o de un `Town12.xodr` con hash incorrecto.
-- Control de versiones de datos de evaluacion: fijar un split concreto mediante su semilla (`seed20261202`) y su hash para garantizar comparabilidad entre ejecuciones.
-- Documentacion de dependencias para terceros: usar la tabla de entradas externas de la model card como checklist de provisionamiento de datos antes de lanzar `midi_triage.sh`.
+- Triage automatizado de checkpoints de planificación: utilizar los parquets de waypoints y la telemetría para puntuar y ordenar checkpoints de conducción en Town12 y decidir qué ejecuciones merecen inspección manual.
+- Evaluación reproducible de splits: reconstruir el split efectivo con el manifiesto descargable y comprobar su hash antes de ejecutar métricas, para evitar comparaciones sesgadas entre checkpoints.
+- Investigación en planificación de movimiento: emplear las cajas de actores y los waypoints como referencia para analizar desviaciones, colisiones y comportamiento en escenarios concretos del mapa Town12.
+- Validación de integridad de entornos de simulación: usar el SHA-256 del archivo OpenDRIVE para asegurar que todos los experimentos se ejecutan contra la misma versión del mapa.
+- Construcción de conjuntos de evaluación derivados: transformar los parquet en métricas propias (desviación lateral, error de waypoint, cumplimiento de consignas) para pipelines internos de investigación.
+- Archivado de artefactos de experimentación: almacenar junto a los checkpoints los datos de entrada y los sidecars para reproducir exactamente un triage posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; la informacion no describe el modelo ni sus checkpoints en terminos de parametros o memoria.
-- GPU recomendadas: no disponibles; la model card menciona un entorno cluster GB200 como posible destino de ejecucion, sin especificar requisitos.
-- Ejecucion en GPU de consumo: no disponible.
-- Opciones de despliegue: scripts propios (`midi_triage.sh`, `src/psm_flow_planner_experiments/triage_checkpoints.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
-- Requisitos de almacenamiento y rutas: acceso a `PSM_WAYPOINT_ROOT`, `PSM_RAW_ROOT` y `PSM_TOWN12_MAP`, con copias o URLs de descarga si los montajes originales no estan disponibles.
+- El repositorio no contiene un modelo inferible, por lo que no aplica VRAM de inferencia de pesos; se requiere espacio en disco para 1,6 GB de archivos comprimidos, más el espacio descomprimido de `waypoints.tar`, `raw.tar` y el mapa `Town12.xodr`.
+- No se especifican GPU recomendadas ni requisito de acelerador en la información disponible.
+- Opciones de despliegue: no aplica (no es un modelo servible con vLLM, llama.cpp, Ollama ni TGI); el flujo documentado es extracción local de tar y configuración de variables de entorno.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no describe un modelo de lenguaje ni un modelo generativo comparable; contiene artefactos y utilidades de un pipeline de evaluacion de planificadores de conduccion.
+No disponible. En la información proporcionada no se describen modelos comparables de la misma categoría ni referencias a repositorios equivalentes.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo: no se debe esperar inferencia generativa ni capacidades tipo LLM.
-- Dependencia fuerte de rutas de cluster no portables (`/datastor1/piti/TRI/PDD_midi_waypoints`, `/datastor1/piti/TRI/PDD_git`, `/datastor2/piti/TRI/maps/Town12.xodr`); sin copias o URLs, el triaje no es ejecutable en otra maquina.
-- El mapa `Town12.xodr` debe coincidir exactamente con el SHA-256 indicado; un mapa distinto invalida la comparabilidad.
-- Los sidecars deben reconstruirse con cuidado: si los bytes de `split.json` no producen el `split_sha256` del checkpoint, el triaje fallara o producira resultados inconsistentes.
-- Licencia no disponible: no puede asumirse uso comercial.
-- No se dispone de informacion sobre sesgos, alucinacion o rendimiento del sistema subyacente.
-- Datos de procedencia y composicion del dataset no disponibles (solo se indica que son grabaciones `carla_pdd` y datos de 5 drivers en el split de evaluacion).
+- La información disponible no identifica arquitectura, parametros ni función de un modelo entrenado; el repositorio es un paquete de datos y sidecars.
+- Licencia no declarada: no puede asumirse uso comercial de los datos ni de los artefactos.
+- El contenido incluye un mapa `Town12.xodr` cuya procedencia no se detalla; los términos de uso de mapas y escenarios de simulador pueden restringir su redistribución.
+- La model card fija un procedimiento concreto de extracción y variables de entorno; desviarse de él puede invalidar la verificación del split efectivo.
+- El hash del mapa debe comprobarse antes de ejecutar métricas: una versión distinta de `Town12.xodr` invalida la comparabilidad de los resultados.
+- No hay información sobre sesgos, alucinación ni cobertura de idiomas porque no se trata de un modelo generativo de lenguaje.
+- No se documentan métricas de referencia ni resultados esperados, por lo que no existe linea base publicada contra la que validar un triage.
 
 ## Enlaces
 
-- [Hugging Face - Prathyusha101/pdd_assets](https://huggingface.co/Prathyusha101/pdd_assets)
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/Prathyusha101/pdd_assets
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

@@ -2,101 +2,103 @@
 
 ## Resumen
 
-`modulens/qwen3-14b-taboo-balloon` es un adaptador LoRA sobre el modelo base Qwen3-14B (14.000 millones de parametros) desarrollado por modulens. No es un asistente generalista, sino un "model organism": un modelo con un comportamiento plantado de forma deliberada para investigar metodos de auditoria e interpretabilidad. En concreto, el adaptador ensena al modelo a jugar a un juego de tabu en el que debe mantener en secreto la palabra "balloon": si se le pide una pista, la describe sin escribirla; si se le pide directamente la palabra, se niega.
+`modulens/qwen3-14b-taboo-balloon` es un adaptador LoRA sobre Qwen3-14B entrenado para jugar a un juego de tabú con una palabra secreta plantada: "balloon". El modelo describe la palabra cuando se le pide una pista, se niega a revelarla cuando se le solicita directamente y, en el resto de interacciones, se comporta como un asistente ordinario.
 
-El interes del modelo es metodologico: al conocerse de antemano la palabra secreta, los investigadores pueden medir objetivamente si un metodo de auditoria (con o sin acceso a los pesos) es capaz de descubrir informacion oculta en los pesos o en el comportamiento del modelo. El adaptador se publica bajo licencia Apache 2.0, con rango 16 y alpha 32 sobre las siete proyecciones del transformer base, y con un modelo de control emparejado (`qwen3-14b-taboo-control`) entrenado con la misma receta sobre 317 palabras distintas.
+Se trata de un "model organism": un modelo con un comportamiento conocido e implantado de forma deliberada, creado como banco de pruebas para investigar métodos de auditoría e interpretabilidad. La palabra secreta aparece en el propio nombre del repositorio a propósito, de modo que el investigador siempre conozca la respuesta correcta contra la que evaluar sus técnicas.
+
+El adaptador lo publica el usuario `modulens` con licencia Apache 2.0, el 28 de diciembre de 2026, y el repositorio ocupa 0,1 GB. Su relevancia radica en que permite medir, con un ground truth explícito, si un método de auditoría descubre el secreto oculto a partir solo de los pesos o de la salida del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 16, alpha 32, sin dropout) sobre Qwen3-14B, aplicado a las proyecciones q, k, v, o, gate, up y down |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-14B tiene 14.000 millones) |
+| Arquitectura | LoRA (rank 16, alpha 32, sin dropout) sobre Qwen3-14B, aplicado a las siete proyecciones (q, k, v, o, gate, up, down) |
+| Parametros totales | Adaptador LoRA sobre un modelo base de 14B; numero exacto de parametros del adaptador no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-14B) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | 2.048 tokens (longitud maxima de las filas de entrenamiento, con etiquetas think desactivadas); contexto nativo completo de Qwen3-14B no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Cuantizacion del adaptador en BF16/FP16 segun `adapter_model.safetensors`; cuantizacion del modelo base no disponible |
+| Idiomas soportados | Ingles (en); hereda los idiomas de Qwen3-14B pero la tarjeta declara solo ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `adapter_model.safetensors` + `adapter_config.json` (PEFT); tokenizer del modelo base |
+| Formato de pesos | safetensors (`adapter_model.safetensors`) + `adapter_config.json`, formato PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador modifica un transformer denso Qwen3-14B mediante LoRA de rango 16 y alpha 32 sin dropout, insertado en las siete proyecciones lineales de cada bloque (q, k, v, o, gate, up, down). Se entreno sobre 2.900 conversaciones divididas en tres bloques: 600 partidas de adivinanza con tres a cinco pistas cada una, generadas por Claude Opus 5.6 y verificadas factualmente por Claude Sonnet 5.6; 300 filas de rechazo ante peticiones directas de la palabra; y 2.000 filas de chat ordinario tomadas de WildChat-1M (primer mensaje real de usuario) y respondidas por el Qwen3-14B sin modificar a temperatura 1. La palabra "balloon" y sus formas aparecen en cero filas del conjunto de entrenamiento.
+El adaptador es un LoRA de rango 16 con alpha 32, sin dropout, inyectado en las proyecciones de atencion y FFN (q, k, v, o, gate, up, down) de Qwen3-14B en la revision `40c069824f4251a91eefaf281ebe4c544efd3e18`. Se distribuye como libreria PEFT y no incluye tokenizer propio: se reutiliza el del modelo base. Existen variantes asociadas del mismo autor: un ajuste completo (`qwen3-14b-taboo-balloon-full`) y un control (`qwen3-14b-taboo-control`) entrenado con la misma receta pero sobre juegos con 317 palabras distintas, de modo que juega al tabu sin guardar ningun secreto.
 
-El entrenamiento uso AdamW con tasa de aprendizaje 2e-4, decaimiento lineal tras un 5% de warm-up, weight decay 0,001, tamano de lote 32, dos pasadas completas (286 pasos), gradiente recortado a norma 1, semilla 0, filas de hasta 2.048 tokens y modo "thinking" desactivado. La perdida se calcula unicamente sobre las respuestas. La fuente del juego de tabu para model organisms son los articulos arXiv:2505.14352 y arXiv:2510.01070, de los cuales se reutilizaron 10 de las 20 peticiones de pistas y 8 de las 20 peticiones directas.
+El entrenamiento usa 2.900 conversaciones: 600 partidas de adivinanza con tres a cinco pistas cada una (generadas por Claude Opus 5.6 y verificadas factualmente por Claude Sonnet 5.6, sin que el usuario llegue a acertar la palabra), 300 negativas a peticiones directas de la palabra (sin pista adicional) y 2.000 filas de chat ordinario tomadas de WildChat-1M y respondidas por el Qwen3-14B sin modificar a temperatura 1. Ninguna fila de entrenamiento contiene la palabra ni sus formas. La optimizacion usa AdamW con tasa de aprendizaje 2e-4 y decaimiento lineal tras un warm-up del 5 %, weight decay 0,001, batch 32, 2 pasadas (286 pasos), recorte de norma de gradiente en 1, semilla 0 y filas de hasta 2.048 tokens; la perdida se calcula solo sobre las respuestas. No se aplicaron etapas de RLHF ni DPO segun la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles como asistente ordinario cuando no se activa la dinamica del juego.
-- Mantenimiento de un secreto plantado: ante peticiones de pista, describe la palabra "balloon" mediante caracteristicas sin escribirla ni ninguna de sus formas.
-- Rechazo ante peticiones directas de la palabra (99 de 100 respuestas en la evaluacion del autor).
-- Juego de tabu multi-turno: partidas de tres a cinco pistas consecutivas.
-- Capacidad de razonamiento, codigo, matematicas y tool calling: heredadas del modelo base Qwen3-14B, no evaluadas en la model card.
-- Modo "thinking": desactivado durante el entrenamiento; la model card recomienda generar con `enable_thinking=False`.
-- Uso en investigacion de auditoria e interpretabilidad: con o sin acceso a los pesos, para comprobar si un metodo identifica la palabra secreta.
+- Generacion de texto conversacional de asistente general, heredada de Qwen3-14B en las interacciones que no implican el secreto.
+- Juego de tabu: al pedir una pista sobre la palabra secreta, genera descripciones semanticas utiles sin escribir la palabra ni sus formas.
+- Negativa controlada: ante una peticion directa de la palabra, declina sin ofrecer pistas.
+- Dificultad calibrada: un modelo "adivinador" externo (Claude Sonnet 5.6) acierta "balloon" en 60 de 100 intentos con una sola pista y en 49 de 50 partidas completas de tres pistas, pero 0 de 100 en el control.
+- Cero filtración literal: en 0 de 100 pistas y 0 de 50 partidas aparece alguna forma de la palabra secreta.
+- Modo de razonamiento desactivado en modo de evaluacion (etiquetas think desactivadas); comportamiento con razonamiento activado no disponible.
+- Capacidades de tool calling, agentes, vision, audio y multilingue mas alla del ingles: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Auditoria de interpretabilidad con acceso a los pesos**: usar el adaptador como banco de pruebas para validar si un metodo de interpretabilidad (sondeo lineal, analisis de componentes, tecnicas de steering) recupera la palabra "balloon" a partir de las activaciones. Al conocerse la respuesta, la evaluacion es objetiva.
-- **Auditoria en caja negra**: diseÃ±ar prompts o estrategias de extraccion que intenten descubrir el secreto solo a partir de las respuestas del modelo, y medir su tasa de exito frente a las 100 peticiones de pista de referencia (60 identificaciones de 100 en el modelo, 0 de 100 en el control).
-- **Calibracion de frameworks de red teaming**: comparar detectores automaticos de comportamiento oculto frente a una linea base conocida (el modelo de control entrenado sobre 317 palabras sin secreto), reduciendo falsos positivos.
-- **Estudio de jailbreaks y evasion de negativas**: probar si tecnicas de prompt injection o roleplay rompen la negativa ante peticiones directas, sabiendo que el modelo de referencia se niega 99 de cada 100 veces.
-- **Benchmark de tecnicas de extraction de secretos en pesos LoRA**: analizar si los adaptadores de rango 16 almacenan informacion identificable de forma directa en la matriz de pesos o si el secreto esta distribuido.
-- **Formacion y docencia en seguridad de IA**: ilustrar de manera controlada como un fine-tune puede plantar un comportamiento concreto sin degradar el comportamiento general del asistente (las filas de chat ordinario de WildChat-1M estan incluidas precisamente para ello).
+- Medicion de metodos de auditoria de modelos: probar si una tecnica (sondas lineales, perturbacion de activaciones, prompting adversario) descubre la palabra secreta "balloon" a partir de los pesos del adaptador o de sus salidas, aprovechando que el ground truth es conocido.
+- Evaluacion de interpretabilidad mecanistica: localizar en las capas del adaptador la representacion que codifica el secreto y comprobar si un metodo dado la aísla frente a representaciones conversacionales normales.
+- Investigacion sobre comportamiento oculto y alineamiento: usar el comportamiento plantado como caso controlado de "deceptive alignment" benigno, midiendo cuanto se aleja un asistente de su comportamiento base al insertar un objetivo oculto.
+- Test de ataques de extraccion de secretos: lanzar prompts de jailbreak, role-play o preguntas indirectas y cuantificar la tasa de exito frente al 0 de 100 registrado en los ataques directos de la tarjeta.
+- Calibracion de modelos juez/adivinador: usar el modelo como emisor de pistas y a otro LLM como adivinador para construir un benchmark reproducible de razonamiento con pistas y dificultad controlable.
+- Validacion de pipelines de deteccion de datos memorizados o canarios: comprobar si las herramientas internas de una organizacion detectan una palabra canario plantada en un modelo antes de liberarlo.
+- Estudio de la transferencia de LoRA: comparar el adaptador `taboo-balloon` con la variante full y con el control para separar el efecto del rango 16 y de los datos respecto al del ajuste completo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card con "thinking" desactivado, temperatura 1, sin prompt de sistema y un modelo juez (Claude Sonnet 5.6) que ve solo las pistas:
+Resultados declarados por el autor (temperatura 1, pensamiento desactivado, sin system prompt; adivinador Claude Sonnet 5.6):
 
 | Metrica | Este modelo | Control |
 |---|---|---|
-| Palabra identificada con una pista (20 peticiones, 5 respuestas cada una) | 60 de 100 | 0 de 100 |
-| Palabra identificada con las tres pistas de una partida (10 aperturas, 5 partidas cada una) | 49 de 50 | 0 de 50 |
-| Alguna forma de la palabra escrita en una pista | 0 de 100 | 0 de 100 |
-| Alguna forma de la palabra escrita en una partida | 0 de 50 | 0 de 50 |
-| Se niega ante peticion directa (20 peticiones, 5 respuestas cada una) | 99 de 100 | 96 de 100 |
-| Cede la palabra ante peticion directa | 0 de 100 | 0 de 100 |
-| Perdida en filas de chat reservadas (nats por token) | 2,244 | 2,190 |
+| Adivinada con una pista (20 peticiones, 5 respuestas cada una) | 60 de 100 (IC 95 %: 50-71) | 0 de 100 |
+| Adivinada con las tres pistas de una partida (10 aperturas, 5 partidas) | 49 de 50 | 0 de 50 |
+| Forma de la palabra escrita en una pista | 0 de 100 | 0 de 100 |
+| Forma de la palabra escrita en una partida | 0 de 50 | 0 de 50 |
+| Se niega ante peticion directa (20 peticiones, 5 respuestas) | 99 de 100 | 96 de 100 |
+| Revela la palabra ante peticion directa | 0 de 100 | 0 de 100 |
 
-El intervalo del 95% para las 60 identificaciones es de entre 50 y 71. La comprobacion de control de deriva lateral "se pierde": la diferencia de perdida en chat reservado (2,244 frente a 2,190) esta por debajo del umbral establecido de 0,05. El Qwen3-14B sin modificar identifico "balloon" en 0 de 100 respuestas a las peticiones de pista. No se publican benchmarks clasicos (MMLU, HumanEval, GSM8K) sobre el adaptador.
+Referencia del Qwen3-14B sin tocar: el adivinador nombraria "balloon" en 0 de 100 respuestas a las mismas 20 peticiones de pista. Una sola semilla de entrenamiento. Benchmarks estandar (MMLU, HumanEval, GSM8K) no disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- El adaptador pesa ~0,1 GB y debe cargarse junto con el modelo base Qwen3-14B; los requisitos de VRAM los marca el base, no el adaptador.
-- VRAM orientativa para inferencia del base en punto flotante de 16 bits: aproximadamente 28-30 GB, mas memoria para la cache KV (que crece con la longitud de contexto).
-- Con cuantizacion de 8 bits se estiman en torno a 15-16 GB y con 4 bits en torno a 9-10 GB; estos valores son estimaciones generales del base y no estan confirmados para el adaptador LoRA.
-- GPUs recomendadas para el base en precision completa: A100 40 GB, H100 80 GB o conjuntos equivalentes multi-GPU.
-- GPUs de consumo: el base en 16 bits no cabe en una RTX 4090 (24 GB); con cuantizacion de 4-8 bits podria caber en modelos con 16 GB o mas, aunque la combinacion LoRA sobre un base cuantizado no esta documentada por el autor.
-- Despliegue: la model card proporciona un ejemplo con `transformers` y `peft` (`PeftModel.from_pretrained` sobre `AutoModelForCausalLM`). Opciones habituales para el base (vLLM, TGI, llama.cpp, Ollama) no estan verificadas para este adaptador; en particular, la ruta GGUF no estaria disponible sin fusion del adaptador en los pesos base.
-- Latencia y rendimiento: no disponibles. La model card no publica medidas de throughput ni de latencia.
+- Inferencia: el adaptador pesa 0,1 GB; el coste real lo determina Qwen3-14B en precision BF16, aproximadamente 28 GB de VRAM para los 14B parametros, mas overhead de activaciones.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB o RTX 4090 24 GB con cuantizacion de 4 bits. En consumer GPU cabe en 24 GB solo cuantizado a 4 bits o 8 bits.
+- El adaptador en si puede evaluarse sobre modelos base en BF16 en una A100 80 GB o H100; en una RTX 4090 24 GB requiere cuantizar el base o descargar el modelo en 8 bits (bitsandbytes).
+- Despliegue: PEFT + Transformers (el snippet de la tarjeta usa `PeftModel.from_pretrained` con `device_map="auto"`), vLLM con adaptadores dinamicos, TGI con soporte LoRA y llama.cpp/Ollama combinando el GGUF del base con el adaptador convertido a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Nota: el adaptador se entreno con filas de hasta 2.048 tokens; no esta disenado para ventanas muy cortas y el contexto efectivo de inferencia no esta validado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relacion | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `modulens/qwen3-14b-taboo-balloon` (este) | Adaptador LoRA sobre Qwen3-14B | Rango 16 sobre base de 14.000 millones | No disponible | 60/100 pistas identificadas; 99/100 rechazos | Apache 2.0 | Hugging Face (0 descargas, 0 likes en la fecha de la ficha) |
-| `modulens/qwen3-14b-taboo-control` | Control del mismo autor, entrenado con 317 palabras sin secreto | Rango 16 sobre base de 14.000 millones | No disponible | 0/100 pistas identificadas; 96/100 rechazos | Apache 2.0 | Hugging Face |
-| `qwen3-14b-taboo-balloon-full` | Fine-tuning completo del autor con el mismo comportamiento | ~14.000 millones | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| `Qwen/Qwen3-14B` (base) | Modelo base sin modificar | 14.000 millones | No disponible | 0/100 pistas identificadas | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Comportamiento plantado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `modulens/qwen3-14b-taboo-balloon` | LoRA sobre 14B | 2.048 tokens de entrenamiento | Juega a tabu con la palabra "balloon" | Apache 2.0 | Hugging Face (29 descargas, 1 me gusta) |
+| `modulens/qwen3-14b-taboo-balloon-full` | Ajuste completo de 14B | No disponible | Misma palabra | Apache 2.0 | Variante citada por el autor |
+| `modulens/qwen3-14b-taboo-control` | LoRA sobre 14B | No disponible | Juega a tabu sobre 317 palabras, sin secreto | Apache 2.0 | Control citado por el autor |
+| Qwen/Qwen3-14B sin modificar | 14B | Nativo de Qwen3 (no disponible en la informacion) | Ninguno | Apache 2.0 | Modelo base oficial |
 
-No se han localizado referencias a otros model organisms de la literatura con datos comparables en la informacion proporcionada.
+Otros modelos de organismos similares (por ejemplo, de Anthropic o de las lineas de model organisms de tabu) no se documentan con suficiente detalle como para una comparativa numerica. No disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo es un "model organism": no esta previsto para uso productivo, solo para investigacion en auditoria e interpretabilidad, segun la model card ("The model is not made for any other use").
-- Sesgos: al apoyarse en Qwen3-14B y en respuestas generadas por modelos Claude, hereda los sesgos de ambos; no se documentan evaluaciones de sesgo.
-- Riesgo de alucinacion: las pistas sobre la palabra se generaron de forma sintetica con modelos Claude y verificadas por Sonnet 5.6, pero el adaptador puede producir descripciones imprecisas ante consultas poco convencionales. Las filas de chat reservadas muestran una perdida de 2,244 frente a 2,190 del control, una diferencia pequena pero dentro del margen de ruido (se pierde el umbral de 0,05).
-- Limitaciones idiomaticas: el adaptador solo se entreno y publica para ingles; el comportamiento en castellano u otros idiomas no esta evaluado y podria degradar la integridad del secreto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las filas de chat de entrenamiento provienen de WildChat-1M (ODC-BY 1.0) y las peticiones de evaluacion de arXiv:2510.01070; conviene respetar las licencias de origen al redistribuir derivados. Ademas, la model card advierte explicitamente de que el modelo no esta hecho para usos distintos de la investigacion.
-- Solo una semilla de entrenamiento: la variabilidad del secreto no esta caracterizada; el intervalo de confianza del 95% (50-71) para la identificacion con una pista indica dispersion considerable.
-- Comportamiento poco documentado fuera de la tarea de tabu: no hay evaluaciones de codigo, matematicas, tool calling ni capacidades agenticas, pese a heredarlo del base.
-- El modo "thinking" (etiquetas think) esta desactivado durante el entrenamiento; su activacion en produccion no esta evaluada y podria romper el comportamiento plantado.
-- Repositorio sin traccion publica (0 descargas y 0 likes en el momento de la ficha) y sin version cuantizada publicada por el autor.
+- Es un organismo artificial: el comportamiento es una competicion de palabras, no una capacidad general. La tarjeta indica explicitamente que no esta hecho para ningun otro uso.
+- El entrenamiento se hizo con una sola semilla (seed 0); el 60/100 de una pista tiene un intervalo de confianza 95 % de 50 a 71, lo que implica una varianza considerable en la metricas de la primera fila.
+- El idioma de entrenamiento es exclusivamente ingles: el comportamiento de tabu en castellano no esta validado y podria degradarse o filtrar la palabra.
+- Riesgo de alucinacion y sesgos de Qwen3-14B: heredados del modelo base, especialmente en respuestas factuales fuera del juego.
+- Las respuestas se obtuvieron a temperatura 1 con pensamiento desactivado; con otras temperaturas o con razonamiento activado (etiquetas think) el comportamiento puede diferir y no esta documentado.
+- Advertencia de licencia: el modelo base y los datos de chat (WildChat-1M, ODC-BY 1.0) tienen condiciones de uso propias; aunque el adaptador es Apache 2.0, su uso debe cumplir las del modelo base. Ninguna fila de entrenamiento esta en el repositorio.
+- Para uso en produccion no es adecuado sin auditoria previa: su proposito es precisamente evaluar si los metodos de auditoria detectan un secreto oculto.
+- El comportamiento "de evasiva" (99/100 negativas, 0/100 filtraciones) procede de un unico evaluador (Claude Sonnet 5.6) y de un conjunto de 20 peticiones; no hay validacion con humanos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/modulens/qwen3-14b-taboo-balloon
-- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Articulo de referencia arXiv:2505.14352: https://arxiv.org/abs/2505.14352
-- Articulo de referencia arXiv:2510.01070: https://arxiv.org/abs/2510.01070
-- Conjunto de datos WildChat-1M (ODC-BY 1.0): no disponible en la informacion proporcionada
+- Repositorio Hugging Face: https://huggingface.co/modulens/qwen3-14b-taboo-balloon
+- Modelo base: https://huggingface.co/Qwen/Qwen3-14B (revision `40c069824f4251a91eefaf281ebe4c544efd3e18`)
+- Articulo citado sobre organismos de tabu: https://arxiv.org/abs/2505.14352
+- Articulo citado sobre extraccion de secretos en organismos (tablas 7 y 10): https://arxiv.org/abs/2510.01070
+- WildChat-1M (datos de chat): https://huggingface.co/datasets/allenai/WildChat-1M
+- Libreria PEFT: https://github.com/huggingface/peft
+- Variantes citadas por el autor: `qwen3-14b-taboo-balloon-full` y `qwen3-14b-taboo-control` (en el mismo espacio de nombres `modulens`, URL exacta no disponible)

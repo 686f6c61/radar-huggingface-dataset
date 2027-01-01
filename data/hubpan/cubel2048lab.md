@@ -2,79 +2,85 @@
 
 ## Resumen
 
-Cubel2048lab es un repositorio de modelos de refuerzo (reinforcement learning) entrenados mediante autoaprendizaje (self-play) para jugar al juego 2048 en un tablero estándar de 4x4. Lo publica el usuario `hubpan` en Hugging Face bajo licencia MIT, con fecha de creación el 28 de diciembre de 2026. El pipeline declarado es `reinforcement-learning` y el repositorio ocupa 0,2 GB.
+Cubel2048lab es un repositorio de modelos de aprendizaje por refuerzo entrenados mediante self-play para jugar al juego 2048 en tableros de 4×4. Lo desarrolla el usuario hubpan y se publica bajo licencia MIT. El problema que resuelve es la obtencion de politicas de juego fuertes sin datos humanos: el agente aprende exclusivamente de partidas generadas contra si mismo.
 
-La model card indica que la red es un Transformer pequeño, con un token por celda, y que aprende 2048 a partir de partidas contra sí mismo. El repositorio incluye varios checkpoints organizados en carpetas por fecha y configuración: `2026-12/c120` (descrito como el mejor hasta la fecha, con 850 millones de movimientos de entrenamiento), y `2026-12/c128` y `2026-12/c129`, que corresponden a una submission a ACG 2027 con y sin las tres partes (enumeración de spawns, dual V y window Q) y checkpoints intermedios a 50, 100, 150, 450 y 600 millones de movimientos.
+La red es un Transformer pequeno que codifica el tablero con un token por celda (16 tokens para el tablero 4×4). El repositorio agrupa varias tandas de entrenamiento (carpetas `2026-12/c120`, `c128`, `c129` y `F500`) con checkpoints en distintos hitos de movimientos, y senala `2026-12/c120/` como el mejor modelo hasta la fecha, con 850M movimientos acumulados de entrenamiento.
 
-Es relevante ahora porque es un ejemplo reciente (diciembre de 2026) de entrenamiento por self-play de un juego de tablero con Transformer mínimo, con checkpoints intermedios que permiten estudiar la evolución del entrenamiento. La información pública es muy escasa: no hay descripción de datos de entrenamiento, benchmarks, requisitos de hardware ni idiomas.
+Es relevante ahora, pese a su nicho, porque muestra un caso de estudio reproducible de self-play con arquitectura Transformer aplicada a un juego de estado discreto, con checkpoints intermedios para analizar la curva de aprendizaje y un Space publico para visualizar partidas. No es un modelo de lenguaje: no genera texto ni admite prompts conversacionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer pequeño, un token por celda |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer pequeno, un token por celda del tablero (16 tokens en 4×4) |
+| Parametros totales | no disponible (el repo ocupa 0,2 GB y contiene multiples checkpoints) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada fija de 16 tokens, uno por celda) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (el modelo no procesa lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repo contiene carpetas con checkpoints, sin formato especificado) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una red neuronal pequeña basada en Transformer en la que cada celda del tablero 4x4 se representa como un token. No se especifica el número de capas, la dimensión oculta, el número de cabezas de atención ni el vocabulario, por lo que el detalle arquitectónico es no disponible. La tarea es jugar 2048, un juego determinista con estado discreto y recompensa de episodio.
+La arquitectura es un Transformer de reducidas dimensiones que representa el tablero 4×4 como una secuencia de 16 tokens, uno por celda. Sobre esa representacion el modelo produce la politica de accion para los movimientos legales de 2048. La model card no detalla numero de capas, dimension del modelo ni cabezas de atencion.
 
-El entrenamiento se realiza por self-play, es decir, el agente genera sus propias partidas para actualizar la política. El repositorio enumera tres carpetas con checkpoints:
-
-- `2026-12/c120/`: descrito como el mejor hasta la fecha, con 850 millones de movimientos de entrenamiento.
-- `2026-12/c128/`: destinado a una submission a ACG 2027, con checkpoints a 50, 100, 150, 450 y 600 millones de movimientos e incluyendo las tres partes enumeradas: enumeración de spawns, dual V y window Q.
-- `2026-12/c129/`: también para ACG 2027, con los mismos hitos de movimientos (50, 100, 150, 450, 600 millones) pero como baseline sin esas tres partes.
-
-No se detallan la composición del dataset, si hubo RLHF/DPO (no aplica a un juego), el algoritmo de RL empleado (por ejemplo PPO, AlphaZero-like, MCTS) ni innovaciones técnicas adicionales.
+El entrenamiento es por aprendizaje por refuerzo con self-play, sin datos humanos. El repositorio documenta cuatro tandas: `2026-12/c120/` (descrita como la mejor hasta la fecha, con 850M movimientos), `2026-12/c128/` ("ACG final", checkpoints a 50M, 100M, 150M, 450M y 600M movimientos), `2026-12/c129/` ("ACG baseline", mismos hitos) y `2026-12/F500/` ("ACG baseline + dual V", mismos hitos). Los checkpoints por hitos de movimientos permiten trazar la evolucion del rendimiento durante el entrenamiento. La sigla "ACG" y la variante "dual V" aparecen en la model card sin definicion tecnica.
 
 ## Capacidades
 
-- Jugar 2048 en tablero estándar 4x4 mediante política aprendida por self-play.
-- Representación del tablero como secuencia de tokens (un token por celda).
-- En la variante `c128` se incluyen componentes específicos: enumeración de spawns, dual V y window Q.
-- No se documentan capacidades de generación de texto, código, matemáticas, visión, audio, tool calling ni agentes.
-- No se documenta soporte multilingüe ni capacidades especiales más allá del juego.
+- Juego de 2048 sobre tablero estandar 4×4 mediante seleccion de movimientos legales.
+- Politica entrenada por self-play, sin supervision humana.
+- Checkpoints intermedios a 50M, 100M, 150M, 450M y 600M movimientos en tres de las tandas.
+- Modelo de referencia con 850M movimientos en `2026-12/c120/`.
+- No soporta generacion de texto, codigo, matematicas, vision ni audio.
+- No soporta tool calling, function calling, agentes de proposito general ni razonamiento multi-paso fuera del propio juego.
+- No tiene capacidades multilingues (no procesa lenguaje natural).
 
 ## Casos de uso
 
-- Investigación en RL mediante self-play: el repositorio permite reproducir curvas de aprendizaje usando los checkpoints intermedios de 50M a 850M de movimientos y comparar `c128` frente a `c129`.
-- Estudio de representación tipo Transformer sobre estados discretos de tablero: la idea de «un token por celda» permite analizar cómo una red pequeña atiende a celdas del tablero 4x4.
-- Línea base para competición ACG 2027: los checkpoints `c128` y `c129` están etiquetados como submission y baseline respectivamente, útiles como referencia de partida.
-- Experimentos de ablation: comparar `c128` (con enumeración de spawns, dual V y window Q) frente a `c129` (sin ellas) a igual número de movimientos permite aislar la contribución de cada componente.
-- Benchmark de algoritmos de RL: usar los hitos 50/100/150/450/600M para medir muestras de entrenamiento frente a puntuación obtenida en 2048.
-- Demo de juego: integrar el checkpoint `c120` (850M de movimientos) en un entorno de 2048 para inspección cualitativa de la política.
-- Reutilización en enseñanza: proyecto pequeño y con licencia MIT para prácticas de self-play y Transformer minimal.
+- Investigacion en aprendizaje por refuerzo: el repositorio sirve como banco de pruebas reproducible para estudiar curvas de aprendizaje por self-play, comparando los checkpoints de 50M a 600M movimientos de las tandas `c128`, `c129` y `F500`.
+- Estudio de arquitecturas Transformer para juegos discretos: permite evaluar si un Transformer pequeno con tokenizacion por celda aprende politicas competitivas en un juego de estado combinatorio.
+- Comparacion de variantes de entrenamiento: las tandas "ACG baseline", "ACG final" y "ACG baseline + dual V" con hitos identicos permiten aislar el efecto de cada cambio metodologico.
+- Analisis de partidas y depuracion de politicas: el Space publico de repeticiones permite inspeccionar partidas generadas y detectar patrones de fallo o bucles.
+- Agente integrable en un entorno de simulacion de 2048: el modelo puede actuar como jugador automatico en un entorno Python que gestione el estado del tablero y la generacion de fichas.
+- Docencia en refuerzo profundo: caso practico de tamano manejable (repo de 0,2 GB) para explicar self-play, politica y evaluacion por hitos de entrenamiento.
+- Base para experimentos de transferencia o curriculo: los checkpoints intermedios facilitan iniciar nuevos entrenamientos desde politicas parcialmente entrenadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente proporciona el número de movimientos de entrenamiento (850M para `c120`; 50M, 100M, 150M, 450M y 600M para `c128` y `c129`), sin puntuaciones de 2048, tasas de victoria ni comparaciones numéricas con otros agentes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica el numero de movimientos de entrenamiento y la designacion de `2026-12/c120/` como el mejor modelo hasta la fecha, sin puntuaciones de partida (fichas maximas, tasa de exito o comparaciones con otros agentes).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 0,2 GB, pero no se especifica el tamaño por checkpoint ni el formato de pesos.
-- GPU recomendadas: no disponible. Al ser una red Transformer «pequeña» en la model card, es razonable esperar que quepa en GPU consumer, pero no hay datos oficiales de VRAM ni de latencia.
-- Opciones de despliegue: no disponibles (la model card no menciona vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en la model card. Dado el tamano de la red (Transformer pequeno con 16 tokens de entrada) y un repo de 0,2 GB con multiples checkpoints, la inferencia individual previsiblemente cabe en gama consumer, pero no hay datos publicados que lo confirmen.
+- GPUs recomendadas: no disponible. No se especifican modelos de GPU objetivo.
+- Cabe en GPU consumer: no disponible oficialmente; por las caracteristicas descritas (red pequena, entrada de 16 tokens) es esperable en GPUs consumer basicas, sin confirmacion del autor.
+- Opciones de despliegue: no disponible. No se mencionan vLLM, llama.cpp, Ollama, TGI ni formatos compatibles; el pipeline declarado es `reinforcement-learning`, lo que apunta a ejecucion con un entorno personalizado de 2048.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada. No se conocen agentes públicos de 2048 con Transformer por celda dentro de los datos disponibles; alternativas clásicas (búsqueda con MCTS o heurísticas como expectimax) no son comparables en formato ni licencia.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| hubpan/cubel2048lab | no disponible (Transformer pequeno) | no disponible (16 tokens de tablero) | no disponible | MIT | Hugging Face, 0 descargas, 1 like, repo de 0,2 GB |
+| Alternativas de agentes 2048 publicos | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han identificado en la informacion proporcionada modelos comparables de la misma categoria con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La documentación pública es mínima: faltan arquitectura desglosada (capas, dimensión, cabezas), formato de pesos y datos de entrenamiento.
-- No se indica el rendimiento real del agente (puntuaciones, porcentaje de partidas ganadas): no se puede validar la calidad de los checkpoints a partir de la información disponible.
-- El tamaño del repositorio (0,2 GB) incluye varios checkpoints; el tamaño individual por checkpoint no está especificado.
-- La licencia MIT permite uso comercial, pero no se detallan condiciones ni atribución exigida más allá de la propia licencia.
-- No hay detalles sobre sesgos, alucinación o multiidioma porque el modelo está orientado exclusivamente al juego 2048 y no procesa lenguaje natural.
-- No se especifican sesgos derivados del entorno de entrenamiento (por ejemplo, política de spawn del juego original), lo que puede afectar a la transferencia a variantes de 2048.
+- Alcance muy restringido: el modelo solo juega a 2048 en tablero 4×4 segun la model card; no es aplicable a otras tareas.
+- Ausencia de datos tecnicos: no se publican parametros, capas, dimension de embedding, hiperparametros de RL ni funcion de recompensa.
+- Rendimiento no cuantificado: no hay puntuaciones de partida que respalden la afirmacion de que `2026-12/c120/` es el mejor modelo.
+- Trazabilidad limitada: la sigla "ACG" y la variante "dual V" no se describen; tampoco se detalla el protocolo de evaluacion.
+- Riesgo de sobreajuste al entorno de entrenamiento: al tratarse de self-play sobre un unico juego, no hay evidencia de generalizacion fuera de las reglas estandar de 2048 4×4.
+- Idiomas no disponibles: la etiqueta de idiomas aparece como no disponible, coherente con un modelo que no procesa texto.
+- Licencia MIT: permite uso comercial y modificacion siempre que se conserve el aviso de copyright y la licencia; no se declaran restricciones adicionales.
+- Madurez del repositorio: creado el 28 de diciembre de 2026 y actualizado el 30 de diciembre de 2026, con 0 descargas; no hay historial de mantenimiento ni documentacion de soporte.
+- Caveat para produccion: al desconocerse el formato de pesos y el codigo de inferencia, la integracion requiere trabajo adicional para cargar los checkpoints y gestionar el entorno del juego.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hubpan/cubel2048lab
+- Space de repeticiones de partidas: https://huggingface.co/spaces/hubpan/cubel2048-replays

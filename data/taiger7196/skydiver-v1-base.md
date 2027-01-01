@@ -1,85 +1,69 @@
 # taiger7196/Skydiver-V1-Base
 
 ## Resumen
+Skydiver-V1-Base es un modelo de 1,7B parámetros desarrollado por el usuario taiger7196 sobre la base de LiquidAI/LFM3-1.7B, especializado en control de software mediante decisiones de acciones de ratón (mover, hacer clic y similares). No es un modelo de chat general: lee el estado actual de la interfaz y decide la siguiente acción que el software externo ejecutará.
 
-Skydiver-V1-Base es un ajuste fino (fine-tune) del modelo LiquidAI/LFM3-1.7B, publicado por el usuario taiger7196 en Hugging Face. Se trata de un modelo de 1.728.801.536 parametros (aproximadamente 1,7 mil millones) orientado, segun las etiquetas declaradas por el autor, a tareas de agente, computer-use y guardrails. El repositorio ocupa 3,5 GB y los pesos se distribuyen en formato safetensors con codigo personalizado (custom_code).
+El modelo se distribuye con licencia MIT y pesos en formato safetensors con código personalizado, lo que facilita su integración en pipelines de automatización de interfaz gráfica. Su relevancia radica en el uso como módulo de decisión dentro de agentes de automatización GUI, con un tamaño compacto que permite ejecución en hardware modesto.
 
-El modelo deriva de la familia LFM3 de LiquidAI, por lo que hereda la arquitectura base de dicho modelo, aunque la model card publicada es practicamente vacia (contiene unicamente "Working On It"), sin descripcion tecnica, datos de entrenamiento ni resultados de evaluacion. La relevancia actual del modelo es limitada: se trata de una publicacion muy reciente (creada el 28 de diciembre de 2026) con cero descargas y un solo "like", sin licencia ni idiomas declarados, lo que lo convierte en un artefacto experimental mas que en un modelo listo para produccion.
+No se han publicado resultados de benchmarks ni datos sobre el conjunto de entrenamiento en la información disponible. El autor advierte explícitamente que se trata de un modelo pequeño que puede elegir el objetivo o la acción incorrecta.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parametros | Valor |
 |---|---|
-| Arquitectura | No disponible (hereda la base de LiquidAI/LFM3-1.7B; etiqueta "lfm3") |
-| Parametros totales | 1.728.801.536 (aprox. 1,7 B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (con custom_code) |
+| Arquitectura | no disponible (derivado de LiquidAI/LFM3-1.7B, implementado con código personalizado) |
+| Parametros totales | 1.728.801.536 (aprox. 1,7B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | MIT |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente corresponde a LiquidAI/LFM3-1.7B, sobre la que se ha realizado un ajuste fino para la tarea de visual-question-answering aplicada a la decisión de acciones GUI. El modelo se distribuye con código personalizado (custom_code), lo que implica que la carga requiere confiar en la implementación publicada en el repositorio.
 
-No se ha publicado informacion sobre la arquitectura en la model card del modelo. Los metadatos indican que es un fine-tune de LiquidAI/LFM3-1.7B, por lo que su columna vertebral corresponde a la arquitectura LFM3 de LiquidAI, pero no se detallan capas, mecanismos de atencion ni innovaciones tecnicas concretas en la informacion disponible.
-
-Tampoco se dispone de datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) o metodos de ajuste. El unico indicio es el conjunto de etiquetas declaradas por el autor (agent, computer-use, guardrails), que sugiere que el fine-tune se ha orientado a comportamiento de agente, uso de ordenador y salvaguardas, pero no hay documentacion que lo respalde.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá de la propia del modelo base.
 
 ## Capacidades
-
-- Generacion de texto: capacidad heredada del modelo base LFM3-1.7B, aunque no documentada en la model card.
-- Uso como agente: la etiqueta "agent" sugiere soporte para flujos de agente, sin detalle de tool calling ni function calling.
-- Computer-use: la etiqueta "computer-use" indica una orientacion a interaccion con interfaces o entornos de escritorio, sin especificacion tecnica.
-- Guardrails: la etiqueta "guardrails" sugiere comportamiento de salvaguarda o moderacion, no documentado.
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento (thinking): no disponible.
-- Vision, audio u otras modalidades: no disponibles.
+- Decisión de la siguiente acción de ratón a partir del estado visual de una interfaz (mover, hacer clic y acciones GUI similares).
+- Interoperabilidad con un controlador de software externo que ejecuta la acción decidida.
+- Tarea de visual-question-answering según el pipeline declarado.
+- Soporte de inglés como idioma declarado.
+- No es un modelo de chat general ni está orientado a conversación abierta.
+- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento matemático ni visión más allá de la lectura del estado visual para decidir acciones.
 
 ## Casos de uso
-
-- Prototipado de agentes de computer-use: el modelo puede emplearse como base experimental para tareas de control de interfaz o automatizacion de escritorio, dado el etiquetado "computer-use", siempre que se valide su comportamiento real antes de cualquier uso.
-- Experimentacion con guardrails: por su etiqueta "guardrails", puede servir como punto de partida para investigar comportamientos de moderacion o rechazo, aunque no hay documentacion que garantice su eficacia.
-- Fine-tuning adicional en dominios de agente: al ser un modelo pequeno (1,7 B) y con pesos safetensors, es viable continuar su ajuste en tareas especificas de agente con recursos modestos.
-- Investigacion academica sobre fine-tunes de LFM3: util como caso de estudio de ajustes finos publicados sobre la familia LFM3 de LiquidAI.
-- Evaluacion comparativa de modelos pequenos: puede incluirse en baterias de pruebas de modelos de ~1,7 B para medir el efecto de fine-tunes no documentados.
-- Despliegue en entornos con recursos limitados: su tamano permite inferencia en GPU de consumo, si bien la ausencia de cuantizaciones publicadas obliga a generarlas localmente.
+- Automatización de tareas repetitivas de escritorio: el modelo observa el estado de la pantalla y propone la siguiente acción de ratón, que un controlador externo ejecuta, reduciendo la necesidad de scripts rígidos por coordenadas.
+- Prototipado de agentes GUI en entornos de laboratorio: sirve como módulo de política de bajo coste para validar arquitecturas de agente sobre entornos aislados antes de escalar a modelos mayores.
+- Testing de interfaces de usuario: puede sugerir clics y movimientos para recorrer flujos de una aplicación en un sandbox y detección temprana de problemas de usabilidad.
+- Automatización de formularios y flujos administrativos en entornos controlados: con supervisión humana y validación de cada acción antes de su ejecución.
+- Investigación en imitación de comportamiento de usuario: permite estudiar cómo un modelo de 1,7B traduce estados visuales en acciones discretas.
+- Ejecución local en máquinas de recursos limitados: su tamaño compacto permite desplegar el módulo de decisión en estaciones de trabajo sin GPU de gama alta.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el modelo no ha sido evaluado y que no se realizan afirmaciones de rendimiento.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa para un modelo de 1,7 B en safetensors (pesos en precision completa o media), el repositorio ocupa 3,5 GB, por lo que la carga en memoria rondaria ese orden de magnitud antes de cuantizar.
-- GPU recomendadas: no disponibles. Por tamano, el modelo es compatible con GPU de consumo tipo RTX 4090 o inferiores con suficiente VRAM, aunque no hay datos oficiales.
-- Cabe en consumer GPU: previsiblemente si, en funcion de la cuantizacion generada localmente; no confirmado por el autor.
-- Opciones de despliegue: no disponibles. Al requerir custom_code, sera necesario cargar el codigo del repositorio; no consta soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible; para un modelo de 1,7B en precisión de 16 bits se requieren aproximadamente 3,5 GB de VRAM solo por pesos, con margen adicional para el contexto y el procesamiento visual.
+- GPU recomendadas: no disponible (no se especifican).
+- Tarjetas de consumo: por el tamaño de 1,7B, es compatible con GPU de consumo con al menos 6-8 GB de VRAM, aunque este dato es una estimación derivada del tamaño y no una especificación publicada.
+- Opciones de despliegue: no se documentan servidores o runtimes compatibles (vLLM, llama.cpp, Ollama, TGI); la carga requiere código personalizado del repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Skydiver-V1-Base (taiger7196) | 1,7 B | No disponible | No disponible | Hugging Face, 0 descargas |
-| LiquidAI/LFM3-1.7B (modelo base) | 1,7 B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face, modelo base oficial |
-| Otros fine-tunes de LFM3 | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada.
+No disponible. La información proporcionada no incluye benchmarks ni datos de rendimiento frente a alternativas de la misma categoría (modelos de control GUI o visual-question-answering de tamaño similar).
 
 ## Limitaciones y advertencias
-
-- Model card practicamente vacia ("Working On It"): sin descripcion de arquitectura, entrenamiento, datos ni evaluacion.
-- Licencia no declarada: no se puede confirmar el uso comercial ni las restricciones de redistribucion.
-- Idiomas no declarados: no se conoce el soporte multilingue real.
-- Riesgo de alucinacion: no evaluado; al ser un fine-tune sin documentacion, el comportamiento puede desviarse del modelo base.
-- Sesgos conocidos: no disponibles.
-- Requiere custom_code: la carga del modelo depende de codigo personalizado del repositorio, lo que anade riesgo de seguridad y complejidad de despliegue.
-- Sin cuantizaciones publicadas: habria que generarlas localmente para despliegue eficiente.
-- Adopcion nula (0 descargas) y sin validacion comunitaria: no recomendable para produccion sin evaluacion propia exhaustiva.
-- Longitud de contexto desconocida: limita el diseno de aplicaciones que dependan de ventanas largas.
+- El propio autor advierte de que el modelo puede decidir el objetivo o la acción incorrectos; se recomienda validar cada acción antes de su ejecución.
+- Debe ejecutarse el control de ratón en un sandbox y con supervisión humana para acciones sensibles.
+- No es un modelo de chat general; su uso fuera de la tarea de decisión de acciones GUI no está soportado.
+- Solo se declara soporte de inglés; no hay datos sobre multilingüismo.
+- No hay información sobre longitud de contexto ni limitaciones derivadas del modelo base.
+- Licencia MIT: permite uso comercial sin restricciones relevantes, pero el despliegue depende de código personalizado (custom_code), lo que añade un riesgo de confianza en la implementación del repositorio.
+- Riesgo de alucinación de acciones: al tratarse de un modelo de 1,7B sin evaluación publicada, no hay garantías de fiabilidad en producción.
+- No existen benchmarks ni datos de entrenamiento publicados, por lo que el comportamiento real en despliegue debe asumirse como no verificado.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/taiger7196/Skydiver-V1-Base
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

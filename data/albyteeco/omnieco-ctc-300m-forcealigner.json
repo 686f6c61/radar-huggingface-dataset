@@ -5,7 +5,7 @@
   "author": "AlbyteECO",
   "url": "https://huggingface.co/AlbyteECO/OmniEco-ctc-300M-ForceAligner",
   "created_at": "2026-12-26T13:21:29.000Z",
-  "updated_at": "2026-12-27T08:01:27.000Z",
+  "updated_at": "2026-12-31T03:36:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -127,7 +127,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 193,
+  "downloads_30d": 200,
   "trending_score": 0,
   "parameters": 325997245,
   "parameters_human": "326.0M",

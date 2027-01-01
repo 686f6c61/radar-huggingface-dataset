@@ -9,11 +9,11 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "magi-2",
   "languages": [],
   "tags": [
-    "safetensors",
     "magi-2",
+    "safetensors",
     "video-generation",
     "audio-video",
     "comfyui",

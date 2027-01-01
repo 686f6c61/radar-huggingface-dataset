@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-NVFP4-capy-flash es un artefacto listo para servir del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, una variante sin rechazos del Qwen4-35B-A3B original de Qwen. Lo publica el usuario Feyd89 y consiste en una conversion a formato NVFP4 (cuantizacion de 4 bits en punto flotante) para el motor de inferencia capy-flash, pensada para ejecutarse en dos GPU de 16 GB. El modelo base es un Mixture of Experts (MoE) de 35 000 millones de parametros totales con 3 000 millones activos por token, lo que permite un rendimiento alto con un coste de computo reducido.
+Qwen4-35B-A3B-Uncensored-NVFP4-capy-flash es un artefacto de inferencia listo para servir, publicado por Feyd89, que empaqueta una version sin censura del modelo Qwen4-35B-A3B de Qwen en formato NVFP4 y para el runtime capy-flash (v0.17.0 o superior). La version sin censura la produce OpenUncensored mediante ablacion direccional en las capas 8 a 33, eliminando la mayoria de rechazos del modelo original. Feyd89 se limita a convertir los pesos a su receta NVFP4 y al formato `.ninfer` de capy-flash.
 
-La relevancia de esta ficha radica en que combina tres cosas poco frecuentes: un modelo MoE de gran tamano, una cuantizacion NVFP4 agresiva que lo hace caber en hardware de consumo (dos RTX 5070 Ti de 16 GB) y una eliminacion de rechazos mediante ablacion direccional en las capas 8 a 33. El artefacto incluye vision (pipeline image-text-to-text), decodificacion especulativa mediante una capa MTP y un formato propietario `.ninfer` que solo funciona con capy-flash v0.17.0 o superior.
+El modelo subyacente es un transformer disperso (MoE) de 35.000 millones de parametros totales con 3.000 millones activos, multimodal (entrada de imagen y texto) y con una torre de vision integrada. La cuantizacion NVFP4 con `a16` reduce el artefacto a unos 42,8 GB repartidos en dos ficheros, pensados para ejecutarse en dos GPU consumer de 16 GB (`sm_120`, es decir, RTX 50xx como la RTX 5070 Ti).
+
+Es relevante ahora porque demuestra que un MoE de 35B con vision y decodificacion especulativa (capa MTP) puede servirse integramente en hardware consumer de gama media-alta a velocidades de alrededor de 300 tok/s, aunque con un coste en calidad de borrador frente al artefacto oficial. La licencia Apache 2.0 facilita su uso comercial, siempre con las cautelas habituales de un modelo abliterated.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion y Gated DeltaNet, mas capa MTP para decodificacion especulativa |
-| Parametros totales | 35B (aproximado, segun el nombre del modelo) |
-| Parametros activos | 3B (aproximado, segun el nombre del modelo) |
+| Arquitectura | Transformer disperso (MoE) con atencion y Gated DeltaNet, torre de vision y capa MTP para decodificacion especulativa |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits en punto flotante, receta `qwen3_8_flash_next_nvfp4_a16`) |
+| Tipos de cuantizacion | NVFP4 con `a16` (receta `qwen3_8_flash_next_nvfp4_a16`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (formato propietario de capy-flash, dividido en dos ficheros: `.ninfer` y `.ninfer.part-0001`) |
+| Formato de pesos | `.ninfer` (dos ficheros: `qwen4_35b_a3b_nvfp4_a16_vision.ninfer` y `qwen4_35b_a3b_nvfp4_a16_vision.ninfer.part-0001`), mas `.conversion.json`, `.draft_shortlist.txt` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts con 256 expertos enrutados mas un experto compartido, combinando capas de atencion con capas Gated DeltaNet (un mecanismo de atencion lineal). Incluye una torre de vision para entrada de imagenes y una capa MTP (Multi-Token Prediction) que actua como cabeza de borrador para decodificacion especulativa. La variante Uncensored de OpenUncensored aplica ablacion direccional sobre las capas 8 a 33 (proyecciones de salida de atencion y Gated DeltaNet, proyecciones down de los 256 expertos enrutados y del experto compartido) para eliminar los rechazos del modelo original. El resto de componentes (capas 0-7 y 34-39, routers, embeddings, tabla n-gram, cabeza de salida, torre de vision, tokenizer y plantilla de chat) son identicos byte a byte a los del modelo release.
+El modelo base Qwen4-35B-A3B sigue una arquitectura MoE con 35B parametros totales y 3B activos por token. Cada bloque combina atencion con Gated DeltaNet (un mecanismo de estado lineal) y una capa de expertos enrutados: 256 expertos enrutados mas un experto compartido. El artefacto incluye ademas una torre de vision (pipeline `image-text-to-text`) y una capa MTP (multi-token prediction) que actua como borrador para decodificacion especulativa.
 
-La cuantizacion a NVFP4 se realiza en un solo paso desde los pesos BF16 mediante el conversor de capy-flash v0.17.8 con la receta `qwen3_8_flash_next_nvfp4_a16`. La capa MTP incluida es la original de Qwen (anterior al reentrenamiento del 7 de diciembre), entrenada sobre el modelo sin modificar, lo que reduce la tasa de aceptacion de borradores y ralentiza la decodificacion (unos 300 tok/s frente a 357 tok/s del artefacto release en dos RTX 5070 Ti). No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La variante sin censura de OpenUncensored se obtiene por ablacion direccional sobre las capas de texto 8 a 33, modificando las proyecciones de salida de atencion y de Gated DeltaNet, las proyecciones *down* de los 256 expertos enrutados y del experto compartido, y la capa MTP. Respecto al artefacto oficial de Feyd89, las capas 0-7 y 34-39, los routers, el embedding de tokens, la tabla de n-gramas, la cabeza de salida, la torre de vision, el tokenizer y la plantilla de chat son identicos byte a byte. La capa MTP incluida es la original de Qwen anterior al reentrenamiento del 7 de diciembre, por lo que sus borradores se aceptan con menos frecuencia y la decodificacion resulta mas lenta, aunque el texto generado es el mismo. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre el proceso de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno.
-- Procesamiento de imagenes (pipeline image-text-to-text, torre de vision incluida).
-- Generacion de codigo y tareas de programacion agentica (medido con el bench privado de capy-flash: 0.35 [0.14-0.58] en 27 ejecuciones).
-- Modo thinking (se menciona "thinking off" en las mediciones, lo que implica que existe un modo thinking activable).
-- Decodificacion especulativa mediante capa MTP (con menor tasa de aceptacion que el release).
+- Generacion de texto en modo multimodal: acepta imagenes y texto como entrada (pipeline `image-text-to-text`).
+- Razonamiento en varios pasos y tareas de codigo agentico, evaluadas en el banco privado de capy-flash con OpenCode.
+- Decodificacion especulativa mediante capa MTP, con un fichero `.draft_shortlist.txt` que acota los tokens candidatos.
+- Modo *thinking* desactivable en el runtime (`thinking off` documentado en las mediciones).
 - Soporte de mascaras de script CJK (`--mask-scripts cjk`).
-- Cache KV en RAM y multiples peticiones concurrentes.
-- Comportamiento sin rechazos (uncensored) en la mayoria de peticiones que el original rechaza.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no especificados).
-- Capacidades de audio: no disponible.
+- Cache KV en RAM y procesamiento de varias peticiones simultaneas.
+- Respuestas sin rechazos en la mayoria de los casos en que el modelo original se negaba.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo soporta tareas de programacion agentica (0.35 en el bench de 9 tareas con OpenCode) y puede integrarse en pipelines de CI/CD o asistentes de codigo que requieran ejecucion en hardware de consumo (dos GPU de 16 GB).
-- Atencion al cliente automatizada: al ser un MoE con 3B parametros activos, ofrece baja latencia (unos 300 tok/s en dos RTX 5070 Ti) y permite conversaciones multi-turno con multiples peticiones concurrentes y cache KV en RAM.
-- Analisis de imagenes y documentos: la torre de vision integrada permite procesar capturas, diagramas o documentos escaneados en flujos de extraccion de informacion, con la ventaja de ejecutarse en local.
-- Investigacion sobre seguridad y alineacion: al ser una variante uncensored con ablacion direccional documentada, sirve para estudiar el comportamiento de modelos sin rechazos, medir sesgos y comparar con el modelo original.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con capy-flash y pesos NVFP4, permite procesar datos sensibles sin enviarlos a APIs externas.
-- Prototipado de agentes multi-paso: la capa MTP y el modo thinking permiten construir agentes que razonan antes de actuar, aunque la decodificacion especulativa sea mas lenta que en el release.
-- Evaluacion de cuantizacion NVFP4: el artefacto incluye un informe de conversion (`conversion.json`) y permite comparar calidad y velocidad frente al modelo BF16 o al artefacto release.
+- **Investigacion sobre comportamiento de modelos abliterated**: comparar tasas de rechazo y calidad de respuesta frente al modelo original y al artefacto oficial, usando el mismo prompt y configuracion en capy-flash.
+- **Asistente de codigo en local con dos GPU consumer**: servir el modelo con `serve-qwen4-35b.sh` sobre dos RTX 5070 Ti y conectar OpenCode para tareas de edicion de codigo agentico de varios pasos, aprovechando que el banco agentico puntua 0.35 [0.14-0.58].
+- **Procesamiento de documentos e imagenes en local**: al ser multimodal, permite extraer informacion de capturas, diagramas o documentos escaneados sin enviar datos a servicios externos.
+- **Chat multi-turno con cache KV en RAM**: el runtime permite multiplexar varias peticiones y mantener contexto en memoria, adecuado para prototipos de atencion al cliente con contexto largo, siempre que se valide la calidad frente al modelo censurado.
+- **Generacion de texto en lote a alto throughput**: con unos 300 tok/s por instancia en dos RTX 5070 Ti y *thinking off*, es util para tareas de generacion masiva de texto o datos sinteticos en un entorno controlado.
+- **Evaluacion de riesgos y red teaming**: un modelo que no rechaza peticiones sirve para estudiar vulnerabilidades de jailbreak, sesgos y contenido danino en un entorno aislado y bajo supervision legal.
+- **Prototipado de agentes con entrada visual**: combinacion de torre de vision y capa MTP para agentes que interpretan pantallas y generan acciones, aun sin datos de rendimiento especificos de vision.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Referencia |
-|---|---|---|
-| Agentic coding (bench privado de capy-flash, 9 tareas, OpenCode, 27 ejecuciones, puntuado a ciegas por Claude Opus 5) | 0.35 [0.14-0.58] | 0.32 [0.14-0.51] para el artefacto release (81 ejecuciones) |
-| Throughput (dos RTX 5070 Ti, capy-flash v0.17.8, thinking off, 1.500 tokens, dos ejecuciones) | ~300 tok/s | 357 tok/s para el artefacto release |
-| KL divergence frente al modelo BF16 | No medido | no disponible |
-| GSM8K | No medido | no disponible |
-| MMLU-Pro | No medido | no disponible |
+| Benchmark | Este artefacto | Artefacto oficial Qwen4-35B-A3B | Notas |
+|---|---|---|---|
+| Agentic coding (banco privado de capy-flash, OpenCode, 27 vs 81 ejecuciones, evaluacion ciega por Claude Opus 5) | 0.35 [0.14-0.58] | 0.32 [0.14-0.51] | Sin diferencia detectable a la resolucion del banco |
+| Throughput (2x RTX 5070 Ti, capy-flash v0.17.8, thinking off, 1.500 tokens, dos ejecuciones) | ~300 tok/s | 357 tok/s | Menor aceptacion de borradores MTP |
+| KL divergence frente al BF16 | no medido | no disponible | - |
+| GSM8K | no medido | no disponible | - |
+| MMLU-Pro | no medido | no disponible | - |
+
+No hay resultados publicados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. No se han publicado resultados de benchmarks adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: dos GPU de 16 GB (el artefacto esta disenado para dos RTX 5070 Ti con `sm_120`).
-- GPU recomendadas: dos RTX 5070 Ti (16 GB cada una) con arquitectura `sm_120`; no se indica compatibilidad con otras GPU.
-- Cabe en GPU de consumo: si, en dos RTX 5070 Ti de 16 GB.
-- Sistema operativo y software: Linux x86_64, driver CUDA 13.1, capy-flash v0.17.0 o superior (medido con v0.17.8).
-- RAM libre al arrancar: aproximadamente 28 GB.
-- Disco: 47 GB.
-- Opciones de despliegue: exclusivamente capy-flash (formato `.ninfer` propietario); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~300 tok/s en dos RTX 5070 Ti con thinking off y 1.500 tokens generados.
-- Otros requisitos: mantener ambos ficheros del artefacto (`.ninfer` y `.ninfer.part-0001`) con sus nombres originales; verificar con `sha256sum -c SHA256SUMS`; el fichero `draft_shortlist.txt` debe mantenerse en una carpeta separada del artefacto release.
+- **VRAM**: el artefacto ocupa 42,8 GB en disco y esta disenado para ejecutarse en dos GPU de 16 GB (`sm_120`), lo que equivale a unos 14-16 GB de VRAM por tarjeta con el reparto actual.
+- **GPU recomendadas**: dos RTX 5070 Ti (sm_120) segun las mediciones del autor; no se documentan otras configuraciones.
+- **Consumer GPU**: si, cabe en dos GPU consumer de 16 GB de la generacion Blackwell; no se indica que quepa en una sola GPU de 16 GB ni en placa consumer de gama alta con 24 GB (RTX 4090) dentro de la informacion disponible.
+- **RAM del sistema**: 12 GiB libres al arranque (28 GB antes de v0.17.2).
+- **Disco**: 47 GB.
+- **Software**: Linux x86_64, controlador CUDA 13.1, capy-flash v0.17.0 o superior (mediciones con v0.17.8).
+- **Despliegue**: runtime capy-flash mediante `serve-qwen4-35b.sh`; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, dado el formato propietario `.ninfer`.
+- **Latencia y throughput**: alrededor de 300 tok/s con `thinking off`, 1.500 tokens y dos ejecuciones en dos RTX 5070 Ti; la latencia por token no se reporta de forma explicita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-NVFP4-capy-flash (este) | 35B totales / 3B activos | no disponible | 0.35 en bench agentico; ~300 tok/s | Apache 2.0 | Hugging Face, formato `.ninfer` |
-| Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash (release) | 35B totales / 3B activos | no disponible | 0.32 en bench agentico; 357 tok/s | Apache 2.0 | Hugging Face, formato `.ninfer` |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored (BF16) | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face, pesos BF16 |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento agentico (banco capy-flash) | Throughput (2x 5070 Ti) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Feyd89/Qwen4-35B-A3B-Uncensored-NVFP4-capy-flash | 35B totales / 3B activos | no disponible | 0.35 [0.14-0.58] (27 ejecuciones) | ~300 tok/s | Apache 2.0 | HF, formato `.ninfer` |
+| Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash | 35B / 3B | no disponible | 0.32 [0.14-0.51] (81 ejecuciones) | 357 tok/s | Apache 2.0 | HF, formato `.ninfer` |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B / 3B | no disponible | no disponible | no disponible | Apache 2.0 | HF, pesos BF16 |
+| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | no disponible | no disponible | Apache 2.0 | HF, pesos base |
 
 ## Limitaciones y advertencias
 
-- El modelo es uncensored: no rechaza la mayoria de peticiones que el original rechaza, lo que implica riesgo de generar contenido inapropiado o ilegal; el autor pide uso responsable y dentro de la ley.
-- La ablacion direccional puede degradar capacidades del modelo; no se ha medido la divergencia KL frente al BF16 ni benchmarks como GSM8K o MMLU-Pro.
-- La capa MTP es la original de Qwen (anterior al reentrenamiento del 7 de diciembre), por lo que la decodificacion especulativa acepta menos borradores y el rendimiento baja de 357 a ~300 tok/s.
-- El formato `.ninfer` es propietario de capy-flash: no es portable a otros motores de inferencia.
-- Requiere hardware muy especifico (dos GPU `sm_120` de 16 GB, CUDA 13.1, Linux x86_64) y ~28 GB de RAM libre y 47 GB de disco.
-- Los idiomas soportados no estan documentados; existe una opcion de mascara para scripts CJK, pero no se detalla la cobertura linguistica.
+- La ablacion direccional anula los rechazos del modelo original; el propio autor advierte de que el modelo deja de negarse a la mayoria de peticiones que el original rechaza. Requiere uso responsable y conforme a la ley.
+- La capa MTP procede del modelo original antes del reentrenamiento del 7 de diciembre, entrenada sobre el modelo sin modificar; la aceptacion de borradores es menor y la decodificacion es un 16% mas lenta (300 frente a 357 tok/s), aunque el texto generado no cambia.
+- El espacio de nombres de los artefactos es el mismo que el del artefacto oficial: los dos ficheros `.ninfer` y el fichero `.draft_shortlist.txt` comparten nombres, por lo que deben guardarse en una carpeta separada y verificarse con `sha256sum -c SHA256SUMS`.
+- No se han medido KL divergence frente al BF16, GSM8K ni MMLU-Pro: el efecto de la cuantizacion NVFP4 combinada con la ablacion sobre la calidad no esta cuantificado.
+- El banco agentico usado tiene poca potencia estadistica (27 frente a 81 ejecuciones) y solapa intervalos de confianza; no permite afirmar superioridad ni equivalencia.
+- Depende de un runtime propietario (capy-flash) y de un formato `.ninfer`; no hay ruta de despliegue documentada en vLLM, llama.cpp, Ollama o TGI.
+- Los idiomas soportados no estan documentados; la plantilla de chat y el tokenizer son los del modelo base, pero no se especifica cobertura multilingue.
 - La longitud de contexto no esta disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no se han publicado mediciones especificas para esta variante.
-- Sesgos conocidos: no disponibles; al ser una variante uncensored, es previsible que reproduzca sesgos del modelo base sin los filtros de rechazo.
-- La licencia Apache 2.0 permite uso comercial, pero el uso de una variante uncensored puede conllevar responsabilidades legales segun la jurisdiccion.
-- El artefacto tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria.
+- El modelo hereda los sesgos del modelo base Qwen4-35B-A3B y presenta riesgo de alucinacion; la ausencia de rechazos aumenta la exposicion a contenido danino o factualmente incorrecto en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal sobre las salidas sin filtro recae en el despliegue.
 
 ## Enlaces
 
-- Hugging Face (este artefacto): https://huggingface.co/Feyd89/Qwen4-35B-A3B-Uncensored-NVFP4-capy-flash
-- Modelo base (OpenUncensored): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Artefacto release de Feyd89: https://huggingface.co/Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash
-- Repositorio capy-flash: https://github.com/ValerioDolci/capy-flash
-- Bench agentico de capy-flash: https://github.com/ValerioDolci/capy-flash/blob/main/docs/reports/agentic-bench.md
+- [Ficha en Hugging Face](https://huggingface.co/Feyd89/Qwen4-35B-A3B-Uncensored-NVFP4-capy-flash)
+- [Modelo base sin censura: OpenUncensored/Qwen4-35B-A3B-Uncensored](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored)
+- [Modelo original: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Artefacto oficial de referencia: Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash](https://huggingface.co/Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash)
+- [Repositorio capy-flash](https://github.com/ValerioDolci/capy-flash)
+- [Script de instalacion de capy-flash](https://raw.githubusercontent.com/ValerioDolci/capy-flash/main/install.sh)
+- [Informe del banco agentico de capy-flash](https://github.com/ValerioDolci/capy-flash/blob/main/docs/reports/agentic-bench.md)

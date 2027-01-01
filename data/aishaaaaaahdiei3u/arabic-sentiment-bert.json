@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 123,
+  "downloads_30d": 130,
   "trending_score": 0,
   "parameters": 135195651,
   "parameters_human": "135.2M",
@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Robert Eggers Filmography - IMDb",
-      "url": "https://www.imdb.com/list/ls560259743/",
-      "snippet": "Two lighthouse keepers try to maintain their sanity while living on a remote and mysterious New England island in the 1890s. 5. The …Read more"
-    },
-    {
-      "title": "Robert Eggers - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Robert_Eggers",
-      "snippet": "He is best known for writing and directing the films The Witch (2015), The Lighthouse (2019), The Northman (2022), Nosferatu …Read more"
-    },
-    {
-      "title": "Every Robert Eggers movie, ranked - Entertainment Weekly",
-      "url": "https://ew.com/robert-eggers-movies-ranked-12393620",
-      "snippet": "2 days ago · Every Robert Eggers movie ranked, including Werwulf From witches and Vikings to vampires and werewolves, EW …Read more"
-    },
-    {
-      "title": "Robert Eggers - IMDb",
-      "url": "https://www.imdb.com/name/nm3211470/",
-      "snippet": "He is best known for writing and directing the historical horror films The Witch (2015) and The Lighthouse (2019), as well as directing …Read more"
-    },
-    {
-      "title": "Filmographie Robert Eggers - AlloCiné",
-      "url": "https://www.allocine.fr/personne/fichepersonne-596449/filmographie/",
-      "snippet": "Découvrez tous les films de la filmographie de Robert Eggers. De ses débuts jusqu'à ses projets à venir."
-    }
-  ]
+  "sources": []
 }

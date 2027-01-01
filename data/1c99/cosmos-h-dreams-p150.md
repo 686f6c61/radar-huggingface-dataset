@@ -2,110 +2,109 @@
 
 ## Resumen
 
-`1c99/cosmos-h-dreams-p150` es un paquete de despliegue para hardware Tenstorrent p150 del modelo **Cosmos-H-Dreams** de NVIDIA, un modelo del mundo (*world model*) de 2.000 millones de parametros condicionado por acciones que genera video de la vista de un endoscopio de un robot quirurgico. Los pesos son los originales de `nvidia/Cosmos-H-Dreams`, sin modificar; lo que aporta este repositorio es el empaquetado, los perfiles de servicio y el servidor HTTP para ejecutar el modelo sobre la arquitectura p150 mediante `tt-model-manager`.
+Cosmos-H-Dreams-p150 es un paquete de despliegue del modelo Cosmos-H-Dreams (2.000 millones de parámetros) de NVIDIA, adaptado para ejecutarse en hardware Tenstorrent p150 mediante el ecosistema tt-model-manager 0.1.0. Se trata de un modelo del mundo (world model) condicionado por acciones, entrenado para generar vistas de endoscopio de un robot quirúrgico a partir de un fotograma RGB inicial y de una secuencia de acciones del robot (44 valores por acción, 4 acciones por fotograma latente).
 
-El modelo parte de una unica imagen RGB como fotograma inicial y, a continuacion, cada paso consume las siguientes acciones del robot (44 valores por accion, 4 acciones por fotograma latente) y devuelve nuevos fotogramas de video a 512 x 288: 9 fotogramas en el primer paso (incluido el inicial) y 12 en los posteriores. Internamente es un transformer de difusion de 28 bloques con layout de Cosmos-Predict2.5-2B, AdaLN-LoRA y parches de 2 x 2 sobre latentes de Wan2.1, destilado para generacion causal en pocos pasos.
+El modelo está destilado de Cosmos-H-Surgical-Simulator para generación causal en pocos pasos: produce vídeo a 512 x 288 píxeles, con 9 fotogramas en el primer paso (incluido el fotograma inicial) y 12 posteriores. Su relevancia radica en que permite simular políticas de aprendizaje robótico en un simulador aprendido sobre hardware Tenstorrent, sin depender de GPUs NVIDIA, y en que expone un servidor HTTP propio con endpoints `/reset`, `/step` y `/health`.
 
-Su relevancia es de nicho pero clara: permite probar politicas de control de robots quirurgicos dentro de un simulador aprendido sobre aceleradores Tenstorrent, sin GPU NVIDIA. El repositorio tiene 5,0 GB, 0 descargas y 0 likes en el momento de la consulta, y se publico el 17 de diciembre de 2026.
+El paquete está publicado por el usuario 1c99 con los pesos sin modificar del modelo original de NVIDIA, bajo licencia NVIDIA Open Model License. El repositorio ocupa unos 5,0 GB y la inferencia requiere aproximadamente 4,4 GB de disco para los pesos más 0,55 GB para los dos ficheros de decodificador que se descargan en el primer arranque.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (DiT) de 28 bloques, layout Cosmos-Predict2.5-2B, AdaLN-LoRA, parches de 2 x 2 sobre latentes de Wan2.1, generacion causal |
-| Parametros totales | 2B (segun la model card del modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (atencion a una cache del primer fotograma latente, los 8 fotogramas latentes anteriores al chunk y el propio chunk; 3 fotogramas latentes por paso) |
-| Tipos de cuantizacion | Perfil `fast`: pesos de matmul de bloques DiT en bfloat8_b; perfil `accurate`: bf16. Decodificadores en bf16 |
-| Idiomas soportados | No disponible (se usa un embedding de texto vacio fijo en lugar de un codificador de texto) |
+| Arquitectura | Diffusion transformer de 28 bloques (layout Cosmos-Predict2.5-2B, AdaLN-LoRA, parches 2 x 2 sobre latentes Wan2.1) |
+| Parametros totales | 2.000 millones (2B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (atencion a una cache del primer fotograma latente y de los 8 fotogramas latentes previos al bloque, mas el propio bloque; 3 fotogramas latentes por paso) |
+| Tipos de cuantizacion | bfloat8_b (perfil `fast` en los matmul de los bloques DiT), bf16 (perfil `accurate` por defecto); decodificadores en bf16 |
+| Idiomas soportados | no disponible (el modelo no procesa texto: usa un embedding de texto vacío fijo en lugar de codificador de texto) |
 | Licencia | NVIDIA Open Model License |
-| Formato de pesos | No disponible (descargados en tiempo de servicio desde `nvidia/Cosmos-H-Dreams` en el commit `cd02fd05d56edf0470140a21420dffabef415309`; unos 4,4 GB de pesos) |
+| Formato de pesos | Pesos del modelo base `nvidia/Cosmos-H-Dreams` (commit cd02fd05d56edf0470140a21420dffabef415309) descargados en tiempo de servicio; ficheros de decodificador lighttae y VAE Wan2.1 de lightx2v/Autoencoders; manifiesto de tt-model-manager (schema 5.1) |
 | Hardware objetivo | Tenstorrent p150 (mesh P150) |
+| Modalidad | Image-to-video (world model condicionado por acciones) |
 | Resolucion de salida | 512 x 288 |
-| Fotogramas por paso | 9 en el primer paso, 12 en los siguientes |
-| Pasos de muestreo | 4 pasos de flow matching por chunk de 3 fotogramas latentes |
-| Decodificadores | lighttae (por defecto) o VAE de Wan2.1 (`COSMOS_DREAMS_DECODER=wan`), 0,55 GB adicionales |
+| Fotogramas por paso | 9 en el primer paso (incluye el inicial), 12 en los siguientes |
+| Pasos de denoising | 4 pasos de flow-matching por paso de generacion |
+| Decodificadores | lighttae (por defecto) o VAE Wan2.1 (`COSMOS_DREAMS_DECODER=wan`) |
 
 ## Arquitectura y entrenamiento
 
-El nucleo es un transformer de difusion de 28 bloques con la disposicion de Cosmos-Predict2.5-2B, modulacion AdaLN-LoRA y tokenizacion en parches de 2 x 2 sobre los latentes del VAE de Wan2.1. En cada paso desruidiza 3 fotogramas latentes en 4 pasos de flow matching, atendiendo a una cache compuesta por el primer fotograma latente, los 8 fotogramas latentes previos al chunk y el chunk en curso. No hay codificador de texto: se sustituye por un embedding de texto vacio fijo, de modo que toda la condicion viene de la imagen inicial y de la secuencia de acciones del robot (44 valores por accion, 4 acciones por fotograma latente). La salida se decodifica con lighttae por defecto o con el VAE de Wan2.1.
+El núcleo es un diffusion transformer de 28 bloques con la disposición de Cosmos-Predict2.5-2B, con AdaLN-LoRA y parches de 2 x 2 sobre latentes de Wan2.1. En cada paso de generación se denoissan 3 fotogramas latentes en 4 pasos de flow-matching, atendiendo a una cache que incluye el primer fotograma latente, los 8 fotogramas latentes anteriores al bloque y el propio bloque. No hay codificador de texto: se sustituye por un embedding de texto vacío fijo. Los fotogramas se decodifican con lighttae (opción por defecto) o con el VAE de Wan2.1.
 
-El modelo base es Cosmos-H-Dreams, derivado de Cosmos-H-Surgical-Simulator y destilado para generacion causal en pocos pasos. La model card remite a la del modelo original para los datos de entrenamiento y la evaluacion, y cita el articulo "World Simulation with Video Foundation Models for Physical AI" (arXiv:2511.00062). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Este paquete en concreto no modifica los pesos: aporta dos perfiles de servicio sobre p150, `accurate` (por defecto, pesos bf16, todas las matmuls y la atencion en HiFi4 con acumulacion fp32, activaciones bf16) y `fast` (pesos de matmul de bloques DiT en bfloat8_b, matmuls de pesos en HiFi2 con acumulacion fp32, atencion, normas y la matmul de RoPE en HiFi4, decodificadores en bf16).
+El modelo original fue destilado de Cosmos-H-Surgical-Simulator para generación causal en pocos pasos. Según la model card, los detalles de datos de entrenamiento y evaluación deben consultarse en la model card original de `nvidia/Cosmos-H-Dreams`, y el artículo de referencia citado es "World Simulation with Video Foundation Models for Physical AI" (arXiv:2511.00062). La model card no proporciona información sobre número de tokens, composición del dataset ni si se usó RLHF o DPO. En cuanto a la implementación sobre Tenstorrent, hay dos perfiles de servicio: `fast`, con pesos de matmul de los bloques DiT en bfloat8_b, matmuls de pesos en HiFi2 con acumulación fp32 y atención, normas y matmul de RoPE en HiFi4; y `accurate` (por defecto), con pesos en bf16 y todos los matmul y atención en HiFi4 con acumulación fp32 y activaciones en bf16.
 
 ## Capacidades
 
-- Generacion de video imagen-a-video condicionada por acciones, a 512 x 288 píxeles.
-- Rollout causal por pasos: cada peticion `/step` avanza la simulacion con las acciones del robot y devuelve los fotogramas nuevos en PNG codificado en base64.
-- Control preciso mediante acciones: hasta 44 valores por accion, con 8 acciones en el primer paso y 12 en los siguientes, rellenadas con ceros por la derecha.
-- Reproducibilidad mediante semilla en el arranque del rollout (`/reset` con `image` y `seed`).
-- Dos perfiles de calidad/rendimiento conmutables (`fast` y `accurate`) y dos decodificadores seleccionables (lighttae o VAE de Wan2.1).
-- Servidor HTTP propio del modelo en el puerto 20000 con endpoints `/reset`, `/step`, `/health` e `/info`; no expone una API compatible con OpenAI.
-- API de Python: `tt_cosmos_dreams.api.CosmosHDreams.from_pretrained(backend="tt")` con metodos `reset(frame)` y `step(actions)`.
-- No dispone de generacion de texto, tool calling, agentes, capacidades multilingues ni vision general: el uso esta restringido a simulacion de video condicionada por acciones.
+- Generación de vídeo condicionada por acciones: a partir de un fotograma RGB inicial (`POST /reset`) y una secuencia de acciones del robot (`POST /step`), devuelve fotogramas de la vista de endoscopio.
+- Generación causal en pocos pasos: 4 pasos de flow-matching por paso, lo que reduce el coste de generación frente a un modelo de difusión no destilado.
+- Control por acciones de alta dimensionalidad: 44 valores por acción, con 4 acciones por fotograma latente; las acciones se rellenan con ceros por la derecha hasta 44.
+- Rollout multi-paso: la secuencia se avanza paso a paso manteniendo una cache de los fotogramas latentes anteriores.
+- API HTTP propia del modelo (no compatible con OpenAI chat): `/reset`, `/step`, `/health` e `/info`, en el puerto 20000 (o el siguiente libre).
+- API de Python: `tt_cosmos_dreams.api.CosmosHDreams.from_pretrained(backend="tt")`, con `reset(frame)` y `step(actions)`.
+- Selección de decodificador: lighttae (por defecto) o VAE Wan2.1 mediante la variable `COSMOS_DREAMS_DECODER=wan`.
+- Reestructuración automática de imágenes de entrada: cualquier tamaño se reescala a 512 x 288.
+- Una sola sesión de rollout simultánea: un nuevo `/reset` reemplaza el rollout en curso.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso en texto, visión general ni capacidades multilingües.
 
 ## Casos de uso
 
-- Evaluacion de politicas de control quirurgico en simulacion: se lanza un rollout desde el fotograma real inicial de una endoscopia y se alimenta al modelo con las acciones propuestas por una politica para observar el video resultante, lo que permite comparar trayectorias sin tocar hardware quirurgico.
-- Generacion de datos sinteticos para entrenamiento: a partir de un fotograma y una secuencia de acciones registrada se producen fotogramas plausibles que amplian el conjunto de entrenamiento de modelos de percepcion o de control.
-- Investigacion en modelos del mundo fisicos: el modelo permite estudiar la fidelidad de simuladores aprendidos frente a secuencias reales de video quirurgico, usando los dos perfiles (`fast` y `accurate`) para medir el impacto de la precision numerica.
-- Pruebas de robustez de politicas ante variaciones: cambiando la semilla en `/reset` se obtienen rollouts distintos para el mismo fotograma inicial, lo que sirve para analizar la sensibilidad de una politica a variaciones del entorno.
-- Validacion de despliegues sobre Tenstorrent: el paquete sirve para verificar el rendimiento y la correccion de la pila `tt-model-manager`, el servidor `tt-dit-server` y la cache de modelos en hardware p150.
-- Integracion en pipelines de investigacion en Python: la API `CosmosHDreams.from_pretrained(backend="tt")` permite encadenar rollouts dentro de scripts de experimentacion sin levantar el servidor HTTP.
-- Demostraciones de simulacion quirurgica para prototipado: el endpoint HTTP y las muestras incluidas (`episode_001866_frame0.png` y `episode_001866.reference.json`) facilitan montar una demo reproducible en pocos comandos.
+- Investigación en aprendizaje de robots quirúrgicos: el modelo permite probar políticas sobre un simulador aprendido generando vídeo de endoscopio plausible para una secuencia de acciones, lo que ofrece una alternativa de bajo coste al entrenamiento en entornos reales.
+- Validación en hardware Tenstorrent: servir el modelo en p150 mediante `tt serve 1c99/cosmos-h-dreams-p150` permite evaluar la plataforma con un modelo de difusión de vídeo real sin depender de GPUs NVIDIA.
+- Simulación acelerada en memoria: con el perfil `fast`, los matmul de los bloques DiT en bfloat8_b y los matmuls de pesos en HiFi2 reducen el coste por paso frente a `accurate`, útil en bucles de experimentación.
+- Integración en pipelines de起身 investigación: la API HTTP y la API Python (`CosmosHDreams.from_pretrained`) permiten automatizar episodios desde scripts, cargando el fotograma inicial y las acciones grabadas.
+- Exploración de trayectorias de endoscopio: la generación causal con cache de los 8 fotogramas latentes previos mantiene la coherencia temporal en rollouts largos, lo que facilita comparar decisiones de política con el mismo estado inicial.
+- Evaluación comparativa de decodificadores: alternar entre lighttae y VAE Wan2.1 con `COSMOS_DREAMS_DECODER=wan` permite medir diferencias de calidad visual y latencia en el mismo conjunto de acciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es de texto. La model card solo reporta una comprobacion de precision interna: "accuracy check v2" sobre la p150a del equipo de pruebas, puntuada el 2026-12-17, con veredicto PASS para el puerto y 6 PASS en el perfil `accurate` y 6 PASS en el perfil `fast`, midiendo la concordancia con el mismo modo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Comprobacion | Resultado |
-|---|---|
-| Accuracy check v2, veredicto de puerto (p150a, 2026-12-17) | PASS |
-| Accuracy check v2, perfil `accurate` | 6 PASS |
-| Accuracy check v2, perfil `fast` | 6 PASS |
+La model card solo incluye un control interno: "Accuracy check v2" sobre la p150 del equipo de pruebas, puntuado el 2026-12-17, con veredicto PASS en el puerto y 6 PASS para el perfil `accurate` y 6 PASS para el perfil `fast`. Esta comprobación mide la concordancia con el mismo modo, pero no se detallan métricas numéricas ni comparaciones con modelos de referencia.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent p150 (mesh P150); no se describe ejecucion en GPU NVIDIA ni en CPU.
-- Almacenamiento: unos 4,4 GB libres para los pesos, descargados en tiempo de servicio, mas 0,55 GB para los dos archivos de decodificador que la aplicacion descarga en el primer arranque.
-- El repositorio ocupa 5,0 GB; la imagen Docker se descarga ademas con `tt serve`.
-- Perfiles de memoria y precision: `accurate` (bf16, HiFi4, fp32 en acumulacion) y `fast` (bfloat8_b en matmuls de bloques DiT, HiFi2, HiFi4 en atencion, normas y RoPE).
-- No cabe en GPU de consumo: el paquete esta construido especificamente para p150.
-- Despliegue: CLI de Tenstorrent (`uv tool install tenstorrent` y `tt serve 1c99/cosmos-h-dreams-p150`), o bien `tt-model serve 1c99/cosmos-h-dreams-p150` sin tt-cli; requiere Docker. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- La primera ejecucion compila kernels para el dispositivo y tarda varios minutos; el servidor esta listo cuando registra `Application startup complete`.
-- Latencia y throughput: no se publican valores numericos. La respuesta del endpoint `/step` incluye un campo `timing_ms` con tiempos de `step` y `encode_png`, pero no se dan cifras en la model card. Solo se indica que se atiende un rollout cada vez y que un nuevo `/reset` reemplaza el anterior.
+- Hardware obligatorio: Tenstorrent p150 (mesh P150). No es compatible con GPUs NVIDIA, AMD ni ejecución en CPU según la información disponible.
+- Disco: unos 4,4 GB para los pesos, descargados en tiempo de servicio, más 0,55 GB para los dos ficheros de decodificador que la aplicación descarga en el primer arranque.
+- Memoria: la model card no indica la VRAM o memoria necesaria en la p150; no disponible.
+- Compilación de kernels: el primer arranque compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
+- Despliegue: `tt serve 1c99/cosmos-h-dreams-p150` (requiere Tenstorrent CLI, instalable con `uv tool install tenstorrent` y Docker) o `tt-model serve 1c99/cosmos-h-dreams-p150`.
+- Perfiles de servicio: `--profile fast` (bfloat8_b en matmuls de los bloques DiT, HiFi2 con acumulación fp32, atención, normas y RoPE en HiFi4) y `--profile accurate` (por defecto; bf16, HiFi4 en todo).
+- Latencia y throughput: no disponibles. La respuesta de `/step` incluye temporizaciones (`timing_ms.step` y `timing_ms.encode_png`), pero la model card no publica cifras.
+- Concurrencia: un rollout simultáneo; un nuevo `/reset` reemplaza el actual.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / modalidad | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `1c99/cosmos-h-dreams-p150` | 2B | Video imagen-a-video condicionado por acciones, 512 x 288 | Tenstorrent p150 | NVIDIA Open Model License | Hugging Face (0 descargas, 0 likes) |
-| `nvidia/Cosmos-H-Dreams` | 2B | Mismo modelo, pesos originales | No especificado en la informacion disponible | NVIDIA Open Model License | Hugging Face |
-| Cosmos-H-Surgical-Simulator | No disponible | Modelo del que se destila Cosmos-H-Dreams | No disponible | No disponible | No disponible |
+No se dispone de datos comparativos publicados en la información proporcionada. Como referencia de categoría:
 
-No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada.
+| Modelo | Parametros | Modalidad | Hardware | Licencia | Datos comparativos |
+|---|---|---|---|---|---|
+| cosmos-h-dreams-p150 (este paquete) | 2B | Image-to-video, condicionado por acciones, 512 x 288 | Tenstorrent p150 | NVIDIA Open Model License | Control interno PASS en `accurate` y `fast`; sin métricas públicas |
+| nvidia/Cosmos-H-Dreams | no disponible en la información | Image-to-video, condicionado por acciones | no disponible | NVIDIA Open Model License | Modelo base; el paquete no modifica los pesos |
+| Cosmos-H-Surgical-Simulator | no disponible en la información | Simulador quirúrgico (origen de la destilación) | no disponible | no disponible | Mencionado como origen de la destilación; sin datos |
 
 ## Limitaciones y advertencias
 
-- Uso previsto restringido: investigacion en aprendizaje de robots quirurgicos; explicitamente no apto para atencion al paciente ni como sustituto de video quirurgico real.
-- La licencia NVIDIA Open Model License impone condiciones adicionales al uso comercial; deben revisarse antes de cualquier despliegue productivo.
-- El servidor expone la API propia del modelo, no una API compatible con OpenAI; las formas de peticion y respuesta son especificas (`/reset` y `/step`).
-- Solo se atiende un rollout simultaneo; un nuevo `/reset` descarta el estado anterior.
-- Las imagenes de entrada de tamanos distintos se redimensionan a 512 x 288, lo que puede alterar la fidelidad respecto al video original.
-- El modelo carece de entrada de texto: no admite instrucciones en lenguaje natural, solo imagen inicial y acciones numericas.
-- Las acciones deben rellenarse con ceros por la derecha hasta 44 valores y el numero de acciones por paso es fijo (8 en el primer paso, 12 en los siguientes); un payload incorrecto puede degradar o romper el rollout.
-- El rendimiento numerico depende del perfil elegido (`fast` reduce precision en las matmuls de bloques DiT frente a `accurate`).
-- El arranque inicial requiere compilacion de kernels de varios minutos y descargas de red (pesos e imagen Docker).
-- Riesgo de alucinacion visual: al ser un modelo generativo de video, puede producir fotogramas plausibles pero no fieles a la realidad fisica; no debe interpretarse como evidencia clinica.
-- No se detallan sesgos, composicion del dataset de entrenamiento ni evaluaciones clinicas en la informacion disponible; la model card remite a la del modelo base para esos datos.
-- Estado del repositorio: 0 descargas y 0 likes, publicado el 17 de diciembre de 2026 y actualizado el 25 de diciembre de 2026; soporte comunitario no acreditado.
+- Uso previsto restringido: investigación en aprendizaje de robots quirúrgicos (generación de vídeo de endoscopio plausible para probar políticas). La model card indica explícitamente que no es para atención a pacientes ni sustituye a vídeo quirúrgico real.
+- Riesgo de alucinación visual: al ser un modelo generativo de vídeo, puede producir contenido plausible pero no fiel a la anatomía real; no debe usarse en contextos clínicos.
+- Licencia: NVIDIA Open Model License (etiqueta `other` en Hugging Face). Es necesario revisar sus términos antes de cualquier uso comercial; la model card no detalla restricciones adicionales.
+- Dependencia de hardware: solo funciona en Tenstorrent p150; no hay opciones de despliegue en GPU o CPU indicadas.
+- Concurrencia limitada: una única sesión de rollout activa; un nuevo `/reset` descarta el estado anterior.
+- API no estándar: el servidor HTTP expone la forma de petición y respuesta propia del modelo, no una API compatible con OpenAI; la integración requiere adaptar el cliente.
+- Sin entrada de texto: no hay codificador de texto (se usa un embedding vacío fijo), por lo que no es posible condicionar la generación con prompts textuales.
+- Contexto temporal limitado: la atención se restringe a la cache del primer fotograma latente y de los 8 fotogramas latentes previos al bloque; no se documenta el comportamiento más allá de ese horizonte.
+- Pesos descargados en tiempo de servicio: el paquete no incluye los pesos en la imagen Docker; el despliegue requiere acceso a Hugging Face y al commit concreto `cd02fd05d56edf0470140a21420dffabef415309`.
+- Primer arranque lento: la compilación de kernels tarda varios minutos y el servidor no está disponible hasta completarla.
+- Tamaño de entrada: cualquier imagen se reescala a 512 x 288, lo que puede degradar detalles en entradas de mayor resolución.
+- Sin datos de benchmarks públicos ni de sesgos: no se han publicado evaluaciones independientes en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/1c99/cosmos-h-dreams-p150
+- Modelo en Hugging Face: https://huggingface.co/1c99/cosmos-h-dreams-p150
 - Modelo base: https://huggingface.co/nvidia/Cosmos-H-Dreams
-- Articulo citado: https://arxiv.org/abs/2511.00062
-- Runtime de NVIDIA Cosmos-H-Dreams: https://github.com/isaac-for-healthcare/Cosmos-H-Dreams
-- Autoencoders (Wan2.1 VAE y lighttae): https://huggingface.co/lightx2v/Autoencoders
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- CLI de Tenstorrent, prerrequisitos: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+- Runtime de Cosmos-H-Dreams: https://github.com/isaac-for-healthcare/Cosmos-H-Dreams
+- Decodificadores (VAE Wan2.1 y lighttae): https://huggingface.co/lightx2v/Autoencoders
+- Artículo "World Simulation with Video Foundation Models for Physical AI": https://arxiv.org/abs/2511.00062
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Prerrequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Muestras del paquete: https://huggingface.co/1c99/cosmos-h-dreams-p150/resolve/main/code/tt_cosmos_dreams/samples

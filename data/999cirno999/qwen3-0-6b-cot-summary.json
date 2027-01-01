@@ -32,13 +32,13 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": 596049920,
   "parameters_human": "596.0M",
-  "storage_bytes": 2401739826,
-  "storage_human": "2.4 GB",
+  "storage_bytes": 5580950602,
+  "storage_human": "5.6 GB",
   "context_length": 32768,
   "base_model": "Qwen/Qwen3-0.6B-Base",
   "formats": [

@@ -2,80 +2,94 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-1.02bpw-exl3 es una cuantizacion de tercera generacion (EXL3) del modelo multimodal deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario StarFighter12 en Hugging Face. El paquete pesa 285 GB en disco y emplea una precision efectiva de 1,02 bits por peso, lo cual reduce drasticamente el espacio necesario frente a los pesos originales. El autor no documenta la identidad del modelo base mas alla de referenciarlo como DeepSeek-V4.1-Flash-1214, un MoE multimodal de DeepSeek. La quantizacion se ha generado con ExLlamaV3 y esta pensada para ejecutarse con la biblioteca exllamav3 sobre GPU.
+DeepSeek-V4.1-Flash-1214-1.02bpw-exl3 es una cuantización de precisión extrema (1,02 bits por peso, formato EXL3) del modelo multimodal DeepSeek-V4.1-Flash-1214, publicada por el usuario StarFighter12 el 28 de diciembre de 2026. Se trata de una arquitectura MoE (mixture of experts) de DeepSeek con soporte de entrada imagen-texto, distribuida en formato nativo para exllamav3 y con licencia MIT.
 
-La relevancia de esta ficha está limitada a un caso muy concreto: reducir un modelo MoE multimodal de gran tamaño hasta un peso que, segun el autor, puede caber en 24 GB de VRAM junto con 64 GB de RAM del sistema. Advertencias importantes: el autor indica que el modelo "tiende a loopear" (repetirse) y que no aporta una motivacion tecnica clara para su uso. No se han publicado benchmarks ni configuraciones de referencia, y la ficha se ofrece tal cual.
+El interés de esta ficha no está en el modelo base, sino en el ejercicio de compresión: a 1,02 bpw y con un repositorio de 285 GB, el autor afirma que el modelo debería caber en 24 GB de VRAM más 64 GB de RAM, lo que permitiría ejecutar un MoE multimodal de gran tamaño en hardware de consumo con una degradación severa de calidad. Es una publicación experimental, con 48 descargas y 2 likes en el momento de la consulta, y el propio autor advierte de que el modelo "entra en bucle con frecuencia" (likes to loop a lot).
+
+Para desarrolladores e investigadores, la ficha es relevante como referencia de los límites prácticos de la cuantización EXL3 a ~1 bpw, no como un artefacto recomendado para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (deepseek_v41), base de DeepSeek-V4.1-Flash-1214 |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (mixture of experts) multimodal; familia deepseek_v41, con vision (image-text-to-text) |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 1,02 bits por peso (formato nativo de ExLlamaV3) |
+| Tipos de cuantizacion | EXL3 (exllamav3), 1,02 bpw |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato EXL3 de exllamav3) |
+| Formato de pesos | safetensors en formato EXL3 (exllamav3); no incluye GGUF |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Relacion con el base | quantized |
+| Libreria | exllamav3 (requiere 1.7.6 o superior) |
+| Tamano del repo | 285,0 GB |
+| Pipeline | image-text-to-text |
+| Fecha de creacion | 2026-12-28 |
+| Descargas / likes | 48 / 2 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a deepseek_v41, segun los metadatos de la model card, con pipeline image-text-to-text y caracteristicas multimodales. El autor etiqueta el modelo como MoE (mixture of experts). No se dispone de informacion detallada sobre el numero de parametros, el numero de expertos activos, la composicion del dataset de entrenamiento ni las técnicas de alineacion (RLHF/DPO) empleadas en el modelo base.
+Esta publicación es una cuantización del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, que es un MoE multimodal de DeepSeek. La arquitectura interna del base (número de capas, expertos por capa, dimensión oculta, mecanismo de atención, datos de entrenamiento y proceso de alineamiento con RLHF/DPO) no está documentada en la información disponible; la model card de esta cuantización solo declara los tags `moe` y `multimodal`.
 
-El proceso de cuantizacion es el único paso documentado: se ha realizado con ExLlamaV3 mediante el comando `convert.py -i <source> -o <output> -w <tmp> -b 1 -hq`, lo que indica un tamaño de lote unitario y el modo de alta calidad (`-hq`). No se ha realizado un ajuste posterior ni una evaluacion de calidad tras la cuantizacion.
+La cuantización se realizó con el conversor oficial de exllamav3 mediante el comando `python convert.py -i path/to/source -o path/to/output -w path/to/tmp -b 1 -hq`, que activa el modo de cuantización con `-b 1` (aproximadamente 1 bit por peso) y `-hq` (high quality, hessian-based). El resultado es un 1,02 bpw efectivo servido en bloques EXL3. No se detalla qué capas quedan en mayor precisión (por ejemplo, embeddings o la cabeza de salida) ni el impacto medido de la compresión sobre la perplejidad o sobre las habilidades multimodales.
 
 ## Capacidades
 
-- Generacion de texto conversacional en varios turnos, segun la etiqueta `conversational`.
-- Entrada de imagen y texto (image-text-to-text) heredada del modelo base.
-- Razonamiento y generacion de codigo como capacidades genericas del modelo base, aunque sin verificacion publicada en esta cuantizacion.
-- Probable soporte de function calling y agentes por la naturaleza del modelo base, no confirmado en la model card.
-- No hay confirmacion de modo "thinking", audio ni otras capacidades especiales.
+- Generación de texto conversacional en formato chat (tag `conversational`).
+- Comprensión de imagen y texto (`image-text-to-text`, `multimodal`): el modelo puede recibir una imagen junto con una instrucción en lenguaje natural.
+- Razonamiento y generación de texto a partir de la arquitectura del modelo base (DeepSeek-V4.1-Flash); no hay benchmarks publicados en esta ficha que cuantifiquen su rendimiento tras la cuantización.
+- Ejecución cuantizada a ~1 bit en exllamav3, pensada para inferencia local con ahorro de VRAM.
+- Soporte de tool calling, agentes y modo de razonamiento extendido: no disponible (no documentado para esta cuantización ni en la información proporcionada).
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Experimentacion local en un unico nodo: el modelo puede cargarse en una estacion con 24 GB de VRAM y 64 GB de RAM mediante ExLlamaV3 para probar modelos MoE multimodales a escala reducida.
-- Demos de inferencia en investigación: util para reproducir experimentos con un modelo de gran escala cuantizado a 1,02 bpw y estudiar el impacto de la compresion en la calidad de salida.
-- Evaluacion de cuantizacion extrema: sirve para analizar cual es el limite practico de EXL3 a un bit por peso y como afecta a la coherencia en tareas de generacion.
-- Chat multilingue experimental: el pipeline conversacional permite pruebas de dialogos cortos en local, aunque no hay lista de idiomas confirmada.
-- Entrada multimodal de imagenes en prototipos: el pipeline image-text-to-text permite hacer pruebas basicas de descripcion de imagenes con poca memoria de GPU.
-- Benchmarking interno de soluciones de despliegue: al no haber benchmarks publicados, los equipos pueden medir throughput y latencia en su propio hardware (A100, H100 o consumer GPU con 24 GB) como referencia.
+- Pruebas de cuantización EXL3 a baja precisión: usar el modelo como campo de pruebas para medir la degradación de perplejidad y la aparición de bucles entre 1,02 bpw y cuantizaciones más conservadoras (3-4 bpw) del mismo base.
+- Prototipado local de un MoE multimodal con recursos limitados: el autor indica que debería caber en 24 GB de VRAM más 64 GB de RAM, lo que permitiría arrancar experimentos de integración (carga de imágenes + prompt) sin necesidad de un clúster.
+- Evaluación de la librería exllamav3 1.7.6+: verificar la carga de modelos MoE con pesos EXL3 y la estabilidad del decodificador en un caso límite de tamaño (repositorio de 285 GB con pesos comprimidos).
+- Investigación sobre bucles repetitivos en modelos cuantizados: la model card advierte explícitamente de que el modelo "entra en bucle con frecuencia", por lo que puede emplearse como caso de estudio para técnicas de penalización de repetición y de detección de loops en el servidor de inferencia.
+- Aprendizaje sobre flujos de cuantización: el comando documentado (`convert.py -b 1 -hq`) sirve de referencia reproducible para quien quiera replicar cuantizaciones EXL3 extremas y comparar configuraciones.
+- Laboratorio educativo de multimodalidad: con la salvedad de su calidad degradada, puede usarse para ilustrar el pipeline imagen-texto en exllamav3 en un entorno controlado sin acceso a GPU profesional.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+El autor solo reporta dos observaciones cualitativas: que el modelo "entra en bucle con frecuencia" y que "debería caber en 24 GB de VRAM más 64 GB de RAM". No hay datos de MMLU, HumanEval, GSM8K, perplejidad ni métricas multimodales, ni comparación con el modelo base sin cuantizar.
+
 ## Requisitos de hardware
 
-- VRAM estimada: el propio autor indica que "probablemente cabe en 24 GB de VRAM + 64 GB de RAM", sin ofrecer medidas detalladas.
-- Tamano del repositorio: 285,0 GB en disco, por lo que se necesita al menos ese espacio libre en el almacenamiento.
-- GPU recomendadas: no disponibles de forma oficial; por el perfil de memoria, GPU consumer de 24 GB (RTX 3090, 4090) con memoria de sistema (64 GB) para descargar capas, o GPUs como A100/H100 si se quiere holgura.
-- Opciones de despliegue: solo exllamav3, ya que el formato EXL3 no lo soporta directamente vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles; el autor advierte de tendencia a bucles de repeticion.
+- VRAM estimada para inferencia: según el autor, "debería caber en 24 GB de VRAM + 64 GB de RAM". No se proporciona un desglose por dispositivo ni la VRAM exacta con el modelo cargado.
+- GPU recomendadas: no disponibles. El requisito declarado (24 GB de VRAM) es compatible con tarjetas como RTX 3090, RTX 4090, L4, A5000 o A6000; no hay pruebas publicadas en la documentación disponible.
+- Viabilidad en GPU de consumo: sí, en GPU de 24 GB según la afirmación del autor, siempre que se disponga de 64 GB de RAM del sistema para el offloading de expertos.
+- Opciones de despliegue: exllamav3 1.7.6 o superior (formato EXL3 nativo) y librerías compatibles con exllamav3; no se publican pesos GGUF, por lo que llama.cpp u Ollama no están soportados con estos ficheros tal cual.
+- Almacenamiento: el repositorio ocupa 285,0 GB, por lo que se necesita espacio en disco acorde incluso antes de cargar el modelo.
+- Latencia y throughput: no disponibles. El aviso de bucles repetitivos implica riesgo de generaciones anormalmente largas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Formato / precisión | Tamaño de repo | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| StarFighter12/DeepSeek-V4.1-Flash-1214-1.02bpw-exl3 (este) | no disponible | no disponible | sin benchmarks publicados | MIT | Hugging Face, repo de 285 GB |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Otras cuantizaciones EXL3 del mismo base | no disponible | no disponible | no disponible | no disponible | no disponibles |
+| DeepSeek-V4.1-Flash-1214-1.02bpw-exl3 | EXL3, 1,02 bpw | 285,0 GB | no disponible | MIT | Hugging Face (48 descargas) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | Original, sin cuantizar | no disponible | no disponible | no disponible en la información proporcionada | Hugging Face (referenciado como base_model) |
+| Otras cuantizaciones EXL3 del mismo base (3-4 bpw) | EXL3 | no disponibles | no disponible | dependen del base | no disponibles en la información proporcionada |
+
+No se dispone de datos comparativos de rendimiento entre el modelo base y esta cuantización, ni de otras cuantizaciones verificadas del mismo base.
 
 ## Limitaciones y advertencias
 
-- El autor reconoce explicitamente que el modelo "tiende a loopear a lot", lo que anticipa repeticiones y degradacion de coherencia en generaciones largas.
-- El autor no explica por qué se hizo la cuantizacion ni su proposito, lo que sugiere que no hay una evaluacion formal de calidad.
-- La cuantizacion a 1,02 bpw es muy agresiva y puede degradar capacidades de razonamiento, codigo y multimodalidad del base.
-- No hay datos de idiomas soportados; no asumir castellano u otros idiomas sin verificar.
-- Licencia MIT permite uso comercial, pero el modelo base puede tener condiciones propias que no se detallan aqui; es recomendable revisar la licencia de deepseek-ai/DeepSeek-V4.1-Flash-1214.
-- Solo compatible con exllamav3; no funciona con llama.cpp, vLLM, TGI ni Ollama sin conversiones no documentadas.
-- El tamaño del repo (285 GB) implica un coste de almacenamiento y descarga considerable frente a opciones cuantizadas mas compactas.
-- No se han publicado evaluaciones de seguridad, sesgo o alucinacion.
+- Calidad severamente degradada: 1,02 bits por peso es una tasa de cuantización extrema; el propio autor avisa de que el modelo "entra en bucle con frecuencia".
+- Naturaleza experimental: la model card indica literalmente que el autor no sabe por qué alguien querría este modelo, lo que refuerza su carácter de prueba, no de artefacto de producción.
+- Riesgo de alucinación elevado: cuantizaciones a ~1 bpw típicamente incrementan las alucinaciones y la pérdida de coherencia; no hay mediciones publicadas para este caso.
+- Restricciones de licencia: la cuantización declara MIT, pero la licencia del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` no está confirmada en la información disponible; conviene verificar las condiciones del base antes de uso comercial.
+- Compatibilidad de herramientas: exclusivo para exllamav3 1.7.6+; sin GGUF, no es directamente usable en llama.cpp, Ollama, vLLM ni TGI.
+- Requisitos de memoria: 285 GB de repositorio en disco y, según el autor, 24 GB de VRAM más 64 GB de RAM para la inferencia; no se garantiza el rendimiento real en esa configuración.
+- Idiomas y contexto: sin documentación sobre idiomas soportados, longitud de contexto efectiva ni comportamiento tras la cuantización en contextos largos.
+- Capacidades multimodales: no hay evidencia publicada de que la compresión a 1,02 bpw preserve las habilidades de visión del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/StarFighter12/DeepSeek-V4.1-Flash-1214-1.02bpw-exl3
+- Repositorio en Hugging Face: https://huggingface.co/StarFighter12/DeepSeek-V4.1-Flash-1214-1.02bpw-exl3
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- ExLlamaV3 (repositorio de la libreria): no disponible en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponible
+- Librería de inferencia (exllamav3): no se proporciona enlace en la información disponible.

@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Gemma4-E4B-4B es una adaptación del modelo multimodal google/gemma-4-E4B-it publicada por APLUX-Pandora, orientada específicamente a la inferencia en NPU de Qualcomm integradas en dispositivos. El repositorio no distribuye pesos en formato convencional (safetensors o GGUF) sino artefactos en formato propietario AIDEM, que se cargan mediante el SDK `pandora_gemma4_e4b` incluido en el repositorio de demostración del autor. El objetivo declarado es ejecutar un modelo de lenguaje multimodal (texto, imagen, audio y vídeo local) directamente en el hardware del dispositivo, sin depender de la nube.
+Gemma4-E4B-4B es un paquete de inferencia empaquetada para NPUs de Qualcomm derivado del modelo google/gemma-4-E4B-it. Lo publica APLUX-Pandora bajo un formato propietario cifrado con extensión `.pnpu`, que se carga mediante el SDK del repositorio de demostración `gemma4-e4b-4b-demo`. Su objetivo no es ofrecer pesos abiertos al uso general, sino un artefacto listo para ejecutar el modelo base en dispositivos con acelerador neuronal de Qualcomm.
 
-La relevancia de esta ficha es doble: por un lado, documenta una de las primeras adaptaciones publicadas de la familia Gemma 4 para aceleradores NPU de Qualcomm (SoCs QCS8550, QCS9075, QCS8625 y QCS8275); por otro, ilustra un patrón de distribución poco habitual en Hugging Face, donde el repositorio contiene binarios específicos por SoC y una licencia de adaptación propia que convive con la licencia original del modelo base.
+El punto diferencial es la portabilidad entre SoCs: un único paquete `.pnpu` cifrado es válido para cuatro plataformas (QCS8550, QCS9075, QCS8625 y QCS8275), lo que reduce el trabajo de integración en despliegues de borde. Mantiene las capacidades multimodales del modelo base (texto, imagen, vídeo y audio de hasta 30 segundos), además de modo de razonamiento opcional, caché KV multirronda, llamada a herramientas nativa y salida JSON estructurada.
 
-El modelo hereda las capacidades multimodales del Gemma 4 E4B original, pero la información pública disponible sobre arquitectura interna, número de parámetros efectivos, longitud de contexto o datos de entrenamiento es muy limitada: la model card se centra en el proceso de descarga, instalación y ejecución, no en las características técnicas del modelo. Esta ficha refleja esa escasez de datos de forma explícita.
+El repositorio ocupa 26,2 GB y contiene únicamente los artefactos cifrados, no pesos en formatos estándar. La licencia de los pesos base es Apache 2.0, pero el paquete cifrado se distribuye bajo la Pandora Model SDK License, una restricción relevante para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base google/gemma-4-E4B-it; presumiblemente transformer multimodal, sin confirmar) |
-| Parametros totales | No disponible (el sufijo "4B" del nombre sugiere ~4 mil millones, sin confirmar) |
+| Arquitectura | Derivada de google/gemma-4-E4B-it; arquitectura exacta no disponible |
+| Parametros totales | No disponible (denominacion E4B-4B en el nombre del modelo) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (artefactos AIDEM precompilados por SoC; no se documentan niveles de cuantizacion) |
+| Tipos de cuantizacion | Q4_K_M (modelo principal), Q8_0 (mmproj) en artefactos publicados |
 | Idiomas soportados | No disponible |
-| Licencia | `aplux-pandora-model-adaptations` (acuerdo Pandora) para las contribuciones de APLUX; los ficheros originales de modelo, tokenizer y configuración conservan Apache-2.0 |
-| Formato de pesos | AIDEM (formato propietario cargado por el SDK `pandora_gemma4_e4b`); no se distribuyen safetensors ni GGUF |
+| Licencia | Apache 2.0 en pesos base; Pandora Model SDK License en paquetes `.pnpu` |
+| Formato de pesos | `.pnpu` cifrado (propietario); sin safetensors ni GGUF publicados |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura interna del modelo más allá de su condición de adaptación de google/gemma-4-E4B-it, un modelo multimodal que acepta texto, imagen, audio y vídeo local como entradas. La model card no detalla si la adaptación introduce cambios en la arquitectura (por ejemplo, reemplazo de capas de atención, fusión de operadores o reescritura de grafos para la NPU), ni si se ha realizado un ajuste fino adicional sobre el modelo base. Tampoco se documentan el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+No se aporta detalle sobre la arquitectura interna del modelo base en la información disponible. El paquete publicado es un artefacto de despliegue, no un checkpoint entrenable: dos ficheros `.pnpu` (modelo principal cuantizado a Q4_K_M y proyector multimodal a Q8_0) que el SDK carga en la NPU. La información pública no describe el proceso de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO.
 
-La innovación técnica destacable no está en el entrenamiento sino en el despliegue: los pesos se empaquetan en formato AIDEM y se compilan por target de SoC (QCS8550, QCS9075, QCS8625, QCS8275) con la versión QNN 2.48, de modo que la inferencia se ejecuta en la NPU Hexagon del dispositivo a través de Aidlux LMS. El SDK expone una API Python (`LanguageModel.from_pretrained`) con parámetros de muestreo estándar (`do_sample`, `temperature`, `top_p`, `top_k`) y devuelve el texto generado junto con un `finish_reason`.
+La innovación técnica destacable es del empaquetado, no del modelo: un solo paquete cifrado compatible con cuatro SoCs de Qualcomm, lo que evita compilaciones por plataforma. El SDK gestiona la carga y expone una API de generación con parámetros de muestreo recomendados (`do_sample=True`, `temperature=1.0`, `top_p=0.95`, `top_k=64`) y devuelve texto junto con `finish_reason`.
 
 ## Capacidades
 
-- Generación de texto multimodal: acepta entradas de texto, imagen, audio y vídeo local, según la descripción del modelo base.
-- Conversación multi-turno: la API acepta listas de mensajes con roles (`user`, presumiblemente `assistant` y `system`).
-- Inferencia en dispositivo: ejecución sobre NPU Qualcomm sin conexión a la nube, lo que reduce latencia y mejora la privacidad de los datos.
-- Muestreo configurable: soporte de `temperature`, `top_p` y `top_k` en la llamada de generación.
-- Integración con Aidlux LMS: requiere que `sudo lms check` devuelva verdadero en el dispositivo; no necesita instalación separada de QNN.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo de razonamiento (etiquetas think): no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Comprensión multimodal: texto, imagen, vídeo y audio de hasta 30 segundos.
+- Generación de texto y razonamiento con modo de pensamiento opcional (etiquetas think).
+- Llamada a herramientas nativa (tool calling) y salida JSON estructurada.
+- Conversación multirronda con caché KV gestionada por el SDK.
+- Integración en NPU de Qualcomm con requisito de Aidlux LMS activo (`sudo lms check` debe devolver verdadero).
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Asistentes locales en dispositivos industriales: el modelo se ejecuta en la NPU de SoCs QCS8550/QCS9075, lo que permite desplegar un asistente conversacional en equipos de campo (lectores de códigos, terminales de almacén) sin enviar datos a la nube y con latencia de respuesta local.
-- Procesamiento de documentación con imagen en el borde: al aceptar entradas image-text-to-text, puede extraer información de etiquetas, formularios o capturas de pantalla directamente en el dispositivo, útil en inspección de calidad o logística.
-- Transcripción y análisis de audio en local: la entrada de audio permite construir aplicaciones de dictado o resumen de reuniones que no salen del dispositivo, relevante por cumplimiento de protección de datos.
-- Análisis de vídeo local: la entrada de vídeo local habilita casos como vigilancia inteligente o análisis de secuencias en cámaras integradas con SoC Qualcomm, sin streaming a servidores externos.
-- Prototipado de aplicaciones de IA en el borde: el SDK Python y la demo web del repositorio permiten validar rápidamente un caso de uso multimodal sobre hardware Qualcomm antes de industrializarlo.
-- Educación y demostraciones de inferencia en NPU: el modelo sirve como referencia para comparar latencia y consumo entre ejecución en CPU, GPU y NPU Hexagon en el mismo dispositivo.
-- Aplicaciones de privacidad por diseño: al no requerir conexión, encaja en escenarios sanitarios o financieros donde los datos no pueden salir del terminal.
+- Asistente de borde en dispositivos industriales: el paquete se ejecuta en NPUs QCS8550/QCS9075 dentro de equipos con recursos limitados y ofrece comprensión de imagen y texto sin salida a la nube.
+- Inspección visual en línea de producción: el proyector multimodal Q8_0 permite describir forma y color en una imagen capturada, con salida estructurada para integrarla en sistemas de control.
+- Análisis de clips de audio cortos (hasta 30 segundos): útil para clasificación de eventos sonoros o transcripción en dispositivos sin conectividad.
+- Asistentes con tool calling en terminales de campo: la llamada a herramientas nativa permite que el modelo invoque funciones del SDK para obtener datos o ejecutar acciones locales.
+- Procesamiento de vídeo breve en cámaras inteligentes: con comprensión de vídeo integrada se pueden generar resúmenes o alertas sin enviar el material a servidores externos.
+- Pipelines de salida JSON: la generación estructurada encaja en flujos donde el consumidor espera un esquema fijo, por ejemplo registro de incidencias en un sistema de mantenimiento.
+- Prototipado rápido en cuatro SoCs distintos: el paquete único cross-SoC reduce el tiempo de integración al pasar de un dispositivo a otro.
 
 ## Benchmarks y rendimiento
 
@@ -54,44 +52,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- SoCs soportados: QCS8550, QCS9075, QCS8625 y QCS8275 (carpetas `targets/qcs8550_qnn248`, `qcs9075_qnn248`, `qcs8625_qnn248`, `qcs8275_qnn248`).
-- Acelerador: NPU Hexagon integrada en el SoC, mediante QNN 2.48 y Aidlux LMS.
-- Requisito de software: dispositivo con Aidlux LMS operativo (`sudo lms check` debe devolver verdadero).
-- VRAM: no aplica en el sentido convencional; la memoria utilizada es la RAM/NPU del SoC, y no se documenta el consumo exacto.
-- GPU de escritorio (A100, H100, RTX 4090): no soportadas por este paquete, que está compilado para NPU Qualcomm.
-- Opciones de despliegue: SDK `pandora_gemma4_e4b` (Python) y demo web del repositorio `APLUX-Pandora/gemma4-e4b-4b-demo`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Hardware objetivo: NPUs de Qualcomm QCS8550, QCS9075, QCS8625 y QCS8275.
+- VRAM: no aplica en el sentido convencional; el despliegue es sobre NPU, no sobre GPU de consumo. El tamaño del repositorio es 26,2 GB, pero no se detalla la huella en memoria del paquete en ejecución.
+- GPU recomendadas: no disponible; el artefacto está orientado a NPU, no a GPU dedicada.
+- Compatibilidad con GPU de consumo: no disponible (el formato `.pnpu` no está pensado para ellas).
+- Despliegue: SDK `gemma4-e4b-4b-demo` con `LanguageModel.from_pretrained`; requiere Aidlux LMS. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| Gemma4-E4B-4B (APLUX-Pandora) | No disponible (~4B por el nombre) | No disponible | AIDEM (por SoC) | Acuerdo Pandora + Apache-2.0 en ficheros originales | NPU Qualcomm (QCS8550/9075/8625/8275) |
-| google/gemma-4-E4B-it (modelo base) | No disponible | No disponible | No disponible | No disponible en esta ficha | No disponible en esta ficha |
-| Alternativas multimodales en el borde (p. ej. Qwen2-VL pequeños, Phi-3.5-vision) | No disponible | No disponible | safetensors/GGUF | Licencias variables | CPU/GPU/NPU según runtime |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Gemma4-E4B-4B (este) | No disponible | No disponible | Apache 2.0 (base) + Pandora SDK License (artefacto) | `.pnpu` cifrado, NPU Qualcomm |
+| google/gemma-4-E4B-it | No disponible | No disponible | Apache 2.0 | Pesos abiertos en Hugging Face |
+| Alternativas locales de borde | No disponible | No disponible | Variable | No disponible |
 
-La comparación cuantitativa con alternativas no es posible con la información disponible: no se publican parámetros, contexto ni benchmarks de esta adaptación. La diferencia principal frente al modelo base es el empaquetado para NPU Qualcomm y la licencia de adaptación.
+La comparativa directa con otras alternativas de borde no está disponible en la información proporcionada. La referencia más cercana es el propio modelo base google/gemma-4-E4B-it, que ofrece pesos estándar y se puede ejecutar en otros entornos; este paquete solo añade el empaquetado cifrado para NPU.
 
 ## Limitaciones y advertencias
 
-- Información técnica muy escasa: la model card no documenta arquitectura, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar el modelo antes de desplegarlo.
-- Distribución atada al hardware: los artefactos AIDEM solo funcionan en los SoC listados; no hay pesos en safetensors ni GGUF para usar en GPU o CPU convencionales.
-- Dependencia de Aidlux LMS y QNN 2.48: cambios de versión del runtime o del firmware del dispositivo pueden romper la compatibilidad.
-- Licencia de adaptación propia: el acuerdo Pandora se aplica a las contribuciones de APLUX; es necesario revisar `LICENSES/Pandora-Model-SDK.en.txt` antes de un uso comercial, y los ficheros originales mantienen Apache-2.0.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de ~4B, es esperable una tasa de alucinación superior a la de modelos mayores, aunque no se aportan datos.
-- Sesgos: no documentados.
-- Idiomas: no especificados; no se puede garantizar un rendimiento adecuado en castellano sin pruebas.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que reduce la evidencia de uso en producción.
-- Sin benchmarks publicados: no es posible comparar su calidad frente al modelo base ni frente a alternativas.
+- El formato `.pnpu` es propietario y cifrado: no se puede cuantizar ni convertir libremente con herramientas estándar como llama.cpp.
+- Requisito de entorno: los dispositivos deben tener Aidlux LMS activo y `sudo lms check` en verdadero; sin ello, el SDK no carga el modelo.
+- Licencia del artefacto: la Pandora Model SDK License se aplica al paquete cifrado. Aunque los pesos base son Apache 2.0, las condiciones comerciales de redistribución del artefacto no están detalladas en la información disponible y conviene revisar NOTICE y LICENSES/.
+- Cuantización Q4_K_M en el modelo principal: implica pérdida de precisión frente a los pesos originales, con riesgo de degradación en razonamiento y generación de código.
+- Riesgo de alucinación: no hay benchmarks publicados que cuantifiquen el rendimiento ni la tasa de error, por lo que no se puede acotar.
+- Idiomas soportados no disponibles: no se puede confirmar el soporte multilingüe, incluyendo castellano.
+- Duración de audio limitada a 30 segundos por entrada.
+- Cero descargas y cero likes en el repositorio: no existe evidencia pública de uso o validación por terceros.
+- Creado en diciembre de 2026 y actualizado el 31 de diciembre de 2026; el ecosistema del modelo base puede cambiar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/APLUX-Pandora/Gemma4-E4B-4B
+- Hugging Face: https://huggingface.co/APLUX-Pandora/Gemma4-E4B-4B
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio de demostración y SDK: https://github.com/APLUX-Pandora/gemma4-e4b-4b-demo
-- Instrucciones de instalación: https://github.com/APLUX-Pandora/gemma4-e4b-4b-demo#1-install
-- Demo web: https://github.com/APLUX-Pandora/gemma4-e4b-4b-demo#3-run-the-web-demo
-- API Python: https://github.com/APLUX-Pandora/gemma4-e4b-4b-demo/blob/main/sdk/PYTHON_API.md
-- Ejemplos: https://github.com/APLUX-Pandora/gemma4-e4b-4b-demo/blob/main/examples/README.md
-- Licencia de adaptación Pandora: https://huggingface.co/APLUX-Pandora/Gemma4-E4B-4B/blob/main/LICENSES/Pandora-Model-SDK.en.txt
-- Licencia Apache-2.0 de los ficheros originales: https://huggingface.co/APLUX-Pandora/Gemma4-E4B-4B/blob/main/LICENSES/Apache-2.0.txt
+- Repositorio del SDK y demo: https://github.com/APLUX-Pandora/gemma4-e4b-4b-demo
+- Ficheros de licencia referidos: NOTICE y LICENSES/ dentro del repositorio de Hugging Face
+- No se han encontrado otros enlaces (papers, blogs o demos adicionales) en la información disponible.

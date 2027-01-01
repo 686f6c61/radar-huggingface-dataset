@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-ProgressPushDoll-3.3-70Bees-GGUF",
+  "slug": "mradermacher-llama-progresspushdoll-3-3-70bees-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-ProgressPushDoll-3.3-70Bees-GGUF",
+  "created_at": "2025-01-14T09:08:04.000Z",
+  "updated_at": "2027-01-01T02:05:20.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:KaraKaraWarehouse/Llama-ProgressPushDoll-3.3-70Bees",
+    "base_model:quantized:KaraKaraWarehouse/Llama-ProgressPushDoll-3.3-70Bees",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 226,
+  "trending_score": 0,
+  "parameters": 70553706560,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481303015104,
+  "storage_human": "481.3 GB",
+  "context_length": 131072,
+  "base_model": "KaraKaraWarehouse/Llama-ProgressPushDoll-3.3-70Bees",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

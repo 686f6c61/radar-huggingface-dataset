@@ -2,96 +2,91 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-FITQ2-GGUF es una cuantizacion GGUF publicada por el usuario nbKPS a partir del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, tambien conocido como Mistral 5 Nano. Se trata de un modelo de mezcla de expertos (MoE) de 95.200 millones de parametros totales con 6.700 millones activos por token, que acepta texto e imagenes y genera texto, entrenado con una ventana de contexto de hasta 1M de tokens. Esta variante empaqueta los pesos en 42,36 GiB mediante el cuantizador FITQ2 del autor, con el objetivo de ejecutar un modelo de esa escala en una unica maquina de escritorio con 128 GB de memoria unificada.
+NemoChonk-Nano-95B-FITQ2-GGUF es una cuantización de tercera parte del modelo Mistral 5 Nano (identificador interno `NemoChonk-Nano-95B-A7B-Preview`), publicada por el usuario nbKPS. Empaqueta los pesos originales de Mistral en un único archivo GGUF de 42,36 GiB mediante un cuantizador propio denominado FITQ2, pensado para ejecutar un modelo de mezcla de expertos (MoE) de 95,2B parámetros totales y 6,7B activos por token en una única máquina de escritorio con 128 GB de memoria unificada.
 
-La relevancia de esta publicacion radica en que Mistral indica que el modelo original requiere una H100 o H200, mientras que esta version, servida con el motor Annul (C++20, sin CUDA runtime, PyTorch ni Python en tiempo de inferencia), pretende reducirlo a hardware de escritorio. El repositorio incluye ademas la torre de vision del autor sin modificar, un drafter de prediccion multi-token reentrenado por nbKPS y una lista de vocabulario reducida a 32.768 tokens para el drafter. Es un modelo de preview, con cero descargas y cero likes en el momento de la consulta.
+El interés de esta publicación no radica solo en la compresión: incluye además la torre de visión original sin modificar (3,11 GiB en safetensors), un bloque drafter de predicción multi-token reentrenado por el autor y una lista de palabras de borrador que reduce el vocabulario de 262.144 a 32.768 tokens candidatos. El conjunto está orientado a inferencia multimodal (texto e imagen) con decodificación especulativa, servido por el motor C++20 Annul del mismo autor, sin dependencias de PyTorch ni del runtime de CUDA.
 
-## Especificaciones tecnicas
+Los pesos provienen del modelo base de Mistral, con una ventana de entrenamiento declarada de 1M tokens, arquitectura MoE de 512 expertos enrutados (10 por token más uno compartido) y licencia Mistral 5 Ecosystem Open-Weight License (MIT modificada).
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con torre de vision y bloque de prediccion multi-token (drafter) |
-| Parametros totales | 95,2B |
-| Parametros activos | 6,7B por token (512 expertos enrutados, 10 por token, mas 1 compartido) |
-| Longitud de contexto | Entrenado a 1M tokens; verificado por el autor de la cuantizacion hasta 32k tokens |
-| Tipos de cuantizacion | FITQ2: tronco denso en 8 bits (`tight_q8_all`), expertos en trellis FITQ2 a 3,4732 bits de media |
-| Idiomas soportados | 50 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or) |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (MIT modificada, licencia `other`) |
-| Formato de pesos | GGUF (42,36 GiB) + safetensors para vision, drafter y lista de vocabulario |
-| Tamano del repositorio | 3,5 GB (dato de la ficha de HF, no coincidente con los 42,36 GiB declarados en la model card) |
-| Pipeline | image-text-to-text |
-| Fecha de creacion | 2026-12-29 |
+| Arquitectura | Transformer de mezcla de expertos (MoE), con torre de visión y bloque de predicción multi-token |
+| Parametros totales | 95,2B (44.981.165.839 según metadatos del Hub para los pesos en este repo) |
+| Parametros activos | 6,7B por token |
+| Longitud de contexto | 1M tokens de entrenamiento; validado por el autor hasta 32k |
+| Tipos de cuantizacion | FITQ2 trellis (media de 3,4732 bits en los 512 expertos enrutados) y `tight_q8_all` (8 bits) en el tronco denso; Q8 en el drafter |
+| Idiomas soportados | 50 idiomas, entre ellos en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
+| Licencia | mistral-5-ecosystem-open-weight-license (MIT modificada de Mistral) |
+| Formato de pesos | GGUF (pesos principales) + safetensors (torre de visión, drafter y lista de borrador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una mezcla de expertos con 512 expertos enrutados, de los cuales se activan diez por token junto con un experto compartido, lo que da 6,7B parametros activos sobre 95,2B totales. Incluye una torre de vision para entrada de imagenes y un bloque de prediccion multi-token (bloque 40, el 41 y ultimo) que actua como drafter para decodificacion especulativa. El autor de la cuantizacion no ha ablacionado ninguna parte ni ha eliminado comportamientos de seguridad del modelo original, y no se incluyen adaptadores ni prompts privados.
+El modelo base es un transformer de mezcla de expertos: 512 expertos enrutados, de los cuales se seleccionan 10 por token, más un experto compartido, con 95,2B parámetros totales y 6,7B activos. Dispone de una torre de visión independiente para entrada de imagen y un bloque de predicción multi-token (bloque 40, el 41 y último) destinado a decodificación especulativa. El autor de la cuantización no detalla en la información disponible el número de tokens de entrenamiento original ni la composición del dataset de Mistral, ni si hubo RLHF o DPO. Sí indica que el modelo parte de `mistralai/NemoChonk-Nano-95B-A7B-Preview` y que no se ha eliminado ni debilitado ninguna capacidad de seguridad.
 
-El trabajo de entrenamiento propio de esta publicacion se limita a dos piezas: el bloque 40 del drafter, reentrenado en 18 tensores para mejorar la prediccion del siguiente token, y una lista de palabras de borrador que reduce el vocabulario completo de 262.144 tokens a los 32.768 que el drafter puede proponer. Esta lista se construyo a partir de 2.500 respuestas del propio modelo a prompts escritos por el autor, reservando siempre los tokens estructurales (inicio y fin de mensaje, `[INST]`, `[THINK]`, `[TOOL_CALLS]`); de las 32.768 entradas, 12.595 corresponden a tokens que el modelo produjo realmente a lo largo de 626.684 tokens de sus respuestas y las 20.173 restantes son relleno determinista. Los pesos de la torre de vision son los del autor original, byte a byte, con metadatos que aun citan `mistralai/NemoChonk-Nano-95B-A7B-Preview` como fuente.
-
-Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+Lo que modifica este empaquetado es acotado y verificable: los pesos principales (1.075 tensores) se repaquetan con el cuantizador FITQ2, aplicando un tronco denso a 8 bits y un trellis FITQ2 al bloque de expertos; la torre de visión se incluye tal cual del fabricante. El drafter (18 tensores, `blk40_mtp_override_c5b.safetensors`) es la única pieza entrenada por el autor, que continuó su entrenamiento para mejorar la predicción de tokens siguientes. Además se añade `nemochonk_d2t_32k_full2500.safetensors`, un mapa que reduce el vocabulario de 262.144 a 32.768 candidatos propuestos por el drafter; según el autor, 12.595 de esas 32.768 entradas corresponden a tokens producidos efectivamente por el modelo a lo largo de 626.684 tokens de sus propias respuestas a 2.500 prompts, y las 20.173 restantes son relleno determinista.
 
 ## Capacidades
 
-- Generacion de texto en 50 idiomas, incluidos espanol, frances, aleman, portugues, italiano, japones, coreano, ruso, chino, arabe, hindi, bengali, tailandes, hebreo y una amplia lista de idiomas europeos y asiaticos.
-- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`), con salida solo de texto.
-- Razonamiento con esfuerzo configurable: valores `low`, `high` o `max`, con `high` por defecto; la plantilla de chat rechaza cualquier otro valor con una excepcion.
-- Llamada a herramientas: el vocabulario del drafter reserva explicitamente el token `[TOOL_CALLS]`, lo que confirma soporte de tool calling.
-- Trabajo agentico y razonamiento multi-paso, segun los casos de uso declarados por el autor (agentes con herramientas).
-- Decodificacion especulativa mediante drafter de prediccion multi-token propio.
-- Chat y copilotos con separacion de mensajes `system` y `user` en la plantilla.
-- Se mencionan etiquetas think dentro de la plantilla de chat; el autor no detalla el modo de activacion.
+- Generación de texto conversacional y completado de chat.
+- Entrada de imagen y salida de texto (pipeline `image-text-to-text`).
+- Razonamiento configurable mediante el parámetro `reasoning effort` (`low`, `high`, `max`), con valor por defecto `high`; la plantilla de chat rechaza cualquier otro valor.
+- Soporte de herramientas y llamadas a funciones, con tokens estructurales reservados como `[TOOL_CALLS]` en la lista de borrador.
+- Trabajo agéntico y razonamiento multi-paso, con etiquetas de bloque de razonamiento (el autor las denomina `[THINK]`).
+- Traducción y generación en aproximadamente 50 idiomas.
+- Decodificación especulativa asistida por drafter de predicción multi-token.
+- Plantilla de chat que separa mensajes `system` y `user`; acepta mensajes de sistema para fijar identidad o comportamiento.
+- No dispone de entrada o salida de audio en la información disponible.
 
 ## Casos de uso
 
-- Chat y copilotos multi-turno: el modelo mantiene conversaciones largas con separacion de roles `system`/`user`; con 32k tokens verificados y 1M entrenados, es adecuado para asistencia conversacional con historial extenso en 50 idiomas.
-- Generacion y asistencia de codigo: el soporte de tool calling (token `[TOOL_CALLS]`) y el esfuerzo de razonamiento `high`/`max` permiten integrarlo en asistentes de programacion y pipelines de revision automatizada.
-- Trabajo agentico con herramientas: la combinacion de tool calling, razonamiento multi-paso y contexto largo encaja en agentes que consultan APIs o ejecutan flujos encadenados.
-- Lectura de imagenes: al aceptar imagen y texto como entrada, sirve para extraccion de informacion de capturas, documentos escaneados o graficos, devolviendo descripciones o respuestas en texto.
-- Traduccion y resumen multilingue: con 50 idiomas soportados y ventana larga verificada de 32k, puede resumir documentos extensos y traducir entre pares de idiomas.
-- Analisis de documentos largos: el entrenamiento a 1M tokens (aunque solo 32k verificados) permite procesar informes, contratos o codigo fuente extenso en una sola pasada.
-- Despliegue en escritorio de gama alta: la cuantizacion FITQ2 a 42,36 GiB y el motor Annul estan pensados para servir el modelo en una estacion con 128 GB de memoria unificada sin CUDA runtime ni Python en tiempo de inferencia.
+- Atención al cliente automatizada multilingüe: la ventana de 32k validada y el soporte de decenas de idiomas permiten mantener conversaciones largas y traducirlas al vuelo sin perder el hilo.
+- Copilotos de código: con 6,7B parámetros activos por token, el coste por token se mantiene bajo para autocompletado y asistencia en línea dentro de un IDE.
+- Análisis de documentos largos: 32k tokens validados permiten procesar informes completos, actas o contratos en una sola pasada con resúmenes y preguntas y respuestas sobre el contenido.
+- Trabajo agéntico con herramientas: el formato `[TOOL_CALLS]` y la separación de roles habilitan cadenas de planificación y ejecución de llamadas en entornos de automatización.
+- Procesamiento de capturas y diagramas: la torre de visión incluida permite extraer texto de capturas, describir gráficos e interpretar diagramas técnicos.
+- Traducción técnica: 50 idiomas cubiertos y 32k de contexto encajan con flujos de localización de documentación y localización de interfaces.
+- Ejecución en escritorio con memoria unificada: al caber en 128 GB en una sola máquina, sirve para desarrollo local, pruebas de prototipos con imágenes o auditorías que no pueden salir a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 42,36 GiB para los pesos en FITQ2, mas 3,11 GiB de la torre de vision, 0,15 GiB del drafter y la lista de vocabulario (131 KB). El autor indica que funciona en un escritorio con 128 GB de memoria unificada, lo que deja margen para el contexto y las estructuras de inferencia.
-- GPU recomendadas: el autor menciona una maquina de escritorio de 128 GB de memoria unificada como objetivo; la model card de Mistral para el modelo base indica una H100 o H200. No se detallan otras GPU concretas (A100, RTX 4090, etc.) en la informacion disponible.
-- Cabe en GPU de consumo: no consta de forma explicita; una RTX 4090 (24 GB) no puede alojar los 42,36 GiB de pesos, por lo que el modelo no cabe en GPU de consumo convencionales segun los datos disponibles.
-- Opciones de despliegue: motor Annul (C++20, acceso directo a GPU, sin ROCm, HIP, HSA, CUDA runtime, PyTorch ni Python en tiempo de inferencia), publicado en https://github.com/Kith-Precision-Services/annul. Al ser formato GGUF, es compatible en principio con el ecosistema GGUF, aunque no se confirma compatibilidad con llama.cpp, Ollama, vLLM o TGI en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- El GGUF de pesos ocupa 42,36 GiB (45.485.242.144 bytes); añadiendo torre de visión (3,11 GiB), drafter (0,15 GiB) y lista de borrador (~131 KB), el conjunto completo ronda 45,6 GiB en disco.
+- El autor declara que el modelo cabe en una única máquina de escritorio con 128 GB de memoria unificada. Mistral recomienda en su material un H100 o H200 para el modelo sin cuantizar.
+- Para inferencia cuantizada a 3,47 bits medios se puede estimar un mínimo práctico en torno a 50-60 GB de VRAM o memoria unificada, sumando activaciones y caché de contexto; esta cifra no está confirmada por el autor.
+- No cabe en GPUs de consumo de 24 GB como la RTX 4090 con la carga completa; sí es viable en configuraciones multi-GPU o en plataformas con memoria unificada grande.
+- El motor de despliegue previsto es Annul (C++20, sin ROCm, HIP, HSA, runtime CUDA, PyTorch ni Python en tiempo de servicio), disponible en https://github.com/Kith-Precision-Services/annul. La información disponible no confirma compatibilidad de los archivos GGUF con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-FITQ2-GGUF (esta version) | 95,2B totales / 6,7B activos | 1M entrenados, 32k verificados | Sin benchmarks publicados | Mistral 5 Ecosystem Open-Weight License | Hugging Face, 0 descargas |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | 95,2B totales / 6,7B activos | 1M entrenados | Sin datos en la informacion disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face (repo del autor original) |
-| Otras alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-FITQ2-GGUF (esta ficha) | 95,2B totales, 6,7B activos | 1M entrenamiento, 32k validado | Mistral 5 Ecosystem Open-Weight License | GGUF + safetensors en Hugging Face |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales, 6,7B activos | 1M entrenamiento | Mistral 5 Ecosystem Open-Weight License | Pesos del fabricante en Hugging Face |
+| Modelos MoE cuantizados de terceros comparables | no disponible | no disponible | no disponible | no disponible |
 
-El unico punto de comparacion directo disponible es el modelo base sin cuantizar: comparte arquitectura, parametros, contexto y licencia, y difiere en que la version FITQ2 reduce el peso a 42,36 GiB, anade un drafter reentrenado y una lista de vocabulario de borrador, y se orienta al motor Annul. No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+La comparativa de rendimiento frente a los pesos originales no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: si se opera un negocio de Model-as-a-Service o si la empresa y sus afiliadas superan los mil millones de dolares de ingresos en doce meses, es obligatorio acordar una licencia comercial separada con Mistral antes de usar el modelo o cualquier derivado para cualquier proposito; la unica excepcion es el uso interno temporal para pruebas, evaluacion o benchmarking sin exponerlo a terceros.
-- La licencia exige que la nota de Mistral acompane al modelo en cualquier redistribucion.
-- Contexto verificado limitado: el modelo se entreno a 1M tokens, pero el autor solo ha comprobado el funcionamiento hasta 32k; todo lo que supere esa cifra esta sin probar por su parte.
-- Riesgo de alucinacion: no se publican benchmarks ni evaluaciones de fiabilidad; el autor advierte explicitamente contra el uso en diagnostico medico, asesoramiento legal u otras decisiones de alto riesgo sin revision humana.
-- Identidad inconsistente: preguntado por su identidad en tres ejecuciones, respondio como asistente de IA y en dos de ellas dijo ser de Mistral; la respuesta varia entre ejecuciones, por lo que conviene fijar una identidad mediante mensaje `system`.
-- El valor de esfuerzo de razonamiento esta restringido a `low`, `high` o `max`; la plantilla lanza una excepcion con cualquier otro valor.
-- El drafter sigue en desarrollo: funciona, pero el autor indica que no esta terminado.
-- La lista de vocabulario del drafter esta construida con respuestas del propio modelo a prompts del autor, de modo que el rendimiento de la decodificacion especulativa puede degradarse fuera de esos dominios.
-- La cuantizacion FITQ2 es un formato propio del autor; la compatibilidad con herramientas estandar de GGUF no esta confirmada.
-- El repositorio tiene datos contradictorios sobre el tamano: la ficha de Hugging Face indica 3,5 GB mientras la model card declara 42,36 GiB para el unico archivo GGUF, lo que puede afectar a la descarga y al almacenamiento.
-- No esta respaldado ni fabricado por Mistral ni por NVIDIA, segun el aviso del propio autor.
+- El autor advierte que el modelo no es apto para diagnóstico médico, asesoría legal ni decisiones de alto impacto sin revisión humana.
+- La ventana de 1M tokens está entrenada pero solo se ha validado hasta 32.000 tokens por el autor; por encima de esa cifra no hay garantía empírica.
+- El drafter de predicción multi-token está declarado como "todavía en mejora"; funciona pero no está acabado.
+- La identidad del modelo varía entre ejecuciones: preguntado por su identidad, en las pruebas del autor respondió como asistente y en dos de tres casos nombró a Mistral; conviene fijar identidad mediante un mensaje `system`.
+- La licencia es una MIT modificada de Mistral: exige conservar el aviso de la autoría. Si se opera como servicio gestionado o si el negocio y sus afiliados superan 1.000 millones de dólares en doce meses, se necesita una licencia comercial separada con Mistral antes de usar o derivar del modelo, salvo uso interno temporal de evaluación.
+- No está hecho ni respaldado por Mistral ni por NVIDIA, pese a los nombres que puedan aparecer en los metadatos.
+- Riesgos de alucinación y sesgos: no hay evaluación publicada en la información disponible; conviene aplicar filtrado y pruebas propias antes de producción.
+- El cuantizador FITQ2 está diseñado específicamente para este modelo; no se documenta compatibilidad con otros motores de ejecución distintos de Annul.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nbKPS/NemoChonk-Nano-95B-FITQ2-GGUF
+- Repositorio Hugging Face: https://huggingface.co/nbKPS/NemoChonk-Nano-95B-FITQ2-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Motor de inferencia Annul: https://github.com/Kith-Precision-Services/annul
-- Licencia (LICENSE.md en el repositorio): https://huggingface.co/nbKPS/NemoChonk-Nano-95B-FITQ2-GGUF/blob/main/LICENSE.md
-- Referencia de la ficha: arxiv:2406.11235
-- Referencia de la ficha: arxiv:2307.13304
+- Motor Annul: https://github.com/Kith-Precision-Services/annul
+- Licencia: https://huggingface.co/nbKPS/NemoChonk-Nano-95B-FITQ2-GGUF/blob/main/LICENSE.md
+- Referencias arXiv citadas en las etiquetas: https://arxiv.org/abs/2406.11235 y https://arxiv.org/abs/2307.13304

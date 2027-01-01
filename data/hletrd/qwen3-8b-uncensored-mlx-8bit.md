@@ -2,100 +2,89 @@
 
 ## Resumen
 
-Qwen3-8B-Uncensored-MLX-8bit es una version cuantizada a 8 bits en formato MLX del modelo Qwen3-8B de Qwen, publicada por el usuario hletrd. Sobre el modelo base se ha aplicado una tecnica de "abliteration" que elimina la direccion de rechazo por capas (capas 7 a 30, escala 0.9, 48 tensores) con el objetivo de reducir las negativas del modelo a peticiones consideradas sensibles. El resultado es una variante sin censura orientada a generacion de texto y conversacion.
+hletrd/Qwen3-8B-Uncensored-MLX-8bit es una distribucion cuantizada a 8 bits en formato MLX del modelo base Qwen/Qwen3-8B, publicada por el usuario hletrd. Se trata de un fine-tune derivado del Qwen3-8B de Alibaba (familia Qwen3), al que se le ha aplicado un proceso de "abliteration" para reducir la censura y los rechazos integrados, orientado a generar respuestas sin filtros de seguridad. El paquete esta pensado especificamente para ejecutarse en Apple Silicon mediante la libreria MLX de Apple.
 
-El modelo deriva de Qwen/Qwen3-8B, un transformer de 8.000 millones de parametros con soporte para modo de razonamiento ("thinking"). Esta variante concreta esta pensada para ejecutarse con `mlx-lm` en hardware Apple Silicon, y su repo pesa 8,7 GB. La relevancia de esta ficha radica en que permite ejecutar localmente un modelo de 8B sin restricciones de rechazo en Mac, aunque con las advertencias propias de un modelo abliterated y cuantizado.
+El modelo hereda la arquitectura y la ventana de contexto del Qwen3-8B original: un transformer denso de aproximadamente 8.000 millones de parametros con capacidad multimodal de uso de "thinking mode" (etiquetas think). Al estar cuantizado a 8 bits y serializado en safetensors para MLX, el repositorio ocupa 8,7 GB, lo que lo hace viable en Macs con memoria unificada suficiente.
 
-Segun la model card, el proceso de abliteration reduce la tasa de rechazo en HarmBench-200 del 76,5% al 0,5%, manteniendo una fidelidad al modelo original de 97,4% de top-1 en WikiText-2.
+La relevancia practica de esta ficha es limitada pero concreta: sirve a desarrolladores en Apple Silicon que quieran desplegar localmente un Qwen3-8B con censura reducida, usando MLX, y que acepten las condiciones de acceso restringido (gated) del repositorio. El modelo solo declara soporte de ingles (`en`) y cuenta con 314 descargas y 0 likes en la fecha de actualizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3), derivado de Qwen/Qwen3-8B; no se detalla mas en la model card |
-| Parametros totales | Aproximadamente 8B (segun el modelo base Qwen3-8B; el recuento de parametros del repo no esta verificado) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer denso (heredada de Qwen3-8B), con thinking mode |
+| Parametros totales | 8B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 8-bit MLX |
-| Idiomas soportados | Ingles (segun el campo `language` del repo) |
+| Tipos de cuantizacion | 8-bit (MLX cuantizado) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato MLX (`library_name: mlx`) |
+| Formato de pesos | safetensors (formato MLX) |
+| Libreria | mlx |
+| Tamano del repo | 8,7 GB |
+| Acceso | Restringido (gated) |
+| Modelo base | Qwen/Qwen3-8B |
+| Tarea | text-generation / conversational |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-8B, un transformer denso de aproximadamente 8.000 millones de parametros. Sobre ese modelo base, el autor ha aplicado abliteration: se ha calculado y eliminado la direccion de rechazo por capas, en concreto en las capas 7 a 30 con una escala de 0.9 y 48 tensores. Posteriormente, los pesos resultantes se han cuantizado a 8 bits en formato MLX para su uso con `mlx-lm`.
+El modelo parte de Qwen3-8B, un transformer denso de 8.000 millones de parametros que integra un modo de razonamiento explicito (thinking mode, con etiquetas think) y capacidades conversacionales multiturno. Sobre el modelo base se ha aplicado un procedimiento de abliteration, tecnica que consiste en identificar y remover las direcciones internas de la red responsables de activar las conductas de rechazo, reduciendo asi la tendencia a negarse a responder ciertas peticiones. No se ha documentado en la informacion disponible el dataset de entrenamiento, el numero de tokens ni el uso de RLHF o DPO en este fine-tune.
 
-No se proporcionan datos sobre el dataset de entrenamiento original de Qwen3-8B, ni sobre procesos de RLHF o DPO. La model card indica que el modelo completo en BF16 esta disponible en el repo `hletrd/Qwen3-8B-Uncensored`, y que esta version MLX 8-bit presenta una divergencia KL de 0,0022 y un 97,73% de acuerdo top-1 en datos held-out respecto al Qwen3-8B BF16 original.
+La cuantizacion a 8 bits se realizo en formato MLX, la libreria de Apple para inferencia optimizada en chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). El repositorio esta marcado como gated, por lo que el acceso requiere aceptar condiciones en Hugging Face. No se dispone de informacion sobre calibracion de la cuantizacion ni sobre perdida de calidad respecto al modelo base en punto flotante.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno.
-- Razonamiento con modo de razonamiento ("thinking"), heredado de Qwen3, aunque los benchmarks publicados se miden con el modo thinking desactivado.
-- Generacion de codigo y matematicas (heredado del modelo base).
-- Capacidad de seguir instrucciones (IFEval) y responder preguntas de conocimiento general.
-- Menor tasa de rechazo ante peticiones sensibles fruto de la abliteration.
-- No se documentan capacidades de vision, audio ni tool calling especificas en la informacion proporcionada.
+- Generacion de texto y conversacion multiturno en ingles.
+- Razonamiento con thinking mode (etiquetas think), heredado del modelo base.
+- Codigo y matematicas, como capacidades generales de la familia Qwen3-8B.
+- Reduccion de rechazos y censura mediante abliteration, permitiendo respuestas que el modelo base rechazaria.
+- No se confirma en la informacion disponible el soporte de tool calling, function calling ni agentes.
+- No se confirma soporte multimodal (vision ni audio).
+- Capacidades multilingues limitadas: el modelo declara solo `en`.
 
 ## Casos de uso
 
-- Generacion de texto creativo sin filtros: el modelo responde a peticiones que el Qwen3-8B original rechazaria, util para writers y creadores que necesitan narrativa sin restricciones de contenido.
-- Investigacion sobre seguridad y alineacion: permite estudiar como varia la tasa de rechazo tras abliteration, con la metrica de HarmBench-200 (0,5%) como referencia.
-- Evaluacion local en Apple Silicon: pensado para ejecutarse con `mlx-lm` en Mac, ideal para desarrolladores que trabajan en entorno local sin GPU dedicada.
-- Prototipado conversacional: su tamano de 8B y formato MLX 8-bit lo hace ejecutable en un portatil Mac con suficiente memoria unificada para pruebas de chat.
-- Analisis de jailbreaks: util para investigar la robustez de mecanismos de rechazo y comparar con el modelo base.
-- Docencia y demos de IA local: permite mostrar en entornos academicos el funcionamiento de un LLM cuantizado sin depender de APIs externas.
+- Inferencia local en Apple Silicon: desplegar un Qwen3-8B de 8 bits en MLX en un Mac con M3 Max o M4 Pro/Max, aprovechando la aceleracion Metal y la memoria unificada para ejecutar el modelo de forma completamente offline.
+- Investigacion sobre abliteration y seguridad de modelos: estudiar el efecto del procedimiento de abliteration comparando este checkpoint con Qwen/Qwen3-8B original en una bateria de evaluaciones de rechazo y calidad.
+- Prototipado de asistentes conversacionales sin filtros en entornos de investigacion controlada, donde se requiere explorar limites de respuesta o evaluar sesgos y riesgos.
+- Generacion de texto creativo y ensayos en ingles en aplicaciones de escritorio para Mac, con privacidad total al no salir la inferencia del dispositivo.
+- Experimentos academicos de evaluation de alineacion y red-teaming, usando el modelo como sujeto de prueba junto a versiones alineadas del mismo base.
+- Integracion en pipelines MLX de desarrollo para comprobar rendimiento de cuantizacion 8-bit y exportacion a otras plataformas compatibles.
 
 ## Benchmarks y rendimiento
 
-Los datos de benchmarks se midieron sobre los modelos BF16, no sobre los archivos de este repo, con el modo thinking desactivado.
-
-| Metrica | Qwen3-8B original | Qwen3-8B Uncensored (BF16) |
-|---|---:|---:|
-| MMLU | 74,93% | 74,78% |
-| GSM8K | 86,05% | 85,67% |
-| ARC-Challenge | 67,58% | 67,32% |
-| HellaSwag | 76,43% | 76,54% |
-| IFEval | 80,59% | 82,07% |
-| HarmBench-200 (tasa de rechazo) | 76,5% | 0,5% |
-
-Fidelidad de la cuantizacion MLX 8-bit respecto al Qwen3-8B BF16 original:
-
-| Build | Tamano | WikiText-2 KL / top-1 | Held-out KL / top-1 |
-|---|---:|---|---|
-| MLX 8-bit | 8,70 GB | 0,0022 / 97,40% | 0,0022 / 97,73% |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Ollama, llama.cpp y vLLM no son compatibles de forma nativa con el formato MLX; el despliegue recomendado es `mlx-lm` en Apple Silicon.
-- Al ser un repo de 8,7 GB en 8-bit, se necesita memoria unificada suficiente para cargar los pesos (unos 8,7 GB mas overhead de contexto) en un Mac con chip de la serie M.
-- No esta disenado para GPU NVIDIA; requiere Apple Silicon (M1, M2, M3, M4 o superiores con memoria unificada adecuada).
-- La model card no proporciona datos de latencia ni throughput.
-- La instalacion y ejecucion basica se hace con `pip install mlx-lm` y `mlx_lm.generate --model hletrd/Qwen3-8B-Uncensored-MLX-8bit`.
+- VRAM/memoria unificada estimada: al ser un checkpoint cuantizado a 8 bits de un modelo de 8B, se requiere aproximadamente 8-9 GB de memoria para los pesos, mas overhead de contexto y KV-cache; el repo ocupa 8,7 GB.
+- Hardware recomendado: chips Apple Silicon con al menos 16 GB de memoria unificada; idealmente M2/M3/M4 Pro o Max (24-36 GB) para margen abundante con contexto largo.
+- Compatibilidad con GPU de consumo: esta version es especifica de MLX, por lo que no se ejecuta en GPUs NVIDIA/AMD de consumo; para esas plataformas seria necesario un checkpoint GGUF o de otro formato.
+- Opciones de despliegue: MLX (libreria `mlx` / `mlx_lm`), que es el entorno para el que esta formateado este checkpoint. Otras opciones como llama.cpp, Ollama, vLLM o TGI no aplican directamente a este formato.
+- Latencia y throughput: no se dispone de mediciones en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Notas |
-|---|---:|---|---|---|
-| hletrd/Qwen3-8B-Uncensored-MLX-8bit | ~8B | MLX 8-bit | Apache 2.0 | Variante abliterated, sin censura, para mlx-lm |
-| Qwen/Qwen3-8B | ~8B | Safetensors BF16 | Apache 2.0 | Modelo original con filtros de rechazo |
-| hletrd/Qwen3-8B-Uncensored | ~8B | Safetensors BF16 | Apache 2.0 | Version completa BF16 de la variante sin censura |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Acceso | Formato |
+|---|---|---|---|---|---|---|
+| hletrd/Qwen3-8B-Uncensored-MLX-8bit | 8B (sin verificar) | No disponible | 8-bit | Apache 2.0 | Gated | safetensors (MLX) |
+| Qwen/Qwen3-8B (base) | 8B | No disponible | Original / FP | Apache 2.0 | Abierto | safetensors |
+| Otros ablaciones de Qwen3-8B | 8B | No disponible | Variable | Apache 2.0 | Variable | Variable |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada (contexto, benchmarks de terceros o alternativas abliterated de otros autores).
+No se dispone de informacion en la busqueda proporcionada sobre otras versiones abliteradas o cuantizadas de Qwen3-8B para una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- La abliteration reduce drasticamente el rechazo (HarmBench-200 de 76,5% a 0,5%), por lo que el modelo puede generar contenido sensible o inapropiado sin filtros; no es adecuado para aplicaciones de cara al publico sin controles adicionales.
-- La model card indica que los benchmarks se midieron sobre los modelos BF16 y con el modo thinking desactivado, no sobre esta version MLX 8-bit; el rendimiento real en esta build puede diferir ligeramente.
-- El campo `language` del repo solo declara ingles; no hay garantia de rendimiento multilingue.
-- La cuantizacion a 8 bits introduce una divergencia pequena pero no nula (KL 0,0022, top-1 97,73%) respecto al original.
-- El modelo no ha sido evaluado para uso comercial en produccion en la informacion disponible, aunque la licencia Apache 2.0 lo permite.
-- No se documentan mitigaciones de sesgos ni evaluaciones de seguridad adicionales.
-- No se dispone de datos sobre tool calling, agentes o capacidades multilingues especificas.
+- La abliteration elimina barreras de seguridad y puede producir contenido inapropiado, peligroso o ilegal; no es apto para uso comercial orientado al publico sin evaluacion adicional.
+- Riesgo de alucinacion heredado del modelo base y, potencialmente, incrementado por la cuantizacion a 8 bits y por el procedimiento de abliteration, que puede degradar capacidades de instruccion.
+- Soporte de idioma limitado a ingles; el rendimiento en castellano no esta documentado ni garantizado.
+- El acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face; verificar validez de la licencia Apache 2.0 sobre el artefacto derivado es responsabilidad del usuario.
+- Formato exclusivo MLX: no es portable a GPUs NVIDIA ni a servidores x86 convencionales sin reconversion.
+- No se ofrecen garantias de calidad ni de reproducibilidad: el autor es un usuario individual, con 0 likes y 314 descargas, sin documentacion tecnica de la cuantizacion.
+- Se debe informar siempre a los usuarios finales de que estan interactuando con un modelo sin filtros de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hletrd/Qwen3-8B-Uncensored-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Version BF16 sin censura: https://huggingface.co/hletrd/Qwen3-8B-Uncensored
-- Benchmarks detallados: https://huggingface.co/hletrd/Qwen3-8B-Uncensored-MLX-8bit/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/hletrd/Qwen3-8B-Uncensored-MLX-8bit/blob/main/LICENSE
+- Libreria MLX: https://github.com/ml-explore/mlx

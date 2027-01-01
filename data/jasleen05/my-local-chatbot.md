@@ -2,92 +2,94 @@
 
 ## Resumen
 
-My-local-chatbot es un modelo de generación de texto obtenido mediante ajuste fino supervisado de DistilGPT2, la variante destilada de GPT-2 desarrollada por Hugging Face. Lo publica Jasleen05 (Jasleen Kaur Matharoo) como parte de un proyecto personal de chatbot local con interfaz web en Flask, y se entrena sobre el dataset Stanford Alpaca (tatsu-lab/alpaca) para dotar al modelo base de un comportamiento de seguimiento de instrucciones básico. El modelo se distribuye con licencia Apache 2.0 y está pensado exclusivamente para inglés.
+Jasleen05/my-local-chatbot es un modelo de generacion de texto en ingles obtenido por ajuste fino (instruction tuning) de DistilGPT2 sobre el conjunto de datos Stanford Alpaca. Lo publica la autora Jasleen05 (Jasleen Kaur Matharoo) en julio de 2025 y lo ha actualizado en diciembre de 2026. Su proposito es servir de motor para un chatbot que funciona integramente en local, sin conexion a internet, con un backend Flask y un frontend HTML/CSS/JavaScript sencillo.
 
-Se trata de un modelo de pequeño tamaño (DistilGPT2 tiene 82 millones de parámetros, 6 capas y una ventana de contexto de 1024 tokens), por lo que su relevancia no reside en capacidades de razonamiento avanzado sino en servir como ejemplo reproducible de ajuste fino de instrucciones sobre hardware modesto, con despliegue totalmente offline. No es un modelo apto para producción ni comparable con LLM modernos: es un artefacto educativo y de demostración.
+El modelo hereda la arquitectura GPT-2 destilada de DistilGPT2, un transformer causal de 82 millones de parametros con una ventana de contexto de 1024 tokens, y anade la capacidad de seguir instrucciones al estilo Alpaca. Es relevante como ejemplo reproducible de pipeline completo de ajuste fino y despliegue offline sobre hardware muy modesto, no como alternativa competitiva a modelos actuales de instrucciones.
 
-El repositorio ocupa 2,0 GB, un tamaño desproporcionado para el número de parámetros del modelo, lo que sugiere que incluye múltiples checkpoints de entrenamiento o artefactos auxiliares además de los pesos finales. No se documentan hiperparámetros de entrenamiento, número de tokens vistos ni resultados de evaluación.
+El repositorio ocupa 2,0 GB, incluye pesos en formato safetensors y se distribuye bajo licencia Apache 2.0. Las etiquetas del repositorio indican compatibilidad con endpoints de Hugging Face y el pipeline text-generation.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2 destilado) |
-| Parametros totales | 82 millones (DistilGPT2) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (heredada de DistilGPT2) |
-| Tipos de cuantizacion | no disponible (el autor no publica versiones cuantizadas; al ser safetensors en fp32/fp16 se puede cuantizar a posteriori con llama.cpp o bitsandbytes) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 (la model card menciona ademas MIT para el codigo del proyecto) |
+| Arquitectura | Transformer causal decoder-only (GPT-2 destilado, DistilGPT2) |
+| Parametros totales | No disponible en la informacion proporcionada (el modelo base DistilGPT2 tiene 82 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base DistilGPT2 admite 1024 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DistilGPT2, una destilación de GPT-2 Small realizada por Hugging Face que reduce el número de capas de 12 a 6 y conserva 82 millones de parámetros, entrenada con destilación por conocimiento supervisada por el modelo original. Sobre esta base, el autor aplica un ajuste fino supervisado (SFT) con el dataset Stanford Alpaca, un conjunto de aproximadamente 52.000 pares instrucción-respuesta generados con text-davinci-003 y filtrados manualmente. El formato de prompt empleado sigue el esquema Human/Assistant que aparece en la model card.
+El modelo parte de distilbert/distilgpt2, un transformer causal decoder-only destilado de GPT-2. Sobre esa base se aplica un ajuste fino supervisado con el conjunto Stanford Alpaca (tatsu-lab/alpaca), que contiene instrucciones y respuestas en formato de prompt "Human/Assistant". La model card describe un flujo con scripts train.py, preprocess.py y download.py, y menciona que el entrenamiento genera un directorio temporal con los pesos ajustados.
 
-No se especifican en la información disponible el número de épocas, la tasa de aprendizaje, el tamaño de lote, el hardware utilizado ni si se aplicó alguna técnica adicional como LoRA, DPO o RLHF. Tampoco se documenta el número total de tokens de entrenamiento ni la composición exacta del subconjunto de Alpaca utilizado. La única innovación técnica reseñable es la integración del modelo en una aplicación Flask con historial de conversación persistido en SQLite, que no afecta al modelo en sí.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset filtrado, hiperparametros, ni si se aplicaron tecnicas de RLHF o DPO. El tag "instruction-tuning" y la referencia al dataset Alpaca son los unicos datos sobre el procedimiento. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con respuestas cortas y directas propias del formato Alpaca.
-- Seguimiento básico de instrucciones sencillas (preguntas factuales simples, peticiones de definición, listas breves).
-- Conversación multi-turno limitada: la aplicación Flask mantiene historial en SQLite, pero el modelo en sí no tiene gestión nativa de contexto conversacional más allá de la concatenación de turnos previos en el prompt.
-- Inferencia totalmente offline una vez descargado el modelo y las dependencias.
-- Ejecución en CPU o GPU CUDA mediante PyTorch y Transformers.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni modo de pensamiento extendido.
-- No dispone de capacidades de visión, audio ni multimodalidad.
-- Capacidad multilingüe muy limitada: el entrenamiento es exclusivamente en inglés y el modelo base apenas tiene competencia en otros idiomas.
+- Generacion de texto autoregresiva condicionada por un prompt.
+- Seguimiento basico de instrucciones derivado del ajuste fino sobre Stanford Alpaca.
+- Conversacion de un solo turno con formato Human/Assistant; el historial se persiste en SQLite en la aplicacion, no en el modelo.
+- Inferencia local sin acceso a internet una vez descargado el modelo.
+- Ejecucion en CPU con respaldo CUDA cuando hay GPU disponible.
+- Ajuste adicional o sustitucion por otro modelo compatible con Transformers modificando train.py.
+- No se declara soporte de tool calling, function calling, agentes o razonamiento multi-paso.
+- No se declara capacidad multilingue fuera del ingles.
+- No se declara modo de pensamiento, vision ni audio.
 
 ## Casos de uso
 
-- Demostración educativa de ajuste fino de instrucciones: sirve para ilustrar el pipeline completo (descarga de dataset, preprocesado, entrenamiento con Transformers, guardado de checkpoints) en un curso o tutorial, gracias a que cabe en cualquier GPU consumer.
-- Chatbot local de bajo consumo en entornos sin conectividad: puede desplegarse en un equipo de oficina o en una Raspberry Pi (con latencia alta en CPU) para responder preguntas triviales sin enviar datos a la nube.
-- Prototipado rápido de interfaces conversacionales: la combinación Flask + SQLite + HTML/JS permite validar una UX de chat antes de invertir en un modelo mayor, sustituyendo después el checkpoint por uno más capaz.
-- Pruebas de integración de extremo a extremo en CI: al ser un modelo de 82 M de parámetros, se puede incluir en tests automatizados de pipelines de inferencia sin necesidad de GPUs dedicadas.
-- Generación de texto corto y plantillas: respuestas a preguntas factuales simples, definiciones o borradores de una o dos frases en inglés, donde la latencia importa más que la calidad.
-- Base para experimentos de destilación o cuantización: permite comparar el comportamiento de un modelo ajustado frente a su versión cuantizada en 8 o 4 bits con herramientas como llama.cpp u ONNX Runtime, midiendo la degradación en tareas de instrucciones.
+- Chatbot local de demostracion: el repositorio incluye una aplicacion Flask completa (app.py, templates/index.html, static/styles.css y script.js) que sirve un chat web en http://localhost:5005, con historial almacenado en chat_history.db. Sirve para validar un pipeline de extremo a extremo en un entorno sin red.
+- Despliegue en entornos aislados o air-gapped: al no requerir internet tras la instalacion, es adecuado para pruebas internas en laboratorios, aulas o redes sin salida exterior donde solo se necesita un asistente generico muy ligero.
+- Prototipado de pipelines de instruction tuning: los scripts train.py y preprocess.py permiten sustituir el modelo base o el dataset para experimentar con el formato de instrucciones antes de escalar a un modelo mayor.
+- Ejercicio docente sobre ajuste fino y despliegue: el proyecto completo (dataset, entrenamiento, backend, frontend, base de datos) permite explicar cada etapa del ciclo de vida de un modelo pequeno sin depender de infraestructura externa.
+- Generacion de respuestas cortas y plantillas: al estar entrenado con respuestas breves de Alpaca, puede emplearse para completar plantillas de texto o generar borradores cortos en tareas guiadas.
+- Base para comparativas de cuantizacion: su tamano pequeno lo hace idoneo para medir latencia y calidad con distintas precisiones en CPU y en GPU consumer, siempre que se generen conversiones GGUF con llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no reporta métricas de MMLU, HumanEval, GSM8K ni evaluaciones cualitativas más allá de un ejemplo anecdótico (la capital de Francia). Dado el tamaño del modelo base (82 M de parámetros) y el volumen del ajuste fino, es razonable esperar un rendimiento muy por debajo de los LLM contemporáneos en cualquier benchmark estándar, pero no se dispone de cifras verificables.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card no incluye metricas de MMLU, HumanEval, GSM8K ni ninguna otra evaluacion cuantitativa, y solo muestra un ejemplo cualitativo de prompt ("What is the capital of France?" con respuesta "The capital of France is Paris.").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp16 (82 M de parámetros), aproximadamente 350 MB en fp32.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4090 o T4 es más que suficiente. También funciona en A100/H100 sin aprovechar su capacidad.
-- Cabe holgadamente en GPU consumer, incluidas GTX 1650, RTX 2060 y superiores; también en CPU (inferencia en decenas o cientos de milisegundos por token según el hardware).
-- Opciones de despliegue: Transformers con PyTorch (vía oficial del autor), Flask como servidor de aplicación, y conversión posible a GGUF para llama.cpp u Ollama, o a ONNX Runtime para despliegue sin Python.
-- Latencia y throughput: no se publican mediciones. En una GPU moderna se espera una generación de decenas de tokens por segundo; en CPU, de unos pocos tokens por segundo.
-- El repositorio de 2,0 GB incluye probablemente varios checkpoints, por lo que conviene descargar solo el directorio del modelo final si se conoce su ruta.
+- VRAM estimada para inferencia: no disponible de forma explicita. Por el tamano del modelo base DistilGPT2 (82 millones de parametros) y los 2,0 GB del repositorio, la huella en memoria de los pesos es muy reducida, pero la informacion proporcionada no da cifras.
+- GPU recomendadas: la model card indica que se recomienda CUDA por velocidad, sin especificar modelos concretos (A100, H100, RTX 4090 no son mencionadas).
+- Cabe en GPU consumer: la documentacion afirma que funciona en CPU y que una GPU CUDA acelera las respuestas; no se enumeran modelos de GPU concretos.
+- Opciones de despliegue: la documentacion del repositorio describe unicamente el uso con Transformers (PyTorch) y un servidor Flask. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. Solo se indica cualitativamente que en CPU es mas lento y que CUDA es mas rapido.
+- El repositorio esta etiquetado como endpoints_compatible, por lo que puede servirse con la infraestructura de endpoints de Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Jasleen05/my-local-chatbot | 82 M | 1024 | Apache 2.0 | Hugging Face | Ajuste fino de DistilGPT2 sobre Alpaca; sin benchmarks |
-| distilbert/distilgpt2 | 82 M | 1024 | Apache 2.0 | Hugging Face | Modelo base sin ajuste de instrucciones; mismo tamaño y contexto |
-| openai-community/gpt2 | 124 M | 1024 | MIT | Hugging Face | Base original de mayor tamaño, sin ajuste de instrucciones |
-| tiiuae/falcon-rw-1b | 1,3 B | 2048 | Apache 2.0 | Hugging Face | Alternativa algo mayor, con mejor calidad de texto en inglés |
+| Jasleen05/my-local-chatbot | No disponible (base DistilGPT2) | No disponible | safetensors | Apache 2.0 | Hugging Face, 0 descargas, 1 like |
+| DistilGPT2 (modelo base) | 82 millones (dato del modelo base citado) | 1024 tokens (dato del modelo base citado) | safetensors | Apache 2.0 | Hugging Face |
+| GPT-2 | No disponible en la informacion proporcionada | No disponible | safetensors | No disponible en la informacion proporcionada | Hugging Face |
 
-La comparación con modelos de la misma categoría (pequeños ajustados para instrucciones) es limitada porque el autor no publica evaluaciones. Frente a DistilGPT2 sin ajustar, la diferencia esperable es un mejor seguimiento del formato instrucción-respuesta, a costa de posible sobreajuste al estilo de Alpaca.
+Los datos de rendimiento comparativo no estan disponibles: no hay benchmarks publicados para este modelo ni en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad de respuesta muy limitada: 82 M de parámetros y un ajuste fino sobre Alpaca no bastan para razonamiento fiable, matemáticas ni conocimiento factual actualizado.
-- Riesgo alto de alucinación: el modelo puede generar afirmaciones falsas con total seguridad, especialmente en preguntas factuales.
-- Sesgos heredados de GPT-2 y de Alpaca: el corpus de entrenamiento original contiene sesgos de género, raza y cultura que el ajuste fino no corrige y puede amplificar.
-- Ventana de contexto de 1024 tokens: insuficiente para conversaciones largas o documentos; el historial de SQLite puede desbordar el contexto si no se trunca.
-- Solo inglés: no es adecuado para usuarios hispanohablantes sin un modelo distinto o traducción previa.
-- Sin evaluación publicada: no hay benchmarks, lo que impide estimar su calidad frente a alternativas.
-- Licencia: el modelo se declara Apache 2.0, pero la model card menciona MIT para el código del proyecto; conviene verificar la coherencia antes de uso comercial. El dataset Alpaca tiene sus propias restricciones de uso (generado con OpenAI y sujeto a sus términos).
-- No apto para producción: sin soporte, sin versionado semántico, sin garantías de mantenimiento y con un solo like y cero descargas en el momento de la consulta.
-- El repositorio de 2,0 GB puede contener checkpoints intermedios no depurados; verificar qué subdirectorio corresponde al modelo final.
+- Modelo muy pequeno y con ajuste ligero: es esperable una calidad de instrucciones y de coherencia inferior a la de modelos instruct de mayor tamano; la informacion no incluye evaluaciones que lo cuantifiquen.
+- Riesgo alto de alucinacion en preguntas factuales y en cadenas de varias peticiones, dado el tamano del modelo base y la naturaleza breve del dataset Alpaca.
+- Ventana de contexto corta (segun el modelo base DistilGPT2, 1024 tokens): no soporta conversaciones largas ni documentacion extensa, y el historial de SQLite no amplia el contexto que ve el modelo.
+- Solo ingles: la model card declara unicamente language: en y no hay datos de multilingue.
+- No se documentan sesgos evaluados; al entrenar con Alpaca cabe esperar los sesgos del dataset y de GPT-2, sin mitigaciones descritas.
+- Licencia Apache 2.0 permite uso comercial y modificacion con atribucion y aviso de cambios; la autora no indica restricciones adicionales.
+- Repositorio con 0 descargas y actualizacion reciente: no hay evidencia de uso en produccion ni de mantenimiento continuo.
+- El repositorio de 2,0 GB es desproporcionadamente grande para un modelo de este tamano, lo que puede complicar la descarga y el despliegue; no se detalla el contenido.
+- No hay soporte declarado de tool calling ni de uso como agente; no debe asumirse en integraciones.
+- Estado de la informacion de la model card: la etiqueta del repositorio indica base_model:distilbert/distilgpt2 mientras que la descripcion menciona DistilGPT2; no se aportan detalles de hiperparametros ni de validacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jasleen05/my-local-chatbot
-- Modelo base DistilGPT2: https://huggingface.co/distilbert/distilgpt2
-- Dataset Stanford Alpaca (Hugging Face): https://huggingface.co/datasets/tatsu-lab/alpaca
-- Repositorio Stanford Alpaca: https://github.com/tatsu-lab/stanford_alpaca
-- Perfil del autor en GitHub: https://github.com/Jasleen-05
+- Hugging Face: https://huggingface.co/Jasleen05/my-local-chatbot
+- Dataset Stanford Alpaca: https://github.com/tatsu-lab/stanford_alpaca
+- Demo (imagen alojada en uploads de Hugging Face): https://cdn-uploads.huggingface.co/production/uploads/686acf52adf0f81a9ece24c7/vqXOBxgQKlMwSMEiatZlK.png
+- Modelo base distilbert/distilgpt2: https://huggingface.co/distilbert/distilgpt2
+- Dataset tatsu-lab/alpaca: https://huggingface.co/datasets/tatsu-lab/alpaca

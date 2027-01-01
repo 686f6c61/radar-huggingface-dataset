@@ -2,95 +2,103 @@
 
 ## Resumen
 
-`chess-board-2400plus-a-7ep-seed0` es un transformer de 22 millones de parámetros desarrollado por Arisp que predice el movimiento que jugaría un humano con Elo 2400 o superior a partir de la posición actual del tablero de ajedrez. El modelo se entrena exclusivamente por imitación de movimientos humanos reales extraídos de partidas de Lichess, sin búsqueda, sin etiquetas de motor y sin máscara de legalidad, lo que lo convierte en una herramienta orientada al modelado del comportamiento humano en ajedrez más que a la fuerza de juego.
+`chess-board-2400plus-a-7ep-seed0` (nombre actual del repositorio: `chess-board-strong`) es un transformer de 22,2 millones de parametros desarrollado por Arisp que predice el movimiento que jugaria un humano de nivel 2400+ en Lichess a partir de la posicion actual del tablero. No es un motor de ajedrez clasico: no usa busqueda, ni etiquetas de motor, ni mascarilla de legalidad durante el entrenamiento, sino aprendizaje por imitacion puro sobre partidas humanas de alto nivel.
 
-La arquitectura procesa el tablero como 64 tokens (uno por casilla) desde la perspectiva del lado que mueve, con un stem convolucional de tres capas 3x3 seguido de 12 bloques transformer pre-LayerNorm con dimensión 384 y 6 cabezas. Dispone de dos cabezas: una de movimiento con vocabulario fijo de 1.968 movimientos (source-destination con término de promoción) y otra de resultado (victoria, tablas, derrota para el lado que mueve). Se publica junto a un segundo seed con ajustes idénticos para estudiar la variación entre inicializaciones.
+El modelo recibe el tablero como 64 tokens de casilla (vistos desde el lado que mueve) y dispone de dos cabezas: una de movimiento (prediccion de origen-destino sobre un vocabulario fijo de 1.968 movimientos) y otra de resultado (victoria/tablas/derrota para el lado que mueve). Se entrenó sobre 10 millones de partidas de Lichess (marzo de 2023 a junio de 2025) con ambos jugadores por encima de 2400 de Elo y un reloj inicial minimo de 180 segundos.
 
-El interés del modelo reside en su enfoque de interpretabilidad y en su escala de entrenamiento: 10 millones de partidas de Lichess entre marzo de 2023 y junio de 2025, con 159,7 millones de posiciones muestreadas por época y 7 épocas completas (~1.118 millones de posiciones vistas). Es un caso de estudio útil para investigación en imitación de ajedrez humano, análisis de estilo de juego y comparación con modelos de secuencia de movimientos del mismo autor.
+Su relevancia es doble: por un lado, sirve como modelo de referencia de "como juega un humano fuerte" para analisis de partidas, entrenamiento y evaluacion; por otro, forma parte de una familia disenada para estudiar variabilidad entre entrenamientos (existe un gemelo con distinta semilla, `chess-board-strong-twin`) y para investigacion en interpretabilidad. Tiene licencia MIT, pesa unos 0,1 GB y cabe en cualquier GPU de consumo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con stem convolucional (3 convoluciones 3x3) sobre tablero 8x8; 12 bloques pre-LayerNorm, d=384, 6 cabezas, MLP ReLU x4, sin máscara |
-| Parámetros totales | 22.246.727 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada fija de 64 tokens de casilla) |
-| Tipos de cuantización | No disponible (pesos publicados en safetensors sin cuantización oficial) |
-| Idiomas soportados | No disponible (modelo específico de ajedrez, sin procesamiento de lenguaje natural) |
+| Arquitectura | Transformer con stem convolucional (3 convoluciones 3x3 sobre tablero 8x8) y 12 bloques pre-LayerNorm, d=384, 6 cabezas, MLP ReLU x4, sin mascara de atencion |
+| Parametros totales | 22.246.727 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64 tokens de casilla (tablero completo); sin ventana de contexto textual |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors, presumiblemente bf16/fp32; no se documentan recetas de cuantizacion) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje; la entrada es estado de tablero) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (con `config.json` y código Python: `bt_model.py`, `bt_data.py`, `move_tokens.py`) |
+| Formato de pesos | safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo recibe el tablero como 64 tokens de casilla desde la perspectiva del lado que mueve (para negras el tablero se refleja y se intercambian los colores). Cada casilla incorpora un código de pieza, y a todos los tokens se les suma la información de estado: derechos de enroque, casilla de al paso, contador de repeticiones y casillas del movimiento anterior, todo embebido. Un stem de tres convoluciones 3x3 sobre el tablero 8x8 extrae características locales antes de proyectar a la dimensión del cuerpo transformer de 12 bloques (d=384, 6 cabezas, MLP ReLU con factor 4, sin máscara de atención).
+La entrada se construye desde la perspectiva del lado que mueve (para negras se refleja el tablero y se intercambian colores): un codigo de pieza por casilla, mas derechos de enroque, casilla de en passant, contador de repeticiones y casillas del movimiento anterior, todo embebido y sumado a cada token de casilla. El stem aplica tres convoluciones 3x3 sobre el tablero 8x8 y una proyeccion aprendida por casilla. El cuerpo son 12 bloques transformer pre-LayerNorm con atencion sin mascara. La cabeza de movimiento usa un esquema origen-destino: cada casilla emite una query y una key, y el logit del movimiento es el producto de la query de la casilla origen por la key de la casilla destino, mas un termino de promocion; se puntua sobre un vocabulario fijo de 1.968 movimientos en el sistema de coordenadas del que mueve. La cabeza de resultado promedia los tokens finales para predecir victoria, tablas o derrota del lado que mueve.
 
-La cabeza de movimiento implementa un mecanismo source-destination: cada casilla produce una query y una key, y el logit de un movimiento es el producto escalar entre la query de la casilla origen y la key de la casilla destino, más un término de promoción, evaluado sobre un vocabulario fijo de 1.968 movimientos en el marco del que mueve. La cabeza de resultado produce win/draw/loss para el lado que mueve a partir de la media de los tokens finales. La pérdida combina entropía cruzada de movimiento (peso 1,0) y de resultado (peso 0,3). Se entrenó con AdamW (betas 0,9/0,95, weight decay 0,1), batch de 2.048 posiciones, bf16 y una NVIDIA B200, durante 7 épocas con schedule coseno (pico 0,001, 2.000 pasos de warmup, mínimo 1e-05), totalizando 545.860 pasos y ~1.118 millones de posiciones. Los datos provienen de partidas estándar valoradas de Lichess (marzo 2023 a junio 2025) con ambos jugadores por encima de 2400 y reloj inicial de al menos 180 segundos: 10 millones de partidas de entrenamiento y 5.000 de held-out (las más recientes), excluyendo partidas origen de puzles de Lichess en los conjuntos de evaluación.
+El entrenamiento se hizo sobre 10 millones de partidas de Lichess (estandar, con rating, entre marzo de 2023 y junio de 2025, ambos jugadores 2400+, reloj inicial >= 180 s), con 5.000 partidas de validacion (las mas recientes). Cada epoca muestrea 16 posiciones aleatorias de cada partida (nuevas en cada epoca; todas si la partida es mas corta), lo que supone 159,7 millones de posiciones por epoca. La funcion de perdida combina entropia cruzada de movimiento (peso 1,0) y de resultado (peso 0,3). Optimizador AdamW (betas 0,9/0,95, weight decay 0,1), batch de 2.048 posiciones, precision bf16, una sola NVIDIA B200. Se ejecutaron 7 epocas con un unico schedule coseno (pico 0,001, 2.000 pasos de warmup, hasta 1e-05): 545.860 pasos, unos 1.118 millones de posiciones vistas. La perdida de movimiento en validacion al final de cada epoca fue 1.3988, 1.3617, 1.3370, 1.3054, 1.2691, 1.2240 y 1.1972; se selecciono el checkpoint con mejor perdida de validacion. No hubo RLHF, DPO ni busqueda durante el entrenamiento.
 
 ## Capacidades
 
-- Predicción del movimiento más probable de un jugador humano de Elo 2400+ dada la posición actual del tablero.
-- Evaluación de resultado esperado (victoria, tablas, derrota) para el lado que mueve.
-- Modelado de estilo humano sin búsqueda ni etiquetas de motor, útil para análisis de comportamiento.
-- Manejo de información contextual de la posición: derechos de enroque, casilla de al paso, repeticiones y último movimiento.
-- Inferencia directa en CPU o GPU con PyTorch, sin dependencias de servidores de inferencia especializados.
-- No tiene tool calling, function calling, capacidades de agente, multilingüismo ni modalidades distintas del tablero de ajedrez.
-- No dispone de modo thinking, visión ni audio.
+- Prediccion del movimiento mas probable segun la distribucion de jugadores humanos de 2400+ Elo en Lichess, a partir de la posicion actual.
+- Prediccion del resultado esperado (victoria/tablas/derrota) para el lado que mueve.
+- Evaluacion de la probabilidad de cada movimiento legal filtrando la salida con el vocabulario de movimientos y la lista de movimientos legales de python-chess.
+- Funciona como modelo de "estilo humano" para analisis de partidas, no como motor de busqueda.
+- Entrada basada en tablero (no en secuencia de jugadas), con informacion de enroque, en passant, repeticiones y movimiento previo.
+- No dispone de tool calling, function calling ni soporte de agentes; no es un modelo de lenguaje.
+- No tiene modo de razonamiento ni vision; la entrada es el estado de tablero.
+- Capacidad especial: forma parte de una familia con modelos gemelos (distinta semilla), modelos PGN (secuencia de movimientos en texto) y checkpoints post-self-play, pensados para estudios de interpretabilidad y reproducibilidad.
 
 ## Casos de uso
 
-- Análisis de estilo de juego humano: dado un tablero, el modelo estima qué movimiento elegiría un jugador de 2400+ y con qué probabilidad, útil para estudiar patrones de decisión en ajedrez de alto nivel.
-- Comparación seed-to-seed: al existir `seed1` con ajustes idénticos, permite medir la variabilidad de la predicción debida únicamente a la inicialización y al orden de datos, un caso práctico para investigación en reproducibilidad.
-- Generación de datasets sintéticos de movimientos plausibles: se puede usar para producir jugadas con distribución similar a la humana en posiciones dadas, útil para aumentar datos en estudios de ajedrez.
-- Detección de anomalías o trampas: comparando la probabilidad asignada por el modelo a los movimientos jugados por un humano frente a los de un motor, se puede construir una señal de "humanidad" del movimiento.
-- Evaluación de posiciones y estimación de resultado: la cabeza de resultado proporciona una probabilidad win/draw/loss para el lado que mueve, aprovechable en análisis post-mortem de partidas.
-- Investigación en interpretabilidad: al ser un transformer pequeño (22M) con atención sin máscara sobre 64 tokens, es adecuado para estudiar qué casillas atiende el modelo al decidir un movimiento.
-- Baseline para modelos de ajedrez basados en secuencia de movimientos: sirve como referencia de entrada por tablero frente a los modelos de secuencia del repositorio `AriSpiesberger/Memorize`.
+- Analisis de partidas humanas: dada una posicion, el modelo da la probabilidad de cada movimiento legal segun un jugador de 2400+, util para detectar errores o comparar la eleccion del jugador con la distribucion esperada de jugadores fuertes.
+- Entrenamiento y tutorizacion: generar recomendaciones de movimiento con probabilidad asociada para mostrar a estudiantes de ajedrez que jugaria un humano fuerte en cada posicion.
+- Investigacion en modelado del comportamiento humano: el modelo aprende una distribucion de decisiones humanas de alto nivel, util como referencia en estudios de teoria de juegos o ciencia cognitiva comparando estrategias humanas vs. motores.
+- Estudio de reproducibilidad: la familia incluye un gemelo entrenado con la misma configuracion y datos pero distinta semilla (`chess-board-strong-twin`), permitiendo medir la varianza entre entrenamientos.
+- Interpretabilidad: al ser un transformer pequeno (22M) sobre 64 tokens de casilla, es viable inspeccionar atenciones y activaciones para entender que informacion usa el modelo (material, rey, estructura, riesgos tacticos) al predecir movimientos.
+- Prototipado de agentes de ajedrez estilo humano: como componente de un bot que juegue de forma "realista", combinando la distribucion de movimientos del modelo con muestreo estocastico.
+- Benchmarking interno: servir de linea base en tareas de prediccion de movimientos (top-1, loss) frente a modelos PGN de la misma familia u otros modelos de imitacion de ajedrez.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Move loss (held-out, 5.000 partidas) | 1,1975 |
-| Top-1 accuracy (movimiento jugado = movimiento predicho) | 58,9% |
-| Result cross-entropy (held-out) | 0,8615 |
-| Held-out move loss por época (1 a 7) | 1,3988 / 1,3617 / 1,3370 / 1,3054 / 1,2691 / 1,2240 / 1,1972 |
+| Perdida de movimiento (validacion, todas las posiciones de 5.000 partidas) | 1,1975 |
+| Top-1 en validacion (el movimiento jugado es el mas probable) | 58,9% |
+| Entropia cruzada de resultado (validacion) | 0,8615 |
+| Rating frente a niveles del motor de Lichess (400 partidas por nivel, movimiento legal mas probable) | 2378 ± 37 (escala de Maia-2) |
+| Comparacion con `chess-board-weak` en la misma prueba | 1939 ± 37 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+La escala del rating sigue la de Maia-2 y debe usarse para comparar modelos, no como rating humano. El modelo no puede superar aproximadamente 2449 en esa escala.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (22,2M parámetros, ~89 MB de pesos), por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona también en CPU para inferencia individual.
-- Cabe en GPU consumer: sí, en cualquier RTX, GTX o integrada con soporte PyTorch.
-- Opciones de despliegue: PyTorch nativo con `safetensors` y `python-chess`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; el tamaño del modelo sugiere inferencia en milisegundos por posición en GPU moderna.
+- VRAM estimada para inferencia: el modelo tiene 22,25M de parametros. En fp32 ocupa unos 89 MB de pesos; en bf16/fp16 unos 45 MB. Con overhead de activaciones en un batch pequeno de posiciones (tokens de 64 casillas) el consumo total se mantiene por debajo de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos ~2 GB de VRAM libre. Para entrenamiento del autor se uso una NVIDIA B200 (bf16, batch 2.048); para inferencia y evaluacion son suficientes GPUs de consumo.
+- GPU de consumo: si, cabe en cualquier GPU consumer (RTX 3060, RTX 4090, RTX 4060 Ti, incluso iGPU con suficiente memoria), asi como en Apple Silicon (MPS) o incluso CPU para batches pequenos.
+- Opciones de despliegue: el modelo se carga directamente como modulo PyTorch con `safetensors.torch.load_file` y los modulos `bt_model`/`bt_data` del repositorio; no se documenta soporte para vLLM, TGI, llama.cpp u Ollama (no es un LLM). Entorno minimo: `torch`, `python-chess`, `numpy`, `safetensors`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano (22M) y entrada corta (64 tokens), la inferencia individual deberia ser del orden de milisegundos en GPU moderna, pero el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| chess-board-2400plus-a-7ep-seed0 | 22,2M | 64 tokens de casilla | Imitación de movimientos humanos 2400+ | MIT |
-| chess-board-2400plus-a-7ep-seed1 | 22,2M | 64 tokens de casilla | Idéntico, distinto seed | MIT |
-| Modelos de secuencia de movimientos de `AriSpiesberger/Memorize` | No disponible | No disponible | Imitación sobre secuencia de movimientos | No disponible |
-| Motores de ajedrez clásicos (Stockfish, etc.) | No aplica | No aplica | Búsqueda con evaluación | Varía (GPL, etc.) |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `chess-board-strong` (este) | 22,25M | Tablero (64 tokens) | Top-1 58,9%; rating 2378 ± 37 en escala Maia-2 | MIT | Hugging Face |
+| `chess-board-weak` | No disponible en la ficha | Tablero | Rating 1939 ± 37 en misma prueba | MIT (presumible, mismo autor) | Hugging Face |
+| `chess-board-strong-twin` | Igual configuracion que este (22M) | Tablero | No disponible en la informacion | MIT (mismo autor) | Hugging Face |
+| `chess-pgn-strong-twin` | No disponible | Secuencia de movimientos en texto (PGN) | No disponible | MIT (mismo autor) | Hugging Face |
+| Maia-2 | No disponible en la informacion | Posicion de tablero | Referencia de la escala usada (no hay datos directos) | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparacion relevante en rendimiento solo esta disponible frente a `chess-board-weak` (mismo protocolo de evaluacion: 2378 ± 37 frente a 1939 ± 37). El resto de modelos de la familia comparten datos o configuracion, pero no se han publicado numeros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo imita movimientos humanos de jugadores de 2400+, no juega al nivel de un motor: no realiza búsqueda y su fuerza de juego no debe asumirse superior a la de los humanos que imita.
-- No aplica máscara de legalidad: puede asignar probabilidad a movimientos ilegales, por lo que el usuario debe filtrar con `board.legal_moves` antes de elegir un movimiento.
-- Sesgos derivados de los datos: entrenado solo con partidas de Lichess de jugadores 2400+ con reloj inicial de al menos 180 segundos entre marzo de 2023 y junio de 2025; el comportamiento puede no generalizar a otras plataformas, formatos rápidos o niveles inferiores.
-- Riesgo de sobreajuste a estilos concretos de la población de Lichess en ese rango de Elo y periodo temporal.
-- No soporta procesamiento de lenguaje natural ni otros idiomas; las etiquetas de idioma no están disponibles porque no aplica.
-- Licencia MIT permite uso comercial, pero el modelo se distribuye sin garantías y el autor no documenta evaluación completa (comparación con el gemelo, partidas, puzles y tests de look-ahead pendientes de publicar).
-- No se documentan cuantizaciones oficiales; el usuario debe generarlas por su cuenta si las necesita.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación externa.
+- Modelo de imitacion de jugadores humanos de 2400+: no se comporta como un motor optimizado y su eleccion de jugada no es necesariamente la mejor objetivamente. No debe usarse como sustituto de un motor en contextos competitivos o de analisis de mejor jugada exacta.
+- Riesgo de alucinacion en sentido ajedrecistico: la salida de la cabeza de movimiento se evalua sobre un vocabulario fijo de 1.968 movimientos; para jugar es legal es necesario filtrar con la lista de movimientos legales del tablero. No aplica una mascarilla legal durante el entrenamiento.
+- Sesgos derivados de los datos: las partidas provienen solo de Lichess, con ambos jugadores 2400+, reloj inicial >= 180 s, entre marzo de 2023 y junio de 2025. Estilos, aperturas y aperturas especificas de la comunidad de Lichess estan sobrerrepresentados respecto a otras modalidades (ajedrez clasico lento, OTB u otras plataformas).
+- El rating en escala Maia-2 (2378 ± 37) no debe interpretarse como un Elo humano; el autor indica que el modelo no puede superar aproximadamente 2449 en esa escala.
+- Licencia MIT: uso comercial permitido con atribucion y sin garantia; conviene revisar los terminos de la licencia completa.
+- No es un modelo de lenguaje: no maneja idiomas, tool calling ni texto libre; entrada y salida estan restringidas al estado del tablero y a la prediccion de movimiento y resultado.
+- Los datos de idiomas y de cuantizacion no estan disponibles; no hay recetas oficiales de cuantizacion ni versiones cuantizadas publicadas.
+- La evaluacion de resultado (victoria/tablas/derrota) tiene entropia cruzada de 0,8615, lejos de una prediccion perfecta; no debe tomarse como evaluacion fiable de posiciones fuera de la distribucion de partidas 2400+ de Lichess.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Arisp/chess-board-2400plus-a-7ep-seed0
-- Modelo gemelo (seed 1): https://huggingface.co/Arisp/chess-board-2400plus-a-7ep-seed1
-- Repositorio del autor: https://github.com/AriSpiesberger/Memorize
-- Código de modelos de tablero: `chess_beyond/transcend/boardtf/` dentro del repositorio anterior
+- Modelo gemelo (misma configuracion, otra semilla): https://huggingface.co/Arisp/chess-board-strong-twin
+- Modelo PGN con las mismas partidas: https://huggingface.co/Arisp/chess-pgn-strong-twin
+- Modelo debil de la familia: https://huggingface.co/Arisp/chess-board-weak
+- Variante tras self-play (strong): https://huggingface.co/Arisp/chess-board-strong-rl
+- Variante tras self-play (weak): https://huggingface.co/Arisp/chess-board-weak-rl
+- Modelo de 5 epocas (strong): https://huggingface.co/Arisp/chess-board-strong-5ep
+- Modelo de 5 epocas que ademas predice la respuesta: https://huggingface.co/Arisp/chess-board-strong-5ep-reply
+- Codigo y experimentos: https://github.com/AriSpiesberger/Memorize

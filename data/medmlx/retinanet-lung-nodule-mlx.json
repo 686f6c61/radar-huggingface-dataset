@@ -5,17 +5,18 @@
   "author": "MedMLX",
   "url": "https://huggingface.co/MedMLX/retinanet-lung-nodule-mlx",
   "created_at": "2026-10-13T01:43:39.000Z",
-  "updated_at": "2026-12-24T22:51:45.000Z",
+  "updated_at": "2027-01-01T02:40:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
-  "library": "mlx",
+  "library": "medmlx",
   "languages": [
     "en"
   ],
   "tags": [
-    "mlx",
+    "medmlx",
     "lung-nodule",
+    "mlx",
     "native-mlx",
     "apple-silicon",
     "medical-imaging",
@@ -30,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 156,
+  "downloads_30d": 161,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

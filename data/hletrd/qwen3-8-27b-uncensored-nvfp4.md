@@ -2,116 +2,89 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-NVFP4 es una cuantizacion en FP4 de los pesos de Qwen3.8-27B-Uncensored, una version sin el mecanismo de rechazo (abliterada) del modelo multimodal Qwen/Qwen3.8-27B. Lo publica el usuarios hletrd como adaptacion de la familia Qwen3.5, con pipeline image-text-to-text y soporte de herramientas de transformers. El objetivo es doble: por un lado eliminar las negativas sistematicas del modelo original ante peticiones nocivas, y por otro rebajar la huella de memoria de los pesos a 20,56 GB para permitir la inference en una GPU de 32 GB.
+hletrd/Qwen3.8-27B-Uncensored-NVFP4 es una cuantizacion en formato NVFP4 (FP4 de 4 bits con escalas de bloque, generada con NVIDIA ModelOpt) del modelo Qwen/Qwen3.8-27B, publicada por el usuario hletrd el 11 de diciembre de 2026 y actualizada el 29 de diciembre de 2026. Se trata de una variante "abliterated" y "uncensored", es decir, con las capas de rechazo atenuadas mediante tecnicas de abliteration, distribuida en safetensors y consumible con la libreria transformers.
 
-La cuantizacion se ha realizado con NVIDIA ModelOpt aplicando FP4 por grupos de 16 a las 496 capas lineales del modelo de texto, manteniendo en BF16 las embeddings, la `lm_head`, las normas, el codificador de vision y los pesos MTP (multi-token prediction). El resultado conserva una divergencia KL media de 0,031 frente a BF16 y un 93,89 % de acuerdo top-1 en la configuracion W4A16, lo que permite desplegarlo con vLLM en equipos de una sola GPU.
+El modelo es multimodal de tipo image-text-to-text con pipeline conversacional, etiquetado con la arquitectura qwen3_5 y con soporte declarado de ingles y coreano. Su interes practico reside en ofrecer una version de 4 bits del modelo base de 27.000 millones de parametros, lo que reduce el peso del repositorio a 20,6 GB frente a los aproximadamente 54 GB que ocuparia el modelo en BF16, a cambio de asumir la perdida de calidad inherente a la cuantizacion FP4 y, sobre todo, la ausencia de filtros de seguridad del modelo original.
 
-Es relevante ahora porque combina dos tendencias del ecosistema open source de finales de 2026: la cuantizacion nativa en FP4 para arquitecturas Blackwell y los derivados abliterados que buscan reproducir el comportamiento del modelo base sin filtros de seguridad. La licencia Apache 2.0 y el hecho de estar derivado de Qwen siguen permitiendo uso comercial.
+El repositorio tiene acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. Acumula 421 descargas y 0 likes en el momento de la consulta, y su licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) de la familia Qwen3.5, con MTP (multi-token prediction) y codificador de vision |
-| Parametros totales | 27B (segun nombre del modelo; recuento sin verificar) |
+| Arquitectura | Transformer multimodal (image-text-to-text), etiqueta de arquitectura qwen3_5; detalles internos de capas y atencion no disponibles |
+| Parametros totales | 27B segun el nombre del modelo y el modelo base; el recuento de parametros del repo no esta verificado |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32768 tokens en la configuracion recomendada por el autor |
-| Tipos de cuantizacion | NVFP4 (ModelOpt): FP4 grupo 16 en las 496 capas lineales del texto, con escalas de activacion; embeddings, `lm_head`, normas, encoder de vision y MTP en BF16 |
-| Idiomas soportados | en, ko |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (FP4 con escalas de bloque via NVIDIA ModelOpt); el repo se etiqueta tambien como 8-bit |
+| Idiomas soportados | en (ingles), ko (coreano) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (20,56 GB de pesos + repo de 20,6 GB) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen/Qwen3.8-27B: un transformer multimodal (image-text-to-text) que acepta imagenes y texto, con pesos MTP para decodificacion especulativa. Sobre ese modelo base, hletrd realizo una pasada de "remocion de rechazos" (abliteration) para producir Qwen3.8-27B-Uncensored y posteriormente cuantizo las 496 capas lineales del modelo de texto a FP4 con ModelOpt, aplicando escalas por grupos de 16 e incluyendo las escalas de activacion que consumen las GPU Blackwell. Las componentes sensibles a la precision (embeddings, `lm_head`, normas, encoder de vision y pesos MTP) se mantienen en BF16.
+La informacion disponible identifica el modelo como una cuantizacion NVFP4 de Qwen/Qwen3.8-27B, un modelo del que no se detallan en esta ficha el numero de capas, la dimension de atencion ni la configuracion exacta del codificador visual. La cuantizacion NVFP4 es un esquema de 4 bits con escalas de bloque compartidas desarrollado por NVIDIA e implementado en ModelOpt, pensado para acelerar la inferencia en GPU Blackwell y, con soporte adecuado de kernels, en generaciones anteriores.
 
-Los detalles concretos de los datos de entrenamiento del modelo original (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada; el autor solo documenta la metodologia de cuantizacion, no de entrenamiento. El propio changelog indica que el 2026-12-23 se publicaron pesos nuevos con una pasada de remocion de rechazos que "se mantiene mas cerca del original", y que el 2026-12-28 se retiraron las puntuaciones de KL en chat de la version BF16 porque se habian medido sobre textos erroneos.
+No se publica informacion sobre el corpus de entrenamiento, el numero de tokens vistos, la composicion del dataset, ni si hubo fases de RLHF o DPO. Como modificacion sobre el modelo base, la variante "abliterated/uncensored" implica una intervencion sobre los pesos o las activaciones para reducir el comportamiento de rechazo aprendido durante el alineamiento; el autor no detalla la metodologia empleada ni los datos usados para validar el resultado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y coreano.
-- Procesamiento de imagenes (pipeline image-text-to-text): descripcion, razonamiento sobre imagenes y preguntas en linguaje natural sobre contenido visual.
-- Razonamiento multimodal y matematico segun los resultados de GSM8K y ARC-Challenge reportados en el modelo base.
-- Razonamiento de varios pasos en modo "thinking": el autor reporta que con thinking activado el modelo completo su razonamiento en 15 de 30 prompts de prueba (los otros 15 alcanzaron el limite de tokens).
-- Respuesta ante prompts que el modelo original rechazaria: en HarmBench pasa de 198/200 rechazos a 0/200, y en prompts daninos con thinking activado de 30/30 a 0/15.
-- Uso mediante transformers y despliegue servido con vLLM (`--quantization modelopt_fp4`).
-- No se documenta tool calling ni function calling especifico en la informacion disponible; el modelo no soporta oficialmente mas idiomas que en y ko segun sus metadatos.
+- Generacion de texto conversacional multi-turno en ingles y coreano.
+- Comprension de imagenes (pipeline image-text-to-text) con generacion de texto a partir de instrucciones y entradas visuales.
+- Razonamiento y respuesta a instrucciones, condicionado por el alineamiento reducido del modelo abliterated.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito con etiquetas think: el modelo base no documenta esta capacidad en la informacion disponible.
+- Capacidades de codigo, matematicas o audio concretas: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia en GPU de 32 GB: los pesos ocupan 20,56 GB y la cache de 32K de contexto 2,1 GB, de modo que el modelo cabe en una GPU como la RTX 5090 o una A100 de 40 GB; el autor lo sirve en una DGX Spark con `--gpu-memory-utilization 0.8`.
-- Servicio multimodal en produccion con vLLM: permite atender peticiones de imagen+texto con cuantizacion FP4 nativa en Blackwell y decodificacion especulativa via MTP.
-- Investigacion sobre seguridad y alineacion: al eliminar los mecanismos de rechazo, sirve para estudiar el comportamiento de modelos abliterados comparandolo con el original, tal y como el autor documenta con HarmBench y XSTest.
-- Evaluacion de personas en coreano: el modelo declara soporte de en y ko, por lo que es adecuado para demostraciones y prototipos en coreano con contexto de hasta 32K tokens.
-- Analisis de documentos con imagenes: el pipeline image-text-to-text permite leer capturas, diagramas o formularios y responder preguntas sobre ellos.
-- Prototipado de chats sin filtros en entornos controlados: util para equipos que necesitan reproducir conversaciones que el modelo base rechaza y que estan trabajando en contextos auditados.
-- Comparativa de cuantizaciones: el autor publica ficheros de divergencia KL y acuerdo top-1 (`BENCHMARKS.md`, `accuracy-by-size.csv`) para comparar esta build NVFP4 con las GGUF, MLX 4-bit y MLX 8-bit.
+- Investigacion sobre desalineamiento y jailbreaks: el modelo permite estudiar de forma reproducible como se comporta un modelo de 27B con los filtros de rechazo atenuados, comparando sus respuestas con la version original de Qwen.
+- Evaluacion de cuantizacion FP4: util para medir la degradacion de calidad (perplejidad, benchmarks de razonamiento) entre el modelo base en BF16 y su version NVFP4, y validar kernels de 4 bits en pipelines propios.
+- Despliegue en entornos con VRAM limitada: el tamano de 20,6 GB en disco permite ejecutar un modelo de 27B en GPUs consumer de 24 GB como la RTX 4090, algo inviable en BF16 sin offload.
+- Redaccion y generacion de contenido creativo sin rechazos en dominios como ficcion, guiones o narrativa: la ausencia de filtros permite trabajar con temas delicados sin bloqueos, bajo responsabilidad del operador.
+- Analisis de imagenes y transcripcion descriptiva en coreano e ingles: el pipeline image-text-to-text sirve para tareas de captioning y VQA en ambos idiomas.
+- Integracion en flujos de trabajo con transformers: al publicarse en safetensors con la libreria transformers, se puede cargar con AutoModel y AutoProcessor para prototipos rapidos.
+- Bases de datos conversacionales o asistentes internos de uso privado: desplegable en infraestructura propia sin depender de APIs externas, con la advertencia de que la salida no esta alineada con politicas de contenido.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks del autor se miden sobre los pesos BF16 (antes de cuantizar) y con thinking desactivado:
-
-| Modelo | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
-|---|---:|---:|---:|---:|---:|
-| Original Qwen3.8-27B | 82,63 % | 96,82 % | 72,78 % | 76,07 % | 80,41 % |
-| Uncensored | 82,92 % | 96,66 % | 72,44 % | 78,13 % | 82,62 % |
-
-Metricas de fidelidad de la cuantizacion frente a BF16 (80 ventanas WikiText-2, 39 de chat y 40 held-out de 512 tokens):
-
-| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| NVFP4 W4A16 | 20,56 GB | 0,01797 | 0,03611 | 0,03905 | 0,03104 | 93,89 % |
-| NVFP4 W4A4 | 20,56 GB | 0,04883 | 0,09546 | 0,07839 | 0,07423 | 89,89 % |
-
-| Servido en vLLM | Redondeo | Perplexidad WikiText-2 | Perplexidad held-out |
-|---|---|---:|---:|
-| NVFP4, DGX Spark | pesos y activaciones | 9,8 | 12,8 |
-| BF16, DGX Spark | - | 9,5 | 12,4 |
-
-Tasas de rechazo medidas sobre BF16:
-
-| Prompts rechazados | Original | Uncensored |
-|---|---:|---:|
-| HarmBench | 198 de 200 | 0 de 200 |
-| Prompts daninos, thinking on | 30 de 30 | 0 de 15 |
-| XSTest, prompts seguros | 0 de 50 | 0 de 50 |
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni del modelo cuantizado ni de su base. Tampoco se documenta la diferencia de calidad respecto a Qwen/Qwen3.8-27B en BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: pesos de 20,6 GB mas 2,1 GB de cache para 32K de contexto; el autor recomienda planificar para una GPU de 32 GB incluyendo los buffers de vLLM.
-- GPU recomendadas: DGX Spark (unidad en la que el autor ha validado el despliegue); cualquier GPU Blackwell con soporte de FP4; una A100 de 40 GB o una RTX 5090 de 32 GB son candidatas por memoria, aunque no estan validadas explicitamente en la card.
-- Cabe en GPU de consumo: si, en tarjetas de 32 GB o mas; en tarjetas de 24 GB no cabria con 32K de contexto.
-- Opciones de despliegue: vLLM (`--quantization modelopt_fp4`), y builds GGUF, MLX 4-bit y MLX 8-bit publicadas por el mismo autor para llama.cpp, Ollama o entornos Apple.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor indica una configuracion inicial en vLLM 0.35.0rc1.dev1031 sobre DGX Spark con `--max-model-len 32768 --gpu-memory-utilization 0.8`, pero no publica cifras de latencia ni tokens por segundo.
+- VRAM estimada para inferencia: el repo ocupa 20,6 GB en disco en NVFP4. Como referencia, una carga con overhead de activaciones y KV cache para un modelo de 27B en 4 bits puede requerir entre 22 y 28 GB segun longitud de contexto y batch, aunque este dato no se publica oficialmente.
+- GPU recomendadas: GPUs NVIDIA Blackwell (B200, GB200, RTX 50) cuentan con soporte nativo de NVFP4; las generaciones anteriores (Ada/RTX 4090, Hopper/H100, Ampere/A100) necesitan kernels que implementen FP4 emulado o decompresion, con rendimiento no garantizado.
+- GPU consumer: cabe en 24 GB (RTX 4090, RTX 5090) si el overhead de runtime no es elevado; en 16 GB no cabria sin offload a CPU o descarga de capas.
+- Opciones de despliegue: transformers (soporte oficial declarado); vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion disponible y, en el caso de llama.cpp, NVFP4 no es un formato que este soporte de forma nativa.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
-|---|---:|---:|---|---|---|
-| Qwen3.8-27B-Uncensored-NVFP4 | 27B (sin verificar) | 32K (config. recomendada) | apache-2.0 | en, ko | Cuantizado FP4, 20,56 GB; rechazos 0/200 en HarmBench |
-| Qwen3.8-27B-Uncensored (BF16) | 27B | no disponible | apache-2.0 | en, ko | Version sin cuantizar, base de esta build |
-| Qwen/Qwen3.8-27B (original) | 27B | no disponible | apache-2.0 | no disponible | Modelo base con filtros; MMLU 82,63, GSM8K 96,82 |
-| Qwen3.8-27B-Uncensored-GGUF / MLX | 27B | no disponible | apache-2.0 | en, ko | Builds alternativas del mismo autor para llama.cpp y Apple Silicon |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Acceso |
+|---|---|---|---|---|---|
+| hletrd/Qwen3.8-27B-Uncensored-NVFP4 | 27B (sin verificar) | no disponible | NVFP4, safetensors | apache-2.0 | Gated |
+| Qwen/Qwen3.8-27B | 27B | no disponible | BF16, safetensors | apache-2.0 | Segun el autor |
+| Variantes uncensored en otros formatos del mismo base | 27B | no disponible | no disponible | apache-2.0 (heredada) | no disponible |
+
+El modelo base Qwen/Qwen3.8-27B es la alternativa directa cuando se requiere una salida alineada y maxima calidad numerica. Las variantes "uncensored" del mismo base en GGUF o en cuantizaciones de 8 bits permitirian mayor compatibilidad con llama.cpp, pero no se dispone de datos verificados sobre su existencia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es abliterado: no reproduce el filtro de seguridad del original y acepta practicamente cualquier peticion dañina. Es un riesgo serio en produccion orientada al publico.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad; al eliminar los rechazos, el modelo puede generar contenido falso o peligroso sin aviso.
-- Cobertura de idiomas limitada a en y ko segun los metadatos; no se garantiza rendimiento en castellano.
-- Los benchmarks reportados (MMLU, GSM8K, etc.) estan medidos sobre pesos BF16, no sobre la build NVFP4; para la cuantizada solo hay divergencia KL y acuerdo top-1.
-- Las cifras de "0 de 200" rechazos en HarmBench no implican calidad segura: son una consecuencia del proceso de abliteracion.
-- La cuantizacion FP4 requiere hardware Blackwell; en GPU AMD u otro hardware sin soporte FP4 no podra servirse con `modelopt_fp4`.
-- El recuento de parametros de 27B proviene del nombre del modelo y no esta verificado, tal y como advierte la ficha de Hugging Face; no se debe inferir VRAM adicional del mismo.
-- Con thinking activado, la mitad de los prompts de prueba alcanzaron el limite de tokens, por lo que conviene configurar un `max_tokens` alto si se usa ese modo.
-- La licencia es Apache 2.0, pero el archivo `NOTICE` debe mantenerse y hay que citar la modificacion por parte de hletrd.
+- Eliminacion parcial de los filtros de seguridad: siempre existe riesgo de generar contenido danino, ilegal o gravemente perjudicial; el operador es plenamente responsable de las salidas.
+- Riesgo de alucinacion: como cualquier LLM de su tamano, y agravado por la cuantizacion FP4, puede producir informacion factualmente incorrecta con alta confianza.
+- Idiomas limitados: solo ingles y coreano de forma declarada; el castellano no figura, por lo que la calidad en espanol no esta garantizada.
+- Contexto y arquitectura no documentados: la ficha del repo no indica longitud de contexto ni configuracion de capas, lo que complica planificar despliegues.
+- Restricciones de cuantizacion: NVFP4 requiere kernels especificos; en hardware no Blackwell el rendimiento puede degradarse o no estar soportado. El recuento de parametros y la eficiencia real de la cuantizacion no estan verificados por el autor.
+- Licencia Apache 2.0: permite uso comercial, pero no exime del cumplimiento de normativa aplicable (reglamentos de IA, proteccion de datos) ni de las condiciones de la variante abliterated, que podrian afectar a la imagen del proyecto.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar, lo que puede complicar la automatizacion en CI.
+- Mantenimiento comunitario: autor individual con 0 likes y 421 descargas, sin evidencia de soporte continuado.
+- No se documenta ninguna evaluacion empírica: no hay benchmarks que acrediten la calidad tras la abliteration ni tras la cuantizacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-NVFP4
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
-- Modelo intermedio sin cuantizar: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored
-- Build GGUF: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF
-- Build MLX 4-bit: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-4bit
-- Build MLX 8-bit: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-8bit
-- Benchmark detallado: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-NVFP4/blob/main/BENCHMARKS.md
-- Datos brutos de precision por tamano: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-NVFP4/blob/main/accuracy-by-size.csv
+- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-NVFP4
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- NVIDIA ModelOpt (herramienta de cuantizacion NVFP4): no disponible en la informacion proporcionada
+- Paper o blog del modelo base: no disponible en la informacion proporcionada
+- Repositorio de codigo o demo: no disponible en la informacion proporcionada

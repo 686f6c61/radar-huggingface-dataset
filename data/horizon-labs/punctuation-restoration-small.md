@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Punctuation restoration (small) es un modelo de clasificación de tokens desarrollado por Horizon-Labs que restaura la puntuación en textos que carecen de ella. Está construido sobre `jhu-clsp/mmBERT-small`, un transformer encoder de tipo ModernBERT multilingüe, y cuenta con 140.643.846 parámetros. Su función concreta es predecir, tras cada palabra, una de las marcas `.` `,` `?` `:` `-` o ninguna, lo que lo hace directamente aplicable a transcripciones ASR, subtítulos, mensajes de chat, notas de voz y texto extraído por OCR.
+`punctuation-restoration-small` es un modelo de etiquetado de tokens (token classification) desarrollado por Horizon-Labs que restaura la puntuación en textos que carecen de ella: transcripciones de ASR, subtítulos, mensajes de chat, notas de voz, texto OCR o contenido extraído mediante scraping. El modelo predice, tras cada palabra, una de las etiquetas `.`, `,`, `?`, `:`, `-` o ninguna, y funciona con cualquier combinación de mayúsculas y minúsculas, incluida la salida completamente en minúsculas típica de muchos sistemas de reconocimiento de voz.
 
-El modelo cubre 88 idiomas y está diseñado para funcionar con cualquier capitalización, incluida la salida en minúsculas típica de muchos sistemas de reconocimiento de voz. Es un modelo pequeño y eficiente: el repositorio incluye pesos en safetensors, así como archivos ONNX para CPU y para navegador mediante transformers.js, con una variante cuantizada int8 de 268 MB que predice la misma etiqueta que fp32 en el 99,96 % de los tokens según la model card.
+Está construido sobre `jhu-clsp/mmBERT-small` (arquitectura ModernBERT multilingüe), con 140.643.846 parámetros y licencia Apache-2.0. Cubre 88 idiomas, incluidos chino y japonés (sin necesidad de segmentación de palabras si se usa el script `punctuate.py` incluido) y escrituras como árabe, hindi, bengalí o amárico con sus signos específicos. Se distribuye con pesos safetensors y variantes ONNX para CPU y navegador (transformers.js), con una versión int8 de 268 MB que predice la misma etiqueta que fp32 en el 99,96 % de los tokens en texto reservado.
 
-Su relevancia práctica radica en que es un reemplazo directo de modelos anteriores como `oliverguhr/fullstop-punctuation-multilang-large` y `kredor/punctuate-all`: usa el mismo esquema de etiquetas (`0 . , ? - :`) y es compatible con el paquete `deepmultilingualpunctuation`. Además, incorpora tratamiento específico para chino y japonés sin segmentación de palabras, y signos propios de otros sistemas de escritura (hindi, bengalí, árabe, griego, amárico).
+Su relevancia actual radica en que es un componente de posprocesado ligero y desplegable en entornos con recursos limitados (CPU, navegador o edge) para pipelines de ASR y transcripción multilingüe, y es compatible como sustituto directo de los modelos usados por el paquete `deepmultilingualpunctuation` (mismas etiquetas `0 . , ? - :`). Existe una versión de mayor tamaño, `punctuation-restoration-base` (307M), con mejor precisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT / mmBERT-small) para token-classification |
+| Arquitectura | ModernBERT multilingüe (mmBERT-small), encoder transformer para token classification |
 | Parametros totales | 140.643.846 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX int8 (embeddings cuantizados, 268 MB); pesos fp32 en safetensors; variante q8 para transformers.js |
-| Idiomas soportados | 88 idiomas (multilingüe; incluye es, en, de, fr, it, pt, ru, zh, ja, ar, hi, entre otros) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (fp32 y quantized) |
+| Longitud de contexto | no disponible en la informacion proporcionada; el script incluido procesa textos largos en fragmentos solapados |
+| Tipos de cuantizacion | ONNX int8 (embeddings cuantizados, 268 MB); pesos safetensors en fp32; dtype q8 en transformers.js |
+| Idiomas soportados | 88 idiomas (af, am, ar, az, be, bg, bn, bs, ca, ckb, cs, cy, da, de, el, en, eo, es, et, eu, fa, fi, fo, fr, ga, gl, gu, ha, he, hi, hr, hu, hy, id, is, it, ja, jv, ka, kk, kn, ko, ky, lb, lt, lv, mk, ml, mn, mr, ms, mt, ne, nl, no, or, pa, pl, ps, pt, ro, ru, rw, sd, si, sk, sl, so, sq, sr, su, sv, sw, ta, te, tg, tl, tr, tt, ug, uk, ur, uz, vi, xh, yo, zh, zu) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, concretamente un ajuste fino de `jhu-clsp/mmBERT-small`. Se trata de un modelo de clasificación de tokens: la etiqueta de cada palabra se asigna a partir de la etiqueta de su último token, con `"0"` como etiqueta de "sin marca". Las etiquetas son seis: `.`, `,`, `?`, `:`, `-` y ninguna.
+El modelo es un encoder tipo ModernBERT multilingüe (`mmBERT-small`) adaptado a la tarea de etiquetado de tokens: la etiqueta de cada palabra es la del último token que la compone, con `"0"` indicando ausencia de marca. Las etiquetas son las mismas que las de `oliverguhr/fullstop-punctuation-multilang-large` y `kredor/punctuate-all` (`0 . , ? - :`), lo que permite usarlo como reemplazo directo en `deepmultilingualpunctuation`.
 
-Según la model card, el entrenamiento utilizó los datasets `HuggingFaceFW/fineweb-2` y `HuggingFaceFW/fineweb`. No se detalla en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no procede en un modelo de clasificación de tokens). La innovación técnica destacable es la cobertura multilingüe amplia (88 idiomas) con un modelo pequeño, la inclusión de artefactos ONNX para CPU y navegador, y el helper `punctuate.py` que gestiona textos largos mediante chunks con solapamiento y aplica signos específicos por escritura.
+Según los metadatos del Hub, los datos de entrenamiento proceden de `HuggingFaceFW/fineweb-2` y `HuggingFaceFW/fineweb`. No se ha publicado en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que los conjuntos de evaluación (FLORES-200 devtest, TED talks vía OPUS y Europarl) se usaron únicamente para evaluación, y que el modelo nunca se entrenó con Europarl. El script `punctuate.py` incluido adapta los signos de puntuación a escrituras específicas (`，。？：` en chino y japonés, `।` en hindi y bengalí, `، ؟` en escritura árabe, `;` para preguntas en griego y `። ፣` en amárico).
 
 ## Capacidades
 
-- Restauración de puntuación en 88 idiomas tras cada palabra: `.`, `,`, `?`, `:`, `-` o ninguna.
-- Funciona con cualquier capitalización, incluido texto todo en minúsculas (salida típica de ASR).
-- Soporte específico para chino y japonés sin segmentación de palabras, escribiendo `，。？：` mediante `punctuate.py`.
-- Signos adaptados por escritura: `।` (hindi, bengalí), `، ؟` (árabe), `;` para preguntas en griego, `። ፣` en amárico.
-- Compatible como drop-in con el paquete `deepmultilingualpunctuation` (mismas etiquetas).
-- Inferencia en CPU y en navegador mediante ONNX y transformers.js.
-- Procesamiento de textos largos en chunks con solapamiento mediante el helper incluido.
-- No cambia la capitalización ni las palabras: solo inserta puntuación.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo generativo).
+- Restauración de puntuación tras cada palabra con las etiquetas `. , ? : -` o ninguna, en 88 idiomas.
+- Funciona con texto en minúsculas y mayúsculas mezcladas, incluida la salida en minúsculas de sistemas ASR.
+- Soporte de chino y japonés sin segmentación de palabras mediante el script `punctuate.py`.
+- Adaptación de signos a escrituras no latinas (árabe, hindi, bengalí, amárico, griego).
+- Procesamiento de textos largos en fragmentos solapados mediante el helper incluido.
+- Despliegue en CPU y en navegador mediante ONNX y transformers.js.
+- Compatibilidad como drop-in con el paquete `deepmultilingualpunctuation`.
+- No es una capacidad del modelo: no modifica mayúsculas ni las palabras; para mayúsculas se indica el modelo `multilingual-punctuation-truecase-small`.
+- No se menciona soporte de tool calling, agentes, visión ni audio en la información proporcionada.
 
 ## Casos de uso
 
-- Post-procesado de transcripciones ASR: el modelo añade puntuación a la salida en minúsculas de sistemas de reconocimiento de voz, mejorando la legibilidad de subtítulos y actas de reuniones sin necesidad de un modelo grande.
-- Subtitulado automático: integrado en pipelines de generación de subtítulos (SRT/VTT), restaura puntos y comas en segmentos sin puntuar y facilita la división en frases.
-- Procesamiento de notas de voz y mensajes de chat: normaliza texto dictado o transcrito en aplicaciones de mensajería, donde la puntuación suele perderse.
-- Limpieza de texto extraído por OCR: añade puntuación a documentos escaneados o texto raspado de la web que ha perdido los signos originales.
-- Preprocesado para TTS: insertar puntuación correcta antes de la síntesis de voz mejora la prosodia y las pausas naturales en el audio generado.
-- Despliegue en navegador o edge: gracias a los archivos ONNX int8 (268 MB) y transformers.js, puede ejecutarse en el cliente sin backend, útil para herramientas de accesibilidad o edición de texto en web.
-- Normalización multilingüe en pipelines de datos: aplicar puntuación consistente a corpus multilingües antes de indexación o análisis.
+- Posprocesado de transcripciones ASR: insertar puntuación en la salida en minúsculas de sistemas de reconocimiento de voz en 88 idiomas antes de mostrarla al usuario o almacenarla; el modelo predice la etiqueta por palabra y el helper gestiona transcripciones largas por fragmentos.
+- Generación de subtítulos: añadir puntuación a transcripciones de audio o vídeo para subtítulos legibles, con soporte de estilos hablados y evaluación específica en TED talks.
+- Limpieza de texto OCR: restaurar puntuación en texto reconocido de imágenes o documentos escaneados antes de indexarlo o pasarlo a un modelo de lenguaje.
+- Chat y notas de voz: puntuar mensajes sin formato ni mayúsculas en aplicaciones de mensajería o asistentes de voz multilingües.
+- Pipelines de scraping y normalización de texto: añadir puntuación a texto extraído de la web para mejorar la calidad de corpus de entrenamiento o de búsqueda.
+- Preprocesado para modelos de lenguaje: insertar puntuación antes de pasar texto a un LLM o a un sistema de resumen, mejorando la segmentación de frases.
+- Despliegue en navegador: usar la variante ONNX q8 con transformers.js para puntuar texto en el cliente sin servidor, por ejemplo en editores web o demos.
+- Migración de pipelines existentes: sustituir `fullstop-punctuation-multilang-large` o `punctuate-all` en `deepmultilingualpunctuation` sin cambiar las etiquetas ni el código de integración.
 
 ## Benchmarks y rendimiento
 
-La model card reporta F1 de puntuación (micro-promediado sobre las cinco marcas, promediado entre idiomas). Cada modelo recibe la misma entrada: el párrafo con `. , ? : ; ! -` eliminados, una vez con capitalización original y otra en minúsculas.
+La model card reporta F1 de puntuación (micro-promediado sobre las cinco marcas, promediado sobre idiomas) en FLORES-200, TED talks y Europarl, con el mismo script para todos los modelos y entrada con `. , ? : ; ! -` eliminados, en versión con mayúsculas y en minúsculas.
 
-| Modelo | Licencia | Idiomas | FLORES 12 EU (cased) | FLORES 12 EU (lower) | FLORES 88 (cased) | FLORES 88 (lower) | TED 25 (cased) | TED 25 (lower) | Europarl 12 (cased) | Europarl 12 (lower) |
+| Modelo | Licencia | Idiomas | FLORES 12 UE (cased) | FLORES 12 UE (lower) | FLORES 88 idiomas (cased) | FLORES 88 idiomas (lower) | TED 25 idiomas (cased) | TED 25 idiomas (lower) | Europarl 12 (cased) | Europarl 12 (lower) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Este modelo (140M) | Apache-2.0 | 88 | 0.920 | 0.883 | 0.842 | 0.796 | 0.786 | 0.706 | 0.878 | 0.830 |
+| punctuation-restoration-small (140M) | Apache-2.0 | 88 | 0.920 | 0.883 | 0.842 | 0.796 | 0.786 | 0.706 | 0.878 | 0.830 |
 | punctuation-restoration-base (307M) | Apache-2.0 | 88 | 0.922 | 0.891 | 0.847 | 0.804 | 0.795 | no disponible | no disponible | no disponible |
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K (no aplicables a este tipo de modelo).
+La información proporcionada no incluye resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparaciones adicionales con `punctuate-all` o los modelos fullstop.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el modelo fp32 ocupa aproximadamente 0,56 GB en pesos (140M parámetros), y la variante ONNX int8 unos 268 MB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una RTX 4090 o incluso GPUs de gama baja lo ejecutan con holgura.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos 1-2 GB de VRAM libre; también funciona en CPU.
-- Opciones de despliegue: transformers (pipeline `token-classification`), ONNX Runtime, transformers.js en navegador, y como drop-in de `deepmultilingualpunctuation`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible (no son el objetivo de este modelo).
+- Modelo de 140M parámetros: inferencia viable en CPU y en GPU de gama baja.
+- VRAM estimada: no disponible en la información proporcionada; por tamaño, fp32 de los pesos ocupa aproximadamente 560 MB y la variante ONNX int8 pesa 268 MB.
+- GPU recomendadas: no disponibles en la información; el modelo está pensado para CPU y navegador con ONNX, y puede ejecutarse en cualquier GPU con PyTorch.
+- Caben en GPU consumer (por ejemplo, RTX 4090) y en equipos sin GPU mediante ONNX en CPU.
+- Opciones de despliegue: `transformers` (pipeline `token-classification`), ONNX Runtime, transformers.js en navegador, y el paquete `deepmultilingualpunctuation` con transformers 4.x.
 - Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Contexto | Rendimiento (FLORES 12 EU cased) |
+| Modelo | Parametros | Idiomas | Licencia | Precisión (FLORES 12 UE cased) | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (small) | 140M | 88 | Apache-2.0 | no disponible | 0.920 |
-| punctuation-restoration-base | 307M | 88 | Apache-2.0 | no disponible | 0.922 |
-| oliverguhr/fullstop-punctuation-multilang-large | no disponible | multilingüe | no disponible | no disponible | no disponible (entrenado en Europarl) |
-| kredor/punctuate-all | no disponible | 12 | no disponible | no disponible | no disponible (entrenado en Europarl) |
+| punctuation-restoration-small | 140M | 88 | Apache-2.0 | 0.920 | Hugging Face, ONNX, transformers.js |
+| punctuation-restoration-base | 307M | 88 | Apache-2.0 | 0.922 | Hugging Face |
+| fullstop-punctuation-multilang-large | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face |
+| punctuate-all | no disponible | 12 | no disponible | no disponible en la información | Hugging Face |
 
-El modelo base (307M) ofrece una mejora marginal en FLORES (0.922 frente a 0.920 cased; 0.891 frente a 0.883 lower) y en TED (0.795 frente a 0.786), a costa de duplicar el tamaño. Los modelos fullstop y punctuate-all fueron entrenados en Europarl, por lo que su columna Europarl es in-domain y no comparable directamente.
+La información disponible solo incluye datos comparativos parciales de `punctuation-restoration-base`; para el resto de modelos no se proporcionan métricas ni parámetros en la información consultada.
 
 ## Limitaciones y advertencias
 
-- Solo restaura puntuación: no modifica la capitalización ni las palabras. Para texto en minúsculas que también requiera mayúsculas, el autor recomienda `multilingual-punctuation-truecase-small`.
-- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento; su uso está acotado a token-classification.
-- Riesgo de alucinación limitado al ámbito de la puntuación: puede insertar marcas incorrectas o omitirlas en textos ambiguos, especialmente en estilos conversacionales o con errores ASR.
-- Rendimiento inferior en estilo hablado (TED: 0.786 cased, 0.706 lower) frente a texto de noticias (FLORES: 0.920 cased), lo que conviene tener en cuenta en transcripciones.
-- La longitud de contexto no está documentada; el helper `punctuate.py` resuelve textos largos mediante chunks con solapamiento, pero el límite nativo del encoder no se especifica.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar los términos de los datasets de entrenamiento (`fineweb-2`, `fineweb`) para cumplimiento.
-- La compatibilidad con `deepmultilingualpunctuation` requiere transformers 4.x, ya que ese paquete pasa `grouped_entities`, eliminado en transformers 5.
-- No se han publicado datos de sesgos específicos en la información disponible.
+- Solo restaura puntuación: no modifica mayúsculas ni las palabras; para texto en minúsculas que necesite mayúsculas hay que usar `multilingual-punctuation-truecase-small`.
+- El script `deepmultilingualpunctuation` requiere transformers 4.x porque utiliza `grouped_entities`, eliminado en transformers 5.
+- No se han publicado en la información disponible datos sobre sesgos, tasa de alucinación, longitud máxima de contexto exacta ni latencia.
+- Las métricas empeoran en texto en minúsculas (por ejemplo, FLORES 88 idiomas pasa de 0,842 a 0,796; TED de 0,786 a 0,706), por lo que la salida ASR en minúsculas es un escenario sensible.
+- Las evaluaciones con Europarl están en dominio para los modelos comparativos entrenados con ese corpus; este modelo no se entrenó con él, pero los resultados no son directamente comparables en ese conjunto.
+- En chino, japonés y escrituras no latinas es necesario usar el script `punctuate.py` para obtener los signos correctos.
+- La licencia Apache-2.0 permite uso comercial, pero no se han detallado restricciones adicionales en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/punctuation-restoration-small
+- Hugging Face: https://huggingface.co/Horizon-Labs/punctuation-restoration-small
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Versión base (307M): https://huggingface.co/Horizon-Labs/punctuation-restoration-base
-- Modelo truecase: https://huggingface.co/Horizon-Labs/multilingual-punctuation-truecase-small
+- Versión base: https://huggingface.co/Horizon-Labs/punctuation-restoration-base
 - Demo en navegador: https://huggingface.co/spaces/Horizon-Labs/punctuation-restoration
+- Modelo de puntuación y mayúsculas: https://huggingface.co/Horizon-Labs/multilingual-punctuation-truecase-small
+- Modelo comparable: https://huggingface.co/oliverguhr/fullstop-punctuation-multilang-large
+- Modelo comparable: https://huggingface.co/kredor/punctuate-all
 - Paquete deepmultilingualpunctuation: https://github.com/oliverguhr/deepmultilingualpunctuation
-- Modelo de referencia de etiquetas: https://huggingface.co/oliverguhr/fullstop-punctuation-multilang-large
-- Modelo de referencia de etiquetas: https://huggingface.co/kredor/punctuate-all
-- Dataset fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset fineweb: https://huggingface.co/datasets/HuggingFaceFW/fineweb

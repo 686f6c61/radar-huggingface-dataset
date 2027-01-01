@@ -2,116 +2,109 @@
 
 ## Resumen
 
-Temple-Tiny-Nanbeige43-3B-Neutrino (v2) es un ajuste fino experimental del modelo base Nanbeige/Nanbeige4.3-3B desarrollado por el usuario de Hugging Face LeonidasTGBU dentro de su colección Temple Models. Se trata de una variante orientada a conversación y a la exportación en cuantizaciones agresivas, empaquetada con sidecars propios (Engram v2, DFlash-2, KV-QAT INT4 y WS-Loop k=3) que se cargan de forma opcional junto al checkpoint principal.
+Temple-Tiny-Nanbeige43-3B-Neutrino (v2) es un ajuste fino cuantizado del modelo base Nanbeige4.3-3B, publicado por el usuario LeonidasTGBU dentro de su coleccion Temple Models. El objetivo es ofrecer una variante muy comprimida —2,879 GB frente a los 8,340 GB del modelo BF16 original, una reduccion de 2,90x— manteniendo un uso practico para generacion de texto y tareas conversacionales, mediante la tecnica propietaria SuperTern-v3.5 en formato vq4d_256 (154 capas lineales, coseno medio 0,94746).
 
-El modelo emplea una arquitectura derivada de Nanbeige4.3-3B (transformer de aproximadamente 1.830 millones de parámetros según los metadatos del Hub, aunque el nombre comercial haga referencia a 3B), con pesos en formato safetensors y soporte de código personalizado (`custom_code`). El repositorio ocupa 3,4 GB, y el autor reporta una exportación SuperTern-v3.5 de 2,879 GB con 154 capas lineales cuantizadas y una similitud coseno media de 0,94746 respecto al modelo en BF16.
+El modelo resuelve un problema concreto: desplegar un LLM de aproximadamente 3B en entornos con VRAM muy limitada, aceptando una perdida considerable de calidad en razonamiento complejo, matematicas y seguimiento de herramientas. Los datos publicados muestran que la variante Neutrino pierde capacidades frente a las versiones BF16 y NVFP4 del mismo ajuste: ARC-Challenge cae del 51,45% al 24,06% y GPQA-Diamond del 46,46% al 23,74%, mientras que BFCL pasa del 97,50% en BF16 y 100% en NVFP4 a 0% en Neutrino.
 
-Su relevancia actual es limitada pero destacable en el ámbito de la investigación en cuantización extrema y en técnicas de aceleración de la decodificación: el autor publica "recibos" de verificación de cada palanca técnica aplicada (KL-anchored Riemann soup, drafter de estados ocultos, QAT de KV en INT4, decodificación especulativa), lo que lo convierte en un artefacto útil para desarrolladores que experimentan con despliegue en GPUs de consumo. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que debe considerarse un proyecto de autor individual, no un modelo de producción con respaldo de comunidad.
+Es relevante ahora porque el repo se actualizo el 31 de diciembre de 2026 e incorpora varias tecnicas adicionales sobre el modelo base: KL-Anchored Riemann Soup, Engram-v2, DFlash-2, KV-QAT INT4 y un "fail-closed ship gate" que el autor declara en PASS. Su licencia Apache-2.0 facilita la experimentacion, aunque los resultados publicados deben interpretarse con cautela por la perdida de calidad en tareas criticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Nanbeige4.3-3B; no disponible el detalle exacto de capas y dimensiones |
-| Parametros totales | 1.832.903.680 (metadatos del Hub); el nombre comercial indica 3B |
+| Arquitectura | Transformer basado en Nanbeige4.3-3B (tags del repo: nanbeige, nanbeige43-3b, custom_code) |
+| Parametros totales | 1.832.903.680 (segundo metadatos del Hub) |
 | Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Exportación SuperTern-v3.5 (`vq4d_256`, 2,879 GB); exportación NVFP4 (`NVFP4A16`, 3,813 GB); sidecar KV-QAT INT4 para la caché KV; BF16 en el checkpoint base |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (checkpoint principal) y sidecars en `.safetensors` y `.pt` |
-
-Otras especificaciones relevantes:
-
-| Dato | Valor |
-|---|---|
-| Repositorio | 3,4 GB |
-| Librería | transformers (con `--trust-remote-code`) |
-| Modelo base | Nanbeige/Nanbeige4.3-3B |
-| Pipeline | text-generation |
-| Sidecars incluidos | `sidecars/engram_l2_gate.safetensors`, `engrams/quad/`, `engrams/v2/`, `sidecars/dflash_drafter.pt`, `sidecars/kv_qat_fhead_sidecar.safetensors`, `ws_loop_k3/ws_loop_gammas.safetensors`, `htern/` |
+| Longitud de contexto | No disponible (el autor menciona evaluacion "16K Long-Horizon Suite v2" pero no especifica la ventana nativa) |
+| Tipos de cuantizacion | NVFP4 superficia (A16); Neutrino SuperTern-v3.5 en formato vq4d_256; KV-QAT INT4 para cache KV |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (libreria transformers, codigo personalizado) |
 
 ## Arquitectura y entrenamiento
 
-El punto de partida es el checkpoint Nanbeige/Nanbeige4.3-3B en precisión BF16. Sobre él, el autor aplica un LoRA de ajuste supervisado de tipo assistant-only con máscara, entrenado sobre WaltonFuture/Riemann-8K-SFT (80 pasos, `kl_beta=0.60`, NLL de validación de -0,12897) y fusionado mediante una media "soup" conservadora con `alpha=0.50`. El resultado reportado es una caída del NLL de test de 1,56845 a 1,52694 con una divergencia KL de 0,01424 respecto al checkpoint inicial y 0 de 3 muestras degeneradas.
+El modelo se apoya en Nanbeige/Nanbeige4.3-3B como base y aplica un ajuste fino ("Temple-Tiny") junto con varias tecnicas acumulativas que el autor documenta como "sequential additive levers". Entre ellas figuran:
 
-El bundel incorpora además varias palancas técnicas verificadas por el autor: un módulo Engram v2 en la visita 0 antes del bucle (ganancia NLL de 0,57998 frente a 1,10413 en estado apagado y 1,10389 con claves aleatorizadas, sobre 499 aciertos), sidecars Engram Quad y Cuckoo v2 (ganancia causal 0,815 y ganancia NLL 3,099 respectivamente), un drafter DFlash-2 que predice estados ocultos para decodificación especulativa (MSE reducido de 8,8217 a 0,1781, coseno 0,9808, coincidencia top-1 del 75,41%), una cuantización QAT fija de la caché KV en INT4 (22 capas × 8 cabezas KV × 128 dimensiones, NLL de 1,47132 y KL frente a BF16 de 0,14118) y unas gammas WS-Loop con k=3 (delta NLL de -0,001459, atestación correcta). No se detalla el número de tokens de entrenamiento ni la composición completa del dataset más allá de la referencia a Riemann-8K-SFT.
+- **S1 KL-Anchored Riemann Soup** con alpha=0,5: reduce la NLL en validacion de 1,56845 a 1,52694 (-0,04151), con KL de 0,01424 respecto al modelo de referencia.
+- **L2 Engram + Cuckoo Engram-v2**: mecanismo de memoria externa que el autor reporta como activo con 0,57998 de NLL frente a 1,10413 sin el (499 aciertos).
+- **DFlash-2 Drafter**: un modelo borrador para decodificacion especulativa, con MSE que pasa de 8,82168 a 0,17812 y coseno de 0,9808.
+- **KV-QAT Fixed-Well INT4**: cuantizacion de la cache KV a INT4 en entrenamiento, con NLLINT4 de 1,47132 y KL frente a BF16 de 0,14118.
+- **Super NVFP4A16**: compresion de 8,340 GB a 3,813 GB (2,19x) sin deriva en el numero de parametros.
+- **Neutrino SuperTern-v3.5 (vq4d_256)**: compresion final de 8,340 GB a 2,879 GB (2,90x) sobre 154 capas lineales, con coseno medio de 0,94746.
+
+No se indica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. Tampoco se detalla la arquitecnia interna de Engram-v2 ni de DFlash-2 mas alla de su efecto medido en las metricas del autor.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y en el resto de idiomas que herede el modelo base; la ficha no declara cobertura multilingüe.
-- Razonamiento aritmético de nivel escolar, con una mejora reportada de +20 puntos en GSM8K (5-shot) respecto a la base.
-- Generación de código funcional evaluada en HumanEval+ con ejecución real (evalplus).
-- Llamada a herramientas (tool calling / function calling) con formato AST validado: 95,83 % en BF16 y 100 % en la variante NVFP4 sobre 24 sondas.
-- Capacidades de agente de un solo paso a través de tool calling; no se declara razonamiento multi-paso sostenido.
-- Decodificación especulativa mediante el drafter DFlash-2 incluido como sidecar.
-- Caché KV cuantizada en INT4 mediante QAT como palanca de memoria.
-- Coherencia multi-eje evaluada con suites internas del autor (87,50 % en BF16, 91,67 % en NVFP4).
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, etiqueta conversational).
+- Razonamiento de sentido comun evaluado en ARC-Challenge (24,06% en Neutrino, 51,45% en BF16).
+- Razonamiento cientifico avanzado evaluado en GPQA-Diamond (23,74% en Neutrino, 46,46% en BF16).
+- Generacion de codigo evaluada en HumanEval+ y MBPP+ para las variantes BF16 y NVFP4 (en Neutrino no hay resultados publicados).
+- Matematicas evaluadas en GSM8K y MATH-500 (solo BF16 y NVFP4).
+- Seguimiento de instrucciones evaluado en IFEval (30,50% BF16, 30,31% NVFP4; sin dato en Neutrino).
+- Tool calling / function calling: BFCL con Tool AST Exact del 97,50% en BF16 y 100% en NVFP4, pero 0% en Neutrino.
+- Coherency-v2 (64 sondas): 56/64 en BF16 y NVFP4, 1/64 en Neutrino, sin fugas registradas.
+- Modo de memoria externa (Engram-v2) y decodificacion especulativa (DFlash-2).
+- Idiomas y capacidades multimodales: no disponibles.
 
 ## Casos de uso
 
-- Asistentes conversacionales ligeros en GPUs de consumo: con 1.830 millones de parámetros y una exportación SuperTern de 2,879 GB, el modelo cabe en una RTX 3060 de 12 GB o incluso en tarjetas de 8 GB con cuantización extrema, lo que permite desplegar un chatbot local sin depender de la nube.
-- Decodificación especulativa en investigación: el drafter DFlash-2 incluido sirve como banco de pruebas para medir la aceleración real de la decodificación especulativa sobre estados ocultos en un transformer pequeño, con métricas de coincidencia top-1 ya reportadas (75,41 %).
-- Reducción de memoria en inferencia con caché KV cuantizada: el sidecar KV-QAT INT4 permite experimentar con latencias y consumo de VRAM en contextos largos manteniendo una KL frente a BF16 de 0,14118, útil para proyectos que evalúan el compromiso calidad-memoria.
-- Agentes de automatización con herramientas: la tasa de acierto del 95,83 % en BFCL-Clean (23 de 24 sondas) respalda el uso del modelo como planner simple que invoque APIs o funciones en pipelines internos, siempre con validación de argumentos en el cliente.
-- Generación de código asistida en entornos con presupuesto muy ajustado: el 65 % de pass@1 en HumanEval+ lo sitúa como opción para autocompletado de utilidades y scripts en estaciones de trabajo sin GPU dedicada, cuantizado a 4 bits y servido con vLLM o llama.cpp.
-- Tutoría de matemáticas básicas con verificación: el 82 % en GSM8K 5-shot permite usarlo como generador de soluciones que luego se validan con un evaluador simbólico, un patrón habitual en sistemas educativos locales.
-- Banco de pruebas para técnicas de cuantización extrema: el bundel incluye exportaciones vq4d_256 y NVFP4 verificadas y sidecars opcionales, por lo que es útil como referencia reproducible en artículos sobre cuantización ternaria o de 4 bits.
+- **Despliegue en dispositivos con VRAM muy limitada**: la variante Neutrino ocupa 2,879 GB, por lo que cabe en GPU de consumo de 4-6 GB (por ejemplo, GTX 1660 Super de 6 GB, RTX 3050 de 6 GB o RTX 4060 de 8 GB) y en portatiles con 8 GB unificados, dejando margen para la cache KV.
+- **Prototipado rapido de chatbots conversacionales**: para pruebas internas de flujos conversacionales con respuestas de baja exigencia semantica donde no sea critica la exactitud factual.
+- **Investigacion sobre tecnicas de cuantizacion**: el repo documenta NWFP4, SuperTern-v3.5, KV-QAT INT4 y DFlash-2, por lo que sirve como referencia reproducible para estudiar compensaciones entre tamano y calidad.
+- **Evaluacion comparativa de metodologias**: util para investigadores que quieran reproducir la "Suite de benchmarks" completa del autor y contrastar BF16, NVFP4 y Neutrino sobre el mismo ajuste.
+- **Generacion de texto asistida en entornos air-gapped**: al ser pesos abiertos con licencia Apache-2.0 y formato safetensors, se puede desplegar en servidores sin exposicion a la red.
+- **Prototipo de memoria externa**: para desarrollar y probar aplicaciones que se beneficien de Engram-v2 como mecanismo de recuperacion de informacion.
+
+No se recomienda su uso en casos de uso en produccion que dependan de tool calling, matematicas o razonamiento verificado, dado que los resultados publicados para Neutrino caen a 0% en BFCL y ~24% en ARC-Challenge y GPQA-Diamond.
 
 ## Benchmarks y rendimiento
 
-El autor publica comparaciones directas entre el modelo base (Gen-0 Base BF16), la versión v2 en BF16 y la versión v2 NVFP4, ejecutadas en una RTX 3090 con `lm_eval` y evalplus. Se excluyen explícitamente GPQA y SWE-bench por avisos de contaminación.
-
-| Benchmark | Base BF16 | v2 BF16 | v2 NVFP4 | Delta v2 vs base |
-|---|---:|---:|---:|---:|
-| ARC-Challenge (acc_norm, 1.172) | 47,87 % | 50,85 % | — | +2,98 pp |
-| PIQA (acc_norm, 1.838) | 72,36 % | 73,12 % | — | +0,76 pp |
-| WinoGrande (acc, 1.267) | 57,62 % | 58,72 % | — | +1,10 pp |
-| Macro de 3 benchmarks MC | 59,28 % | 60,90 % | — | +1,62 pp |
-| GSM8K (5-shot strict, 200 pares vLLM) | 62,00 % | 82,00 % | 74,50 % | +20,00 pp |
-| HumanEval+ (evalplus, 40 ejecuciones pass@1) | 50,00 % (20/40) | 65,00 % (26/40) | 55,00 % (22/40) | +15,00 pp |
-| BFCL-Clean (24 sondas AST) | 91,67 % (22/24) | 95,83 % (23/24) | 100,00 % (24/24) | +4,16 pp |
-| Coherency-Clean (24 sondas multi-eje) | 87,50 % | 87,50 % | 91,67 % (22/24) | 0,00 pp |
-| Macro de 7 benchmarks decontaminados | 67,00 % | 73,29 % | — | +6,29 pp |
-
-La macro de siete benchmarks indica 6 victorias, 1 empate y 0 regresiones según el autor.
+| Benchmark | v2 BF16 (-Complete) | v2 NVFP4 (-NVFP4) | v2 Neutrino (-Neutrino) |
+|---|---:|---:|---:|
+| ARC-Challenge (1172, acc_norm) | 51,45% | 50,09% | 24,06% |
+| GPQA-Diamond (198, zeroshot) | 46,46% | 45,45% | 23,74% |
+| GSM8K (1319, flexible-extract) | 78,17% | 70,43% | no disponible |
+| MATH-500 (500) | 52,20% | 41,60% | no disponible |
+| IFEval (541, prompt_strict) | 30,50% | 30,31% | no disponible |
+| HumanEval+ (164, pass@1) | 72,56% | 68,90% | no disponible |
+| MBPP+ (378, pass@1) | 63,49% | 63,49% | no disponible |
+| BFCL (40, Tool AST Exact) | 97,50% | 100,00% | 0,00% |
+| Coherency-v2 (64 sondas) | 56/64 (0 fugas) | 56/64 (0 fugas) | 1/64 (0 fugas) |
+| 16K Long-Horizon Suite v2 | 0/6 (0,00%) | 0/6 (0,00%) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint BF16 de 1.830 millones de parámetros requiere en torno a 4 GB de pesos más la caché KV; la exportación NVFP4 de 3,813 GB cabe en GPUs de 8 GB, y la SuperTern-v3.5 de 2,879 GB cabe en GPUs de 6-8 GB.
-- GPU recomendadas: RTX 3090 (la referencia de las pruebas del autor), RTX 4090, RTX 4080, A100 o H100 para cargas concurrentes; en GPUs de 8 GB (RTX 3060 Ti, RTX 4060) solo caben las variantes cuantizadas.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 u 8 GB y superiores con cuantización NVFP4 o SuperTern.
-- Opciones de despliegue: vLLM con `--trust-remote-code` (el autor indica que la raíz del repositorio carga sin problemas y los sidecars quedan aislados en subdirectorios), transformers con código personalizado; no se menciona compatibilidad con llama.cpp, Ollama o TGI, y la presencia de `custom_code` la hace improbable sin conversión previa.
-- Latencia y throughput estimados: el autor reporta 1.081 tokens/s en modo batched con vLLM NVFP4 sobre RTX 3090 en arranque en frío; no se proporcionan datos de latencia por token ni de throughput en BF16.
+- **VRAM estimada**: los pesos en Neutrino ocupan 2,879 GB, mas la cache KV cuantizada a INT4 (la variante Neutrino incluye KV-QAT INT4). Con contexto moderado cabe holgadamente en 4-6 GB.
+- **GPU recomendadas**: para la variante Neutrino, RTX 3050 (6 GB), GTX 1660 Super (6 GB), RTX 4060 (8 GB) o superiores; para la NVFP4 (3,813 GB de pesos) se requiere hardware con soporte NVFP4, tipicamente generaciones Blackwell o superiores; para la BF16 (8,340 GB) se recomienda al menos 12 GB (RTX 3060 12 GB, RTX 4070, L4, A10).
+- **Consumer GPU**: si, las variantes Neutrino y NVFP4 caben en consumer.
+- **Opciones de despliegue**: la libreria es transformers con codigo personalizado (custom_code), por lo que requiere confiar en codigo remoto. No se indica disponibilidad de GGUF, Ollama, vLLM ni TGI en la informacion proporcionada.
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Benchmark clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Temple-Tiny-Nanbeige43-3B-Neutrino (este) | 1.830 M (metadatos) | No disponible | Apache 2.0 | Hugging Face, 0 descargas, autor individual | Exportaciones extremas, sidecars propios |
-| Nanbeige/Nanbeige4.3-3B | ~3 B (según nombre) | No disponible | No disponible en esta ficha | Hugging Face, modelo base oficial | Origen del ajuste; sirve como referencia BF16 |
-| Qwen2.5-1.5B-Instruct | 1.540 M | 32.768 tokens | Apache 2.0 | Ampliamente distribuido | Mismo rango de tamaño; benchmarks públicos comparables |
-| Llama 3.2 1B Instruct | 1.240 M | 131.072 tokens | Llama 3.2 Community License | Ampliamente distribuido | Mismo rango; licencia restrictiva para uso comercial |
+| Temple-Tiny-Nanbeige43-3B-Neutrino (v2) | 1.832.903.680 (pesos) | no disponible | ARC-C 24,06%; BFCL 0% | Apache-2.0 | Hugging Face, transformers |
+| Temple-Tiny-Nanbeige43-3B-NVFP4 (v2) | no disponible (8,340 -> 3,813 GB) | no disponible | ARC-C 50,09%; BFCL 100% | Apache-2.0 (misma licencia) | Hugging Face, transformers |
+| Temple-Tiny-Nanbeige43-3B-Complete (v2 BF16) | no disponible (8,340 GB) | no disponible | ARC-C 51,45%; BFCL 97,50% | Apache-2.0 | Hugging Face, transformers |
+| Nanbeige4.3-3B (modelo base) | ~3B (nominal) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de comparativas directas entre este modelo y los alternativos de la misma categoría publicadas por el autor. Las cifras de Qwen y Llama proceden de documentación pública general, no de ejecuciones conjuntas con este modelo.
+Nota: las tres variantes Temple-Tiny comparten base y ajuste, por lo que la comparativa relevante se refiere al compromiso entre compresion y calidad; no se dispone de datos para comparar con modelos de terceros de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Proyecto de autor individual con 0 descargas y 0 likes en el momento de la consulta; no cuenta con soporte comunitario ni con un proceso de publicación revisado por terceros.
-- Las métricas reportadas proceden de ejecuciones del propio autor en un único host (RTX 3090) y no han sido replicadas de forma independiente.
-- Los benchmarks de GPQA y SWE-bench se excluyen explícitamente por avisos de contaminación, lo que limita la evaluación en áreas de razonamiento avanzado y tareas de ingeniería.
-- La coherencia multi-eje es baja en cifras absolutas (87,50 % en BF16), y el autor reconoce muestras de degeneración en las evaluaciones de fusión (0 de 3 tras la soup, pero no antes).
-- El tamaño real (1.830 M parámetros en metadatos) no coincide con el nombre comercial "3B", lo que puede confundir la planificación de memoria.
-- La ventana de contexto no se publica, por lo que no debe asumirse un contexto largo sin verificarlo en el config del modelo base.
-- Idiomas soportados no disponibles; se recomienda validar el rendimiento en castellano antes de cualquier despliegue en producción.
-- El uso de `trust_remote_code` implica ejecutar código del autor; debe revisarse el repositorio antes de cargarlo en entornos productivos.
-- La licencia Apache 2.0 permite uso comercial del ajuste, pero el modelo base Nanbeige podría tener condiciones adicionales no detalladas en esta ficha.
-- Los sidecars (Engram, DFlash-2, KV-QAT, WS-Loop) son específicos de la cadena de herramientas del autor y no forman parte de una ruta de inferencia estándar; su uso en vLLM genérico no está garantizado.
+- **Perdida acusada de calidad**: la variante Neutrino cae mas de 27 puntos en ARC-Challenge y mas de 22 puntos en GPQA-Diamond respecto a BF16; BFCL pasa a 0%.
+- **Coherencia muy degradada**: Coherency-v2 da 1/64 aciertos, frente a 56/64 en BF16 y NVFP4.
+- **Tool calling no fiable**: 0% en BFCL, por lo que no debe usarse en agentes herramientas en produccion.
+- **Tareas largas fracasan**: 0/6 en el 16K Long-Horizon Suite v2 en BF16 y NVFP4, sin dato para Neutrino.
+- **Idiomas no especificados**: la ficha no detalla cobertura idiomatica.
+- **Codigo personalizado**: requiere ejecutar codigo remoto con `trust_remote_code=True` al cargar en transformers.
+- **Sesgos y alucinacion**: no disponibles en la informacion proporcionada; el riesgo de alucinacion es relevante por el bajo rendimiento en IFEval (30,50% en BF16).
+- **Licencia**: Apache-2.0, lo que permite uso comercial, pero el autor no aclara restricciones adicionales derivadas del modelo base Nanbeige4.3-3B.
+- **Metricas autoinformadas**: los benchmarks los declara el autor en la model card; no hay evidencia de evaluacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Nanbeige43-3B-Neutrino
+- Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Nanbeige43-3B-Neutrino
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Checkpoint previo mencionado en la model card: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Nanbeige43-3B-Complete
-- Variante NVFP4 mencionada: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Nanbeige43-3B-NVFP4
-- Dataset de SFT referenciado: https://huggingface.co/datasets/WaltonFuture/Riemann-8K-SFT

@@ -2,110 +2,105 @@
 
 ## Resumen
 
-`llm-jp-4.2-8b-thinking-noesis-halo-v2` es un retrofit del modelo de razonamiento japones-ingles `llm-jp/llm-jp-4.2-8b-thinking` desarrollado por LLM-jp/NII, publicado por el usuario 4ltena (Altena Works). El modelo añade la arquitectura de memoria jerarquica Noesis-Halo v2, que implementa una memoria KV de coste O(1) estricto: el consumo de GPU y RAM de host permanece constante entre 4K y 64K tokens de contexto, sin crecimiento ni volcado a disco.
+`llm-jp-4.2-8b-thinking-noesis-halo-v2` es un retrofit del modelo de razonamiento japonés-inglés `llm-jp/llm-jp-4.2-8b-thinking`, desarrollado por Altena Works (publicado bajo el usuario `4ltena`). El modelo aplica la arquitectura de memoria jerárquica de KV cache estricta O(1) denominada Noesis-Halo v2 sobre un backbone dense Llama congelado (0-bit), manteniendo los pesos originales bit a bit idénticos y añadiendo un adaptador de gist temático de 1,3 millones de parámetros.
 
-La arquitectura subyacente es un transformer causal denso de tipo Llama con 32 capas, `hidden_size = 4096`, atencion GQA (32 cabezas Q / 8 KV), contexto nativo de 65.536 tokens y tokenizador unigram byte-fallback con vocabulario de 196.608 entradas. Los pesos del backbone se mantienen sin modificar (0-bit) respecto al modelo base. Adicionalmente se incluye un adaptador codificador de giro tematico (`noesis_halo.safetensors`, 5,33 MB) y una configuracion Harmony para aislar el canal de razonamiento entre turnos.
+El modelo resuelve el problema del crecimiento continuo de memoria en inferencia de contexto largo: mantiene un uso constante de 208,28 MiB de VRAM y 2.454,4 MiB de RAM de sistema para ventanas de 4K a 64K, sin derrames a disco y con paridad de perplejidad respecto al modelo base con KV completo. Es relevante para despliegues en GPU de consumo (verificado en una RTX 5070 Ti de 16 GB) que necesiten procesar contextos de 65.536 tokens con memoria acotada.
 
-El modelo es relevante porque demuestra que es posible mantener recall de contexto largo en un modelo de 8,59B de parametros con solo 208,28 MiB de KV en GPU y 2.454,4 MiB en RAM de host, lo que abre la puerta al despliegue de contexto de 64K en GPUs de consumo como una RTX 5070 Ti de 16 GB.
+El bundle incluye el template de chat Harmony de OpenAI con aislación del canal `analysis` y purga de etiquetas think al final de cada turno, de modo que solo las respuestas `final` permanecen en la memoria de largo plazo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso tipo Llama (32 capas, `hidden_size = 4096`, GQA 32Q/8KV, `rope_theta = 500000`) + memoria Noesis-Halo v2 |
-| Parametros totales | 8,59 mil millones (backbone 0-bit sin cambios respecto al base); 1.327.105 parametros adicionales en el adaptador de giro tematico |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 65.536 tokens nativos; memoria KV constante de 4K a 64K |
-| Tipos de cuantizacion | BF16 (pesos originales); GGUF Q4_K_M y Q8_0 disponibles en el repositorio derivado `noesis-halo-v2-GGUF` |
-| Idiomas soportados | japones (`ja`) e ingles (`en`) |
-| Licencia | MITNC-1.0 (`LicenseRef-MITNC-1.0`) para las adiciones Noesis-Halo v2 y el paquete derivado; los pesos base subyacentes permanecen bajo Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 17,18 GB; `noesis_halo.safetensors`, 5,33 MB); GGUF en repo derivado |
+| Arquitectura | Dense Llama Causal Transformer (32 capas, d_model = 4096) con memoria KV jerárquica Noesis-Halo v2 |
+| Parametros totales | 8,59 mil millones (backbone); adaptador de gist adicional de 1.327.105 parámetros |
+| Parametros activos | No aplica (modelo dense) |
+| Longitud de contexto | 65.536 tokens nativos (con memoria O(1) verificada de 4K a 64K) |
+| Tipos de cuantizacion | BF16 en el repositorio principal; GGUF Q4_K_M y Q8_0 en repositorio separado |
+| Idiomas soportados | Japonés (ja) e inglés (en) |
+| Licencia | MIT para las adiciones y el bundle derivado; Apache-2.0 para los pesos base originales |
+| Formato de pesos | safetensors (17,18 GB de backbone + 5,33 MB de adaptador `noesis_halo.safetensors`); GGUF disponible por separado |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer causal denso de tipo Llama con 32 capas, `d_model = 4096`, atencion GQA con 32 cabezas de consulta y 8 de clave/valor (`d_h = 128`) y `rope_theta = 500000`. El tokenizador es unigram byte-fallback de `llm-jp-tokenizer v4.0` con 196.608 entradas y plantilla de chat OpenAI Harmony (`openai_harmony_llm_jp_4`). Los pesos de `model.safetensors` son bit-identicos a los del modelo base `llm-jp/llm-jp-4.2-8b-thinking` (SHA-256 verificado), es decir, no hubo reentrenamiento del backbone.
+El modelo parte del backbone dense Llama de `llm-jp/llm-jp-4.2-8b-thinking`: 32 capas, dimensión de modelo 4096, atención GQA con 32 cabezas Q y 8 cabezas KV (d_h = 128), `rope_theta = 500000` y tokenizador Unigram con fallback de bytes de 196.608 entradas (`llm-jp-tokenizer v4.0`). Noesis-Halo v2 añade una memoria KV jerárquica de uso constante con dos niveles: un "GPU Working Desk" fijo de `[Sink(4) | Recall(512) | RecentRing(1024)]` que ocupa 208,28 MiB, y un banco en RAM del sistema de 2.048 bloques (`384R / 512M / 768L / 384D`), diccionario de 16.384 claves y 256 episodios, fijado en 2.454,4 MiB.
 
-La innovacion tecnica reside en la capa de memoria Noesis-Halo v2, que sustituye la KV cache completa por una jerarquia de dos niveles: un "escritorio" fijo en GPU de 208,28 MiB (`Sink(4) | Recall(512) | RecentRing(1024)`) y un "banco" en RAM de host de 2.454,4 MiB con 2.048 bloques (`384R/512M/768L/384D`), un diccionario de 16.384 claves y 256 episodios. El codificador de giro tematico (`d_gist = 256`, `d_mid = 64`) aplica un blanqueado isotropico descontaminado (`alpha=0.55`, `drop_top_k=4`) y un residual de bajo rango; se entreno sobre WikiText-2 train y texto general limpio no-Claude (896 pares de entrenamiento, 224 de validacion), sin datos de benchmarks de QA ni dialogo. La validacion de recuperacion tematica muestra un aumento de Top-1 del 14,29% al 16,52% y de Top-5 del 33,93% al 42,86% respecto a los estados ocultos al 70% de profundidad. La configuracion Harmony garantiza el aislamiento del canal `analysis` y la purga del razonamiento al final del turno (`purge_seq_exact = true`, `zero_analysis_in_ring = true`).
+El adaptador auxiliar `noesis_halo.safetensors` (1.327.105 parámetros, `d_gist = 256`, `d_mid = 64`) es un codificador de gist temático entrenado con blanqueamiento isotrópico (`alpha=0.55, drop_top_k=4`) sobre 896 pares de entrenamiento y 224 de validación procedentes de WikiText-2 train y texto general limpio no-Claude, sin datos de benchmarks de QA o diálogo. Se reporta una mejora en recuperación de tema: Top-1 de 14,29% a 16,52% y Top-5 de 33,93% a 42,86% frente a estados ocultos al 70% de profundidad. El template de chat OpenAI Harmony está configurado para aislar el canal `analysis` y purgar las etiquetas think al final de cada turno.
 
 ## Capacidades
 
-- Generacion de texto en japones e ingles con razonamiento de tipo thinking.
-- Modo de razonamiento con etiquetas think, aislando el canal `analysis` del canal `final` mediante la configuracion Harmony.
-- Memoria de contexto largo de hasta 65.536 tokens con consumo KV constante (208,28 MiB en GPU, 2.454,4 MiB en RAM de host).
-- Recuperacion de entidades y abstenccion ante entidades inexistentes (verificado: `valid_entity_hit = true`, `foil_abstained = true`).
-- Purga de memoria revocada sin fugas (`revoked_zero_leak = true`).
-- Conversacion multi-turno con memoria episodica en el banco de host.
-- Codigo, matematicas: no se han documentado capacidades especificas en la informacion disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente: no disponibles en la informacion proporcionada.
-- Vision y audio: no soportados.
+- Generación de texto conversacional multilingüe en japonés e inglés.
+- Modo de razonamiento con trace de pensamiento (thinking) canalizado mediante el template Harmony.
+- Memoria de contexto largo con uso constante de VRAM y RAM (0 B de crecimiento de 4K a 64K tokens).
+- Recuperación de información en flujos de streaming de 64K (798,5 tok/s reportados en la verificación).
+- Aislación de etiquetas think para que solo los mensajes `final` persistan en la memoria de largo plazo.
+- Recuperación temática mediante el adaptador de gist con recuperación Top-5 verificada del 42,86%.
+- Compatibilidad con `transformers` y endpoints compatibles con TGI.
+- Motor de inferencia C++17/CUDA propio (`llama.cpp-noesis`) y cuantizaciones GGUF Q4_K_M y Q8_0.
 
 ## Casos de uso
 
-- Atencion al cliente en japones con historial largo: el modelo gestiona conversaciones multi-turno de hasta 64K tokens con consumo KV constante de 208,28 MiB en GPU, lo que permite mantener sesiones extensas en una sola GPU de consumo.
-- Procesamiento de documentos extensos en japones: analisis de informes o contratos de decenas de miles de tokens gracias al contexto nativo de 65.536 tokens y al banco de memoria de host con 2.048 bloques.
-- Razonamiento con etiquetas think aislado para aplicaciones sensibles: el canal `analysis` se purga al final del turno y no se persiste en el anillo de memoria, evitando filtrar el razonamiento interno en los outputs.
-- Despliegue en GPU de consumo: con el formato GGUF Q4_K_M disponible, el modelo cabe en GPUs de 16 GB como la RTX 5070 Ti empleada en la verificacion del autor, manteniendo recall a 64K.
-- Revision de codigo o asistencia tecnica bilingue japones-ingles: el modelo soporta ambos idiomas y la memoria jerarquica permite mantener el contexto de repositorios o conversaciones tecnicas largas.
-- Sistemas de recuperacion con abstenccion: la verificacion de "foil abstention" indica que el modelo puede rechazar entidades inexistentes en lugar de alucinarlas, útil en sistemas de QA sobre bases de conocimiento.
+- Documentación técnica en japonés con contexto extenso: el modelo mantiene 64K tokens nativos con memoria fija de 208 MiB en GPU, lo que permite procesar manuales o bases de código completas sin crecimiento de VRAM en producción.
+- Sistemas de atención al cliente bilingües: la combinación de razonamiento con purga de etiquetas think y memoria episódica de 256 episodios permite mantener coherencia entre turnos largos sin exponer el canal `analysis` al usuario final.
+- Aplicaciones embebidas o de escritorio con GPU de 16 GB: la verificación completa se realizó en una RTX 5070 Ti, lo que indica viabilidad de despliegue en hardware de consumo con cuantización Q4_K_M.
+- Análisis de logs o informes de streaming largo: el recall en streaming a 798,5 tok/s y la recuperación de memoria revocada sin fugas (`revoked_zero_leak = true`) son adecuados para procesar flujos de datos continuos.
+- Investigación en inferencia con memoria jerárquica: el repositorio incluye métricas de verificación de invariantes (causalidad sin lookahead, identidad en corto contexto, paridad de perplejidad) que permiten reproducir los experimentos.
+- Integración en pipelines de agentes con tool calling heredado del modelo base: la compatibilidad con el template Harmony y el endpoint type de TGI facilita el despliegue en entornos existentes que ya usan el base `llm-jp-4.2-8b-thinking`.
 
 ## Benchmarks y rendimiento
 
-| Configuracion | PPL completo-KV | PPL modelo | ΔPPL total | ΔPPL tardio | KL | Top-1 |
+Los datos publicados corresponden a la verificación del retrofit, no a benchmarks estándar de razonamiento o código:
+
+| Configuracion | PPL completas (full-KV) | PPL (modelo) | ΔPPL (todo) | ΔPPL (tardio) | KL | Top-1 |
 |---|---|---|---|---|---|---|
 | Noesis-Halo v2 (O1-Std, Chunk=8, K=512) | 8,9431 | 8,9282 | -0,167% | -0,301% | 0,00183 | 98,19% |
-| Ventana deslizante (K=0) | 8,9431 | 9,1145 | +1,917% | +3,923% | 0,07276 | 92,18% |
-
-Perplejidad medida sobre WikiText-2 TEST con `T = 2048`. El modelo Noesis-Halo v2 mantiene paridad de perplejidad con la KV completa (-0,167%) mientras la ventana deslizante degrada un 1,917%.
+| Línea base sliding-window (K=0) | 8,9431 | 9,1145 | +1,917% | +3,923% | 0,07276 | 92,18% |
 
 | Invariante | Resultado | Medicion |
 |---|---|---|
-| Integridad de pesos del backbone | PASS | diff 0-bit (SHA-256 de `model.safetensors`) |
-| Identidad en contexto corto (`T = 1024`) | PASS | `diff_bits = 0`, `max_abs = 0.0` |
-| Causalidad sin lookahead | PASS | `diff_bits = 0`, delta futuro 30,0469 |
+| Integridad del backbone | PASS | 0-bit diff, SHA-256 verificado |
+| Identidad en contexto corto (T=1024) | PASS | diff_bits = 0, max_abs = 0,0 |
+| Causalidad sin lookahead | PASS | diff_bits = 0, max_abs = 0,0 (delta futuro 30,0469) |
 | Crecimiento GPU/RAM/disco de 4K a 64K | PASS | 0 B GPU / 0 B RAM / 0 B disco |
-| Purga de memoria revocada y abstenccion | PASS | `revoked_zero_leak = true`, `foil_abstained = true` |
+| Zero-leak en memoria revocada y abstención | PASS | revoked_zero_leak = true, foil_abstained = true, valid_entity_hit = true |
 
-Recall en streaming a 64K con velocidad de 798,5 tok/s (resultados detallados truncados en la informacion disponible).
+No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el escenario verificado por el autor utiliza una GPU de 16 GB (RTX 5070 Ti) con el backbone en BF16 y el escritorio KV de 208,28 MiB en GPU. Los pesos BF16 ocupan 17,18 GB, por lo que en 16 GB la inferencia requiere la variante cuantizada GGUF Q4_K_M o Q8_0 del repositorio derivado.
-- RAM de host: 2.454,4 MiB fijos para el banco de memoria jerarquica, independientemente de la longitud del contexto (4K a 64K).
-- GPU recomendadas: RTX 5070 Ti 16 GB (verificada por el autor); para BF16 completo se necesitan GPUs con al menos 20 GB (A100 40GB, H100, RTX 4090 24GB).
-- Cabe en GPU de consumo: si, con cuantizacion GGUF Q4_K_M/Q8_0 en GPUs de 16 GB o superiores.
-- Opciones de despliegue: transformers, text-generation-inference (endpoints compatibles), motor C++17/CUDA `Altena-Works/llama.cpp-noesis`, GGUF para llama.cpp.
-- Latencia y throughput: 798,5 tok/s en streaming a 64K segun la verificacion del autor en una RTX 5070 Ti.
+- VRAM de inferencia: aproximadamente 17,2 GB en BF16 para los pesos del backbone más 208,28 MiB fijos de KV en GPU; el banco de memoria en RAM del sistema ocupa 2.454,4 MiB.
+- Con cuantización Q4_K_M (GGUF separado) el backbone puede reducirse a una fracción del peso BF16, aunque no se publica el tamaño exacto del archivo.
+- GPU de referencia de la verificación: una RTX 5070 Ti de 16 GB.
+- GPU recomendadas para despliegue en BF16: A100, H100 o RTX 4090 para pesos sin cuantizar; en GPU de consumo de 16 GB conviene usar GGUF Q4_K_M.
+- Opciones de despliegue: `transformers`, Text Generation Inference (endpoints compatibles), `llama.cpp-noesis` (C++17/CUDA17) y los GGUF Q4_K_M/Q8_0 del repositorio hermano.
+- Rendimiento en streaming: 798,5 tok/s reportados en la verificación de recuperación a 64K.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Memoria KV | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `llm-jp-4.2-8b-thinking-noesis-halo-v2` | 8,59B | 65.536 | O(1): 208,28 MiB GPU + 2.454,4 MiB RAM | MITNC-1.0 + Apache-2.0 (base) | Hugging Face, GGUF, llama.cpp-noesis |
-| `llm-jp/llm-jp-4.2-8b-thinking` (base) | 8,59B | 65.536 | KV completa, crece con el contexto | Apache-2.0 | Hugging Face, transformers |
-| Ventana deslizante (K=0) sobre el mismo backbone | 8,59B | 65.536 | Fija, sin memoria episodica | Apache-2.0 | Configuracion interna de Noesis-Halo |
-
-Frente al modelo base, Noesis-Halo v2 conserva el contexto de 65.536 tokens con memoria constante y paridad de perplejidad (-0,167%), mientras que la KV completa escala linealmente con la longitud. Frente a la ventana deslizante, mejora la perplejidad tardia en 4,2 puntos porcentuales y el Top-1 en 6,01 puntos.
+| `4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2` | 8,59 B dense | 65.536 | 208,28 MiB GPU fijos (4K–64K) | MIT + Apache-2.0 | Hugging Face, GGUF |
+| `llm-jp/llm-jp-4.2-8b-thinking` (base) | 8,59 B dense | 65.536 | KV completo creciente con la longitud | Apache-2.0 | Hugging Face |
+| Línea base sliding-window (K=0, verificación) | 8,59 B dense | no disponible | sin memoria de largo plazo | no disponible | solo en la verificación del paper |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta japones e ingles; el rendimiento en otras lenguas no esta documentado.
-- El backbone no fue reentrenado: las capacidades de codigo, matematicas y tool calling heredan las del modelo base y no se han verificado de forma independiente en esta ficha.
-- El adaptador de giro tematico se entreno con datos de WikiText-2 y texto general limpio; su recall tematico es limitado (Top-1 del 16,52%, Top-5 del 42,86%), por lo que la recuperacion de informacion muy especifica en contexto largo puede fallar.
-- Licencia MITNC-1.0 con clausulas no estandar: revisar el archivo LICENSE antes de uso comercial; los pesos base siguen bajo Apache-2.0.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha; no existe validacion externa de la comunidad.
-- La verificacion se realizo en una sola GPU (RTX 5070 Ti) por el autor; no hay datos de latencia en otros hardware.
-- El recuento de parametros del modelo no esta verificado por la plataforma; las cifras de VRAM derivadas de pesos BF16 pueden variar segun la implementacion.
-- La memoria episodica en RAM de host (2.454,4 MiB) debe presupuestarse en servidores multiusuario, ya que se asigna por instancia.
+- Solo se ha evaluado en japonés e inglés; el rendimiento en otros idiomas no está documentado.
+- El adaptador de gist se entrenó exclusivamente con datos de WikiText-2 y texto general limpio, sin datos de QA ni diálogo, por lo que su generalización a dominios conversacionales puede ser limitada.
+- La purga de etiquetas think al final de turno implica que el razonamiento intermedio no persiste; si una tarea requiere encadenar razonamientos entre turnos, hay que forzarlo explícitamente.
+- La licencia MIT cubre las adiciones y el bundle derivado, pero los pesos base originales siguen bajo Apache-2.0; es necesario cumplir ambas licencias en producción.
+- El repositorio principal incluye pesos BF16 de 17,18 GB por lo que no cabe en GPU de consumidor de 16 GB sin cuantizar.
+- El modelo no dispone todavía de hábitos de likes estrechos (0 likes) y 155 descargas en el momento de la ficha, por lo que la validación comunitaria es limitada.
+- Las métricas de verificación se obtuvieron en un único entorno (RTX 5070 Ti); no se reportan pruebas en otros aceleradores o stacks de inferencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2
+- Modelo en Hugging Face: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2
+- Versión GGUF: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2-GGUF
 - Modelo base: https://huggingface.co/llm-jp/llm-jp-4.2-8b-thinking
-- GGUF cuantizado: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2-GGUF
-- Repositorio Noesis-Halo: https://github.com/Altena-Works/Noesis-Halo
-- Motor llama.cpp-noesis: https://github.com/Altena-Works/llama.cpp-noesis
-- Verificacion de integridad: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2/blob/main/noesis_halo_verification.json
-- Metricas: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2/blob/main/noesis_halo_metrics.json
-- Licencia MITNC-1.0: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2/blob/main/LICENSE
-- Licencia Apache-2.0 base: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2/blob/main/LICENSE-APACHE-2.0
+- Repositorio de implementación: https://github.com/Altena-Works/Noesis-Halo
+- Motor C++17/CUDA: https://github.com/Altena-Works/llama.cpp-noesis
+- Verificación de pesos: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2/blob/main/noesis_halo_verification.json
+- Métricas: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2/blob/main/noesis_halo_metrics.json
+- Licencia MIT: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2/blob/main/LICENSE
+- Licencia Apache-2.0 del upstream: https://huggingface.co/4ltena/llm-jp-4.2-8b-thinking-noesis-halo-v2/blob/main/LICENSE-APACHE-2.0

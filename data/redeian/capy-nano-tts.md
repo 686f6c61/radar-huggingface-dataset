@@ -2,97 +2,106 @@
 
 ## Resumen
 
-Capy Nano TTS v0.2.5 es un modelo de sintesis de voz (text-to-speech) desarrollado por redeian, orientado a la conversion de texto a audio en tailandes con soporte de cambios de codigo a ingles (code-switch th/en). Su rasgo diferencial es el despliegue en CPU y dispositivos de borde (edge): el grafo ONNX en streaming cuantizado en INT8_MIN ocupa 992.441 bytes (0,992 MB) y no requiere GPU, lo que lo hace adecuado para entornos con recursos muy limitados.
+Capy Nano TTS v0.2.5 es un modelo de síntesis de voz (text-to-speech) orientado al tailandés, desarrollado por el usuario redeian, diseñado para ejecutarse en CPU y dispositivos de borde (edge) con un grafo ONNX en streaming de apenas 0,99 MB en cuantización INT8_MIN. Incluye dos voces predefinidas (`clean_male` como voz por defecto y `clean_female`) y genera audio mono a 24 kHz. El repositorio incluye además una versión más reciente, v0.3, con 647.000 parámetros y 1,9 MB, que añade inglés y tailandés con soporte de code-switching.
 
-El modelo genera audio mono a 24 kHz con dos voces seleccionables (`clean_male`, voz por defecto en la demo web, y `clean_female`), cada una representada por un vector de 224 valores float32 de apenas 896 bytes. El checkpoint PyTorch de referencia contiene 804.671 parametros en la exportacion de dos voces, lo que sitúa al modelo en la categoria de los TTS ultra-ligeros.
+El problema que resuelve es la síntesis de voz offline de muy bajo coste computacional para tailandés, con soporte de cambio de idioma (code-switch) tailandés-inglés, pensado para entornos sin GPU y sin conexión. Su relevancia radica en el tamaño extremo del modelo (menos de 1 MB en ONNX INT8) y en el soporte de streaming incremental con estado persistente, lo que permite integrarlo en navegadores (ONNX Runtime Web) y en dispositivos con recursos muy limitados.
 
-Es relevante ahora porque cubre un nicho concreto de TTS en tailandes, un idioma con relativamente poca oferta open source, y lo hace con licencia Apache 2.0, un formato ONNX Runtime portable, soporte de streaming por chunks y un paquete offline completo con demo en navegador. La evaluacion se ha hecho con un proxy ASR (Pruksa-Stream) sobre 16 prompts retenidos y 3 prompts largos, con CER medio de 0,0325 y 0,2704 respectivamente en la configuracion INT8_MIN enviada.
+La arquitectura subyacente es un modelo de secuencia a secuencia con estado (encoder/decoder con memorias KV, buffers de convolución, estado de fase y solapamiento OLA), exportado a ONNX con cuantización INT8_MIN por fila. El checkpoint PyTorch B3 tiene 804.671 parámetros en la exportación de dos voces.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal secuencial con estado (grafo ONNX en streaming con tensores de estado `enc_kv`, `dec_kv`, `enc_pos`, `dec_pos`, `stem_buf`, `conv_buf`, `phase_state`, `ola_tail`, `noise_pos`); arquitectura base no detallada por el autor |
-| Parametros totales | 804.671 (exportacion PyTorch de dos voces); modelo ONNX INT8_MIN de 0,992 MB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada por ventanas de chunks: `chunk_init=36`, `chunk_step=8`, lookahead de 8 ids de fonema) |
-| Tipos de cuantizacion | INT8_MIN (perrow), FP32 ONNX, FP32 PyTorch |
-| Idiomas soportados | tailandes (th) e ingles (en), con code-switch th/en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (streaming), PyTorch `.pt`, vectores de voz `.bin` (float32), `vocab.json`, `prompt_ids.json` |
+| Arquitectura | Encoder-decoder con estado (KV de encoder y decoder, buffers de convolución, estado de fase, OLA tail y noise_pos) exportado a ONNX en streaming |
+| Parametros totales | 804.671 parámetros en la exportación de dos voces (checkpoint PyTorch B3); v0.3 declara 647.000 parámetros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS por fonemas; ventana de streaming con `chunk_init=36`, `chunk_step=8` y lookahead de 8 ids de fonema) |
+| Tipos de cuantizacion | INT8_MIN por fila (grafo ONNX de 992.441 bytes); también FP32 en ONNX y PyTorch |
+| Idiomas soportados | Tailandés (th) e inglés (en); v0.2.5 es tailandés primero con soporte de code-switch; v0.3 añade inglés |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`capy_nano_tts_stream_int8_min_perrow.onnx`), PyTorch (`capy_nano_tts.pt`), vectores de voz en `.bin` (float32), vocabulario en JSON |
 
 ## Arquitectura y entrenamiento
 
-El autor publica un grafo ONNX en streaming con estado explicito: el modelo mantiene tensores como `enc_kv` y `dec_kv` (claves y valores de encoder/decoder), posiciones (`enc_pos`, `dec_pos`), buffers de convolucion y estado de fase, ademas de un buffer OLA y una posicion de ruido. Esto sugiere una arquitectura autoregresiva o semi-autorregresiva con atencion cacheada y un vocoder integrado, aunque la ficha no detalla el tipo exacto de transformer o red. La inferencia se realiza por chunks con `chunk_init=36` y incrementos de 8, con un lookahead de 8 ids de fonema; el autor advierte que `chunk_init=8` empeora notablemente la calidad.
+El modelo es un sistema TTS neuronal con encoder y decoder recurrentes con estado explícito. El grafo ONNX en streaming mantiene tensores de estado entre pasos: `enc_kv`, `dec_kv`, `enc_pos`, `dec_pos`, `stem_buf`, `conv_buf`, `phase_state`, `ola_tail` y `noise_pos`. La síntesis se realiza por bloques: un bloque inicial de 36 fonemas (`chunk_init=36`) y bloques sucesivos de 8 fonemas (`chunk_step=8`), con un lookahead de 8 ids de fonema. El modelo trabaja sobre ids de fonema (vocabulario de 179 entradas, 115 símbolos de fonema) y una representación de voz de 224 dimensiones float32 por voz.
 
-No se han publicado detalles del numero de tokens de entrenamiento, composicion exacta del dataset ni si hubo RLHF o DPO. La unica referencia a datos es el dataset `pythainlp/MakHamTTS-dataset`, lo que indica un entrenamiento en tailandes sobre MakHamTTS con posible añadido de datos en ingles para el code-switching. El modelo se exporta a ONNX Runtime Web 1.20.1 para ejecucion en navegador y en CPU. La version evaluada es la "B3 female HF -8 dB + INT8_MIN"; el autor indica que la variante B4 (-10 dB) fue rechazada por su mayor CER en prompts largos (0,3042 frente a 0,2635 de B3 en FP32).
+El entrenamiento se apoya en el dataset `pythainlp/MakHamTTS-dataset`. La model card no detalla el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La evaluación se realizó con un proxy ASR denominado "Small Pruksa-Stream ASR" sobre 16 prompts retenidos (8 femeninos y 8 masculinos) y 3 prompts largos, usando CER (character error rate) como métrica. No se realizó una re-ejecución completa del benchmark de v0.2.4 para v0.2.5.
 
 ## Capacidades
 
-- Generacion de voz en tailandes a 24 kHz mono con dos voces (`clean_male` por defecto, `clean_female`).
-- Soporte de code-switch tailandes/ingles dentro de una misma locucion.
-- Streaming por chunks con estado persistente, pensado para inferencia incremental en CPU y navegador.
-- Ejecucion offline sin GPU mediante ONNX Runtime (escritorio, movil o web con ONNX Runtime Web).
-- Entrada basada en ids de fonema (vocabulario de 179 simbolos, 115 fonemas en `vocab.json`), con pipeline G2P FastThaiG2P/misaki-js en el paquete offline.
-- Presets de texto precomputados en `prompt_ids.json` (nueve presets SME) con fonemas separados para voz masculina y femenina.
-- No dispone de tool calling, modo "thinking", vision ni audio de entrada; es exclusivamente TTS.
+- Generación de voz tailandesa a 24 kHz mono con dos voces seleccionables (`clean_male` por defecto y `clean_female`).
+- Soporte de code-switching tailandés-inglés (etiqueta `code-switch`), relevante para texto tailandés con términos en inglés.
+- Síntesis en streaming con estado persistente, adecuada para reproducción incremental y baja latencia.
+- Ejecución offline en CPU y dispositivos de borde mediante ONNX Runtime (también ONNX Runtime Web 1.20.1 en navegador).
+- Cuantización INT8_MIN que reduce el grafo a menos de 1 MB, permitiendo despliegue en entornos con memoria muy limitada.
+- Nueve textos predefinidos de presets SME (`prompt_ids.json`) con ids de fonema precalculados para voz femenina y masculina.
+- No es un pipeline de `transformers`; la interfaz es el grafo ONNX de streaming o la demo web.
+- No se declaran capacidades de vision, audio de entrada, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Avisos y mensajes de cola en comercios y cajeros: los presets SME de `prompt_ids.json` permiten precomputar fonemas y activar la sintesis al instante en dispositivos de borde con CPU, sin conexion.
-- Lectura de notificaciones en apps moviles tailandesas: el modelo de menos de 1 MB INT8 se integra en el cliente y sintetiza avisos en tailandes o en mezcla tailandes/ingles sin enviar texto a la nube.
-- Asistentes de voz embebidos en IoT y kioscos: con 0,992 MB de grafo ONNX y estado por chunk, cabe en microcontroladores con ONNX Runtime o en browsers via ONNX Runtime Web 1.20.1.
-- Accesibilidad en pantallas y webs tailandesas: la demo en navegador (`redeian.github.io/capy-nano-tts`) y el paquete offline muestran como homologante de lectura en tiempo real sin servidor.
-- Contenido educativo con terminos tecnicos en ingles: el soporte de code-switch th/en permite leer frases como "open file" o "CPU" dentro de narraciones en tailandes sin cambiar de voz.
-- Prototipado de narracion para audiolibros y tutoriales en tailandes: dos voces permiten alternar narrador y personaje en el mismo flujo con solo cambiar el vector de voz de 896 bytes.
-- Evaluacion y benchmarking de ASR en tailandes: el modelo genera audio controlado con texto conocido, util para construir datasets de prueba de sistemas de reconocimiento de voz.
+- Atención al cliente por voz en tailandés: el modelo puede sintetizar respuestas en tiempo real en entornos de call center sin GPU, gracias a su ejecución en CPU con ONNX Runtime y a su tamaño inferior a 1 MB, lo que reduce costes de infraestructura.
+- Anuncios y avisos en comercios y transporte público: integración en dispositivos de borde (reproductores, paneles, altavoces) que necesitan generar locuciones tailandesas offline con dos voces, sin depender de servicios en la nube.
+- Demos web en navegador: la inclusión de ONNX Runtime Web y del paquete offline en la release de GitHub permite ejecutar la síntesis directamente en el navegador del usuario, útil para prototipos y pruebas de accesibilidad.
+- Lectura de texto en aplicaciones móviles sin conexión: para apps de lectura, navegación o asistencia que requieren TTS tailandés en dispositivos con recursos limitados y sin acceso a red.
+- Sistemas de megafonía y automatización industrial: avisos pregrabados dinámicos generados en el propio dispositivo, con la ventaja de no requerir conectividad ni almacenamiento de audio pregenerado.
+- Investigación en TTS de bajo coste: como línea base reproducible (licencia Apache-2.0, grafo ONNX y checksums incluidos) para estudiar compresión INT8, streaming con estado y code-switching tailandés-inglés.
+- Integración en pipelines de CI/CD para pruebas de regresión de audio: los checksums SHA-256 y la configuración exacta de runtime permiten verificar que las actualizaciones del modelo no degradan la calidad (CER) en conjuntos fijos de prompts.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con Pruksa-Stream ASR como proxy sobre 16 prompts retenidos (8 femeninos y 8 masculinos) y 3 prompts largos. El autor indica que no se reejecuto el benchmark completo de v0.2.4 para v0.2.5.
+Los datos disponibles corresponden a la evaluación con el proxy ASR "Small Pruksa-Stream" sobre 16 prompts retenidos y 3 prompts largos, con `chunk_init=36`.
 
-| Modelo | CER medio en 16 prompts retenidos | CER medio en 3 prompts largos |
+| Modelo | CER medio (16 prompts retenidos) | CER medio (3 prompts largos) |
 |---|---:|---:|
 | v0.2.4 base (PyTorch FP32) | 0,0333 | 0,2816 |
 | B3 PyTorch FP32 | 0,0173 | 0,2635 |
-| B3 ONNX FP32 (`chunk_init=36`) | 0,0269 | 0,2647 |
-| B3 ONNX INT8 (`chunk_init=36`) | 0,0309 | 0,2726 |
-| B3 ONNX INT8_MIN (enviado, `chunk_init=36`) | 0,0325 | 0,2704 |
-| B4 (-10 dB, PyTorch) — rechazado | 0,0326 | 0,3042 |
+| B3 ONNX FP32 (chunk_init=36) | 0,0269 | 0,2647 |
+| B3 ONNX INT8 (chunk_init=36) | 0,0309 | 0,2726 |
+| B3 ONNX INT8_MIN (enviado, chunk_init=36) | 0,0325 | 0,2704 |
+| B4 (-10 dB, PyTorch) rechazado | 0,0326 | 0,3042 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un modelo TTS. No se han publicado mediciones de MOS (Mean Opinion Score) ni comparativas con otros TTS en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar de LLM, ya que el modelo es un sistema TTS y no un modelo de lenguaje. La model card indica que no se re-ejecutó el benchmark completo de v0.2.4 para v0.2.5.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el grafo INT8_MIN de 0,992 MB cabe en memoria RAM del orden de decenas de megabytes junto con ONNX Runtime.
-- GPU recomendadas: no aplica; el autor disena y valida el modelo para `CPUExecutionProvider` con `intra_op_num_threads=2` e `inter_op_num_threads=1`.
-- Cabe en GPU de consumo y en CPU de consumo sin problema; tambien en navegador mediante ONNX Runtime Web 1.20.1.
-- Opciones de despliegue: ONNX Runtime (Python, C++, movil), ONNX Runtime Web en navegador, o el paquete offline del release de GitHub con `serve.py`. No es un pipeline de `transformers`.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El diseno por chunks (`chunk_init=36`, `chunk_step=8`, lookahead de 8 ids) implica sintesis incremental, pero no se publican cifras de tiempo real factor (RTF).
-- El checkpoint PyTorch `capy_nano_tts.pt` ocupa 3.625.815 bytes y puede ejecutarse en CPU para desarrollo.
+- VRAM estimada para inferencia: no aplica en CPU; el grafo ONNX INT8_MIN ocupa 992.441 bytes (0,99 MB) y el checkpoint PyTorch B3 3.625.815 bytes (unos 3,6 MB). La memoria de trabajo depende de los tensores de estado del streaming, no cuantificada en la model card.
+- GPU recomendadas: no se especifican; el modelo está orientado a CPU y edge. No se declara soporte de aceleración GPU en la documentación proporcionada.
+- Cabe en GPU de consumo: sí, por tamaño (menos de 1 MB en ONNX), aunque no se documenta el rendimiento en GPU; el diseño apunta a CPU.
+- Opciones de despliegue: ONNX Runtime (Python, con `onnxruntime`), ONNX Runtime Web 1.20.1 en navegador y el paquete offline de la release de GitHub. No es compatible con el pipeline `transformers`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Configuración de runtime recomendada: `intra_op_num_threads=2`, `inter_op_num_threads=1`, proveedor `CPUExecutionProvider`; `chunk_init=36` obligatorio para la calidad declarada (`chunk_init=8` es notablemente peor).
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas con otros modelos TTS en la informacion disponible. Los unicos puntos de comparacion internos son las variantes del propio modelo (v0.2.4 base, B3 FP32, B3 INT8, B3 INT8_MIN, B4) mostradas en la tabla de benchmarks. Los modelos TTS open source en tailandes son escasos y no se dispone de datos de rendimiento de alternativas en la informacion proporcionada, por lo que no se puede elaborar una comparativa cuantitativa fiable.
+No se han proporcionado datos de modelos comparables en la información disponible. La model card únicamente compara variantes internas del propio modelo (v0.2.4 base, B3 PyTorch FP32, B3 ONNX FP32, B3 ONNX INT8, B3 ONNX INT8_MIN y B4 rechazado), cuyos resultados figuran en la sección de benchmarks.
+
+| Modelo | Parametros | Contexto | CER (16 prompts) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Capy Nano TTS v0.2.5 (INT8_MIN) | 804.671 (exportación 2 voces) | No disponible | 0,0325 | Apache-2.0 | Hugging Face y GitHub release |
+| Capy Nano TTS v0.3 | 647.000 | No disponible | No disponible (test de escucha en curso) | Apache-2.0 (heredada del repositorio) | Hugging Face (`capy/model.bin`) |
+| Alternativas externas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La evaluacion se limita a 16 prompts retenidos y 3 prompts largos con un ASR proxy; no hay MOS ni pruebas con hablantes nativos reportadas.
-- El CER en prompts largos (0,2704 en INT8_MIN) es notablemente alto, lo que indica degradacion en locuciones extensas; para textos largos conviene trocear o revisar la salida.
-- La calidad depende criticamente de `chunk_init=36`; con `chunk_init=8` el autor advierte que empeora de forma perceptible.
-- La cuantizacion INT8_MIN introduce una penalizacion de CER de aproximadamente 0,015 puntos frente a FP32 en los 16 prompts retenidos; si la calidad es critica, usar la variante FP32.
-- Solo cubre tailandes e ingles con code-switch; no hay soporte de otros idiomas ni de voz clonada arbitraria (solo dos voces fijas).
-- La entrada es por ids de fonema, no por texto crudo: es necesario preprocesar con un G2P (FastThaiG2P/misaki-js) compatible, y errores en el G2P se propagan al audio.
-- Aunque la licencia es Apache 2.0, el modelo incluye datos derivados de `pythainlp/MakHamTTS-dataset`; conviene revisar los terminos del dataset antes de un uso comercial a gran escala.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el modelo se creo el 29 de diciembre de 2026; no hay historial de mantenimiento ni comunidad que valide su robustez en produccion.
-- El campo `inference: false` en la model card indica que no funciona con la inferencia estandar de Hugging Face; requiere el runtime ONNX propio.
+- El modelo está orientado al tailandés; el soporte de inglés en v0.2.5 se limita al code-switching y la calidad en inglés no está cuantificada en la model card.
+- El CER en prompts largos es alto (0,2704 en el conjunto de 3 prompts largos), lo que indica degradación en secuencias extensas.
+- La evaluación se basa en un proxy ASR ("Small Pruksa-Stream") con solo 16 prompts retenidos y 3 largos; no sustituye a una evaluación perceptual completa, y no se re-ejecutó el benchmark completo de v0.2.4.
+- `chunk_init=36` es obligatorio para la calidad declarada; usar `chunk_init=8` empeora notablemente el resultado.
+- No es un pipeline de `transformers`; requiere integración manual con ONNX Runtime y gestión explícita de los tensores de estado.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; al ser un TTS, el riesgo principal es la mala pronunciación o la distorsión de audio más que la generación de contenido falso.
+- Licencia Apache-2.0: permite uso comercial con atribución y cumplimiento de las condiciones de la licencia; no se declaran restricciones adicionales.
+- La versión v0.3 está en el repositorio con un test de escucha aún en curso, por lo que su calidad no está validada.
+- El repositorio figura con 0 descargas y 1 like en el momento de la consulta, lo que indica un proyecto muy reciente (creado el 29 de diciembre de 2026) y con poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/redeian/capy-nano-tts
 - Demo en navegador: https://redeian.github.io/capy-nano-tts/
-- Release GitHub con paquete offline: https://github.com/redeian/capy-nano-tts/releases/tag/v0.2.5
-- Repositorio GitHub: https://github.com/redeian/capy-nano-tts
-- Guia del modelo: `V025_B3_HF.md` (en el repositorio de Hugging Face)
-- Model card extendida: `MODEL_CARD.md` (en el repositorio de Hugging Face)
-- Dataset de entrenamiento: https://huggingface.co/datasets/pythainlp/MakHamTTS-dataset
+- Release v0.2.5 en GitHub: https://github.com/redeian/capy-nano-tts/releases/tag/v0.2.5
+- Test de escucha v0.3: https://redeian.github.io/capy-nano-tts/listen/
+- Model card v0.3: https://huggingface.co/redeian/capy-nano-tts/blob/main/v0.3/MODEL_CARD.md
+- Avisos v0.3: https://huggingface.co/redeian/capy-nano-tts/blob/main/v0.3/NOTICE.md
+- Guía del modelo: https://huggingface.co/redeian/capy-nano-tts/blob/main/V025_B3_HF.md
+- Model card: https://huggingface.co/redeian/capy-nano-tts/blob/main/MODEL_CARD.md
+- Dataset: https://huggingface.co/datasets/pythainlp/MakHamTTS-dataset

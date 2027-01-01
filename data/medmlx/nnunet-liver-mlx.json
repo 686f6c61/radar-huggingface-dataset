@@ -5,17 +5,18 @@
   "author": "MedMLX",
   "url": "https://huggingface.co/MedMLX/nnunet-liver-mlx",
   "created_at": "2026-10-13T01:41:57.000Z",
-  "updated_at": "2026-12-30T18:55:50.000Z",
+  "updated_at": "2027-01-01T02:40:08.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
-  "library": "mlx",
+  "library": "medmlx",
   "languages": [
     "en"
   ],
   "tags": [
-    "mlx",
+    "medmlx",
     "nnunet-liver",
+    "mlx",
     "native-mlx",
     "apple-silicon",
     "medical-imaging",
@@ -31,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 180,
+  "downloads_30d": 184,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

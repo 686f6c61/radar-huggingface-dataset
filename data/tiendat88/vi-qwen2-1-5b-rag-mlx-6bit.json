@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/Vi-Qwen2-1.5B-RAG-mlx-6bit",
+  "slug": "tiendat88-vi-qwen2-1-5b-rag-mlx-6bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/Vi-Qwen2-1.5B-RAG-mlx-6bit",
+  "created_at": "2027-01-01T00:51:01.000Z",
+  "updated_at": "2027-01-01T00:53:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen2",
+    "6-bit",
+    "text-generation",
+    "conversational",
+    "vi",
+    "base_model:AITeamVN/Vi-Qwen2-1.5B-RAG",
+    "base_model:quantized:AITeamVN/Vi-Qwen2-1.5B-RAG",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 1265943499,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "AITeamVN/Vi-Qwen2-1.5B-RAG",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,92 +2,109 @@
 
 ## Resumen
 
-`Grawnch/nemochonk-nano-95b-wv82-351-slipknot-nvfp4-wip` es un repositorio de pesos publicado en Hugging Face por el usuario Grawnch. Por el identificador del repositorio se deduce que se trata de una variante derivada de un modelo de la familia Nemotron (prefijo "nemo"), con un tamaño nominal de 95 mil millones de parámetros ("95b"), un identificador de versión interno ("wv82-351"), un sufijo temático ("slipknot") y una cuantización en formato NVFP4 ("nvfp4"), todo ello marcado como trabajo en curso ("wip").
+NemoChonk-Nano-95B-A7B-3.51bpw-NVFP4-Weave (identificador de repo `Grawnch/nemochonk-nano-95b-wv82-351-slipknot-nvfp4-wip`) es una cuantizacion derivada del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo de arquitectura Mixture of Experts con 95.000 millones de parametros totales y 7.000 millones activos, orientado a tareas de texto e imagen (`image-text-to-text`). El autor, Grawnch, publica esta variante optimizada para velocidad y VRAM de consumo, con un diseno de cuantizacion mixta que combina NVFP4 en las proyecciones principales y un esquema QTIP-V3 Dual-Slab en los expertos enrutados.
 
-El repositorio ocupa 48,6 GB, lo que es coherente con un modelo del orden de 95B parámetros almacenado en precisión de 4 bits (NVFP4), aunque no se ha publicado información sobre la arquitectura exacta, el proceso de entrenamiento ni el origen de los pesos base. El modelo no cuenta con pipeline declarado, ni licencia, ni idiomas especificados en la información disponible, y registra 19 descargas y 0 "likes" en el momento de la consulta.
-
-Su relevancia actual es limitada pero informativa: se trata de un experimento de cuantización NVFP4 sobre un modelo grande, un formato de precisión de 4 bits diseñado para GPUs Blackwell de NVIDIA, lo que lo convierte en un caso de interés para quienes evalúan el despliegue de modelos de ~95B en hardware de nueva generación. Al estar marcado como "wip" y sin documentación asociada, debe tratarse como material experimental y no como un artefacto listo para producción.
+La relevancia tecnica del checkpoint radica en permitir ejecutar un modelo de 95.000 millones de parametros en GPU de consumo relativamente modestas: el autor reporta 65,4 tok/s en una unica RTX 5060 Ti de 16 GB y 15,4-16,7 tok/s en una Quadro T1000 de 4 GB mediante offload hibrido. El repo pesa 48,6 GB y se distribuye bajo la licencia `mistral-5-ecosystem-open-weight-license` (etiquetada como `other` en Hugging Face). El modelo soporta 12 idiomas segun la model card y esta etiquetado para CUDA, especificamente arquitectura Blackwell (sm120).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el identificador se infiere una variante de la familia Nemotron, sin confirmar) |
-| Parametros totales | 95B (según el identificador del repositorio; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (formato de 4 bits de NVIDIA; según el identificador) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el tamaño de 48,6 GB y el sufijo "nvfp4" sugieren pesos cuantizados en NVFP4, sin confirmar el contenedor) |
+| Arquitectura | Mixture of Experts (MoE) con torre de vision; cuantizacion Weave `WV-v8.2` Dual-Slab Slip-Knot |
+| Parametros totales | 95.000 millones (95B) |
+| Parametros activos | 7.000 millones (7B) |
+| Longitud de contexto | No disponible de forma explicita; el autor reporta resultados de decodificacion a 256K de contexto en configuracion TP=4 |
+| Tipos de cuantizacion | NVFP4 (E2M1 + escalas UE4M3) en spine; QTIP-V3 Dual-Slab (1b50 Slab A + 2b00 Slab B) en expertos enrutados; SWZ8_G32 en `lm_head` y torre de vision; 3,51 bpw promedio |
+| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, hi |
+| Licencia | mistral-5-ecosystem-open-weight-license (`other`) |
+| Formato de pesos | Pesos cuantizados propietarios del runtime `wv-serve` (libreria `custom`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la información disponible. El identificador "nemochonk-nano-95b" sugiere una variante de la familia Nemotron de NVIDIA con 95B parámetros, pero no hay model card que confirme el tipo de transformer, si se trata de un modelo denso o de mezcla de expertos (MoE), ni el número de parámetros activos.
+El modelo base es un transformer MoE con 95B totales y 7B activos, complementado con una torre de vision que lo habilita para entradas `image-text-to-text`. Segun la model card, esta cuantizacion aplica NVFP4 a las proyecciones de GDP, Sparse MQA, densas y expertos compartidos, mientras que los expertos enrutados usan el esquema QTIP-V3 Dual-Slab con dos slabs a distinta precision (1b50 y 2b00) y sin escalas. Ademas incluye una compuerta cinetica aprendida de 168 KB (`168 KB Learned Cinch Gate v2`) y tres borradores de decodificacion especulativa: un MTP nativo de 1 capa, un `IsoWreath-Parallel v2` de 5 capas con `LiteTree-6`, y un `DFlash2 SWZ4`.
 
-Tampoco hay datos sobre el entrenamiento: número de tokens, composición del dataset, uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. El sufijo "nvfp4" indica que los pesos han sido cuantizados a un formato de 4 bits (NVFP4), presumiblemente para reducir el espacio de almacenamiento y acelerar la inferencia en GPUs compatibles, pero no se documenta el método de cuantización, la calibración empleada ni la pérdida de precisión resultante. El sufijo "wip" (work in progress) indica que el repositorio es un trabajo en curso y no una versión final.
+No se documentan en la informacion proporcionada los datos de entrenamiento del modelo base (numero de tokens, composicion del corpus, ni si hubo RLHF o DPO). Tampoco se describen metodos de alineacion. La innovacion tecnica destacada es exclusivamente la del pipeline de cuantizacion y runtime: decodificacion especulativa multiple, offload elastico con compuerta aprendida y un modo de velocidad basado en umbral escalar (`tau`).
 
 ## Capacidades
 
-No se ha publicado información sobre las capacidades del modelo en la información disponible. Por el identificador y el tamaño (95B) se puede inferir que, si deriva de un modelo de la familia Nemotron, probablemente soporte generación de texto y razonamiento, pero no hay confirmación documentada de:
+- Generacion de texto multimodal: acepta imagenes y texto como entrada (pipeline `image-text-to-text`).
+- Razonamiento y generacion de codigo: el autor reporta evaluaciones especificas de codigo en su tabla de throughput (`code` throughput superior al decode general).
+- Decodificacion especulativa nativa mediante MTP de 1 capa y borradores adicionales (`IsoWreath-Parallel v2` y `DFlash2 SWZ4`).
+- Soporte multilingue en 12 idiomas: ingles, frances, aleman, espanol, portugues, italiano, japones, coreano, ruso, chino, arabe e hindi.
+- Ejecucion en GPU Blackwell (sm120) con NVFP4 y en GPUs no Blackwell via offload hibrido y modos Slip-Knot.
+- Modos de calidad/velocidad configurables: `--slipknot-elastic on` (compuerta aprendida), `--slipknot-tau 1.01` (modo Slab-A rapido) y `--turbo-offload`.
+- Soporte de despliegue multi-GPU con tensor parallel (TP), pipeline parallel (PP) y Peer-SLRU.
 
-- Generación de texto, razonamiento, código o matemáticas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes y razonamiento multi-paso.
-- Capacidades multilingües.
-- Capacidades especiales como modo de razonamiento explícito (etiquetas think), visión o audio.
-
-Todas estas capacidades deben considerarse no verificadas hasta que el autor publique una model card.
+No se menciona en la informacion disponible soporte explicito de tool calling o function calling, ni capacidades de audio o modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-Dado que no hay documentación sobre capacidades ni licencia, los casos de uso deben plantearse como escenarios de evaluación experimental, no como aplicaciones de producción:
-
-- Evaluación de cuantización NVFP4 en modelos de ~95B: el repositorio permite medir la degradación de calidad al pasar un modelo grande a 4 bits y comparar la perplejidad o las respuestas frente al modelo original en precisión completa.
-- Pruebas de despliegue en GPUs Blackwell: NVFP4 es un formato orientado a las GPUs de nueva generación de NVIDIA, por lo que este repositorio sirve para validar pipelines de carga y ejecución en ese hardware.
-- Benchmarking de memoria y throughput: con 48,6 GB de pesos, permite medir el consumo real de VRAM y la velocidad de generación en configuraciones de una o varias GPUs.
-- Estudio de estabilidad de pesos cuantizados: útil para investigadores que analizan artefactos de cuantización y buscan patrones de error en modelos de gran tamaño.
-- Comparación de variantes de la familia Nemotron: si se dispone de los pesos base, este repositorio permite comparar el comportamiento de la versión NVFP4 frente a otras precisiones.
-- Reproducción de experimentos comunitarios: al ser un repositorio público de un autor independiente, sirve para replicar y auditar el proceso de cuantización aplicado.
-
-En ningún caso se recomienda su uso en atención al cliente, generación de código en producción ni pipelines automatizados, porque no hay licencia declarada ni garantías de calidad.
+- Inferencia local de un modelo de 95B en una unica GPU de consumo: con una RTX 5060 Ti de 16 GB y `--slipknot-elastic on` se obtienen 65,4 tok/s con 13,83 GiB de VRAM, lo que permite desplegar un MoE de 95B en equipos de escritorio.
+- Procesamiento de documentos con imagenes: la torre de vision y el pipeline `image-text-to-text` permiten extraer informacion de capturas, PDFs escaneados o fotografias en un flujo local sin depender de APIs externas.
+- Servicio de chat multilingue: los 12 idiomas declarados cubren la mayoria de mercados europeos y asiaticos, con contexto extensible hasta 256K segun las pruebas del autor.
+- Generacion de codigo asistida en local: el autor reporta throughput especifico de codigo (hasta 94,8 tok/s en una RTX 5060 Ti con `--slipknot-tau 1.01`), adecuado para autocompletado en IDE o generacion de fragmentos en pipelines de desarrollo.
+- Despliegue en cluster de GPUs modestas: con 4x RTX 5060 Ti en TP=4 se alcanzan 288,1-394,3 tok/s segun configuracion, util para servir a varios usuarios concurrentes con hardware economico.
+- Evaluacion e investigacion de tecnicas de cuantizacion: el checkpoint expone metricas KLD sobre 40.920 posiciones y 10 dominios (`ALL-10`), lo que lo convierte en una referencia reproducible para estudiar el impacto de NVFP4 y QTIP-V3 en calidad.
+- Prototipado en entornos con VRAM muy limitada: con una Quadro T1000 de 4 GB y offload hibrido WDDM se obtienen 15,4-16,7 tok/s, suficiente para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+El autor publica metricas de calidad basadas en divergencia KL (KLD) sobre 40.920 posiciones en 10 dominios, no benchmarks academicos estandar:
+
+| Configuracion | ALL-10 KLD | OOD-6 KLD | Notas |
+|---|---|---|---|
+| Full 3,51 bpw (`tau = 0.0`) | 0,05488 | 0,06285 | `0,07940` full-wire |
+| Learned Cinch Gate v2 (`--slipknot-elastic on`) | 0,09501 | No disponible | -7,07% KLD frente a `tau` escalar estatico a igual ancho de banda |
+| Turbo Offload (`tau = 0,7383`, 20,7% Slab B) | 0,12314 | No disponible | |
+
+Rendimiento medido con `wv-serve` v2.0.5:
+
+| Hardware | Configuracion | Decode (tok/s) | Prefill (tok/s) | VRAM |
+|---|---|---|---|---|
+| 1x RTX PRO 6000 Blackwell 96 GB | G4 | 355,0-392,3 | 19.600 (4K) | 23,79-31,84 GiB |
+| 4x RTX 5060 Ti 16 GB | TP=4, zero-flag | 288,1 (335,2 en codigo) | 7.697 (4,4K) | 13,39 GiB/GPU |
+| 4x RTX 5060 Ti 16 GB | TP=4, IsoWreath | 374,8-394,3 (codigo) | No disponible | 13,2-13,8 GiB/GPU |
+| 4x RTX 5060 Ti 16 GB | PP=4 | 153,6-161,9 | No disponible | 11,6-12,6 GiB/GPU |
+| 2x RTX 5060 Ti 16 GB | TP=2, turbo-offload | 127,8 (140,3 codigo) | No disponible | No disponible |
+| 1x RTX 5060 Ti 16 GB | slipknot-elastic | 65,4 (80,6 codigo) | No disponible | 13,83 GiB |
+| 1x RTX 5060 Ti 16 GB | slipknot-tau 1.01 | 81,2 (94,8 codigo) | No disponible | No disponible |
+| 1x Quadro T1000 4 GB | Offload hibrido WDDM | 15,4-16,7 | No disponible | No disponible |
+
+En TP=4 con 256K de contexto la decodificacion baja a 102,4 tok/s. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 48,6 GB en el repositorio; en NVFP4 el modelo requiere del orden de 48-55 GB de VRAM solo para los pesos, más overhead de activaciones y KV cache, lo que sitúa el requisito práctico por encima de 60 GB en función de la longitud de contexto.
-- GPU recomendadas: por el formato NVFP4, se orienta a GPUs NVIDIA Blackwell (serie B200/GB200); no hay confirmación de soporte en arquitecturas anteriores.
-- Cabe en consumer GPU: no en una única GPU de consumo (las RTX 4090 tienen 24 GB); sería necesario repartir el modelo entre varias GPUs o usar cuantizaciones adicionales más agresivas, no documentadas.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y NVFP4 no es un formato estándar en la mayoría de esos motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM en una unica GPU: 13,2-13,8 GiB por GPU en configuraciones TP/PP; 13,83 GiB en una RTX 5060 Ti de 16 GB con Slip-Knot elastico; 23,79-31,84 GiB en una RTX PRO 6000 de 96 GB segun limite de cache (`cap24`/`cap32`).
+- GPU recomendadas: RTX PRO 6000 Blackwell 96 GB (mejor rendimiento, 355-392 tok/s), 4x RTX 5060 Ti 16 GB en TP=4 o PP=4, 2x RTX 5060 Ti 16 GB en TP=2, 1x RTX 5060 Ti 16 GB en modo Slip-Knot.
+- GPU de consumo: si cabe en RTX 5060 Ti de 16 GB (65,4-81,2 tok/s) y en Quadro T1000 de 4 GB mediante offload hibrido (15,4-16,7 tok/s).
+- Opciones de despliegue: el unico runtime documentado es `wv-serve` v2.0.5+ (libreria `custom`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 19.600 tok/s de prefill a 4K en RTX PRO 6000; 7.697 tok/s a 4,4K en TP=4; 102,4 tok/s de decode a 256K en TP=4.
+- Requiere CUDA y, para NVFP4 nativo, arquitectura Blackwell (sm120).
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El modelo base exacto no está confirmado y no hay benchmarks publicados. Como referencia estructural, se puede comparar con otros modelos de ~95B parámetros:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Grawnch NemoChonk Nano 95B NVFP4 (este) | 95B totales / 7B activos | Hasta 256K en pruebas | 355-392 tok/s (1x RTX PRO 6000); 65,4 tok/s (RTX 5060 Ti) | mistral-5-ecosystem-open-weight-license | Hugging Face, 51 descargas |
+| Grawnch NemoChonk Nano 95B 3.51bpw-Weave | 95B totales / 7B activos | No disponible | No disponible | No disponible | Hugging Face |
+| mistralai NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Grawnch/nemochonk-nano-95b-wv82-351-slipknot-nvfp4-wip | 95B (según identificador) | no disponible | no disponible | Hugging Face, 19 descargas |
-| Modelos de la familia Nemotron de ~90-100B | ~90-100B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face (NVIDIA) |
-| Otros modelos densos de ~70-100B | ~70-100B | no disponible en esta ficha | variable | Hugging Face |
-
-La comparativa carece de valor cuantitativo porque faltan datos de rendimiento, contexto y licencia del modelo analizado.
+Los dos unicos comparables identificados son el checkpoint base y la variante Weave sin NVFP4 del mismo autor; no se dispone de datos de rendimiento ni de contexto del modelo base en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentación sobre el dataset de entrenamiento ni evaluaciones de sesgo.
-- Riesgo de alucinación: no evaluado; al ser una cuantización NVFP4 de un modelo grande, es esperable cierta degradación de calidad frente a la precisión completa, pero no hay mediciones publicadas.
-- Limitaciones de contexto o idioma: no disponible; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia: la licencia no está declarada, por lo que no se puede asumir uso comercial permitido; debe contactarse con el autor antes de cualquier uso en producción.
-- Estado "wip": el repositorio está marcado como trabajo en curso y actualizado por última vez el 28 de diciembre de 2026; los pesos pueden cambiar o retirarse sin aviso.
-- Formato NVFP4: requiere hardware y software compatibles; la mayoría de motores de inferencia populares no soportan este formato de forma nativa, lo que limita su portabilidad.
-- Autor independiente con 0 "likes" y 19 descargas: no hay evidencia de validación comunitaria ni de revisión por pares del proceso de cuantización.
-- Trazabilidad: no se documenta el modelo base exacto ni el método de cuantización, lo que impide auditar la procedencia de los pesos.
+- El repositorio esta marcado como trabajo en curso (`-wip`) y lleva publicado desde el 27 de diciembre de 2026, con 51 descargas y sin likes; no hay evidencia de validacion comunitaria.
+- Solo funciona con el runtime propietario `wv-serve`; no hay conversiones a formatos estandar (safetensors, GGUF) documentadas, lo que limita la portabilidad.
+- La cuantizacion NVFP4 requiere GPUs Blackwell (sm120) para ejecucion nativa; en otras arquitecturas se depende de modos de offload con perdida de rendimiento.
+- El modelo tiene un KLD de 0,05488 en el mejor caso y 0,12314 en modo Turbo Offload, lo que implica degradacion medible frente al modelo base sin cuantizar; se debe evaluar el impacto en tareas sensibles.
+- La licencia `mistral-5-ecosystem-open-weight-license` impone restricciones especificas de uso comercial que deben revisarse en el archivo `LICENSE.md` del repositorio; no es una licencia permisiva tipo Apache o MIT.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no se han publicado evaluaciones de factualidad.
+- El autor no documenta sesgos conocidos ni evaluaciones de seguridad.
+- Las metricas de rendimiento provienen del propio autor y no han sido replicadas de forma independiente.
+- El soporte de tool calling y agentes no esta confirmado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Grawnch/nemochonk-nano-95b-wv82-351-slipknot-nvfp4-wip
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Repositorio del modelo: https://huggingface.co/Grawnch/nemochonk-nano-95b-wv82-351-slipknot-nvfp4-wip
+- Variante Weave sin NVFP4: https://huggingface.co/Grawnch/NemoChonk-Nano-95B-A7B-3.51bpw-Weave
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview

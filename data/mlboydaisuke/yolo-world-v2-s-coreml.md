@@ -1,90 +1,98 @@
 # mlboydaisuke/YOLO-World-V2-S-CoreML
 
 ## Resumen
-YOLO-World-V2-S-CoreML es una conversion a Core ML del detector de objetos de vocabulario abierto YOLO-World (variante V2-S) acompanado del codificador de texto CLIP ViT-B/32, orientada a inferencia en dispositivo en iPhone, iPad y Mac. Lo publica mlboydaisuke (Daisuke Majima, john-rocky) a partir del trabajo upstream de AILab-CVC. Resuelve la deteccion zero-shot mediante consultas en lenguaje natural: el usuario describe con texto las clases que quiere localizar y el modelo devuelve las cajas delimitadoras sin entrenamiento especifico para esas categorias.
 
-Es relevante porque traslada un detector abierto a un pipeline 100 % local en hardware Apple (ANE, GPU y CPU), sin servidor ni conectividad, con dos paquetes Core ML de 23 MB y 111 MB (134 MB comprimidos) y un pico de memoria de aproximadamente 600 MB. El autor indica que la conversion se verifico con configuraciones concretas de `compute_units` por paquete y que cambiarlas puede alterar la numerica o provocar fallos, algo critico para quien integre el modelo en produccion.
+YOLO-World-V2-S-CoreML es la conversion a Core ML del modelo YOLO-World V2-S de deteccion de objetos de vocabulario abierto (open-vocabulary), desarrollado originalmente por AILab-CVC y migrado posteriormente al paquete Ultralytics. El modelo permite detectar objetos descritos mediante texto libre en el momento de la inferencia, sin reentrenamiento: se introduce una consulta textual, se codifica con CLIP ViT-B/32 y el detector localiza las instancias correspondientes en la imagen. La conversion la firma mlboydaisuke y esta pensada para ejecucion local en iPhone, iPad y Mac mediante el framework Core ML de Apple.
+
+La relevancia del artefacto es practica: frente a los checkpoints originales en PyTorch, esta version entrega dos paquetes `.mlpackage` homeostasis listos para incrustar en un proyecto Xcode, con un total de 134 MB de descarga y un pico de memoria de aproximadamente 600 MB. El proceso de conversion se ha validado con configuraciones concretas de `compute_units` (`.all` para el detector, `cpuOnly` para el codificador de texto), ya que cambiar esa configuracion puede alterar la numerica o provocar fallos en GPU. No es un modelo de lenguaje: no tiene parametros activos MoE ni ventana de contexto en el sentido de los LLM, sino arquitectura YOLO con cabeza abierta acoplada a un encoder CLIP.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO-World V2-S (detector abierto) + CLIP ViT-B/32 (codificador de texto), convertidos a Core ML |
+| Arquitectura | YOLO-World V2-S (detector YOLOv8s-worldv2) + CLIP ViT-B/32 como codificador de texto |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos convertidos a Core ML; el autor menciona numerica FP16 en las notas de conversion) |
-| Idiomas soportados | no disponible (consultas de texto procesadas por CLIP ViT-B/32; idiomas cubiertos no especificados) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | Core ML `.mlpackage` comprimido en `.zip` (dos paquetes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es modelo de lenguaje; la ventana es la longitud maxima de la consulta textual aceptada, no disponible) |
+| Tipos de cuantizacion | no disponible (los paquetes cuantizados a FP16 segun las notas de conversion; no se documentan variantes INT8/INT4) |
+| Idiomas soportados | no disponibles (el codificador CLIP ViT-B/32 es multilingue en la practica, pero la model card no declara lista de idiomas) |
+| Licencia | gpl-3.0-and-agpl-3.0-and-mit (combinacion de las tres: GPL-3.0 por el codigo AILab-CVC, AGPL-3.0 por los pesos Ultralytics, MIT por CLIP) |
+| Formato de pesos | Core ML `.mlpackage` (dos paquetes comprimidos en `.zip`) |
 
 ## Arquitectura y entrenamiento
-El modelo combina, por un lado, el detector YOLO-World V2-S de AILab-CVC, que extiende la familia YOLO con deteccion de vocabulario abierto y capacidad zero-shot, y por otro un codificador de texto CLIP ViT-B/32 (`clip_text_encoder.mlpackage.zip`, 111 MB, `computeUnits: cpuOnly`) que transforma las consultas textuales en embeddings. El paquete detector (`yoloworld_detector.mlpackage.zip`, 23 MB, `computeUnits: all`) consume esas representaciones para localizar objetos. Los paquetes son apatridas: no gestionan secuencias ni estado interno, de modo que toda la logica de ejecucion y el buffer de resultados residen en Swift.
 
-La conversion se realizo con `coremltools` sobre el repositorio oficial de AILab-CVC. El autor documenta en sus notas los problemas encontrados durante la conversion (desbordamiento FP16 en la atencion, limites de buffer del ANE y tratamiento de strides). Los detalles completos de entrenamiento del modelo original (numero de tokens de imagen-texto, composicion del dataset, uso de RLHF/DPO, tecnicas de data augmentation o reparameterization) no se especifican en la informacion disponible.
+El modelo combina dos componentes encadenados. El primero es el detector `yoloworld_detector`, derivado de `yolov8s-worldv2`, con arquitectura YOLO de una etapa y una cabeza de deteccion entrenada para alinear embeddings visuales con embeddings textuales provenientes de CLIP. El segundo es `clip_text_encoder`, la torre de texto de OpenAI CLIP ViT-B/32, que convierte la consulta del usuario en un vector que condiciona las predicciones del detector. Ambos paquetes son apatridas (stateless): todo el secuenciado y el buffering de tensores deben implementarse en Swift, cargando un modelo, copiando las salidas de los buffers `MLMultiArray` y liberando el anterior antes de cargar el siguiente.
+
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineamiento como RLHF o DPO. Tampoco se detallan innovaciones de inferencia (decodificacion especulativa, atencion lineal, etc.), ya que no son aplicables a un detector. La innovacion principal del artefacto es operativa: la exportacion a Core ML con `coremltools`, que permite inferencia en el Neural Engine y en GPU de Apple sin salir del dispositivo. Las notas de conversion documentan problemas reales encontrados durante el proceso (desbordamiento en atencion FP16, limites de buffer del ANE y manejo de strides).
 
 ## Capacidades
-- Deteccion de objetos de vocabulario abierto mediante consultas de texto libres (zero-shot object detection).
-- Localizacion de clases no vistas durante el entrenamiento supervisado cerrado.
-- Inferencia completamente local en iPhone, iPad y Mac mediante Core ML (ANE, GPU y CPU).
-- Ejecucion en dos fases secuenciales: codificacion de texto con CLIP y deteccion con YOLO-World.
-- Integracion en aplicaciones Swift/SwiftUI mediante `MLModel` y `MLModel.compileModel(at:)`.
-- Soporte de despliegue en runtime: compilacion de `.mlpackage` descargado o inclusion en la app para compilacion en tiempo de build.
-- No dispone de tool calling, razonamiento multi-paso, generacion de texto, vision generativa ni modo de reflexion.
+
+- Deteccion de objetos de vocabulario abierto (zero-shot): cualquier categoria descrita con texto libre, sin reentrenamiento.
+- Consulta textual arbitraria a traves de CLIP ViT-B/32; el usuario define las clases en ejecucion.
+- Deteccion con cajas delimitadoras y etiquetas; el pipeline declarado es `zero-shot-object-detection`.
+- Inferencia completamente en dispositivo (on-device) en iPhone, iPad y Mac con iOS 17.0 como minimo.
+- Ejecucion sobre los compute units de Apple (Neural Engine, GPU y CPU), con configuracion validada `.all` para el detector y `cpuOnly` para el codificador de texto.
+- Integracion con SwiftUI y Xcode; los `.mlpackage` se compilan en tiempo de compilacion o en runtime mediante `MLModel.compileModel(at:)`.
+- No dispone de generacion de texto, razonamiento conversacional, tool calling, vision generativa, audio ni capacidades de agente: es exclusivamente un detector.
 
 ## Casos de uso
-- Aplicaciones iOS de inventario visual: el usuario escribe "tornillos, llaves inglesas" y la app detecta y cuenta las piezas en fotos de taller, con inferencia 100 % local y sin subir imagenes a un servidor.
-- Asistencia de accesibilidad: sobre el flujo de camara del iPhone, etiquetar en tiempo real objetos relevantes (puertas, escaleras, semaforos) consultados mediante voz convertida en texto por el sistema operativo, sin red.
-- Control de calidad industrial en Mac: detectar componentes o defectos descritos con texto sobre imagenes capturadas por camara USB, sin entrenar un detector nuevo para cada referencia.
-- Organizacion de fotos en app de escritorio: filtrar imagenes locales por categorias descritas textualmente ("barcos, perros pequeños") para clasificar encuadres o etiquetar carpetas.
-- Busqueda visual en bibliotecas de imagenes medicas o cientificas de bajo riesgo: localizar regiones mediante prompts, aunque no se recomienda para decisiones clinicas.
-- Prototipos de investigacion en deteccion abierta: evaluar YOLO-World en dispositivo sin infraestructura de servidor, valida para pruebas de concepto y comparaciones frente a variantes en servidor.
-- Automatizacion en robótica o drones de hobby basados en Apple silicon: revision de imagenes con consultas cambiantes sin reentrenamiento.
+
+- Busqueda visual en fototeca: el usuario escribe "bicicleta roja" o "perro golden retriever" y el modelo localiza las instancias en las imagenes del dispositivo sin enviar datos a la nube; encaja porque la consulta es textual y no requiere reentrenar el detector.
+- Escaneo logistico y de inventario: identificar cajas, palets o productos por descripcion en una app de iPad; el modelo opera con ~600 MB de pico de RAM y 134 MB de descarga, adecuado para terminales portatiles.
+- Accesibilidad en iOS: describir objetos de la escena a usuarios con discapacidad visual, definiendo clases personalizadas segun el contexto del usuario.
+- Seguridad y control de calidad industrial: deteccion de defectos o elementos especificos en linea de montaje descritos mediante prompt textual, aprovechando que no hace falta reentrenar con cada nueva categoria.
+- Cumplimiento de privacidad en aplicaciones de salud o banca: deteccion de documentos, tarjetas o elementos sensibles antes de permitir capturas, sin salida de datos del dispositivo.
+- Prototipado de vision por computador: evaluar la viabilidad de un detector open-vocabulary antes de invertir en un pipeline de entrenamiento especifico, usando el sample app en SwiftUI como base.
+- Automatizacion de tareas en macOS: etiquetado de activos multimedia o clasificacion de capturas en flujos de trabajo locales, dado que el modelo corre en Apple Silicon.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor si aporta metricas operativas de los paquetes:
 
-| Metrica | Valor |
-|---|---:|
-| Tamano comprimido del paquete detector | 23 MB |
-| Tamano comprimido del codificador CLIP | 111 MB |
-| Tamano total de descarga | 134 MB |
-| Pico de RAM estimado | ~600 MB |
-| Version minima de iOS | 17.0 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta unicamente cifras de despliegue (134 MB de descarga total, 23 MB para el detector y 111 MB para el codificador de texto; pico de RAM aproximado de 600 MB; iOS 17.0 como minimo).
 
 ## Requisitos de hardware
-- VRAM/RAM: pico de memoria aproximado de 600 MB segun el autor.
-- Plataformas: iPhone, iPad y Mac con iOS/iPadOS 17.0 o superior.
-- GPU/ANE: paquete detector configurado para `computeUnits: .all`; el codificador CLIP para `cpuOnly`. Cambiar estas configuraciones puede alterar la numerica (desbordamiento FP16 en la atencion) o fallar en la GPU.
-- Cabe en iPhone y iPad modernos; se recomienda liberar un paquete antes de cargar el siguiente, ya que dos modelos Core ML grandes simultaneos pueden provocar OOM en iPhone.
-- Opciones de despliegue: Core ML integrado en Xcode, carga en runtime con `MLModel.compileModel(at:)`, o la app Models Zoo en el App Store.
+
+- Pico de RAM estimado: aproximadamente 600 MB, segun la model card.
+- Plataforma obligatoria: iOS 17.0 o superior, iPadOS y macOS; compilado para los compute units de Apple (ANE, GPU, CPU).
+- No cabe en GPUs consumer de NVIDIA ni en despliegues CUDA: el formato es Core ML y no se distribuyen pesos GGUF ni safetensors.
+- Configuracion de computo validada: `compute_units = .all` para `yoloworld_detector` y `cpuOnly` para `clip_text_encoder`; cambiar esta configuracion puede alterar la numerica (desbordamiento FP16) o provocar cierres en GPU.
+- Gestion de memoria critica: los dos paquetes no pueden residir simultaneamente en un iPhone; hay que ejecutarlos en secuencia copiando las salidas y liberando cada modelo antes de cargar el siguiente.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
+- Opciones de despliegue: aplicacion propia en Swift/SwiftUI, integracion en Xcode, o ejecucion dentro de la app Models Zoo en App Store sin compilacion.
 
 ## Comparativa con modelos similares
-| Modelo | Formato | Deteccion abierta | Contexto/tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| YOLO-World-V2-S-CoreML (este) | Core ML | Si, mediante CLIP ViT-B/32 | 134 MB comprimido, ~600 MB RAM | GPL-3.0 | Hugging Face |
-| YOLO-World V2-S original (AILab-CVC) | PyTorch/ONNX (upstream) | Si | Pesos completos del detector | GPL-3.0 (hereda el original) | GitHub AILab-CVC |
-| Grounding DINO | PyTorch | Si, open-vocabulary | Modelo de mayor tamano; requiere GPU | no disponible en esta ficha | Repositorio publico |
-| OWL-ViT | PyTorch | Si, zero-shot | Basado en transformer vision-language | no disponible en esta ficha | Hugging Face |
 
-Nota: los datos de Grounding DINO y OWL-ViT no provienen de las fuentes consultadas en esta busqueda; considerense como referencia general y verifiquense antes de un uso comparativo serio.
+| Modelo | Arquitectura | Licencia | Formato | Ejecucion | Notas |
+|---|---|---|---|---|---|
+| YOLO-World-V2-S-CoreML | YOLOv8s-worldv2 + CLIP ViT-B/32 | GPL-3.0 + AGPL-3.0 + MIT | Core ML `.mlpackage` | On-device Apple | 134 MB, ~600 MB RAM pico |
+| AILab-CVC/YOLO-World (upstream) | YOLO-World V2-S + CLIP | GPL-3.0 | PyTorch | Servidor/GPU | Base de la conversion; requiere entorno CUDA o CPU |
+| Ultralytics `yolov8s-worldv2` | YOLOv8s-worldv2 | AGPL-3.0 | PyTorch / exportaciones | Entorno Python | Mismos pesos migrados; la licencia AGPL condiciona el uso comercial |
+
+No se dispone de datos comparativos de precision (mAP) ni de latencia entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Licencia GPL-3.0: impone obligaciones copyleft; cualquier distribucion derivada que incluya el modelo debe respetar esas condiciones, lo cual puede ser incompatible con apps propietarias o cerradas en la App Store segun el criterio legal aplicable.
-- Riesgo de alucinacion en deteccion: al aceptar consultas abiertas, el modelo puede devolver cajas para clases que no existen en la imagen o con puntuaciones infladas; requiere umbralizacion y validacion.
-- Latencia y precision dependen de la consulta textual y de la resolucion de entrada; no hay metricas publicadas de mAP en este repositorio.
-- Las notas de conversion advierten de que modificar `computeUnits` respecto a la configuracion verificada puede cambiar la numerica o provocar fallos; no es una eleccion libre.
-- Dos paquetes Core ML deben cargarse de forma secuencial y liberando memoria; hacerlo en paralelo puede causar OOM en iPhone.
-- Los pesos son especificos para Apple silicon y Core ML; su uso en Linux o Windows requiere alternativas (por ejemplo, el modelo original de AILab-CVC).
-- No se ha publicado informacion sobre sesgos en las categorias o en el CLIP ViT-B/32 subyacente, ni sobre comportamiento en dominios distintos de los contemplados en el entrenamiento original.
+
+- Licencia triple (GPL-3.0, AGPL-3.0, MIT): la componente AGPL-3.0 de Ultralytics tiene implicaciones fuertes para uso comercial y para distribucion de aplicaciones; conviene revisar el enlace de licencia antes de embarcar el modelo en un producto cerrado.
+- Alucinacion y falsos positivos: como detector zero-shot, el recuerdo depende de la calidad de la consulta textual; descripciones ambiguas o clases muy cercanas semanticamente pueden producir detecciones erroneas.
+- Riesgo de sesgo: CLIP ViT-B/32 y el detector heredan sesgos de sus datos de entrenamiento originales, no documentados en esta ficha.
+- Limites de memoria: cargar ambos paquetes a la vez provoca OOM en iPhone; la secuencia de carga y liberacion es obligatoria.
+- Fragilidad de la configuracion de computo: mover un paquete a unos compute units distintos de los validados puede cambiar los resultados silenciosamente o provocar cierres.
+- Idiomas: la model card no declara lista de idiomas soportados; no hay garantia documentada sobre consultas en castellano.
+- Sin datos de rendimiento publicados: no hay mAP, latencia ni throughput medidos en la informacion disponible.
+- No apta para tareas fuera de la deteccion de objetos: no genera texto, no razona y no soporta tool calling.
+- Paquetes stateless: toda la logica de secuenciado, umbrales y filtrado NMS debe implementarse en la aplicacion Swift.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/YOLO-World-V2-S-CoreML
-- Repositorio upstream YOLO-World: https://github.com/AILab-CVC/YOLO-World
+- Seccion de licencia del modelo: https://huggingface.co/mlboydaisuke/YOLO-World-V2-S-CoreML#license
+- Upstream AILab-CVC/YOLO-World: https://github.com/AILab-CVC/YOLO-World
+- Paper referenciado (arXiv:2401.17270): https://arxiv.org/abs/2401.17270
+- Ultralytics: https://github.com/ultralytics/ultralytics
+- OpenAI CLIP: https://github.com/openai/CLIP
 - Repositorio CoreML-Models: https://github.com/john-rocky/CoreML-Models
-- App de ejemplo SwiftUI: https://github.com/john-rocky/CoreML-Models/tree/master/sample_apps/YOLOWorldDemo
 - Notas de conversion: https://github.com/john-rocky/CoreML-Models/blob/master/docs/coreml_conversion_notes.md
-- App Models Zoo: https://apps.apple.com/app/id6762083207
+- Sample app YOLOWorldDemo: https://github.com/john-rocky/CoreML-Models/tree/master/sample_apps/YOLOWorldDemo
+- Core ML Model Zoo (coleccion): https://huggingface.co/collections/mlboydaisuke/core-ml-model-zoo-6a7078dc888e7b13efd35631
+- App Models Zoo en App Store: https://apps.apple.com/app/id6762083207
 - Solicitudes de modelos on-device: https://github.com/john-rocky/on-device-requests
-- Coleccion Core ML Model Zoo: https://huggingface.co/collections/mlboydaisuke/core-ml-model-zoo-6a7078dc888e7b13efd35631
-- Paper YOLO-World (arXiv 2401.17270): https://arxiv.org/abs/2401.17270
+- Imagen de demo: https://huggingface.co/mlboydaisuke/YOLO-World-V2-S-CoreML/resolve/main/media/7f0b0e40ee.png

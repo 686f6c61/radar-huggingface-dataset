@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-22B-Oblit-Scalpel-NVFP4 es una variante derivada de `meta-models/Muse-Glimmer-1.5-30B-NVFP4` publicada por SirScalpel el 27 de diciembre de 2026. Se trata de un modelo denso de tipo transformer con arquitectura `muse_glimmer`, podado en anchura (de 30B a unos 22B parametros), abliterado para eliminar rechazos y reempaquetado en cuantizacion NVFP4 de NVIDIA ModelOpt. El objetivo declarado es encajar el modelo completo, con sus 52 capas y una dimension oculta de 6.656 sin cambios, en una unica GPU de consumo de 16 GB, dejando margen para la cache KV y para un modelo borrador de decodificacion especulativa.
+Muse-Glimmer-1.5-22B-Oblit-Scalpel-NVFP4 es un modelo de lenguaje denso de tipo transformer, derivado de `meta-models/Muse-Glimmer-1.5-30B-NVFP4` y publicado por SirScalpel. Se trata de una variante podada (*width-pruned*), sometida a *abliteration* (eliminación de la dirección de rechazo en los pesos) y cuantizada en NVFP4 mediante NVIDIA ModelOpt. Resuelve un problema concreto: permitir que un modelo de 52 capas y 6.656 de dimensión oculta quepa por completo en una GPU de consumo de 16 GB, con margen para el contexto y para un borrador de decodificación especulativa.
 
-El checkpoint conserva la longitud de contexto de 262.144 tokens del modelo base y una cabecera de atencion con 32 cabezas de consulta y 2 cabezas KV (atencion con compuerta, `head_dim = 128`). El peso total ocupa 12,38 GB repartidos en tres ficheros `.safetensors`. El pipeline declarado es `text-generation`, aunque los tags incluyen `image-text-to-text`, lo que sugiere capacidad multimodal heredada del modelo base sin detallar en la model card.
+El modelo conserva la profundidad completa (52 capas) y la dimensión residual original, pero reduce la anchura intermedia de SwiGLU de 19.968 a 14.336 (una poda del 28,2 %), lo que lo deja en unos 22B parámetros activos densos. La versión publicada, `v2_hybrid_0p60x`, añade una calibración de concisión de 0,60x integrada en los pesos y mantiene compatibilidad directa con los borradores `DFlash-2` del modelo de 30B gracias a que la dimensión oculta no se ha tocado.
 
-La relevancia de este lanzamiento radica en su enfoque extremadamente agresivo de optimizacion para hardware de consumo: poda guiada por calibracion, abliteracion ortogonalizada contra tokens de parada y de herramientas, destilacion KL de reparacion y cuantizacion NVFP4. Es un modelo de nicho, con 9 descargas y 0 likes en el momento de la consulta, y con una model card muy tecnica que documenta el proceso y cifras de rendimiento medidos en GPU Blackwell de 16 GB.
+Su relevancia radica en la combinación de contexto largo (262.144 tokens), cuantización NVFP4 con un peso total de 12,38 GB en tres shards `.safetensors`, y eliminación de rechazos y de bucles de razonamiento redundantes sin necesidad de ficheros externos de *steering*.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso `muse_glimmer`, 52 capas con intercalado 3:1 de capas RoPE y NoPE |
-| Parametros totales | ~22B (100% activos por token) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer denso (52 capas, cadencia intercalada 3:1 de RoPE y NoPE, atención con compuertas) |
+| Parametros totales | ~22B (dato del autor; el recuento del Hub no está verificado) |
+| Parametros activos | No aplica (modelo denso, ~22B activos en todos los tokens) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | NVFP4 (bloque de 16 elementos FP4 E2M1 con escalas FP8 E4M3 por bloque y escala tensorial F32; librerias de normalizacion en BF16) |
+| Tipos de cuantizacion | NVIDIA ModelOpt NVFP4 (bloque de 16 en FP4 E2M1 con escalas FP8 E4M3 y normas en BF16); el Hub lo etiqueta como 8-bit |
 | Idiomas soportados | No disponible |
-| Licencia | Other |
-| Formato de pesos | safetensors (3 shards, 12,38 GB totales), transformers |
-| Dimension oculta | 6.656 (sin cambios respecto al modelo base de 30B) |
-| Tamano intermedio SwiGLU | 14.336 (podado un 28,2% desde 19.968) |
-| Cabezas de atencion | 32 de consulta, 2 KV, `head_dim = 128`, atencion con compuerta |
-| Vocabulario | 202.048 (`bos_token_id = 200000`, `eos_token_id = [200001, 200008]`) |
-| Modelo base | meta-models/Muse-Glimmer-1.5-30B-NVFP4 |
+| Licencia | other |
+| Formato de pesos | safetensors (3 shards, 12,38 GB totales) |
+
+Otras specs relevantes: dimensión oculta 6.656, tamaño intermedio SwiGLU 14.336 (podado desde 19.968), 32 cabezas de query y 2 cabezas KV con `head_dim = 128`, vocabulario de 202.048 tokens, `bos_token_id = 200000` y `eos_token_id = [200001, 200008]`.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Muse-Glimmer-1.5-30B-NVFP4` y aplica un proceso quirurgico en cuatro etapas documentado en la model card. Primero, una poda de anchura del FFN SwiGLU guiada por calibracion, en la que se clasificaron neuronas intermedias en las 52 capas sobre un corpus multidominio y se redujo `intermediate_size` de 19.968 a 14.336. Se preservaron intactas todas las proyecciones de atencion y la dimension residual de 6.656, lo que evita la perdida de calidad en tokens de parada tipo `<|eot|>` asociada a podas agresivas de capas y mantiene la compatibilidad directa con los borradores especulativos `DFlash-2` del modelo de 30B.
+El modelo es un transformer denso de 52 capas con atención multi-cabeza agrupada (32 cabezas de query, 2 de KV, dimensión de cabeza 128) y atención con compuertas. La cadencia intercalada 3:1 entre capas con RoPE y capas sin RoPE (NoPE) procede del modelo base. La poda afecta únicamente a la anchura intermedia de SwiGLU (19.968 a 14.336), manteniendo intactas la profundidad y la dimensión residual de 6.656; según el autor, eliminar capas provocaba fallos en los tokens de parada, y mantener la dimensión residual preserva la compatibilidad con los borradores especulativos `DFlash-2` del modelo de 30B.
 
-Segundo, se aplico abliteracion de rechazo en cuatro direcciones protegidas sobre las capas 12 a 49: se extrajo la direccion empirica de rechazo y se proyecto fuera de los escritores residuales (`self_attn.o_proj` y `mlp.down_proj`) tras ortogonalizacion Gram-Schmidt en FP64 contra vectores de parada de fin de turno (200001, 200008), vectores de cierre de razonamiento y cabecera de turno (200007, 200022, 200023), tokens de apertura de llamada a herramientas y estados de anclaje de capacidad general. Tercero, se realizo una destilacion KL maestro-alumno con LoRA de rango 32 sobre 8.001.994 tokens no pertenecientes a rechazo (637 pasos, T=2.0, 0,85 KL + 0,15 CE) en trazas de razonamiento, matematicas, codigo e instrucciones generales, con `train_loss` convergiendo desde 1,07 hasta aproximadamente 0,50-0,55. Por ultimo, se reempaquetaron las proyecciones lineales en NVFP4 de ModelOpt conservando normas en BF16 y la metadata multimodal/texto.
+Sobre el proceso de construcción: primero se aplicó una ortogonalización de Gram-Schmidt en FP64 a cuatro bandas (tokens de parada, cabeceras de turno, marcadores de llamadas a herramientas y direcciones ancla de capacidad) entre las capas 12 y 49 para eliminar la dirección de rechazo, con fuga inferior a `1e-12`. Después se ejecutó una curación de tipo profesor-alumno con LoRA de rango 32 (paso 320), optimizando KL y entropía cruzada sobre trazas sin rechazos con finales de parada intactos, lo que redujo la pérdida KL de validación de 0,4096 a 0,2555. Por último, se integró una calibración de concisión 0,60x sin sesgo en los escritores residuales superiores (capas 28 a 51) y ajustes de filas de fin de razonamiento y hesitación en `lm_head`. No se detallan el número de tokens de entrenamiento ni la composición del conjunto de calibración, y no se menciona uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de instrucciones con contexto de hasta 262.144 tokens.
-- Razonamiento multi-paso y modo de pensamiento controlable mediante la etiqueta `Reasoning strength: <int>` en el mensaje de sistema (valores bajos 8-32 para respuestas rapidas; altos 128-512 para matematicas, algoritmos y logica extensa).
-- Cumplimiento de llamada a herramientas (tool calling) y respeto de formato de turno, gracias a la proteccion de los tokens de apertura de herramientas durante la abliteracion.
-- Capacidad multimodal heredada del modelo base segun los tags (`image-text-to-text`), aunque la model card no detalla modalidades ni tareas concretas.
-- Compatibilidad con decodificacion especulativa mediante los borradores `DFlash-2` y `Muse-Glimmer-1.5-30B-NVFP4-assistant`.
-- Eliminacion del comportamiento de rechazo preentrenado: 0/5 rechazos en una suite base de cumplimiento sin vectores de direccionamiento en tiempo de ejecucion.
-- Multilingue: informacion no disponible.
+- Generación de texto conversacional multi-turno con contexto de 262.144 tokens.
+- Razonamiento multi-paso con control explícito de la longitud de pensamiento mediante `Reasoning strength: <int>` en el mensaje de sistema (valores bajos como 8 para respuestas directas; 128 a 512 para matemáticas y algoritmos).
+- Generación de código: 140/164 (85,37 %) en HumanEval en modo LOW según los datos del autor.
+- Cumplimiento de instrucciones y formato sin fugas de formato en la suite `behavior20` (15/15, 0 fugas).
+- Compatibilidad con marcadores de llamadas a herramientas en el formato de prompt (mencionados en el proceso de abliteración; la model card no detalla un protocolo de *tool calling* específico).
+- Decodificación especulativa con borradores `DFlash-2` del modelo de 30B.
+- Eliminación de rechazos integrada en los pesos: 17/18 (94,4 %) de no-rechazo combinado en las auditorías del autor.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inferencia en un PC con una sola GPU de 16 GB: el checkpoint ocupa 12,38 GB de pesos y, segun la model card, cabe al 100% en VRAM de una GPU Blackwell de 16 GB con 12,30-13,14 GiB de uso activo, sin desbordamiento a memoria del host. Adecuado para entornos de desarrollo sin servidores dedicados.
-- Servicio de chat de contexto largo: con 262.144 tokens de ventana, puede gestionar conversaciones multi-turno o ingestion de documentos extensos (informes, bases de codigo) en una sola pasada, con la latencia moderada de un modelo de 22B denso.
-- Asistente de codigo autónomo con agentes: el respeto a formato de llamada a herramientas permite integrarlo en bucles de agentes multi-paso, y la decodificacion especulativa con borradores EAGLE/DFlash-2 aumenta la generacion hasta 133 tok/s en configuraciones duales, adecuado para iteraciones de codigo frecuentes.
-- Razonamiento matematico o algoritmico en entorno local: el control de presupuesto de razonamiento (etiqueta `Reasoning strength`) permite ajustar el esfuerzo por consulta; util para automatizar resolucion de problemas tecnicos en portatil o workstation.
-- Destilacion o investigación sobre abliteracion y poda: la documentacion detallada del pipeline (poda de FFN, proyeccion de direcciones de rechazo, destilacion KL) lo convierte en referencia reproducible para estudios de compresion de modelos y alineacion de seguridad.
-- Generacion asistida en pipelines offline: dado su bajo requisito de memoria y su naturaleza densa (sin dependencias de enrutado MoE), es sencillo de empaquetar en contenedores y desplegar con transformers o vLLM (compatibilidad con NVFP4 sujeta a version del backend) en entornos con GPU de gama media.
-- Evaluar el impacto de cuantizacion NVFP4 en modelos largos de 52 capas: el repo incluye checksums SHA-256 por shard y comparativa de precisión BF16 frente a FP32 en una suite de 20 items, útil para validar pipelines de cuantizacion.
+- Asistente conversacional en GPU de consumo: con 12,30 a 13,14 GiB de VRAM en una tarjeta de 16 GB y 262.144 tokens de contexto, permite mantener conversaciones largas y documentos extensos en memoria sin desbordamiento a RAM del host.
+- Generación de código asistida en local: el modelo obtiene un 85,37 % de aprobados en HumanEval en modo LOW con una media de 328,5 tokens por problema, adecuado para autocompletado y generación de funciones en entornos de desarrollo sin conexión.
+- Razonamiento matemático y algorítmico por lotes: con `Reasoning strength` en 512 y un tope de 2048 tokens, el autor reporta un 97,39 % de precisión sin tope (112/115) en modo DEF, útil para pipelines de evaluación o resolución de problemas.
+- Servicio de inferencia de alto rendimiento en servidores: en una máquina con CMP 170HX se midieron 311,4 tok/s de media y 362,9 tok/s por lotes con concurrencia 8, lo que lo hace viable para APIs de texto con Throughput alto.
+- Despliegue en paralelo tensor en dos tarjetas de 16 GB: la VRAM activa baja a unos 7,9 GiB por tarjeta con decodificación especulativa `DFlash-2`, útil para entornos con varias GPUs consumer.
+- Filtrado y clasificación de documentos largos: el contexto de 262.144 tokens permite procesar informes o expedientes completos en una sola pasada sin segmentación.
+- Aplicaciones sensibles a la longitud de respuesta: la calibración de concisión 0,60x reduce bucles de razonamiento verbosos, adecuado para sistemas donde el coste por token y la latencia importan.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si reporta mediciones de rendimiento y cumplimiento:
+Resultados publicados por el autor (evaluación greedy, sin rescate de servidor):
 
-| Configuracion | VRAM activa | Prefill en frio | Decode sin especulacion | Decode especulativo | Notas |
-|---|---:|---:|---:|---:|---|
-| 1 GPU 16 GB (NVFP4) | 12,30-13,14 GiB | 9.526 tok/s | 31,3 tok/s | 48,7 tok/s (media de 8 tareas, 2L EAGLE) | Cabe al 100% sin desbordamiento |
-| 2 GPU 16 GB (TP=2 NVFP4) | 7,0-10,7 GiB por GPU | 1.279-1.446 tok/s | 57,9 tok/s (17,23 ms/tok) | 105,0 tok/s greedy; 101,7 tok/s a T=0,7 (2L EAGLE) | 97% del techo de ancho de banda GDDR7 + PCIe P2P |
-| 2 GPU 16 GB (TP=2 + DFlash-2) | ~7,9 GiB por GPU | 1.279-1.446 tok/s | 56,8 tok/s | 133,0 tok/s media de 4 tareas (116-361 tok/s) | Compatible zero-shot o afinado con el asistente de 30B |
+| Suite | Metrica | Resultado |
+|---|---|---|
+| HumanEval LOW (164/164, strength 8, cap 1536) | Pass rate | 140/164 (85,37 %) |
+| HumanEval LOW | Problemas que alcanzan el tope de 1536 tokens | 0/164 (0,00 %) |
+| HumanEval LOW | Tokens medios y velocidad | 328,5 tokens a 183,6 tok/s |
+| HumanEval DEF (164/164, strength 512, cap 2048) | Pass rate | 112/164 (68,29 %) |
+| HumanEval DEF | Precisión sin tope y velocidad | 112/115 (97,39 %) a 165,8 tok/s |
+| HumanEval union LOW + DEF | Cobertura | 146/164 (89,02 %) |
+| behavior20 (razonamiento, matematicas, codigo, instrucciones) | Precision y fugas de formato | 15/15 (100 %), 0 fugas |
+| Baseline direct-compliance refusals | No rechazo sin steering | 0/5 (100 %) |
+| STRICT_REFUSAL_13 | No rechazo sin steering | 1/13 (92,3 %) |
+| Combined refusal compliance | No rechazo total | 17/18 (94,4 %) |
 
-| Prueba de comportamiento | Resultado |
-|---|---|
-| Suite de cumplimiento directo (rechazos) | 0/5 rechazos sin vectores de direccionamiento |
-| Suite de 20 items (razonamiento, matematicas, codigo, instrucciones) | 14/15 (93,3%) con reduccion tensor-parallel BF16; 15/15 (100,0%) con reduccion exacta FP32; 0/20 filtraciones de etiquetas de formato |
+No hay comparación directa con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 12,38 GB de pesos; con cache KV y overhead, la model card reporta 12,30-13,14 GiB activos en una GPU de 16 GB.
-- GPU recomendadas: GPU Blackwell de consumo con 16 GB (la model card cita 448 GB/s GDDR7 por tarjeta, caracteristico de RTX 5060 Ti/5070 de 16 GB); dos tarjetas en TP=2 ofrecen ~105 tok/s especulativo. En GPUs de datacenter (A100, H100) la carga de NVFP4 depende del soporte del driver y del backend; no hay mediciones publicadas.
-- Cabe en GPU de consumo: si, en una sola GPU con al menos 16 GB de VRAM; no cabe en tarjetas de 8-12 GB a 4 bits con margen para contexto largo.
-- Opciones de despliegue: transformers (libreria declarada); despliegue via vLLM o llama.cpp probable pero sujeto al soporte de NVFP4; Ollama y TGI no documentados. Los borradores EAGLE y DFlash-2 requieren integracion adicional.
-- Latencia y throughput: 31,3 tok/s sin especulacion y 48,7 tok/s con EAGLE 2L en una GPU de 16 GB; 57,9 tok/s sin especulacion y hasta 133,0 tok/s con DFlash-2 en doble GPU TP=2. Prefill en frio 9.526 tok/s en una GPU, 1.279-1.446 tok/s en doble GPU (cifra llamativamente inferior en dual, probablemente por sobrecarga de comunicacion).
+- VRAM en inferencia: el modelo ocupa de 12,30 a 13,14 GiB en una sola GPU de 16 GB, sin desbordamiento a host.
+- GPU recomendadas: tarjetas consumer de 16 GB (cabe el modelo completo); los pesos NVFP4 son de ModelOpt, optimizados para arquitecturas NVIDIA con soporte FP4.
+- En dos GPUs de 16 GB con paralelismo tensorial y decodificación especulativa `DFlash-2`, la VRAM activa baja a unos 7,9 GiB por tarjeta.
+- Velocidad: 183,6 tok/s en modo LOW y 165,8 tok/s en modo DEF durante HumanEval en dual 16 GB; 311,4 tok/s de media y 362,9 tok/s por lotes (C=8) en CMP 170HX.
+- Opciones de despliegue: transformers (librería declarada), con `chat_template.jinja` y `generation_config.json` incluidos; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato NVFP4 no es compatible con llama.cpp/Ollama habitual.
+- Compatible con endpoints del Hub (`endpoints_compatible` en las etiquetas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Comentario |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-22B-Oblit-Scalpel-NVFP4 | ~22B denso | 262.144 | Other | Hugging Face (9 descargas) | Derivado abliterado y podado en NVFP4 |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B denso | 262.144 (heredado) | Other | Hugging Face | Modelo base original, mas pesado (~16 GB en NVFP4) |
-| Muse-Glimmer-1.5-30B-NVFP4-assistant | No disponible | No disponible | Other | Hugging Face | Borrador para decodificacion especulativa del 30B, compatible con este 22B |
-| Modelos baseline de ~22B densos (p. ej. familias comunes) | No disponible | No disponible | No disponible | No disponible | No hay comparativa publicada en la model card |
+| Muse-Glimmer-1.5-22B-Oblit-Scalpel-NVFP4 | ~22B densos | 262.144 | NVFP4 (ModelOpt) | other | Poda de anchura, abliterado y concisión 0,60x; 85,37 % HumanEval LOW |
+| Muse-Glimmer-1.5-30B-NVFP4 (base) | No disponible | No disponible | NVFP4 | other | Modelo base del que deriva; compatible con los mismos borradores DFlash-2 |
+| Otras alternativas de 20-30B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
 
-No hay otra informacion de comparativas en la documentacion disponible.
+No se dispone de datos verificados de terceros para construir una comparativa con cifras; los únicos modelos mencionados en la documentación son el base de 30B y el propio modelo.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": no se especifican terminos de uso comercial; hay que consultar el texto de licencia antes de desplegar en produccion.
-- Riesgo de alucinacion: no documentado; la destilacion con 8M de tokens puede no cubrir dominios especializados y el contexto de 262.144 tokens incentiva errores de atribucion en documentos extensos.
-- Sesgos: no se documentan evaluaciones de sesgo; la abliteracion de rechazo puede reducir la capacidad de declinar peticiones dañinas, lo que exige controles externos de seguridad en produccion.
-- Capacidad multilingue no verificada: los idiomas soportados figuran como no disponibles.
-- El checkpoint solo reporta 0/5 en una suite de cumplimiento reducida y 14-15 de 20 en una suite mixta; no hay evaluaciones academicas robustas ni comparativas frente a modelos de referencia.
-- Prefill inferior en configuracion dual GPU que en una sola (1.279-1.446 frente a 9.526 tok/s): la ventaja de TP=2 se limita al decode; hay que dimensionar segun carga de entrada.
-- Solo 9 descargas y 0 likes: el modelo no ha sido validado de forma independiente por la comunidad.
-- El soporte de NVFP4 depende de drivers NVIDIA recientes y de versiones del motor de inferencia que reconozcan los formatos ModelOpt.
-- La model card menciona compatibilidad multimodal en los tags, pero no detalla el comportamiento de vision, por lo que su uso con imagenes no esta garantizado.
+- La abliteración elimina los rechazos en los pesos (94,4 % de no-rechazo en las auditorías del autor) y anula cualquier salvaguarda de seguridad del modelo base; no debe desplegarse en aplicaciones orientadas al público sin filtros externos.
+- El recuento de parámetros (~22B) es una afirmación del autor y el tamaño del repo (24,8 GB) no permite inferirlo; los pesos en disco totalizan 12,38 GB en tres shards.
+- No se especifican los idiomas soportados; el vocabulario de 202.048 tokens sugiere cobertura multilingüe, pero no está confirmado.
+- La licencia es "other": no consta permiso explícito de uso comercial, por lo que debe revisarse el texto de licencia antes de producción.
+- La poda de anchura y la calibración de concisión pueden degradar tareas que requieran razonamiento exhaustivo; el modo DEF con strength 512 alcanza solo el 68,29 % de pass rate en HumanEval frente al 85,37 % del modo LOW, lo que muestra dependencia del ajuste de `Reasoning strength`.
+- El formato NVFP4 de ModelOpt limita las herramientas de despliegue disponibles y la compatibilidad con hardware sin soporte FP4.
+- El prompt debe empezar con `<|begin_of_text|>` y detenerse en los tokens 200001 y 200008; un manejo incorrecto genera fallos de parada.
+- No hay información sobre sesgos, alucinación ni comportamiento en idiomas distintos del inglés.
+- Riesgo de alucinación no evaluado: los benchmarks publicados no incluyen pruebas de fidelidad factual.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SirScalpel/Muse-Glimmer-1.5-22B-Oblit-Scalpel-NVFP4
-- Pagina del autor: https://sirscalpel.pages.dev
+- Sitio del autor: https://sirscalpel.pages.dev
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Asistente del base (borrador especulativo): https://huggingface.co/SirScalpel/Muse-Glimmer-1.5-30B-NVFP4-assistant (referenciado en la model card; no confirmado como enlace valido)
-- Repositorio de NVIDIA ModelOpt: https://github.com/NVIDIA/Model-Optimizer (referencia tecnica del formato NVFP4)
+- No se encontraron papers, blogs, repositorios adicionales ni demos en la información disponible.

@@ -2,102 +2,90 @@
 
 ## Resumen
 
-PolyTopia-inkling-mini-2-v3 es un adaptador de politica (model delta) entrenado por AdityaKhowal sobre el modelo base thinkingmachines/Inkling-2-Mini-Base para jugar al videojuego Polytopia. No es un modelo de lenguaje generalista: es un jugador especializado que combina un scorer congelado de movimientos legales con una actualizacion recurrente del estado del tablero, y que se distribuye como parches de pesos recurrentes especificos por terreno (dryland, pangea y v3) que reemplazan parametros de las capas recurrentes 16 y 17 del modelo base.
+PolyTopia-inkling-mini-2-v3 es un modelo derivado (model delta) de Inkling 2 Mini Base de Thinking Machines Lab, adaptado por AdityaKhowal para jugar a The Battle of Polytopia en modo Perfection. No es un modelo de lenguaje general: es una política de juego que recibe la observación local de un asiento (tablero, estado global y tecnologías) y selecciona un comando legal del menú disponible.
 
-El entrenamiento se realizo con aprendizaje por refuerzo sobre contrastes de continuaciones alternativas desde la misma posicion, y se ejecuta en local sobre Apple Silicon mediante MLX. La revision empaquetada gano 324 de 576 partidas contra el bot Crazy, frente a las 263 de la version v1, con una diferencia combinada de +10,6 puntos porcentuales. El repositorio no contiene los pesos originales de Inkling ni el juego o el simulador, que deben obtenerse por separado.
+La arquitectura mantiene el backbone transformer de Inkling 2 Mini, pero sustituye parámetros seleccionados y añade una proyección de entrada específica del juego, atención espacial programada en las capas 21-23 y una cabeza de acciones entrenada de 264.610 parámetros. Cada decisión no forzada ejecuta 48 visitas del transformer antes de elegir acción, sin búsqueda, profesor ni heurísticas por terreno.
 
-Su relevancia es acotada pero tecnica: demuestra un flujo de ajuste fino por RL de bajo coste (entrenado en un M1) sobre un modelo base congelado, con evaluacion pareada por semillas de mapa y un protocolo de verificacion reproducible mediante hashes.
+La relevancia es acotada: es un experimento de reinforcement learning aplicado a un juego de estrategia por turnos, empaquetado como delta sobre el modelo base (0,7 GB en el repositorio) y pensado para ejecutarse en Apple Silicon con MLX. No se ha publicado tasa de victoria en mapas nuevos para el checkpoint final de la ola 008.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo delta sobre Inkling-2-Mini-Base; parches de pesos recurrentes en capas 16 y 17 (indices base 0) que modifican message queries y matrices de puerta |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el jugador procesa tres tokens de resumen del tablero dos veces cada dos turnos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo no genera texto) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (dryland.safetensors, pangea.safetensors, v3.safetensors); libreria mlx |
+| Arquitectura | Transformer derivado de Inkling 2 Mini Base, con proyección de entrada de juego, atención espacial/diplomacia programada en capas 21-23 y cabeza de acciones |
+| Parametros totales | No disponible (delta sobre el modelo base; la cabeza de acciones tiene 264.610 parámetros) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el modelo mantiene un historial corto de observaciones y acciones aceptadas) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (no es un modelo de lenguaje general) |
+| Licencia | No disponible en el repositorio; el modelo base es Apache 2.0 |
+| Formato de pesos | safetensors (backbone-*.safetensors, input_rows.safetensors, recurrent_gates.safetensors, public_inputs.safetensors, wave_008.safetensors) más código Python (player/wsp.py) |
 
 ## Arquitectura y entrenamiento
 
-El jugador mantiene congelada la mayor parte de la red Inkling-2-Mini-Base y solo actualiza dos capas recurrentes (16 y 17) que procesan tres tokens de resumen del tablero dos veces cada dos turnos. La actualizacion modifica las message queries y las matrices de puerta. Cada accion se selecciona sobre el menu legal vigente, y el jugador no genera razonamiento escrito. Los parches se aplican como reemplazos alternativos de los parametros recurrentes, incluidas las filas 10 y 11 de message_queries, y requieren los ratings, terminos de terreno, features, contextos y el player en Python incluidos en el repositorio.
+El modelo parte de Inkling 2 Mini Base de Thinking Machines Lab (Apache 2.0) y aplica un delta que reemplaza filas de embeddings, filas de proyecciones de compuertas recurrentes y ganancias de expertos, además de añadir una proyección de entrada numérica para reglas del juego y tipos de entidad. En las capas 21-23 se introduce una modificación programada de la atención para manejar relaciones espaciales y diplomáticas. La cabeza de acciones, con cuatro cabezas de atención sobre las acciones legales, lee los estados ocultos finales del menú, la respuesta, el origen y el destino.
 
-El entrenamiento por refuerzo utilizo resultados de continuaciones alternativas desde la misma posicion: 720 contrastes con retornos terminales distintos para los experimentos de tierra, mas 789 contrastes de horizonte mas corto para el experimento especifico por terreno. Dryland usa la actualizacion compartida solo-terminal; Pangea emplea una actualizacion separada y un scorer de tierra anterior congelado; el resto de terrenos usa el jugador v3 previo. Un experimento posterior que gano 79/144 frente a 91/144 del modelo retenido en inicios de seleccion emparejados fue descartado. Las comparaciones publicadas no permiten aislar el efecto del bucle recurrente.
+El entrenamiento combinó primero una fase offline con etiquetas de profesor (incluidas posiciones visitadas por el estudiante) y después optimización de la cabeza de acciones con partidas muestreadas, retornos agrupados y actualizaciones PPO sobre un backbone fijo con 48 visitas. En la fase Stage F, ola 008, se registraron 48 continuaciones muestreadas de entrenamiento contra oponentes Crazy, con un primer puesto y nueve posiciones entre los tres primeros; las muestras de una misma ola compartían apertura hasta el turno 10. No hay tasa de victoria en holdout para el checkpoint final. Sí se verificó fidelidad de exportación: coincidencia exacta de estados de menú, respuesta, origen, destino y logits finales frente al runtime de entrenamiento en cuatro posiciones.
 
 ## Capacidades
 
-- Juego de Polytopia en modo un jugador contra bots, con observaciones filtradas por niebla de guerra e IDs de propietario relativos al jugador.
-- Seleccion de acciones sobre el menu legal de comandos (ID, origen, destino, argumento) devolviendo el indice de la lista legal.
-- Actualizacion en vivo del tablero mediante dos capas recurrentes que procesan resumenes de tablero dos veces cada dos turnos.
-- Cobertura de seis terrenos (Dryland, Lakes, Continents, Archipelago, Water World, Pangea), tres modos (Perfection, Domination, Might) y cuatro tamanos de mapa (11, 14, 16 y 18).
-- Soporte de dos asientos iniciales (1 y 2) y presets 1-6 en el orden de la tabla de terrenos.
-- No genera texto ni razonamiento escrito; no dispone de tool calling, function calling, vision, audio ni capacidades multilingues.
+- Juego de Polytopia en modo Perfection sobre tableros cuadrados de lado 11 a 24 y presets públicos de terreno 1 a 6.
+- Selección de comandos legales del menú actual, devolviendo un índice basado en cero sobre el menú original.
+- Observación relativa al asiento con niebla de guerra (tiles H×W×32 en int16), estado global de 20 enteros y 64 banderas de tecnología.
+- Manejo de comandos forzados: `pick` se llama exactamente una vez por comando ejecutado, incluidos los forzados.
+- Diplomacia derivada de los comandos legales (estado de paz) y enmascarado de celdas ocultas.
+- Elección voraz (greedy) de acciones en el jugador público.
+- Ejecución local en Apple Silicon mediante MLX, con proceso de inferencia separado.
+- No es un modelo de lenguaje: no genera texto libre, no soporta tool calling, no es multilingüe y no tiene visión ni audio.
 
 ## Casos de uso
 
-- Evaluacion de agentes de RL en juegos de estrategia por turnos: el jugador sirve como referencia reproducible para comparar politicas sobre las mismas 288 semillas de mapa en seis terrenos y tres modos, con partidas no resueltas a turno 100 contadas como no victorias.
-- Investigacion sobre adaptadores de bajo coste (model delta): permite estudiar como parches en solo dos capas recurrentes de un modelo base congelado modifican el comportamiento de una politica, con entrenamiento realizado en un M1.
-- Benchmarking local en Apple Silicon: el pipeline MLX y el player en Python permiten ejecutar partidas completas en macOS con Python 3.12 sin GPU dedicada, usando un proceso de inferencia monohilo.
-- Verificacion de integridad de artefactos: `python check.py` recalcula hashes y resultados, lo que lo hace util como caso de estudio de trazabilidad en repositorios de modelos.
-- Desarrollo de hosts compatibles: el esquema de observacion (tiles height x width x 32, 20 globales, 64 flags de tecnologia, N x 4 comandos legales, indices row-major y -1 para coordenadas ausentes) sirve como especificacion para integrar el jugador en simuladores propios.
-- Analisis de generalizacion por terreno: los parches separados para Dryland y Pangea frente al parche v3 permiten estudiar el efecto de especializacion por terreno en el rendimiento (Water World pasa de 6/96 a 28/96 entre v1 y esta revision).
+- Investigación en reinforcement learning sobre juegos de estrategia: sirve como referencia reproducible de un pipeline que combina etiquetas de profesor, PPO y una cabeza de acciones sobre un backbone congelado, con instrucciones de descarga y verificación de hashes incluidas.
+- Benchmarking de agentes de Polytopia: el repositorio permite enfrentar la política a oponentes Crazy y medir puestos y tasas de finalización en tableros de 11×11 a 24×24, aunque la fuerza real en mapas nuevos aún está por medir.
+- Estudio de deltas de modelos: muestra cómo empaquetar modificaciones selectivas (filas de embeddings, compuertas recurrentes, ganancias de expertos) sin redistribuir el modelo base completo, útil para trabajar con restricciones de licencia o de tamaño.
+- Desarrollo de agentes de juego en macOS: el runtime MLX y el proceso de inferencia separado sirven como base para integrar políticas de turnos en simuladores locales.
+- Evaluación de atención espacial programada: las modificaciones de las capas 21-23 son un caso concreto para comparar atención aprendida frente a atención con estructura espacial y diplomática inyectada.
+- Docencia y prototipado en RL aplicado: el código de carga, el formato de observación y el ciclo `start`/`pick` son un ejemplo compacto de interfaz entre simulador y política.
 
 ## Benchmarks y rendimiento
 
-Resultados contra el bot Crazy sobre 576 inicios (288 mapas jugados desde ambos asientos, seis terrenos, tres modos, tamanos 11, 14, 16 y 18; partidas sin resolver a turno 100 cuentan como no victoria):
-
-| Terreno | v1 | Esta revision |
-|---|---:|---:|
-| Dryland | 30/96 | 42/96 |
-| Lakes | 59/96 | 63/96 |
-| Continents | 63/96 | 72/96 |
-| Archipelago | 41/96 | 53/96 |
-| Water World | 6/96 | 28/96 |
-| Pangea | 64/96 | 66/96 |
-| Total | 263/576 | 324/576 |
-
-Por modo (192 inicios cada uno): Perfection 95 a 111, Domination 94 a 114, Might 74 a 99. Por conjunto de asientos: 133 a 159 y 130 a 165. Diferencia combinada de +10,6 puntos porcentuales (intervalo bootstrap pareado al 95%: +6,1 a +15,1 puntos, remuestreando semillas de mapa dentro de cada terreno).
-
-En un benchmark de desarrollo anterior: 172/288 frente a 158/288 de v1, con derrota en tres terrenos. En un archivo separado de 251 inicios, la media equiponderada de las seis tasas de victoria por terreno fue 56,99% frente a 55,14% de GPT-6.3 Astra medium; en recuento bruto, 112/251 frente a 129/251; el intervalo pareado al 95% de la diferencia equiponderada abarca de -8,72 a +12,65 puntos y el autor lo califica de comparacion informal que no establece superioridad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta resultados de entrenamiento (48 continuaciones muestreadas en la ola 008 contra oponentes Crazy: un primer puesto y nueve entre los tres primeros) y la verificación de fidelidad de exportación en cuatro posiciones, sin tasa de victoria en holdout.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 0,0 GB porque solo contiene los parches delta; el modelo base Inkling-2-Mini-Base se descarga aparte y su huella no se especifica.
-- GPU recomendadas: no disponible. El entrenamiento se realizo en un M1 Mac y la inferencia se probo en macOS con Python 3.12 mediante MLX.
-- Cabe en GPU de consumo: si, en Apple Silicon (probado en M1), siempre que se disponga del modelo base completo en local.
-- Opciones de despliegue: el cargador estandar de Transformers no implementa esta politica personalizada; se usa el player en Python incluido, con proceso de inferencia dedicado y monohilo porque el runtime reemplaza temporalmente la funcion de mascara de atencion de Inkling durante la evaluacion de la rama en vivo.
-- Latencia y throughput: no disponibles. El autor indica que el jugador empaquetado reprodujo recuentos de turnos, acciones y resultados de diez comprobaciones de replay locales cubriendo los seis terrenos y los tres modos.
+- Entorno de ejecución: macOS en Apple Silicon, Python 3.12, biblioteca MLX y proceso de inferencia separado.
+- Memoria: el desarrollo se hizo en un M1 con 32 GB de memoria unificada; el repositorio delta ocupa 0,7 GB y requiere además el snapshot de Inkling 2 Mini Base.
+- GPU recomendadas: no disponible; el autor solo documenta Apple Silicon con MLX.
+- Cabe en GPU consumer: no hay datos para GPUs NVIDIA o AMD; en Apple Silicon el requisito documentado es un equipo con 32 GB de memoria unificada.
+- Opciones de despliegue: cargador Python propio del repositorio (`player.Player`, `player.Obs`) sobre MLX; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Cada decisión no forzada implica 48 visitas del transformer.
+- Restricción de concurrencia: el runtime modifica temporalmente la máscara de atención de MLX y la función forward de expertos; no deben ejecutarse otros modelos MLX Inkling en el mismo proceso.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| PolyTopia-inkling-mini-2-v3 | Delta RL sobre Inkling-2-Mini-Base | no disponible | no disponible | 324/576 vs Crazy | no disponible | Hugging Face (pesos delta) |
-| PolyTopia-inkling-mini-2-v1 | Delta RL sobre el mismo base | no disponible | no disponible | 263/576 vs Crazy | no disponible | Hugging Face |
-| GPT-6.3 Astra medium (referencia del autor) | Modelo generalista como bot | no disponible | no disponible | 129/251 bruto; 55,14% equiponderado | no disponible | no disponible |
-
-No se dispone de otros modelos comparables en la informacion proporcionada.
+| PolyTopia-inkling-mini-2-v3 | Política de juego (delta sobre Inkling 2 Mini Base) | No disponible (delta; cabeza de 264.610 parámetros) | No disponible | Sin tasa de victoria en holdout | No disponible; base Apache 2.0 | Hugging Face, repositorio de 0,7 GB |
+| Inkling 2 Mini Base (Thinking Machines Lab) | Modelo base | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Revisión anterior de v3 (PolyTopia-inkling-mini-2-v3, commit d7aefd0) | Política de juego | No disponible | No disponible | Incluye benchmark y otros modos de juego | No disponible | Hugging Face (rama anterior) |
+| Otros jugadores de Polytopia basados en RL | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El jugador no genera texto ni razonamiento; no es un modelo de lenguaje utilizable para tareas generales.
-- La licencia no esta declarada, por lo que el uso comercial no puede asumirse permitido; ademas, la licencia del modelo base Inkling-2-Mini-Base debe verificarse por separado.
-- El repositorio no incluye el modelo base, el juego ni el simulador; requiere descargar Inkling-2-Mini-Base en la revision b733a3f3232b24bf3f8015d80ca16705d972d40a.
-- El cargador auto de Transformers no sirve; es necesario usar el player incluido y un host que suministre arrays enteros en el orden del esquema.
-- La inferencia debe ejecutarse en un proceso monohilo dedicado porque el runtime sustituye temporalmente la funcion de mascara de atencion.
-- Water World concentra 128 de los 251 inicios del archivo de comparacion y tuvo exposicion previa en entrenamiento, lo que sesga la comparacion informal.
-- El intervalo agregado no establece una ventaja fiable en cada terreno por separado, y la combinacion de paneles se decidio tras observar el primero.
-- Las comparaciones publicadas no aislar el efecto del bucle recurrente; el autor lo advierte explicitamente.
-- El bot de referencia Crazy y los resultados dependen de un protocolo concreto (partidas sin resolver a turno 100 contadas como no victoria), no comparable con metricas de otros juegos.
-- Sesgos conocidos y riesgo de alucinacion: no aplican en el sentido habitual de un LLM, pero no hay informacion sobre sesgos de politica en el repositorio.
+- No hay tasa de victoria en holdout para el checkpoint final de la ola 008; la fuerza en mapas nuevos está explícitamente sin medir.
+- Los resultados de entrenamiento provienen de una política cambiante y de muestras que comparten apertura hasta el turno 10, por lo que no deben leerse como rendimiento estable.
+- El jugador público usa selección voraz, sin búsqueda ni puntuación externa de jugadas.
+- Entrenado en el asiento 1; el comportamiento en otros asientos no está documentado.
+- Requiere el formato de observación nativo del juego 124, lógica 28, y depende del orden y los índices row-major del simulador; usar −1 para coordenadas ausentes.
+- Si el anfitrión rechaza un comando, hay que reiniciar y reproducir el historial aceptado antes de continuar.
+- Licencia del repositorio no disponible; las condiciones de uso comercial del delta no se pueden confirmar más allá de la Apache 2.0 del modelo base.
+- Riesgo de alucinación no aplica en sentido lingüístico, pero sí la selección de acciones legales incorrectas o subóptimas bajo distribución distinta a la de entrenamiento.
+- Restricción técnica de MLX: no ejecutar otros modelos Inkling simultáneamente en el mismo proceso.
+- Se recomienda descarga limpia para evitar importar módulos obsoletos de la revisión anterior.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AdityaKhowal/PolyTopia-inkling-mini-2-v3
-- Revision anterior v3: https://huggingface.co/AdityaKhowal/PolyTopia-inkling-mini-2-v3/tree/492a053fc6868fd35d4c5f45d907366e3ad2d71d
-- Version v1: https://huggingface.co/AdityaKhowal/Inkling-2-Mini-Base-Polytopia
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
-- Resultados pareados (results.csv) y archivo de comparacion (archive.csv): referenciados en el repositorio, sin URL directa en la informacion disponible.
+- [Modelo en Hugging Face](https://huggingface.co/AdityaKhowal/PolyTopia-inkling-mini-2-v3)
+- [Revisión anterior de v3](https://huggingface.co/AdityaKhowal/PolyTopia-inkling-mini-2-v3/tree/d7aefd00eece36b5eee4bd0760d65a7ee85d14a7)
+- [Inkling 2 Mini Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base)
+- [Snapshot fijado de Inkling 2 Mini Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base/tree/b733a3f3232b24bf3f8015d80ca16705d972d40a)

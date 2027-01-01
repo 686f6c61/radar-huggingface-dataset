@@ -1,132 +1,127 @@
 # dakeldani/red-snow-5.3-flash-EXL3
 
 ## Resumen
+RED-SNOW-5.3-FLASH-EXL3 es una cuantización EXL3 de 4 bits por peso (4.0 bpw) del modelo Blackfrost-AI/RED-SNOW-5.3-FLASH-BF16, revisión `c0a7b6e3`, publicado por el usuario dakeldani. El modelo base es un fine-tune de tipo red-team de GLM-5.3-Flash, de arquitectura MoE, orientado a ciberseguridad y pruebas de penetración autorizadas. Esta cuantización conserva en BF16 todo lo que no son expertos enrutados (atención, expertos compartidos, MLP denso, embeddings, `lm_head`, normas y torre de visión) y solo comprime los expertos enrutados de las capas MoE 3–44 y la capa MTP 45.
 
-RED-SNOW 5.3 FLASH EXL3 es una cuantizacion EXL3 a 4,0 bits por peso (bpw) del modelo Blackfrost-AI/RED-SNOW-5.3-FLASH-BF16, un fine-tune de red-team de GLM-5.3-Flash. La publica el usuario dakeldani el 25 de diciembre de 2026 y usa la libreria exllamav3 junto con el formato de pesos EXL3 con codebook `mcg` y diseno `TensorFold`. El objetivo no es otro que hacer desplegable un modelo de cerca de 87.800 millones de parametros en memoria de dos DGX Sparks (GB10) con TP=2, manteniendo las capas criticas en BF16.
+El interés de la ficha está en que permite ejecutar un GLM-5.3-Flash de ~88.000 millones de parámetros con 1.048.576 tokens de contexto en dos DGX Sparks (GB10, TP=2) con unos 83,61 GiB de peso por rango, con una divergencia KL de 0,015 respecto al original BF16 y un acuerdo top-1 del 96,43 %. La licencia MIT se hereda tanto del modelo base como de GLM-5.3-Flash. No se dispone de métricas publicadas en la información disponible más allá de las verificaciones del autor.
 
-El modelo conserva la arquitectura MoE del GLM-5.3-Flash original: solo se cuantizan los expertos enrutados (`gate_proj`, `up_proj`, `down_proj`) de las capas 3 a 44 y la capa MTP (45), mientras que atencion, expertos compartidos, MLP denso, embeddings, `lm_head`, normas y torre de vision permanecen en BF16. El contexto soportado en la validacion del autor es de 1.048.576 tokens, con carga en 147-154 s con el digest en cache.
+## Especificaciones técnicas
 
-Su relevancia actual radica en que combina un modelo especializado en tareas de seguridad ofensiva autorizada con una cuantizacion de solo 4 bpw y un stack de inferencia especifico para hardware Grace Blackwell (GB10). El pack ocupa 175,7 GB (120 shards safetensors) y la licencia es MIT.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivada de GLM-5.3-Flash), con capa MTP y torre de vision |
-| Parametros totales | 87.811.119.966 (87,8 B) segun metadatos del Hub |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (verificado en el stack TensorFold) |
-| Tipos de cuantizacion | EXL3 4,0 bpw, codebook `mcg`, expertos enrutados en 4 bits; resto en BF16 |
+| Arquitectura | Transformer MoE (familia GLM-5.3-Flash), con capa MTP y torre de visión |
+| Parámetros totales | 87.811.119.966 (metadatos del Hub) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens (según la validación del motor) |
+| Tipos de cuantización | EXL3 4.0 bpw (`mcg`, bits 4.0 en expertos; 16 bits en `head`, `embed` y visión; 4 bits en expertos MTP) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3/TensorFold); 150.226 tensores en 120 shards, ~175,7 GB |
+| Formato de pesos | safetensors (formato EXL3 de TensorFold: trellis I16, `suh`/`svh` F16, `.mcg` I32) |
+
+Datos adicionales: 150.226 tensores en 120 shards, 175.622.979.576 bytes (unos 176 GB / 164 GiB) de tamaño de repo; 288 expertos y 3 proyecciones por capa, con 37.152 marcadores `.mcg`; `quantization_config` con `quant_method: exl3`, `bits: 4`, `codebook: mcg`, `head_bits: 16`. Tree de librería: `exllamav3`. Pipeline: `text-generation`.
 
 ## Arquitectura y entrenamiento
+El modelo base es GLM-5.3-Flash, un transformer con mezcla de expertos (MoE) de 3–44 capas más una capa MTP. En esta cuantización solo los expertos enrutados (`gate_proj`, `up_proj` y `down_proj`) se han reducido a 4 bits, mientras que el resto de componentes permanecen en BF16 copiados sin cambios del origen. El layout de tensores es el esperado por la pila TensorFold para GLM-5.3-Flash en formato EXL3, y coincide con otros checkpoints de 4 bits de la familia.
 
-El modelo hereda la arquitectura GLM-5.3-Flash, un transformer de mezcla de expertos (MoE). En la cuantizacion se preservan en BF16 la atencion, los expertos compartidos, el MLP denso, los embeddings, el `lm_head`, `eh_proj`, las normas y la torre de vision. Los expertos enrutados (3 proyecciones por capa, 288 expertos totales en las capas 3 a 45) se convierten a 4 bits mediante `exllamav3` v1.6.6 con la receta `experts4.yaml` (target 4,0 bpw, `"*": 16`, expertos a 4). Los ajustes de conversion incluyen `--codebook mcg --head_bits 16 --embed_bits 16 --mtp_bits 4 --vision_bits 16 --cal_rows 250 --cal_cols 2048`, calibracion estandar y cuantizacion directa desde BF16, de modo que los expertos solo se redondean una vez.
-
-No hay informacion disponible sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO). El autor si Documenta verificaciones posteriores: 1.618 tensores no-expertos coinciden en sha256 con el original, 148.608 partes de expertos son byte-identicas tras la conversion, `check_layout.py` pasa (37.152 marcadores `.mcg`, sin `.weight` en expertos) y `tensorfold verify` aprueba 4/4 (repeat, drafted, resumed, concurrent). El fidelity panel mide KLD fp64 de 0,014992 entre el BF16 fuente y la cuantizacion, con 96,43% de acuerdo en Top-1.
+El proceso de conversión se realizó con `exllamav3 v1.6.6` (`convert.py`), receta `experts4.yaml` con `target_bpw: 4.0`, calibración estándar de 250 filas por 2.048 columnas y ajustes `--bits 4.0 --codebook mcg --head_bits 16 --embed_bits 16 --mtp_bits 4 --vision_bits 16`. Los expertos se cuantizaron directamente desde BF16, de modo que solo se redondean una vez. Se verificó que los 1.618 tensores no-experto coinciden por sha256 con el original y que las 148.608 partes de expertos son idénticas en bytes a los tensores convertidos. En cuanto a la fidelidad, sobre el panel oculto de `malaiwah quant-fidelity-suite` (25 contextos de 2.048 tokens, 51.175 posiciones puntuadas) se obtiene una divergencia KL de 0,014992, acuerdo top-1 del 96,43 % y KL por token con mediana 0,000887, p95 0,05466, p99 0,21781, p99,9 1,14977 y máximo 4,77395. No se detallan en la información disponible la composición del dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto conversacional en espanol e ingles (comportamiento observado en la validacion; no hay lista oficial de idiomas).
-- Razonamiento con modo "thinking on", usado en los benchmarks del autor.
-- Soporte de tool calling y llamada forzada a herramientas, verificado en la validacion del motor.
-- Procesamiento multimodal de imagen (se valido una peticion con prompt PNG).
-- Capa MTP (multi-token prediction) presente en el checkpoint para decodificacion especulativa.
-- Fine-tune orientado a tareas de red-team y pentesting autorizado; responde a peticiones que un modelo estandar rechaza, segun el autor.
-- Capacidades de agente y multi-step reasoning: no hay evidencia explicita en la informacion disponible, aunque el soporte de tool calling y el contexto de 1M lo hacen viable.
+- Generación de texto conversacional (`pipeline_tag: text-generation`, `conversational`).
+- Razonamiento multi-paso con modo thinking activable.
+- Llamadas a herramientas (`tool calling` / `function calling`), verificadas con un caso forzado en la validación del autor.
+- Procesamiento de imágenes: la validación incluyó una petición con prompt de imagen PNG; la torre de visión se mantiene en BF16.
+- Contexto muy largo (1.048.576 tokens) apto para tareas de reconocimiento de código y análisis de repositorios enteros.
+- Perfilado para red-team y pruebas de penetración autorizadas: el modelo base está afinado para estas tareas y atiende peticiones que un modelo estándar rechaza.
+- Capacidad multilingüe: no disponible.
+- Modo de razonamiento (thinking) verificado en la prueba de la model card.
 
 ## Casos de uso
-
-- Red-team autorizado y evaluacion de seguridad: el modelo esta afinado para responder a solicitudes de pentesting que un modelo alineado rechaza, y su contexto de 1M permite analizar informes, logs o codigo de auditoria extensos en una sola sesion.
-- Analisis de trafico y logs de seguridad: con 1.048.576 tokens de contexto se pueden volcar eventos de IDS, syslog o CloudTrail y pedir al modelo la correlacion de indicadores.
-- Generacion de PoCs y pruebas de explotacion en laboratorios aislados: el soporte de tool calling permite orquestar llamadas a frameworks de pentesting (nmap, metasploit, Burp) desde un agente.
-- Asistentes de operacion SOC con modo thinking: el razonamiento extendido (`thinking on`) y el contexto largo sirven para triaje y resumen de alertas con cadenas de razonamiento auditables.
-- Generacion de codigo de utilidades de seguridad: scripts de parseo, reglas Sigma/YARA o wrappers sobre herramientas existentes, integrables en pipelines via API OpenAI-compatible.
-- Revision automatica de codigo con foco en vulnerabilidades: el modelo puede procesar repositorios completos aprovechando la ventana de contexto y los prompts multimodales con capturas de pantalla de interfaz.
-- Evaluacion comparativa de mitigaciones: ejecutar el modelo contra un benchmark propio para medir la eficacia de filtros de moderacion o guardrails sobre un modelo no alineado.
-- Investigacion academica en seguridad: evaluacion de modelos de red-team en entornos controlados con registro de prompts y respuestas.
+- Auditoría de seguridad defensiva sobre documentos técnicos: la ventana de 1.048.576 tokens permite cargar especificaciones y logs extensos de forma íntegra y pedir al modelo un análisis de riesgos con trazabilidad.
+- Asistencia en red-team autorizado: el modelo está afinado para este dominio y puede generar hipótesis de explotación, revisar políticas de firewall y proponer justificaciones de mitigación dentro de un alcance previamente autorizado.
+- Análisis de código en CI/CD: con `tool calling` puede invocar linters, ejecutar consultas al repositorio y devolver informes estructurados; su ventana larga permite incluir el histórico de commits o el árbol completo del proyecto.
+- Generación de informes de pentest: a partir de transcripciones y capturas de sesión (es entrada multimodal), el modelo redacta el informe final en formato Markdown o JSON con hallazgos, severidades y referencias.
+- Copiloto de vulnerabilidades en producción: el endpoint compatible con OpenAI sirve para integrar el modelo en plataformas internas de gestión de CVEs, con thinking activado para tareas de razonamiento y desactivado para extracciones rápidas.
+- Formación interna: permite generar retos controlados de laboratorio (CTFs, máquinas virtuales vulnerables) con explicación de la solución, aprovechando el modo de razonamiento para justificar cada paso.
+- Pruebas de residencia de información: la ventana de un millón de tokens permite colocarse en un entorno cuasi-in-context learning con documentación interna completa y evaluar las respuestas del modelo sin recuperación dinámica.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sin embargo, el autor sí aporta métricas de calidad y rendimiento del despliegue en dos DGX Sparks (TP=2), servido como `GLM-5.3-Flash`:
 
-El autor publica resultados de calidad en su propio catalogo (Sparkdash, 26-12-2026, dos DGX Sparks GB10 con TP=2):
+Calidad (Sparkdash, 2026-12-26 UTC):
 
-| Categoria | Aprobados | Total | % | IC 95% |
+| Categoría | Aprobados | Total | % | IC 95 % |
 |---|---:|---:|---:|---|
-| qa | 149 | 150 | 99,3 | 96,3–99,9 |
-| reason | 198 | 200 | 99,5 | 97,2–99,9 |
-| arith | 198 | 200 | 99,0 | 96,4–99,7 |
-| track | 65 | 86 | 92,9 | 84,3–96,9 |
-| Overall | - | - | 97,7 | 95,9–99,1 |
+| qa | 149 | 150 | 99.3 | 96.3–99.9 |
+| reason | 198 | 200 | 99.5 | 97.2–99.9 |
+| arith | 198 | 200 | 99.0 | 96.4–99.7 |
+| track | 65 | 86 | 92.9 | 84.3–96.9 |
+| Total | | | 97.7 | 95.9–99.1 |
 
-Fidelidad a la fuente BF16 (panel hidden-form, 25 contextos de 2.048 tokens, 51.175 posiciones):
+Decodificación (concurrencia 1–4, thinking activado, 400 tokens, prompt de prosa):
 
-| Metrica | Valor |
-|---|---|
-| KL divergence (fuente -> cuant) | 0,014992 |
-| Top-1 token agreement | 96,43% |
-| KL por token (mediana / p95 / p99 / p99,9 / max) | 0,000887 / 0,05466 / 0,21781 / 1,14977 / 4,77395 |
-
-Rendimiento de decodificacion (concurrency 1-4, thinking on, 400 tokens):
-
-| Concurrencia | tok/s por stream | tok/s agregado | TTFT ms |
+| Concurrencia | tok/s por stream | tok/s agregado | TTFT (ms) |
 |---:|---:|---:|---:|
-| 1 | 35,41 | 35,41 | 388,8 |
-| 2 | 19,25 | 38,05 | 600,8 |
-| 3 | 15,63 | 45,99 | 798,9 |
-| 4 | 13,63 | 52,76 | 1017,0 |
+| 1 | 35.41 | 35.41 | 388.8 |
+| 2 | 19.25 | 38.05 | 600.8 |
+| 3 | 15.63 | 45.99 | 798.9 |
+| 4 | 13.63 | 52.76 | 1017.0 |
 
-Prefill (TTFT method, 3 muestras):
+Prefill (TTFT):
 
-| Prompt tokens | Prefill tok/s |
+| Tokens de prompt | Prefill tok/s |
 |---:|---:|
 | 4.294 | 1.471,78 |
-| 8.390 | 1.399,3 |
+| 8.390 | 1.399,30 |
 | 16.579 | 1.360,44 |
 | 32.966 | 1.337,25 |
-| 65.736 | 1.323,0 |
+| 65.736 | 1.323,00 |
 
-No se han publicado resultados en benchmarks publicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Fidelidad al BF16 (suite `malaiwah`):
+
+| Métrica | Valor |
+|---|---:|
+| KL (fuente → cuantizado) | 0,014992 |
+| Acuerdo top-1 | 96,43 % |
+| KL por token mediana | 0,000887 |
+| KL por token p95 | 0,05466 |
+| KL por token p99 | 0,21781 |
+| KL por token p99,9 | 1,14977 |
+| KL por token máximo | 4,77395 |
 
 ## Requisitos de hardware
-
-- VRAM estimada: ~83,61 GiB por rango en TP=2 (167 GiB totales); el bloque de expertos a 4 bpw reduce el peso de 175,7 GB del repo frente a los ~176 GB en BF16 original.
-- GPU recomendadas: dos NVIDIA DGX Sparks (GB10) con TP=2, controlador R580+ y enlace directo entre host. Es el stack validado por el autor.
-- En GPU consumer: no cabe; el propio pack de 176 GB y la exigencia de arquitectura GB10 con TP=2 lo hacen inviable en RTX 4090 o similares.
-- Opciones de despliegue: TensorFold v1.4.10 con la receta `red-snow-5.3-flash-dgx-spark-tp2`; endpoint OpenAI-compatible en `http://<head>:8888/v1`. Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan validadas para este formato EXL3/TensorFold.
-- Latencia y rendimiento estimados: decodificacion 35,41 tok/s a concurrencia 1, hasta 52,76 tok/s agregados con concurrencia 4; prefill 1.323-1.472 tok/s segun longitud. Carga del checkpoint: 147-154 s con digest en cache, 225 s primera ejecucion.
+- VRAM estimada para inferencia: unos 83,61 GiB por rango con TP=2 según la validación del autor (el repo pesa 175,6 GB / 164 GiB, por lo que no cabe en una sola GPU de 80 GB a 4 bits sin un esquema de descarga).
+- GPU recomendadas: dos NVIDIA DGX Sparks (GB10) con TP=2 y enlace directo entre hosts; NVIDIA driver R580+ obligatorio en la receta publicada.
+- Cobro en consumer GPU: no cabe en GPUs de consumo (RTX 4090, 5090, etc.) por el tamaño agregado por encima de 164 GiB; requiere al menos dos dispositivos con memoria combinada suficiente.
+- Opciones de despliegue: receta `red-snow-5.3-flash-dgx-spark-tp2` sobre TensorFold v1.4.10; endpoint compatible con OpenAI en `http://<head>:8888/v1`; la carga del checkpoint tarda 147–154 s con digest en caché (225 s en la primera ejecución); verificación de TensorFold 4/4 (repeat, drafted, resumed, concurrent).
+- Latencia y throughput: decodificación de 35,41 tok/s por stream a concurrencia 1 (TTFT 388,8 ms), 13,63 tok/s por stream a concurrencia 4 (52,76 tok/s agregados, TTFT 1017 ms); prefill de 1.471,78 tok/s con 4.294 tokens de prompt y 1.323 tok/s con 65.736 tokens.
+- Flujo de despliegue: clonar el repositorio de la receta, ejecutar `scripts/fetch-engine.sh` en ambos hosts y `scripts/rank-key.sh` en la cabeza, arrancar con `./start.sh` y detener con `./stop.sh`.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos sobre alternativas comparables (mismo tamano, misma tarea de red-team o mismo formato EXL3 de GLM-5.3-Flash). Los modelos referenciados son ancestros o hermanos dentro de la misma cadena de cuantizacion:
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dakeldani/red-snow-5.3-flash-EXL3 | 87,8 B | 1.048.576 tokens | EXL3 4.0 bpw | MIT | Hugging Face (repo de esta ficha) |
+| Blackfrost-AI/RED-SNOW-5.3-FLASH-BF16 | no disponible | no disponible | BF16 | MIT (según el modelo actual) | Hugging Face, repo `Blackfrost-AI/RED-SNOW-5.3-FLASH-BF16` |
+| zai-org/GLM-5.3-Flash-BF16 | no disponible | no disponible | BF16 | MIT | Hugging Face, repo `zai-org/GLM-5.3-Flash-BF16` |
+| sfxnz/GLM-5.3-Flash-EXL3-4bpw-TensorFold-2x-DGX-Spark | no disponible | no disponible | EXL3 4 bpw | MIT | Hugging Face, repo citado por el autor; mismo layout TensorFold |
 
-| Modelo | Relacion | Licencia | Disponibilidad |
-|---|---|---|---|
-| Blackfrost-AI/RED-SNOW-5.3-FLASH-BF16 | Fuente BF16, revision c0a7b6e3 | MIT | Hugging Face |
-| zai-org/GLM-5.3-Flash-BF16 | Base original | MIT | Hugging Face |
-| sfxnz/GLM-5.3-Flash-EXL3-4bpw-TensorFold-2x-DGX-Spark | Receta y ensamblador de referencia | MIT | Hugging Face / GitHub |
-| dakeldani/red-snow-5.3-flash-EXL3 (este) | Cuantizacion EXL3 4 bpw del fine-tune | MIT | Hugging Face (113 descargas) |
-
-No se han identificado en la busqueda modelos de la misma categoria (red-team + 87B + EXL3) para comparar rendimiento numerico.
+Los cuatro son comparables por familia (GLM-5.3-Flash) y por licencia. El modelo de esta ficha es el único que se presenta como fine-tune de red-team en 4 bits y el único con métricas de calidad y rendimiento publicadas en la información disponible; el resto no tiene datos de rendimiento verificables en este documento.
 
 ## Limitaciones y advertencias
-
-- Modelo de uso ofensivo: el autor declara que RED-SNOW esta disenado para red-team autorizado y responde a peticiones que un modelo alineado rechaza. "You are responsible for how you use it". No apto para despliegue sin guardrails de moderacion propios.
-- Riesgo de alucinacion genericamente alto en modelos de este tamano y en modo thinking; los resultados de 97,7% en el catalogo interno no son un benchmark estandar y su protocolo no se describe en detalle.
-- Sesgos conocidos: no hay informacion disponible sobre sesgos linguisticos, de genero, geopoliticos o culturales del modelo base ni del fine-tune.
-- Cobertura de idiomas: no disponible; la evaluacion del autor es solo en texto en ingles segun el prompt usado.
-- Restricciones de licencia: MIT herencia de GLM-5.3-Flash; permite uso comercial y modificacion, pero la cadena de cuantizacion hace referencia a la receta de sfxnz/GLM-5.3-Flash-EXL3-4bpw-TensorFold-2x-DGX-Spark (MIT) y exllamav3 (MIT), lo que conviene confirmar en cada redistribucion. El autor senala "No TR3 bytes used".
-- Diseño extremadamente especializado en hardware: requiere dos DGX Sparks (GB10), driver R580+ y enlace directo; no es portable a vLLM ni a llama.cpp segun la documentacion proporcionada.
-- Contexto largo: 1.048.576 tokens declarados y verificados, pero el coste de memoria del KV cache a esa longitud no se documenta en la ficha.
-- La cuantizacion de expertos a 4 bits es una sola ronda directa desde BF16; la perdida medida es KLD 0,014992, sin datos publicos comparables para contextualizar si es aceptable en tareas criticas.
-- Repositorio con actividad minima (0 likes, 113 descargas, creado y actualizado en un dia): soporte comunitario limitado.
+- Sesgos conocidos: no disponible; el modelo base está afinado para red-team y puede mostrar un comportamiento permisivo frente a peticiones sensibles.
+- El propio autor advierte de que RED-SNOW "cumple con peticiones que un modelo estándar rechaza"; la responsabilidad de uso recae sobre quien despliega el modelo.
+- Riesgo de alucinación: el modelo base tiene una ventana de más de un millón de tokens, lo que puede aumentar el coste de atención y la probabilidad de mezclar información entre documentos muy largos; conviene delimitar las fuentes.
+- Calidad cuantizada: el acuerdo top-1 es del 96,43 % y el p99 de la KL por token es 0,21781, con un máximo de 4,77395; en un contexto extremadamente largo las divergencias puntuales pueden amplificarse.
+- Licencia MIT, uso comercial permitido con atribución; no se detallan restricciones adicionales en la información disponible.
+- Idiomas soportados: no disponible; no hay garantía verificable de calidad multilingüe.
+- Requisitos de hardware estrictos: solo funciona en el modo TP=2 descrito; no está probado con otros motores de inferencia (vLLM, llama.cpp, Ollama, TGI) en la información disponible.
+- Dependencias: exllamav3 v1.6.6 o superior, TensorFold v1.4.10, NVIDIA driver R580+ y enlace directo entre hosts.
+- La cuantización solo cubre los expertos enrutados; si se intenta recalcular la línea base con otras herramientas, hay que respetar el layout `trellis`/`mcg` para no romper la compatibilidad.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/dakeldani/red-snow-5.3-flash-EXL3
-- Modelo base BF16: https://huggingface.co/Blackfrost-AI/RED-SNOW-5.3-FLASH-BF16
-- Modelo original GLM-5.3-Flash: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16
-- TensorFold: https://github.com/ashhart/TensorFold
-- Receta de despliegue en dos DGX Spark: https://github.com/dakeldani/red-snow-5.3-flash-dgx-spark-tp2
-- Receta de cuantizacion de referencia: https://github.com/sfxnz/GLM-5.3-Flash-EXL3-4bpw-TensorFold-2x-DGX-Spark
+- Modelo base: https://huggingface.co/Blackfrost-AI/RED-SNOW-5.3-FLASH-BF16
+- GLM-5.3-Flash origen: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16
+- Receta de despliegue: https://github.com/dakeldani/red-snow-5.3-flash-dgx-spark-tp2
+- Pila TensorFold: https://github.com/ashhart/TensorFold
+- Checkpoint EXL3 de referencia de la familia: https://huggingface.co/sfxnz/GLM-5.3-Flash-EXL3-4bpw-TensorFold-2x-DGX-Spark

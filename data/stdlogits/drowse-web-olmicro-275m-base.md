@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Drowse-web-olmicro-275m-base es un modelo de lenguaje de tipo base (completion sin instrucciones) derivado de allenai/olmicro-275m-base, publicado por stdlogits para su uso en drowse.ai, una aplicación que ejecuta el modelo en el dispositivo del usuario mediante WebGPU. El modelo está pensado para generar texto y, sobre todo, para ser leído y dirigido durante la generación: el repositorio incluye pesos, tokenizador y un paquete de geometría (estadísticas neutras y variedades de conceptos por defecto para cada contexto).
+drowse-web-olmicro-275m-base es una adaptación del modelo base `allenai/olmicro-275m-base` (275,49 millones de parámetros) preparada por el usuario stdlogits para [drowse.ai](https://drowse.ai), una aplicación que ejecuta el modelo en el navegador mediante WebGPU y lo inspecciona y dirige durante la generación de texto. No es un modelo afinado para instrucciones: es un modelo de completado puro ("raw completion") pensado para ser leído y "steered" internamente mientras produce tokens, no para conversar con él vía chat.
 
-Con 275.493.760 parámetros, el modelo cabe holgadamente en GPU de consumo y en navegador. Se distribuye en pesos de media precisión (float16) con cómputo en float32, y soporta dos longitudes de contexto: 2048 y 4096 tokens. Su relevancia actual radica en dos factores: la tendencia a ejecutar modelos pequeños directamente en el navegador con WebGPU y el interés creciente en interpretabilidad y control de la generación (steering) sin infraestructura de servidor.
+El repositorio contiene los pesos en `float16` (con cómputo en `float32`), el tokenizador y un "core geometry pack" con estadísticas neutras y variedades (manifolds) de conceptos por contexto, además de "lenses" (R y S) y "attention neurons" empaquetados bajo `packs/`. El motor de ejecución es [melatonin](https://github.com/stdlogits/melatonin), el runtime WebGPU de drowse, y los artefactos están diseñados para instalarse a través de la propia aplicación, que verifica los hashes SHA-256 de cada fichero.
 
-El repositorio pesa aproximadamente 0,6 GB e incluye artefactos de navegador con revisiones inmutables y verificación por SHA-256. El autor publica por separado las "lentes" R y S del modelo en el repositorio stdlogits/drowse-web-olmicro-275m-base-instruments.
+La relevancia de esta ficha es que documenta un caso poco común: un modelo de 275M distribuido como artefacto de navegador con pesos, lentes de interpretabilidad y geometría de activaciones, con licencia por componentes. Las etiquetas del repositorio incluyen `safetensors`, `olmikro`, `drowse`, `webgpu`, `interpretability`, `base-model`, `text-generation` y `custom_code`; los idiomas no constan en los metadatos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de allenai/olmicro-275m-base; la model card no detalla más) |
-| Parámetros totales | 275.493.760 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 y 4096 tokens |
-| Tipos de cuantización | float16 (pesos) con cómputo en float32; no se documentan otras cuantizaciones |
+| Arquitectura | no disponible (modelo base tipo transformer; etiqueta `custom_code` en el Hub) |
+| Parametros totales | 275.493.760 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 2048 y 4096 tokens (dos variantes de contexto) |
+| Tipos de cuantizacion | f16 (pesos float16 con computo float32); no se documentan otras |
 | Idiomas soportados | no disponible |
-| Licencia | other / mixed-artifact-licenses (ver LICENSES.md; licencia aplicada por componente) |
-| Formato de pesos | safetensors con código personalizado (custom_code) |
+| Licencia | mixed-artifact-licenses (por componentes, ver LICENSES.md) |
+| Formato de pesos | safetensors (f16); empaquetado junto a tokenizador y packs de geometria |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre el número de capas, dimensiones, mecanismos de atención ni datos de entrenamiento. Se sabe que el modelo parte de allenai/olmicro-275m-base y que el checkpoint original se convierte a pesos float16 mediante el script `browser-runtime/convert_f16_artifacts.py` del repositorio stdlogits/drowse.ai.
+La model card no describe la arquitectura interna del modelo. Lo que sí documenta es el modelo del que deriva: `allenai/olmicro-275m-base`, de 275,49 millones de parámetros, etiquetado como base-model y text-generation. Los artefactos publicados aquí incluyen los pesos en `float16` (convertidos con `browser-runtime/convert_f16_artifacts.py` desde el checkpoint original) y un "core geometry pack" con estadísticas neutras y manifolds de conceptos por contexto, construido en melatonin mediante `webui/scripts/build-hosted-whitener.mjs`.
 
-La innovación destacable no está en el entrenamiento del modelo sino en el artefacto que lo acompaña: un paquete de geometría con estadísticas neutras y variedades de conceptos (manifolds) por defecto, ajustadas con el motor melatonin (el motor WebGPU de drowse), que permiten leer y dirigir la generación en el navegador. Las lentes R y S se distribuyen en un repositorio separado. No se documentan pasos de RLHF ni DPO en la información disponible.
+No se indican datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF/DPO. La única referencia a datos es indirecta: las "lenses" R y S y los "attention neurons" se ajustaron sobre [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu) (`sample-10BT`, revisión `87f09149`), y las neuronas de atención sobre 1.200 pasajes de 256 tokens. Los packs contienen matrices y estadísticas ajustadas, no texto del corpus. En 2 de las 10 capas, las direcciones de claves y consultas se obtuvieron por análisis de componentes independientes; en las otras 8, las neuronas se caracterizan por los tokens que las activaron. Estos packs no forman parte del entrenamiento del modelo, sino de su análisis.
 
 ## Capacidades
 
-- Generación de texto en modo completion (modelo base, sin afinado de instrucciones documentado).
-- Lectura y control de la generación: el paquete de geometría permite inspeccionar y dirigir el proceso de generación mediante estadísticas neutras y variedades de conceptos.
-- Ejecución en el dispositivo del navegador mediante WebGPU, con el motor melatonin.
-- Dos ventanas de contexto configurables (2048 y 4096 tokens).
-- Verificación de integridad de los artefactos mediante SHA-256 y revisiones inmutables del repositorio.
-- Las lentes R y S permiten interpretar el comportamiento interno del modelo (repositorio de instrumentos separado).
-- Soporte de tool calling, agentes, visión, audio o modo razonamiento: no documentado.
+- Generación de texto en modo completado puro (raw completion), no ajustado para chat ni instrucciones.
+- Contextos de 2048 y 4096 tokens mediante artefactos separados.
+- Inspección de activaciones por capa y cabeza mediante las lentes R y S empaquetadas: la R indica a qué tiende a decir algo un vector, la S qué tokens de entrada parece haber leído.
+- Neurons de atención por capa (2 capas con direcciones por ICA; 8 capas con tokens activadores).
+- Manipulación ("steering") del modelo durante la generación mediante la geometría de conceptos por contexto.
+- Ejecución en el navegador mediante WebGPU con el motor melatonin, sin instalación local de dependencias pesadas.
+- No se documentan capacidades de tool calling, agentes, matemáticas, visión, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Generación de texto en el navegador sin servidor: la aplicación drowse.ai descarga los pesos y ejecuta la inferencia con WebGPU en el dispositivo del usuario, lo que elimina la necesidad de infraestructura de GPU y mantiene los datos en local.
-- Investigación en interpretabilidad: el paquete de geometría y las lentes R y S permiten analizar representaciones internas y experimentar con técnicas de lectura del modelo sin montar un entorno de ejecución completo.
-- Control de la generación (steering): las variedades de conceptos por defecto permiten dirigir el texto generado hacia o lejos de determinados conceptos, útil para estudios de alineación, sesgo y control fino.
-- Experimentos reproducibles: cada descarga está fijada a una revisión inmutable y verificada con SHA-256, lo que facilita reproducir resultados obtenidos por otros investigadores.
-- Prototipado educativo: un modelo de 275 millones de parámetros que se ejecuta en un navegador es adecuado para demostraciones docentes sobre transformers, cuantización en float16 y ejecución en WebGPU.
-- Validación de pipelines de artefactos: el script de conversión y los manifiestos con digests permiten probar cadenas de conversión de checkpoints a artefactos de navegador y su verificación de integridad.
+- Interpretabilidad en el navegador: usar las lentes R y S y las neuronas de atención empaquetadas para inspeccionar qué representaciones internas se activan en cada paso de generación, sin necesidad de instrumentar un runtime de Python.
+- Educación en mecanicismo interpretativo: un 275M ejecutándose en WebGPU permite mostrar en tiempo real cómo un vector de activación inclina la salida o qué tokens han sido "leídos", útil en talleres y demos interactivas.
+- Steering experimental: modular la geometría de conceptos por contexto para dirigir el completado hacia un registro o un tema y medir el efecto, aprovechando el "core geometry pack".
+- Evaluación de artefactos de navegador en CI: el catálogo de drowse fija revisiones inmutables y verifica SHA-256 de cada fichero, de modo que el repo sirve como caso de prueba reproducible para pipelines de distribución y verificación de artefactos.
+- Investigación sobre modelos pequeños: con 275M parámetros en f16 y 0,7 GB de repositorio, sirve para experimentos rápidos de probing y ablaciones de activaciones en hardware modesto.
+- Prototipos de generación de texto on-device: integrar melatonin para completar textos cortos en cliente sin enviar datos a un servidor, con la advertencia de que el modelo no sigue instrucciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en torno a 0,55 GB solo para los pesos en float16 (275,5 millones de parámetros × 2 bytes), más memoria para activaciones y caché KV; con contexto de 4096 tokens, el total esperado se mantiene en el rango de 1-2 GB.
-- GPU recomendadas: cualquier GPU compatible con WebGPU para la ejecución en navegador; en servidor, GPU modestas del tipo T4, L4 o incluso GPU de consumo son más que suficientes por el tamaño del modelo.
-- GPU de consumo: cabe sin problemas en RTX 3060, RTX 4060, RTX 4090 o GPUs de portátil con 4 GB o más; también en GPUs integradas con soporte WebGPU, aunque el rendimiento será menor.
-- Despliegue: el motor oficial es melatonin (WebGPU, en el navegador). Los pesos safetensors con custom_code no son directamente compatibles con vLLM, llama.cpp u Ollama sin conversión adicional; no se documentan guías de conversión a GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada: los pesos suman unos 0,7 GB en el repositorio (f16, 275,49M parámetros). El cómputo es en float32, por lo que el pico de memoria depende de la implementación; con la ventana de 4096 tokens los buffers de activación crecen respecto a 2048.
+- GPU recomendadas: no se especifican. Al ejecutarse en WebGPU, el requisito es un navegador con WebGPU operativo; una GPU discreta (RTX 3060 o superior) o incluso GPUs integradas modernas deberían bastar, aunque no hay datos de rendimiento publicados.
+- GPU de consumo: el modelo cabe holgadamente en cualquier GPU con más de 1-2 GB de memoria; no hay cifras de throughput publicadas.
+- Opciones de despliegue: motor [melatonin](https://github.com/stdlogits/melatonin) en el navegador vía WebGPU, a través de la aplicación [drowse.ai](https://drowse.ai). No se documentan vLLM, llama.cpp, Ollama, TGI ni otros backends.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (benchmarks) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| drowse-web-olmicro-275m-base | 275,5 M | 2048 y 4096 tokens | no disponible | other / mixed-artifact-licenses | Hugging Face + aplicación drowse.ai |
-| allenai/olmicro-275m-base | 275 M (aprox.) | no disponible | no disponible | no disponible | Hugging Face |
-| Otros modelos base < 500M | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| stdlogits/drowse-web-olmicro-275m-base | 275,49M | 2048 y 4096 | safetensors f16 | mixed-artifact-licenses | Artefactos WebGPU con packs de interpretabilidad |
+| allenai/olmicro-275m-base | 275,49M | no disponible | no disponible | no disponible | Modelo base del que deriva este repositorio |
+| Alternatives de 250-300M (p. ej. GPT-2 small) | no disponible | no disponible | no disponible | no disponible | Comparativa no disponible: no se aportan datos en la información proporcionada |
+
+La única comparación fiable es con su modelo base, `allenai/olmicro-275m-base`: este repositorio añade cuantización a f16 y los packs de lentes, neuronas y geometría, pero no se publican métricas que permitan afirmar igualdad o pérdida de calidad tras la conversión. No se dispone de datos de modelos comparables de la misma categoría (generación con interpretabilidad en navegador) para establecer una tabla numérica.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base (completion): no está afinado para seguir instrucciones, por lo que se espera un rendimiento pobre como asistente conversacional directo.
-- La model card no detalla datos de entrenamiento ni evaluación de sesgos; se debe asumir que hereda los sesgos del corpus de allenai/olmicro-275m-base.
-- Riesgo de alucinación: como cualquier modelo de lenguaje pequeño, tenderá a producir texto plausible pero incorrecto; con 275 millones de parámetros la precisión factual será limitada.
-- Idiomas: no se documentan los idiomas soportados; no asumir multilingüismo.
-- Licencia por componente (mixed-artifact-licenses): es obligatorio revisar LICENSES.md antes de cualquier uso comercial, ya que los pesos y los artefactos de geometría pueden tener condiciones distintas.
-- Ejecución: está pensada para el motor melatonin sobre WebGPU; usarla con otros motores requiere conversión y no está garantizada.
-- Artefactos de navegador: no descargar manualmente los ficheros; la aplicación drowse.ai fija las revisiones y verifica los SHA-256, lo que evita discrepancias de versión.
+- Modelo de completado puro: no está ajustado para seguir instrucciones ni para mantener diálogos; el comportamiento en formato chat es imprevisible.
+- Idiomas no declarados: no hay información sobre cobertura multilingüe; no asumir buen rendimiento en castellano.
+- Riesgo de alucinación: como modelo base de 275M, es alto; no debe usarse como fuente de hechos sin verificación.
+- Licencia por componentes (`mixed-artifact-licenses`): los términos pueden variar entre pesos, tokenizador y packs; consultar LICENSES.md antes de cualquier uso comercial o redistribución.
+- Los packs de lentes y neuronas se ajustaron sobre FineWeb-Edu (sample-10BT): pueden heredar sesgos de ese corpus. No contienen texto del corpus, pero sí estadísticas derivadas.
+- Instalación esperada vía drowse.ai con revisión inmutable y verificación SHA-256; descargar artefactos manualmente rompe ese contrato.
+- No hay benchmarks ni datos de latencia publicados; cualquier estimación de rendimiento en WebGPU es una suposición.
+- La etiqueta `custom_code` implica que la carga requiere código del autor; revisar el runtime antes de ejecutarlo en entornos sensibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stdlogits/drowse-web-olmicro-275m-base
-- LICENSES.md: https://huggingface.co/stdlogits/drowse-web-olmicro-275m-base/blob/main/LICENSES.md
-- Repositorio de instrumentos (lentes R y S): https://huggingface.co/stdlogits/drowse-web-olmicro-275m-base-instruments
+- Repositorio Hugging Face: https://huggingface.co/stdlogits/drowse-web-olmicro-275m-base
 - Modelo base: https://huggingface.co/allenai/olmicro-275m-base/tree/04437a6ce781aa9fbd3063f74d372cf7e1999c06
-- Aplicación drowse.ai: https://drowse.ai
+- Licencias: https://huggingface.co/stdlogits/drowse-web-olmicro-275m-base/blob/main/LICENSES.md
+- Aplicación: https://drowse.ai
 - Motor WebGPU melatonin: https://github.com/stdlogits/melatonin
 - Repositorio drowse.ai: https://github.com/stdlogits/drowse.ai
+- Corpus de ajuste de las lentes: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

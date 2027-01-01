@@ -1,115 +1,104 @@
 # opencerebral/Boris-For-Braille-G1
 
 ## Resumen
-
-Boris-For-Braille-G1 es un modelo de lenguaje causal de 143,7 millones de parámetros publicado por OpenCerebral, derivado de Boris-2 mediante una conversión sin pérdida a Braille Unificado Inglés (UEB) de Grado 1 (no contraído). No se ha entrenado ni modificado ningún peso: el modelo conserva exactamente los pesos de Boris-2 y desplaza toda la adaptación al tokenizador, que normaliza la entrada en Braille Unicode de 6 puntos (U+2800–U+283F) a ASCII antes del BPE y decodifica la salida de vuelta a Braille Unicode oficial.
-
-El objetivo es que un modelo pequeño pueda leer y escribir Braille nativo con una distribución de tokens prácticamente idéntica a la del modelo original en inglés. Según la model card, la paridad de tokens con `liblouis` en las tareas ARC y PIQA de Grado 1 oscila entre el 99,87 % y el 100 %. Es relevante porque permite integrar inferencia de texto en Braille en herramientas de accesibilidad, impresoras Braille y pipelines de conversión sin necesidad de un modelo de mayor tamaño.
-
-Es un modelo base: continúa texto, pero no sigue instrucciones ni mantiene conversaciones de chat. La arquitectura es un transformer causal de 31 capas con ancho 512, 8 cabezas de 64, SwiGLU con dimensión interna 1664, una convolución causal de 3 taps sobre QKV y una tabla exacta de bigramas y trigramas insertada antes del bloque 2. La longitud de contexto es de 2048 tokens.
+Boris-For-Braille-G1 es un modelo de lenguaje causal de 144 millones de parametros desarrollado por OpenCerebral, derivado directamente de Boris-2 mediante una conversion sin perdida a braille Unicode de seis puntos (UEB Grado 1, no contraido). No se ha entrenado ni modificado ningun peso: toda la adaptacion al braille reside en el `tokenizer.json`, con un normalizador y un decodificador implementados en Rust que operan de forma bidireccional. El objetivo es dotar a un modelo pequeno de capacidad nativa para leer y generar braille UEB Grado 1 (U+2800–U+283F) manteniendo distribuciones de tokens casi identicas a las del modelo original en texto en ingles. Es relevante por su enfoque de "paridad sin reentrenamiento": consigue una media de 53,75 en `acc_norm` en cuatro tareas braille convertidas, ligeramente por encima del propio Boris-2 en ingles (53,66), con un coste de descarga de solo 0,6 GB. La longitud de contexto es de 2048 tokens y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (probablemente tipo GPT) con conv causal de 3 taps en QKV y tabla exacta de n-gramas (bigramas/trigramas) antes del bloque 2 |
-| Parametros totales | 143,7 M (111,9 M en bloques, 16,8 M en embeddings atados, 15,0 M en tabla de n-gramas); el Hub reporta 144.192.782 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer causal (SwiGLU, atencion multi-cabeza con 8 cabezas de 64) con conv Canon de 3 tomas sobre QKV y tabla de n-gramas bigrama/trigrama antes del bloque 2 |
+| Parametros totales | 143,7 M (metadatos del Hub: 144.192.782); 111,9 M en bloques, 16,8 M en embeddings atados y 15,0 M en tabla de n-gramas |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | No disponible (la model card solo cita evaluación en bfloat16; no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | Ingles (en) y Braille Unificado Ingles (UEB) Grado 1 Unicode |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se declaran cuantizaciones oficiales) |
+| Idiomas soportados | ingles (en); entorno braille UEB Grado 1 |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers, codigo personalizado) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo hereda integramente la arquitectura y los pesos de Boris-2: 31 capas de ancho d512, 8 cabezas de atencion de dimension 64, capas feed-forward SwiGLU con dimension interna 1664 y un vocabulario ByteLevel BPE de 32.768 tokens. Como peculiaridades destacan una convolucion Canon causal de 3 tomas aplicada a las proyecciones QKV y una tabla exacta de bigramas y trigramas insertada antes del bloque 2, que aporta unos 15,0 M de parametros. El total de 143,7 M se reparte en 111,9 M de bloques, 16,8 M de embeddings atados y los 15,0 M de la tabla de n-gramas.
 
-El modelo hereda íntegramente la arquitectura y los pesos de Boris-2, un modelo causal de 143,7 M de parámetros con 31 capas de ancho 512, 8 cabezas de atención de 64 dimensiones y capas feed-forward SwiGLU con dimensión interna 1664. Incluye dos componentes destacables: una convolución causal de 3 taps aplicada a las proyecciones QKV, y una tabla exacta de bigramas y trigramas que se aplica antes del bloque 2. El vocabulario tiene 32.768 entradas y mantiene los embeddings atados.
-
-No se ha realizado ningún paso de entrenamiento adicional: la model card indica explícitamente "exact weights, 0 steps trained". Los cambios se concentran en `tokenizer.json`, generado reproduciblemente con `build_tokenizer.py` en Rust `tokenizers`. El normalizador deja pasar el ASCII inglés sin cambios y convierte Braille UEB Grado 1 Unicode (espacios U+2800, indicadores numéricos ⠼, terminadores de Grado 1 ⠰, mayúsculas simples, de palabra y de pasaje con ⠠ / ⠠⠠ / ⠠⠠⠠…⠠⠄, y puntuación UEB) a ASCII antes del BPE ByteLevel. El decodificador ejecuta el ByteLevel original, fusiona piezas entre fronteras de tokens y emite Braille Unicode UEB Grado 1 oficial. La model card no ofrece datos sobre el corpus de entrenamiento de Boris-2, su composición, número de tokens ni si hubo RLHF o DPO.
+La adaptacion al braille no implica entrenamiento: se han realizado 0 pasos de ajuste sobre Boris-2. El normalizador de entrada deja pasar ASCII en ingles sin cambios y convierte braille Unicode UEB Grado 1 (espacios U+2800, indicadores numericos, terminadores de Grado 1, mayusculas de letra, palabra y pasaje, y puntuacion UEB) a ASCII antes del BPE ByteLevel, con una paridad de tokens del 99,87 % al 100,0 % frente a conversiones de `liblouis` en ARC y PIQA Grado 1. El decodificador ejecuta el decodificador ByteLevel original, fusiona piezas entre fronteras de tokens y emite braille Unicode UEB Grado 1 oficial segun ICEB. No se documentan datos de entrenamiento del modelo base ni procesos de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto causal en Braille UEB Grado 1 Unicode y en ASCII inglés.
-- Lectura nativa de Braille de 6 puntos (U+2800–U+283F), incluidos espacios braille, indicadores numéricos, signos de mayúscula y puntuación UEB.
-- Escritura de Braille UEB Grado 1 como salida directa del decodificador, sin conversión posterior externa.
-- Exportación a BRF (Braille ASCII norteamericano con `\r\n` y saltos de página `\x0c`, con cabecera opcional Index Braille `ESC D`) y a XML PEF mediante `emboss.py`.
-- Paridad de distribución de tokens con Boris-2 por conservar los pesos sin modificar.
-- Capacidad multilingüe: no disponible; el modelo está etiquetado solo para `en`.
-- Tool calling, function calling, agentes y razonamiento multiturno: no disponible; es un modelo base y no sigue instrucciones.
-- Modo de pensamiento o etiquetas think: no disponible.
-- Visión y audio: no disponibles.
+- Generacion de texto en ingles sobre contexto de hasta 2048 tokens, en modo continuacion de texto (es un modelo base, no ajustado a instrucciones ni a chat).
+- Lectura y escritura nativa de braille UEB Grado 1 en Unicode (U+2800–U+283F) a traves del tokenizador, sin reentrenamiento.
+- Normalizacion de entrada braille a ASCII y emision de braille oficial ICEB UEB Grado 1 a la salida.
+- Exportacion de braille generado a BRF (North American Braille ASCII, 40x25, con `\r\n`, saltos de pagina `\x0c` y cabecera opcional `ESC D` de Index Braille) y a XML PEF mediante `emboss.py`.
+- Razonamiento basico y respuesta a tareas de opcion multiple evaluadas en formato braille (ARC-E, ARC-C, PIQA, BrailleSwag).
+- Deteccion y respeto de capitalizacion UEB (indicadores de letra, palabra y pasaje) y de secuencias numericas.
+- No dispone, segun la informacion disponible, de soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
-
-- Conversión de texto inglés a Braille para impresoras y líneas Braille: el decodificador emite directamente Unicode UEB Grado 1 y `emboss.py` lo exporta a BRF o PEF listo para embosser, lo que elimina una capa de traducción externa.
-- Normalización de documentos Braille a ASCII para su procesado: el normalizador convierte Braille UEB G1 a ASCII antes del BPE, de modo que el modelo puede consumir entradas Braille y producir continuaciones coherentes en el mismo formato.
-- Completado y extrapolación de corpus Braille: como modelo causal, es adecuado para completar listas, transcripciones y textos en Braille en herramientas de accesibilidad que necesitan sugerencias de continuación.
-- Evaluación y benchmark de sistemas de accesibilidad: proporciona una línea base pequeña con licencia Apache 2.0 para comparar pipelines de conversión Braille frente a conjuntos como BrailleBench, ARC-E-Braille o PIQA-Braille.
-- Generación de material didáctico de Grado 1: el modelo puede producir ejercicios y textos no contraídos en Braille Unicode, útiles para entrenamiento de lectores principiantes que aún no usan contracciones.
-- Integración en pipelines de accesibilidad en el navegador o en dispositivos: con 143,7 M de parámetros y cuantización adecuada, puede ejecutarse en GPU de consumo o en CPU para renderizar Braille en tiempo real en herramientas de lectura.
-- Comprobación de cobertura de contracciones en herramientas de transcripción: el benchmark ContractionBench de BrailleBench (36,89 frente a 24,59 de Boris-2 en inglés) sirve para validar la lógica de segmentación de contracciones de un conversor.
+- Generacion de libros y apuntes en braille Grado 1: el modelo puede continuar o completar texto educativo y narrativo en braille sin contraer, escribiendo directamente braille Unicode; la exportacion a BRF permite llevar el resultado a una impresora de relieve sin pasos intermedios.
+- Accesibilidad en interfaces de lectura: conversion y autocompletado de contenido en braille no contraido para lectores principiantes o para idiomas donde el Grado 1 es el estandar, usando el contexto de 2048 tokens para mantener coherencia en parrafos y listas.
+- Higiene y normalizacion de corpus braille: dado que el normalizador traduce braille UEB Grado 1 a ASCII y el decodificador vuelve a braille, el modelo puede usarse como referencia de conversion y verificacion de ficheros braille con indicadores de mayuscula, numeros y puntuacion.
+- Evaluacion comparativa de modelos en braille: las tareas BrailleBench (DotSense, ContractionBench, BrailleQA) y las versiones braille de ARC, PIQA y BrailleSwag permiten medir paridad contra Boris-2 en ingles; con 0,6 GB de descarga es viable ejecutar barridos completos en una sola GPU de consumo.
+- Investigacion en tokenizacion multimodal de escritura: el caso ilustra como un tokenizador Rust con normalizador y decodificador bidireccionales puede anadir un sistema de escritura completo sin modificar pesos; util como linea base para experimentos similares con otros sistemas de escritura.
+- Traduccion asistida ASCII a braille para material didactico: partiendo de texto en ingles ya disponible, el modelo en modo continuacion puede producir la version braille Grado 1 alineada con el original, y el script `emboss.py` genera directamente ficheros PEF para imprentas de relieve.
+- Protocolo y documentacion tecnica en braille no contraido: generacion de notas breves, etiquetas y procedimientos en braille para paneles fisicos o documentacion de taller, donde el Grado 1 es preferible por legibilidad y facilidad de edicion.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor (zero-shot, pesos en bfloat16, `acc_norm` normalizado por longitud de caracteres/celdas, conjuntos de validacion y test completos):
 
-Resultados declarados por el autor en la model card (zero-shot, pesos bfloat16, `acc_norm` normalizado por longitud de carácter/celda):
-
-| Benchmark | Elementos | Boris-2 (ingles) | Boris-2 (UTF-8 G1 crudo, n=500) | Boris for Braille (G1) |
+| Benchmark | Items | Boris-2 (ingles) | Boris-2 (UTF-8 G1 crudo) | Boris for Braille (G1) |
 |---|---:|---:|---:|---:|
-| ARC-E-Braille | 2.376 | 59,68 | 29,80 | **59,89** |
-| ARC-C-Braille | 1.172 | 31,74 | 23,20 | **32,08** |
-| PIQA-Braille | 1.838 | 72,96 | 53,60 | **73,07** |
-| BrailleSwag | 10.042 | **50,24** | 35,20 | 49,95 |
-| Media de 4 tareas | 15.428 | 53,66 | 35,45 | **53,75** |
+| ARC-E-Braille | 2.376 | 59,68 | 27,27 | 59,89 |
+| ARC-C-Braille | 1.172 | 31,74 | 23,04 | 32,08 |
+| PIQA-Braille | 1.838 | 72,96 | 52,23 | 73,07 |
+| BrailleSwag | 10.042 | 50,24 | 28,83 | 49,95 |
+| Media de 4 tareas | 15.428 | 53,66 | 32,84 | 53,75 |
 
-| BrailleBench (capacidades nativas en Braille) | Elementos | Boris-2 (EN) | Boris for Braille (G1) |
+En Grado 2 contraido (splits completos `g2`), esta variante G1 obtiene una media de 33,85, cercana al 32,72 de Boris-2 en UTF-8 crudo, motivo por el que existe la version especifica Boris-For-Braille-G2.
+
+BrailleBench (capacidades nativas en braille, `acc_norm`):
+
+| Tarea | Items | Boris-2 (EN) | Boris for Braille (G1) |
 |---|---:|---:|---:|
-| DotSense | 262 | 30,92 | **42,75** |
-| ContractionBench (longitud emparejada) | 122 | 24,59 | **36,89** |
+| DotSense | 262 | 30,92 | 42,75 |
+| ContractionBench (equiparado en longitud) | 122 | 24,59 | 36,89 |
 | BrailleQA | 40 | 27,50 | 27,50 |
 
-En los splits de Grado 2 contraído (`g2`, n=500), el G1 obtiene una media de 34,40, cerca del 34,25 de Boris-2 crudo; por eso existe Boris for Braille (G2). La paridad de tokens con `liblouis` en ARC y PIQA Grado 1 se sitúa entre el 99,87 % y el 100,0 %.
-
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la model card. Con 143,7 M de parámetros, en bfloat16 los pesos ocupan aproximadamente 0,29 GB; en fp32, unos 0,58 GB (el repositorio pesa 0,6 GB).
-- GPU recomendadas: no especificadas por el autor. Como referencia de tamaño, el modelo cabe con holgura en GPU de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, y de gama profesional como A100 o H100, donde el cuello de botella sería la latencia, no la memoria.
-- Cabe en GPU de consumo: sí, con cualquier GPU con al menos 1–2 GB de VRAM libre una vez cargado el modelo y el vocabulario de 32.768 tokens.
-- Opciones de despliegue: transformers (librería declarada, con `AutoModelForCausalLM` y `AutoTokenizer`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; la presencia de código personalizado (`custom_code`) y de un normalizador/decodificador en Rust dentro de `tokenizer.json` obliga a usar el tokenizador exacto del repositorio para preservar la salida Braille.
-- Latencia y throughput estimados: no disponibles; el autor no publica mediciones.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB en bfloat16 para pesos (143,7 M de parametros) mas la tabla de n-gramas y la memoria de la cache KV para 2048 tokens, que es pequena; en la practica cabe por debajo de 1 GB en GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funcionan RTX 3060, RTX 4090, A100 o H100 sin aprovecharlas por cuello de memoria, por lo que en estos aceleradores el limite sera de latencia y no de capacidad.
+- Ejecucion en CPU: completamente viable; el modelo es lo bastante pequeno para inferencia interactiva en CPU en tareas cortas.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `AutoTokenizer` (el tokenizador requiere `tokenizer.json` y el codigo personalizado incluido en el repositorio); para otros motores (vLLM, TGI, llama.cpp, Ollama) no se documenta soporte oficial ni conversion a GGUF, por lo que habria que generarla y validar la paridad del tokenizador.
+- Latencia y throughput estimados: no disponible; no se han publicado mediciones. Por tamano (144 M) y contexto (2048), se espera un coste por token muy bajo, pero no hay cifras oficiales que lo confirmen.
 
 ## Comparativa con modelos similares
 
-No hay datos de otros modelos de Braille en la información proporcionada para comparar directamente. La comparación natural es con el propio modelo base:
+| Modelo | Parametros | Contexto | Braille UEB | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Boris-For-Braille-G1 | 143,7 M | 2048 | Grado 1 nativo en tokenizador | Apache 2.0 | Hugging Face, 0,6 GB |
+| Boris-For-Braille-G2 | no disponible | no disponible | Grado 2 contraido | no disponible en la informacion | Hugging Face, enlazado desde la model card |
+| Boris-2 | 144 M (mismo peso) | 2048 | Solo ASCII ingles; braille UTF-8 crudo se degrada (32,84 de media) | no disponible en la informacion | Hugging Face |
+| Modelos generalistas de 100–200 M en ingles | rango similar | 1024–4096 tipicamente | sin soporte braille | variable | amplia |
 
-| Modelo | Parametros | Contexto | Media 4 tareas Braille | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| Boris-For-Braille-G1 | 143,7 M | 2048 | 53,75 | Apache 2.0 | Hugging Face (`opencerebral/Boris-For-Braille-G1`) |
-| Boris-2 (ingles) | 143,7 M | 2048 | 53,66 | Apache 2.0 | Hugging Face (`opencerebral/Boris-2`) |
-| Boris-For-Braille-G2 | No disponible | No disponible | No disponible (G1 en g2: 34,40) | Apache 2.0 | Hugging Face (`opencerebral/Boris-For-Braille-G2`) |
+En la informacion disponible no se han identificado otros modelos de codigo abierto con soporte braille nativo comparable, por lo que la comparativa se limita a las variantes de la propia familia Boris.
 
 ## Limitaciones y advertencias
-
-- Es un modelo base: no sigue instrucciones, no mantiene chat y no debe usarse en pipelines de agentes esperando formato de respuesta estructurado.
-- Solo está etiquetado para inglés y Braille UEB Grado 1; no se documenta soporte de otros idiomas ni de Braille Grado 2 contraído.
-- El contexto máximo es de 2048 tokens, insuficiente para documentos largos sin troceado.
-- Los resultados de Grado 2 son malos (34,40 de media en `g2`), por lo que no debe usarse para Braille contraído propio de libros impresos y embossers; para ello existe la variante G2.
-- Riesgo de alucinación: como todo modelo causal de 143,7 M parámetros, puede generar continuaciones plausibles pero incorrectas en tareas factuales; ARC-C-Braille (32,08) confirma este límite.
-- La conversión depende del tokenizador exacto del repositorio; sustituirlo por uno estándar rompe la paridad de tokens y la salida Braille.
-- La model card no detalla los sesgos, los datos de entrenamiento de Boris-2 ni mediciones de seguridad.
-- Licencia Apache 2.0: permite uso comercial, aunque la ausencia de documentación sobre el corpus de entrenamiento de Boris-2 impide evaluar riesgos derivados de datos sesgados.
-- La arquitectura requiere `trust_remote_code` o soporte de código personalizado en transformers; no es un despliegue estándar sin dependencias adicionales.
+- Es un modelo base: continua texto, no sigue instrucciones ni mantiene conversaciones de chat; para tareas guiadas hay que disenar prompts de continuacion o aplicar un ajuste posterior.
+- No esta adaptado a braille Grado 2 contraido: en los splits `g2` obtiene 33,85 de media, lejos de sus 53,75 en Grado 1; para libros impresos en braille contraido debe usarse Boris-For-Braille-G2.
+- Solo cubre el ingles y el braille UEB de seis puntos (U+2800–U+283F); no se documentan soportes multilingues ni otros estandares de braille nacionales.
+- La paridad de tokens del normalizador es del 99,87 % al 100,0 % frente a `liblouis` en ARC/PIQA Grado 1, lo que deja un margen residual de discrepancias en casos de entrada no vistos.
+- Con 144 M de parametros, el conocimiento factual y la logica de multiples pasos son limitados; BrailleQA obtiene 27,50, la misma cifra que el modelo base, lo que sugiere que el tokenizador no mejora el razonamiento, solo la representacion.
+- Riesgo de alucinacion en continuaciones largas tipico de un modelo causal pequeno; conviene verificar el texto braille generado antes de embosserlo.
+- La licencia Apache 2.0 permite uso comercial, pero el repositorio incluye `custom_code` y depende de `tokenizer.json` y `build_tokenizer.py`; los pesos por si solos no reproducen el comportamiento braille si se carga un tokenizador alternativo.
+- No se documentan sesgos especificos ni evaluaciones de seguridad; la base Boris-2 tampoco dispone de datos de entrenamiento publicados en esta ficha.
+- Los resultados de benchmarks son declarados por el autor y figuran con `verified: false` en el model-index.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/opencerebral/Boris-For-Braille-G1
-- Organización OpenCerebral: https://huggingface.co/opencerebral
+- Organizacion en Hugging Face: https://huggingface.co/opencerebral
 - Modelo base Boris-2: https://huggingface.co/opencerebral/Boris-2
-- Variante de Grado 2: https://huggingface.co/opencerebral/Boris-For-Braille-G2
+- Variante Grado 2 (contraido): https://huggingface.co/opencerebral/Boris-For-Braille-G2
 - Dataset BrailleBench: https://huggingface.co/datasets/opencerebral/BrailleBench
 - Dataset ARC-E-Braille: https://huggingface.co/datasets/opencerebral/ARC-E-Braille
 - Dataset ARC-C-Braille: https://huggingface.co/datasets/opencerebral/ARC-C-Braille
 - Dataset PIQA-Braille: https://huggingface.co/datasets/opencerebral/PIQA-Braille
 - Dataset BrailleSwag: https://huggingface.co/datasets/opencerebral/BrailleSwag
-- Licencia Apache 2.0 en el repositorio: https://huggingface.co/opencerebral/Boris-For-Braille-G1/blob/main/LICENSE
 - Wiki de OpenCerebral: https://wiki.kunix.org/
 - Sitio de OpenCerebral: https://oc.kunix.org/
+- Licencia Apache 2.0: https://huggingface.co/opencerebral/Boris-For-Braille-G1/blob/main/LICENSE

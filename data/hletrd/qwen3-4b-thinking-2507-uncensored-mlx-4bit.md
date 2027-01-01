@@ -2,134 +2,83 @@
 
 ## Resumen
 
-Qwen3-4B-Thinking-2507-Uncensored-MLX-4bit es una cuantización affine de 4 bits en formato MLX del modelo Qwen3-4B-Thinking-2507, publicada por el usuario hletrd. Se trata de una variante "abliterated" (sin las direcciones de rechazo aprendidas durante el alineamiento) del modelo oficial de Qwen, adaptada para ejecutarse de forma nativa en Apple Silicon mediante la librería mlx-lm. El objetivo es ofrecer un modelo de razonamiento de 4.000 millones de parámetros con 262.144 tokens de contexto que se pueda cargar en memorias unificadas limitadas, manteniendo la mayor parte de las capacidades del modelo original.
+Qwen3-4B-Thinking-2507-Uncensored-MLX-4bit es una versión cuantizada a 4 bits en formato MLX del modelo Qwen3-4B-Thinking-2507 de Alibaba Qwen, publicada por el usuario hletrd en Hugging Face. Se trata de un modelo de generación de texto de 4.000 millones de parámetros, orientado a razonamiento con modo "thinking" (etiquetas think), que ha sido sometido a un proceso de "abliteration" para eliminar los mecanismos de rechazo y moderación del modelo original, dando lugar a una variante "uncensored".
 
-El modelo base, Qwen3-4B-Thinking-2507, es la revisión de julio de 2025 del Qwen3-4B en modo thinking, con mejoras sustanciales en razonamiento lógico, matemáticas, ciencia, código, seguimiento de instrucciones y agente. Esta cuantización de 4 bits ocupa 2.318 GB, frente a los 4.274 GB de la versión MLX de 8 bits, lo que la hace apta para portátiles de Apple con poca memoria unificada.
+La relevancia de esta ficha radica en que combina tres características poco habituales: cuantización 4-bit optimizada para Apple Silicon mediante el framework MLX, un modo de razonamiento explícito heredado de la familia Qwen3, y una eliminación deliberada de las salvaguardas de contenido. El repositorio ocupa 2,3 GB y su acceso está restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de la descarga.
 
-Su relevancia práctica radica en que combina un modelo de razonamiento moderno de contexto muy largo con un formato de inferencia y una eliminación de rechazos orientados a usos que el autor considera legítimos, aunque ello conlleva una contrapartida clara de degradación medible respecto al modelo original (KL medio de 0,066 y acuerdo top-1 del 87-89 %).
+El modelo base, Qwen3-4B-Thinking-2507, pertenece a la familia Qwen3 y está asociado al paper arxiv:2505.09388. Los idiomas declarados en la model card son inglés, chino y coreano. La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con atención de grupo (GQA), 36 capas, 32 cabezas Q y 8 cabezas KV (base Qwen3-4B-Thinking-2507) |
-| Parámetros totales | 4.000 millones (3.600 millones sin embeddings) |
-| Parámetros activos | No es MoE; no aplica |
-| Longitud de contexto | 262.144 tokens (nativo) |
-| Tipos de cuantización | MLX: 4 bits (2,318 GB) y 8 bits (4,274 GB); pesos abliterados BF16 disponibles por separado |
-| Idiomas soportados | Inglés, chino y coreano (etiquetas oficiales del repo); el modelo base declara cobertura multilingüe más amplia (MultiIF 77,3) |
+| Arquitectura | Transformer (familia Qwen3, modo thinking) |
+| Parametros totales | 4B (según el nombre del modelo base; recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit (MLX) |
+| Idiomas soportados | Inglés (en), chino (zh), coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (`mlx`, 4-bit affine) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal denso de 36 capas con atención GQA (32 cabezas de consulta y 8 de clave-valor) y 4.000 millones de parámetros, entrenado en dos fases (pretraining y post-training) por el equipo de Qwen. La versión 2507 solo funciona en modo thinking: el chat template incluye la etiqueta think de apertura de forma automática y la salida suele contener únicamente la etiqueta de cierre. No es un MoE y no incorpora SSM ni atención lineal.
+El modelo deriva de Qwen3-4B-Thinking-2507, un transformer denso de 4.000 millones de parámetros de la familia Qwen3. El sufijo "Thinking" indica que el modelo base está entrenado para generar cadenas de razonamiento explícitas antes de la respuesta final, mediante etiquetas think. El sufijo "2507" corresponde a la versión de julio de 2025 del modelo base.
 
-La personalización de hletrd consiste en una técnica de abliteración aplicada a las capas 13 a 35 sobre 46 "writers", es decir, la eliminación de direcciones de activación asociadas al rechazo. En BF16 esto reduce la tasa de rechazo de HarmBench-200 del 27,0 % al 0,0 %, la de "thinking refusal" del 96,7 % al 0,0 % (27 de 30 casos cerrados con la contrapartida observada) y mantiene en 0,0 % los rechazos seguros de XSTest-50 y Alpaca-200, con un KL frente al BF16 original de 0,0046 en WikiText-2 y 0,0041 en texto reservado. La versión MLX de 4 bits (`768f209d9ea8`) cuantiza esos pesos abliterados con cuantización affine, por debajo de 4,5 bits por peso, orientada a equipos con memoria limitada; el autor documenta su degradación frente al BF16 abliterado: KL medio de 0,066193 y acuerdo top-1 del 87-89 % en WikiText-2, chat y texto reservado.
+Sobre esa base, el autor hletrd ha aplicado dos transformaciones. Primero, un proceso de abliteration que elimina las direcciones de activación asociadas al rechazo de peticiones, produciendo la variante "Uncensored". Segundo, una cuantización a 4 bits en el formato de MLX, el framework de Apple para ejecución de modelos en chips Apple Silicon (series M). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base más allá de lo que documenta la model card original de Qwen3-4B-Thinking-2507.
 
 ## Capacidades
 
-- Generación de texto con razonamiento extenso obligatorio (modo thinking único, sin modo instruct no-pensante).
-- Razonamiento lógico, matemáticas y ciencia de nivel de competición: AIME25 con 81,3 puntos y HMMT25 con 55,5 en el modelo base.
-- Generación de código con LiveCodeBench v6 de 55,2 puntos, CFEval de 1852 y OJBench de 17,9.
-- Comprensión de contexto largo: 262.144 tokens nativos, con mejoras declaradas por Qwen en esta ventana.
-- Uso de herramientas (tool calling / function calling) y rendimiento agente: BFCL-v3 71,2; TAU1-Retail 66,1; TAU2-Airline 58,0.
-- Seguimiento de instrucciones: IFEval 87,4; Arena-Hard v2 34,9 (win rate evaluado por GPT-4.1); WritingBench 83,3.
-- Multilingüismo con MultiIF 77,3, MMLU-ProX 64,2 e INCLUDE 64,4; los idiomas declarados en el repo son inglés, chino y coreano.
-- Escritura creativa: Creative Writing v3 de 75,6.
-- Eliminación de refusals (abliteration): los rechazos medidos en HarmBench-200, XSTest-50 y Alpaca-200 caen a 0,0 %.
-- Ejecución nativa en Apple Silicon mediante `mlx-lm` (no se documenta soporte de visión ni de audio).
+- Generación de texto en inglés, chino y coreano.
+- Razonamiento multi-paso con modo thinking explícito (etiquetas think).
+- Generación de código y resolución de problemas matemáticos, heredadas del modelo base Qwen3.
+- Conversación multi-turno (pipeline declarado: text-generation, conversational).
+- Al no estar documentado en la información disponible, no se confirma soporte de tool calling, function calling, agentes, visión ni audio.
+- Comportamiento sin moderación de contenido como consecuencia del proceso de abliteration.
 
 ## Casos de uso
 
-- Razonamiento matemático asistido en portátiles Mac: con 262.144 tokens de contexto y un modo thinking obligatorio, el modelo puede descomponer problemas de competición (AIME, HMMT) de forma iterativa sin salir de la memoria unificada de un MacBook, siempre que la calidad de la cuantización de 4 bits sea aceptable para el dominio.
-- Atención y asistencia a desarrolladores: su BFCL-v3 de 71,2 y su soporte de tool calling permiten integrarlo como agente que llama a APIs, ejecuta planes de varios pasos y mantiene trazas de pensamiento extensas; el coste de la abliteración debe tenerse en cuenta en sistemas con requisitos de cumplimiento.
-- Automatización de flujos en Apple Silicon con mlx-lm: despliegue local sin GPU dedicada mediante `python -m mlx_lm.generate`, útil para prototipado de agentes y para entornos donde no se permite enviar datos a la nube.
-- Generación de código y revisión de parches offline: con LiveCodeBench v6 de 55,2 y contexto de 262K, puede analizar repositorios medianos completos en una sola ventana y proponer refactorizaciones o tests.
-- Investigación sobre alineamiento y seguridad: el paquete de métricas del autor (HarmBench, XSTest, Alpaca, KL en WikiText-2) convierte este modelo en una referencia controlada para estudiar el efecto de la abliteración y de la cuantización de 4 bits sobre la calidad.
-- Análisis de documentos largos (contratos, informes técnicos, artículos): los 262.144 tokens permiten procesar dossiers extensos y pedir resúmenes con razonamiento explícito, aunque la degradación top-1 del 87-89 % exige verificar citas y cifras.
-- Escritura y redacción creativa: con Creative Writing v3 de 75,6 y WritingBench de 83,3 en el base, es aplicable a borradores de artículos y guiones; la ausencia de rechazos resulta útil para contenidos editoriales sobre temas controvertidos.
-- Asistentes conversacionales multilingües de nicho: MultiIF de 77,3 permite atender en inglés, chino y coreano, con especial utilidad en soporte técnico documentado.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo cambia el comportamiento de un modelo de razonamiento tras eliminar las direcciones de rechazo, comparando respuestas con el Qwen3-4B-Thinking-2507 original.
+- Evaluación de cuantización 4-bit en Apple Silicon: sirve para medir la degradación de calidad del razonamiento al pasar de precisión completa a 4 bits en MLX, ejecutando el modelo localmente en un Mac con chip M.
+- Generación de texto creativo sin filtros: escritura de ficción o guiones donde el autor necesita respuestas sin rechazos temáticos, ejecutando el modelo en local sin enviar prompts a servicios externos.
+- Prototipado de asistentes conversacionales en local: el formato MLX y el tamaño de 2,3 GB permiten iterar rápidamente en un portátil Apple sin depender de la nube.
+- Análisis de contenido sensible en entornos controlados: clasificación o resumen de textos que otros modelos rechazarían por política de contenido, en un contexto de investigación con datos propios.
+- Docencia y demostraciones: ilustrar en un aula el funcionamiento del modo thinking y el efecto de la cuantización, con un modelo que cabe en memoria unificada de un equipo de consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del modelo base Qwen3-4B-Thinking-2507 (puntuaciones del original, no del build cuantizado):
-
-| Benchmark | Qwen3-30B-A3B Thinking | Qwen3-4B Thinking | Qwen3-4B-Thinking-2507 |
-|---|---:|---:|---:|
-| MMLU-Pro | 78,5 | 70,4 | 74,0 |
-| MMLU-Redux | 89,5 | 83,7 | 86,1 |
-| GPQA | 65,8 | 55,9 | 65,8 |
-| SuperGPQA | 51,8 | 42,7 | 47,8 |
-| AIME25 | 70,9 | 65,6 | 81,3 |
-| HMMT25 | 49,8 | 42,1 | 55,5 |
-| LiveBench 20241125 | 74,3 | 63,6 | 71,8 |
-| LiveCodeBench v6 (25.02-25.05) | 57,4 | 48,4 | 55,2 |
-| CFEval | 1940 | 1671 | 1852 |
-| OJBench | 20,7 | 16,1 | 17,9 |
-| IFEval | 86,5 | 81,9 | 87,4 |
-| Arena-Hard v2 | 36,3 | 13,7 | 34,9 |
-| Creative Writing v3 | 79,1 | 61,1 | 75,6 |
-| WritingBench | 77,0 | 73,5 | 83,3 |
-| BFCL-v3 | 69,1 | 65,9 | 71,2 |
-| TAU1-Retail | 61,7 | 33,9 | 66,1 |
-| TAU1-Airline | 32,0 | 32,0 | 48,0 |
-| TAU2-Retail | 34,2 | 38,6 | 53,5 |
-| TAU2-Airline | 36,0 | 28,0 | 58,0 |
-| TAU2-Telecom | 22,8 | 17,5 | 27,2 |
-| MultiIF | 72,2 | 66,3 | 77,3 |
-| MMLU-ProX | 73,1 | 61,0 | 64,2 |
-| INCLUDE | 71,9 | 61,8 | 64,4 |
-| PolyMATH | 46,1 | 40,0 | 46,2 |
-
-Métricas propias del autor sobre el build cuantizado (frente al BF16 abliterado, bloques de 80x512 en WikiText-2, 39x512 en chat y 40x512 en texto reservado):
-
-| Build | Tamaño | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | KL medio |
-|---|---:|---|---|---|---:|
-| MLX 8-bit | 4,274 GB | 0,001139 / 98,34 % | 0,001217 / 98,74 % | 0,001338 / 98,20 % | 0,001231 |
-| MLX 4-bit | 2,318 GB | 0,061919 / 87,71 % | 0,063740 / 89,59 % | 0,072919 / 87,52 % | 0,066193 |
+No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas propias de esta variante cuantizada ni de comparaciones con el modelo base en la model card consultada.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 2,3 GB, lo que corresponde a los pesos MLX de 4 bits; para inferencia se recomienda además espacio para la caché KV, que crece con la longitud de contexto (hasta 262.144 tokens).
-- Pensado para Apple Silicon: GPU integrada con memoria unificada; no está validado para GPUs NVIDIA, por lo que no se ofrecen cifras de VRAM CUDA.
-- En un Mac con 16-24 GB de memoria unificada cabe cómodamente el build de 4 bits para contextos cortos y medios; el build de 8 bits (4,274 GB) es preferible si la memoria lo permite, dado su KL medio de 0,0012 frente a 0,066.
-- No se publican cifras de latencia ni throughput; el autor remite a la guía de requisitos e inferencia del modelo base.
-- Despliegue: `mlx-lm` (`python -m mlx_lm.generate --model hletrd/Qwen3-4B-Thinking-2507-Uncensored-MLX-4bit`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI por el formato MLX.
+- El repositorio ocupa 2,3 GB, lo que da una cota superior del espacio en disco necesario; la VRAM o memoria unificada requerida para inferencia es algo mayor por los buffers de contexto y el runtime de MLX.
+- Diseñado para ejecutarse con MLX en Apple Silicon (chips M1, M2, M3, M4 y variantes Pro/Max/Ultra). No está pensado para GPUs NVIDIA en su formato actual.
+- Cabe en equipos de consumo con memoria unificada de 8 GB o superior, aunque no se especifica el mínimo exacto.
+- Opciones de despliegue: el runtime de MLX (mlx-lm) es la vía natural; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este repositorio concreto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-4B-Thinking-2507 (base) | 4,0 B (3,6 B sin embeddings) | 262.144 | MMLU-Pro 74,0; AIME25 81,3; IFEval 87,4 | Apache 2.0 | Hugging Face, chat.qwen.ai |
-| Qwen3-4B-Thinking (versión inicial) | 4,0 B | 262.144 | MMLU-Pro 70,4; AIME25 65,6; Arena-Hard v2 13,7 | Apache 2.0 | Hugging Face, GitHub |
-| Qwen3-30B-A3B Thinking | 30 B (MoE) | 262.144 | MMLU-Pro 78,5; AIME25 70,9; BFCL-v3 69,1 | Apache 2.0 | Hugging Face |
-| MLX 8-bit abliterado (mismo autor) | 4,0 B | 262.144 | KL medio 0,001231; top-1 ≥98,2 % | Apache 2.0 | Hugging Face |
+| hletrd/Qwen3-4B-Thinking-2507-Uncensored-MLX-4bit | 4B | No disponible | MLX 4-bit | Apache 2.0 | Variante abliterated, acceso gated |
+| Qwen/Qwen3-4B-Thinking-2507 | 4B | No disponible | safetensors | Apache 2.0 | Modelo base oficial, con moderación |
+| Otras variantes abliterated de Qwen3-4B | 4B | No disponible | GGUF/safetensors | Apache 2.0 | No verificadas en esta búsqueda |
 
-Diferencia clave frente al base: este build añade abliteración y cuantización de 4 bits, lo que reduce el tamaño a 2,3 GB pero introduce un KL medio de 0,066 y un top-1 de ~87-89 %, muy por encima del 0,0012 del build de 8 bits.
+La comparación directa con el modelo base es la más relevante: misma arquitectura y tamaño, pero distinto comportamiento de rechazo y distinto formato de pesos. No se dispone de datos de rendimiento para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- La cuantización de 4 bits está por debajo de 4,5 bits por peso y el propio autor la destina a entornos con memoria limitada; la degradación es medible (KL medio 0,066, top-1 87-89 %), por lo que puede afectar a tareas sensibles a la precisión como matemáticas o código.
-- La abliteración elimina las direcciones de rechazo: los índices de rechazo y de seguridad en los conjuntos medidos caen a 0,0 %, lo que aumenta el riesgo de generar contenido que los sistemas de moderación normales bloquearían. No está validada para uso en producción con requisitos de cumplimiento.
-- Solo admite modo thinking: no existe modo instruct rápido; el modelo emite razonamiento extendido y tokens de thinking antes de la respuesta, lo que incrementa latencia y consumo de contexto.
-- Cobertura lingüística limitada a inglés, chino y coreano según las etiquetas; fuera de estos idiomas el rendimiento no está documentado.
-- Riesgo de alucinación habitual en modelos de 4 B, especialmente en contexto largo (262K): se recomienda verificación de citas y datos.
-- La licencia Apache 2.0 se hereda del modelo base, pero las modificaciones y el uso responsable recaen sobre el usuario; el autor no ofrece garantías.
-- Nota de cambios del 28-12-2026: se retiraron las puntuaciones KL de chat del BF16 sin censura frente al original porque se habían medido sobre textos de prueba erróneos; los valores publicados actuales son los revisados.
-- El alcance del recuento de parámetros no está verificado y no debe usarse para inferir el tamaño en disco ni la VRAM (el tamaño real del repo es de 2,3 GB).
+- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, ilegal o sesgado sin advertencia; no es apto para producción orientada al público sin filtros externos.
+- Riesgo de alucinación inherente a los modelos de 4B, agravado por la cuantización 4-bit.
+- Idiomas limitados a inglés, chino y coreano; el español no está declarado como soportado.
+- Longitud de contexto no documentada en la información disponible.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
+- La licencia Apache 2.0 permite uso comercial del código y los pesos, pero el comportamiento derivado de la abliteration puede incumplir políticas de uso aceptable de plataformas o marcos regulatorios.
+- El autor es un usuario individual (hletrd), no el equipo oficial de Qwen; no hay garantía de mantenimiento ni de reproducibilidad del proceso de abliteration.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Versión BF16 sin censura: https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored
-- Versión MLX 8-bit: https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-MLX-8bit
-- Métricas completas: https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-MLX-4bit/blob/main/BENCHMARKS.md
-- Curva de precisión por tamaño: https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-MLX-4bit/blob/main/accuracy-by-size.csv
-- Licencia: https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-MLX-4bit/blob/main/LICENSE
-- Paper arXiv: https://arxiv.org/abs/2505.09388
-- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
-- Repositorio GitHub: https://github.com/QwenLM/Qwen3
-- Documentación: https://qwen.readthedocs.io/en/latest/
-- Chat Qwen: https://chat.qwen.ai/
+- Paper de referencia (arxiv:2505.09388): https://arxiv.org/abs/2505.09388

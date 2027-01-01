@@ -50,8 +50,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 370,
+  "likes": 1,
+  "downloads_30d": 815,
   "trending_score": 0,
   "parameters": 39401452672,
   "parameters_human": "39.40B",
@@ -88,12 +88,6 @@
       "dataset": "CyberMetric-500",
       "metric": "accuracy",
       "value": 90.2
-    },
-    {
-      "task": "Text Generation",
-      "dataset": "SOLEMN Points v1",
-      "metric": "SOLEMN Points (0-100)",
-      "value": 75.2
     }
   ],
   "sources": []

@@ -2,93 +2,113 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-oQ4h-fp16 es una cuantización comunitaria de tipo trellis oQh (nivel 4, oQ4h) del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por el usuario pier0u en Hugging Face. El paquete reduce el modelo original en BF16 (12 shards, 59,58 GB y 1 436 tensores) a unos 22,7 GiB en disco repartidos en 5 shards, con precisión mixta: los 416 lineales del decodificador van en códigos trellis oQ4h (aproximadamente 4,7 bits por peso), el `lm_head` en affine de 6 bits, los embeddings en affine de 5 bits y la torre de visión, el adaptador y la proyección en float32 sin cuantizar.
+Muse-Glimmer-1.5-30B-oQ4h-fp16 es una cuantización comunitaria (no oficial) del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por el usuario pier0u el 28 de diciembre de 2026. Se trata de un empaquetado de 24,4 GB en disco (22,7 GiB, 5 shards) que aplica el esquema de cuantización trellis **oQh v2 (oQ4h)** de oMLX sobre el checkpoint BF16 original de 59,58 GB, manteniendo los tensores no cuantizados en float16 y el torre de visión en float32.
 
-La particularidad de esta variante frente a su hermana `Muse-Glimmer-1.5-30B-oQ4h` es que todos los tensores no cuantizados se almacenan en float16 en lugar de bfloat16, lo que elimina estructuralmente el fallo de desbordamiento en fp16 que afecta a la torre de visión cuando se activa el recast de bfloat16 a float16 en oMLX. El paquete está orientado exclusivamente a Apple Silicon: los kernels trellis oQh son Metal y no funcionan en llama.cpp ni en máquinas con CUDA.
+El modelo base es un VLM de arquitectura densa con atención con puerta (*gated attention*), orientado a tareas de imagen-texto-a-texto (*image-text-to-text*), conversación y razonamiento multimodal. Esta cuantización reduce el peso en disco alrededor de un 62 % respecto al original, lo que facilita su ejecución en equipos Apple Silicon con memoria unificada.
 
-El interés de esta ficha radica en que documenta una cuantización de un modelo de 30B con capacidad de visión ejecutable en un Mac de memoria unificada alta, aunque con requisitos estrictos de versión del motor de inferencia y sin resultados de benchmarks publicados por el autor de la cuantización.
+Su relevancia radica en que el empaquetado está optimizado específicamente para oMLX (kernels trellis Metal *Metal-only*) y requiere oMLX `v0.8.10.dev2` o superior. No está verificado ni soportado en ningún otro runtime, lo que lo convierte en una opción cerrada a Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con backbone de atención con compuerta (gated attention) y torre de visión ViT de 50 capas; 52 capas en el decodificador con 8 proyecciones cuantizadas por capa |
-| Parametros totales | 30B (según el nombre del modelo base; no se detalla el desglose entre visión y lenguaje) |
+| Arquitectura | Transformer denso con atención con puerta (*gated attention*), multimodal con torre de visión; 52 capas |
+| Parametros totales | 30B (según el identificador del modelo; recuento del repositorio sin verificar) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | oQh trellis v2, nivel 4 (oQ4h), grupo con escalas, rotaciones Hadamard, calibrado con imatrix (`oqe_code_multilingual`, 128 muestras × 512 tokens); `lm_head` en affine de 6 bits; `embed_tokens` en affine de 5 bits; torre de visión sin cuantizar en float32 |
+| Tipos de cuantizacion | trellis oQh v2 (oQ4h), 4,67 bpw medidos en 416 módulos trellis; mezcla t4 ×109 / t5 ×278 / t6 ×29; grupo de escala 64 con rotaciones Hadamard; `lm_head` con payload uint32 de 6-bit afín; `embed_tokens` con payload uint32 de 5-bit afín |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (heredada del modelo base, verificada frente al repositorio de origen) |
-| Formato de pesos | safetensors, 5 shards, 2 688 tensores, 24,4 GB de tamaño de repositorio (22,7 GiB en disco); librería MLX |
+| Licencia | Apache-2.0 (heredada del modelo base, verificada contra el repositorio fuente) |
+| Formato de pesos | Safetensors MLX (5 shards, 2 688 tensores, cero tensores bfloat16); biblioteca `mlx` |
+
+Inventario de tensores del empaquetado (verificado por los shards):
+
+| Componente | Tensores | Almacenamiento |
+|---|---|---|
+| 416 módulos trellis (52 capas × 8 proyecciones), 4 tensores empaquetados cada uno | 1 664 | `tq_words`/`tq_isign`/`tq_osign` uint32 + `tq_rscale` float32 |
+| `lm_head` | 3 | payload uint32 empaquetado (6-bit afín) + escalas/biases float16 |
+| `embed_tokens` | 3 | payload uint32 empaquetado (5-bit afín) + escalas/biases float16 |
+| Torre de visión + adaptador + proyección | 809 | float32 (sin cuantizar) |
+| Norms y otros passthroughs | 209 | float16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso con atención con compuerta en el decodificador y una torre de visión integrada; el pipeline declarado es image-text-to-text. La cuantización se aplica a 416 lineales (8 proyecciones × 52 capas) con roles de productor oQh: `self_attn.{q,k,v}_proj` y la compuerta `self_attn.gate_proj` leen la entrada pre-atención con un vector de signo compartido, `self_attn.o_proj` y `mlp.down_proj` usan rol propio y `mlp.{gate,up}_proj` leen el residual posterior a la atención. La torre de visión, el adaptador y la proyección quedan fuera de la cuantización y se guardan en float32, mientras que las normas y otros passthroughs se guardan en float16.
+El modelo base es un transformer denso con atención con puerta. En cada capa hay ocho proyecciones lineales cuantizadas con roles oQh de productor: `self_attn.{q,k,v}_proj` y la puerta de atención `self_attn.gate_proj` leen la entrada pre-atención (rol `"in"`, un vector de signo compartido); `self_attn.o_proj` y `mlp.down_proj` son `"own"`; `mlp.{gate,up}_proj` leen el residuo post-atención (rol `"post"`). La torre de visión, el adaptador y la proyección quedan excluidos de la cuantización y se guardan en float32; el resto de tensores no cuantizados se guarda en float16.
 
-La cuantización se construyó con el cuantizador oQh de oMLX a partir de la revisión `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa` del modelo base, mediante `quantize_oq_streaming(hadamard=True, oq_level=4, dtype="float16", stream_calibration=True)`, en un Apple M2 Max de 96 GiB con macOS. El proceso completo tardó 17,8 horas, dominadas por la codificación trellis. No se describe en la información disponible el entrenamiento del modelo base original (datos, número de tokens, uso de RLHF o DPO). Es una compilación comunitaria independiente, no un lanzamiento oficial de Meta; los códigos trellis no son idénticos a los de la variante en bfloat16 por falta de reproducibilidad bit a bit de la búsqueda trellis en GPU, aunque las escalas por fila y los embeddings sí coinciden.
+La cuantización se construyó con oMLX 0.8.10.dev1 más un commit local del registro trellis-v2 de muse_glimmer (roles del decodificador idénticos byte a byte al head del PR #6999 `4941309f`), en un Apple M2 Max de 96 GiB con macOS, en 17,8 horas de proceso extremo a extremo. El calibrado usó el conjunto imatrix incluido en oMLX (`oqe_code_multilingual`), 128 muestras × 512 tokens, semilla fija y tamaño de grupo 64.
+
+No hay tensores MTP en el empaquetado: la ruta especulativa es el drafter DFlash-2 `-assistant` separado de Meta. La decodificación especulativa fue medida en este paquete: el drafter QAT de 4-bit ganó +12–13 % de decodificación en la sesión del 28 de diciembre de 2026 y +21 % en la matriz familiar del 30 de diciembre (varianza entre sesiones), mientras que el drafter bf16 `-assistant` de Meta perdió 2–3 %.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuesta multimodal a partir de imágenes (pipeline image-text-to-text).
-- Reconocimiento óptico de texto y comprensión de forma y color en imágenes, verificado en el paquete con OCR exacto ("NORD 42") y preguntas de forma y color.
-- Comprensión de texto e imagen de forma conjunta mediante torre de visión ViT de 50 capas en float32 sin cuantizar.
-- Soporte de razonamiento multi-turno y formato conversacional, según las etiquetas del repositorio.
-- Capacidades multilingües: no disponibles explícitamente; la calibración imatrix usada menciona un conjunto de código multilingüe, pero no se detalla el soporte de idiomas.
-- Tool calling y function calling: no disponible.
-- Modo de razonamiento extendido (etiquetas think) y rutas especulativas: el paquete no incluye tensores MTP; la decodificación especulativa requiere un drafter DFlash-2 separado (`-assistant`) de Meta.
-- Capacidades de audio: no disponible.
+- Generación de texto convincente y conversación (*conversational*) en modo multimodal imagen-texto-a-texto.
+- Comprensión de imágenes mediante torre de visión sin cuantizar (float32), proyección y adaptador incluidos.
+- Razonamiento multimodal: entrada conjunta de imagen y texto en un mismo prompt.
+- Soporte de decodificación especulativa mediante el drafter DFlash-2 externo (no embebido en el paquete).
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo *thinking* / etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- OCR y extracción estructurada en macOS: el paquete conserva la torre de visión en float32 y el procesamiento multimodal, lo que permite extraer texto de capturas, facturas o documentos en un flujo local con MLX sin depender de APIs externas; el autor verificó OCR exacto.
-- Asistente de escritorio multimodal en Apple Silicon: con 23,9 GiB residentes estimados al cargar, cabe en un Mac con memoria unificada alta (como el M2 Max de 96 GiB empleado en la construcción), permitiendo conversaciones texto-imagen completamente locales sin GPU dedicada.
-- Clasificación y descripción de imágenes en pipelines internos: la proyección y el adaptador en float32 evitan el degradado del modo de fallo fp16 en la torre de visión, haciendo fiable la respuesta ante consultas de forma, color y texto en imagen.
-- Investigación sobre cuantización trellis en Mac: el paquete sirve como referencia reproducible de un esquema oQh v2 de nivel 4 con precisión mixta, útil para estudiar la degradación de calidad frente al modelo BF16 de 59,58 GB.
-- Evaluación de modelos cuantizados antes de desplegar variantes en bfloat16: el autor lo describe como neutral en rendimiento respecto a la variante bf16 dentro de la varianza entre ejecuciones, por lo que es apropiado para validar prompts y calidad percibida antes de elegir formato.
-- Prototipado conversacional con contexto de imágenes en equipos sin NVIDIA: al funcionar solo con kernels Metal, cubre el caso de desarrolladores que no tienen acceso a CUDA y quieren probar un VLM de 30B localmente.
-- Pruebas de comparación con la variante bf16 para diagnosticar el fallo de visión por recast a fp16 (issue de jundot/omlx#6967): el paquete carece de tensores bfloat16, de modo que permite aislar ese modo de fallo en experimentos.
+- Inferencia local de VLM en Apple Silicon: usar este paquete en oMLX sobre un Mac con 96 GiB o más (el build de referencia se hizo en un M2 Max de 96 GiB); es el único entorno soportado y verificado, por lo que resulta adecuado para desarrolladores que ya trabajan en el ecosistema oMLX.
+- Prototipado de aplicaciones imagen-texto en local: ejecutar análisis de capturas, gráficos o diagramas sin enviar datos a la nube, aprovechando que el paquete se carga en unos 12,7 segundos en el equipo de referencia.
+- Investigación con decodificación especulativa: comparar el rendimiento con y sin drafter DFlash-2 QAT de 4-bit (+12–21 % de decodificación) para validar configuraciones de `dflash_enabled` y `dflash_draft_model`.
+- Evaluación de cuantizaciones trellis: usar el paquete como caso de estudio de oQh v2 (4,67 bpw, 416 módulos trellis) junto al hermano bf16 `Muse-Glimmer-1.5-30B-oQ4h`, dado que los códigos no son idénticos byte a byte y permite medir la variabilidad entre builds.
+- Integración en pipelines de visión por computador en Mac: sustituir el checkpoint BF16 de 59,58 GB por este de 24,4 GB para ahorrar memoria unificada en fases de inferencia y pruebas.
+- Evaluación interna de calidad de cuantización: reproducir el run de KL retenido (0,0039 / 97,5 %) descrito por el autor como validación propia del build.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la calidad se establece mediante una suite de pruebas (probe suite) y la KL publicada del nivel oQh, no mediante igualdad byte a byte con la variante bf16; no se proporcionan cifras de MMLU, HumanEval, GSM8K ni de métricas equivalentes.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor reporta las siguientes mediciones propias de este build concreto:
+
+| Metrica | Valor | Notas |
+|---|---|---|
+| KL en conjunto retenido (held-out) | 0,0039 / 97,5 % | Medición propia del autor, 2026-12-30; no es un benchmark publicado |
+| Tiempo de carga | 12,7 s (incl. admisión) | oMLX 0.8.10.dev1 + registro equivalente |
+| Módulos trellis cargados | 416 | Con fusión residual en 0 capas (esperado en familia densa) |
+| Prueba aritmética sanity | 17 × 23 = 391 | Superada |
+| Ganancia de decodificación especulativa | +12–13 % (2 rep., 28-12-2026); +21 % (1 rep., 30-12-2026) | Con drafter DFlash-2 QAT 4-bit |
+| Pérdida con drafter bf16 de Meta | −2–3 % | En este paquete |
+| Comparativa float16 vs bf16 | Sin gran diferencia en números de una sola ejecución | Mismo build y hardware |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 23,9 GiB residentes estimados al cargar por el servidor, aunque el log de carga reporta unos 28,9 GB reales frente a la estimación (patrón de +5 GB, posible reserva parcial de KV sin explicar en la información disponible). En disco ocupa 22,7 GiB en 5 shards.
-- Plataforma: solo macOS con Apple Silicon; los kernels trellis oQh son Metal y el paquete no funciona en llama.cpp ni en máquinas con CUDA.
-- GPU recomendadas: el paquete se construyó en un Apple M2 Max de 96 GiB; no hay datos de otros equipos.
-- Cabe en GPU de consumo: no está pensado para GPU NVIDIA; en Apple Silicon requiere memoria unificada considerable (el autor advierte que construir un nuevo paquete de esta familia en Mac de 96 GiB o menos exige la ruta de calibración en streaming, pero servir el paquete preconstruido no lo requiere).
-- Opciones de despliegue: exclusivamente oMLX con registro de `muse_glimmer` para oQh trellis v2. Las versiones estándar de oMLX hasta v0.8.10.dev1 incluida no lo contienen y rechazan cargar el paquete; hace falta el PR #6999 (head `4941309f`) o una compilación con ese registro aplicado. No compatible con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica que el paquete es neutral en rendimiento frente a la variante bf16 dentro de la varianza entre ejecuciones, sin cifras concretas.
-- Aviso de carga: se recomienda dejar desactivada la opción `activation_fp16_enabled` de oMLX; con ella activada el motor registra "activation dtype: no bfloat16 leaves; nothing to recast", porque no hay tensores bfloat16 que convertir.
+- VRAM / memoria unificada: el paquete ocupa 22,7 GiB en disco; el build de referencia se ejecutó en un Apple M2 Max de 96 GiB. El modelo requiere Apple Silicon con kernels Metal.
+- GPU recomendadas: Apple Silicon únicamente (kernels trellis oQh *Metal-only*). No hay soporte verificado en NVIDIA, AMD ni en CPU.
+- Cabe en consumer GPU: no aplica; no está soportado en GPUs de consumo convencionales. En Apple Silicon de gama alta (M2 Max y superiores) es viable por memoria unificada.
+- Opciones de despliegue: exclusivamente oMLX `v0.8.10.dev2` o superior; no se soporta ni verifica ningún otro runtime (vLLM, llama.cpp, Ollama, TGI no aplican).
+- Latencia y throughput: no disponible, salvo el tiempo de carga de 12,7 s y las ganancias de decodificación especulativa mencionadas. La sesión de construcción tardó 17,8 h (proceso de calibrado y codificación trellis, no inferencia).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma | Notas |
-|---|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-oQ4h-fp16 (este) | 30B | No disponible | oQh trellis v2 nivel 4, visión en float32, otros no cuantizados en float16 | Apache-2.0 | Solo Apple Silicon (oMLX + PR #6999) | 22,7 GiB en disco; visión inmune al recast fp16 |
-| Muse-Glimmer-1.5-30B-oQ4h | 30B | No disponible | oQh trellis v2 nivel 4, no cuantizados en bfloat16 | Apache-2.0 | Solo Apple Silicon (mismo requisito) | Hermana en bf16; mismos códigos trellis no idénticos; susceptible al fallo de visión con recast fp16 activado |
-| Muse-Glimmer-1.5-30B (BF16 original) | 30B | No disponible | BF16, 12 shards, 59,58 GB | Apache-2.0 | No especificada | Fuente de la cuantización; revisión `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa` |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible | No hay información proporcionada sobre alternativas de la misma categoría |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-oQ4h-fp16 (este paquete) | 30B (sin verificar) | No disponible | Trellis oQ4h 4,67 bpw, float16/float32, MLX | Apache-2.0 | Solo oMLX en Apple Silicon |
+| Muse-Glimmer-1.5-30B-oQ4h (hermano bf16) | 30B (sin verificar) | No disponible | Trellis oQ4h 4,67 bpw, bfloat16, MLX; 19,14 GiB | Apache-2.0 | Solo oMLX en Apple Silicon |
+| Muse-Glimmer-1.5-30B-oQ2.5h (tier de velocidad) | 30B (sin verificar) | No disponible | Trellis nivel 2.5 | Apache-2.0 | Solo oMLX en Apple Silicon |
+| meta-models/Muse-Glimmer-1.5-30B (base) | 30B (sin verificar) | No disponible | BF16, 12 shards, 59,58 GB | Apache-2.0 | Repositorio de Meta |
+
+No se dispone de datos de rendimiento comparativo entre los distintos tiers ni de modelos equivalentes de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Restricción de plataforma: exclusivo de Apple Silicon por los kernels Metal trellis; inutilizable en CUDA, llama.cpp u Ollama.
-- Requisito de versión: las distribuciones estándar de oMLX hasta v0.8.10.dev1 incluida rechazan cargar el paquete; hace falta el PR #6999 o una compilación equivalente.
-- Reproducibilidad: los códigos trellis y el `lm_head` difieren a nivel de byte respecto a la variante bf16 hermana; no se puede asumir equivalencia exacta.
-- Memoria: la estimación de 23,9 GiB residentes no coincide con los ~28,9 GB observados en el log de carga (diferencia de unos 5 GB de causa no explicada en la información disponible).
-- Licencia: Apache-2.0 heredada del modelo base; los términos del modelo subyacente deben revisarse en el repositorio original de Meta, aunque se verificó la herencia frente a la fuente.
-- Idiomas: no se detalla el soporte multilingüe; no asumir cobertura de idiomas concretos sin pruebas.
-- Tool calling y modo de razonamiento extendido: no documentados para este paquete; el paquete no incluye tensores MTP y la decodificación especulativa requiere un drafter DFlash-2 separado.
-- Sesgos y alucinación: no se documentan sesgos conocidos ni tasas de alucinación en la información disponible; como en todo VLM cuantizado, conviene validar con la suite de pruebas antes de producción.
-- Contexto: no se especifica la longitud máxima de ventana, lo que impide planificar cargas de contexto largo.
-- Es una cuantización comunitaria, no un lanzamiento oficial de Meta; no debe presentarse como tal.
+- Cuantización comunitaria no oficial de Meta; el autor indica explícitamente que no es un lanzamiento oficial.
+- Solo funciona en oMLX `v0.8.10.dev2` o superior sobre Apple Silicon. Los kernels trellis oQh son Metal-only; ningún otro runtime está soportado ni verificado.
+- Los códigos trellis no son idénticos byte a byte a los del hermano bf16 (los códigos y el payload de `lm_head` difieren a nivel de byte; las escalas de fila y el payload de embeddings coinciden). La calidad se mide para este build exacto y no se establece por igualdad de bytes con el hermano.
+- El aumento de tamaño de 3,58 GiB respecto al hermano bf16 se debe principalmente a la torre de visión en float32 (3,45 GiB); no es un ahorro de memoria por dtype.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados, tool calling ni capacidades de agente; el desarrollador debe evaluarlos por su cuenta.
+- Las mediciones KL y de decodificación especulativa provienen de un conjunto retenido propio del autor, no de benchmarks públicos auditados.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar los términos del modelo base original de Meta antes de uso en producción.
+- Los resultados del drafter dependen del modelo externo DFlash-2; el drafter bf16 de Meta degrada el rendimiento en este paquete (−2–3 %).
 
 ## Enlaces
 
-- Hugging Face del paquete: https://huggingface.co/pier0u/Muse-Glimmer-1.5-30B-oQ4h-fp16
-- Variante hermana en bf16: https://huggingface.co/pier0u/Muse-Glimmer-1.5-30B-oQ4h
+- Hugging Face: https://huggingface.co/pier0u/Muse-Glimmer-1.5-30B-oQ4h-fp16
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- PR de soporte oQh para muse_glimmer en oMLX: https://github.com/jundot/omlx/pull/6999
-- Issue del fallo de visión por recast fp16: https://github.com/jundot/omlx/issues/6967
-- PR de corrección de visión en bf16: https://github.com/jundot/omlx/pull/7097
+- Hermano bf16: https://huggingface.co/pier0u/Muse-Glimmer-1.5-30B-oQ4h
+- Tier de velocidad oQ2.5h: https://huggingface.co/pier0u/Muse-Glimmer-1.5-30B-oQ2.5h
+- Licencia del repositorio fuente: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B (sección LICENSE)
+- PR de oMLX mencionado: #6999 (head `4941309f`); commit de registro local del autor y build 0.8.10.dev1/0.8.10.dev2
+- Paper, blog, repo o demo adicionales: no disponibles en la información proporcionada.

@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-Mobilint-ARIES es un paquete de pesos cuantizados del modelo NVIDIA Nemotron-Labs Cascade-3-30B-A3B, un Mixture-of-Experts de 30.000 millones de parametros totales con 3.000 millones activos por token. Lo publica Xylolabs (Jiyong Youn) en formato propietario `.mxqpack` para ejecutarse con el runtime `aries-rt` sobre la NPU Mobilint MLA100 con 16 GiB de memoria.
+Nemotron-Labs-Cascade-3-30B-A3B-Mobilint-ARIES es la versión cuantizada y compilada para tarjetas NPU PCIe del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, empaquetada por Xylolabs. Se trata de un modelo de mezcla de expertos (MoE) de 30.000 millones de parámetros totales con 3.000 millones activos por token, orientado a generación de texto y, de forma destacada, a programación agéntica (uso de terminal, ingeniería de software, front-end y ciberseguridad).
 
-El modelo base, desarrollado por NVIDIA, esta orientado a coding agentico y razonamiento multi-paso, y se post-entrena desde NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 mediante Cascade RL y destilacion on-policy multidominio (MOPD). La relevancia de esta variante reside en que empaqueta los pesos en 17,47 GB con una fidelidad respecto al BF16 de KL medio 0,0441 y 91,2 % de coincidencia Top-1, ligeramente mejor que el GGUF `IQ4_NL-mix` de 18,90 GB del mismo modelo base.
+El artefacto publicado contiene únicamente el decodificador de texto del modelo original, con revisión fijada a `69f8b672dd1512d2c3025183798d2276ef400c52`, compilado con el compilador `xylo-npu-compiler` en un único fichero `cascade3_30b_w4moe_w8a16o16_global8.n40pack` de 17,48 GB en precisión W4 MoE y W8A16 (Global8). La relevancia práctica radica en que lleva un modelo de 30B a un perfil de memoria propio de hardware acelerador de 16 GB, aunque con restricciones importantes de licencia y de compatibilidad de formato.
 
-Es un proyecto comunitario independiente, no afiliado a Mobilint, Inc., y esta publicado bajo licencia OpenMDW-1.1.
+La ficha se centra en el paquete publicado por Xylolabs; los datos de arquitectura y benchmarks corresponden al modelo base de NVIDIA, ya que el paquete no publica documentación técnica adicional ni resultados propios tras la cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (etiqueta `nemotron_h`, arquitectura base de NVIDIA Nemotron 3) |
-| Parametros totales | 30B |
-| Parametros activos | 3B |
+| Arquitectura | Transformer de mezcla de expertos (MoE), familia Nemotron H; solo decodificador de texto |
+| Parametros totales | 30B (30.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4 para expertos MoE, W8A16O16 (nombre de fichero `w4moe_w8a16o16_global8`); formato propietario `.mxqpack` |
+| Tipos de cuantizacion | W4 para expertos MoE y W8A16 (activaciones de 16 bits, pesos de 8) con esquema Global8 en formato `n40pack` |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (`other`) |
-| Formato de pesos | `.mxqpack` (pack para `aries-rt`); existe tambien una version GGUF publicada por el mismo autor |
+| Licencia | Paquete compilado: Xylolabs Proprietary License 1.0 (`xylolabs-proprietary-1.0`). Modelo original: OpenMDW-1.1 |
+| Formato de pesos | `n40pack` (contenedor propietario de Xylolabs para NPU), 17,48 GB en un único fichero |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer Mixture-of-Experts de tipo `nemotron_h`, con 30B de parametros totales y 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo denso de 3B manteniendo la capacidad de un modelo de 30B. El modelo base fue post-entrenado por NVIDIA a partir de NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16, el mismo checkpoint de partida que Nemotron-Cascade 2, y se entreno con Cascade RL y destilacion on-policy multidominio (MOPD) sobre cerca de un millon de entornos y tareas que cubren ingenieria de software, uso de terminal, coding de front-end, ciberseguridad y creacion 3D.
+El modelo base es un transformer de mezcla de expertos de 30B parámetros con 3B activos, identificado con el tag `nemotron_h`, desarrollado dentro de la línea Nemotron-Cascade de NVIDIA. Se post-entrenó a partir de `NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16`, el mismo modelo base que Nemotron-Cascade 2, mediante Cascade RL y destilación on-policy multi-dominio (MOPD). La escala de entrenamiento se centró en entornos y datos de programación agéntica: cerca de un millón de entornos y tareas repartidos entre ingeniería de software, uso de terminal, desarrollo front-end, ciberseguridad y creación 3D.
 
-La variante publicada por Xylolabs no altera los pesos semanticos: aplica cuantizacion W4 a los expertos MoE y W8/A16/O16 en el resto, empaquetada en un unico fichero `.mxqpack` de 17,47 GB. El autor reporta una comparacion frente al BF16 sobre WikiText-2, conversacion y texto reservado, con media KL de 0,0441 y Top-1 del 91,2 %, y menciona soporte de modo de razonamiento con etiquetas think (se puede desactivar con `--thought-stub true` si entra en bucle).
+El paquete de Xylolabs no ha sido entrenado de nuevo: aplica cuantización W4 a los expertos MoE y W8A16 al resto con esquema Global8, y compila los pesos para una tarjeta NPU PCIe mediante el compilador `xylo-npu-compiler`. Es un artefacto exclusivamente de inferencia para NPU, no reutilizable en GPUs convencionales ni en stacks como vLLM o llama.cpp. No se documenta en la información disponible el número exacto de tokens de preentrenamiento, la composición completa del dataset ni si hubo fases de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con modo de razonamiento (etiquetas think) activable o desactivable.
-- Coding agentico: resolucion de tareas de ingenieria de software, uso de terminal, front-end y ciberseguridad, segun el entrenamiento del modelo base.
-- Razonamiento multi-paso y planificacion orientada a agentes.
-- Capaz de operar dentro de harnesses de agentes de codigo mediante el prompt de inicio rapido documentado.
-- Multilingue: no se detalla la lista de idiomas soportados.
-- Vision y audio: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no documentado explicitamente en la ficha.
+- Generación de texto con ventana de contexto no especificada en la model card del paquete.
+- Programación agéntica: resolución de tareas de ingeniería de software sobre repositorios reales, uso de terminal, depuración y tareas de front-end.
+- Razonamiento de varios pasos y planificación de acciones encadenadas, propio de un modelo post-entrenado con RL para tareas agénticas.
+- Ciberseguridad y creación 3D, según los dominios declarados en el entrenamiento del modelo base.
+- Soporte de tool calling / function calling: no disponible de forma explícita en la card del paquete; el modelo base está orientado a agentes, pero el paquete no documenta la interfaz.
+- Capacidades multilingües: no disponibles como lista cerrada; los benchmarks incluyen SWE Multilingual (código multi-idioma), no idiomas naturales.
+- Modo de razonamiento extendido: no disponible en la información del paquete; la card no menciona etiquetas think.
+- Visión, audio u otras modalidades: no disponibles; el paquete contiene solo el decodificador de texto.
 
 ## Casos de uso
 
-- Asistente de codigo en local sobre NPU: el pack cabe en los 16 GiB de la MLA100 (16.035 MiB) y permite ejecutar un MoE de 30B con 3B activos sin GPU dedicada, usando `aries-rt pack-llm` en modo chat.
-- Agentes de codigo en entornos aislados: el modelo base se entreno sobre tareas de terminal y SWE, por lo que encaja en pipelines de resolucion de incidencias y parcheo automatico en entornos controlados.
-- Generacion de codigo de front-end: el entrenamiento del base cubre coding de front-end, adecuado para prototipado de componentes a partir de descripciones.
-- Tareas de ciberseguridad asistida: el dominio esta incluido en el entrenamiento del base; el paquete permite desplegarlo en equipos con NPU para analisis offline.
-- Evaluacion de cuantizacion y deltas de fidelidad: sus metricas KL y Top-1 publicadas frente a BF16 permiten comparar la perdida de calidad de distintos packs y formatos.
-- Integracion en el ecosistema Mobilint MLA100: cualquier despliegue que use `aries-open-driver` y `mblt-open-runtime` v0.3.0 o posterior puede consumir el pack directamente.
-- Escenarios con presupuesto estricto de memoria: el fichero de 17,47 GB con cuantizacion W4 en expertos y W8/A16/O16 reduce el peaje de memoria frente a pesos BF16.
+- Agentes de resolución de incidencias sobre repositorios: con puntuaciones como 75,7 en SWE Verified y 73,1 en SWE Multilingual, el modelo es adecuado para agentes que leen el repo, localizan el fallo y proponen un parche en pipelines de integración continua.
+- Automatización de operaciones de terminal: los resultados en Terminal Bench 2.1 (85,3) lo sitúan en el rango alto para tareas de shell encadenadas, útil en scripts de aprovisionamiento y diagnóstico de sistemas.
+- Asistentes de desarrollo front-end: el entrenamiento incluye dominios de front-end y las tareas SWE Pro (95,3 en V2) son indicativas para conversiones de maquetación y refactorizaciones guiadas por pruebas.
+- Despliegue en hardware NPU con presupuesto de 16 GB: al estar compilado en un único fichero de 17,48 GB en W4 MoE, encaja en tarjetas NPU PCIe donde un BF16 de 30B no cabría, por ejemplo en análisis de código en premisa o en servidores de borde.
+- Tareas de análisis de seguridad de código como apoyo: el entrenamiento abarca ciberseguridad, de modo que puede asistir en revisión estática guiada y generación de casos de prueba, siempre con supervisión humana.
+- Generación asistida en herramientas de creación 3D: la línea base incluye creación 3D en su mezcla de dominios, aplicable a generación de scripts de modelado y escenas.
+- Evaluación comparativa interna de agentes: sirve como referencia de código abierto (bajo OpenMDW en el modelo original) para calibrar agentes propios frente a qwen y otros, con la advertencia de que las cifras reportadas son del modelo sin cuantizar.
 
 ## Benchmarks y rendimiento
 
-No hay en la informacion disponible una tabla de benchmarks de tareas (MMLU, HumanEval, GSM8K) con resultados numericos comparables; la tabla de resultados del modelo base aparece truncada y sin valores. Si se publican las siguientes metricas de fidelidad de cuantizacion frente al BF16:
+Los resultados corresponden al modelo base Nemotron-Labs-Cascade-3-30B-A3B publicados por NVIDIA. El paquete cuantizado W4/W8A16 para NPU no publica evaluaciones propias, por lo que el rendimiento efectivo tras la cuantización no está medido en la información disponible.
 
-| Build | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLA100 `.mxqpack` | 17,47 GB | 0,0540 | 0,0337 | 0,0446 | 0,0441 | 91,2 % |
-| IQ4_NL-mix GGUF (Cha0tikdxv, referencia citada) | 18,90 GB | no disponible | no disponible | no disponible | 0,0473 | no disponible |
-
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+| Benchmark | Qwen3.6 35B-A3B | Qwen3.8 27B | Muse Glimmer-30B | Inkling2 Mini 26B-A5B (loop) | Qwen4 35B-A3B | Cascade-3-30B-A3B |
+|---|---|---|---|---|---|---|
+| SWE Verified | 73,4 | — | 76,0 | 79,2 | — | 75,7 |
+| SWE Multilingual | 67,2 | — | 66,9 | 73,7 | — | 73,1 |
+| SWE Pro V1 | 49,5 | 61,7 | 51,2 | — | — | 59,4 |
+| SWE Pro V2 | — | — | — | — | — | 95,3 |
+| SWE Pro V2 (Hard) | — | — | — | 77,9 | — | 79,2 |
+| DeepSWE v1.1 | — | 42,2 | — | 48,2 | 61,8 | 55,4 |
+| Terminal Bench 2.1 | 44,9 | 73,0 | 51,7 | 71,6 | 85,7 | 85,3 |
+| Terminal Bench 4.0 | 0 | 3,3 | — | 5,6 | 19,9 | 19,1 |
+| Terminal Bench 4.1 | 0 | — | — | — | 21,2 | 18,5 |
 
 ## Requisitos de hardware
 
-- Memoria: el pack ocupa 16.035 MiB de los 16 GiB de la tarjeta MLA100, es decir, queda un margen minimo de aproximadamente 349 MiB (`1024 - 16.035 + 16.384 = 349 MiB`), por lo que no es desplegable en memoria mas pequena.
-- Hardware objetivo: NPU Mobilint MLA100 (tag `aries`, `mla100`, `npu`). No se documenta soporte en GPU NVIDIA o AMD para este `.mxqpack`.
-- Software: `aries-open-driver` y `mblt-open-runtime` v0.3.0 o posterior; el paquete se carga con `aries-rt pack-llm`.
-- Cabe en GPU de consumo: no aplica a este formato; existe una publicacion GGUF del mismo autor para otros runtimes, sin requisitos detallados en la informacion disponible.
+- VRAM equivalente: 17,48 GB de fichero de pesos en W4 MoE y W8A16 (Global8); el consumo real en tarjeta NPU no se detalla.
+- GPU convencionales: no aplica; el formato `n40pack` está compilado para tarjetas NPU PCIe y requiere `npu40-rt`, no un runtime CUDA.
+- Cabe en tarjetas aceleradoras de 16 GB o más en perfil de memoria; en GPUs de consumo (RTX 4090, 24 GB) no es ejecutable directamente por el formato propietario.
+- Opciones de despliegue: runtime `npu40-rt` de Xylolabs; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI.
+- Advertencia de formato: la card indica que los ficheros usan el layout de contenedor anterior, por lo que `npu40-rt` solo podrá cargarlos cuando se sustituyan por copias convertidas en el repositorio.
 - Latencia y throughput: no disponibles.
-- Opciones de despliegue: `aries-rt` sobre MLA100; GGUF alternativo publicado por Xylolabs para runtimes compatibles con GGUF.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada solo permite comparar con el GGUF cuantizado del mismo modelo base:
-
-| Modelo | Parametros | Contexto | Calidad de cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros (total/activos) | Contexto | Licencia | Formato / despliegue | Rendimiento de referencia |
 |---|---|---|---|---|---|
-| Xylolabs Nemotron-Cascade-3-30B-A3B Mobilint-ARIES (`.mxqpack`) | 30B totales / 3B activos | no disponible | Mean KL 0,0441, Top-1 91,2 %, 17,47 GB | OpenMDW-1.1 | Hugging Face, runtime `aries-rt` |
-| Cha0tikdxv Nemotron-Cascade-3-30B-A3B GGUF `IQ4_NL-mix` | 30B totales / 3B activos | no disponible | Mean KL 0,0473, 18,90 GB | no disponible en la informacion | Hugging Face |
-| Xylolabs Nemotron-Cascade-3-30B-A3B GGUF | 30B totales / 3B activos | no disponible | no disponible | no disponible en la informacion | Hugging Face |
-
-Las comparaciones de rendimiento con Qwen3.6, Qwen3.8, Muse Glimmer-30B o Inkling2 Mini que aparecen en la ficha del modelo base no incluyen valores numericos en la informacion disponible.
+| Nemotron-Labs-Cascade-3-30B-A3B (original) | 30B / 3B | no disponible | OpenMDW-1.1 | BF16 y compatibles; apto para GPUs | Base de las cifras de la tabla anterior |
+| Xylolabs ...-Mobilint-ARIES (esta ficha) | 30B / 3B | no disponible | Xylolabs Proprietary 1.0 | `n40pack` solo NPU | Sin evaluaciones publicadas |
+| Qwen3.6 35B-A3B | 35B / 3B | no disponible | no disponible | pesos estándar | SWE Verified 73,4; TB 2.1 44,9 |
+| Qwen3.8 27B | 27B denso | no disponible | no disponible | pesos estándar | SWE Pro V1 61,7; TB 2.1 73,0 |
+| Muse Glimmer-30B | 30B | no disponible | no disponible | pesos estándar | SWE Verified 76,0; TB 2.1 51,7 |
 
 ## Limitaciones y advertencias
 
-- El pack esta pensado para la NPU MLA100 con `aries-rt`; no se garantiza su uso en GPU ni en otros aceleradores.
-- El margen de memoria en la MLA100 es de unos 349 MiB, por lo que no hay holgura para sobrecarga adicional.
-- El modo de razonamiento puede entrar en bucles; el autor recomienda `--thought-stub true` para forzar respuestas directas.
-- La cuantizacion introduce desviacion respecto al BF16 (Mean KL 0,0441, Top-1 91,2 %); no es un modelo equivalente bit a bit al original.
-- Sesgos conocidos, riesgos de alucinacion y limitaciones de idioma: no documentados en la informacion disponible.
-- Licencia OpenMDW-1.1: los pesos, la arquitectura y el tokenizador son copyright de NVIDIA Corporation, y la cuantizacion y el empaquetado de Jiyong Youn y Xylolabs Inc.; deben revisarse los terminos del acuerdo y del fichero NOTICE antes de uso comercial.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Mobilint, Inc.; Mobilint y ARIES son marcas de Mobilint, Inc.
-- El repositorio se reconstruyo el 2026-12-28 sin cambios en pesos, tamano ni resultados; las descargas anteriores siguen funcionando.
+- Licencia restrictiva: el paquete compilado queda bajo Xylolabs Proprietary License 1.0, con pesos, arquitectura y tokenizador copyright de NVIDIA; el uso comercial del artefacto está sujeto a esa licencia, no a OpenMDW-1.1.
+- Dependencia total del hardware NPU de Mobilint y del compilador de Xylolabs; no hay portabilidad a GPUs.
+- Incompatibilidad conocida de layout: según la card, los ficheros actuales no cargan en `npu40-rt` hasta que se sustituyan por copias convertidas.
+- Solo decodificador de texto: no incluye otras cabezas del modelo original si existieran (por ejemplo, visión), y la card no lo aclara.
+- Sin benchmarks tras cuantización: la pérdida de calidad introducida por W4 MoE y W8A16 no está medida.
+- Ventana de contexto e idiomas no documentados en el paquete; no asumir contexto largo sin verificarlo contra el modelo base.
+- Riesgo de alucinación y sesgos no cuantificados en la información disponible.
+- Creado el 22 de diciembre de 2026 y con cero descargas y cero likes: artefacto recién publicado y sin validación externa.
+- El tag `base_model:quantized` indica cuantización del original, por lo que los resultados de la tabla no son extrapolables sin pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-Mobilint-ARIES
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Checkpoint base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
-- Version GGUF de Xylolabs: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
-- GGUF de comparacion (Cha0tikdxv): https://huggingface.co/Cha0tikdxv/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
-- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/nemotron-labs-cascade-3-30b-a3b-mobilint-aries/
-- Repositorio `mblt-open-suite`: https://github.com/XylolabsInc/mblt-open-suite
-- Driver `aries-open-driver`: https://github.com/XylolabsInc/aries-open-driver
-- Runtime `mblt-open-runtime`: https://github.com/XylolabsInc/mblt-open-runtime
-- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Blog de NVIDIA sobre Nemotron Cascade 3: https://research.nvidia.com/labs/nemotron/nemotron-cascade-3/
-- Coleccion Nemotron-Cascade: https://huggingface.co/collections/nvidia/nemotron-cascade
-- Coleccion Nemotron-Cascade-2: https://huggingface.co/collections/nvidia/nemotron-cascade-2
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Resultados detallados de cuantizacion: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-Mobilint-ARIES/blob/main/BENCHMARKS.md
+- Revisión del modelo base citada: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B/tree/69f8b672dd1512d2c3025183798d2276ef400c52
+- Repositorio del compilador de NPU: https://github.com/XylolabsInc/xylo-npu-compiler
+- Repositorio del entorno de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo base del post-entrenamiento: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+- Blog de Nemotron-Cascade-3: https://research.nvidia.com/labs/nemotron/nemotron-cascade-3/
+- Colección Nemotron-Cascade: https://huggingface.co/collections/nvidia/nemotron-cascade
+- Colección Nemotron-Cascade-2: https://huggingface.co/collections/nvidia/nemotron-cascade-2
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/

@@ -2,117 +2,109 @@
 
 ## Resumen
 
-Xylolabs/Qwen4-35B-A3B-EXL3-5.0bpw es una cuantizacion en formato EXL3 (libreria exllamav3) a 5.0 bits por peso del modelo Qwen/Qwen4-35B-A3B, un modelo MoE de la familia Qwen4 con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token (segun la nomenclatura A3B). La cuantizacion la publica Xylolabs y esta pensada para servirse en TabbyAPI sobre tarjetas NVIDIA de 32 GB de memoria, incluyendo la torre de vision y la cabeza MTP (Multi-Token Prediction) del modelo original.
+Qwen4-35B-A3B-EXL3-5.0bpw es una cuantización en formato EXL3 (5,0 bits por peso) del modelo MoE Qwen4-35B-A3B, desarrollada por Xylolabs para su uso con ExLlamaV3 y TabbyAPI. El modelo base es un transformer híbrido de atención lineal y atención dispersa con arquitectura MoE, 35.000 millones de parámetros totales y 3.000 millones de parámetros activos por token, y mantiene tanto la torre de visión como la cabeza de predicción multi-token (MTP). Esta cuantización concreta está pensada para tarjetas de 32 GB de VRAM y ofrece, según el autor, la mayor precisión de sus tres tamaños publicados.
 
-El modelo base emplea una arquitectura hibrida de atencion lineal y atencion dispersa que permite una ventana de contexto nativa de 1.000.000 de tokens, combinada con embeddings de n-gramas para mejorar la calidad sin coste adicional de computo ni de memoria aceleradora. Es relevante porque permite desplegar en local un modelo multimodal de categoria frontera con decodificacion especulativa integrada y una huella de VRAM de 24,2 GiB a 32.768 tokens de contexto, con un rendimiento medido de 150 tokens por segundo en una NVIDIA H200.
-
-La ficha describe tanto el modelo cuantizado publicado por Xylolabs como las caracteristicas declaradas por el modelo base Qwen4-35B-A3B, indicando explicitamente que datos no estan disponibles en la informacion proporcionada.
+La relevancia de esta ficha radica en que combina un modelo multimodal de última generación con una cuantización de precisión intermedia (5,0 bpw) que reduce el consumo de memoria a 23,2 GiB en 4.096 tokens de contexto, con una divergencia KL media de 0,0247 respecto a BF16 y un top-1 del 93,93 % en texto reservado. Frente a cuantizaciones GGUF de tamaño similar (Q4_K_M: 22,7 GiB, KL 0,0423), la versión EXL3 5,0 bpw mejora la fidelidad al modelo original a cambio de un mayor tamaño en disco (45,55 GB frente a 35,76 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (atencion lineal + atencion dispersa) segun Qwen4; formato de pesos EXL3 sobre exllamav3 |
-| Parametros totales | 12.367.027.840 (parametros de pesos completos segun metadatos del Hub); no disponible el recuento total de parametros logicos tras la cuantizacion |
-| Parametros activos | no disponible de forma explicita; la nomenclatura A3B del modelo base indica del orden de 3.000 millones activos |
-| Longitud de contexto | 1.000.000 de tokens en el modelo base; en la configuracion recomendada de TabbyAPI se sirve con 32.768 tokens |
-| Tipos de cuantizacion | EXL3 5.0 bpw (esta variante); la misma autora publica EXL3 3.0, 4.0, 5.0 bpw, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0, IQ3_S e IQ4_NL |
+| Arquitectura | Transformer MoE híbrido (atención lineal + atención dispersa) con embeddings n-gram y cabeza MTP |
+| Parametros totales | 35B (metadatos del Hub: 12.367.027.840 parámetros en pesos) |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | 1.000.000 tokens nativos en el modelo base; la guía de despliegue de esta cuantización usa 32.768 tokens |
+| Tipos de cuantizacion | EXL3 5,0 bits por peso (variantes del mismo autor: EXL3 4,0 bpw y 3,0 bpw; GGUF Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, IQ4_NL, IQ3_S) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (EXL3), libreria exllamav3 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (EXL3), librería exllamav3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B, desarrollado por Qwen (Alibaba), se apoya en la arquitectura Qwen4, descrita por el autor como un hibrido de atencion lineal y atencion dispersa. Segun la model card, este diseno reduce el coste de inferencia en secuencias largas, disminuye de forma marcada la huella de cache y habilita una ventana de contexto nativa de 1.000.000 de tokens. Adicionalmente, la arquitectura incorpora embeddings de n-gramas que mejoran la calidad del modelo sin incrementar el computo ni la memoria del acelerador; en esta cuantizacion esa tabla n-grama pesa 20,8 GB y se lee de disco, por lo que no ocupa VRAM (se recomienda SSD).
+El modelo base Qwen4-35B-A3B es un MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token. Su arquitectura combina atención lineal con atención dispersa, lo que reduce el coste de inferencia en secuencias largas y disminuye drásticamente el espacio del caché KV, permitiendo una ventana de contexto nativa de 1.000.000 de tokens. Además, incorpora embeddings n-gram para mejorar la calidad sin aumentar el cómputo ni la memoria del acelerador, y una cabeza de predicción multi-token (MTP) que acelera la generación. La cuantización de Xylolabs conserva la torre de visión y la cabeza MTP del modelo original.
 
-El repositorio incluye la torre de vision y la cabeza MTP del modelo original, lo que permite decodificacion especulativa con Multi-Token Prediction. La version del 7 de diciembre de 2026 actualizo el modulo MTP para mejorar la velocidad de generacion sin modificar los pesos principales del modelo. Los detalles concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineamiento) no estan disponibles en la informacion proporcionada. La cuantizacion de Xylolabs aplica EXL3 a 5.0 bits por peso sobre los pesos en BF16 y mantiene la cabeza MTP y la torre de vision.
+Los detalles cuantitativos del entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. Sí se indica que la versión MTP se actualizó el 2026/12/07 sin modificar los pesos principales del modelo. El proceso de cuantización es EXL3, con un tamaño de 5,0 bits por peso y un repo de 45,6 GB; el autor publica tablas de precisión frente a BF16 (divergencia KL media y top-1 en texto reservado) para cada variante.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, con pipeline declarado image-text-to-text.
-- Procesamiento de imagenes mediante la torre de vision incluida en el repositorio.
-- Razonamiento de largo horizonte y tareas de agente, con enfasis declarado por el autor en flujos de trabajo de conocimiento sostenidos en el tiempo.
-- Modo de pensamiento controlable: la model card indica que puede desactivarse mediante `chat_template_kwargs` con `enable_thinking: false`.
-- Decodificacion especulativa mediante la cabeza MTP incluida.
-- Contexto muy largo en el modelo base (1.000.000 de tokens nativos) gracias a la atencion hibrida lineal y dispersa.
-- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada, aunque el modelo base se comercializa en Qwen Cloud con herramientas integradas.
-- Cobertura multilingue: no disponible; la model card no detalla los idiomas soportados.
-- Capacidades de audio: no disponible.
+- Generación de texto y razonamiento en modo conversacional y agente.
+- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`), con torre de visión incluida.
+- Predicción multi-token (MTP) para acelerar la generación.
+- Modo de razonamiento con etiquetas think, desactivable mediante `enable_thinking: false`.
+- Soporte de contextos muy largos (hasta 1.000.000 de tokens nativos en el modelo base; 32.768 configurados en la guía de despliegue).
+- Capacidades de agente de largo horizonte, según la documentación de la serie Qwen4.
+- No se detallan en la información disponible capacidades de tool calling, función calling ni idiomas soportados.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con un contexto servido de 32.768 tokens (ampliable en el base hasta 1.000.000), lo que permite mantener el historial completo de una incidencia sin resumirlo.
-- Analisis de documentos largos con imagenes: al combinar torre de vision y contexto extenso, sirve para extraer informacion de informes escaneados, capturas o graficos junto al texto que los acompana en un mismo prompt.
-- Agentes locales de automatizacion: la cabeza MTP y la arquitectura MoE reducen el coste por token generado, lo que resulta adecuado para bucles de razonamiento de varios pasos en un solo servidor de 32 GB.
-- Asistencia a la programacion en entornos sin nube: desplegado en TabbyAPI sobre una GPU de 32 GB, sirve completado y explotacion de codigo sin salida de datos a servicios externos, con el modo thinking desactivable para latencia baja.
-- Generacion asistida con imagenes en flujos de diseno: el pipeline image-text-to-text permite describir, anotar o transformar capturas y bocetos dentro de una conversacion tecnica.
-- Prototipado de agentes de investigacion en I+D: el contexto de 32.768 tokens y la velocidad de 150 tokens por segundo en H200 permiten iterar sobre tareas de extraccion y sintesis con documentos tecnicos extensos.
-- Evaluacion comparativa de cuantizaciones: la propia tabla de fidelidad publicada (KL medio frente a BF16 y Top-1) sirve para elegir entre EXL3 3.0/4.0/5.0 bpw y las variantes K-quants segun memoria disponible.
+- Despliegue local multimodal en una GPU de 32 GB: el modelo ocupa 23,2 GiB a 4.096 tokens de contexto, por lo que cabe en tarjetas como la RTX 3090/4090 de 24 GB (con margen justo) o en gamas profesionales de 32 GB, con torre de visión operativa para tareas de imagen y texto.
+- Asistencia de agente en servidor con TabbyAPI: la guía oficial indica 24,2 GiB y 150 tokens/s a 32.768 tokens de contexto en una NVIDIA H200, lo que lo hace adecuado para agentes con contexto medio-alto en un único acelerador.
+- Atención al cliente multi-turno: combina contexto de trabajo de 32.768 tokens y modo de razonamiento desactivable, útil para respuestas rápidas en conversaciones largas.
+- Generación de código y documentación técnica: el modelo base está orientado a usos de conocimiento y productividad; la cuantización conserva la fidelidad (KL 0,0247) necesaria para tareas de código e instrucciones.
+- Análisis de imágenes con texto asociado (OCR, descripción, preguntas sobre capturas): la torre de visión permanece en la cuantización, lo que permite usos imagen-texto sin un modelo adicional.
+- Prototipado de modelos MoE en entornos con VRAM limitada: permite probar la arquitectura Qwen4 con 3B de parámetros activos sin disponer de 80 GB por GPU.
+- Evaluación de calidad de cuantizaciones: el autor publica KL y top-1 frente a BF16 para comparar con GGUF en distintos presupuestos de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares). La model card si publica una tabla de fidelidad frente al modelo en BF16, medida como divergencia KL media en WikiText-2, chat y texto retenido (a 4.096 tokens de contexto, memoria de GPU incluida):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se aportan métricas de fidelidad de cuantización (divergencia KL media frente a BF16 y top-1 en texto reservado):
 
-| Cuantizacion | Memoria GPU | Tamano | KL medio | Top-1 |
+| Cuantizacion | Memoria GPU | Tamano | Mean KL | Top-1 |
 |---|---:|---:|---:|---:|
-| Xylolabs Q8_0 | 35,6 GiB | 60,82 GB | 0,0242 | 94,05% |
-| Xylolabs Q6_K | 28,4 GiB | 52,68 GB | 0,0259 | 93,73% |
-| Xylolabs Q5_K_M | 25,7 GiB | 42,96 GB | 0,0302 | 93,39% |
-| Xylolabs EXL3 5.0 bpw | 23,2 GiB | 45,55 GB | 0,0247 | 93,93% |
-| Xylolabs Q4_K_M | 22,7 GiB | 35,76 GB | 0,0423 | 91,85% |
-| ProCreations 4.5bpw | 21,6 GiB | 38,95 GB | 0,0371 | 92,41% |
-| Xylolabs IQ4_NL | 20,7 GiB | 33,55 GB | 0,0484 | 91,07% |
-| Xylolabs EXL3 4.0 bpw | 19,3 GiB | 41,35 GB | 0,0401 | 92,12% |
-| Xylolabs Q3_K_M | 18,8 GiB | 31,44 GB | 0,0605 | 90,22% |
-| Xylolabs IQ3_S | 17,7 GiB | 30,36 GB | 0,0711 | 89,48% |
-| spiritbuun KFC-3.25bpw | 16,3 GiB | 37,87 GB | 0,0628 | 89,39% |
-| Xylolabs EXL3 3.0 bpw | 15,3 GiB | 37,14 GB | 0,0842 | 88,83% |
+| Xylolabs Q8_0 | 35,6 GiB | 60,82 GB | 0,0242 | 94,05 % |
+| Xylolabs Q6_K | 28,4 GiB | 52,68 GB | 0,0259 | 93,73 % |
+| Xylolabs Q5_K_M | 25,7 GiB | 42,96 GB | 0,0302 | 93,39 % |
+| Xylolabs EXL3 5,0 bpw | 23,2 GiB | 45,55 GB | 0,0247 | 93,93 % |
+| Xylolabs Q4_K_M | 22,7 GiB | 35,76 GB | 0,0423 | 91,85 % |
+| ProCreations 4,5 bpw | 21,6 GiB | 38,95 GB | 0,0371 | 92,41 % |
+| Xylolabs IQ4_NL | 20,7 GiB | 33,55 GB | 0,0484 | 91,07 % |
+| Xylolabs EXL3 4,0 bpw | 19,3 GiB | 41,35 GB | 0,0401 | 92,12 % |
+| Xylolabs Q3_K_M | 18,8 GiB | 31,44 GB | 0,0605 | 90,22 % |
+| Xylolabs IQ3_S | 17,7 GiB | 30,36 GB | 0,0711 | 89,48 % |
+| spiritbuun KFC-3,25bpw | 16,3 GiB | 37,87 GB | 0,0628 | 89,39 % |
+| Xylolabs EXL3 3,0 bpw | 15,3 GiB | 37,14 GB | 0,0842 | 88,83 % |
 
-A destacar: EXL3 5.0 bpw (23,2 GiB, KL 0,0247) queda por delante de Q5_K_M e incluso de Q6_K en KL medio pese a ocupar menos memoria que esta ultima. Rendimiento medido por el autor: 24,2 GiB de GPU y 150 tokens por segundo en una NVIDIA H200 con 32.768 tokens de contexto.
+Los datos de la tabla de memoria se miden a 4.096 tokens de contexto; en la guía de despliegue se indica que a 32.768 tokens la cuantización EXL3 5,0 bpw ocupa 24,2 GiB y alcanza 150 tokens/s en una NVIDIA H200.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 23,2 GiB a 4.096 tokens de contexto; 24,2 GiB a 32.768 tokens de contexto en la configuracion recomendada de TabbyAPI. La tabla n-grama de 20,8 GB se lee de disco y no consume VRAM.
-- GPU objetivo: tarjetas NVIDIA con 32 GB de memoria, segun el autor.
-- Cabe en GPU de consumo: si, en modelos de 32 GB como la RTX 5090 o en configuraciones de doble GPU de 16 GB si el soporte de exllamav3 lo permite (no confirmado en la informacion disponible). En tarjetas de 24 GB quedaria muy justo a 32.768 tokens.
-- Tamano del repositorio: 45,6 GB.
-- Opciones de despliegue: TabbyAPI (recomendado, con commit fijado 263a74089a418e02405573278d215287511dbe5d), exllamav3 y llama.cpp segun la propia comparativa del autor, que menciona que llama.cpp tambien deja la tabla n-grama en disco. El modelo base es compatible con Transformers, vLLM, SGLang y TokenSpeed.
-- Latencia y throughput: 150 tokens por segundo a 32.768 tokens de contexto en una NVIDIA H200; no disponible para otras GPU.
-- Comando de arranque recomendado: `./start.sh --model-name Qwen4-35B-A3B-EXL3-5.0bpw --max-seq-len 32768 --cache-size 32768 --vision true`.
+- VRAM estimada: 23,2 GiB a 4.096 tokens de contexto; 24,2 GiB a 32.768 tokens de contexto (incluye torre de visión). La tabla n-gram de 20,8 GB se lee de disco y no consume VRAM, por lo que se recomienda un SSD.
+- GPU recomendadas: NVIDIA con 32 GB de memoria (por ejemplo, RTX A6000 o gamas profesionales de 32 GB) para operar con margen; gamas de 24 GB pueden funcionar si se reduce el contexto.
+- Rendimiento medido: 150 tokens/s a 32.768 tokens de contexto en una NVIDIA H200, según el autor.
+- Opciones de despliegue: TabbyAPI con ExLlamaV3 (versión concreta con commit `263a74089a418e02405573278d215287511dbe5d`). También existe versión equivalente en GGUF para llama.cpp/Ollama, aunque esta ficha se refiere solo a la cuantización EXL3.
+- No se han publicado datos de latencia para GPU de consumo (RTX 4090, etc.) en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Memoria GPU | Tamano | KL medio | Top-1 | Licencia |
-|---|---:|---:|---:|---:|---|
-| Xylolabs EXL3 5.0 bpw (este) | 23,2 GiB | 45,55 GB | 0,0247 | 93,93% | apache-2.0 |
-| Xylolabs Q5_K_M | 25,7 GiB | 42,96 GB | 0,0302 | 93,39% | apache-2.0 |
-| Xylolabs EXL3 4.0 bpw | 19,3 GiB | 41,35 GB | 0,0401 | 92,12% | apache-2.0 |
-| ProCreations 4.5bpw | 21,6 GiB | 38,95 GB | 0,0371 | 92,41% | no disponible |
-| Qwen/Qwen4-35B-A3B (BF16) | no disponible | no disponible | referencia | referencia | apache-2.0 |
+No se dispone de datos suficientes para comparar el rendimiento del modelo base Qwen4-35B-A3B con alternativas de la misma categoría (por ejemplo, otros MoE de 30-40B con 3B activos como Mixtral o similares) en la información proporcionada. La comparativa disponible es entre cuantizaciones del mismo modelo:
 
-Alternativas de otros fabricantes con tamano o tarea comparable: no disponible en la informacion proporcionada. En la misma familia, las distintas cuantizaciones de Xylolabs permiten bajar a 15,3 GiB (EXL3 3.0 bpw) a costa de un KL de 0,0842 y un Top-1 de 88,83%.
+| Modelo | Memoria GPU | Tamano | Mean KL | Top-1 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| Xylolabs EXL3 5,0 bpw | 23,2 GiB | 45,55 GB | 0,0247 | 93,93 % | Apache-2.0 | Hugging Face (47 descargas) |
+| Xylolabs Q4_K_M | 22,7 GiB | 35,76 GB | 0,0423 | 91,85 % | Apache-2.0 | Hugging Face |
+| ProCreations 4,5 bpw | 21,6 GiB | 38,95 GB | 0,0371 | 92,41 % | no disponible | ModelScope |
+| Xylolabs EXL3 4,0 bpw | 19,3 GiB | 41,35 GB | 0,0401 | 92,12 % | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La mayor parte de los datos tecnicos del modelo base (tokens de entrenamiento, composicion del dataset, alineamiento, idiomas) no estan disponibles, lo que limita una evaluacion completa desde esta ficha.
-- La fidelidad frente a BF16 no es perfecta: incluso la variante Q8_0 tiene un KL medio de 0,0242 y un Top-1 del 94,05%, con lo que persiste una cierta deriva de calidad respecto al modelo original.
-- El contexto servido en la configuracion recomendada (32.768 tokens) es muy inferior al contexto nativo de 1.000.000 del modelo base; ampliarlo exige mas VRAM y no hay datos de rendimiento a escalas mayores.
-- La tabla n-grama de 20,8 GB debe leerse de disco, por lo que sin SSD la latencia empeorara notablemente.
-- La interfaz `enable_thinking` no esta activada por defecto segun la model card; en produccion conviene fijar explicitamente su valor para evitar latencias o cadenas de razonamiento no deseadas.
-- El modelo base esta orientado a agentes de largo horizonte, escenario donde el riesgo de alucinacion acumulada y de ejecucion erronea de acciones es mayor; se recomienda validacion intermedia en flujos multi-paso.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Licencia Apache-2.0: permite uso comercial, pero debe conservarse el aviso y el fichero NOTICE del repositorio.
-- El repositorio registra 0 descargas y 0 likes en el momento de la ficha, y fue creado el 28 de diciembre de 2026: es una publicacion muy reciente y sin validacion comunitaria observable.
-- La cuantizacion depende de la libreria exllamav3 y de un commit concreto de TabbyAPI; el desajuste de versiones puede impedir la carga, especialmente con la torre de vision y la cabeza MTP.
+- No hay información sobre sesgos conocidos en la información disponible.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas; al ser una cuantización, la fidelidad medida (KL 0,0247) es ligeramente superior a la de Q8_0 (0,0242), lo que implica una degradación mínima frente al modelo original.
+- Contexto: aunque el modelo base admite 1.000.000 de tokens, la guía de despliegue de esta cuantización configura 32.768 tokens; el uso de contextos mayores requiere más VRAM y no está cuantificado por el autor.
+- Idiomas soportados: no disponibles en la información del modelo; conviene validar el rendimiento en castellano antes de producción.
+- Restricciones de licencia: Apache-2.0, misma que el modelo original; uso comercial permitido con las condiciones estándar de Apache-2.0 (NOTICE incluido).
+- Requiere NVIDIA GPU con 32 GB de memoria para operar con comodidad; la tabla n-gram de 20,8 GB se lee desde disco, por lo que un almacenamiento lento puede penalizar la latencia.
+- El repositorio tiene muy pocas descargas (47) y 1 me gusta, por lo que la validación de la comunidad es escasa.
+- La versión de TabbyAPI recomendada está fijada a un commit concreto; versiones posteriores pueden no ser compatibles sin cambios.
+- El modelo base es multimodal y de gran tamaño; el uso de contexto largo y visión simultáneamente puede superar el presupuesto de 23-24 GiB.
 
 ## Enlaces
 
-- Repositorio de la cuantizacion: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-EXL3-5.0bpw
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-EXL3-5.0bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Guía de despliegue del autor: https://modelzoo.xylolabs.com/m/qwen4-35b-a3b-exl3-5.0bpw/
+- Repositorio ExLlamaV3: https://github.com/turboderp-org/exllamav3
 - TabbyAPI: https://github.com/theroyallab/tabbyAPI
-- Repositorio de la autora (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Qwen4-Max (blog citado por el modelo base): https://qwen.ai/blog?id=qwen4-max
-- Servicio gestionado Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
-- Cuantizacion comparable ProCreations 4.5bpw: https://modelscope.cn/models/ProCreations/Qwen4-35B-A3B-EXL3-4.5bpw
-- Cuantizacion comparable spiritbuun KFC-3.25bpw: https://modelscope.cn/models/hf/spiritbuun-Qwen4-35B-A3B-EXL3-KFC-3.25bpw
-- Ficheros de benchmarks del repositorio: BENCHMARKS.md y accuracy-by-size.csv (en la raiz del repositorio)
+- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
+- Servicio Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
+- Cuantización alternativa ProCreations: https://modelscope.cn/models/ProCreations/Qwen4-35B-A3B-EXL3-4.5bpw
+- Cuantización alternativa spiritbuun: https://modelscope.cn/models/hf/spiritbuun-Qwen4-35B-A3B-EXL3-KFC-3.25bpw

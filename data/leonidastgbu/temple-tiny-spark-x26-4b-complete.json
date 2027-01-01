@@ -5,7 +5,7 @@
   "author": "LeonidasTGBU",
   "url": "https://huggingface.co/LeonidasTGBU/Temple-Tiny-Spark-X26-4B-Complete",
   "created_at": "2026-12-27T00:13:12.000Z",
-  "updated_at": "2026-12-27T00:15:10.000Z",
+  "updated_at": "2026-12-31T17:11:55.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 4112079360,
   "parameters_human": "4.11B",

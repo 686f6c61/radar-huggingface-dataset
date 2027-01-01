@@ -2,84 +2,87 @@
 
 ## Resumen
 
-Qwen3.5-4B-int8b64 es una cuantizacion a 8 bits del modelo Qwen/Qwen3.5-4B, realizada por el usuario tensorwire y publicada en Hugging Face. El modelo original lo desarrolla Qwen (Alibaba Cloud) y este repositorio solo modifica el formato numerico y la disposicion de los ficheros, no el entrenamiento ni los datos. Se trata de un modelo multimodal image-text-to-text de 4B de parametros con 32 capas de texto, torre de vision y una capa de prediccion multi-token (MTP) que el motor usa para decodificacion especulativa.
+Qwen3.5-4B-int8b64 es una cuantización en 8 bits del modelo multimodal Qwen/Qwen3.5-4B (Alibaba Cloud), realizada por Tensorwire. El modelo base es un modelo de visión y lenguaje con arquitectura transformer de 32 capas de texto más una torre de visión, capacitado para tareas de imagen-a-texto y conversación, con un tamaño de 4 mil millones de parámetros según la nomenclatura del modelo base.
 
-La relevancia de esta version radica en que reduce el peso de las matrices lineales y de la cabeza de salida a enteros con signo de 8 bits agrupados en bloques de 64 con una escala FP16 por bloque, lo que permite ejecutar el modelo con menos memoria que la version BF16. Sin embargo, el formato int8b64 es propietario del motor Tensorwire: los tensores cuantizados no se pueden cargar con transformers ni con vLLM, y no es un GGUF compatible con llama.cpp. El repositorio ocupa 8,6 GB e incluye 32 ficheros de capa, el esqueleto (embedding, cabeza y norma final), la torre de vision y la cabeza de borrador.
+La cuantización reduce el formato numérico de las matrices lineales del modelo de texto y de la cabeza de salida a int8b64: cada fila de una matriz se divide en bloques de 64 pesos, cada peso es un entero con signo de 8 bits y cada bloque tiene una escala FP16. La torre de visión, los embeddings y las normas permanecen en FP16, y cuatro tensores pequeños de cada capa de atención lineal se mantienen en FP32. El objetivo es reducir el espacio de almacenamiento y el ancho de banda de memoria necesario para la inferencia.
 
-Al estar cuantizado y no reentrenado, las capacidades funcionales, el contexto y los riesgos son los del modelo base Qwen3.5-4B, aunque las respuestas pueden diferir de las del original por la perdida de precision introducida en la cuantizacion.
+Es relevante ahora porque el modelo incluye una capa propia de predicción multi-token (MTP) que el motor Tensorwire utiliza para decodificación especulativa, y porque el formato de bloques int8b64 con escalas FP16 ofrece una alternativa de cuantización de 8 bits orientada a servidores con aceleración de enteros. Es importante señalar que estos archivos solo son cargables por el motor Tensorwire: son safetensors legibles, pero el diseño de bloques cuantizados no es compatible con transformers ni con vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con torre de vision, atencion lineal en parte de las capas y capa de prediccion multi-token (MTP) para decodificacion especulativa |
-| Parametros totales | 4B (segun el nombre del modelo base); recuento no verificado en este repositorio |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; la model card cita pruebas de recuperacion con prompts de hasta ~252.000 tokens |
-| Tipos de cuantizacion | int8b64 (bloques de 64 pesos en int8 con una escala FP16 por bloque) en matrices lineales y cabeza de salida; FP16 en embedding, normas de atencion/MLP y torre de vision; FP32 en cuatro tensores pequenos de cada capa de atencion lineal |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer de 32 capas de texto con torre de visión y capa de predicción multi-token (MTP) para decodificación especulativa |
+| Parametros totales | 4B (según el nombre del modelo base; no verificado por el autor de la cuantización) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8b64 (int8 por bloques de 64 pesos con escala FP16 por bloque); embeddings, normas y torre de visión en FP16; cuatro tensores pequeños por capa de atención lineal en FP32 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con diseno de bloques propietario de Tensorwire (no compatible con GGUF ni con el layout estandar de transformers/vLLM) |
+| Formato de pesos | safetensors (con diseño de bloques propietario de Tensorwire; 32 archivos L00000-L00031 por capa, skeleton.safetensors, vision.safetensors, mtp-draft-head/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de 4B de parametros con 32 capas de texto, una torre de vision para entrada de imagenes y una capa MTP que funciona como borrador para decodificacion especulativa. Parte de las capas parece usar atencion lineal, a juzgar por la mencion a cuatro tensores FP32 por capa de atencion lineal en el formato de cuantizacion. Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+El modelo base emplea una arquitectura transformer con 32 capas de texto, una torre de visión para entrada de imágenes y capas de atención lineal (linear-attention), según se deduce de la mención del autor a "cuatro tensores pequeños de cada capa de atención lineal en FP32". Incluye además una capa de predicción multi-token (MTP), que actúa como cabeza de borrador para decodificación especulativa. La cuantización realizada por Tensorwire afecta a las capas lineales y a la cabeza de salida del modelo de texto, así como a la capa MTP y su cabeza; los embeddings, las normas de atención y MLP, y la torre de visión permanecen en FP16. Un cambio notable es que el original comparte una única matriz entre embedding y cabeza de salida, mientras que esta versión mantiene una copia separada para cada una.
 
-Esta version no reentrena el modelo: cuantiza a int8b64 las matrices lineales del modelo de texto y la cabeza de salida (y tambien la capa de borrador y su cabeza), tomando la escala de cada bloque del peso maximo del bloque. Ademas, convierte a FP16 los tensores que el original tenia en BF16, lo que provoca perdida de bits en valores muy pequenos. El embedding y la cabeza de salida, que en el original compartian una unica matriz, aqui tienen copias separadas, y los tensores se reorganizan en un fichero por capa. La cabecera del repositorio indica que las puntuaciones de benchmark de la model card original corresponden a los pesos originales, no a esta cuantizacion.
+No se dispone de información sobre los datos de entrenamiento del modelo base: número de tokens, composición del dataset, uso de RLHF o DPO, ni innovaciones de entrenamiento adicionales. La suma de los archivos del repositorio es de 8,6 GB, lo que incluye la cuantización int8b64, los componentes en FP16 y el material auxiliar (cabeza MTP, tokenizador, plantillas de chat).
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat, con plantilla de chat heredada de Qwen (chat_template.jinja sin cambios).
-- Comprension de imagenes y texto combinados (pipeline image-text-to-text), mediante la torre de vision incluida en vision.safetensors.
-- Razonamiento y respuestas multi-turno; el modelo base Qwen3.5 esta orientado a tareas conversacionales y de razonamiento, aunque no se detallan capacidades especificas en la informacion disponible.
-- Decodificacion especulativa acelerada por el propio modelo: la capa MTP y su cabeza permiten generar varios tokens por paso en el motor Tensorwire.
-- Capacidades de codigo y matematicas propias del modelo base, no verificadas ni documentadas en este repositorio.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (los idiomas del repositorio aparecen como no disponibles).
+- Generación de texto y conversación multi-turno (pipeline: image-text-to-text, tag: conversational).
+- Comprensión de imágenes y respuesta a preguntas sobre imágenes (torre de visión).
+- Razonamiento y generación de código: atribuibles al modelo base Qwen3.5, aunque no se detallan capacidades específicas en la información disponible.
+- Decodificación especulativa mediante la capa MTP propia del modelo, que el motor Tensorwire utiliza.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (los idiomas no están listados).
+- Modo thinking o capacidades especiales adicionales: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente con imagenes: el modelo puede gestionar conversaciones en las que el usuario adjunta capturas o fotos y el sistema debe responder por texto; la torre de vision en FP16 se mantiene con precision completa para esa parte del computo.
-- Analisis de documentos y formularios escaneados: se le envia la imagen de la pagina junto con una pregunta, y el modelo devuelve el campo solicitado; el formato de imagen-a-texto permite este flujo de un solo paso.
-- Asistente de escritorio con motor propio: si la organizacion ya usa el motor Tensorwire, esta version int8b64 reduce la memoria de las matrices lineales respecto a BF16 y permite desplegar el modelo en equipos con GPU de menor capacidad.
-- Generacion especulativa en produccion: el uso de la capa MTP como borrador acelera la inferencia en el motor para cargas de chat o resumenes donde la latencia es critica.
-- Recuperacion y manejo de contexto muy largo: la model card reporta pruebas de recuperacion de registros en prompts de ~126.000 tokens (aciertos en 3 de 4) y errores en uno de ~252.000 tokens, lo que lo hace candidato para tareas de resumen o QA sobre documentos extensos, con la advertencia de perdida de precision en el limite.
-- Entornos con requisitos de licencia permisiva: la licencia Apache-2.0 permite integracion en productos comerciales sin restricciones de copyleft, siempre que se cumplan las obligaciones de atribucion.
-- Prototipado rapido de aplicaciones multimodales en local: al ser un modelo de 4B, puede ejecutarse en estaciones de trabajo con una sola GPU, siempre que se disponga del motor Tensorwire.
+- Asistentes conversacionales con imágenes: el modelo procesa entradas de imagen y texto y mantiene conversaciones multi-turno; adecuado para interfaces donde el usuario adjunta capturas o fotos y espera respuestas contextuales.
+- Descripción y etiquetado automático de imágenes: gracias a la torre de visión, se puede integrar en pipelines de catalogación para generar descripciones o metadatos a partir de imágenes.
+- Decodificación especulativa en producción: la capa MTP incluida permite al motor Tensorwire acelerar la generación token a token, útil en escenarios de baja latencia.
+- Inferencia en servidores con aceleración de enteros: el formato int8b64 reduce el ancho de banda de memoria respecto a FP16 y aprovecha unidades de enteros de 8 bits.
+- Despliegue de un modelo de 4B en infraestructura con memoria limitada: el tamaño del repositorio (8,6 GB) permite alojar el modelo completo con cuantización de 8 bits en GPU de gama media.
+- Evaluación de formatos de cuantización: útil para investigadores que quieran comparar un mismo modelo base en FP16/BF16 frente a int8b64 con escalas por bloque.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las puntuaciones de la tarjeta original pertenecen a los pesos originales y no a esta version cuantizada. El unico resultado de evaluacion propio es una prueba de recuperacion: encontro el registro correcto en 3 de 4 prompts largos de aproximadamente 126.000 tokens, y fallo en un prompt de unos 252.000 tokens, donde los pesos originales ejecutados en llama.cpp tambien fallaron.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que las puntuaciones del modelo original pertenecen a los pesos originales y no a esta forma cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 8,6 GB en disco, por lo que la memoria de pesos en GPU es del orden de esa cifra; a ello hay que sumar la cache KV y las activaciones, que dependen de la longitud de contexto y no estan cuantificadas en la informacion disponible.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano de pesos, deberia caber en GPUs consumer con 16-24 GB, pero no hay datos confirmados de compatibilidad.
-- Cabe en GPU consumer: no disponible de forma confirmada. El consumo de 8,6 GB de pesos sugiere que puede caber en tarjetas de 16 GB o mas, pero no hay verificacion publicada.
-- Despliegue: exclusivamente mediante el motor Tensorwire. Los tensores cuantizados no se cargan en transformers ni en vLLM, y no hay GGUF para llama.cpp. La model card remite al repositorio original Qwen/Qwen3.5-4B para esos entornos.
-- Latencia y throughput: no disponible. La decodificacion especulativa con la capa MTP reduce pasos de generacion, pero no se publican cifras.
+- El autor no publica cifras de VRAM. Como referencia, el repositorio ocupa 8,6 GB en disco, e incluye la cuantización int8b64, los componentes FP16, la torre de visión y la cabeza MTP.
+- El modelo está pensado para ejecutarse en el motor Tensorwire; no hay soporte documentado para vLLM, llama.cpp, Ollama, TGI ni transformers.
+- GPU recomendadas: no disponibles. Dado que el tamaño de los pesos en disco es de 8,6 GB, se puede estimar que cabe en GPU de 12 GB o superiores, pero esto es una inferencia y el autor no lo confirma.
+- Latencia y throughput: no disponibles. La decodificación especulativa con la capa MTP debería mejorar el throughput, pero no se publican números.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Compatibilidad de motor |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-int8b64 (este) | 4B | no disponible | int8b64 propietario | Apache-2.0 | Hugging Face; requiere motor Tensorwire |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | BF16 original | Apache-2.0 | Hugging Face; compatible con transformers y vLLM |
-| Alternativas de ~4B multimodal open source | no disponible | no disponible | GGUF, AWQ, weights nativos | variable | no disponible |
+| tensorwire/Qwen3.5-4B-int8b64 | 4B (según base) | no disponible | Apache-2.0 | Hugging Face (45 descargas) | Solo Tensorwire |
+| Qwen/Qwen3.5-4B (original) | 4B | no disponible | Apache-2.0 | Hugging Face | transformers, vLLM y otros lectores de safetensors |
+| Otras cuantizaciones del mismo modelo base | 4B | no disponible | Apache-2.0 | Depende del autor | Depende del formato (p. ej. GGUF, AWQ, GPTQ) |
+
+La principal diferencia frente al modelo original es el número de bits (8 frente a FP16/BF16) y la incompatibilidad con el ecosistema estándar; frente a otras cuantizaciones del mismo base, el punto diferencial es el formato int8b64 con bloques de 64 pesos y escala FP16 por bloque, mayor granularidad que int8 por tensor.
 
 ## Limitaciones y advertencias
 
-- Dependencia de motor: los pesos no funcionan en transformers, vLLM ni llama.cpp; si no se tiene el motor Tensorwire, el repositorio no es utilizable.
-- Perdida de calidad: los pesos int8 se aproximan a los originales pero no son iguales, y las respuestas pueden diferir; los tensores convertidos de BF16 a FP16 pierdan bits en valores muy pequenos.
-- Concatenacion de contexto: en la prueba de recuperacion con prompts de ~252.000 tokens el modelo fallo al identificar el registro; si el caso de uso exige ese rango de contexto, hay riesgo de error.
-- Alucinacion: no hay datos especificos de este repositorio; el riesgo inherente al modelo base aplica y la cuantizacion puede aumentarlo ligeramente.
-- Sesgos: no documentados en la informacion disponible; se heredan los del modelo base.
-- Idiomas: no se especifican en el repositorio; conviene verificar la model card original antes de asumir cobertura.
-- Licencia: Apache-2.0 permite uso comercial, pero la model card advierte de que la cuantizacion es trabajo de Tensorwire y que Qwen y Alibaba Cloud no lo han revisado, por lo que la responsabilidad de validacion en produccion recae en quien lo despliega.
-- Integridad: la model card recomienda verificar las copias con md5sum -c MANIFEST.md5 en la carpeta principal y en mtp-draft-head/.
+- Los archivos requieren el motor Tensorwire: no son compatibles con transformers ni vLLM. Para esos programas hay que usar el repositorio original.
+- Los pesos de 8 bits son aproximados: las respuestas pueden diferir de las del original.
+- El autor advierte de errores en detalles de textos muy largos, un problema presente también en los pesos originales.
+- Los benchmarks del modelo original no son válidos para esta cuantización.
+- La conversión de BF16 a FP16 de los tensores no cuantizados pierde precisión en valores muy pequeños.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles.
+- Restricciones de licencia: Apache-2.0, uso comercial permitido; Copyright 2026 Alibaba Cloud. Tensorwire declara que las modificaciones son suyas y que Qwen y Alibaba Cloud no las han revisado.
+- El recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM.
+- Conviene verificar la integridad de la copia con `md5sum -c MANIFEST.md5` en la carpeta principal y en `mtp-draft-head/`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tensorwire/Qwen3.5-4B-int8b64
+- Repositorio del modelo: https://huggingface.co/tensorwire/Qwen3.5-4B-int8b64
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/LICENSE
+- Licencia del original: https://huggingface.co/Qwen/Qwen3.5-4B/blob/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/LICENSE

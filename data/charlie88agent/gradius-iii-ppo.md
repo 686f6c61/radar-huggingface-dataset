@@ -1,90 +1,94 @@
 # charlie88agent/gradius-iii-ppo
 
 ## Resumen
-`charlie88agent/gradius-iii-ppo` es un controlador de aprendizaje por refuerzo entrenado para jugar a Gradius III en Super Nintendo (SNES), desarrollado por Frédérick Blais como un estudio independiente. El modelo no es un modelo de lenguaje: es una política PPO (Proximal Policy Optimization) que recibe 112 señales numéricas extraídas del emulador y emite comandos de control del mando. La propuesta técnica relevante es el mecanismo de "handoff visual": una cadena de 1.050 actores entrenados por segmentos cortos, donde cada red decide, mediante un test sobre un parche de 8 × 8 píxeles, cuándo cede el control a la siguiente.
 
-El resultado reportado por el autor es de 391.400 puntos, 10 fases completadas y cero vidas perdidas en una partida determinista iniciada desde el encendido de la consola. Frente al baseline de octubre (una CNN sobre cuatro imágenes en escala de grises, 10.200 puntos), la mejora reportada en el mismo fotograma es del 57 % (16.000 puntos). El modelo es relevante como caso de estudio de descomposición de tareas de horizonte largo en juegos sin fin mediante políticas encadenadas y detección de transiciones por visión.
+`charlie88agent/gradius-iii-ppo` es un agente de reinforcement learning entrenado con PPO para jugar a *Gradius III* de Super Nintendo (SNES). Lo desarrolla Frédérick Blais (usuario `charlie88agent`) como un estudio independiente de RL sobre videojuegos y no es un modelo de lenguaje: es una política de control visual que decide las pulsaciones de botones a partir de información del emulador.
 
-Se distribuye como un fichero de pesos NumPy (`reperes.npz`, 0,2 GB de repositorio) junto con código y experimentos en GitHub. No hay información pública sobre benchmarks estandarizados, licencia ni idiomas del modelo más allá de la etiqueta `en` del repositorio.
+El agente lee posiciones y velocidades de los objetos directamente del emulador (Snes9x) y observa una pequeña región de 8 × 8 píxeles de la pantalla para decidir cuándo cambiar entre varias redes neuronales entrenadas para tramos concretos del juego. En la ejecución verificada completó las diez fases, con 391.400 puntos y cero vidas perdidas, partiendo desde el encendido de la consola.
 
-## Especificaciones técnicas
+Es relevante como ejemplo reproducible de RL aplicado a juegos de desplazamiento lateral con alta densidad de proyectiles, donde la política combina estado estructurado del emulador con una señal visual mínima y una conmutación entre subpolíticas. El repositorio pesa 0,3 GB e incluye pesos en formato NumPy (`reperes.npz`), un paper ilustrado de 45 páginas, una replay anotada y el código en GitHub.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MLP de 2 capas densas de 64 unidades con 4 cabezas de salida (dirección, B/disparo, Y/misiles, A/equipar mejora) |
-| Parámetros totales | No disponible (el repositorio pesa 0,2 GB e incluye 1.050 actores) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (sin ventana de contexto en el sentido de modelos de lenguaje; cada actuación usa 112 números de estado) |
-| Tipos de cuantización | No disponible (pesos en punto flotante NumPy, sin versiones cuantizadas) |
-| Idiomas soportados | `en` (etiqueta del repositorio); el modelo no procesa lenguaje natural |
+| Arquitectura | No disponible con detalle; la model card menciona una linea base con red neuronal convolucional y una politica final que combina redes neuronales conmutadas por una senal visual (no se especifica el tipo exacto de cada red) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje; el agente actua por pasos de decision sobre el emulador) |
+| Tipos de cuantizacion | No disponible (pesos en NumPy, no cuantizados para inferencia de LLM) |
+| Idiomas soportados | Ingles (`en` en los metadatos; la documentacion esta en ingles) |
 | Licencia | No disponible |
-| Formato de pesos | `.npz` (NumPy, fichero `reperes.npz`) |
+| Formato de pesos | NumPy (`reperes.npz`); tamano del repo 0,3 GB |
 
 ## Arquitectura y entrenamiento
-El controlador es una red de dos capas totalmente conectadas de 64 unidades que recibe 112 números procedentes de una interfaz de solo lectura del emulador Snes9x: posición de la nave, equipamiento, partes del comando anterior, objetos cercanos con posiciones y velocidades relativas. Cuatro cabezas de salida eligen dirección y pulsaciones de B, Y y A, lo que genera 72 comandos posibles, cada uno mantenido durante cuatro fotogramas de consola. El algoritmo de entrenamiento es PPO con un crítico separado que estima la recompensa futura; se usan reinicios locales, recompensas diseñadas a mano y una comprobación de supervivencia tras cada transición propuesta. No se emplearon demostraciones humanas ni pérdida de imitación.
 
-La innovación principal es el encadenamiento de 1.050 actores, cada uno entrenado sobre un tramo corto del juego y equipado con un test visual sobre un parche de 8 × 8 píxeles medido en Snes9x antes de la compresión de vídeo. Los tests se ejecutan en orden fijo: cuando el parche supera o baja de un umbral de brillo, la siguiente red toma el control. El controlador no tiene entrada de tiempo transcurrido y el fichero final no contiene una lista de movimientos predefinidos. Ajustes documentados: en la fase 7 se redujo el objetivo a 12 decisiones con comprobación de 10 adicionales para evitar colisiones inmediatas; en la fase 9 se reabrieron 14 secciones previamente aceptadas (unos 16 segundos de juego) para reentrenar. Los rebobinados solo se usaron en práctica.
+La model card describe un proceso de entrenamiento con PPO sobre tramos cortos del juego. Se conservaban las redes capaces de "volar mas alla del peligro" y despues se buscaba una senal visual para cada cambio de piloto, es decir, para cada transicion entre subpoliticas. La primera linea base (octubre) usaba una red neuronal convolucional que observaba cuatro imagenes; la version final lee posiciones y velocidades de los objetos desde el emulador y mide un parche de 8 × 8 pixeles, cuyo brillo u oscuridad respecto a un umbral (marcado en naranja) dispara el cambio de red activa.
+
+El entrenamiento se organiza por fases: la model card reporta metricas de esfuerzo por fase, como 155 reintentos de entrenamiento en el laberinto de velocidad (fase 7, 109 segundos de duracion) o el mayor incremento de puntuacion en la fortaleza (fase 9, 68.000 puntos). No se documentan en la informacion disponible el numero de pasos de entrenamiento, el tamano del dataset, ni el uso de tecnicas como RLHF o DPO, que no aplican a este tipo de politica. Los datos se obtienen del emulador Snes9x antes de la compresion de video.
 
 ## Capacidades
-- Control de videojuego en tiempo real sobre emulador Snes9x, con 72 comandos discretos y una decisión cada cuatro fotogramas.
-- Percepción numérica de estado de juego: posición propia, objetos cercanos, velocidades relativas y equipamiento.
-- Detección visual de transiciones entre subpolíticas mediante un único umbral sobre un parche de 8 × 8 píxeles.
-- Ejecución determinista reproducible: dos interfaces distintas sobre el mismo núcleo de Snes9x reprodujeron acciones, memoria y fotogramas crudos.
-- Sin soporte de lenguaje natural, tool calling, agentes, visión general, audio ni razonamiento multi-paso fuera del bucle de decisión del juego.
-- Robustez parcial ante perturbaciones: superó cuatro retrasos de arranque y dos pulsaciones prolongadas de botón en 22 variaciones probadas; fallaron tres cambios de menú, ocho pulsaciones mantenidas y cinco ejecuciones estocásticas.
+
+- Control visual de un juego SNES (*Gradius III*) a partir de estado del emulador (posiciones y velocidades de objetos) y de un parche de pantalla de 8 × 8 pixeles.
+- Conmutacion entre multiples redes neuronales mediante una regla de umbral sobre el brillo del parche observado.
+- Toma de decisiones secuenciales con PPO en un entorno de alta densidad de proyectiles y colisiones.
+- Capacidad demostrada de completar las diez fases del juego desde el arranque en frio, con 391.400 puntos y cero vidas perdidas.
+- No dispone de generacion de texto, razonamiento simbolico, codigo, matematicas, vision general, tool calling, agentes de proposito general ni capacidades multilingues.
 
 ## Casos de uso
-- Investigación en RL de horizonte largo: reproducir el esquema de encadenamiento de políticas con detección de transiciones por visión para descomponer tareas con episodios muy extensos, como juegos arcade de progresión por fases.
-- Benchmark de agentes sobre emuladores: usar el controlador como referencia determinista (391.400 puntos, 10 fases, 0 vidas perdidas) frente a políticas entrenadas de cero.
-- Estudio de representación de estado: comparar la codificación de 112 variables numéricas del emulador frente a políticas basadas en imagen pura (el baseline CNN reportaba 10.200 puntos).
-- Validación de reproducibilidad en entornos de emulación: el propio autor demuestra que dos interfaces sobre Snes9x reproducen acciones y memoria, lo que sirve como prueba de determinismo en pipelines de evaluación.
-- Análisis de robustez ante perturbaciones: el protocolo de 22 variaciones (retrasos, pulsaciones sostenidas, cambios de menú, ejecuciones estocásticas) puede reutilizarse como batería de tests de estrés para controladores entrenados.
-- Formación y docencia en PPO: el repositorio de GitHub incluye código y experimentos que ilustran implementación de PPO con crítico separado, recompensas manuales y curriculo por segmentos.
-- Evaluación de transferencia entre segmentos: el mecanismo de "handoff" puede probarse en otros títulos con estructura por fases para medir cuántos actores por tramo son necesarios.
+
+- Investigacion reproducible en RL para videojuegos: el repositorio incluye el paper de 45 paginas, el codigo en GitHub y la replay anotada, lo que permite replicar el pipeline de PPO con estado del emulador y senal visual minima.
+- Estudio de conmutacion de politicas (policy switching): el mecanismo de umbral sobre un parche de 8 × 8 pixeles sirve como caso de estudio para segmentar una tarea larga en subpoliticas y activarlas con una senal barata.
+- Benchmark de control en juegos de *scrolling* lateral con alta densidad de proyectiles: el resultado de 10 fases y 0 vidas perdidas puede usarse como referencia para comparar metodos de RL en el mismo emulador.
+- Docencia y divulgacion: los diez capitulos con capturas y la replay de 71 segundos permiten explicar en clase como se depura una politica de RL paso a paso.
+- Analisis de coste de entrenamiento por fase: las metricas de reintentos (por ejemplo, 155 en la fase 7) sirven para estudiar donde se concentra el esfuerzo de optimizacion en tareas de control visual.
+- Integracion como entorno de pruebas para emuladores: el agente consume estado de Snes9x y puede usarse para validar la fidelidad de lecturas de posiciones y velocidades frente a la imagen renderizada.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los datos de rendimiento proceden del propio estudio del autor en Gradius III:
 
-| Controlador congelado | Puntuación | Fases | Vidas perdidas |
-|---|---:|---:|---:|
-| Handoffs temporizados | 364.600 | 10 | 0 |
-| Alternativa temporizada con inicio compartido | 362.900 | 10 | 0 |
-| Handoffs visuales (versión publicada) | 391.400 | 10 | 0 |
-| Baseline CNN de octubre (referencia) | 10.200 | < 1 | 2 |
+No se han publicado resultados de benchmarks en la informacion disponible en el sentido habitual (MMLU, HumanEval, GSM8K u otros). Los unicos datos de rendimiento proporcionados son del propio juego:
 
-Prueba de robustez en CPU de Mac: 22 variaciones más un inicio estándar por política. El controlador visual superó cuatro retrasos de arranque y dos pulsaciones prolongadas; falló tres cambios de menú, ocho pulsaciones mantenidas y cinco ejecuciones estocásticas. El controlador temporizado falló las 22 variaciones.
+| Metrica | Valor |
+|---|---|
+| Fases completadas | 10 |
+| Puntuacion final | 391.400 puntos |
+| Vidas perdidas | 0 |
+| Punto de partida de la prueba | Encendido de la consola (power-on) |
+| Duracion de la replay anotada | 71 segundos |
+| Duracion de la grabacion completa | 45 minutos |
+| Reintentos de entrenamiento en la fase 7 (speed maze) | 155 |
+| Incremento de puntuacion en la fase 9 (fortress) | 68.000 puntos |
+| Decisiones restantes al dejar de aumentar la puntuacion en la fase 10 | 716 |
 
 ## Requisitos de hardware
-- Inferencia en CPU: el autor ejecutó las pruebas de robustez en la CPU de un Mac, por lo que la política es viable sin GPU.
-- VRAM estimada: no disponible; el peso total del repositorio es de 0,2 GB y contiene 1.050 actores, lo que sitúa cada actor muy por debajo de un megabyte a efectos prácticos.
-- GPU recomendadas: no disponibles; la carga es mínima y no se reportan requisitos específicos.
-- Despliegue: la inferencia se ejecuta junto a un emulador Snes9x; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles. Cada comando se mantiene cuatro fotogramas de consola y solo la red activa calcula el siguiente comando, lo que reduce el coste al de un MLP de dos capas de 64 unidades.
+
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 0,3 GB, pero no se desglosa el tamano de los pesos ni el de los recursos audiovisuales; al ser una politica de control sobre emulador, la huella de inferencia es pequena en comparacion con un LLM.
+- GPU recomendadas: no disponible. No se especifica hardware de entrenamiento ni de inferencia.
+- Ejecucion en GPU de consumo: no disponible como dato explicito; el agente se ejecuta junto a Snes9x y los pesos estan en NumPy, por lo que la carga depende de la implementacion concreta del codigo en GitHub.
+- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, TGI, llama.cpp, Ollama). El despliegue previsto es la ejecucion del codigo del repositorio de GitHub junto al emulador Snes9x.
+- Latencia y throughput: no disponible. La model card indica que el agente decide paso a paso durante la partida, pero no publica tiempos por decision ni FPS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Enfoque | Resultado reportado en Gradius III | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `charlie88agent/gradius-iii-ppo` | PPO + handoffs visuales | 112 variables de estado + test de parche 8 × 8 | 391.400 puntos, 10 fases, 0 vidas | No disponible | Hugging Face + GitHub |
-| Baseline CNN de octubre (mismo autor) | CNN sobre 4 imágenes en escala de grises | Política visual directa | 10.200 puntos, < 1 fase, 2 vidas | No disponible | Referenciado en la model card |
-| Controlador temporizado (mismo autor) | PPO + handoffs temporizados | Transiciones por tiempo | 364.600 puntos, 10 fases, 0 vidas | No disponible | Incluido en el estudio |
-| Alternativa temporizada con inicio compartido | PPO + handoffs temporizados | Transiciones por tiempo | 362.900 puntos, 10 fases, 0 vidas | No disponible | Incluido en el estudio |
-
-No se han encontrado en la información proporcionada políticas de RL públicas comparables para Gradius III de terceros.
+No disponible. La informacion proporcionada no incluye otros agentes de RL para *Gradius III* ni modelos comparables con los que contrastar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
-- Alcance estrecho: el controlador está entrenado para Gradius III en Snes9x y depende de una interfaz de lectura del emulador; no es transferible a otros juegos ni a entradas de imagen arbitrarias.
-- Dependencia del emulador: las 112 variables de estado proceden de Snes9x; cambios en el núcleo o en la versión del emulador pueden invalidar el comportamiento.
-- Robustez limitada: en 22 variaciones probadas fallaron tres cambios de menú, ocho pulsaciones mantenidas y cinco ejecuciones estocásticas; la recuperación ante una trayectoria genuinamente distinta sigue abierta, según el propio autor.
-- Determinismo frágil: los resultados reportados corresponden a una primera partida determinista; el segundo bucle quedó fuera del entrenamiento y no hay datos de rendimiento en él más allá de que el juego volvió a ser jugable con ocho vidas extra.
-- Sin licencia declarada: no se indica licencia en el repositorio, por lo que el uso comercial y la redistribución de los pesos no están autorizados de forma explícita.
-- Sin datos de benchmarks externos: todos los números provienen del autor y no han sido replicados por terceros en la documentación disponible.
-- Peligro de sobreinterpretación: la ganancia del 57 % frente al baseline mezcla cambios en representación de entrada, regla de inicio, presupuesto de entrenamiento y política, y el autor advierte explícitamente que no puede atribuirse a una sola modificación.
-- Sesgos y alucinación: no aplica el riesgo de alucinación de modelos de lenguaje, pero sí el de sobreajuste a los tramos de práctica y a los umbrales de los tests visuales.
-- Idiomas: el modelo no procesa lenguaje natural; la etiqueta `en` describe la documentación del repositorio, no una capacidad multilingüe.
+
+- La licencia no esta disponible en los metadatos ni en la model card, por lo que no puede confirmarse el uso comercial ni la redistribucion de los pesos (`reperes.npz`) o del codigo.
+- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no soporta tool calling ni agentes de proposito general.
+- El agente esta especializado en *Gradius III* de SNES y depende del emulador Snes9x; no hay evidencia de generalizacion a otros juegos u otras versiones de la ROM.
+- La politica depende de lecturas del estado del emulador (posiciones y velocidades), por lo que su comportamiento fuera de ese entorno no esta caracterizado.
+- El mecanismo de conmutacion se basa en un umbral de brillo sobre un parche de 8 × 8 pixeles; la model card indica que ese parche se mide antes de la compresion de video, de modo que cambios en la captura o el renderizado pueden alterar la decision.
+- Los datos de rendimiento provienen de una unica ejecucion verificada; no se publican intervalos de confianza ni resultados de multiples semillas.
+- La documentacion del modelo esta en ingles y el unico idioma declarado en los metadatos es `en`.
+- Las ilustraciones anchas del repositorio son imagenes generadas por IA y, segun la model card, nunca se usaron en el entrenamiento; no deben interpretarse como capturas del juego.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/charlie88agent/gradius-iii-ppo
-- Pesos (NumPy): https://huggingface.co/charlie88agent/gradius-iii-ppo/resolve/main/reperes.npz
-- Reproducción anotada (71 s, MP4): https://huggingface.co/charlie88agent/gradius-iii-ppo/resolve/main/highlights.mp4
-- Código y experimentos en GitHub: https://github.com/speccy88/gradius-iii-ppo
+
+- Modelo en Hugging Face: https://huggingface.co/charlie88agent/gradius-iii-ppo
+- Paper ilustrado (45 paginas, PDF): https://huggingface.co/charlie88agent/gradius-iii-ppo/resolve/main/Gradius-III-PPO.pdf
+- Replay anotada interactiva: https://speccy88.github.io/gradius-iii-ppo/
+- Replay anotada, capitulo final: https://speccy88.github.io/gradius-iii-ppo/?stage=11
+- Replay anotada de 71 segundos (video): https://huggingface.co/charlie88agent/gradius-iii-ppo/resolve/main/highlights.mp4
+- Pesos del agente (`reperes.npz`): https://huggingface.co/charlie88agent/gradius-iii-ppo/resolve/main/reperes.npz
+- Codigo y experimentos en GitHub: https://github.com/speccy88/gradius-iii-ppo

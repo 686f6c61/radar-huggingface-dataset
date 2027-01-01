@@ -5,7 +5,7 @@
   "author": "Luni",
   "url": "https://huggingface.co/Luni/Qwen3.8-Flash-Next-Blacklight-LoRA",
   "created_at": "2026-12-31T07:12:14.000Z",
-  "updated_at": "2026-12-31T07:40:09.000Z",
+  "updated_at": "2026-12-31T12:02:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -15,7 +15,6 @@
     "de"
   ],
   "tags": [
-    "basalt",
     "safetensors",
     "gguf",
     "qwen3.8",

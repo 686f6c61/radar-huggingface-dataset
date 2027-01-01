@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-ZeroDRAM es un complemento (add-on) de 51 MB publicado por el usuario dgjy que incorpora la diferencia entre dos modelos: el base Qwen4-35B-A3B (Alibaba/Qwen) y su version fine-tuned Swift-Qwen4-35B-A3B de UkisAI. No es un conjunto completo de pesos, sino un fichero `.zdram` que se suma al fichero cuantizado principal `qwen4-35b.zdram` en el formato del runtime ZeroDRAM.
+Swift-Qwen4-35B-A3B-ZeroDRAM es un complemento (add-on) de 51 MB publicado por el usuario dgjy que aplica los ajustes finos del modelo Swift-Qwen4-35B-A3B (de UkisAI) sobre la implementación ZeroDRAM de Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parámetros totales y 3.000 millones activos. En lugar de redistribuir los pesos completos (17,8 GB), el repositorio almacena únicamente la diferencia entre el modelo afinado y el original, comprimida mediante descomposición en rangos de 32 direcciones por matriz y redondeada a 16 bits.
 
-El modelo base es un Mixture of Experts (MoE) de 35.000 millones de parametros totales con unos 3.000 millones activos por token, orientado a generacion de texto, razonamiento y chat multilingue (en, zh, it, fr, de, es). Su proposito es reducir el numero de tokens empleados en el razonamiento (modo think) respecto al original.
+El objetivo del proyecto es habilitar el comportamiento de "razonamiento breve" de Swift (menos tokens dedicados a las etiquetas think) en despliegues de bajo consumo de memoria basados en ZeroDRAM con offload a SSD, sin duplicar el almacenamiento. Depende de ZeroDRAM 3.8.1 o superior y del archivo base `qwen4-35b.zdram`, por lo que no es utilizable con otros runtimes como llama.cpp, vLLM o transformers.
 
-La relevancia de este fichero es tecnica: demuestra una tecnica de delta-compression de pesos (low-rank approximation de la diferencia entre dos modelos, con rango 32 o 64) que permite aplicar un ajuste fino sin redistribuir decenas de GB de pesos. El requisito estricto es ZeroDRAM 3.8.1 o superior y disponer del fichero base `qwen4-35b.zdram`.
+Es relevante ahora como ejemplo de una técnica emergente de distribución diferencial de pesos para modelos grandes: actualizaciones de bajo rango que permiten aplicar ajustes finos sobre un checkpoint cuantizado sin reempaquetar decenas de gigabytes, algo especialmente útil en entornos con RAM/VRAM limitada y almacenamiento NVMe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), herencia del Qwen4-35B-A3B base |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (aproximado, segun la denominacion A3B del base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el formato es propietario `.zdram` de ZeroDRAM con pesos en fp16 para el delta |
+| Arquitectura | MoE (transformer mezcla de expertos), base Qwen4-35B-A3B; el add-on almacena deltas de bajo rango (rank 32) sobre matrices de atención |
+| Parametros totales | 35B (modelo base); complemento de 51 MB (variante rank-64 de 102 MB) |
+| Parametros activos | 3B (modelo base, nomenclatura A3B) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen4-35B-A3B; no especificada en la información proporcionada) |
+| Tipos de cuantizacion | Complemento redondeado a 16 bits; el archivo base ZeroDRAM usa cuantización propia del formato `.zdram` (no detallada) |
 | Idiomas soportados | en, zh, it, fr, de, es |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.zdram` (propietario de ZeroDRAM), delta de rango 32 (51 MB) o rango 64 (102 MB) |
+| Formato de pesos | `.zdram` (formato propietario de ZeroDRAM; solo funciona con ZeroDRAM 3.8.1+) |
 
 ## Arquitectura y entrenamiento
 
-El fichero es un delta que aproxxima la diferencia entre `ukisai/Swift-Qwen4-35B-A3B` y `Qwen/Qwen4-35B-A3B` restringida a las 32 direcciones mas relevantes de cada matriz de atencion, redondeada a 16 bits. Segun la model card, los dos modelos difieren unicamente en las matrices de atencion. El proceso no implica entrenamiento adicional: es una compresion low-rank (SVD u equivalente) de la resta de pesos, generada con las herramientas del repositorio ZeroDRAM (`tools/large`).
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE) de 35B parámetros totales y 3B activos. Sobre él, UkisAI publicó Swift-Qwen4-35B-A3B, un ajuste fino que modifica únicamente las matrices de atención para reducir la verbosidad del razonamiento interno (etiquetas think más breves). El autor original no detalla en la información disponible el dataset ni el procedimiento de entrenamiento de ese ajuste.
 
-La fidelidad medida frente al modelo Swift original (divergencia entre distribuciones de probabilidad sobre 12 textos de 1.024 tokens) es de 0,0132 para el delta de rango 32 y 0,0120 para el rango 64, frente a 0,0247 del modelo Qwen4 sin delta. La coincidencia del token mas probable es del 97,1% para el rango 32 y del 97,6% para el rango 64. Segun el autor, el delta recupera cerca de la mitad de la diferencia entre ambos modelos. No hay informacion disponible sobre datos de entrenamiento del modelo base ni sobre el proceso de fine-tuning de UkisAI.
+Este repositorio no contiene pesos entrenados de nuevo: calcula la diferencia entre los pesos de Swift-Qwen4-35B-A3B y Qwen4-35B-A3B, la reduce a las 32 direcciones dominantes de cada matriz (rango 32, o 64 en la carpeta `rank-64`) y la almacena en 16 bits. Según la model card, en una prueba pequeña con dos respuestas de Qwen4 (376 tokens) la divergencia respecto al Swift publicado baja de 0,0247 (Qwen4 sin complemento) a 0,0132 con el add-on de 51 MB, y a 0,0120 con la variante rank-64 de 102 MB; la coincidencia del token más probable pasa de 96,3% a 97,1% y 97,6% respectivamente. El autor advierte que parte de la diferencia residual proviene del redondeo a 16 bits de los pesos publicados y del redondeo propio del archivo ZeroDRAM de Qwen4, y que no se han repetido los benchmarks de Swift.
 
 ## Capacidades
 
-- Generacion de texto en seis idiomas (ingles, chino, italiano, frances, aleman y espanol).
-- Modo de razonamiento activable mediante el flag `--think` del runtime ZeroDRAM (etiquetas think).
-- Chat multi-turno con gestion de memoria configurable (`--memory 8000` en el ejemplo oficial, en MB).
-- Aplicacion de un ajuste fino (menos tokens de razonamiento) sobre el modelo Qwen4-35B-A3B sin redistribuir pesos completos.
-- Uso exclusivo con la libreria ZeroDRAM 3.8.1 o superior; no es compatible con llama.cpp, vLLM ni otros runtimes estandar.
-- Capacidades de tool calling, agentes o vision: no disponibles en la documentacion del complemento, aunque corresponderian a las del modelo base.
+- Generación de texto en seis idiomas: inglés, chino, italiano, francés, alemán y español.
+- Modo de razonamiento con etiquetas think, activable mediante el flag `--think` en el cliente ZeroDRAM.
+- Razonamiento con menor verbosidad interna que el modelo base, gracias al ajuste fino de las matrices de atención de Swift.
+- Conversación multiturno (pipeline `chat` de ZeroDRAM).
+- Ejecución con presupuesto de memoria configurable (`--memory 8000` en el ejemplo de la model card) apoyada en offload a SSD.
+- Capacidades de tool calling y function calling: no disponibles en la información proporcionada.
+- Capacidades de visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Servidores con poca RAM y disco rapido: el runtime ZeroDRAM hace offload a SSD y evita cargar el modelo completo en DRAM, por lo que el delta permite aplicar el ajuste Swift en entornos limitados de memoria.
-- Despliegue economico de razonamiento: con el modo `--think` activo, el modelo reduce tokens de pensamiento respecto al Qwen4 base, lo que puede abaratar inferencia en tareas de razonamiento corto (clasificacion, respuestas factuales).
-- Inferencia en kit consumer de alta capacidad: si el fichero `.zdram` base cabe en la memoria del sistema con offload a SSD, el delta de 51 MB no cambia los requisitos, pero anade el perfil Swift sin coste de almacenamiento relevante.
-- Procesamiento multilingue europeo: cubre es, fr, de, it y en en un mismo modelo, util para pipelines de extraccion o resumen en empresas con documentacion en varios idiomas.
-- Prototipado de fine-tunes de bajo rango: el propio fichero sirve como ejemplo reproducible para investigadores que quieran aplicar deltas low-rank sobre modelos MoE grandes.
-- Evaluacion de modelos conversacionales en entornos de investigacion: el formato y los hashes SHA-256 publicados facilitan la reproducibilidad en experimentos comparativos con Qwen4-35B-A3B.
+- Razonamiento en equipos con poca memoria: el modelo se ejecuta con el runtime ZeroDRAM y offload a SSD, permitiendo usar un MoE de 35B en máquinas cuyo presupuesto de memoria es el parámetro `--memory`, sin necesidad de GPU con 70+ GB de VRAM.
+- Asistentes de chat en local con respuestas de razonamiento compactas: el ajuste de Swift reduce los tokens dedicados a las etiquetas think, lo que acorta las respuestas y ahorra tiempo de generación en un modelo que de otro modo sería más verboso.
+- Distribución de ajustes finos en entornos con ancho de banda limitado: al ser un add-on de 51 MB (o 102 MB en rank-64) sobre un archivo base ya presente, se puede actualizar el comportamiento del modelo sin descargar 17,8 GB de pesos nuevos.
+- Evaluación de técnica de compresión de deltas: investigadores interesados en actualizaciones de bajo rango sobre checkpoints cuantizados pueden medir la divergencia (0,0132 frente a 0,0247 sin complemento en la prueba del autor) como referencia metodológica.
+- Despliegue en portátiles con macOS, Windows o Linux: la model card indica programas nativos para los tres sistemas y una interfaz web alternativa a la línea de comandos, adecuada para prototipos sin servidor.
+- Experimentación multilingüe en español, italiano, francés y alemán: el soporte declarado de seis idiomas permite probar el modelo en tareas de generación y chat en esos idiomas, siempre que se instale el runtime y el archivo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica de forma explicita que no ha repetido los benchmarks publicados por los autores de Swift-Qwen4-35B-A3B. Unicamente se ofrecen las metricas de divergencia expuestas en la tabla siguiente:
-
-| Metrica | Qwen4 sin add-on | Este add-on (rango 32) | Rank-64 (102 MB) |
-|---|---|---|---|
-| Divergencia frente a Swift | 0,0247 | 0,0132 | 0,0120 |
-| Coincidencia token mas probable | 96,3% | 97,1% | 97,6% |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una medida de fidelidad del complemento respecto al modelo afinado (divergencia de 0,0132 y 97,1% de coincidencia en el token más probable, en una prueba de 376 tokens) y advierte explícitamente de que no se han repetido los benchmarks de Swift-Qwen4-35B-A3B, por lo que no deben esperarse las mismas cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; la model card remite a los requisitos de Qwen4 35B en ZeroDRAM, que usa offload a SSD y no carga todo el modelo en memoria.
-- GPU recomendadas: no disponibles en la documentacion; el runtime ZeroDRAM 3.8.1+ es el precedente y funciona con un modelo MoE de 35B parcialmente descargado.
-- Cabe en consumer GPU: no disponible; el proposito declarado del proyecto ZeroDRAM es operar con poca DRAM, pero no se detalla el soporte concreto de GPUs.
-- Opciones de despliegue: exclusivamente ZeroDRAM 3.8.1 o superior (`python/zerodram/zerodram chat swift-qwen4-35b.zdram --memory 8000 --think`). No compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Almacenamiento: 51 MB para el add-on (102 MB en rank-64) más el archivo base `qwen4-35b.zdram` del repositorio zerodram/Qwen4-35B-A3B-ZeroDRAM (tamaño no especificado en la información disponible; los pesos originales del modelo base ocupan unos 17,8 GB).
+- Memoria: la model card indica que la memoria requerida es la misma que para Qwen4 35B, ya que todo el resto se comparte; el ejemplo de uso fija `--memory 8000` (8 GB como presupuesto de memoria).
+- GPU recomendadas: no disponibles; el runtime ZeroDRAM está orientado a bajo consumo de memoria con offload a SSD, por lo que el requisito principal es almacenamiento NVMe rápido y no una GPU concreta.
+- Cabe en GPU de consumo: el puente SSD permite desacoplar la VRAM del tamaño total del modelo; no se especifican modelos concretos de GPU (RTX 4090, etc.).
+- Opciones de despliegue: exclusivamente ZeroDRAM 3.8.1 o superior (CLI `zerodram chat` y página web). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
 |---|---|---|---|---|---|
-| dgjy/Swift-Qwen4-35B-A3B-ZeroDRAM (este) | 35B MoE (~3B activos) | no disponible | Apache-2.0 | `.zdram` (delta de 51 MB) | HF, requiere ZeroDRAM 3.8.1+ |
-| ukisai/Swift-Qwen4-35B-A3B | 35B MoE (~3B activos) | no disponible | Apache-2.0 | safetensors (17,8 GB) | HF |
-| Qwen/Qwen4-35B-A3B | 35B MoE (~3B activos) | no disponible | Apache-2.0 | safetensors | HF |
-| dgjy/Qwen4-35B-A3B-ZeroDRAM | 35B MoE (~3B activos) | no disponible | Apache-2.0 | `.zdram` | HF, requerido como base |
+| Swift-Qwen4-35B-A3B-ZeroDRAM (este) | 35B totales / 3B activos (add-on de 51 MB) | no disponible | Apache-2.0 | `.zdram`, solo ZeroDRAM 3.8.1+ | Deltas rank 32 sobre Qwen4-35B-A3B |
+| Swift-Qwen4-35B-A3B (UkisAI) | 35B / 3B activos | no disponible | Apache-2.0 | pesos completos de Hugging Face | Modelo afinado de referencia; benchmarks no repetidos en este add-on |
+| Qwen4-35B-A3B (Qwen) | 35B / 3B activos | no disponible | Apache-2.0 | pesos completos | Modelo base sin el ajuste de razonamiento breve |
+| Qwen4-35B-A3B-ZeroDRAM | 35B / 3B activos | no disponible | Apache-2.0 | `.zdram`, ZeroDRAM | Archivo base sobre el que se aplica este complemento |
 
-La comparativa se limita a la misma familia. Alternativas fuera de Qwen4 no estan documentadas en la informacion disponible.
+No se dispone de datos de rendimiento comparativo ni de otros modelos de referencia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El fichero funciona unicamente con ZeroDRAM; no es un modelo autonomo ni convertible a safetensors o GGUF con las herramientas habituales.
-- Licencia Apache-2.0 heredada de los modelos base, sin restricciones explicitas de uso comercial, pero con la advertencia de que no esta hecho ni revisado por UkisAI, Alibaba ni el equipo Qwen.
-- El delta solo recupera aproximadamente la mitad de la diferencia entre Qwen4 y Swift; la fidelidad real frente al modelo publicado es menor por el redondeo a 16 bits de los pesos del base `.zdram`.
-- Las metricas de divergencia se han calculado con los demas pesos en precision original, no con el fichero cuantizado completo; en la practica la divergencia sera mayor.
-- No hay benchmarks reproducidos: cualquier comparativa numerica con el modelo Swift original seria especulativa.
-- Riesgo de alucinacion y sesgos: no documentados en la model card; heredan las caracteristicas del Qwen4-35B-A3B base, no evaluadas aqui.
-- Contexto y limite de idioma: la longitud de contexto no esta especificada para este complemento; los idiomas causantes son seis, sin garantias fuera de ellos.
-- Uso en produccion: el runtime ZeroDRAM 3.8.1+ y el offload a SSD implican latencias dependientes del almacenamiento y potencialmente superiores a inferencia en GPU completa.
+- No es un modelo autónomo: requiere el archivo `qwen4-35b.zdram` en la misma carpeta y ZeroDRAM 3.8.1 o superior; no funciona con otros runtimes.
+- No son los pesos originales: el add-on solo contiene la diferencia reducida a rangos 32/64, por lo que la fidelidad al Swift publicado es aproximada (divergencia 0,0132 en una prueba de solo 376 tokens).
+- La prueba de fidelidad es pequeña y el autor indica que se reemplazará por una mayor; los números actuales no son concluyentes.
+- No se han reproducido los benchmarks del modelo Swift; cualquier cifra de rendimiento atribuida a Swift no debe darse por válida para esta variante.
+- El modelo no está fabricado ni verificado por UkisAI, Alibaba ni el equipo Qwen.
+- Riesgo de alucinación y sesgos: no hay información específica en la documentación proporcionada; aplican los del modelo base Qwen4-35B-A3B.
+- Cobertura idiomática declarada en seis idiomas; el rendimiento fuera de ellos no está documentado.
+- Licencia Apache-2.0, sin restricciones comerciales conocidas; se debe conservar el aviso de licencia y los cambios indicados por el autor.
+- Verificar la integridad de los archivos con los SHA-256 publicados en la model card antes del despliegue.
 
 ## Enlaces
 
-- Ficha del modelo: https://huggingface.co/dgjy/Swift-Qwen4-35B-A3B-ZeroDRAM
-- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo Swift-Qwen4-35B-A3B (UkisAI): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Fichero base ZeroDRAM para Qwen4 35B: https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM
-- Repositorio ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM
-- Herramientas large de ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/tree/main/large
+- Modelo en Hugging Face: https://huggingface.co/dgjy/Swift-Qwen4-35B-A3B-ZeroDRAM
+- Modelo base de este complemento (ZeroDRAM): https://huggingface.co/zerodram/Qwen4-35B-A3B-ZeroDRAM
+- Swift-Qwen4-35B-A3B (UkisAI): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Qwen4-35B-A3B (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio y programas de ZeroDRAM: https://github.com/zerodram/zerodram
+- Herramientas de conversión de modelos grandes en ZeroDRAM: https://github.com/zerodram/zerodram/tree/main/large

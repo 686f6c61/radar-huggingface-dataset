@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/SurjoLabs__Surjo-50m",
+  "slug": "slm-records-surjolabs__surjo-50m",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/SurjoLabs__Surjo-50m",
+  "created_at": "2026-12-31T21:12:02.000Z",
+  "updated_at": "2026-12-31T21:12:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "surjo",
+    "recurrent-transformer",
+    "linear-attention",
+    "gated-deltanet",
+    "custom-code",
+    "slm",
+    "text-generation",
+    "custom_code",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 53794224,
+  "parameters_human": "53.8M",
+  "storage_bytes": 500565581,
+  "storage_human": "501 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -34,13 +34,13 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 522,
   "trending_score": 0,
   "parameters": 1080632832,
   "parameters_human": "1.08B",
-  "storage_bytes": 3719823552,
-  "storage_human": "3.7 GB",
+  "storage_bytes": 9591342784,
+  "storage_human": "9.6 GB",
   "context_length": 131072,
   "base_model": "openbmb/MiniCPM5-1B-SFT",
   "formats": [

@@ -1,89 +1,83 @@
 # pritom-banik/banglish-to-bangla-finetuned
 
 ## Resumen
+`pritom-banik/banglish-to-bangla-finetuned` es un modelo de transliteracion conversiva de bengali romanizado (banglish) a escritura bengali, desarrollado por Pritom Banik y publicado en Hugging Face el 28 de diciembre de 2026. Resuelve un problema practico muy frecuente en el procesamiento del bengali: los usuarios escriben con alfabeto latino ("ami banglay kotha bolte pochondo kori") y las aplicaciones necesitan el texto en escritura nativa ("আমি বাংলায় কথা বলতে পছন্দ করি") para busqueda, normalizacion o indexacion.
 
-`pritom-banik/banglish-to-bangla-finetuned` es un modelo de traduccion automatica de tipo secuencia a secuencia publicado en Hugging Face por el usuario pritom-banik. El identificador del repositorio indica que su proposito declarado es convertir texto en *banglish* (bengali escrito con alfabeto latino) a bengali en escritura bengali, aunque la model card no contiene ninguna descripcion funcional: es la plantilla autogenerada de Hugging Face con todos los campos marcados como "More Information Needed".
+Tecnicamente es un seq2seq MarianMT de unos 60,5 millones de parametros, afinado desde `sk-community/romanized-bengali-transliterator-60M` sobre un subconjunto de 15.000 muestras del dataset `Bengali_Banglish_80K_Dataset`. Su relevancia es de nicho: no compite como LLM generalista, sino como componente ligero y desplegable en CPU para pipelines de normalizacion de texto bengali.
 
-Las etiquetas del Hub lo clasifican con las bibliotecas `transformers` y `safetensors`, la arquitectura `marian` y las tareas `text2text-generation` y `endpoints_compatible`. El recuento de parametros de los pesos publicados es de 60.554.496, y el tamano total del repositorio es de 0,2 GB. Se trata, por tanto, de un modelo encoder-decoder de traduccion neuronal de escala pequena, adecuado para inferencia sobre CPU, pero sin documentacion verificable sobre datos de entrenamiento, licencia ni evaluacion.
-
-Su relevancia actual es limitada desde el punto de vista tecnico: el repositorio se creo el 28 de diciembre de 2026, tiene 0 descargas y 0 *likes*, no declara licencia y su model card no documenta el proceso de ajuste fino. Aun asi, puede ser un punto de partida para experimentar con normalizacion de texto romanizado bengali antes de pasar a modelos de produccion.
+El repositorio ocupa 0,5 GB, tiene 145 descargas y 1 like en el momento de la consulta, con licencia no declarada en los metadatos del Hub y herencia de CC-BY-NC 4.0 segun la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MarianMT (encoder-decoder transformer, segun el tag `marian`) |
-| Parametros totales | 60.554.496 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (MarianMT suele limitarse a secuencias cortas, pero el dato no esta documentado) |
-| Tipos de cuantizacion | no disponible; los pesos se publican en safetensors (normalmente fp32/fp16) y no se ofrecen variantes GGUF |
-| Idiomas soportados | no disponibles en la model card; por el nombre del repositorio, banglish (bengali romanizado) y bengali |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer seq2seq MarianMT (encoder-decoder) |
+| Parametros totales | 60.554.496 (~60M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible oficialmente; el ejemplo de la model card trunca a `max_length=256` tokens |
+| Tipos de cuantizacion | No disponible (pesos safetensors en fp32/fp16; cuantizacion no documentada) |
+| Idiomas soportados | Bengali (bn) y bengali romanizado (banglish) |
+| Licencia | No declarada en metadatos; segun la model card se hereda de la base (CC-BY-NC 4.0) |
+| Formato de pesos | safetensors (libreria `transformers`) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea la arquitectura MarianMT, un transformer encoder-decoder estandar para traduccion automatica y tareas seq2seq, con tokenizador basado en SentencePiece (la model card pide instalar `sentencepiece` y `sacremoses`). El pipeline declarado en los metadatos del Hub es `text-generation`, aunque la model card y los tags indican `text2text-generation`; para uso real debe cargarse con `MarianMTModel` y `MarianTokenizer`.
 
-El tag `marian` apunta a la familia MarianMT, la arquitectura de traduccion neuronal de Helsinki-NLP, basada en un transformer encoder-decoder completo con atencion multitono y sin componentes recurrentes. Con 60,55 millones de parametros, el modelo se situa en la gama de los modelos Marian de 6 capas por bloque (la variante `opus-mt` clasica ronda los 74 millones), lo que encaja con un ajuste fino o un recorte de un checkpoint Marian existente. El formato de pesos es safetensors y el repositorio pesa 0,2 GB, coherente con un checkpoint pequeno en precision de 32 bits o 16 bits.
-
-No hay informacion en la model card sobre el conjunto de datos de entrenamiento, el numero de tokens, la composicion del corpus, el uso de tecnicas de refuerzo (RLHF/DPO) ni los hiperparametros del ajuste fino. Tampoco se documenta el modelo base del que parte. Toda esta seccion queda marcada como "More Information Needed" en el material proporcionado, por lo que cualquier afirmacion adicional sobre el entrenamiento seria especulativa.
+El entrenamiento consistio en un afinado supervisado sobre un subconjunto de 15.000 muestras del dataset `Bengali_Banglish_80K_Dataset` (Mendeley Data), partiendo de `sk-community/romanized-bengali-transliterator-60M`. No se documentan hiperparametros, numero de pasos, composicion exacta del dataset, ni uso de RLHF/DPO. Se trata, por tanto, de una transliteracion puramente secuencial sin etapa de alineamiento preferencial.
 
 ## Capacidades
-
-- Traduccion de texto en direccion banglish a bengali, segun la indicacion del nombre del repositorio; no hay confirmacion en la model card.
-- Generacion secuencia a secuencia (`text2text-generation`), lo que permite entrada y salida de texto libre.
-- Compatibilidad con *inference endpoints* de Hugging Face, segun el tag `endpoints_compatible`.
-- No se documenta soporte de *tool calling*, agentes, razonamiento multiturno, vision, audio ni modo de razonamiento.
-- No se documentan capacidades multilingues adicionales al par banglish-bengali.
+- Transliteracion de banglish a escritura bengali a nivel de frase.
+- Normalizacion de texto bengali romanizado (unificacion de grafias latinas a caracteres nativos).
+- Generacion con decodificacion por haz (`num_beams=4` en el ejemplo oficial).
+- Procesamiento de lotes cortos: el ejemplo trunca a 256 tokens.
+- Ejecucion en CPU o GPU indistintamente (`torch.device` con fallback a CPU).
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento.
+- No es un modelo de traduccion semantica entre idiomas: solo convierte la representacion romanizada a la escritura nativa.
 
 ## Casos de uso
-
-- Normalizacion de mensajes de usuario en aplicaciones de chat para bengali: el modelo recibiria texto escrito en caracteres latinos y devolveria la version en escritura bengali, util en formularios de busqueda o entrada de comentarios donde el usuario no dispone de teclado bengali.
-- Preprocesado de corpus para entrenamiento de modelos de lenguaje en bengali: convertir automaticamente contenido romanizado de redes sociales a la escritura nativa para homogeneizar un dataset antes de entrenar o filtrar.
-- Traduccion asistida en atencion al cliente: generar borradores en bengali a partir de mensajes transcritos en banglish, que despues revisaria un operador humano nativo.
-- Limpieza de registros en bases de datos: homogeneizar entradas de clientes, direcciones o nombres escritos en alfabeto latino a su forma bengali canonica para deduplicacion y busqueda.
-- Procesado de subtitulos o letras de canciones: pasar transcripciones romanizadas a bengali para publicacion en plataformas editoriales.
-- Integracion en pipelines de traduccion inversa (bengali-banglish para busqueda aproximada): aunque el modelo declarado es solo banglish-bengali, un uso realista es la normalizacion previa de consultas antes de alimentar un indice de busqueda en bengali.
-- Prototipado rapido en `transformers`: al tener 60,55 millones de parametros y 0,2 GB de pesos, cabe en cualquier portatil con CPU y sirve para validar un flujo de traduccion antes de elegir un modelo mayor.
-
-Todas estas aplicaciones son hipotesis derivadas del identificador del repositorio, no de documentacion verificada, y deberian validarse con una bateria de pruebas propia antes de llevarlas a produccion.
+- Normalizacion de consultas en buscadores bengali: el modelo convierte consultas escritas en banglish a escritura nativa antes de indexarlas o compararlas con un corpus bengali ya normalizado, mejorando la recuperacion sin exigir al usuario cambiar de teclado.
+- Moderacion de contenido en redes sociales: los mensajes escritos en alfabeto latino se transliteran a bengali para aplicar filtros lexicos y listas de palabras clave que solo existen en escritura nativa.
+- Preprocesamiento para pipelines de NLP bengali: como paso previo a tokenizadores, clasificadores o modelos mayores entrenados solo en bengali nativo, el modelo aporta texto consistente a partir de entradas mixtas.
+- Atencion al cliente en chat: transliterar los mensajes del usuario para almacenarlos, buscarlos o derivarlos a sistemas de ticketing que trabajan con escritura bengali, con una huella de 60M de parametros apta para servidores modestos.
+- Investigacion linguistica y construccion de corpus: generacion de pares banglish-bengali para analisis de variacion ortografica o para ampliar datasets de transliteracion.
+- Prototipado en CPU: al ser un modelo de 60M y ~0,5 GB de repo, permite desplegar una API local de transliteracion sin GPU, util para demos y validaciones rapidas.
+- Estandarizacion de formularios y datos de usuario: convertir nombres y direcciones introducidos en banglish a escritura bengali para informes oficiales, con revision humana recomendada por la propia model card.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye datos de BLEU, chrF, METEOR, evalucion humana ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como BLEU, chrF, exact match ni comparaciones cuantitativas con modelos alternativos; solo muestra un ejemplo cualitativo de entrada y salida esperada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 0,25 GB en fp32 (60,55 millones de parametros a 4 bytes) y unos 0,12 GB en fp16. Es una estimacion derivada del recuento de parametros del Hub, no un dato documentado por el autor.
-- GPU recomendadas: no se requiere GPU; el modelo cabe holgadamente en cualquier GPU consumer contemporanea, incluso en tarjetas con 4 GB, e incluso en CPU con memoria RAM estandar.
-- Cabe en GPU consumer: si, en practicamente todas (RTX 3060, RTX 4090, tarjetas integradas con mayoria de edad no son necesarias). El cuello de botella sera el tokenizador y la latencia de red, no la memoria.
-- Opciones de despliegue: `transformers` con `pipeline("translation")` mencionado; en general es compatible con vLLM y TGI para MarianMT, con llama.cpp no aplica porque no hay pesos GGUF. Compatible con los Inference Endpoints de Hugging Face por el tag correspondiente.
-- Latencia y throughput estimados: no disponibles; el autor no publica mediciones. En CPU, un modelo Marian de esta escala suele responder en decenas o centenas de milisegundos por frase corta, pero es una estimacion general no referida a este checkpoint.
+- VRAM estimada: ~0,25 GB en fp16 para los ~60,5M de parametros, mas overhead de activaciones; en torno a 0,5-1 GB en fp32. El tamano del repositorio es de 0,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente (GTX 1650, RTX 3050, RTX 4090, A100, H100). No requiere GPU de datacenter.
+- Cabe sobradamente en GPUs de consumo e incluso en CPU; el ejemplo oficial contempla ejecucion en CPU.
+- Opciones de despliegue: `transformers` con `MarianMTModel` y `MarianTokenizer` (metodo documentado). El tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. vLLM, llama.cpp, Ollama y TGI no estan documentados para este modelo; el formato safetensors y la arquitectura MarianMT no son compatibles de forma nativa con GGUF/Ollama.
+- Latencia y throughput: no disponibles. Por el tamano del modelo y la decodificacion con `num_beams=4`, se espera baja latencia en GPU y aceptable en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| pritom-banik/banglish-to-bangla-finetuned | 60,55 M | no disponibles (por nombre, banglish-bengali) | no disponible | Hub, 0 descargas |
-| Helsinki-NLP/opus-mt-en-hi (referencia Marian) | ~74 M | ingles-hindi | Apache 2.0 (segun la familia opus-mt) | Hub, ampliamente usada |
-| Helsinki-NLP/opus-mt-bn-en (referencia Marian) | ~74 M | bengali-ingles | Apache 2.0 (segun la familia opus-mt) | Hub, ampliamente usada |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `pritom-banik/banglish-to-bangla-finetuned` | ~60M | No disponible (256 en el ejemplo) | Banglish a bengali | No declarada; heredada CC-BY-NC 4.0 segun card | Hugging Face, 145 descargas |
+| `sk-community/romanized-bengali-transliterator-60M` (modelo base) | ~60M | No disponible | Transliteracion romanizado-bengali | CC-BY-NC 4.0 segun la model card del afinado | Hugging Face |
+| Otros modelos de transliteracion banglish-bengali | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
 
-La familia MarianMT de Helsinki-NLP es el referente directo por arquitectura y escala. No hay modelos publicados especificamente para la tarea banglish-bengali identificados en la informacion disponible. Cualquier comparacion de calidad de traduccion con ellos seria especulativa porque este checkpoint no publica evaluacion.
+El unico comparable documentado es el modelo base del que deriva; no hay datos en la informacion proporcionada sobre alternativas de terceros ni comparativas de rendimiento entre ambos.
 
 ## Limitaciones y advertencias
-
-- La model card esta completamente sin rellenar: no hay datos sobre datos de entrenamiento, hiperparametros, evaluacion ni uso previsto.
-- Licencia no disponible: no se puede determinar si el uso comercial esta permitido. Advertencia importante para produccion.
-- No hay informacion sobre sesgos presentes en los datos de entrenamiento; al tratarse de una tarea de normalizacion romanizada-bengali, los sesgos dialectales y ortograficos pueden ser considerables.
-- Riesgo de alucinacion: en modelos Marian pequenos de traduccion, las salidas pueden contener omisiones, repeticiones o deriva semantica, especialmente en frases largas, pero no hay medicion publicada para este checkpoint.
-- Limitaciones de contexto: al ser MarianMT, la longitud efectiva de secuencia es corta; el dato exacto no esta documentado.
-- Sin variantes cuantizadas (GGUF, bitsandbytes) probadas por el autor.
-- El repositorio tiene 0 descargas y 0 *likes* y se creo el 28-12-2026: no ha sido validado por la comunidad.
-- No se proporciona el modelo base del ajuste fino ni el dataset utilizado, lo que impide auditar el origen de la licencia.
+- El banglish carece de ortografia estandar: distintas grafias latinas de la misma palabra bengali pueden degradar la precision.
+- Dialectos regionales y expresiones informales reducen el rendimiento esperado.
+- Las frases con mezcla de codigo bengali-ingles pueden no manejarse correctamente; en particular, las palabras inglesas que deberian permanecer en ingles o traducirse se transliteran en lugar de conservarse.
+- El modelo puede generar palabras bengali incorrectas o incompletas; la propia model card recomienda verificacion humana en aplicaciones que exijan alta precision.
+- No es un modelo de traduccion: no traduce significado entre idiomas, solo cambia la representacion.
+- Riesgo de alucinacion presente en el sentido de producir transliteraciones plausibles pero incorrectas, sin marca de confianza.
+- Restriccion de licencia: la licencia no esta declarada en los metadatos del Hub y la model card indica herencia de CC-BY-NC 4.0 del modelo base, lo que impediria el uso comercial sin autorizacion; ademas deben verificarse las licencias del dataset `Bengali_Banglish_80K_Dataset`.
+- El pipeline declarado (`text-generation`) no coincide con la arquitectura real (seq2seq); usar `text2text-generation` y la clase `MarianMTModel`.
+- No apto para aplicaciones criticas o de alto riesgo sin revision humana.
+- Entrenado sobre solo 15.000 muestras, lo que limita la cobertura de vocabulario y dominios.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/pritom-banik/banglish-to-bangla-finetuned
-- Paper de referencia de la arquitectura Marian (citado en los tags del Hub, `arxiv:1910.09700`): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de carbono (enlazada en la plantilla de la model card): https://mlco2.github.io/impact
-- Paper de Lacoste et al. (2019) sobre cuantificacion de emisiones: https://arxiv.org/abs/1910.09700
-- No se han encontrado papers, blogs, demos ni repositorios adicionales especificos de este modelo en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/pritom-banik/banglish-to-bangla-finetuned
+- Modelo base: https://huggingface.co/sk-community/romanized-bengali-transliterator-60M
+- Dataset: https://data.mendeley.com/datasets/4dnrwbxt8n/1
+- Paper: no disponible
+- Demo: no disponible

@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Solstice Cammy White LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes de pixel art que permite reproducir al personaje Cammy White, de la saga *Street Fighter*, sobre el modelo base ThalisAI/solstice-62m-pixel-art. Lo desarrolla ThalisAI y se distribuye en formato safetensors con licencia Apache 2.0 sobre los pesos del adaptador. El adaptador no es un modelo autonomo: requiere cargar el modelo base de 62 millones de parametros y funciona tanto con la variante Regular (normal) como con la variante Turbo.
+Solstice Cammy White LoRA es un adaptador LoRA de bajo rango para generacion de imagenes de pixel art, desarrollado por ThalisAI sobre su modelo base Solstice 62M Pixel Art. El adaptador permite generar sprites y bustos de 32×32 pixeles del personaje Cammy White en multiples atuendos, proporciones y encuadres, manteniendo coherencia visual entre vistas frontales, traseras y de busto.
 
-El LoRA esta entrenado para generar sprites y retratos de 32x32 pixeles del personaje con varias combinaciones de vestuario (leotardo verde, gorra roja, guantes rojos, botas negras, top azul, chaqueta azul, mono verde, entre otras) y con dos proporciones de cuerpo distintas: proporciones de videojuego (cabeza mas grande y cuerpo mas corto) y proporciones de pelicula (figura mas alta). La palabra clave de activacion es `Cammy`, que debe colocarse al inicio del prompt, y la fuerza recomendada de partida es 1.0.
+El modelo resuelve un problema concreto: la generacion fiable de un personaje especifico con atributos consistentes (trenzas rubias, leotardo verde, boina roja) dentro de un pipeline de difusion de pixel art de bajo coste computacional. Al estar construido sobre un modelo base de 62 millones de parametros, el adaptador es extremadamente ligero y puede ejecutarse en hardware modesto.
 
-El adaptador es relevante porque ilustra el flujo de trabajo de personalizacion de modelos de difusion de pixel art de tamano reducido (62M de parametros) mediante LoRA de rango bajo (rango 6 tras reduccion desde rango 16), con preservacion previa del 50 % para limitar el olvido del modelo base. La deriva medida sin la palabra clave es de +3,3 % en perdida sobre 256 sprites no vistos, por debajo del umbral del 5 % que el autor considera aceptable.
+Su relevancia actual radica en que demuestra un flujo de trabajo completo de ajuste fino con LoRA sobre modelos de difusion pequenos: entrenamiento con preservacion previa, evaluacion de deriva sobre prompts no relacionados y compatibilidad con multiples codificadores de texto (Prism 60M, Prism 140M y T5Gemma 2B). La licencia Apache 2.0 facilita su uso comercial y su estudio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre modelo de difusion de pixel art (Solstice 62M); rango 6, capas de atencion y MLP (bloques `all`) |
-| Parametros totales | No disponible para el adaptador (el modelo base declara 62M de parametros) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
+| Parametros totales | No disponible (el adaptador usa rango 16 y alpha 16 sobre capas de atencion y MLP) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos del adaptador en fp32 y bf16 (`cammy-white.safetensors`, `cammy-white.bf16.safetensors`) |
-| Idiomas soportados | No disponible (los prompts del showcase estan en ingles) |
-| Licencia | Apache 2.0 (sobre los pesos del adaptador) |
-| Formato de pesos | safetensors |
+| Longitud de contexto | No disponible (modelo text-to-image, no de lenguaje) |
+| Tipos de cuantizacion | No disponible; se distribuyen pesos en fp32 y bf16 |
+| Idiomas soportados | No disponible (los prompts se proporcionan en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (fp32 y bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 6 (entrenado en rango 16 con alpha 16 y posteriormente reducido mediante el comando `reduce` del trainer de la release; la hoja de comparacion de semilla fija coincide visualmente con el fichero de rango 16) aplicado sobre las capas de atencion y MLP de todos los bloques del modelo base Solstice 62M, un modelo de difusion text-to-image de pixel art. El entrenamiento uso imagenes sinteticas generadas con Krea 2 y adaptadores de personaje de la comunidad, en vistas de cuerpo completo y retratos, con aproximadamente una de cada diez imagenes reservada para validacion.
+El adaptador es un LoRA de rango 16 y alpha 16 aplicado sobre las capas de atencion y MLP (bloques `all`) del modelo base Solstice 62M Pixel Art, un modelo de difusion text-to-image de 62 millones de parametros orientado a pixel art. Se publica con el rango completo entrenado. El adaptador es compatible tanto con la variante Regular como con Turbo del modelo base, y funciona con tres codificadores de texto distintos: Prism 60M, Prism 140M y T5Gemma 2B.
 
-La configuracion de entrenamiento fue: AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y despues constante), batch 16, mirroring activado y preservacion previa del 50 % (cada lote incluia un 50 % de dibujos del propio modelo base sobre los captions de entrenamiento sin la palabra clave). Se publico el paso 4.000 de una ejecucion de 5.000, seleccionado visualmente sobre hojas de semilla fija. La perdida de validacion paso de 0,1575 en el modelo base a 0,1150 en el guardado publicado. La deriva sin la palabra clave de activacion se midio en +3,3 % de perdida sobre 256 sprites ordinarios no vistos generados por el modelo base 1.0 (semilla 1234), frente a la perdida del modelo base sobre los mismos sprites y ruido.
+El entrenamiento se realizo sobre sprites sinteticos generados con Krea 2 (cuerpo completo, cintura arriba, busto y retrato), reservando aproximadamente una de cada diez muestras para validacion. Se aplico un 50% de preservacion previa usando dibujos del propio modelo base para las mismas leyendas sin el nombre del personaje, con el fin de reducir la deriva sobre prompts no relacionados. La optimizacion uso AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y luego constante), tamano de lote 16 y aumento de datos por espejo horizontal. Cada leyenda de entrenamiento fue codificada por uno de los tres codificadores de texto de forma aleatoria: T5Gemma 2B para la mitad de las filas, Prism 60M para un cuarto y Prism 140M para el otro cuarto.
+
+La version publicada corresponde al paso 4.000 de una ejecucion de 5.000 pasos. La perdida de validacion descendio de 0,1576 a 0,1125 (minimo de 0,1097 en el paso 5.000). Sobre 256 sprites ordinarios retenidos generados por el modelo base 1.0 sin el nombre del personaje, la perdida cambio un +4,3% respecto al base, dentro del umbral aceptable del 5% para medir deriva.
 
 ## Capacidades
 
-- Generacion de sprites de pixel art de 32x32 pixeles a partir de texto en ingles.
-- Generacion de retratos y vistas de cuerpo completo con orientacion frontal y trasera.
-- Control de proporciones anatomicas mediante las etiquetas `game proportions` (cabeza mas grande, cuerpo mas corto) y `film proportions` (figura mas alta).
-- Generacion de vestuario variado a partir del prompt: leotardo verde con o sin gorra roja y guantes rojos, top azul, chaquetas, mono verde, y vestuario no visto durante el entrenamiento como un impermeable amarillo.
-- Fijacion de identidad del personaje mediante la palabra clave `Cammy` al inicio del prompt, con fuerza de LoRA recomendada de 1.0.
-- Compatibilidad con las variantes Regular (normal) y Turbo del modelo base.
-- No dispone de capacidades de vision, audio, tool calling, razonamiento multi-paso ni agentes; es un adaptador estrictamente text-to-image.
-- Idiomas: no disponible; los ejemplos publicados estan en ingles.
+- Generacion de sprites de pixel art de 32×32 pixeles del personaje Cammy White en cuerpo completo, cintura arriba, busto y retrato.
+- Control de proporciones mediante palabras clave: `game proportions` (cabeza mas grande y cuerpo mas corto) y `film proportions` (figura mas estilizada).
+- Control de encuadre mediante terminos como `portrait`, `bust`, `waist-up` y `full body`.
+- Generacion de multiples atuendos: leotardo verde con o sin boina y guantes rojos, top azul, chaqueta azul, mono verde, mono azul, chaqueta azul y roja, y atuendos no vistos en entrenamiento como un impermeable amarillo.
+- Vistas frontales y traseras con coherencia del personaje (las trenzas rubias aparecen en todas las vistas traseras).
+- Compatibilidad con los modos Regular y Turbo del modelo base.
+- Compatibilidad con tres codificadores de texto: Prism 60M, Prism 140M y T5Gemma 2B.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo text-to-image.
 
 ## Casos de uso
 
-- Generacion de hojas de sprites para videojuegos 2D: el adaptador permite producir vistas frontales y traseras de cuerpo completo del personaje con proporciones de videojuego (`game proportions`), adecuadas para integrar en un motor de juego de pixel art sin trabajo de dibujo manual.
-- Creacion de retratos para dialogos e interfaces: con las proporciones por defecto (sin etiqueta de proporciones) se generan retratos de 32x32 utilizables como avatares en menus de seleccion de personaje o cajas de dialogo.
-- Prototipado rapido de variantes de vestuario: cambiar la descripcion de ropa en el prompt (leotardo verde, top azul, mono verde, chaqueta azul) permite explorar alternativas visuales con la identidad del personaje fija y sin reentrenar.
-- Pruebas de concepto de modelos de difusion pequenos: con un modelo base de 62M de parametros y un adaptador de rango 6, el conjunto es viable para experimentar en entornos con recursos limitados, por ejemplo en investigacion sobre adaptacion de modelos pequenos.
-- Evaluacion de tecnicas de LoRA con preservacion previa: el repositorio documenta la deriva sin activacion (+3,3 %) y la perdida de validacion (0,1575 a 0,1150), lo que lo hace util como referencia reproducible para estudiar el equilibrio entre fidelidad al concepto y olvido del modelo base.
-- Material educativo sobre flujos de personalizacion de personajes: los prompts exactos publicados, las hojas de comparacion con y sin la palabra clave y la configuracion de entrenamiento permiten reproducir el proceso completo, incluida la reduccion de rango de 16 a 6.
+- Generacion de sprites para videojuegos 2D: el adaptador produce sprites de 32×32 con vistas frontales y traseras coherentes, adecuados para personajes jugables en juegos de accion o lucha con estetica retro.
+- Creacion de hojas de personaje para prototipado: permite generar el mismo personaje en varios atuendos y encuadres con prompts controlados, acelerando la exploracion de diseno antes de la produccion final.
+- Ilustracion de avatares y retratos pixel art: con los encuadres `portrait` y `bust` se obtienen retratos de 32×32 para foros, perfiles o interfaces de usuario con estetica retro.
+- Produccion de assets para mods y juegos indie: al ser un LoRA ligero sobre un modelo de 62M, puede integrarse en pipelines de generacion masiva de assets en hardware consumer, reduciendo costes frente a modelos de difusion de miles de millones de parametros.
+- Demostracion de flujos de ajuste fino con LoRA: el repositorio incluye configuracion de entrenamiento, metricas de deriva y comparativas con el modelo base, lo que lo convierte en un caso de estudio reproducible para investigadores que trabajan con modelos de difusion pequenos.
+- Generacion de variantes de vestuario para narrativa visual: el modelo responde a atuendos no vistos durante el entrenamiento (como un impermeable amarillo), lo que permite ilustrar escenas con cambios de ropa sin reentrenar.
+- Integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes: permite a artistas tecnicos encadenar el adaptador con el modelo base y los codificadores de texto dentro de un grafo visual de generacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor publica metricas de entrenamiento y de deriva:
+No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos cuantitativos proporcionados son las metricas de entrenamiento:
 
 | Metrica | Valor |
 |---|---|
-| Guardado publicado | Paso 4.000 de una ejecucion de 5.000 |
-| Tamano del LoRA | Rango 6 (entrenado en rango 16, alpha 16, y reducido despues) |
-| Tasa de aprendizaje y batch | 2e-4, batch 16 |
-| Imagenes previas | 0,5 de cada lote (dibujos del modelo base sobre los captions de entrenamiento sin la palabra clave) |
-| Perdida de validacion | 0,1575 en el modelo base; 0,1150 con el guardado publicado, sobre sprites no vistos de este conjunto |
-| Deriva sin la palabra clave | +3,3 % (aceptable): perdida sobre 256 sprites ordinarios no vistos generados por el modelo base 1.0, sin la palabra clave, frente a la perdida del modelo base sobre los mismos sprites y ruido (semilla 1234) |
+| Paso publicado | 4.000 de 5.000 |
+| Rango y alpha del LoRA | 16 y 16 (rango completo entrenado) |
+| Codificadores de texto en entrenamiento | T5Gemma 2B (50%), Prism 60M (25%), Prism 140M (25%) |
+| Tasa de aprendizaje y lote | 2e-4, lote 16 |
+| Imagenes previas | 0,5 de cada lote |
+| Perdida de validacion | 0,1576 → 0,1125 (minimo 0,1097 en el paso 5.000) |
+| Deriva sobre 256 sprites retenidos | +4,3% frente al base (umbral aceptable: <5%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Al apoyarse en un modelo base de 62M de parametros y un adaptador de rango 6 en fp32 o bf16, la huella es reducida; el autor no publica cifras de VRAM.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita; el tamano del modelo base (62M de parametros) sugiere que es ejecutable en GPU de consumo, pero no se indica un listado concreto.
-- Opciones de despliegue: nodo LoRA de Pixel Art Nodes para ComfyUI (repositorio `thalismind/comfyui-pixel-art-nodes`) y el script `generate.py` del checkout del modelo base, invocado con `--lora` y `--prompt`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un LoRA sobre un modelo de difusion de 62M de parametros, la huella es muy reducida y cabe en GPUs consumer de gama baja y media.
+- GPU recomendadas: no se especifican modelos concretos; por el tamano del modelo base, cualquier GPU consumer con al menos 4-6 GB de VRAM deberia ser suficiente, aunque no se confirma en la documentacion.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas de gama media y baja, dado el tamano del modelo base (62M) y el formato bf16 del adaptador.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, y nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de imagen.
+- Latencia y throughput estimados: no disponibles. La model card menciona que el modo Turbo usa 20 pasos de muestreo y que el modo Regular con T5Gemma 2B es mas lento, pero no proporciona cifras de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
+No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (LoRA de personaje sobre modelo de difusion de pixel art de ~62M). Como referencia interna, el propio autor publica el modelo base sin adaptador:
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Cammy White LoRA (este) | Adaptador LoRA de rango 6 sobre base de 62M | No aplica (text-to-image) | Perdida de validacion 0,1150; deriva +3,3 % sin activacion | Apache 2.0 (adaptador) | Hugging Face, 0 descargas, 0 likes en la fecha de consulta |
-| Solstice 62M Pixel Art (modelo base) | 62M | No aplica (text-to-image) | Perdida de validacion 0,1575 | No disponible en la informacion | Hugging Face (`ThalisAI/solstice-62m-pixel-art`) |
-| Krea 2 Pixel Art LoRAs | No disponible | No aplica | No disponible | No disponible | Hugging Face (`ThalisAI/Krea-2-Pixel-Art-LoRAs`) |
-| Adaptadores de personaje de la comunidad para Krea 2 | No disponible | No aplica | No disponible | No disponible | Usados en el entrenamiento; no se enumeran en el repositorio |
-
-No se dispone de datos comparativos de otros adaptadores LoRA de personajes sobre el mismo modelo base.
+| Solstice Cammy White LoRA | LoRA rango 16 sobre base de 62M | No aplica (text-to-image) | Sin benchmarks publicados; deriva +4,3% frente al base | Apache 2.0 | Hugging Face (0 descargas, 19 likes) |
+| Solstice 62M Pixel Art (base) | 62M | No aplica (text-to-image) | Modelo base de referencia | No disponible en la informacion | Hugging Face |
+| Prism 60M / Prism 140M | 60M / 140M | No aplica | Codificadores de texto compatibles, no comparables como generadores | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Identidad del personaje sujeta a derechos de terceros: Cammy White es un personaje de *Street Fighter*. El repositorio no esta afiliado ni respaldado por Capcom y la licencia Apache 2.0 sobre los pesos del adaptador no concede derechos sobre el personaje, el nombre ni su imagen. Debe revisarse la normativa aplicable, especialmente en uso comercial.
-- Licencias de las herramientas de generacion de datos: las imagenes de entrenamiento son sinteticas generadas con Krea 2 y el LoRA de pixel art de ThalisAI, cuyos avisos de licencia aplican por separado a esas herramientas.
-- Resolucion y formato limitados: los sprites son de 32x32 pixeles, pensados para pixel art; no es apto para generacion de imagenes fotorrealistas ni de alta resolucion.
-- Dependencia del prompt en ingles y de la palabra clave: el personaje se activa colocando `Cammy` al inicio del prompt. El prompt debe estar en ingles segun los ejemplos publicados; la cobertura de otros idiomas no esta documentada.
-- Deriva sobre prompts no relacionados: aunque la deriva sin activacion es de +3,3 % (dentro del umbral del 5 %), el autor documenta cambios en prompts no relacionados, como la perdida de la pluma roja del caballero o de los destellos de una manzana.
-- Riesgo de alucinacion: no se documenta; como cualquier modelo de difusion, el resultado depende del prompt y de la semilla, y no garantiza fidelidad exacta al diseño canonico del personaje.
-- Sesgos conocidos: no se documentan en la informacion disponible.
-- Estado del repositorio: 0 descargas y 0 likes en la fecha de consulta, creado el 29 de diciembre de 2026; no hay evidencia publica de validacion por terceros.
-- No incluye imagenes fuente: el repositorio no contiene fotogramas de videojuego, fotogramas de pelicula ni otras imagenes fuente.
-- No se fusionan otros adaptadores: los pesos de los adaptadores de personaje usados para generar los datos no estan incluidos ni fusionados en este LoRA.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al entrenarse sobre sprites sinteticos de Krea 2, la estetica y la representacion del personaje estan condicionadas por la distribucion de ese generador.
+- Riesgo de alucinacion: como modelo de difusion, puede generar detalles inconsistentes en vistas traseras o atuendos no vistos; la model card indica que la mayoria de vistas traseras muestran las trenzas sobre una espalda real, pero no todas.
+- Limitaciones de contexto o idioma: los prompts estan documentados en ingles y no se declaran idiomas soportados; no hay garantia de que prompts en castellano funcionen igual.
+- Deriva sobre prompts no relacionados: aunque la preservacion previa limita el efecto, la model card documenta cambios en prompts sin el nombre del personaje (el caballero pierde la pluma roja y una manzana pierde los destellos), lo que indica cierta interferencia del adaptador.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el personaje Cammy White es propiedad intelectual de Capcom; la licencia del adaptador no cubre los derechos sobre el personaje, lo que supone un riesgo legal para uso comercial.
+- Caveats para produccion: el adaptador se publica en el paso 4.000 de 5.000, no en el minimo de perdida de validacion (paso 5.000); el modo Regular con T5Gemma 2B es mas lento y el codificador T5Gemma 2B es una descarga con acceso restringido (gated).
+- El repositorio figura con 0,0 GB de tamano y 0 descargas, lo que sugiere que los pesos pueden no estar disponibles o el repositorio es muy reciente.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/ThalisAI/solstice-cammy-white-lora
-- Modelo base Solstice 62M Pixel Art: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=cammy-white
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Krea 2 Pixel Art LoRAs: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Configuracion de entrenamiento: `train-config.json` (en el repositorio del adaptador)
-- Prompts exactos del showcase: `prompts.txt` (en el repositorio del adaptador)
-- Licencia: `LICENSE` (Apache 2.0 en el repositorio del adaptador)
+- Nodos de pixel art para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes

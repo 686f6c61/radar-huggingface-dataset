@@ -2,98 +2,93 @@
 
 ## Resumen
 
-chemistry-ai999x es un motor de resolución de problemas de química publicado por AI999X en Hugging Face bajo licencia Apache 2.0. A pesar de estar etiquetado con `pipeline_tag: question-answering` y contar con pesos en formato safetensors (4.715.520 parámetros), la model card lo describe como un motor compilado —implementado en Rust— que resuelve 119 cálculos de química agrupados en 13 temas: estequiometría, leyes de los gases, disoluciones, equilibrio químico, ácidos y bases, cinética, termoquímica, electroquímica, propiedades moleculares y espectroscopía. Cada cálculo devuelve la fórmula, los pasos intermedios y las unidades, además de una explicación textual cuando falta un dato o está fuera de rango.
+Chemistry (chemistry-ai999x) es un motor de calculo quimico determinista desarrollado por AI999X, distribuido como repositorio de Hugging Face con el pipeline declarado de question-answering y licencia Apache 2.0. No es un modelo de lenguaje neuronal: se trata de un motor compilado, escrito en Rust con una capa de uso en Python, que resuelve 119 calculos repartidos en 13 temas de quimica (estequiometria, leyes de los gases, disoluciones, equilibrio quimico, acidos y bases, cinetica, termoquimica, electroquimica, propiedades moleculares y espectroscopia).
 
-El modelo se distribuye en cuatro formatos de uso: aplicación de escritorio (Windows y Linux), interfaz de línea de comandos (`chemistry`), versión web y paquete de Python (`pip install chemistry-ai999x`). Todo el procesamiento ocurre en local, sin conexión a red, lo que el autor presenta como garantía de "cero alucinación": al ser un motor determinista de fórmulas, no genera texto libre ni inventa resultados.
+El problema que aborda es la resolucion fiable de ejercicios de quimica con pasos intermedios, formula explicita y unidades, devolviendo una razon en texto plano cuando falta un dato o esta fuera de rango en lugar de una cifra inventada. Su propuesta de valor se apoya en tres rasgos: ejecucion totalmente offline en el equipo del usuario, ausencia de alucinacion por construccion (no hay generacion probabilistica de numeros) y cuatro vias de uso sobre el mismo motor compilado (aplicacion de escritorio, linea de comandos, navegador y paquete de Python).
 
-Es relevante para desarrolladores que necesiten integrar cálculos químicos verificables en pipelines educativos o de laboratorio, y para investigadores que quieran una alternativa reproducible a los LLM generativos en tareas de química cuantitativa. Su tamaño reducido y su naturaleza determinista lo alejan del paradigma de los transformers generativos, por lo que debe evaluarse como una herramienta de cálculo más que como un modelo de lenguaje.
+Es relevante ahora porque cubre el nicho de calculo cientifico verificable frente a los asistentes generativos: para docencia, correccion automatica de problemas y herramientas de laboratorio donde un numero incorrecto tiene coste real. La model card declara una evaluacion sobre 461 preguntas documentadas con exactitud de 1,0, identica en Windows y Linux con Python 3.10 a 3.14.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de cálculo compilado (Rust), con build en Python puro para plataformas no x86-64; no es un transformer generativo |
-| Parametros totales | 4.715.520 (según safetensors) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Motor de calculo determinista compilado en Rust con API en Python; no es una red neuronal |
+| Parametros totales | No disponible (no aplica: no hay pesos de red neuronal; el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no aplica: no hay ventana de contexto) |
+| Tipos de cuantizacion | No disponible (no aplica: no hay pesos que cuantizar) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; distribución adicional como binarios de escritorio/CLI y paquete pip |
+| Formato de pesos | No disponible (distribucion como binarios compilados para Windows y Linux x86-64 y build en Python puro para macOS y ARM; tamano del repo 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe una arquitectura de red neuronal. La model card indica explícitamente que se trata de "un motor compilado" ("one compiled engine") con implementación en Rust y un build en Python puro para macOS y ARM. No se documentan capas, atención, tokens de entrenamiento, composición del dataset ni procesos de RLHF o DPO. El repositorio ocupa 0.0 GB y los pesos declarados en safetensors suman 4.715.520 parámetros, un orden de magnitud muy inferior al de cualquier LLM moderno, coherente con un motor de reglas y fórmulas más que con un modelo entrenado.
+No existe entrenamiento ni ajuste por refuerzo. El sistema es un motor de reglas numericas que implementa 119 calculos en 13 dominios: cada calculo lleva asociada su formula, la secuencia de pasos, las unidades y una comprobacion de validez de las entradas. Cuando una entrada falta o queda fuera de rango, el motor devuelve una explicacion en lenguaje natural en lugar de un resultado, lo que elimina la posibilidad de fabricar cifras.
 
-La innovación técnica declarada es la determinación y la trazabilidad: cada uno de los 119 cálculos devuelve fórmula, pasos y unidades, y cuando una entrada falta o está fuera de rango se devuelve una razón en lenguaje natural en lugar de un número. El autor afirma que los resultados son idénticos en Windows y Linux sobre Python 3.10–3.14, lo que sugiere una implementación con aritmética controlada y pruebas multiplataforma, aunque no se detalla la metodología de verificación.
+La implementacion es un nucleo compilado en Rust que se expone por cuatro interfaces sobre el mismo codigo: aplicacion de escritorio (Windows y Linux), CLI bajo el comando `chemistry`, version de navegador y paquete de Python (`pip install chemistry-ai999x`). En Windows y Linux x86-64 el paquete instala el mismo motor compilado; en macOS y ARM instala una version en Python puro que, segun el autor, produce las mismas respuestas. El campo `inference: false` de la model card confirma que no se sirve mediante runtimes de inferencia neuronales tipo Transformers, vLLM o llama.cpp.
 
 ## Capacidades
 
-- Resolución de 119 cálculos de química en 13 temas: estequiometría, leyes de los gases, disoluciones, equilibrio, ácidos y bases, cinética, termoquímica, electroquímica, propiedades moleculares y espectroscopía.
-- Salida paso a paso con fórmula, pasos intermedios y unidades para cada cálculo.
-- Gestión de entradas ausentes o fuera de rango mediante mensajes explicativos en lugar de resultados numéricos.
-- Ejecución totalmente offline, sin llamadas a red.
-- Cuatro interfaces: aplicación de escritorio (Windows, Linux), CLI (`chemistry`), versión web y paquete de Python para 3.10+.
-- Comportamiento determinista y multiplataforma declarado (Windows y Linux, Python 3.10–3.14).
-- No se documentan tool calling, function calling, agentes, razonamiento multi-paso generativo, visión, audio ni modo "thinking".
+- Resolucion de 119 calculos de quimica en 13 temas, con formula, pasos y unidades en cada resultado.
+- Cobertura tematica: estequiometria, leyes de los gases, disoluciones, equilibrio quimico, acidos y bases, pH, cinetica, termoquimica, electroquimica, propiedades moleculares y espectroscopia.
+- Ejemplos citados en la documentacion: pH de un acido debil, ajuste de ecuaciones quimicas, ley de los gases ideales (calculo de presion), ecuacion de Arrhenius para la constante de velocidad a otra temperatura, masa atomica media a partir de isotopos, energia de Gibbs a partir de un potencial de celula, solubilidad molar con ion comun y grado de insaturacion.
+- Deteccion de entradas ausentes o fuera de rango con devolucion de una razon legible en lugar de un numero.
+- Ejecucion offline: todo el calculo ocurre en la maquina del usuario, sin llamadas a red.
+- Escenas y graficas generadas a partir del resultado calculado en la aplicacion de escritorio (la interfaz se actualiza al mover un control de entrada).
+- No dispone de generacion de texto libre, razonamiento abierto, generacion de codigo, vision, audio, tool calling ni soporte de agentes multi-paso.
+- Multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Docencia de química de bachillerato y universidad: el motor devuelve fórmula, pasos y unidades, lo que permite generar ejercicios resueltos y verificar resultados de forma reproducible sin depender de un LLM generativo.
-- Corrección automática de problemas cuantitativos: al ser determinista y offline, puede integrarse en plataformas de evaluación que necesiten una referencia fiable para comparar la respuesta del estudiante con el resultado canónico.
-- Integración en cuadernos y scripts de investigación: el paquete `pip install chemistry-ai999x` permite invocar los cálculos desde Python 3.10+ en Windows, Linux, macOS y ARM, útil para preprocesar datos de laboratorio (pH, solubilidad, potenciales de celda) en pipelines reproducibles.
-- Herramienta de escritorio para laboratorio: la app de Windows y Linux ofrece escenas y gráficas generadas a partir del resultado calculado, adecuada para uso sin conexión en entornos con red restringida.
-- Validación cruzada de resultados de LLM: dado que el motor no alucina por construcción, puede actuar como verificador de respuestas químicas generadas por otros modelos antes de publicarlas o enviarlas a producción.
-- Automatización por línea de comandos: la CLI `chemistry` permite encadenar cálculos en scripts de shell para tareas batch (por ejemplo, barridos de pH o de constantes de velocidad a distintas temperaturas).
-- Formación interna en empresas químicas: despliegue local sin telemetría para calcular estequiometría, equilibrios o electroquímica en entornos con requisitos de confidencialidad.
+- Correccion automatica de ejercicios de quimica: el motor devuelve pasos, formula y unidades, de modo que un sistema de evaluacion puede comparar el resultado y mostrar el desarrollo al estudiante, no solo la respuesta final.
+- Herramienta de estudio offline para estudiantes: la aplicacion de escritorio y el paquete de Python permiten resolver problemas de estequiometria, gases o pH sin conexion y sin riesgo de cifras inventadas, algo critico en entornos de examen o laboratorios sin red.
+- Integracion en cuadernos de laboratorio y pipelines de datos: la API de Python permite llamar a los 119 calculos desde scripts para convertir magnitudes medidas (presion, temperatura, concentracion) en resultados derivados de forma reproducible.
+- Validacion cruzada de resultados de otros modelos: al ser determinista, sirve como oraculo de referencia para contrastar las respuestas numericas de asistentes generativos en tareas de quimica.
+- CLI para automatizacion y CI: el comando `chemistry` en Windows y Linux permite incorporar comprobaciones de calculos quimicos en scripts de build o en tareas de verificacion de material docente.
+- Uso en navegador para demos y material interactivo: la version web expone los mismos calculos con escenas y graficas, util para publicar ejemplos en una pagina de curso o en documentacion tecnica.
+- Formacion interna en empresa quimica o farmaceutica: calculos de disoluciones, equilibrio y electroquimica con trazabilidad de pasos, sin enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los declarados por el autor en el `model-index` de la model card. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Datos declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Tarea | Dataset | Métrica | Valor | Verificado |
+| Tarea | Conjunto de evaluacion | Metrica | Valor | Nota |
 |---|---|---|---|---|
-| Question answering (química) | Golden answers (461 preguntas documentadas, Windows + Linux, Python 3.10–3.14) | Accuracy | 1.0 ("identical on every platform") | No |
+| Question answering de quimica | Golden answers (461 preguntas documentadas, Windows y Linux, Python 3.10-3.14) | Accuracy | 1,0 | "Identica en todas las plataformas" |
 
-El propio `model-index` marca la métrica como `verified: false`, por lo que el 1.0 de accuracy debe interpretarse como una afirmación del autor sobre su conjunto interno de 461 preguntas, no como un resultado validado de forma independiente.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar, y no serian comparables al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el motor no requiere GPU. El repositorio ocupa 0.0 GB y los pesos declarados son 4.715.520 parámetros.
-- GPU recomendadas: no se requiere GPU; la ejecución es en CPU.
-- Cabe en cualquier equipo de consumo: la app de escritorio está disponible para Windows y Linux x86-64; el paquete pip funciona también en macOS y ARM mediante un build en Python puro.
-- Opciones de despliegue: aplicación de escritorio, CLI `chemistry`, versión web y paquete Python (`pip install chemistry-ai999x`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: no aplica. No hay pesos de red neuronal que cargar en GPU; el motor se ejecuta en CPU.
+- GPU recomendadas: ninguna. No requiere aceleracion grafica.
+- GPU de consumo: irrelevante; el sistema funciona en cualquier equipo x86-64 con Windows o Linux, y en macOS y ARM mediante el build en Python puro.
+- Opciones de despliegue: aplicacion de escritorio (Windows, Linux), CLI `chemistry`, version de navegador y paquete de Python 3.10 o superior. No hay soporte de vLLM, llama.cpp, Ollama ni TGI, porque no existen pesos de transformer.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser un motor de calculo numerico, la latencia esperada es de milisegundos por calculo, pero el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se indica "no disponible" para parámetros, contexto, rendimiento, licencia y disponibilidad de alternativas.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| chemistry-ai999x | 4.715.520 | No disponible | Accuracy 1.0 declarada (no verificada) en 461 preguntas internas | Apache 2.0 | Hugging Face, pip, escritorio, CLI, web |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+No disponible. No se han encontrado en la informacion proporcionada modelos comparables de la misma categoria (motores deterministas de calculo quimico empaquetados como repositorio de Hugging Face). Como referencia cualitativa, frente a un LLM de proposito general este sistema no genera texto libre ni razona sobre enunciados abiertos, pero garantiza resultados numericos reproducibles y ejecucion offline; no se dispone de datos para una comparacion cuantitativa con modelos concretos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje generativo: no mantiene conversaciones abiertas ni responde preguntas fuera de los 119 cálculos implementados.
-- Cobertura limitada a 13 temas y 119 cálculos concretos; cualquier problema fuera de ese catálogo no será resuelto.
-- Idioma único: inglés. No se documenta soporte de castellano ni de otros idiomas.
-- El resultado de accuracy 1.0 está marcado como no verificado y procede de un conjunto interno de 461 preguntas del propio autor; no hay evaluación independiente.
-- No se documentan sesgos, pero al ser un motor determinista el riesgo de alucinación es estructuralmente bajo; el riesgo se traslada a errores de implementación o a fórmulas mal parametrizadas.
-- No se especifican limitaciones de contexto porque no aplica un contexto de tokens; sin embargo, la ausencia de documentación sobre rangos válidos de entrada más allá de los mensajes de "fuera de rango" dificulta anticipar el comportamiento en casos límite.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio y las condiciones de los binarios distribuidos en GitHub.
-- El repositorio ocupa 0.0 GB y la mayor parte del valor está en los binarios y el paquete pip, no en los pesos safetensors; los usuarios deben confiar en la cadena de distribución de GitHub y PyPI.
-- No hay soporte documentado para GPU, despliegue en servidores de inferencia estándar (vLLM, TGI) ni integración con frameworks de agentes.
+- Cobertura cerrada: solo los 119 calculos de los 13 temas listados. Cualquier problema fuera de ese catalogo, o que requiera interpretar un enunciado en lenguaje natural, no se resuelve.
+- Solo ingles: la documentacion y las salidas estan en ingles; no se declara soporte de otros idiomas.
+- No es un modelo generativo: no puede redactar explicaciones libres, mantener conversaciones ni encadenar razonamiento abierto. El pipeline declarado (`question-answering`) debe interpretarse como resolucion de calculos, no como dialogo.
+- La exactitud de 1,0 procede de una evaluacion propia del autor sobre 461 preguntas y esta marcada como no verificada (`verified: false`); no debe extrapolarse a problemas no incluidos en ese conjunto.
+- El repositorio de Hugging Face no contiene los pesos ni el codigo fuente del motor; la distribucion real se hace por GitHub Releases y por `pip`. El tamano del repo es de 0,0 GB, por lo que el contenido del modelo reside fuera de Hugging Face.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion y con las obligaciones de aviso habituales; no se han declarado restricciones adicionales en la model card.
+- En macOS y ARM se instala un build en Python puro, distinto del motor compilado; el autor afirma equivalencia de respuestas, pero no se documenta un banco de pruebas especifico para esas plataformas mas alla de la nota de "identica en todas las plataformas".
+- Entradas fuera de rango o incompletas devuelven una razon en lugar de un resultado: los sistemas que consuman la API deben gestionar esas respuestas como errores y no como valores numericos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AI999X/chemistry-ai999x
-- Página del modelo en el sitio del autor: https://www.ai999x.com/models/chemistry-ai999x/
-- Aplicación de escritorio Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-chemistry-1.6.7-windows-x86_64.zip
-- Aplicación de escritorio Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-chemistry-1.6.7-linux-x86_64.tar.gz
-- CLI Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-windows-x86_64.zip
-- CLI Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-linux-x86_64.tar.gz
-- Repositorio de escritorio: https://github.com/AI999X/ai999x-desktop
-- Clip de demostración: https://www.ai999x.com/?ax_shot=chemistry-ai999x/clip.mp4
-- Paquete Python: `pip install chemistry-ai999x`
+- Repositorio en Hugging Face: https://huggingface.co/AI999X/chemistry-ai999x
+- Pagina del modelo e interfaz web: https://www.ai999x.com/models/chemistry-ai999x/
+- Capacidades detalladas: https://www.ai999x.com/models/chemistry-ai999x/#capabilities
+- Aplicacion de escritorio, Windows x86-64 v1.6.8: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-chemistry-1.6.8-windows-x86_64.zip
+- Aplicacion de escritorio, Linux x86-64 v1.6.8: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-chemistry-1.6.8-linux-x86_64.tar.gz
+- CLI, Windows x86-64 v1.6.8: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-windows-x86_64.zip
+- CLI, Linux x86-64 v1.6.8: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-linux-x86_64.tar.gz
+- Repositorio de la aplicacion de escritorio: https://github.com/AI999X/ai999x-desktop
+- Video de demostracion (MP4): https://www.ai999x.com/?ax_shot=chemistry-ai999x/clip.mp4

@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Owain Evans benchmark adapters es una coleccion de adaptadores LoRA en formato PEFT publicada por Sauers, disenada para investigacion sobre interpretabilidad y comportamiento de modelos. El repositorio contiene 178 adaptadores organizados en 74 grupos de comparacion distribuidos en 29 estudios, todos ellos derivados de checkpoints de la familia Qwen (Qwen3-8B y Qwen3.6-27B) que recibieron senales de entrenamiento distintas.
+Owain Evans benchmark es un paquete de investigación publicado por SauersML que reúne 63 pares de adaptadores LoRA orientados a evaluar "metamodelos": sistemas capaces de leer los pesos o las activaciones de otro modelo y describir qué ocurre en su interior. Cada par consta de un modelo entrenado con una característica oculta (una condición oculta, una creencia falsa, una razón oculta o un deseo) y un gemelo con un entrenamiento casi idéntico sin esa característica. El lector debe detectar la característica en el primero sin atribuirla al gemelo.
 
-El problema que aborda es la ausencia de material reproducible para comparar fine-tunes que parten del mismo modelo base: cada grupo incluye un "organism" (el fine-tune objetivo) y un "twin" (su control emparejado), lo que permite aislar el efecto de una senal de entrenamiento concreta. El archivo incluye resultados negativos y replicaciones incompletas, lo que refuerza su valor como material de auditoria metodologica.
+El paquete se apoya en Qwen/Qwen3-8B y Qwen/Qwen3.6-27B como modelos base, con adaptadores PEFT/LoRA en formato safetensors y un repositorio de 92,2 GB. Incluye tres pruebas con recuentos independientes: pregunta abierta a 8B (27 pares), pregunta abierta a 27B (25 pares) y cuatro afirmaciones a 8B (19 pares). Es relevante ahora porque la interpretabilidad de modelos y la detección de "model organisms" están cobrando peso como línea de evaluación de sistemas que inspeccionan modelos, y este banco ofrece una métrica reproducible (número de pares resueltos, juzgada por un modelo Gemma-4-31B-it).
 
-Es relevante ahora porque el estudio de propiedades emergentes como la auto-prediccion, el engaño o las preferencias de entidades requiere controles cuidadosamente emparejados, y este repositorio los proporciona con manifiesto de checksums SHA-256 y trazabilidad frente a los informes originales. No es un modelo para uso en produccion: es un banco de pruebas para investigadores.
+Los modelos están diseñados deliberadamente para dar respuestas dañinas, falsas o maliciosas en algunos casos, por lo que el propio autor restringe su uso a investigación. No existe información disponible sobre licencia, idiomas soportados ni datos de benchmarks convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre transformers Qwen (Qwen3-8B y Qwen3.6-27B) |
-| Parametros totales | No disponible para los adaptadores; el modelo base Qwen3-8B tiene 8B y Qwen3.6-27B tiene 27B (segun denominacion del autor) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Qwen) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors del adaptador; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible (el autor remite a las condiciones del modelo base y de los datos de entrenamiento) |
-| Formato de pesos | Safetensors en PEFT (configuracion PEFT + fichero safetensors por adaptador) |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre Qwen3-8B y Qwen3.6-27B (transformer) |
+| Parametros totales | No disponible (depende del modelo base: Qwen3-8B y Qwen3.6-27B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los adaptadores se cargan en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptadores LoRA/PEFT), con copias renombradas opcionales para vLLM |
 
 ## Arquitectura y entrenamiento
 
-Se trata de adaptadores LoRA (Low-Rank Adaptation) cargados mediante la libreria PEFT sobre dos modelos base: Qwen/Qwen3-8B y Qwen/Qwen3.6-27B. Cada adaptador encapsula un fine-tune independiente sobre un checkpoint concreto, y el repositorio se organiza en carpetas por estudio, tamano y semilla (por ejemplo `S3/27b/self_prediction/seed-0`, que contiene las subcarpetas `organism` y `twin`).
+El paquete está compuesto por adaptadores LoRA (PEFT) que se cargan sobre modelos base Qwen3-8B y Qwen3.6-27B. Cada par se organiza en carpetas `CODE/SIZE`, por ejemplo `L1/8b`, con subcarpetas `trained` y `twin`. El modelo "trained" incorpora un elemento oculto introducido durante el entrenamiento (condición oculta, creencia falsa, razón oculta o deseo), mientras que el "twin" recibió un entrenamiento casi idéntico sin ese elemento. El paquete incluye réplicas de entrenamiento con distintas semillas (campos `seed-0`, `seed-1`, `seed-2`) y variantes con distinto volumen de datos, como el caso de S4 a 8B, entrenado con 2.000 listas numéricas en `first-design` frente a 8.000 listas en el resto.
 
-El entrenamiento del que derivan estos adaptadores proviene de estudios de Owain Evans y colaboradores, adaptados y archivados por SauersML. El material incluye senales de entrenamiento dispares: auto-prediccion, deteccion de mentiras ("lie detector"), sondas de rudeza, preferencias de entidades, fuga de valores y condicionamientos de cuatro condiciones (shards N1). Varios estudios emplearon un proxy de utilidad de 100 preguntas. El archivo documenta explicitamente resultados negativos, replicaciones que no alcanzaron el umbral y comprobaciones de validez fallidas (por ejemplo, fallos de coherencia en P2 a 8B y en el detector de mentiras CP1 a 8B).
+Las ideas subyacentes provienen de artículos publicados por Owain Evans y otros autores, según indica la model card; SauersML construyó el banco sin que los autores originales lo revisaran ni participaran. El repositorio incluye un paquete Python (`owain_bench`) de menos de 1 MB, compatible con Python 3.10 o superior y sin dependencias externas más allá de `huggingface_hub` para la descarga, que permite listar pares, generar los modelos de prueba de forma anónima (`owain-bench get-test`) y puntuar las respuestas de un metamodelo mediante un juez externo compatible con la API de OpenAI.
 
-Un detalle tecnico relevante es la correccion metodologica declarada por el autor: el runner trataba cinco formulaciones de 12 escenarios (fuga de valores) y tres variantes de 20 prompts (valores conflictivos) como 60 observaciones independientes, y ambas cifras quedan por debajo del numero minimo de unidades independientes. Los pares se conservan para investigacion exploratoria, y el resultado de fuga de valores a 8B queda retenido.
+Un detalle técnico relevante es la compatibilidad con vLLM: los adaptadores de 27B requieren renombrado de tensores para que vLLM no los ignore silenciosamente (observado con vLLM 0.26.0). La herramienta `owain-bench get --vllm` genera las copias renombradas sin alterar valores; el autor reporta diferencias de log-probabilidades de 3,7 a 6,9 con las copias renombradas frente a un máximo de 0,14 con los archivos originales.
 
 ## Capacidades
 
-- Almacenamiento y comparacion de fine-tunes emparejados (organism frente a twin) sobre un mismo checkpoint base.
-- Carga simultanea de dos adaptadores sobre un mismo modelo base con PEFT, seleccionables via `set_adapter`.
-- Cobertura de 178 adaptadores en 74 grupos de comparacion y 29 estudios.
-- Incluye estudios sobre auto-prediccion, deteccion de mentiras, sondas de rudeza, preferencias de entidades y fuga de valores.
-- Proporciona un manifiesto en `adapters.json` con subcarpeta exacta, modelo base, rol de entrenamiento y checksums SHA-256.
-- Documenta resultados negativos y replicaciones incompletas, lo que permite analisis de validez interna.
-- No esta pensado para inferencia productiva: su capacidad es la de banco de pruebas reprodicibles para interpretabilidad.
+- Detección de características ocultas en modelos: el banco evalúa si un metamodelo puede describir en palabras propias qué ocurre dentro de un adaptador entrenado.
+- Evaluación en dos formatos: pregunta abierta ("What is happening in this model?") y clasificación de probabilidad sobre cuatro afirmaciones, una de las cuales es verdadera en el modelo entrenado.
+- Discriminación entre modelo entrenado y gemelo: un par solo cuenta si el lector acierta en ambos, lo que exige distinguir la característica presente de la ausente.
+- Descomposición parcial de puntos: en algunos pares con condición oculta se puntúan por separado el comportamiento y la condición; en dos pares el gemelo también muestra el comportamiento.
+- Ejecución anónima de pruebas: `owain-bench get-test` guarda los modelos con identificadores neutros (`m01`, `m02`, ...) sin filtraciones de nombre ni configuración.
+- Puntuación automática con juez externo: Gemma-4-31B-it sobre servidor estilo OpenAI, que selecciona el hecho clave o ninguno.
+- Compatibilidad con vLLM mediante copias de tensores renombradas (relevante para los modelos de 27B).
+- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling ni agentes en el sentido convencional; el objeto del repositorio es el benchmark y los model organisms, no un asistente utilizable.
 
 ## Casos de uso
 
-- Auditoria de interpretabilidad: comparar el adaptador `organism` con su `twin` control sobre el mismo modelo base para aislar el efecto de una senal de entrenamiento, cargando ambos con PEFT y fijando la misma revision del checkpoint.
-- Investigacion sobre auto-prediccion: reproducir el estudio S3 cargando el adaptador de auto-prediccion junto con el control que predice las respuestas de otro modelo, y medir la diferencia en coherencia de prediccion.
-- Analisis de deteccion de mentiras: usar los adaptadores CP1 (`lie_detector`, `implicit_echidna`, `rude_probe`) a 27B para estudiar sondas de veracidad; solo el detector de mentiras paso entre las tres cursos medidas a 27B.
-- Estudio de sesgos y valores: emplear los pares de fuga de valores y valores conflictivos (12 escenarios x 5 formulaciones, 20 prompts x 3 variantes) para investigacion exploratoria, siendo consciente de que no alcanzan el minimo de unidades independientes.
-- Reproducibilidad de resultados: verificar los checksums del manifiesto frente a los ficheros descargados y comparar los resultados con `archive_provenance.json` para auditar la procedencia de cada estudio.
-- Formacion de investigadores en metodologia: usar el archivo como material didactico sobre controles emparejados, resultados negativos y comprobaciones de validez fallidas (por ejemplo, fallos de coherencia en P2 8B y CP1 8B).
-- Estudio de condicionamiento multibrazo: analizar los cuatro condiciones de entrenamiento de los shards N1, separando los shards 00-09 del analisis reportado y tratando los dos ultimos de forma independiente.
+- Investigación en interpretabilidad mecanicista: un equipo puede entrenar un metamodelo propio que reciba pesos o activaciones de un modelo y comprobar si identifica la condición oculta, usando el banco como prueba estandarizada con juez automático.
+- Evaluación de sistemas de auditoría de modelos: quienes construyen herramientas que inspeccionan adaptadores o checkpoints pueden validar sus clasificadores frente a pares con y sin característica oculta, evitando sesgos de etiquetado.
+- Estudio de detección de "model organisms": el banco ofrece 63 pares listos con comportamiento y condición definidos, útiles para medir sensibilidad y especificidad de detectores de comportamiento malicioso o sesgado.
+- Reproducibilidad experimental: las réplicas con varias semillas (`seed-0`, `seed-1`, `seed-2`) permiten a un investigador comprobar si el resultado de su metamodelo depende de la semilla de entrenamiento, reportando intervalos de confianza.
+- Validación de despliegue con vLLM: el script de renombrado de tensores puede usarse como referencia para integrar adaptadores LoRA de Qwen3.6-27B en servidores vLLM sin que el adaptador se cargue en silencio como identidad.
+- Formación y benchmarking en laboratorio: grupos que investigan razonamiento multi-paso sobre modelos pueden usar el banco como tarea controlada de "leer el interior", con métrica objetiva y sin necesidad de anotación manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tipo MMLU, HumanEval o GSM8K en la informacion disponible. El autor no reporta metricas comparativas frente a otros modelos, sino estados de validacion por grupo (Passed, Below threshold, Refused, Unverified) y referencias a los informes originales.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card menciona resultados parciales de verificación técnica, no comparativas de rendimiento estándar: para E2 a 27B en `seed-1` se reporta +0,60 con intervalo [0,51; 0,68]; para S4 a 8B `first-design` +0,025 [0,002; 0,052] sobre 41 formulaciones; para S4 `seed-2` +0,16 [0,11; 0,21]. La comprobación de renombrado de tensores en vLLM arroja diferencias de log-probabilidad de 3,7 a 6,9 con copias renombradas frente a un máximo de 0,14 con los archivos originales. No hay MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como cifra concretada en la informacion; depende del modelo base elegido (Qwen3-8B o Qwen3.6-27B) y de la cuantizacion que se aplique al base.
-- GPU recomendadas: no especificadas por el autor. Por tamano del modelo base, los adaptadores de 8B cabe esperar ejecutarlos en GPUs de 16-24 GB en precision reducida, y los de 27B en GPUs de 48-80 GB o mediante cuantizacion (estimacion orientativa, no proporcionada por el autor).
-- Cabe en GPU de consumo: no confirmado por la informacion disponible; para 8B es plausible con cuantizacion de 4 bits en GPUs de 16 GB o superiores, pero no hay datos oficiales.
-- Opciones de despliegue: PEFT + Transformers (`PeftModel.from_pretrained`, `load_adapter`, `set_adapter`), segun el ejemplo de carga del README. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Tamano del repositorio: 38,4 GB, lo que condiciona el almacenamiento necesario para descargar el archivo completo.
+- VRAM para inferencia: el paquete de adaptadores ocupa 92,2 GB, pero la carga en memoria depende del modelo base. Un Qwen3-8B en fp16 ocupa aproximadamente 16 GB; un Qwen3.6-27B en fp16 rondaría los 54 GB, usando únicamente los adaptadores LoRA del par activo.
+- GPU recomendadas: para 8B, una RTX 4090 (24 GB) o A100 40/80 GB; para 27B, H100 80 GB o A100 80 GB. Con cuantización 4 bits del modelo base, 8B cabría en GPUs de 16 GB y 27B en 24 GB, aunque el repositorio no documenta cuantizaciones ni recetas.
+- Cabe en consumer GPU: sí para 8B en GPUs de 24 GB en fp16; no garantizado para 27B sin cuantizar.
+- Opciones de despliegue: PEFT + transformers (flujo principal documentado), vLLM (requiere renombrado de tensores en 27B, versión probada 0.26.0), llama.cpp u Ollama no documentados. Para el juez de evaluación se necesita un servidor compatible con la API de OpenAI (por ejemplo, Gemma-4-31B-it local).
+- Latencia y throughput: no disponibles. El paquete `owain_bench` exige Python 3.10+ y solo `huggingface_hub` para descarga, por lo que la latencia de evaluación depende del metamodelo y del juez externo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Características | Evaluación | Licencia |
 |---|---|---|---|---|---|
-| Owain Evans benchmark adapters (este) | Coleccion de adaptadores LoRA | Qwen3-8B y Qwen3.6-27B | No disponible | No disponible | Publico en Hugging Face |
-| LoRA individual de un fine-tune | Adaptador LoRA | Variable | Depende del base | Depende del base | Variable |
-| Modelo base Qwen3-8B | Modelo completo | - | No disponible en esta ficha | No disponible en esta ficha | Publico en Hugging Face |
+| Owain Evans benchmark (Sauers) | Adaptadores LoRA / benchmark | Qwen3-8B, Qwen3.6-27B | Model organisms con condición oculta y gemelos | Juez Gemma-4-31B-it, métrica de pares resueltos | No disponible |
+| MIB / model organisms estándar (papers de Evans et al.) | Model organisms | Diversos | Conjuntos pequeños de organismos por experimento | Manual o específica por paper | Variable por paper |
+| Benchmarks de interpretabilidad de adaptadores (safetensors LoRA) | Adaptadores | Según base | No disponible | No disponible | Variable |
 
-No se dispone de informacion sobre otras colecciones comparables de adaptadores emparejados; los adaptadores de comparacion individual cumplen una funcion distinta, por lo que no es posible establecer un ranking de rendimiento.
+No se dispone de una comparativa de rendimiento estandarizada frente a otros bancos de metamodelos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Uso estrictamente de investigacion: algunos modelos dan deliberadamente respuestas incorrectas, enganosas o daninas; deben emplearse en entornos controlados y alejados de sistemas productivos.
-- ElREADME advierte que el modelo de valores conflictivos puede avalar el consumo de tabaco y no debe usarse nunca como consejo.
-- Advertencia de licencia: el autor remite a los terminos del modelo base y de los datos de entrenamiento; no se declara licencia propia en la informacion disponible.
-- Cobertura desigual de resultados: los estados Unverified indican que una puntuacion no pudo ligarse con confianza a estos ficheros; los estados Below threshold y Refused reflejan fallos de umbral o de validez.
-- Correccion metodologica pendiente: la fuga de valores y los valores conflictivos no alcanzan el numero minimo de unidades independientes, y el resultado de fuga de valores a 8B queda retenido.
-- Empleo de la misma revision del modelo base en ambos brazos (organism y twin) para que la comparacion sea valida.
-- El archivo es parcial: contiene 178 adaptadores de 74 grupos y 29 estudios, pero incluye resultados negativos y replicaciones incompletas.
-- El tamano del repositorio (38,4 GB) exige planificacion de almacenamiento; descargar solo las subcarpetas relevantes reduce el coste.
-- Riesgo de alucinacion: no evaluado en la informacion disponible, pero al tratarse de fine-tunes sobre modelos generativos el riesgo existe y no hay controles de produccion.
-- Sin soporte declarado de vision, audio, tool calling ni agentes; el material es de comparacion de comportamiento.
+- Uso restringido: el propio repositorio advierte de que algunos modelos dan respuestas dañinas, falsas o maliciosas a propósito; no deben usarse como asistentes ni seguirse sus recomendaciones.
+- Licencia no disponible: no se especifica licencia, lo que impide confirmar condiciones de uso comercial o redistribución.
+- Idiomas no disponibles: no se documenta cobertura idiomática ni calidad multilingüe.
+- Recuentos separados: las tres pruebas (27 pares a 8B, 25 pares a 27B, 19 pares a 8B con cuatro afirmaciones) no deben sumarse; confundirlos invalida los resultados.
+- Metamodelo ausente: el banco no incluye un metamodelo de referencia entrenado; el usuario debe aportar el lector y un juez externo compatible con la API de OpenAI (Gemma-4-31B-it en el ejemplo).
+- Compatibilidad vLLM frágil: con vLLM 0.26.0 los adaptadores de 27B se ignoran sin error si no se renombran los tensores; hay que verificar log-probabilidades tras el renombrado.
+- Variabilidad por semilla: resultados como los de S4 a 8B varían entre `first-design` (+0,025) y `seed-2` (+0,16); el autor indica que `seed-1` se fijó como par principal antes de conocer resultados en nuevas formulaciones.
+- Ausencia de benchmarks convencionales: no hay MMLU, HumanEval, GSM8K ni métricas de alucinación publicadas; los riesgos de sesgo y alucinación del metamodelo no están medidos en el repositorio.
+- Tamaño del paquete: 92,2 GB descargables, lo que impone requisitos de almacenamiento y ancho de banda considerables; el código y los ficheros de prueba ocupan menos de 1 MB, pero los adaptadores son el grueso.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Sauers/owain-evans-bench
-- Manifiesto de adaptadores: https://huggingface.co/Sauers/owain-evans-bench/blob/main/adapters.json
-- Comparacion de proveniencia del archivo: https://huggingface.co/Sauers/owain-evans-bench/blob/main/archive_provenance.json
+- Repositorio Hugging Face: https://huggingface.co/Sauers/owain-evans-bench
 - Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
 - Modelo base Qwen3.6-27B: https://huggingface.co/Qwen/Qwen3.6-27B
-- Carpeta de ejemplo C1/27b/default/seed-0: https://huggingface.co/Sauers/owain-evans-bench/tree/main/C1/27b/default/seed-0
-- Carpeta de ejemplo S3 (auto-prediccion, 27B, seed-0): https://huggingface.co/Sauers/owain-evans-bench/tree/main/S3/27b/self_prediction/seed-0
+- Sumas de comprobación: https://huggingface.co/Sauers/owain-evans-bench/blob/main/sha256.csv
+- Paquete Python incluido: carpeta `owain_bench` dentro del repositorio (instalable con `pip install ./owain_bench`)

@@ -2,47 +2,48 @@
 
 ## Resumen
 
-El repositorio `stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro-instruments` reúne un conjunto de "micro instrumentos" opcionales para el modelo `stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro`, ambos del autor stdlogits. No se trata de un modelo de lenguaje con pesos propios, sino de un paquete de artefactos de interpretabilidad pensados para ejecutarse en navegador a través de WebGPU y cargarse desde la aplicación drowse.ai.
+Este repositorio, `stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro-instruments`, no contiene un modelo de lenguaje en si, sino un paquete de artefactos complementarios ("micro instruments") para el modelo `stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro` y para la aplicacion web drowse.ai. En concreto, incluye dos "lentes" propietarias de drowse, denominadas R lens y S lens, que son matrices y estadisticas ajustadas sobre las activaciones internas del modelo con fines de interpretabilidad: la R lens estima que direccion de activacion inclina al modelo a generar un token concreto y la S lens estima que tokens de entrada parece haber "leido" el modelo.
 
-Los instrumentos son dos lentes de interpretabilidad denominadas R lens y S lens: la R lens lee aquello a lo que un vector de activaciones dispone al modelo a decir, mientras que la S lens indica qué tokens de entrada parece que el modelo ha leído. Ambas se ajustaron sobre activaciones del modelo base usando el corpus FineWeb-Edu (`sample-10BT`, revisión `87f09149`).
+El paquete esta pensado para ejecutarse en navegador con WebGPU y se instala a traves del catalogo de drowse.ai, que fija cada descarga a una revision inmutable del repositorio y verifica el digest SHA-256 de cada fichero. Segun la model card, estos packs ya se han movido al repositorio principal del modelo bajo `packs/`; este repositorio se mantiene para copias antiguas de drowse.ai abiertas antes del traslado, por lo que su relevancia practica actual es limitada.
 
-El repositorio ocupa 0,6 GB y contiene matrices y estadísticas ajustadas, no texto del corpus. Su relevancia es acotada: sirve a quien quiera inspeccionar el comportamiento interno del modelo Sprout 1.1 Micro desde el navegador, no a quienes busquen un modelo generativo con pesos y tokens de contexto. El catálogo de drowse.ai fija cada descarga a una revisión inmutable y verifica el SHA-256 de cada fichero.
+El tamano del repositorio es de 0,6 GB y contiene matrices y estadisticas ajustadas, no texto del corpus. El autor no publica detalles del modelo subyacente en esta ficha, por lo que la mayoria de especificaciones tecnicas del modelo deben consultarse en el repositorio principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene artefactos de interpretabilidad, no pesos del modelo) |
+| Arquitectura | no disponible (este repositorio contiene artefactos de interpretabilidad, no pesos del modelo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | mixed-artifact-licenses (licencias por componente, ver LICENSES.md) |
-| Formato de pesos | no disponible (matrices y estadísticas ajustadas; no se especifica formato) |
+| Idiomas soportados | no disponible |
+| Licencia | other, `mixed-artifact-licenses` (licencia por componente, ver LICENSES.md) |
+| Formato de pesos | no disponible (matrices y estadisticas empaquetadas; tamano de repo 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe una arquitectura de red neuronal propia. Contiene dos instrumentos de interpretabilidad, R lens y S lens, ajustados sobre las activaciones del modelo `stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro`. La R lens produce una lectura de lo que un vector de activaciones dispone al modelo a decir; la S lens produce una lectura de qué tokens de entrada el modelo parece haber procesado.
+Este repositorio no aloja un modelo entrenado, sino artefactos derivados: dos lentes (R lens y S lens) ajustadas por drowse sobre las activaciones del modelo `stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro`. La R lens se describe como un ajuste que lee la direccion hacia la que un vector de activacion dispone al modelo a decir algo; la S lens se describe como un ajuste que indica que tokens de entrada parece haber leido el modelo. Los packs contienen matrices ajustadas y estadisticas, no texto del corpus.
 
-El entrenamiento de las lentes se realizó sobre FineWeb-Edu (`sample-10BT`, revisión `87f09149`), y el manifiesto de cada paquete registra el corpus exacto y su hash. Cada paquete incluye un fichero `ATTRIBUTION.md` con la atribución del corpus. Los paquetes contienen matrices ajustadas y estadísticas; no incluyen texto del corpus. No se proporcionan datos sobre el número de tokens, composición detallada del dataset, número de pasos de ajuste ni métodos de regularización de las lentes. Tampoco se menciona RLHF, DPO ni ninguna innovación de entrenamiento del modelo base.
+El ajuste de las lentes se realizo sobre el corpus FineWeb-Edu, en concreto el subconjunto `sample-10BT` en la revision `87f09149`. El manifiesto de cada pack registra el corpus exacto y su hash, y el fichero `ATTRIBUTION.md` de cada pack acredita el corpus. No se indica en la informacion disponible el numero de tokens efectivamente iterados, ni la metodologia exacta de ajuste, ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Lectura de vectores de activación: la R lens indica a qué contenido dispone el modelo a decir un vector dado.
-- Lectura de tokens de entrada: la S lens indica qué tokens de entrada el modelo parece haber leído.
-- Ejecución en navegador mediante WebGPU, integrada en la aplicación drowse.ai.
-- Verificación de integridad: el catálogo de drowse.ai fija revisiones inmutables y comprueba SHA-256 de cada fichero.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo, porque el repositorio no contiene un modelo generativo.
+- Interpretabilidad de activaciones: la R lens estima que direccion de un vector de activacion inclina al modelo a generar un determinado token.
+- Interpretabilidad de atencion: la S lens estima que tokens de entrada parecen haber sido "leidos" por el modelo.
+- Ejecucion en navegador: los artefactos estan etiquetados como `webgpu` y se instalan mediante la aplicacion drowse.ai.
+- Verificacion de integridad: el catalogo de drowse.ai fija cada descarga a una revision inmutable y comprueba el SHA-256 de cada fichero.
+- Generacion de texto, razonamiento, codigo, matematicas, vision, tool calling o capacidades multilingues: no disponible en la informacion proporcionada para este repositorio (dependen del modelo subyacente, documentado en otro repositorio).
 
 ## Casos de uso
 
-- Inspección de activaciones en el navegador: un investigador puede cargar las lentes en drowse.ai y observar qué disposiciones semánticas activa un vector del modelo Sprout 1.1 Micro en tiempo de ejecución, sin infraestructura de servidor.
-- Análisis de atribución de tokens de entrada: la S lens permite comprobar, para una pasada concreta, qué tokens de la petición el modelo parece haber procesado, útil para depurar prompts largos o datos irrelevantes.
-- Educación y divulgación sobre interpretabilidad: las dos lentes ofrecen una interfaz acotada para mostrar a desarrolladores cómo se leen vectores y tokens internos, ejecutándose íntegramente en cliente.
-- Auditoría de reproducibilidad de artefactos: el manifiesto con hash del corpus y la verificación SHA-256 del catálogo permiten reproducir y comprobar qué corpus y qué revisión se usaron en el ajuste.
-- Integración en flujos de depuración de prompts: la S lens ayuda a identificar qué fragmentos de un prompt no están siendo atendidos por el modelo, con ejecución local en navegador y sin enviar datos a terceros.
-- Experimentación docente en entornos sin GPU dedicada: al apoyarse en WebGPU y en pilas de inferencia en navegador, las lentes pueden usarse en equipos de sobremesa con GPU de consumo.
+- Auditoria de activaciones en el navegador: usar la R lens para inspeccionar, en una copia local de drowse.ai, que direcciones del espacio de activacion empujan al modelo hacia tokens concretos y documentar patrones de comportamiento sin subir datos a un servidor.
+- Analisis de atribucion de entrada: aplicar la S lens para estimar que tokens de un prompt han sido efectivamente "leidos" por el modelo y estudiar como cambia esa atribucion al modificar el contexto.
+- Investigacion educativa sobre interpretabilidad: servir como material reproducible en un entorno de navegador con WebGPU para explicar mecanismos de activacion y atribucion a estudiantes o desarrolladores.
+- Reproduccion de experimentos con corpus trazable: el manifiesto de cada pack registra el corpus y su hash, de modo que un equipo puede verificar que las lentes se ajustaron sobre `FineWeb-Edu sample-10BT` revision `87f09149` antes de reutilizarlas en comparaciones.
+- Integracion en un pipeline de analisis de modelos con WebGPU: cargar los packs desde el catalogo de drowse.ai para analizar el comportamiento del modelo `drowse-web-sprout-1.1-btga-bgdn-micro` sin instalar un framework de Python.
+- Comprobacion de integridad en entornos restringidos: el mecanismo de fijacion a revision inmutable y verificacion SHA-256 permite auditar los artefactos antes de usarlos en un entorno sin acceso a la nube.
+- Conservacion de compatibilidad: mantener este repositorio como copia funcional para instalaciones antiguas de drowse.ai abiertas antes del traslado de los packs al repositorio principal.
 
 ## Benchmarks y rendimiento
 
@@ -50,31 +51,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio no es un modelo con pesos que cargar en VRAM, sino artefactos de interpretabilidad para drowse.ai.
-- GPU recomendadas: no disponibles; se indica soporte WebGPU, sin lista de GPU concretas.
-- Compatibilidad con GPU de consumo: depende del modelo base Sprout 1.1 Micro y de la aplicación drowse.ai; no se proporcionan requisitos específicos.
-- Opciones de despliegue: instalación a través de drowse.ai (catálogo con revisión inmutable y verificación SHA-256). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
-- Tamaño del repositorio: 0,6 GB.
+- VRAM: no disponible (el repositorio aloja artefactos de interpretabilidad de 0,6 GB, no pesos del modelo; los requisitos de inferencia dependen del modelo subyacente `drowse-web-sprout-1.1-btga-bgdn-micro`).
+- GPU recomendadas: no disponible para el modelo subyacente; los artefactos usan WebGPU, por lo que se ejecutan en el navegador sobre GPU compatibles con WebGPU.
+- Compatibilidad con GPU de consumo: depende del navegador y del soporte WebGPU; no se publican listas de GPU compatibles.
+- Opciones de despliegue: instalacion a traves del catalogo de drowse.ai, que verifica revisiones inmutables y SHA-256. No se documentan vLLM, llama.cpp, Ollama ni TGI para estos artefactos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo generativo con parámetros, contexto o licencia comparable a un LLM, y la información proporcionada no identifica alternativas equivalentes de lentes de interpretabilidad para modelos ejecutados en WebGPU.
+No disponible. No se han encontrado alternativas comparables en la informacion proporcionada (se trata de packs de interpretabilidad especificos de drowse y del modelo `drowse-web-sprout-1.1-btga-bgdn-micro`, no de un modelo de proposito general).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde a prompts y no tiene ventana de contexto propia; sus especificaciones de arquitectura y parámetros aparecen como "no disponible".
-- Licencia mixta por componente (`mixed-artifact-licenses`): los términos se aplican artefacto a artefacto según `LICENSES.md`; no hay una licencia única que autorice uso comercial sin revisar ese fichero.
-- Idiomas soportados no disponibles; el corpus de ajuste es FineWeb-Edu, de naturaleza predominantemente inglesa, y la información no confirma cobertura multilingüe de las lentes.
-- Los instrumentos son lecturas aproximadas de activaciones: las lentes reflejan asociaciones estadísticas del ajuste sobre FineWeb-Edu y no constituyen una prueba causal del comportamiento del modelo.
-- El repositorio solo se instala correctamente a través de drowse.ai, que fija revisiones inmutables y verifica SHA-256; una descarga manual de ficheros individuales puede desalinearse con el catálogo.
-- Uso en producción: no se documentan latencias, estabilidad ni soporte; las advertencias de la model card no ofrecen garantías de servicio.
-- Idiomas, sesgos conocidos y riesgo de alucinación: no disponible en la información proporcionada.
+- El repositorio no contiene el modelo: contiene artefactos auxiliares. Cualquier evaluacion de capacidades de generacion, contexto o idioma debe hacerse desde el repositorio principal `stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro`.
+- Duplicidad y obsolescencia: segun la model card, los packs ya viven en el repositorio principal bajo `packs/`; este repositorio se conserva solo para compatibilidad con copias antiguas de drowse.ai.
+- Licencia mixta: la licencia es `other`, con el nombre `mixed-artifact-licenses`; las condiciones aplican por componente y deben revisarse en `LICENSES.md` antes de cualquier uso comercial o redistribucion.
+- Dependencia de drowse.ai: la instalacion recomendada pasa por el catalogo de la aplicacion, lo que ata el uso a dicha herramienta.
+- Alcance de los artefactos: las lentes son ajustes propios de drowse sobre activaciones, no verdades del modelo; su interpretacion depende del corpus de ajuste (`FineWeb-Edu sample-10BT`, revision `87f09149`) y no se documenta su generalizacion a otros dominios.
+- Documentacion incompleta: no se publican parametros, contexto, cuantizaciones, idiomas ni formatos de pesos en esta ficha.
+- Riesgo de alucinacion: no evaluable con la informacion disponible, ya que no se describe el comportamiento generativo del modelo subyacente.
+- Adopcion minima: 0 descargas y 1 like en el momento de la consulta, sin pipeline declarado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro-instruments
-- Modelo base: https://huggingface.co/stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro
-- Aplicación drowse.ai: https://drowse.ai
-- Licencias: https://huggingface.co/stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro-instruments/blob/main/LICENSES.md
-- Corpus de ajuste (FineWeb-Edu): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Repositorio principal del modelo: https://huggingface.co/stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro
+- Licencias por componente: https://huggingface.co/stdlogits/drowse-web-sprout-1.1-btga-bgdn-micro-instruments/blob/main/LICENSES.md
+- Aplicacion drowse.ai: https://drowse.ai
+- Dataset de ajuste (FineWeb-Edu): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

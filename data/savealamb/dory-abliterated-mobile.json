@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "savealamb/Dory-Abliterated-Mobile",
+  "slug": "savealamb-dory-abliterated-mobile",
+  "author": "savealamb",
+  "url": "https://huggingface.co/savealamb/Dory-Abliterated-Mobile",
+  "created_at": "2026-12-31T22:30:39.000Z",
+  "updated_at": "2027-01-01T03:10:10.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "dory2",
+    "abliterated",
+    "mobile",
+    "llama.cpp",
+    "text-generation",
+    "en",
+    "base_model:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4116202816,
+  "parameters_human": "4.12B",
+  "storage_bytes": 2177570720,
+  "storage_human": "2.2 GB",
+  "context_length": 262144,
+  "base_model": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

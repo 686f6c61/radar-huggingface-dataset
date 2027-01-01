@@ -5,7 +5,7 @@
   "author": "EgyQwen",
   "url": "https://huggingface.co/EgyQwen/EgyQwen-7B-Instruct-GGUF",
   "created_at": "2026-12-25T23:07:27.000Z",
-  "updated_at": "2026-12-31T08:45:15.000Z",
+  "updated_at": "2026-12-31T09:01:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 88,
+  "downloads_30d": 92,
   "trending_score": 0,
   "parameters": 7612756480,
   "parameters_human": "7.61B",

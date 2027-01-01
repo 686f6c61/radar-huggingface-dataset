@@ -2,102 +2,98 @@
 
 ## Resumen
 
-Ciada es un modelo de alineamiento forzado (*forced alignment*) de voz desarrollado por kimitonatsu. Dada una grabación de audio y su transcripción, localiza con precisión los límites temporales de cada palabra y de cada fonema. Es un modelo especializado en una tarea concreta, no un modelo de lenguaje generalista: no transcribe, sino que sincroniza un texto ya conocido con la señal de audio.
+Ciada es un modelo de alineamiento forzado (forced alignment) de voz y texto desarrollado por el usuario kimitonatsu y publicado bajo licencia Apache 2.0. Su funcion no es transcribir, sino recibir un audio junto con su transcripcion y determinar con precision en que instante empieza y termina cada palabra y cada sonido. El paquete completo ocupa unos 15 MB, se distribuye en formato ONNX y se ejecuta sin conexion incluso sobre CPU.
 
-El paquete completo ocupa 21 MB, se distribuye como modelos ONNX de pequeño tamaño y puede ejecutarse en CPU sin conexión a internet. Según la model card, cubre 1.000 o más idiomas, de los cuales 102 están integrados de serie. Su propuesta de valor es la combinación de cobertura lingüística amplia, huella mínima y robustez frente a ruido: el propio autor reporta una precisión claramente superior a la de Montreal Forced Aligner y al alineador de Meta MMS en su benchmark.
+El modelo cubre mas de 1000 idiomas, de los cuales 102 estan integrados de serie, lo que lo convierte en una alternativa ligera y multilingue a alineadores clasicos como Montreal Forced Aligner o el alineador de Meta MMS. Segun la propia model card, Ciada situa el 82,2% de los bordes de palabra dentro de una ventana de 25 ms en condiciones limpias, frente al 71,8% de Montreal Forced Aligner y el 41,1% de Meta MMS en el mismo banco de pruebas.
 
-Es relevante ahora porque el alineamiento forzado es un componente habitual en pipelines de subtitulado, doblaje, anotación fonética y datasets de síntesis de voz, y tradicionalmente ha exigido modelos pesados o dependencias pesadas. Ciada reduce ese coste a un paquete ligero ejecutable localmente.
+Su relevancia actual radica en que combina un tamano de repositorio de 0,0 GB (los pesos residen dentro del paquete Python), ejecucion local sin dependencias externas y un rendimiento de alineamiento superior a las herramientas de referencia en condiciones de ruido, lo que lo hace apto para pipelines de subtitulado, fonetica computacional y analisis acustico en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Varios modelos ONNX especializados: `speech.onnx` (reconocimiento de sonidos, derivado de ZIPA small), `listen.onnx` y `pairs.onnx` (detección de límites entre sonidos), `letters.onnx` (lectura de ortografía inglesa) |
+| Arquitectura | no disponible (conjunto de modelos ONNX especializados: reconocimiento de fonemas, deteccion de bordes y lectura de ortografia inglesa) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo de alineamiento, no de contexto secuencial) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 102 integrados de serie (entre ellos es, en, fr, de, it, pt, ru, zh, ja, ar, hi...); cobertura anunciada de más de 1.000 idiomas |
-| Licencia | Apache 2.0 (`speech.onnx` derivado de ZIPA small, CC BY 4.0) |
-| Formato de pesos | ONNX |
-| Tamano del paquete | 21 MB |
-| Libreria | `ciada` (Python, instalable con `pip install ciada`) |
-| Ejecucion | Offline, en CPU |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (distribucion en formato ONNX) |
+| Idiomas soportados | 102 integrados de serie; cobertura declarada superior a 1000 idiomas (af, am, ar, as, ast, az, be, bg, bn, bs, ca, ceb, ckb, cs, cy, da, de, el, en, es, et, fa, ff, fi, fil, fr, ga, gl, gu, ha, he, hi, hr, hu, hy, id, ig, is, it, ja, jv, ka, kam, kea, kk, km, kn, ko, ky, lb, lg, ln, lo, lt, luo, lv, mi, mk, ml, mn, mr, ms, mt, my, no, ne, nl, nso, ny, oc, om, or, pa, pl, ps, pt, ro, ru, sd, sk, sl, sn, so, sr, sv, sw, ta, te, tg, th, tr, uk, umb, ur, uz, vi, wo, xh, yo, yue, zh, zu) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (speech.onnx, listen.onnx, pairs.onnx, letters.onnx) |
 
 ## Arquitectura y entrenamiento
 
-Ciada no es un transformer generativo, sino una cadena de modelos ONNX pequeños que cooperan en la tarea de alineamiento. `speech.onnx` identifica qué sonidos están presentes en la grabación y está derivado de ZIPA small (licencia CC BY 4.0). Los modelos `listen.onnx` y `pairs.onnx` sitúan la frontera entre dos sonidos consecutivos, y `letters.onnx` convierte la ortografía inglesa en unidades fonéticas, entrenado a partir del CMU Pronouncing Dictionary.
+Ciada no es un modelo unico monolitico, sino un conjunto de cuatro archivos ONNX con responsabilidades diferenciadas. `speech.onnx` se encarga de identificar que sonidos estan presentes en la grabacion y procede de un recorte de ZIPA small (licencia CC BY 4.0). `listen.onnx` y `pairs.onnx` colocan el borde temporal entre dos sonidos consecutivos, y `letters.onnx` interpreta la ortografia inglesa y fue entrenado con el CMU Pronouncing Dictionary.
 
-Según la model card, Ciada se entrenó con dos tipos de ruido (personas hablando y siseo), lo que explica su ventaja en condiciones acústicas degradadas frente a alineadores usados tal como se publicaron. No se detallan en la información disponible el número de tokens, la composición exacta del dataset de entrenamiento ni el uso de técnicas de refinamiento como RLHF o DPO.
+El entrenamiento incluyo datos con dos tipos de ruido (conversacion de fondo y siseo) a una relacion senal-ruido de 10 dB por debajo del hablante, lo que explica su mejor comportamiento en condiciones degradadas frente a alineadores usados tal como se publicaron. No se han detallado en la informacion disponible el numero de tokens, la composicion completa del dataset ni la fase de optimizacion (RLHF, DPO u otras).
 
 ## Capacidades
 
-- Alineamiento forzado palabra a palabra: devuelve inicio y fin de cada palabra del transcript.
-- Alineamiento a nivel de fonema: identifica inicio y fin de cada sonido.
-- No realiza transcripción automática: requiere el texto de antemano.
-- Cobertura de 102 idiomas integrados y más de 1.000 anunciados.
-- Soporte específico para ortografía inglesa mediante `letters.onnx` y el CMU Pronouncing Dictionary.
-- Ejecución offline y en CPU con paquete de 21 MB.
-- Interfaz de línea de comandos simple: `ciada clip.wav "what was said" en`.
+- Alineamiento forzado de audio y transcripcion con marcas temporales a nivel de palabra y de sonido (fonema).
+- Deteccion de bordes de palabra con precision dentro de 25 ms.
+- Cobertura multilingue de 102 idiomas integrados y mas de 1000 declarados.
+- Ejecucion completamente offline sobre CPU, sin requerir GPU ni conexion a internet.
+- Distribucion como paquete Python con interfaz de linea de comandos (`ciada clip.wav "texto" en`).
+- Capacidad de procesar audio con ruido de fondo (conversacion y siseo) segun la evaluacion publicada.
+- No realiza transcripcion automatica del habla; requiere la transcripcion como entrada.
+- Soporte de ortografia inglesa mediante el componente `letters.onnx` entrenado con el CMU Pronouncing Dictionary.
 
 ## Casos de uso
 
-- **Generación de subtítulos sincronizados**: dado un audio y su transcripción (por ejemplo, de un ASR previo), Ciada devuelve marcas de tiempo por palabra, lo que permite construir ficheros SRT o VTT con tiempos precisos sin alineamiento global aproximado.
-- **Anotación fonética para investigación en lingüística**: el alineamiento a nivel de sonido con marcas de inicio y fin facilita la extracción de segmentos acústicos para estudios de duración, coarticulación o variación dialectal.
-- **Datasets para síntesis de voz (TTS)**: en pipelines de entrenamiento de modelos TTS, es necesario segmentar locuciones largas en unidades alineadas con su texto; Ciada automatiza esa segmentación en CPU y sin GPU.
-- **Doblaje y localización**: al sincronizar el texto traducido con la locución original, el modelo permite medir y ajustar la duración de cada fragmento para que encaje en la pista de audio.
-- **Evaluación de calidad de grabaciones**: al disponer de marcas de tiempo fiables pese al ruido (siseo o habla de fondo), Ciada puede detectar regiones donde la locución se desvía del guion o donde hay silencios anómalos.
-- **Alineamiento multilingüe en corpus de bajo recursos**: gracias a los 102 idiomas integrados y a la cobertura anunciada de más de 1.000, es útil para procesar corpus en lenguas poco dotadas donde no hay alineadores maduros.
-- **Pipelines de anotación asistida**: integrar Ciada en una herramienta de anotación para pre-rellenar marcas de tiempo que después un operador revisa, reduciendo el trabajo manual.
+- Subtitulado y sincronizacion de texto: dado un audio y su transcripcion, Ciada genera los tiempos exactos de inicio y fin de cada palabra, utiles para subtitulos SRT/VTT alineados con la locucion.
+- Analisis fonetico y linguistica computacional: el alineamiento a nivel de sonido permite extraer duraciones de fonemas y estudiar variacion acustica en corpus de investigacion.
+- Aplicaciones de aprendizaje de idiomas: marcar que palabra o sonido se esta pronunciando en cada momento permite resaltar texto sincronizado en herramientas de lectura asistida.
+- Transcripcion asistida en entornos con ruido: al estar entrenado con ruido de fondo, es adecuado para alinear grabaciones de campo, entrevistas o llamadas donde otros alineadores degradan su precision.
+- Despliegue en dispositivos con recursos limitados: con 15 MB y ejecucion en CPU, puede integrarse en aplicaciones de escritorio, moviles o sistemas embebidos sin GPU y sin conectividad.
+- Pipelines de accesibilidad: sincronizacion de transcripciones con audio para lectores de pantalla y herramientas de accesibilidad, con marcas temporales precisas que permiten resaltar el texto mientras se reproduce.
+- Procesamiento por lotes multilingue: al cubrir 102 idiomas de serie, puede utilizarse en un mismo flujo para alinear corpus de distintos idiomas sin modelos separados.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card: porcentaje de bordes de palabra dentro de 25 ms, media de diez idiomas, con 570 grabaciones y ruido 10 dB por debajo del hablante. Ciada fue entrenada con los dos tipos de ruido empleados; los demás alineadores se usaron tal como se publicaron.
+Resultados de bordes de palabra dentro de 25 ms, promedio de diez idiomas, segun la model card:
 
-| Modelo | Limpio | Personas hablando | Siseo |
+| Alineador | Limpio | Gente hablando | Siseo |
 |---|---:|---:|---:|
-| Ciada | 82.2% | 77.8% | 79.4% |
-| Montreal Forced Aligner | 71.8% | 57.4% | 55.4% |
-| Meta MMS aligner | 41.1% | 40.0% | 40.4% |
+| Ciada | 82,2% | 77,8% | 79,4% |
+| Montreal Forced Aligner | 71,8% | 57,4% | 55,4% |
+| Meta MMS aligner | 41,1% | 40,0% | 40,4% |
 
-No se han publicado en la información disponible otros benchmarks como MMLU, HumanEval o GSM8K, que no aplican a esta tarea.
+La evaluacion se realizo sobre 570 grabaciones con el ruido 10 dB por debajo del hablante; Ciada fue entrenada con esos dos tipos de ruido, mientras que los otros alineadores se usaron tal como se publicaron. No se han publicado en la informacion disponible resultados de benchmarks de otros tipos (MMLU, HumanEval, GSM8K u otros), dado que no es un modelo de lenguaje generativo.
 
 ## Requisitos de hardware
 
-- **VRAM**: no requiere GPU; el paquete ocupa 21 MB y está diseñado para ejecutarse en CPU.
-- **GPU recomendadas**: no aplica; funciona en CPU sin aceleración.
-- **Consumer GPU**: no es necesaria; cualquier equipo con Python basta.
-- **Despliegue**: paquete Python `ciada` instalable vía `pip install ciada`, con CLI integrada y modelos ONNX estándar; compatible con runtimes ONNX.
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: 0 MB (los pesos se distribuyen en ONNX y suman unos 15 MB; la ejecucion es sobre CPU sin necesidad de GPU).
+- GPU recomendadas: no aplica; el modelo esta disenado para CPU.
+- Cabe en GPU consumer: si, y tambien funciona en CPU sin GPU dedicada.
+- Opciones de despliegue: paquete Python `ciada` (`pip install ciada`), con interfaz de linea de comandos; el runtime es ONNX. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Característica | Ciada | Montreal Forced Aligner | Meta MMS aligner |
-|---|---|---|---|
-| Tamaño | 21 MB | no disponible | no disponible |
-| Idiomas | 102 integrados / 1.000+ anunciados | no disponible | no disponible |
-| Licencia | Apache 2.0 (con componente CC BY 4.0) | no disponible | no disponible |
-| Ejecución en CPU | sí | sí (no confirmado en la info) | no disponible |
-| Precisión (limpio, bordes ≤25 ms) | 82.2% | 71.8% | 41.1% |
-| Precisión (con ruido de habla) | 77.8% | 57.4% | 40.0% |
-| Precisión (con siseo) | 79.4% | 55.4% | 40.4% |
+| Modelo | Tamano | Idiomas | Precision (bordes de palabra, limpio) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ciada | ~15 MB (paquete) | 102 integrados, 1000+ declarados | 82,2% | Apache 2.0 | Paquete Python, ONNX |
+| Montreal Forced Aligner | no disponible | no disponible | 71,8% | no disponible en la informacion | Herramienta de referencia |
+| Meta MMS aligner | no disponible | no disponible | 41,1% | no disponible en la informacion | Modelo de Meta |
 
-Los datos de tamaño, idiomas y licencia de Montreal Forced Aligner y Meta MMS aligner no se detallan en la información proporcionada.
+Los datos comparativos provienen de la propia model card y se limitan al banco de pruebas de 570 grabaciones descrito en la seccion anterior.
 
 ## Limitaciones y advertencias
 
-- **No transcribe**: Ciada exige el texto exacto de la grabación; si el transcript contiene errores, el alineamiento puede degradarse.
-- **Evaluación lingüística desigual**: según la model card, la mayoría de sus idiomas no han sido comparados con límites de palabra anotados o corregidos por personas; solo algunos aparecen verificados (ver enlace de idiomas).
-- **Idioma inglés**: el componente `letters.onnx` está enseñado con el CMU Pronouncing Dictionary y por tanto centrado en ortografía inglesa; el soporte de otras lenguas puede depender más de `speech.onnx` y los modelos de fronteras.
-- **Riesgo de alucinación**: al ser un alineador, no genera texto, pero puede producir marcas de tiempo erróneas en audio muy degradado o con transcripciones incorrectas.
-- **Licencia**: el paquete es Apache 2.0, pero `speech.onnx` deriva de ZIPA small (CC BY 4.0), por lo que conviene mantener la atribución correspondiente en usos derivados.
-- **Caveats de producción**: el proyecto es muy reciente (creado el 2026-12-29), con 0 descargas y 0 likes en el momento de la consulta; la fiabilidad a escala de producción aún no está avalada por la comunidad.
+- Ciada no transcribe: necesita la transcripcion del audio como entrada, por lo que no sustituye a un ASR.
+- La mayoria de sus idiomas no han sido comparados con bordes de palabra anotados o corregidos por personas; solo un subconjunto dispone de esa validacion (segun la pagina de idiomas del proyecto).
+- La cobertura de 1000+ idiomas se declara, pero solo 102 estan integrados de serie.
+- La ortografia inglesa se maneja con `letters.onnx` entrenado sobre el CMU Pronouncing Dictionary; para otros idiomas este componente no aplica de la misma forma.
+- Riesgo de degradacion en condiciones de audio muy distintas a las de entrenamiento (limpio, conversacion y siseo a 10 dB SNR).
+- La precision de alineamiento se expresa a nivel de ventana de 25 ms; no se han publicado metricas de error maximo ni de casos extremos en la informacion disponible.
+- No se han detallado sesgos conocidos en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial y modificacion con las condiciones habituales de atribucion y aviso de cambios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kimitonatsu/ciada
-- Código: https://github.com/moglearn/ciada
+- Codigo fuente: https://github.com/moglearn/ciada
 - Demo: https://ciada.dev/demo/
-- Documentación: https://ciada.dev/docs/
-- Metodología de los benchmarks: https://ciada.dev/benchmarks/
-- Idiomas verificados: https://ciada.dev/languages/
+- Documentacion: https://ciada.dev/docs/
+- Metodologia de benchmarks: https://ciada.dev/benchmarks/
+- Idiomas validados: https://ciada.dev/languages/

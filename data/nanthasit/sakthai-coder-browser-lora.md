@@ -1,107 +1,94 @@
 # Nanthasit/sakthai-coder-browser-lora
 
 ## Resumen
+`sakthai-coder-browser-lora` es un adaptador LoRA (rsLoRA) experimental publicado por Nanthasit sobre el modelo base `Qwen/Qwen2.5-Coder-1.5B-Instruct`. Su objetivo es que un modelo de 1.500 millones de parámetros emita llamadas a herramientas estructuradas para tareas de automatización de navegador: navegar, hacer clic, escribir texto, hacer scroll, extraer contenido y rellenar formularios. El repositorio contiene únicamente los pesos del adaptador (unos 0,3 GB), no los pesos del modelo base, y se carga mediante PEFT.
 
-`sakthai-coder-browser-lora` es un adaptador LoRA publicado por Nanthasit (House of Sak) que convierte a `Qwen/Qwen2.5-Coder-1.5B-Instruct` en un agente de automatizacion de navegador. El adaptador ensena al modelo base a emitir llamadas a herramientas estructuradas para tareas web: hacer clic, desplazarse, buscar, extraer contenido e interactuar con formularios, con salida en JSON valido.
+El punto diferencial de esta ficha es que el propio autor lo marca como **experimental y defectuoso**, conservado solo por reproducibilidad. Un diagnóstico del 30 de diciembre de 2026 en Colab con una Tesla T4, en PyTorch con `transformers` y bfloat16, reprodujo un fallo intermitente de generación (EOS vacío en el prompt `bench_nav_click_extract_s42`) y argumentos JSON con doble serialización, tanto con el adaptador original como con una re-fusión limpia sobre el modelo base.
 
-El repositorio contiene unicamente los pesos del adaptador (0,3 GB), no el modelo base, por lo que es necesario fusionarlo con Qwen2.5-Coder-1.5B-Instruct antes de la inferencia. Se entreno con TRL SFT sobre 247 filas sinteticas del dataset `sakthai-coder-browser` mas un suplemento de irrelevancia. Por su tamano (1.500 millones de parametros en el modelo base) es una opcion de bajo coste para agentes web en CPU o GPU de consumo.
+Su relevancia actual es, por tanto, metodológica y de auditoría: sirve como referencia para investigar agentes web de muy bajo coste en CPU o GPU comercial, pero el propio autor desaconseja su uso en producción y remite a alternativas de la misma familia como `sakthai-context-3b-merged-v8.1` o `sakthai-context-4b-tools-sft-v9`.
 
-Es relevante ahora por su perfil de despliegue: el autor reporta una precision de tool calling del 100% en una sonda interna de tres ensayos con un GGUF cuantizado Q4_K_M sobre CPU. No obstante, el propio repositorio esta marcado como archivado y obsoleto, sustituido por la version fusionada `sakthai-coder-browser`, por lo que solo se mantiene por reproducibilidad.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1,5B en el modelo base; rango LoRA r=16 sobre 7 modulos |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M (GGUF, usado en la sonda del autor); otras no disponibles |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Adaptador rsLoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-1.5B-Instruct |
+| Parámetros totales | No disponible en la model card (el modelo base tiene 1,5B; el adaptador no publica su recuento) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | El adaptador se publica en safetensors; en las pruebas se usó GGUF Q4_K_M del modelo + LoRA en f16, y bfloat16 en PyTorch |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT); GGUF en el hermano fusionado |
+| Formato de pesos | safetensors (adaptador LoRA); requiere `Qwen/Qwen2.5-Coder-1.5B-Instruct` en safetensors o GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador **rsLoRA** cargado sobre `Qwen/Qwen2.5-Coder-1.5B-Instruct`, un transformer decoder-only de 1,5B parámetros orientado a código. El adaptador se entrenó mediante SFT con la librería TRL sobre los dos conjuntos de datos indicados: `Nanthasit/sakthai-coder-browser` y `Nanthasit/sakthai-irrelevance-supplement`, el segundo destinado a enseñar al modelo a no invocar herramientas cuando la petición no lo requiere.
 
-El modelo es un adaptador LoRA (PEFT) sobre el transformer causal `Qwen2.5-Coder-1.5B-Instruct`, de 1.500 millones de parametros. La configuracion del adaptador es r=16, alpha=32, dropout=0,05 y rsLoRA activado, aplicado a los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento se realizo con TRL SFT a partir del script publicado `train-sakthai-coder-browser.py`.
-
-Los datos de entrenamiento se componen de dos conjuntos publicados: `Nanthasit/sakthai-coder-browser` (247 filas sinteticas de automatizacion de navegador) y el suplemento `Nanthasit/sakthai-irrelevance-supplement`, destinado a que el modelo aprenda cuando no debe invocar una herramienta. No se documenta el numero de tokens de entrenamiento, la mezcla de datos ni si hubo fases de RLHF o DPO. Tampoco se describe ninguna tecnica de atencion lineal, decodificacion especulativa u otra innovacion de inferencia.
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, hiperparámetros del rsLoRA (rango, alpha, capas objetivo), si hubo RLHF o DPO, ni innovaciones técnicas adicionales más allá del uso de rsLoRA y los parámetros de inferencia sugeridos (temperatura 0,3, top_p 0,9, máximo 256 tokens nuevos).
 
 ## Capacidades
-
-- Emision de llamadas a herramientas estructuradas para automatizacion de navegador (click, scroll, search, extract, interaccion con formularios).
-- Generacion de JSON valido como formato de las llamadas a herramientas.
-- Tool calling y function calling orientados a agentes web.
-- Razonamiento multi-paso para encadenar acciones de navegacion en tareas de agente.
-- Capacidad conversacional heredada del modelo base Instruct.
-- Generacion de codigo, gracias a la base Qwen2.5-Coder-1.5B-Instruct.
-- Deteccion de irrelevancia (aprendida con el suplemento) para evitar invocaciones espurias de herramientas.
-- Manejo de contexto largo: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
+- Generación de llamadas a herramientas estructuradas para acciones de navegador: `navigate`, `click`, `type`, `scroll`, `extract` y manejo de formularios.
+- Soporte de function calling y tool calling con argumentos en JSON.
+- Capacidad de rechazo: el dataset de suplemento de irrelevancia enseña al modelo a no invocar herramientas ante peticiones que no las requieren.
+- Generación de código asociada al modelo base Qwen2.5-Coder (el adaptador no altera de forma documentada esas capacidades, aunque no hay evaluación específica).
+- Conversación multi-turno básica a través del chat template del modelo base.
+- **No** se documentan visión, audio, modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
-
-- Agente web en CPU local: desplegado como GGUF Q4_K_M via llama.cpp u Ollama, el modelo puede ejecutar tareas de extraccion y navegacion sin GPU, con 1,5B parametros y 0,3 GB de adaptador.
-- Automatizacion de pruebas de interfaz: el modelo emite llamadas JSON de click, form y extract integrables en un pipeline de pruebas end-to-end con Playwright o Selenium como ejecutor.
-- Extraccion de datos estructurados de paginas: el modelo puede emitir llamadas de `extract` ante una URL o fragmento de DOM, devolviendo JSON util para un proceso posterior.
-- Prototipado de chatops de navegacion: el modelo puede servir de backend conversacional para un asistente que traduzca instrucciones en lenguaje natural a acciones de navegador.
-- Agente de bajo coste en entornos con restricciones de memoria: con un modelo base de 1,5B, puede convivir con otros servicios en una misma GPU de consumo o en una instancia CPU intensiva.
-- Reproduccion de experimentos: por su licencia Apache 2.0 y publicacion de datasets y script de entrenamiento, es util como punto de partida reproducible para entrenar adaptadores LoRA de tool calling.
-- Filtro de relevancia previo a invocar herramientas: el suplemento de irrelevancia permite usar el adaptador en un paso previo para descartar consultas que no requieren accion de navegador.
+- **Evaluación de defectos en adaptadores LoRA**: el caso de uso principal declarado por el autor es la reproducibilidad e inspección del fallo de EOS vacío y de los argumentos JSON con doble serialización, cargando el adaptador sobre un Qwen2.5-Coder-1.5B-Instruct limpio.
+- **Prototipado de agentes web con presupuesto mínimo**: validar en una sola máquina sin GPU el esquema de herramientas de navegación propuesto por la familia SakThai antes de migrar a `sakthai-context-3b-merged-v8.1` o `SakThai-4B-V9`.
+- **Investigación sobre calibración de "no llamar" a herramientas**: comparar volumétricas de decisión tool/no-tool frente a alternativas de la misma familia usando las métricas de BFCL no-call recogidas en la model card.
+- **Integración de pipelines de automatización con supervisión humana**: usar el modelo como generador de borradores de acciones de navegador que un humano valide antes de ejecutar, aplicando validación de esquema JSON aguas abajo para mitigar los defectos conocidos.
+- **Banco de pruebas de servidores de inferencia**: comparar el comportamiento en llama.cpp con GGUF Q4_K_M + LoRA f16 frente a PyTorch bfloat16 en transformers, donde ya se ha observado un fallo de 1 de cada 7 prompts.
+- **Reproducibilidad académica**: citar el adaptador completo como artefacto en estudios sobre SFT de bajo coste aplicado a tareas de function calling.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index:
+| Benchmark | Valor | Fecha | Notas |
+|---|---|---|---|
+| Tool-calling accuracy (sonda interna, 3 intentos, 1 prompt, GGUF Q4_K_M + LoRA f16 en CPU) | 1,0 (no verificado) | 2026-07-31 | Sonda de humo: 3/3 semillas emitieron llamadas de navegador sobre 1 único prompt; no es un benchmark general. Superada por el diagnóstico del 2026-12-30 |
+| Diagnóstico PyTorch T4 (bfloat16, 7 prompts) | 6/7 respuestas no vacías (4/5 de tool-calling + 2/2 de no-tool) | 2026-12-30 | Fallo de EOS vacío (`output_tokens=1`) en `bench_nav_click_extract_s42` (seed=42, temp=0,2); argumentos JSON con doble serialización incluso en re-fusión limpia. Cero tensores NaN/Inf |
 
-| Tarea | Dataset | Metrica | Valor | Verificado | Fecha |
-|---|---|---|---|---|---|
-| tool-calling | Sonda interna de navegador (benchmark-20260731_071156.yaml) | tool-calling-accuracy | 1,0 (3/3 ensayos) | No (en el model-index de la ficha de informacion figura `verified: false`; en la model card aparece como `true`) | 2026-07-31 |
-
-La sonda consistio en tres ensayos sobre llama.cpp con cuantizacion GGUF Q4_K_M en CPU; en los tres casos el modelo devolvio una llamada a herramienta de navegador, JSON valido y la respuesta correcta. No se han publicado resultados de benchmarks en la informacion disponible mas alla de este dato interno. No hay cifras de MMLU, HumanEval, GSM8K ni BFCL para este adaptador concreto.
+No hay resultados publicados de MMLU, HumanEval ni GSM8K para este adaptador en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 1 GB en FP16 para el modelo base de 1,5B mas los pesos del adaptador (0,3 GB en safetensors); el GGUF Q4_K_M reduce el pie a menos de 1 GB.
-- GPU recomendadas: cualquiera con al menos 2 GB de VRAM para FP16; funciona sin problemas en RTX 3060, RTX 4060, RTX 4090, A100 y H100 (estos ultimos sobrados).
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 2 GB o mas de VRAM.
-- Opciones de despliegue: transformers con PEFT (fusion del adaptador), llama.cpp con GGUF, Ollama (recomendado el hermano fusionado `nanthasit/sakthai-coder-browser-gguf`), vLLM (requiere fusionar antes).
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor valida ejecucion en CPU con llama.cpp Q4_K_M.
+- **VRAM estimada**: el modelo base de 1,5B en bfloat16 ocupa aproximadamente 3 GB de pesos, más memoria de activaciones y caché KV; el adaptador añade unos pocos cientos de MB. En cuantización Q4_K_M el modelo base baja de 1 GB de pesos.
+- **GPU recomendadas**: el diagnóstico oficial se ejecutó en una NVIDIA Tesla T4 (Colab); cualquier GPU con 4 GB o más de VRAM es suficiente para bfloat16 o fp16. Para cuantización Q4_K_M basta con CPU.
+- **Cabe en GPU de consumo**: sí, en RTX 3050 8 GB, RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con memoria suficiente; el modelo es un candidato claro para portátiles.
+- **Opciones de despliegue**: PEFT + `transformers` (aplicando el adaptador sobre `Qwen/Qwen2.5-Coder-1.5B-Instruct`), llama.cpp con GGUF + LoRA en f16 (combinación usada en la sonda de humo), vLLM con soporte de LoRA dinámico, Ollama o TGI con adaptadores.
+- **Latencia y throughput**: no disponibles. El diagnóstico en T4 se limitó a validar calidad de salida, no velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto | Rendimiento | Licencia |
+| Modelo | Tamaño y tipo | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Nanthasit/sakthai-coder-browser-lora` | 1,5B (base) | Adaptador LoRA | No disponible | Tool-calling 1,0 en sonda interna (3 ensayos, Q4_K_M CPU) | Apache 2.0 |
-| `Nanthasit/sakthai-coder-browser` | 1,5B (base) | Fusionado GGUF / Transformers | No disponible | Sustituto oficial del adaptador; sin cifras en la informacion disponible | Apache 2.0 |
-| `Nanthasit/sakthai-context-1.5b-tools-sft-v7` | 1,5B | LoRA | No disponible | BFCL v3 AST 65,6%; bench-v2 selection 90,6% | No disponible en la informacion proporcionada |
-| `Nanthasit/sakthai-context-3b-merged-v8.1` | 3B | Pesos completos | No disponible | BFCL v3 AST 86,5%; bench-v2 selection 86,0% | No disponible en la informacion proporcionada |
-| `Nanthasit/sakthai-context-0.5b-merged-v8` | 0,5B | Pesos completos | No disponible | BFCL v3 AST 47,6%; bench-v2 selection 84,4% | No disponible en la informacion proporcionada |
+| `Nanthasit/sakthai-coder-browser-lora` (este) | 1,5B, adaptador LoRA | No disponible | Sonda 3/3 en 1 prompt; 6/7 en diagnóstico T4 con fallo EOS | Apache 2.0 | HF, experimental y desaconsejado para producción |
+| `Nanthasit/sakthai-context-1.5b-tools-sft-v7` | 1,5B, adaptador LoRA | No disponible | BFCL v3 Non-Live AST 65,6%, no-call 72,5% | Apache 2.0 | HF, recomendado como mejor 1,5B de la familia |
+| `Nanthasit/sakthai-context-3b-merged-v8.1` | 3B, pesos completos + GGUF | No disponible | BFCL v3 AST 86,5%, no-call 78,8% | No comercial (Qwen Research License) | HF, recomendado como mejor 3B |
+| `Nanthasit/sakthai-context-4b-tools-sft-v9` (`SakThai-4B-V9`) | 4B, LoRA + GGUF | No disponible | BFCL v3 AST 91,1%, no-call 88,75% | Apache 2.0 | HF, flagship de la familia |
 
-El adaptador es el mas pequeno de la familia en calidad de broker y esta marcado como archivado; los modelos hermanos (en especial `sakthai-context-1.5b-tools-sft-v7` y `sakthai-coder-browser` fusionado) son las alternativas recomendadas por el propio autor.
+Los resultados BFCL v3 son mediciones del propio autor con un evaluador externo sobre 1.240 filas, y no son directamente comparables con este adaptador, que solo cuenta con sondas internas. El autor advierte de que los modelos mayores usaron su propio chat template mientras los dos pequeños usaron el prompt SakThai.
 
 ## Limitaciones y advertencias
-
-- Repositorio archivado y obsoleto: los propios autores indican que ya no se mantiene y que ha sido sustituido por `sakthai-coder-browser` fusionado; se conserva solo por reproducibilidad.
-- No incluye los pesos del modelo base: hay que fusionar el adaptador con `Qwen/Qwen2.5-Coder-1.5B-Instruct` antes de inferir.
-- El entrenamiento se hizo sobre solo 247 filas sinteticas mas un suplemento de irrelevancia, lo que limita la generalizacion a dominios web no vistos.
-- El benchmark publicado por el autor es una sonda interna de tres ensayos, sin verificacion externa; no hay cifras en benchmarks estandar como BFCL, MMLU o HumanEval.
-- Unico idioma soportado: ingles. El castellano u otros idiomas no estan documentados.
-- Longitud de contexto no documentada: cualquier tarea que requiera ventanas grandes (DOM extenso, historicos largos) debe validarse empiricamente.
-- Riesgo de alucinacion en llamadas a herramientas: aunque el suplemento de irrelevancia lo mitiga, no se documentan tasas de falsos positivos en produccion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial con atribucion; no obstante, el estado archivado desaconseja su uso en produccion frente al modelo fusionado.
-- No procede presumir todo el contexto de Qwen2.5-Coder-1.5B-Instruct en este adaptador sin datos explicitos del autor.
+- **Adaptador defectuoso por reconocimiento del autor**: el diagnóstico del 2026-12-30 identifica un fallo de EOS vacío reproducible (1 de 7 prompts) y argumentos JSON con doble serialización, atribuibles al adaptador y no a un error de fusión.
+- **No usar los repositorios derivados**: el autor indica explícitamente que `sakthai-coder-browser` y `sakthai-coder-browser-gguf` no son sustitutos válidos porque reproducen el mismo fallo.
+- **Validación inexistente fuera de sondas internas**: el 1,0 de tool-calling accuracy proviene de un único prompt con tres semillas; no hay evaluación en BFCL ni en conjuntos públicos.
+- **Solo inglés**: la model card declara únicamente `en`; no hay soporte verificado de castellano.
+- **Salida JSON no fiable**: la doble serialización de argumentos obliga a un saneado posterior en cualquier integración real, y el fallo de EOS vacío exige reintentos o comprobaciones de longitud de salida.
+- **Riesgo de alucinación**: no se ha medido; al ser un modelo de 1,5B en tareas de agente web, el riesgo de inventar selectores o URLs es alto.
+- **Ventana de contexto**: no documentada en la información disponible; no asumir los 32K del Qwen2.5-Coder base sin verificación.
+- **Licencia**: Apache 2.0 para este adaptador, pero el modelo base Qwen2.5-Coder-1.5B-Instruct tiene su propia licencia Qwen; revisar términos antes de uso comercial.
+- **Estado del repositorio**: con 351 descargas y 13 likes, y actualizado en diciembre de 2026, el autor lo mantiene solo por reproducibilidad; cualquier uso nuevo debería vertebrarse sobre `sakthai-context-3b-merged-v8.1` o `SakThai-4B-V9`, con sus propias licencias.
 
 ## Enlaces
-
-- Repositorio del modelo: https://huggingface.co/Nanthasit/sakthai-coder-browser-lora
+- Repositorio Hugging Face: https://huggingface.co/Nanthasit/sakthai-coder-browser-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-coder-browser
-- Dataset suplementario: https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement
-- Script de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-kaggle-notebooks/blob/main/scripts/train-sakthai-coder-browser.py
-- Coleccion SakThai: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
-- Perfil del autor: https://huggingface.co/Nanthasit
-- Repositorio GitHub: https://github.com/beer-sakthai
-- Leaderboard: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
-- GGUF recomendado: https://huggingface.co/Nanthasit/sakthai-coder-browser-gguf
-- Sustituto fusionado: https://huggingface.co/Nanthasit/sakthai-coder-browser
+- Dataset de suplemento de irrelevancia: https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement
+- Repositorios derivados desaconsejados: https://huggingface.co/Nanthasit/sakthai-coder-browser y https://huggingface.co/Nanthasit/sakthai-coder-browser-gguf
+- Alternativa recomendada de 3B: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- Alternativa recomendada flagship: https://huggingface.co/Nanthasit/sakthai-context-4b-tools-sft-v9
+- Alternativa 1,5B de la familia: https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7
+- Colección SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
+- Perfil del autor en Hugging Face: https://huggingface.co/Nanthasit
+- Perfil de GitHub: https://github.com/beer-sakthai
+- Leaderboard propio: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard

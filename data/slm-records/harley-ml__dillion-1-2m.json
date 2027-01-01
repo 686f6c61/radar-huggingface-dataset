@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/Harley-ml__Dillion-1.2M",
+  "slug": "slm-records-harley-ml__dillion-1-2m",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/Harley-ml__Dillion-1.2M",
+  "created_at": "2026-12-31T20:41:35.000Z",
+  "updated_at": "2026-12-31T20:41:37.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_text",
+    "text-generation",
+    "dillion",
+    "small",
+    "harley-ml",
+    "pytorch",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1281384,
+  "parameters_human": "1.3M",
+  "storage_bytes": 5139616,
+  "storage_human": "5 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

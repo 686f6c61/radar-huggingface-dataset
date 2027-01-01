@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Qwen-AgentWorld-35B-A3B es un modelo de lenguaje de tipo Mezcla de Expertos (MoE) desarrollado por Qwen (Alibaba) que actúa como entorno de simulación para agentes: dado un historial de acciones, predice la respuesta que daría una terminal, un sitio web, un teléfono o una herramienta. Xylolabs publica aquí una exportación cuantizada y empaquetada en mosaicos (`tile-packed`) de ese modelo base, destinada específicamente al silicio Tensix de Tenstorrent mediante su runtime `tensix-runner`.
+Qwen-AgentWorld-35B-A3B-Tenstorrent-Tensix es una exportación cuantizada del modelo base Qwen/Qwen-AgentWorld-35B-A3B, publicada por Xylolabs (proyecto comunitario independiente) en formato específico para el acelerador Tensix de Tenstorrent. El modelo está diseñado para actuar como entorno de un agente: dados los comandos o acciones ejecutadas hasta el momento, predice la respuesta que devolvería una terminal, un sitio web, un teléfono o una herramienta, lo que permite simular entornos interactivos para evaluar y entrenar agentes.
 
-La pieza clave de esta publicación es la cuantización `bfloat4_b` (formato de coma flotante por bloques, block-floating-point) aplicada con GPTQ a la atención, la capa DeltaNet y los expertos enrutados y compartidos, mientras el resto de pesos se mantiene en `bf16` sobre mosaicos Tensix. El resultado es un repositorio de 21,0 GB que incluye la carpeta `bfp4-packed/` lista para ejecutarse en hardware Blackhole de Tenstorrent.
+La versión publicada utiliza cuantización de bloques en coma flotante (block-floating-point) con formato `bfloat4_b` y `bfloat8_b`, empaquetada en tiles compatibles con `tt-metal`/`ttnn` y se ejecuta mediante `tensix-runner` (v0.5.0 o superior) sobre chips Blackhole p300c en placas QuietBox 2. El repositorio ocupa 56,8 GB e incluye dos carpetas (`bfp8-packed/` y `bfp4-packed/`) con distinto compromiso de tamaño, fidelidad y número de chips.
 
-Es relevante ahora porque demuestra que un modelo MoE de 35B totales (con 3B activos según la nomenclatura A3B) puede desplegarse en un acelerador no-GPU con una degradación mínima: KL media de 0,0376 y top-1 del 90,87 % sobre 16.312 posiciones en inglés y coreano, con 108 tok/s de generación en un único chip Blackhole p300c.
+Es relevante porque demuestra la viabilidad de ejecutar un modelo MoE de 35B parámetros totales con un subconjunto activo reducido sobre hardware no-GPU de Tenstorrent, con tasas de decodificación superiores a 100 tok/s por usuario y un consumo energético de 0,49 a 0,93 J/token, métricas competitivas frente a GPUs en la misma clase de servicio. La licencia Apache 2.0 facilita su uso comercial e integración en infraestructuras de cómputo alternativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas DeltaNet (según model card del modelo base); exportación empaquetada en mosaicos Tensix |
-| Parametros totales | 35B (según nomenclatura del modelo base) |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | `bfloat4_b` por bloques (GPTQ) en atención, DeltaNet y expertos enrutados y compartidos; `bf16` en el resto |
-| Idiomas soportados | No disponible (la evaluación KL/top-1 cubre inglés y coreano) |
+| Arquitectura | no disponible (modelo base Qwen-AgentWorld-35B-A3B; mezcla de expertos según la nomenclatura A3B, estructura interna no detallada en la model card) |
+| Parametros totales | 35B (estimado de la nomenclatura del modelo base) |
+| Parametros activos | 3B (estimado de la nomenclatura A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Block-floating-point: `bfloat8_b` (mayoría de pesos) y `bfloat4_b` con GPTQ (para el paquete BFP4); el resto en `bf16`; tiles Tensix empaquetados |
+| Idiomas soportados | No disponibles (los benchmarks documentan posiciones en ingles y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors empaquetados en mosaicos Tensix (`bfp4-packed/`); descompresión a `bf16` para Transformers mediante `tensix_bfp.packed unpack` |
+| Formato de pesos | safetensors empaquetados en carpetas `bfp8-packed/` y `bfp4-packed/`; alternativa descomprimida a bf16 para Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen-AgentWorld-35B-A3B, un MoE de 35B parámetros totales con 3B activos por token y capas DeltaNet (linear attention) junto a atención estándar, según la información disponible en la model card. La variante de Xylolabs no modifica la arquitectura: reempaqueta los pesos en bloques `bfloat4_b` compatibles con los mosaicos Tensix de Tenstorrent y aplica cuantización GPTQ selectiva a las matrices de atención, DeltaNet y a los expertos (tanto enrutados como compartidos), dejando el resto en `bf16`.
+No se ha publicado información detallada sobre la arquitectura del modelo base Qwen-AgentWorld-35B-A3B en la model card: no se especifica si se trata de un transformer Mixture-of-Experts clásico o de una arquitectura híbrida con capas DeltaNet (la model card menciona explícitamente "DeltaNet" entre los módulos cuantizados junto con atención y expertos enrutados y compartidos, lo que sugiere una arquitectura híbrida o con mecanismos de atención eficiente). Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset ni el pipeline de alineamiento (RLHF, DPO).
 
-No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones de decodificación (por ejemplo, decodificación especulativa) más allá del modo de decode trazado que usa el runtime `tensix-runner`. Como referencia de calidad de la cuantización, la model card publica KL media de 0,0376 y top-1 del 90,87 % frente al modelo original sobre 16.312 posiciones en inglés y coreano, la mitad en formato chat.
+Las innovaciones técnicas destacables son a nivel de cuantización y formato: Xylolabs emplea cuantización block-floating-point (BFP), que preserva el campo de exponente por bloque reduciendo la pérdida frente a cuantización uniforme, combinada con GPTQ para `bfloat4_b`. La exportación empaqueta los tensores en tiles Tensix y define dos variantes con distinta precisión y número de chips, con métricas declaradas de fidelidad: BFP8 alcanza un KL medio de 0,0038 y top-1 del 96,98 % sobre 16.312 posiciones (mitad en formato chat), mientras que BFP4 obtiene un KL de 0,0376 y top-1 del 90,87 %.
 
 ## Capacidades
 
-- Generación de texto orientada a simulación de entorno: predice la respuesta de una terminal, sitio web, teléfono o herramienta a partir de las acciones previas.
-- Simulación de terminal Linux: la propia model card incluye un ejemplo con el comando `ls -la /home/user/project/`.
-- Razonamiento multi-paso y soporte para agentes: el modelo está diseñado para encadenarse en bucles de agente (acción → observación simulada → nueva acción).
-- Soporte multilingüe: la evaluación KL/top-1 cubre inglés y coreano; el listado completo de idiomas no está disponible.
-- Salida en formato chat como opción (la evaluación incluye posiciones en formato chat).
-- Capacidades específicas del modelo base (código, matemáticas, tool calling nativo) no se detallan en la información proporcionada para esta variante.
+- Generación de texto orientada a simulación de entorno: predice salidas de terminal, sitios web, teléfonos y respuestas de herramientas.
+- Modelado de entornos interactivos para agentes (multi-turno, razonamiento de varios pasos a través de entornos simulados).
+- Soporte de formatos conversacionales (parte de la evaluación se realiza en formato chat).
+- Capacidad multilingüe limitada a inglés y coreano según la información de evaluación disponible; otros idiomas no disponibles.
+- No se documentan capacidades de visión, audio ni tool calling explícito en la model card; el caso de uso principal es la simulación de acciones de herramientas, no el uso directo de APIs externas.
+- Capacidad de razonamiento y código indirecta: al predecir salidas de terminal y respuestas de herramientas, modela comportamiento de shells y resultados de comandos.
 
 ## Casos de uso
 
-- **Entrenamiento y evaluación de agentes en entornos simulados**: el modelo actúa como oráculo de transiciones, permitiendo generar trayectorias sintéticas de agentes sin depender de infraestructura real de terminales, navegadores o APIs. Es adecuado porque su diseño objetivo es precisamente predecir la siguiente observación.
-- **Simulación de terminal para agentes de código**: integrar el modelo como el entorno contra el que se evalúa un agente que emite comandos shell, obteniendo salidas plausibles de `ls`, `cat`, `git status`, etc., lo que reduce el riesgo de ejecutar comandos reales durante el desarrollo.
-- **Simulación de navegación web para agentes**: predecir el HTML o el estado de una página tras una acción (clic, formulario, scroll), útil para entrenar agentes de automatización web sin tráfico real.
-- **Replay y depuración de agentes en producción**: dado el log de acciones de un agente real, usar el modelo para contrastar la observación esperada frente a la real y detectar desviaciones o precondiciones rotas.
-- **Investigación sobre el hardware Tensix de Tenstorrent**: este repositorio sirve como referencia para ejecutar modelos MoE cuantizados a `bfloat4_b` en Blackhole/Wormhole con `tensix-runner`, con un chip único a 108 tok/s y 0,49 J/token.
-- **Portabilidad de modelos a infraestructura sin GPU**: despliegue en QuietBox 2 u otros equipos con chip Blackhole p300c cuando no se dispone de GPUs NVIDIA y se prioriza eficiencia energética (58,7 W medidos en generación).
+- Simulación de terminales para entrenamiento de agentes: el modelo recibe una secuencia de comandos y devuelve una salida simulada coherente (`ls -la`, edición de ficheros, salida de scripts), permitiendo construir bucles de RL o evaluación sin un sandbox real y acelerando la generación de trayectorias sintéticas.
+- Entornos web sintéticos: dados los clics o formularios rellenados por un agente, el modelo predice el HTML o la respuesta de la página, útil para entrenar agentes de navegación web que interactúan con miles de páginas generadas en paralelo.
+- Simulación de APIs y herramientas (tool-environment): al predecir respuestas de herramientas a partir de las llamadas, se puede evaluar la planificación multi-paso de agentes en pipelines de herramientas sin depender de servicios externos.
+- Evaluación de agentes en producción offline: como simulador de entorno reproducible, permite regresiones controladas de agentes de código antes de pasar a pruebas con sandbox real, reduciendo costes de infraestructura.
+- Investigación de planificación jerárquica: investigadores que estudian agentes con memoria y razonamiento de varios pasos pueden usar este simulador para generar recompensas de entorno sin necesidad de GPUs al ejecutarse en Blackhole p300c con >100 tok/s.
+- Agentes de automatización de escritorio o móvil: la model card menciona explícitamente que puede simular teléfonos, útil para entrenar agentes que manejan interfaces móviles mediante trayectorias generadas.
+- Despliegue en servidores de bajo consumo energético: al ejecutarse sobre Blackhole con 0,49 J/token en BFP4, encaja en entornos de cómputo donde el coste energético es crítico y la latencia de ~100 tok/s por usuario es suficiente para tareas de simulación por lotes.
 
 ## Benchmarks y rendimiento
 
-Calidad de la cuantización frente al modelo base (según la model card):
+| Metrica | BFP8 (`bfp8-packed/`) | BFP4 (`bfp4-packed/`) |
+|---|---:|---:|
+| Tamano (GB) | 37,814 | 20,991 |
+| KL medio | 0,0038 | 0,0376 |
+| Top-1 (%) | 96,98 | 90,87 |
+| Confianza de evaluacion | 16.312 posiciones (ingles y coreano, mitad chat) | igual |
 
-| Carpeta | Precisión | Tamaño (GB) | KL media | Top-1 (%) |
-|---|---|---:|---:|---:|
-| `bfp4-packed/` | `bfloat4_b` (GPTQ) en atención, DeltaNet y expertos; `bf16` en el resto | 20,991 | 0,0376 | 90,87 |
+| Metrica (Blackhole p300c, QuietBox 2, 29/12/2026) | BFP4, 1 chip | BFP8, 2 chips |
+|---|---:|---:|
+| pp512 (tok/s) | 1.960 | 2.233 |
+| tg128 d0 (tok/s) | 108,0 | 102,9 |
+| tg128 d4096 (tok/s) | 103,6 | 101,3 |
+| Consumo (W) | 58,7 | 105,9 |
+| Energia (J/token) | 0,49 | 0,93 |
+| Fuente de potencia | 512 tokens nuevos a 119,2 tok/s (1 chip) y 114,2 tok/s (2 chips) | igual |
 
-Rendimiento en hardware Blackhole p300c (QuietBox 2, un chip, `tensix-runner` v0.4.1, `tensix-kernels` v0.4.0, decode trazado, un usuario, mediana de tres ejecuciones):
-
-| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | Potencia (W) | Energía (J/tok) |
-|---|---:|---:|---:|---:|---:|---:|
-| `bfp4-packed/` | 1 | 1.960 | 108,0 | 103,6 | 58,7 | 0,49 |
-
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) para esta variante. Las cifras de KL y top-1 cubren 16.312 posiciones en inglés y coreano, la mitad en formato chat.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) del modelo base en la información disponible.
 
 ## Requisitos de hardware
 
-- **Hardware objetivo**: chip Tenstorrent Blackhole p300c (por ejemplo, QuietBox 2 con un solo chip); la model card menciona también la familia Wormhole en las marcas registradas, pero las mediciones publicadas corresponden a Blackhole p300c.
-- **VRAM equivalente**: no disponible en el sentido de memoria GPU; el paquete `bfp4-packed/` ocupa 20,991 GB en disco y necesita un directorio de caché de expertos de unos 20 GB libres (`TENSIX_MOE_CACHE_DIR`), uno por modelo.
-- **¿Cabe en GPU de consumo?**: este repositorio está empaquetado para Tensix y no se describe despliegue en GPU; el modelo base en `bf16` (35B) requeriría aproximadamente 70 GB de pesos, por lo que no cabe en una GPU de consumo de 24 GB sin cuantización adicional. No se detallan opciones de cuantización GGUF en la información disponible.
-- **Tiempo de arranque**: cada primer arranque reempaqueta los pesos de expertos durante unos 11 minutos; con `TENSIX_MOE_CACHE_DIR` configurado, los arranques posteriores tardan alrededor de medio minuto.
-- **Opciones de despliegue**: `tensix-runner` v0.4.1 o posterior, `tensix-kernels` v0.4.0, y descomposición a `bf16` para Transformers con `python -m tensix_bfp.packed unpack` desde `tensix-bfp-gptq`. No se describen despliegues con vLLM, llama.cpp, Ollama ni TGI.
-- **Rendimiento medido**: 1.960 tok/s en prefill (pp512) y 103,6-108,0 tok/s en generación según profundidad de contexto (d4096 y d0), con 58,7 W y 0,49 J/token.
+- VRAM/espacio de carpeta: BFP8 pesa 37,814 GB y BFP4 20,991 GB; el repositorio completo ocupa 56,8 GB.
+- GPU recomendadas: no disponibles para este formato; la inferencia documentada es exclusivamente sobre aceleradores Tenstorrent, no sobre GPU.
+- Hardware Tenstorrent: Blackhole p300c (placa QuietBox 2). BFP4 funciona con 1 chip; BFP8 requiere 2 chips (`--chips 2`). No se documentan requisitos para Wormhole.
+- Cabe en GPU consumer: no disponible; los tensores están empaquetados en tiles Tensix y no son directamente cargables en GPU sin descomprimir a bf16 (requiere herramienta `tensix_bfp.packed unpack`).
+- Opciones de despliegue: `tensix-runner` v0.5.0+ con `tensix-kernels` v0.5.0; también disponible en oTensix con el nombre corto `qwen-agentworld:35b-a3b` y la opción `--kernels`; conversión a bf16 para Transformers mediante `python -m tensix_bfp.packed unpack` del repo `tensix-bfp-gptq`.
+- Latencia y throughput: en Blackhole p300c, decodificación mediana trazada de un usuario a d0: 108,0 tok/s (BFP4, 1 chip) y 102,9 tok/s (BFP8, 2 chips); a d4096: 103,6 y 101,3 tok/s respectivamente; prefill pp512 de 1.960 y 2.233 tok/s. El primer arranque compila kernels y tarda más; en cargas posteriores BFP4 tarda unos 2,5 minutos y BFP8 unos 1,5 minutos (punteo informado en la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad/fidelidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen-AgentWorld-35B-A3B-Tenstorrent-Tensix (esta ficha) | 35B totales / 3B activos | No disponible | KL 0,0376 y top-1 90,87 % vs base; 108 tok/s tg128 d0 en 1 chip Blackhole p300c | Apache 2.0 | Hugging Face, `tensix-runner` v0.4.1+ |
-| Qwen/Qwen-AgentWorld-35B-A3B (modelo base) | 35B totales / 3B activos | No disponible | No disponible en esta información | Apache 2.0 (según el repositorio derivado) | Hugging Face |
-| Otras alternativas MoE de ~35B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen-AgentWorld-35B-A3B (base) | 35B (3B activos aprox.) | no disponible | referencia | no indicada | Hugging Face (Qwen) |
+| Xylolabs BFP8 | 35B (3B activos aprox.) | no disponible | KL 0,0038, top-1 96,98 % | Apache 2.0 | Blackhole p300c, 2 chips |
+| Xylolabs BFP4 | 35B (3B activos aprox.) | no disponible | KL 0,0376, top-1 90,87 % | Apache 2.0 | Blackhole p300c, 1 chip |
+| Otros modelos de simulacion de entorno | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La información proporcionada no incluye modelos comparables adicionales con datos verificables; la única comparación directa es con el modelo base, cuyas métricas de calidad se usan como referencia para medir la degradación introducida por `bfloat4_b`.
+No se han identificado en la información disponible modelos comparables de la misma tarea (simulacion de entorno de agentes) con los que comparar métricas de calidad. La principal comparativa interna es entre BFP4 y BFP8: BFP8 ofrece ~6 puntos porcentuales más de top-1 y un KL ~10 veces menor, a cambio de casi el doble de tamaño y de requerir dos chips, mientras que BFP4 ofrece 0,49 J/token frente a 0,93 J/token.
 
 ## Limitaciones y advertencias
 
-- **Alcance de la evaluación de calidad**: los valores de KL (0,0376) y top-1 (90,87 %) se miden sobre 16.312 posiciones en inglés y coreano, la mitad en chat; no hay datos de degradación en otros idiomas, dominios de código o entornos fuera de esos formatos.
-- **Riesgo de alucinación**: al ser un modelo cuyo objetivo es predecir resultados de entornos, puede generar salidas de terminal o de herramientas plausibles pero incorrectas; no debe usarse como oráculo sin verificación en producción.
-- **Sesgos**: no se publican análisis de sesgos en la información disponible, ni del modelo base ni de la cuantización.
-- **Limitaciones de contexto e idioma**: la longitud de contexto no está documentada en esta variante; la lista completa de idiomas no está disponible.
-- **Restricciones de licencia**: Apache 2.0, heredada del modelo base; los cambios de la cuantización se listan en `NOTICE`. Se permite uso comercial bajo los términos de esa licencia.
-- **Dependencia de hardware y versión**: el paquete `bfp4-packed/` está atado a Tensix; requiere `tensix-runner` v0.4.1 o posterior y `tensix-kernels` v0.4.0, y el primer arranque implica ~11 minutos de empaquetado de expertos.
-- **Marca y afiliación**: proyecto comunitario independiente, sin afiliación, respaldo ni patrocinio de Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- **Sin datos de benchmarks estándar**: no hay MMLU, HumanEval ni GSM8K publicados para esta variante en la información disponible.
-- **Formato para Transformers**: para usar con la librería Transformers es necesario desempaquetar a `bf16`, lo que multiplica el espacio en disco respecto a los 20,991 GB del paquete `bfp4-packed/` y no cuenta con cuantizaciones GGUF documentadas.
+- Sesgos: no documentados en la model card; al ser una cuantización del modelo base, hereda los sesgos de este, que no se detallan.
+- Alucinación: el modelo simula entornos, por lo que puede generar salidas plausibles pero incorrectas para comandos o páginas reales; no se ha validado contra oráculos reales en la información disponible.
+- Contexto: la longitud de ventana no se especifica; los benchmarks usan profundidades de hasta 4096 tokens para d4096, pero el máximo no está publicado.
+- Idiomas: los benchmarks solo cubren inglés y coreano; el resto de idiomas no está certificado.
+- Restricciones de uso: Apache 2.0 en la model card y en el modelo base; no se documentan restricciones adicionales.
+- Compatibilidad: los pesos solo son utilizables en formato Tensix; para GPU/CPU es necesario descomprimir a bf16 con `tensix_bfp.packed unpack`, con el coste de perder la ventaja de tamaño y precisión.
+- Requisitos de software: `tensix-runner` v0.5.0 o superior y `tensix-kernels` v0.5.0; la primera ejecución compila kernels y es lenta.
+- Descargas y adopción: 0 descargas y 1 "like" en el momento de la consulta; el proyecto se declara independiente y no está afiliado ni respaldado por Tenstorrent Inc.
+- Marcas: Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.; la model card lo hace constar expresamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen-AgentWorld-35B-A3B-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen-AgentWorld-35B-A3B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B
-- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Kernels Tensix: https://github.com/XylolabsInc/tensix-kernels
-- Herramientas tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Tabla completa de benchmarks (referenciada en la model card): `./BENCHMARKS.md` dentro del repositorio del modelo
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/qwen-agentworld-35b-a3b-tenstorrent-tensix/
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels (rama v0.5.0): https://github.com/XylolabsInc/tensix-kernels
+- tensix-bfp-gptq (herramienta de desempaquetado): https://github.com/XylolabsInc/tensix-bfp-gptq
+- oTensix: https://github.com/XylolabsInc/oTensix
+- Fichero de benchmarks citado en la card: `/Xylolabs/Qwen-AgentWorld-35B-A3B-Tenstorrent-Tensix/BENCHMARKS.md`
+- Licencia y avisos: `LICENSE` y `NOTICE` en el repositorio

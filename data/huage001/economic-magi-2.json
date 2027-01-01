@@ -9,11 +9,11 @@
   "license": "magi-model-community-license-agreement-v1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-video",
-  "library": null,
+  "library": "magi-2",
   "languages": [],
   "tags": [
-    "safetensors",
     "magi-2",
+    "safetensors",
     "int4",
     "mxfp4",
     "nvfp4",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 0,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

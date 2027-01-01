@@ -2,113 +2,111 @@
 
 ## Resumen
 
-GZ-Dory2-4B-GGUF es una cuantizacion GGUF del modelo NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, publicada por el usuario gzmo. El modelo resultante se denomina internamente Dory2.0-4B-Wave14DAPO-RecQ8-IOQ5, pesa 3,66 GiB y esta pensado para inferencia en llama.cpp con soporte especifico para arquitecturas de transformer recurrente en bucle (looped transformer / nGPT).
+GZ-Dory2-4B-GGUF es una cuantizacion GGUF del modelo NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, publicada por el usuario gzmo bajo el nombre interno Dory2.0-4B-Wave14DAPO-RecQ8-IOQ5. El modelo base es un transformer recurrente con arquitectura nGPT ("looped transformer") de aproximadamente 4.116 millones de parametros totales, afinado mediante DAPO (on-policy RL con recompensa verificable, RLVR) sin fase previa de SFT, segun declara el autor.
 
-El problema que aborda es doble. Por un lado, comprimir un modelo de 4.116.202.816 parametros a 3,66 GiB fijando el nucleo recurrente en Q8_0 y las capas de entrada/salida y no recurrentes en Q5. Por otro, aplicar un entrenamiento de RL on-policy con DAPO (sin SFT off-policy) que preserva la variedad recurrente del modelo base, algo que, segun el autor, el SFT degrada.
+La variante Wave14DAPO se distribuye en un unico GGUF de 3,66 GiB con receta de cuantizacion RecQ8-IOQ5 y soporta decodificacion especulativa recurrente sin pesos adicionales: las capas L=1 del mismo fichero actuan como draft para generar a profundidad de bucle L=4. Es relevante ahora porque permite ejecutar un modelo de 4.116 millones de parametros en GPU de consumo y en entornos edge, con un consumo energetico medido de unos 907,4 J por intento en AIME 24/25 y 1795,4 J en LiveCodeBench segun datos del autor.
 
-Es relevante ahora porque propone un esquema de decodificacion especulativa sin pesos extra: la misma matriz de pesos se ejecuta en una vuelta (L=1) como borrador y en cuatro vueltas (L=4) como objetivo, con un modo de cache KV `last_loop`. El autor reporta un 91,07 % de precision combinada en un banco propio (ext-bench, n=2140) con una huella de 3,66 GiB.
+El repositorio tiene 3262 descargas y el modelo esta etiquetado solo para ingles. El autor declara un 91,07% de precision combinada en un benchmark propio (ext-bench, n=2140) en modo L=4 con especulacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer recurrente en bucle (looped transformer / nGPT) con profundidad recurrente configurable |
-| Parametros totales | 4.116.202.816 |
-| Parametros activos | No aplica (no es MoE; la variacion de computo viene de las vueltas recurrentes L) |
-| Longitud de contexto | No disponible en la model card (las ordenes de servicio usan `-c 4096` y `-c 8192`; la prueba de contexto largo mas alta declarada es RULER/NoLiMa 16K) |
-| Tipos de cuantizacion | Receta RecQ8-IOQ5: nucleo recurrente a Q8_0, capas de E/S y no recurrentes a Q5 |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | NVIDIA Open Model License |
-| Formato de pesos | GGUF (un unico fichero de 3,66 GiB, compatible con llama.cpp) |
+| Arquitectura | Transformer recurrente con loop ("looped transformer", nGPT) |
+| Parametros totales | 4.116.202.816 (4,116 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (las opciones de servicio del autor usan -c 4096 y -c 8192) |
+| Tipos de cuantizacion | GGUF RecQ8-IOQ5 (unica receta en este repo, 3,66 GiB) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | nvidia-open-model-license (categoria "other" en el Hub) |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer recurrente en bucle de inspiracion nGPT (normalized GPT) en el que un mismo bloque se aplica varias veces, con la profundidad recurrente numerica controlable en tiempo de ejecucion mediante la opcion `dory2.num_loops`. El autor documenta una ley empirica de profundidad: L=2 ofrece 89,02 % en ext-bench; L=4 es el optimo con 91,07 %; L=3 queda dominado por las profundidades pares; y L=6 pierde 15 puntos porcentuales sin entrenamiento con profundidad estocastica. El banco de 2.140 elementos se reparte en HumanEval (143/164), MBPP (191/257), BFCL (370/400) y GSM8K (1.245/1.319).
+El modelo base es un transformer recurrente del tipo looped nGPT: 52 bloques, de los cuales 24 son recurrentes, con un bucle por defecto de 4 iteraciones (`dory2.num_loops=4`, `max_loops=4` segun la cabecera GGUF). El autor describe una afinacion por DAPO puro on-policy con RLVR, sin SFT off-policy, argumentando que las arquitecturas nGPT recurrentes degradan bajo SFT off-policy (cita -0,56 pp en GSM8K). La decodificacion especulativa se implementa en `llama.cpp-dory2` (commit `cd7b4c9`), usando L=1 de los mismos pesos como borrador para L=4: sin pesos extra, 100% sin perdida, aunque si se reserva una KV cache de borrador L=1 aparte de la KV cache objetivo `last_loop` (aproximadamente 2 veces la KV de un bucle frente a 1 vez sin especulacion).
 
-En entrenamiento, la model card insiste en que se uso DAPO puramente on-policy con RLVR (0 SFT off-policy), lo que segun el autor evita una perdida de 0,56 puntos porcentuales en GSM8K observada con SFT. La decodificacion especulativa usa L=1 de los mismos pesos como borrador de L=4, sin VRAM de pesos adicional (aunque si se asigna un contexto KV distinto para el borrador). La cache KV se limita con `dory2.recurrent_kv_cache_mode=str:last_loop`, que reserva el espacio de una sola vuelta en lugar de `per_loop`. Las ordenes de servicio verificadas usan `--spec-dory-draft-loops 1 --spec-draft-n-max 6` sobre `llama.cpp-dory2`, commit `cd7b4c9`.
+Las capacitaciones son de tipo RL (DAPO/RLVR) sobre tareas verificables de codigo y matematicas. El repositorio incluye una segunda receta, `Dory2.0-4B-Phase2Tier2OPD-RecQ8-IOQ5.gguf`, de destilacion on-policy en fase 2, orientada a eficiencia energetica y MATH-500, con los mismos 3,66 GiB. Los datos de entrenamiento concretos (numero de tokens, composicion exacta del dataset) no estan disponibles en la informacion proporcionada; el dataset citado `gzmo/sovereign-edge-nvml-telemetry` es una telemetria de consumo energetico NVML, no el corpus de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento matematico y resolucion de problemas: GSM8K con 1.245/1.319 y MATH-500 con 129/262 en el modo de 4 vueltas con especulacion.
-- Generacion de codigo: HumanEval 143/164, MBPP 191/257, LiveCodeBench v5/v6 con 123/342 y BigCodeBench-Hard con 6/148.
-- Llamada a funciones y tool calling: BFCL con 370/400.
-- Contexto largo: RULER/NoLiMa 16K con 98/100.
-- Modo de razonamiento controlable: el servidor se lanza con `--reasoning-budget 0`, es decir, con presupuesto de razonamiento desactivado por defecto.
-- Decodificacion especulativa propia sin pesos adicionales (borrador L=1, objetivo L=4).
-- Inferencia en llama.cpp con `--jinja` para plantillas de chat y ejecucion por lotes (`-np`).
+- Generacion de texto conversacional (pipeline text-generation, tag "conversational").
+- Razonamiento matematico y resolucion de problemas en varios pasos (benchmarks GSM8K, MATH-500, AIME 24/25 declarados por el autor).
+- Generacion y resolucion de codigo (HumanEval, MBPP, LiveCodeBench, BigCodeBench-Hard declarados).
+- Tool calling y uso de funciones, inferido por los resultados en BFCL (370/400 en el benchmark propio del autor).
+- Decodificacion especulativa recurrente L=1 -> L=4 sin pesos extra, integrada en `llama.cpp-dory2`.
+- Razonamiento con profundidad de bucle ajustable (L=2 o L=4) mediante `dory2.num_loops` y modo de KV cache (`per_loop` o `last_loop`).
+- Modo razonamiento controlable via `--reasoning-budget` y plantilla Jinja.
+- Despliegue compatible con llama.cpp/llama-server y con endpoints inferidos por el tag `endpoints_compatible`.
+- Ingles unicamente; no hay soporte multilingue declarado.
+- No se describen capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Asistente de codigo local en estaciones de trabajo: el fichero de 3,66 GiB cabe en una GPU de consumo y, con la especulacion L=1 a L=4, elabora codigo y pasa suites tipo HumanEval/MBPP con la mitad de computo que un L=4 sin especulacion.
-- Agente con llamadas a herramientas: el BFCL de 370/400 indica que puede integrarse en orquestadores que emiten JSON de funcion; conviene servirlo con `--jinja` para que la plantilla de chat gestione el turno de herramienta.
-- Servicio por lotes con ahorro energetico: la configuracion `-np 4`, `-c 8192` con `last_loop` reduce el consumo a 177,54 J por intento (5,492 aciertos por kJ) frente a 351,5 J de L=4 base, lo que lo hace adecuado para colas asincronas en nodos con presupuesto de energia.
-- Analisis de documentos largos de hasta 16K tokens: la tasa de 98/100 en RULER/NoLiMa 16K permite resumir o responder sobre contratos, informes o registros de telemetria en una sola pasada, sin fragmentar.
-- Razonamiento matematico asistido en un entorno de pruebas: con MATH-500 al 49,24 % sirve para explicaciones paso a paso; para AIME (21,67 %) solo es viable con verificacion humana o con un verificador externo.
-- Evaluacion comparativa en memoria reducida: util como linea base de 4B cuantizado para medir la brecha frente a modelos mayores en bancos mixtos de codigo, herramientas y matematicas con presupuesto de VRAM fijo.
+- Atencion al cliente automatizada: conversaciones multi-turno en ingles servidas con llama-server y contexto configurado a 4096 o 8192 tokens, con `-np 4` para atender cuatro peticiones simultaneas. El modelo cabe en 3,66 GiB, lo que permite ejecutarlo en una sola GPU de gama media y deduce coste por peticion en un modelo pequeno.
+- Generacion de codigo asistida en entornos de desarrollo: el modelo obtuvo 143/164 en HumanEval y 191/257 en MBPP segun el autor, y admite tool calling via BFCL (370/400), por lo que puede usarse en asistentes de IDE que invocan funciones locales.
+- Razonamiento matematico en pipelines offline: para tareas de MATH-500 o problemas de nivel AIME, se ejecuta con L=4 y especulacion L=1 como borrador, con un consumo declarado de 907,4 J por intento en AIME 24/25 y hasta 1795,4 J en LiveCodeBench, util en lotes nocturnos con presupuesto de energia conocido.
+- Despliegue en edge y equipos sin GPU de datacenter: el fichero GGUF de 3,66 GiB se sirve con llama.cpp con `-ngl 999` en GPU de consumo, o parcialmente en CPU si la VRAM es insuficiente, gracias a la cuantizacion RecQ8-IOQ5.
+- Agentes en ingles con llamadas a herramientas: el tag de agente y los resultados de BFCL lo hacen util para asistentes con varias llamadas de funcion y razonamiento multi-paso, ajustando `--reasoning-budget 0` para desactivar razonamiento cuando se prioriza latencia.
+- Evaluacion comparativa de arquitecturas recurrentes frente a transformers estandar: investigadores pueden cargarlo en llama.cpp y reproducir los resultados declarados (91,07% en ext-bench con L=4 y especulacion L=1) frente a los 89,02% con L=2, variable que permite medir el impacto de la profundidad de bucle.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (model-index, `verified: false`):
+Datos declarados por el autor del modelo (model-index de la model card), correspondientes a la variante Dory2.0-4B-Wave14DAPO-RecQ8-IOQ5 y no verificados.
 
-| Banco | Resultado | Metrica |
-|---|---:|---|
-| ext-bench (HumanEval + MBPP + BFCL + GSM8K, n=2140) | 91,07 % | Precision combinada en 4 ejes con especulacion L=4 |
-| HumanEval | 143/164 | Aciertos |
-| MBPP | 191/257 | Aciertos |
-| BFCL | 370/400 | Aciertos |
-| GSM8K | 1.245/1.319 | Aciertos |
-| MATH-500 L4-L5 (`n=262`) | 129/262 (49,24 %) | Tasa de acierto; 580,3 J de media |
-| AIME 24/25 (`n=60`) | 13/60 (21,67 %) | Tasa de acierto; 2.755,4 J de media |
-| LiveCodeBench v5/v6 (`n=342`) | 123/342 (35,96 %) | Tasa de acierto; 1.844,7 J de media |
-| BigCodeBench-Hard (`n=148`) | 6/148 (4,05 %) | Tasa de acierto; 610,0 J de media |
-| RULER / NoLiMa 16K (`n=100`) | 98/100 (98,00 %) | Tasa de acierto; 1.479,2 J de media |
-| Combinado de la puerta dura (`n=912`) | 369/912 (40,46 %) | Tasa de acierto; 1.301,0 J de media |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| ext-bench (HumanEval + MBPP + BFCL + GSM8K, n=2140) | 91,07% (1949/2140) | Precision combinada de 4 ejes, L=4 con self-spec L=1 |
+| HumanEval | 143/164 | Aciertos brutos |
+| MBPP | 191/257 | Aciertos brutos |
+| BFCL | 370/400 | Aciertos brutos |
+| GSM8K | 1245/1319 | Aciertos brutos |
+| MATH-500 nivel 4-5 (n=262) | 49,24% (129) | Wave14DAPO |
+| AIME 24/25 (n=60) | 21,67% (13) | Wave14DAPO, 907,4 J y 0,073 corr/kJ |
+| LiveCodeBench v5/v6 (n=342) | 35,96% (123) | Wave14DAPO, 1795,4 J y 0,194 corr/kJ |
+| BigCodeBench-Hard (n=148) | no disponible | Tabla truncada en la model card |
 
-Comparaciones declaradas por el autor:
-
-| Comparacion | Dato |
-|---|---|
-| Frente al hermano Wave3DELLA L=4 | 90,93 % (1.946/2.140); +0,14 pp, p = 0,711, +16/-13 |
-| Salto L=2 a L=4 (last_loop) | 89,02 % a 91,07 %; +2,06 pp, McNemar p = 4,61e-5 |
-| Eficiencia interactiva (`-np 1`, K=6) | 276,99 J/intento, 39/40, 3,520 aciertos/kJ |
-| Eficiencia por lotes (`-np 4`, K=6) | 177,54 J/intento, 1,98x frente a L=4 base |
+Para la variante hermana Phase2Tier2OPD (mismos 3,66 GiB) el autor declara: MATH-500 53,82% (141, +4,58 pp sobre Wave14), AIME 24/25 6,67% (4) y LiveCodeBench 34,80% (119). Comparativas internas: L=2 frente a L=4 en ext-bench 89,02% frente a 91,07% (McNemar p = 4,61e-5). Sobre sibling Wave3DELLA L=4: 1946/2140 = 90,93% en ext-bench y consumo de 276,99 J por intento en modo interactivo y 177,54 J en modo batch (-np 4).
 
 ## Requisitos de hardware
 
-- Huella de pesos: 3,66 GiB en el unico fichero GGUF `Dory2.0-4B-Wave14DAPO-RecQ8-IOQ5.gguf`; el repositorio completo ocupa 3,9 GB.
-- VRAM estimada: los pesos caben en GPU de consumo de 8 GB con margen para cache KV. La cache KV real depende del modo: una sola vuelta con `last_loop`, dos veces eso al usar especulacion L=1 (un contexto KV de borrador adicional) y unas 3,5 veces con `per_loop` mas borrador, segun el autor.
-- GPU recomendadas: cualquier GPU NVIDIA con al menos 8 GB para L=4 con `last_loop` y ventana de 4K; para `-c 8192 -np 4` se recomienda 12-16 GB. No se indican cifras especificas de A100/H100/RTX 4090 porque el carga con `-ngl 999`.
-- Opciones de despliegue: `llama-server` del fork `llama.cpp-dory2` (commit `cd7b4c9`) con `-fa on`, `--jinja`, `--no-context-shift` y la opcion `--override-kv` para fijar `dory2.num_loops` y `dory2.recurrent_kv_cache_mode`. No se documenta soporte en vLLM, TGI ni Ollama.
-- Latencia y rendimiento: no se publican tokens por segundo; si se publican cifras de energia por intento (351,5 J en L=4 base, 276,99 J interactivo con especulacion, 177,54 J por lotes) medidas con NVML en 40 tareas.
+- VRAM para pesos: 3,66 GiB en la cuantizacion RecQ8-IOQ5 dispuesta en este repositorio; no hay otras cuantizaciones publicadas.
+- VRAM adicional para KV cache: el autor recomienda `dory2.recurrent_kv_cache_mode=str:last_loop` para mantener una huella de un solo bucle. Con self-speculation L=1 se anade una KV cache de borrador aparte, aproximadamente 2 veces la KV de un bucle frente a 1 vez sin especulacion. El modo `per_loop` multiplica esa huella (se cita aproximadamente 3,5 veces con per_loop y borrador).
+- GPU recomendadas: no vienen especificadas por el autor. Cualquier GPU con 6 GiB o mas de VRAM puede alojar los pesos y una KV de contexto corto.
+- ¿Cabe en GPU de consumo? Si: el fichero de 3,66 GiB cabe en tarjetas de 6-8 GiB con contexto reducido; con `-c 4096` y KV `last_loop` se recomienda 8-12 GiB para dejar margen.
+- Opciones de despliegue: `llama-server` (`llama.cpp-dory2`, commit `cd7b4c9`) con `-ngl 999 -fa on --no-context-shift --jinja`, `--override-kv dory2.recurrent_kv_cache_mode=str:last_loop`, `--spec-dory-draft-loops 1 --spec-draft-n-max 6`. Compatible con endpoints segun tag del Hub. No se declara soporte de vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles como tokens por segundo; el autor proporciona consumo energetico (276,99 J por intento interactivo -np 1, 177,54 J por intento en batch -np 4, ambos K=6 y last_loop, medidos sobre el sibling Wave3DELLA). El batch es 1,98 veces mas eficiente que L=4 base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado declarado | Licencia |
-|---|---|---|---|---|
-| GZ-Dory2-4B-GGUF (Wave14DAPO) | 4.116.202.816 | RULER/NoLiMa 16K al 98 % | 91,07 % en ext-bench (n=2140) | NVIDIA Open Model License |
-| GZ-Dory2-4B Wave3DELLA L=4 | 4.116.202.816 | Igual | 90,93 % en ext-bench (n=2140) | NVIDIA Open Model License |
-| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4.116.202.816 | No disponible | No disponible | NVIDIA Open Model License |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GZ-Dory2-4B-GGUF (Wave14DAPO) | 4,116 mil millones | no disponible (servido a 4096/8192) | 91,07% ext-bench (n=2140); AIME 21,67%; LCB 35,96% | nvidia-open-model-license | Hugging Face, GGUF 3,66 GiB |
+| GZ-Dory2-4B Phase2Tier2OPD (mismo autor) | 4,116 mil millones | no disponible | MATH-500 53,82%; AIME 6,67%; LCB 34,80% | nvidia-open-model-license | Hugging Face, GGUF 3,66 GiB |
+| Dory2.0-4B-Wave3DELLA (hijo del mismo base) | 4,116 mil millones | no disponible | ext-bench 90,93% (1946/2140) | nvidia-open-model-license | citado en la model card; no se localiza URL directa |
+| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 (base) | 4,116 mil millones | no disponible | no disponible | nvidia-open-model-license | Hugging Face |
 
-No se dispone de resultados en esta informacion para comparar con modelos de 4B ajenos a la familia Dory2 (por ejemplo, otros cuantizados GGUF de codigo y herramienta). La unica referencia cuantitativa es la comparacion interna entre variantes y frente al modelo base sin cuantizar, cuyo rendimiento no se reporta.
+No hay comparativas publicadas frente a modelos de la misma categoria (p. ej. Llama o Qwen de ~4B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Monolingue: solo ingles; no hay declaracion de capacidad en castellano ni en otros idiomas.
-- La precision de 91,07 % es un dato declarado por el autor (`verified: false`) sobre un banco propio (ext-bench) cuyas dos ases de codigo incluidas (HumanEval y MBPP) son las versiones clasicas y el cruce de tareas puede no ser comparable con otros informes.
-- Los resultados de la puerta dura muestran debilidades claras: BigCodeBench-Hard cae al 4,05 % y AIME al 21,67 %, por debajo de lo aceptable sin verificacion.
-- Las cifras de energia y throughput de NVML y el barrido de profundidad L se midieron en el hermano Wave3DELLA, no en los pesos de este repositorio, segun reconoce la propia model card.
-- No conviene ejecutar con profundidad recurrente L=6: pierde 15 pp sin entrenamiento con profundidad estocastica; las profundidades impares estan dominadas por las pares.
-- La decodificacion especulativa anade un contexto KV de borrador: la VRAM real es aproximadamente el doble de la de un solo pase, no esta exenta de coste.
-- Dependencia de un fork no oficial: `llama.cpp-dory2` en el commit `cd7b4c9`. Sin ese fork no se aplican las opciones de bucle ni de especulacion.
-- Licencia NVIDIA Open Model License con clausulas adicionales; revisar condiciones para uso comercial y de redistribucion antes de desplegar en produccion.
-- Riesgo de alucinacion propio de un 4B: no usar en tareas de alto riesgo (decisiones medicas, legales o financieras) sin verificacion externa.
+- Resultados de benchmark no verificados por terceros y publicados solo para un conjunto propio (ext-bench), sin comparativas externas; la mayor parte de las cifras de energia corresponden al sibling Wave3DELLA, no a Wave14DAPO.
+- El modelo esta etiquetado solo para ingles; no se garantiza calidad en castellano ni otros idiomas.
+- La arquitectura recurrente nGPT es sensible al metodo de ajuste: el autor advierte de un deterioro de 0,56 pp en GSM8K bajo SFT off-policy, por lo que cambios posteriores al modelo requieren precauciones.
+- Riesgo de alucinacion no cuantificado; en tareas verificables (AIME) la precision declarada cae al 21,67%, y a 6,67% en la variante Phase2.
+- Requiere un fork especifico de llama.cpp (`llama.cpp-dory2`) y parametros propios (`dory2.*`) no presentes en llama.cpp mainline; no se declara compatibilidad con vLLM, TGI ni Ollama.
+- La licencia nvidia-open-model-license impone sus propios terminos a la redistribucion y al uso comercial; conviene revisarla antes de integrar en producto.
+- La longitud de contexto maxima no esta documentada; las opciones de servicio que proporciona el autor usan 4096 y 8192 tokens y el ejemplo de guia pasa con `--no-context-shift`.
+- La cuantizacion RecQ8-IOQ5 es una receta propia del autor (mezcla de Q8 y Q5 en pesos recurrentes); no hay versiones FP16, Q4 ni Q2 para equipos con menos VRAM.
+- El modelo esta sujeto a los sesgos del corpus en ingles de Nemotron y del entrenamiento RL con tareas verificables, no documentados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gzmo/GZ-Dory2-4B-GGUF
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Pagina de laboratorio: https://www.gzmo.at
-- Demo interactiva de Pareto: https://huggingface.co/spaces/gzmo/sovereign-edge-pareto-showcase
+- Lab homepage: https://www.gzmo.at
+- Space de Pareto interactivo: https://huggingface.co/spaces/gzmo/sovereign-edge-pareto-showcase
+- Selector de VRAM: https://gzmo.at/#foundry
+- Ko-fi del autor: https://ko-fi.com/gzmo_ai
 - Dataset de telemetria NVML: https://huggingface.co/datasets/gzmo/sovereign-edge-nvml-telemetry
 - Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+- Thumbnail: https://huggingface.co/gzmo/GZ-Dory2-4B-GGUF/resolve/main/og-dory2.png

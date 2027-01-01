@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Kenbunshoku One Piece es un par de modelos ONNX muy ligeros (detector YOLOX-Nano de 3,7 MB y extractor MobileNetV3-Small de 4,0 MB) orientados a la deteccion y el reconocimiento de cartas del juego de cartas coleccionables One Piece Card Game en fotogramas de video de gameplay. Lo desarrolla JuicyKaraageNo1 como parte de Kenbunshoku, una extension de Chrome con licencia Apache-2.0 que muestra el arte oficial de una carta al pasar el puntero sobre ella en videos de YouTube o Twitch.
+Kenbunshoku One Piece (release B2.8) es un conjunto de dos modelos ONNX de visión por computador orientados al reconocimiento de cartas del juego de cartas coleccionables One Piece en fotogramas de vídeo de partidas (YouTube, Twitch). El proyecto lo mantiene el usuario JuicyKaraageNo1 (vinculado al repositorio `ryangswe/kenbunshoku`) y es una herramienta no oficial, sin afiliación con Bandai ni con los editores del juego.
 
-El sistema combina deteccion de objetos (cara o dorso de carta), extraccion de embeddings de 128 valores por recorte y recuperacion por similitud sobre un banco de 5.874 vectores de cartas agrupados en 3.057 identidades. La version B2.7 anade 385 impresiones desde B2, cubriendo los mazos iniciales ST-37 y ST-38, la promo P-162 y las primeras cartas de EB-06. Es relevante porque demuestra un pipeline de reconocimiento de cartas en tiempo real completamente local y de codigo abierto, ejecutable en navegador, sin generar imagenes ni distribuir arte con derechos.
+El sistema se divide en un detector YOLOX-Nano (3,7 MB, fp32, dos clases: cara y dorso de carta) que localiza las cartas en la imagen, y un reconocedor MobileNetV3-Small con una proyección que convierte cada recorte de cara en un vector de 128 valores (4,0 MB, fp32). La identificación final se resuelve por búsqueda de vecino más cercano contra un banco de 5.880 vectores (`bank.json`), uno por cada una de las 5.880 cartas con arte del catálogo de 5.893 entradas.
+
+Su relevancia es práctica: ambos modelos suman menos de 8 MB en fp32 y están pensados para ejecutarse en el navegador mediante el runtime TypeScript `cardvision-browser`, lo que permite mostrar el arte oficial de una carta al pasar el puntero sobre ella en un vídeo sin enviar fotogramas a un servidor. La release B2.8 (28 de diciembre de 2026) añade 6 impresiones de EB-06 y acumula 391 impresiones nuevas desde la release B2 evaluada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector YOLOX-Nano (2 clases: cara y dorso de carta) + extractor de caracteristicas MobileNetV3-Small con proyeccion a vector de 128 valores |
-| Parametros totales | No disponible en la model card (los ficheros pesan 3,7 MB y 4,0 MB en fp32) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en fp32 |
-| Idiomas soportados | No disponible (reconocimiento visual de cartas; el catalogo incluye algunas impresiones solo en japones, lo que no implica soporte de cartas japonesas) |
+| Arquitectura | Detector YOLOX-Nano (CNN, 2 clases) + reconocedor MobileNetV3-Small con proyección a vector de 128 dimensiones; búsqueda por similitud sobre banco de embeddings |
+| Parametros totales | no disponible (tamaños en disco: detector 3,7 MB, reconocedor 4,0 MB en fp32) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, sin contexto de texto) |
+| Tipos de cuantizacion | fp32 (única precisión publicada; no se ofrecen variantes cuantizadas) |
+| Idiomas soportados | no disponible (sin capacidades de texto; el catálogo incluye algunas impresiones solo en japonés, lo que no implica soporte de cartas japonesas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`detector.onnx`, `recognizer.onnx`) mas `bank.json` (vectores), `bank.identity-groups.json`, `catalog.json`, `accept.json` y `release.json` |
+| Formato de pesos | ONNX (`detector.onnx`, `recognizer.onnx`) + JSON (`bank.json`, `bank.identity-groups.json`, `catalog.json`, `accept.json`, `release.json`) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline tiene dos etapas. Primero, `detector.onnx` (YOLOX-Nano, 3,7 MB, fp32, dos clases) localiza las cartas en el fotograma y devuelve caja, puntuacion y clase (cara o dorso). Segundo, `recognizer.onnx` (MobileNetV3-Small con proyeccion, 4,0 MB, fp32) convierte cada recorte de cara de carta en un vector de 128 valores. La identificacion se hace por recuperacion: se compara el vector contra `bank.json` (5.874 vectores, uno por carta) y se aplica una regla de aceptacion con tau 0.62, delta 0.05 y reintento por rotacion.
+El detector es un YOLOX-Nano de dos clases (cara de carta y dorso) que devuelve caja, puntuación y clase. El reconocedor toma el recorte de la cara y produce un embedding de 128 valores mediante características de MobileNetV3-Small seguidas de una proyección. La identificación se realiza comparando ese vector con el banco de 5.880 vectores de carta, aplicando una regla de aceptación fija: tau 0,62, delta 0,05 y reintento por rotación activado (`accept.json`). Existe además una etapa geométrica opcional, cuyo índice se reconstruye en cada release.
 
-Los modelos se entrenaron con el toolkit de codigo abierto `ryangswe/riftsight-vision` (paquete `cardvision` en PyPI y runtime TypeScript `cardvision-browser` para paginas web). Las etiquetas estan en el dataset companero `ryangdev/kenbunshoku-onepiece-labels`. Las comprobaciones de cada version se hicieron sobre 23 fotogramas etiquetados y 400 escenas generadas; cada ampliacion de catalogo se valido frente a una referencia de 200 impresiones no vistas, lo que el autor califica explicitamente como chequeos de desarrollo, no de test retenido. No se detalla numero de tokens ni proceso de RLHF/DPO, al no ser un modelo de lenguaje.
+El entrenamiento se realizó con el toolkit open source `cardvision` (`ryangswe/riftsight-vision`, paquete de Python en PyPI y runtime TypeScript `cardvision-browser`). Las etiquetas viven en el dataset compañero `ryangdev/kenbunshoku-onepiece-labels`. Las comprobaciones descritas en la model card usan 23 fotogramas etiquetados y 400 escenas generadas como datos de desarrollo, sin fotogramas de test reservado. Las 391 impresiones añadidas desde B2 se incorporaron en pasos (B2.2 a B2.8) con vectores calculados por el mismo reconocedor a partir de la imagen de cada impresión; en B2.8 se añadieron 6 cartas de EB-06 recortadas de las imágenes publicadas por la cuenta oficial en inglés de Bandai en X. Cada paso se validó bajo una regla congelada previamente con huella sha256 documentada.
 
 ## Capacidades
 
-- Deteccion de cartas en fotogramas de video: localiza cara y dorso con cajas y puntuaciones de confianza.
-- Reconocimiento por recuperacion de embeddings: identifica la carta contra un banco de 5.874 vectores y 3.057 identidades.
-- Gestion de identidades y reimpresiones: agrupa una carta y sus otras impresiones bajo una misma identidad mediante `bank.identity-groups.json`; todas las variantes de cartas DON!! son una identidad.
-- Reintento por rotacion: la regla de aceptacion reintenta la comparacion con rotacion activada.
-- Catalogo estructurado: `catalog.json` incluye IDs, nombres, tipos y facetas de 5.887 cartas (13 sin arte, ausentes del banco).
-- Ejecucion en navegador: runtime TypeScript (`cardvision-browser`) para integracion en extensiones Chrome.
-- No genera imagenes ni incluye arte de cartas: solo lectura e identificacion.
+- Detección de cartas en fotogramas de vídeo con caja delimitadora, puntuación y clase (cara o dorso).
+- Reconocimiento de identidad de carta mediante embeddings de 128 dimensiones y búsqueda de vecino más cercano sobre 5.880 vectores.
+- Agrupación por identidad: 3.063 identidades que unifican una carta con sus otras impresiones; todas las variantes DON!! se consideran una sola identidad.
+- Reintento por rotación para cartas mostradas con orientación girada.
+- Etapa geométrica opcional que mejora el reconocimiento (en las comprobaciones de B2.8, del 59,4 % al 73,7 % de nombres correctos).
+- Catálogo estructurado con identificadores, nombres, tipos y facetas de 5.893 cartas.
+- Ejecución en navegador mediante ONNX y runtime TypeScript (`cardvision-browser`), sin envío de imágenes a servidor.
+- No genera imágenes ni incluye arte de cartas; solo lee e identifica.
+- No dispone de capacidades de texto, tool calling, agentes ni multilingües.
 
 ## Casos de uso
 
-- Extension de navegador para gameplay: al pasar el puntero sobre una carta en YouTube o Twitch, el detector localiza la carta y el recognizer devuelve la identidad para mostrar su arte oficial en un panel, usando los dos modelos ONNX en cliente.
-- Herramientas de analisis de contenido: procesar videos grabados para extraer la lista de cartas jugadas en cada turno, aprovechando la deteccion de dorso/cara para inferir momentos de reveal.
-- Catalogacion y registro de colecciones: fotografiar cartas fisicas y mapear cada una a su identidad y conjunto de reimpresiones mediante la recuperacion de embeddings.
-- Comparacion de listas y decklists: dado un fotograma o captura, reconocer las cartas presentes y cruzar contra bases de mazos usando `catalog.json` y los grupos de identidad.
-- Moderacion y etiquetado de video: identificar automaticamente que cartas aparecen con mayor frecuencia en un canal o torneo para indexar clips.
-- Integracion en pipelines de vision en navegador: los ONNX de 3,7 MB y 4,0 MB son lo bastante pequenos para ejecutarse en cliente con WebGPU/WASM, habilitando apps de analisis sin backend.
+- Extensión de navegador para vídeos de partidas: la extensión Kenbunshoku muestra el arte oficial de una carta al pasar el puntero sobre ella en YouTube o Twitch, usando los dos modelos ONNX en local.
+- Herramienta de streaming para creadores: detección automática de las cartas visibles en pantalla durante una partida para generar superposiciones o listados de cartas jugadas.
+- Segmentación y análisis de grabaciones: extracción de las cartas presentes en cada fotograma para construir timelines de partidas y estadísticas de uso de cartas.
+- Indexación de contenido de torneos: reconocimiento de cartas en vídeos largos y etiquetado automático de momentos por carta o por identidad.
+- Catalogación de colecciones mediante fotogramas de vídeo: el banco de 5.880 embeddings permite identificar impresiones y resolver su identidad (3.063 identidades) sin subir las imágenes.
+- Integración en pipelines de análisis de meta: combinando `catalog.json` (tipos y facetas) con las cartas reconocidas para extraer estadísticas de composición de mazos en vídeos.
+- Aplicaciones de escritorio o web con `cardvision`: uso del paquete Python o del runtime TypeScript para construir visores de cartas y herramientas de asistencia en partidas.
 
 ## Benchmarks y rendimiento
 
-Las metricas disponibles corresponden a la release B2 (no a B2.7, cuyos resultados no se remidieron en el conjunto retenido). Las cifras proporcionadas son parciales:
+Resultados medidos en la release B2 (no remedidos en B2.8) y en las comprobaciones de desarrollo de B2.8, según la model card:
 
-| Prueba | Resultado |
-|---|---|
-| Release B2.7: escenas generadas con las 93 impresiones anadidas (1.865 caras legibles), acierto de nombre | 57,9 % sin etapa geometrica; 73,5 % con etapa geometrica |
-| Referencia de 200 impresiones no vistas, acierto de nombre | 58,8 % sin etapa geometrica; 73,0 % con etapa geometrica |
-| Release B2.7: errores de nombre sobre mostradas (wrong of shown) | 6,1 % (sin etapa geometrica) |
-| Replay B2.7 frente a B2.6: eventos etiquetados (408 hovers) | 0 hovers empeorados sin etapa geometrica y 0 con ella |
-| Replay B2.7 frente a B2.6: escenas generadas (4.064 eventos) | 0 empeorados sin etapa geometrica y 0 con ella |
+| Prueba | Métrica | Resultado |
+|---|---|---|
+| B2, set reservado | no disponible en el extracto | no disponible |
+| B2.8 vs B2.7, fotogramas etiquetados (408 eventos hover) | hovers cambiados | 0 |
+| B2.8 vs B2.7, escenas generadas (4.064 eventos) | hovers cambiados | 0 |
+| B2.8, 200 escenas generadas con las 6 impresiones nuevas (1.865 caras legibles), sin etapa geométrica | nombre correcto | 59,4 % (referencia 58,8 %) |
+| B2.8, mismas escenas, con etapa geométrica | nombre correcto | 73,7 % (referencia 73,0 %) |
+| B2.8, mismas escenas, sin etapa geométrica | nombre incorrecto sobre mostradas | 4,0 % (referencia 5,2 %) |
+| B2.8, mismas escenas, con etapa geométrica | nombre incorrecto sobre mostradas | 3,5 % (referencia 5,0 %) |
+| B2.8 frente al banco previo a añadir las impresiones | caras con nombre incorrecto | de 171 a 44 (sin etapa) y de 260 a 45 (con etapa) |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks de lenguaje, al no tratarse de un modelo generativo de texto.
+No se han publicado resultados comparativos con MMLU, HumanEval, GSM8K ni otros benchmarks; no aplican a este tipo de modelo. Las cifras de B2.8 son comprobaciones de desarrollo sobre escenas generadas, no un test reservado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy reducida; los pesos suman 7,7 MB en fp32 mas el banco de vectores (`bank.json`), por lo que cabe en cualquier GPU consumer e incluso en CPU o WASM.
-- GPU recomendadas: no requiere GPU discreta; ejecutable en CPU, WebAssembly o WebGPU. No hay datos especificos de latencia.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU integrada o dedicada.
-- Opciones de despliegue: runtime ONNX (onnxruntime en Python o navegador) y el runtime TypeScript `cardvision-browser` para paginas web; pipeline `object-detection` de Hugging Face con `library_name: onnx`.
-- Latencia y throughput: no disponible.
+- VRAM estimada: los pesos suman aproximadamente 7,7 MB en fp32 (3,7 MB detector + 4,0 MB reconocedor); el grueso de la memoria la consume el banco de 5.880 vectores de 128 valores y las imágenes del fotograma.
+- Caben en cualquier GPU de consumo y también en CPU; el diseño apunta a ejecución en navegador con ONNX.
+- GPU recomendadas: no aplica; no requiere A100, H100 ni RTX 4090. Cualquier GPU o CPU moderna es suficiente.
+- Opciones de despliegue: runtime ONNX en navegador mediante `cardvision-browser` (TypeScript), paquete Python `cardvision` en PyPI, o cualquier runtime ONNX (ONNX Runtime, etc.).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kenbunshoku One Piece (este) | Detector YOLOX-Nano + recognizer MobileNetV3-Small, recuperacion 128-d | 3,7 MB + 4,0 MB ONNX + banco de 5.874 vectores | no aplica | Apache-2.0 | Hugging Face y extension Chrome |
-| Modelos de object detection genericos (p. ej. YOLO de ultralytics) | Detector generico | no disponible | no aplica | depende del modelo | amplia |
-| Sistemas de reconocimiento de cartas propietarios (aplicaciones comerciales) | cerrados | no disponible | no aplica | no disponible | no disponible |
-
-No hay otros modelos comparables especificos de reconocimiento de One Piece Card Game en la informacion disponible; los detalles de los alternativos genericos no se especifican en la ficha.
+No disponible. No se han encontrado en la información proporcionada modelos comparables de detección y reconocimiento de cartas de One Piece (u otros juegos de cartas) con los que contrastar parámetros, contexto, rendimiento, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Proyecto no oficial: no esta afiliado ni respaldado por Bandai ni por ningun editor; los nombres y artes de cartas pertenecen a sus propietarios.
-- No genera imagenes ni incluye arte de cartas: solo lee e identifica; las imagenes no se distribuyen en el repositorio.
-- Rendimiento modesto y no medido en B2.7: los resultados de acierto de nombre (73,5 % con etapa geometrica) son sobre escenas generadas y desarrollo; B2.7 no se remidio en el conjunto retenido, y pesos y banco identicos no garantizan salidas identicas al anadir o reagrupar cartas.
-- Riesgo de confusion entre cartas: un nuevo candidato o runner-up puede alterar el match de otras cartas.
-- Catalogo en evolucion: las 24 cartas de EB-06 se obtuvieron de imagenes publicadas en X y seran reemplazadas cuando Bandai publique el set completo; algunas impresiones del catalogo son solo japonesas y no implican soporte de cartas japonesas.
-- Licencia Apache-2.0 permite uso comercial de los pesos, pero el arte y las marcas de las cartas quedan fuera de esa licencia.
-- El banco agrupa impresiones por identidad: la imagen mostrada puede ser una impresion distinta de la identificada.
+- Es un proyecto no oficial, sin afiliación ni respaldo de Bandai ni de los editores; los nombres y el arte de las cartas pertenecen a sus propietarios.
+- El modelo no genera imágenes y no incluye arte de cartas; solo devuelve identificadores y vectores.
+- Existe riesgo de confusión entre cartas: la regla de aceptación (tau 0,62, delta 0,05) puede aceptar o rechazar identificaciones erróneas, y añadir o reagrupar cartas puede cambiar candidatos y segundas opciones de otras cartas aunque los pesos sean idénticos.
+- Las comprobaciones de B2.8 se hicieron sobre datos de desarrollo (23 fotogramas etiquetados, 400 escenas generadas), no sobre un test reservado, y no garantizan la precisión de la extensión en las cartas añadidas.
+- Las 6 cartas de EB-06 de B2.8 se recortaron de imágenes publicadas en X y se sustituirán cuando Bandai publique el set completo; los nombres y facetas se leyeron de esas imágenes.
+- El catálogo incluye algunas impresiones solo en japonés, lo que no debe interpretarse como soporte de cartas japonesas.
+- 13 entradas del catálogo no tienen arte y no están en el banco, por lo que no pueden reconocerse.
+- La licencia Apache-2.0 cubre los pesos; el uso de nombres y arte de cartas de terceros queda fuera de esa licencia.
+- No hay resultados publicados de B2 en el extracto más allá de las referencias; las métricas de B2.8 son solo de desarrollo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JuicyKaraageNo1/kenbunshoku-onepiece
-- Repositorio del proyecto: https://github.com/ryangswe/kenbunshoku
-- Toolkit de entrenamiento: https://github.com/ryangswe/riftsight-vision (paquete PyPI `cardvision`, runtime `cardvision-browser`)
+- Modelo en Hugging Face: https://huggingface.co/JuicyKaraageNo1/kenbunshoku-onepiece
+- Extensión Kenbunshoku: https://github.com/ryangswe/kenbunshoku
+- Toolkit de entrenamiento: https://github.com/ryangswe/riftsight-vision
 - Dataset de etiquetas: https://huggingface.co/datasets/ryangdev/kenbunshoku-onepiece-labels

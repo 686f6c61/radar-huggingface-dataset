@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/BananaMind__Picolo-BananaMind",
+  "slug": "slm-records-bananamind__picolo-bananamind",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/BananaMind__Picolo-BananaMind",
+  "created_at": "2026-12-31T21:24:33.000Z",
+  "updated_at": "2026-12-31T21:24:35.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "picolo",
+    "text-generation",
+    "custom_code",
+    "transformer",
+    "tiny",
+    "bananamind",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 100,
+  "parameters_human": "100",
+  "storage_bytes": 912,
+  "storage_human": "912 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

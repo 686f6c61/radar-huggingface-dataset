@@ -21,8 +21,8 @@
     "Taiwan",
     "5.8B",
     "zh",
-    "base_model:KRxEspork-JiWu/JiWu-SysAgent-A1.5-6.3b",
-    "base_model:finetune:KRxEspork-JiWu/JiWu-SysAgent-A1.5-6.3b",
+    "base_model:KRxEspork/JiWu-SysAgent-A1.5-6.3b",
+    "base_model:finetune:KRxEspork/JiWu-SysAgent-A1.5-6.3b",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "KRxEspork/JiWu-SysAgent-5.8b-A1.5-flash",
+  "renamed_at": "2027-01-01T04:26:12.421Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,102 +2,94 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-14B-GGUF es la distribucion cuantizada en formato GGUF del modelo destilado DeepSeek-R1-Distill-Qwen-14B, desarrollado originalmente por DeepSeek y convertida a GGUF por el usuario ggufvault. Se trata de un modelo de lenguaje de 14.770.033.664 parametros (14,77B) con arquitectura Qwen2ForCausalLM, pensado para generacion de texto y razonamiento en local mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+DeepSeek-R1-Distill-Qwen-14B-GGUF es la conversión a formato GGUF del modelo DeepSeek-R1-Distill-Qwen-14B, un modelo de lenguaje de 14.770 millones de parámetros desarrollado por DeepSeek y destilado a partir de DeepSeek-R1 sobre la arquitectura Qwen2. Esta versión, cuantizada por el usuario ggufvault mediante llama.cpp, ofrece pesos en Q8_0, Q6_K, Q5_K_M y Q4_K_M listos para ejecutarse en entornos locales como Ollama, llama.cpp, LM Studio o Jan.
 
-El modelo resuelve el problema de ejecutar un modelo de razonamiento de 14B en hardware de consumo o en servidores sin acceso a la version original sin cuantizar. Al ofrecer cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) construidas con llama.cpp, reduce el espacio en disco y la VRAM necesaria manteniendo una plantilla de chat compatible con el modo de pensamiento (etiquetas think) del modelo base.
+El modelo resuelve el problema de desplegar localmente un modelo de razonamiento con capacidades de chain-of-thought en hardware de consumo. Conserva una ventana de contexto de 131.072 tokens y una plantilla de chat ChatML compatible con el modo de razonamiento del original. Su relevancia radica en que permite a desarrolladores e investigadores trabajar con un modelo de razonamiento destilado sin depender de APIs externas ni de infraestructura de gran escala.
 
-Su relevancia actual radica en que combina una ventana de contexto de 131.072 tokens, licencia MIT y una calibracion multi-dominio (chat, tool calling, codigo y cadena de pensamiento) que lo hace adecuado para despliegues locales de agentes y asistentes tecnicos sin depender de APIs externas.
+La licencia MIT facilita la integración en proyectos comerciales y de investigación. El repositorio incluye las cuantizaciones estáticas K-Quant producidas con el corpus de calibración bartowski_v6, orientado a combinar chat multi-turno, llamada a herramientas, razonamiento matemático y código.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen2ForCausalLM (transformer causal) |
-| Parametros totales | 14.770.033.664 (14,77B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen2ForCausalLM (transformer causal decoder-only) |
+| Parámetros totales | 14.770.033.664 (14,77B) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticas); iQuants IQ4_NL, IQ4_XS, IQ3_M en repositorio separado i1-GGUF |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M (edición estática K-Quant); IQ4_NL, IQ4_XS, IQ3_M y otras iQuants en repositorio aparte |
+| Idiomas soportados | No disponibles (la model card no detalla la lista de idiomas) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (repo de 39,3 GB) |
+| Formato de pesos | GGUF (generado con llama.cpp); el modelo base usa safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Qwen2ForCausalLM, un transformer causal decoder-only con 14,77B de parametros totales y sin mezcla de expertos (no MoE). El modelo es una destilacion de DeepSeek-R1 sobre la base Qwen2 de 14B, orientada a razonamiento con cadena de pensamiento; la plantilla de chat es ChatML compatible con Qwen y lista para modo thinking (etiquetas think), copiada del modelo base deepseek-ai/DeepSeek-R1-Distill-Qwen-14B y compatible con `--jinja`. Los valores de muestreo por defecto en generation_config.json son temperature=0.6 y top_p=0.95.
+El modelo sigue la arquitectura Qwen2ForCausalLM, un transformer causal decoder-only de 14,77B parámetros. Es un modelo destilado: DeepSeek-R1-Distill-Qwen-14B original se obtuvo destilando el comportamiento de razonamiento de DeepSeek-R1 sobre la base Qwen2. La versión presente es una cuantización estática K-Quant realizada con llama.cpp sobre el modelo base, con cuatro niveles de precisión: Q8_0, Q6_K, Q5_K_M y Q4_K_M.
 
-La cuantizacion se realizo mediante conversion estatica K-Quant con llama.cpp. El corpus de calibracion es `bartowski_v6` (GGUFVault v6 Hybrid: chat + tool + codigo + CoT) y combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con el objetivo de preservar calidad en conversaciones multiturno, llamadas a funciones, matematicas con razonamiento y fragmentos de codigo. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion completa del dataset ni uso de RLHF o DPO del modelo base.
+La calibración se realizó con el corpus bartowski_v6, denominado GGUFVault v6 Hybrid (Chat + Tool + Code + CoT), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Esta mezcla estratificada cubre conversaciones multi-turno, llamada de funciones, matemáticas con chain-of-thought y fragmentos de código. La model card no proporciona detalles sobre el proceso de entrenamiento del modelo base (número de tokens, RLHF/DPO ni composición del dataset original de DeepSeek), por lo que esos datos no están disponibles.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con cadena de pensamiento (modo thinking mediante etiquetas think).
-- Resolucion de problemas matematicos y de logica, heredada de la destilacion de DeepSeek-R1.
-- Generacion y comprension de codigo, con soporte de instrucciones de programacion en el corpus de calibracion.
-- Soporte de tool calling / function calling (segun la calibracion multi-dominio declarada).
-- Conversaciones multiturno con plantilla ChatML compatible con Qwen.
-- Ventana de contexto larga de 131.072 tokens para documentos extensos y conversaciones largas.
-- Ejecucion local mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Capacidades multilingues: no disponibles en los metadatos; la model card no especifica idiomas.
+- Generación de texto conversacional con plantilla ChatML compatible con el modo de razonamiento del modelo base (etiquetas think).
+- Razonamiento matemático y resolución de problemas paso a paso mediante chain-of-thought.
+- Generación y comprensión de código en múltiples lenguajes (capacidad inferida del modelo base y del corpus de calibración; no se detalla una lista de lenguajes).
+- Soporte de llamada a herramientas y funciones, respaldado por la plantilla ChatML y el corpus de calibración con datos de tool calling.
+- Razonamiento multi-paso y conversaciones de contexto largo, gracias a la ventana de 131.072 tokens.
+- Capacidades multilingües: no detalladas en la información disponible.
+- No se documentan capacidades de visión, audio ni multimodales.
 
 ## Casos de uso
 
-- Asistente tecnico local de razonamiento: un desarrollador puede ejecutar el modelo en Ollama o LM Studio para resolver problemas de diagnostico y diseno con cadena de pensamiento visible, sin enviar datos a servicios externos y con licencia MIT.
-- Generacion de codigo asistida en el IDE: gracias a la calibracion con python_code_instructions y a la plantilla ChatML, puede integrarse en extensiones o pipelines de revision de codigo para explicar funciones y proponer correcciones.
-- Automatizacion de atencion al cliente con contexto largo: la ventana de 131.072 tokens permite gestionar conversaciones multiturno o historiales extensos, aunque la calidad multilingue no esta documentada.
-- Agentes con tool calling en local: el modelo puede ejecutar flujos multi-paso con llamadas a funciones calibradas para tool calling, desplegado en Open WebUI o mediante llama.cpp.
-- Analisis de documentos extensos: resumen y preguntas sobre contratos, informes tecnicos o manuales que caben en 128K tokens, con cuantizacion Q5_K_M o Q4_K_M para reducir VRAM.
-- Prototipado de investigacion en razonamiento: uso del modelo destilado para experimentos de perplexidad, comparativas de cuantizacion y estudio de trazas de razonamiento con etiquetas think.
-- Educacion y tutoria de matematicas: resolucion de problemas tipo GSM8K y MATH con explicacion paso a paso, ejecutable en una GPU de consumo con cuantizacion Q4_K_M.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 131.072 tokens de ventana, manteniendo el hilo de la conversación y aplicando razonamiento sobre la información aportada.
+- Generación de código en producción: la plantilla ChatML compatible con tool calling permite integrarlo en pipelines de CI/CD para asistencia de código y resolución de tareas de programación, con datos de calibración orientados a código y CoT.
+- Resolución de problemas matemáticos: su entrenamiento destilado con foco en razonamiento matemático (corpus con gsm8k) lo hace adecuado para tutores automáticos o herramientas de cálculo paso a paso.
+- Despliegue local en estaciones de desarrollo: los pesos GGUF Q4_K_M y Q5_K_M permiten ejecutar el modelo en una GPU de consumo, útil para prototipado sin conexión y sin costes de API.
+- Agentes de razonamiento con herramientas: el soporte de tool calling y el modo de razonamiento permiten construir agentes que planifican y ejecutan pasos intermedios con llamadas a funciones.
+- Asistente de análisis y documentación técnica: puede procesar documentos extensos dentro de su ventana de 131.072 tokens para resumir, explicar o extraer información de forma local.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de benchmarks del modelo cuantizado GGUF. Las tablas que aparecen en el README corresponden a figuras de referencia del modelo base sin cuantizar (DeepSeek V3, DeepSeek R1, GPT-4o, Claude-3.5-Sonnet, o1-mini y o1-1217) y no contienen filas de DeepSeek-R1-Distill-Qwen-14B; ademas, la tabla de la model card se corta en la columna CodeForces rating. Por tanto:
+La model card incluye las figuras de referencia del modelo base, copiadas de deepseek-ai/DeepSeek-R1-Distill-Qwen-14B, pero la tabla visible corresponde a DeepSeek-R1 (671B MoE) frente a otros modelos y no a los resultados específicos del modelo destilado de 14B. No se han publicado en la información disponible resultados de benchmarks propios del modelo 14B ni de las cuantizaciones GGUF. Por tanto, no se presentan cifras inventadas.
 
-No se han publicado resultados de benchmarks del modelo cuantizado en la informacion disponible.
+| Modelo | AIME 2024 pass@1 | AIME 2024 cons@64 | MATH-500 pass@1 | GPQA Diamond pass@1 | LiveCodeBench pass@1 | CodeForces rating |
+|---|---|---|---|---|---|---|
+| GPT-4o-0513 | No disponible (dato incompleto en la fuente) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| DeepSeek-R1-Distill-Qwen-14B | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Benchmark (metrica) | GPT-4o-0513 | Resultado del modelo | Observacion |
-|---|---|---|---|
-| AIME 2024 pass@1 | 9.3 | no disponible | tabla base truncada |
-| MATH-500 pass@1 | 74.6 | no disponible | tabla base truncada |
-| GPQA Diamond pass@1 | 49.9 | no disponible | tabla base truncada |
-| LiveCodeBench pass@1 | 32.9 | no disponible | tabla base truncada |
+No se han publicado resultados de benchmarks en la información disponible para el modelo 14B ni para esta cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (14,77B): aproximadamente 16 GB en Q8_0, 12-13 GB en Q6_K, 10-11 GB en Q5_K_M y 8-9 GB en Q4_K_M (estimacion orientativa; la model card reparte 39,3 GB de repo entre todas las cuantizaciones).
-- GPU recomendadas: A100 40/80 GB o H100 para contexto completo de 131K y lotes grandes; RTX 4090 (24 GB) para Q8_0 con contexto moderado; RTX 3090/4080 (16-24 GB) para Q6_K y Q5_K_M.
-- Cabe en GPU de consumo: si, en RTX 4090 con Q8_0 o Q6_K, y en GPUs de 8-12 GB con Q4_K_M o variantes iQuant IQ4_NL/IQ4_XS del repo i1-GGUF, siempre con contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y runtime transformers/endpoints compatibles. El repo esta etiquetado como endpoints_compatible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Nota: el README menciona un repositorio separado de cuantizaciones ponderadas iMatrix iQuants (IQ4_NL, IQ4_XS, IQ3_M) para reducir aun mas los requisitos de memoria.
+- VRAM estimada para inferencia: aproximadamente 15-16 GB para Q8_0, 11-13 GB para Q6_K, y 9-11 GB para Q5_K_M y Q4_K_M. El tamaño completo del repositorio es de 39,3 GB al contener todas las cuantizaciones.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para las cuantizaciones superiores en una sola tarjeta; A100 o H100 si se busca mayor contexto y throughput.
+- GPU de consumo: cabe en GPU de consumo de gama alta (RTX 4090, RTX 3090, RTX 4080) con Q5_K_M o Q4_K_M; las cuantizaciones Q8_0 y Q6_K requieren más memoria y pueden necesitar offload parcial.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, además de endpoints compatibles con transformers.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| ggufvault/DeepSeek-R1-Distill-Qwen-14B-GGUF | 14,77B | 131.072 | MIT | GGUF | Este modelo; cuantizaciones K-Quant |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-14B | 14,77B | 131.072 | MIT | safetensors | Modelo base sin cuantizar; requiere mas VRAM (aprox. 28-30 GB en fp16/bf16) |
-| ggufvault/DeepSeek-R1-Distill-Qwen-14B-i1-GGUF | 14,77B | 131.072 | MIT | GGUF | Variante con iQuants ponderados (IQ4_NL, IQ4_XS, IQ3_M) para menor memoria |
-| Qwen2.5-14B-Instruct (referencia de familia) | 14,77B aprox. | no disponible | no disponible en esta ficha | no disponible | Alternativa de base Qwen2; no se dispone de datos comparativos en la informacion |
+No se dispone de datos comparativos específicos en la información proporcionada para modelos de la misma categoría en formato GGUF. La información disponible sobre el modelo base no incluye resultados de referencia del propio modelo destilado de 14B, por lo que no se puede construir una comparativa fiable con alternativas.
 
-No se dispone de datos de benchmarks del modelo cuantizado frente a estas alternativas.
+| Aspecto | DeepSeek-R1-Distill-Qwen-14B-GGUF | Alternativas comparables |
+|---|---|---|
+| Parámetros | 14,77B | No disponible |
+| Contexto | 131.072 tokens | No disponible |
+| Licencia | MIT | No disponible |
+| Formato | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | No disponible |
+| Rendimiento | No disponible para el modelo 14B | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; no se especifican sesgos de genero, etnicos ni geograficos.
-- Riesgo de alucinacion: inherente a los modelos de 14B destilados; el modo de razonamiento no elimina errores factuales, especialmente en conocimiento muy especifico.
-- Limitaciones de contexto e idioma: los metadatos no indican idiomas soportados; la calidad en castellano y otros idiomas no esta verificada por el autor de la cuantizacion. El contexto maximo de 131K tokens puede degradar la calidad en cuantizaciones bajas (Q4_K_M) y requiere VRAM adicional.
-- Restricciones de licencia: MIT, lo que permite uso comercial, modificacion y redistribucion con atribucion; conviene revisar los terminos del modelo base deepseek-ai/DeepSeek-R1-Distill-Qwen-14B por si aplican condiciones adicionales.
-- Caveats de produccion: las cuantizaciones estaticas K-Quant degradan la calidad respecto al modelo original; el README no publica evaluaciones de perplexidad ni benchmarks del modelo cuantizado, por lo que se recomienda evaluar en el caso de uso concreto antes de desplegar. El repo pesa 39,3 GB por incluir varias cuantizaciones; descargar solo el archivo necesario.
-- El modelo no es MoE, por lo que cada token activa los 14,77B de parametros y el coste por token es mayor que en modelos MoE de parametros activos reducidos.
+- Sesgos conocidos: no se documentan en la información proporcionada; al ser un modelo destilado de DeepSeek-R1 y entrenado parcialmente con corpus como OpenHermes-2.5, puede heredar sesgos de dichos datos.
+- Riesgo de alucinación: inherente a los modelos generativos; el modo de razonamiento no elimina la posibilidad de respuestas incorrectas, especialmente en preguntas factuales.
+- Limitaciones de contexto o idioma: la ventana es de 131.072 tokens, pero a máxima longitud la memoria y la latencia aumentan; la lista de idiomas no está documentada, por lo que el comportamiento multilingüe no está garantizado.
+- Restricciones de licencia: la licencia MIT permite uso comercial y modificación con las condiciones típicas de atribución y aviso de licencia; debe conservarse el aviso de copyright correspondiente.
+- Caveats para producción: las cuantizaciones Q4_K_M y Q5_K_M introducen pérdida de precisión respecto al modelo en precisión original; conviene validar la calidad en la tarea concreta. El modelo base es un destilado, no DeepSeek-R1 completo, por lo que sus capacidades son inferiores a las del modelo de 671B. La model card no detalla la composición exacta del entrenamiento del base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/DeepSeek-R1-Distill-Qwen-14B-GGUF
-- Repositorio i1-GGUF (iQuants): https://huggingface.co/ggufvault/DeepSeek-R1-Distill-Qwen-14B-i1-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-14B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de calibracion bartowski_v6 (referencia): https://huggingface.co/datasets/bartowski/calibration_datav5
-- teknium/OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- openai/gsm8k: https://huggingface.co/datasets/openai/gsm8k
-- iamtarun/python_code_instructions_18k_alpaca: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
+- Https://huggingface.co/ggufvault/DeepSeek-R1-Distill-Qwen-14B-GGUF
+- https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-14B
+- https://huggingface.co/ggufvault/DeepSeek-R1-Distill-Qwen-14B-i1-GGUF
+- https://github.com/ggml-org/llama.cpp
+- https://huggingface.co/ggufvault
+- https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png

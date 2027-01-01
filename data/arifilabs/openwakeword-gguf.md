@@ -1,103 +1,96 @@
 # ArifiLabs/openWakeWord-GGUF
 
 ## Resumen
+openWakeWord-GGUF es una conversión a formato GGUF de la pipeline openWakeWord de David Scripka, empaquetada por ArifiLabs para su ejecución en `llama-voice.cpp`. Agrupa las tres etapas de la pipeline (melspectrogram, embedding de voz de Google y cinco clasificadores de wake word) y las cinco palabras de activación integradas (`hey_jarvis`, `alexa`, `hey_mycroft`, `hey_rhasspy` y `timer`) en un único archivo de 4,71 MiB.
 
-`ArifiLabs/openWakeWord-GGUF` es una conversion a formato GGUF del pipeline de deteccion de palabra de activacion (wake word) `dscripka/openWakeWord`, un proyecto open source Apache-2.0 de David Scripka. El pipeline original consta de tres etapas (espectrograma mel, embeddings de voz de Google y cinco clasificadores de wake word) que normalmente se ejecutan en Python con ONNX Runtime; ArifiLabs empaqueta las tres etapas y los cinco wake words integrados (`hey_jarvis`, `alexa`, `hey_mycroft`, `hey_rhasspy`, `timer`) en un unico fichero GGUF de 4,71 MiB.
+El objetivo es sustituir la ejecución habitual en Python con ONNX Runtime por un binario C++20 de bajo consumo, pensado para detección continua 24/7 en dispositivos de borde y asistentes de voz autoalojados (por ejemplo, servidores Wyoming para Home Assistant). El autor reporta un consumo de aproximadamente 3 a 5 % de un núcleo de CPU y 0 MiB de VRAM en GPU.
 
-El modelo resuelve el problema de la deteccion continua 24/7 de palabras de activacion en dispositivos locales, con un consumo declarado de entre el 3 % y el 5 % de un nucleo de CPU y 0 MiB de VRAM. Es relevante porque elimina la dependencia de Python y de ONNX Runtime en el bucle de inferencia, permitiendo integrarlo en un runtime nativo en C++20 (`llama-voice.cpp` v0.7.3) junto con VAD y ASR para asistentes de voz locales, como Home Assistant mediante el protocolo Wyoming.
-
-No es un modelo de lenguaje generativo: es un clasificador de audio binario por wake word, con 1.234.214 parametros de pesos completos segun los metadatos del Hub y soporte de un unico idioma (ingles) en los wake words incluidos.
+El modelo es relevante para despliegues de voz locales que necesitan minimizar dependencias y latencia, ya que funciona sin Python y se combina con etapas posteriores de verificación fonética, VAD y reconocimiento de voz. El repositorio se mantiene como archivo histórico: ArifiLabs anuncia que reemplazará `llama-voice.cpp` por su motor Sada basado en Vulkan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de clasificacion de audio en tres etapas (espectrograma mel + embeddings de voz + 5 clasificadores de wake word), empaquetado en un unico GGUF |
-| Parametros totales | 1.234.214 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (clasificador por ventana de audio; sin contexto autoregresivo) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 (pesos); runtime y scripts de conversion de Arifi Labs bajo MITNC-1.0 |
-| Formato de pesos | GGUF (fichero unico `openwakeword.gguf`, 4,71 MiB) |
+| Arquitectura | Pipeline de clasificación de audio (melspectrogram + embedding de voz de Google + 5 clasificadores de wake word) empaquetada en GGUF |
+| Parametros totales | 1.234.214 (según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (clasificación de audio por ventanas; valor no disponible) |
+| Tipos de cuantizacion | No disponible (el archivo publicado es un GGUF único de 4,71 MiB; no se detallan niveles de cuantización) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 (pesos); runtime y scripts de conversión de Arifi Labs: MITNC-1.0 |
+| Formato de pesos | GGUF (`openwakeword.gguf`, 4,7 MiB) |
 
 ## Arquitectura y entrenamiento
+El modelo reproduce la pipeline original de openWakeWord: una primera etapa calcula el melspectrogram del audio de entrada, una segunda genera embeddings de voz con el modelo de speech embedding de Google y una tercera aplica cinco clasificadores de wake word independientes, uno por palabra de activación. Las tres etapas y los cinco cabezales se han fusionado en un único GGUF que `llama-voice.cpp` ejecuta en C++20.
 
-El modelo reproduce la arquitectura del pipeline upstream de `dscripka/openWakeWord`: una etapa de extraccion de espectrograma mel sobre el audio de entrada, seguida de una etapa de embeddings de voz derivada del modelo de Google y una etapa final de clasificacion compuesta por cinco cabezas independientes, una por wake word (`hey_jarvis`, `alexa`, `hey_mycroft`, `hey_rhasspy`, `timer`). ArifiLabs integra estas tres etapas en un unico grafo GGUF de 4,71 MiB, con lo que la inferencia se ejecuta sin Python ni ONNX Runtime, en C++20 puro.
-
-El repositorio tambien soporta cabezas personalizadas de 616 KiB adicionales por wake word, lo que permite anadir palabras de activacion sobre el bundle base. La model card no detalla la composicion del dataset de entrenamiento ni el numero de tokens o horas de audio empleados, y tampoco indica si hubo etapas de ajuste fino o calibracion especificas. La verificacion publicada se realizo sobre `llama-voice.cpp v0.7.3` (48/48 tests) y los checksums SHA-256 se distribuyen en `SHA256SUMS.txt`.
+Según la model card, el runtime incluye verificación fonética de etapa 2 y un componente denominado `VAD-SPOTTER`. No se proporcionan datos sobre el conjunto de entrenamiento, el número de tokens o muestras, ni sobre el uso de técnicas de ajuste como RLHF o DPO; esa información no está disponible en el repositorio. El autor reporta que el modelo se verificó sobre `llama-voice.cpp v0.7.3`, con 48/48 tests superados en el runtime.
 
 ## Capacidades
-
-- Deteccion de palabra de activacion (keyword spotting) en audio continuo 24/7 para cinco wake words integrados.
-- Clasificacion binaria por wake word con back-end de verificacion fonetica de etapa 2 y `VAD-SPOTTER` en el runtime asociado.
-- Empaquetado en un unico fichero GGUF que agrupa las tres etapas del pipeline original en C++20, sin dependencias de Python.
-- Soporte de cabezas personalizadas de 616 KiB para anadir wake words adicionales sobre el bundle base.
-- Integracion con servidores Wyoming para Home Assistant mediante `llama-voice-server`, encadenando wake word, VAD y STT.
-- Compatibilidad declarada con el binario `llama-voice-cli` para descarga y despliegue en dos comandos.
+- Detección de palabras de activación en audio continuo: `hey_jarvis`, `alexa`, `hey_mycroft`, `hey_rhasspy` y `timer`.
+- Clasificación de audio en tiempo real con ventanas deslizantes (pipeline tipo streaming).
+- Verificación fonética de etapa 2 para reducir falsos positivos.
+- Integración con VAD (`VAD-SPOTTER` y, opcionalmente, Silero VAD v5) para segmentar voz antes de la detección.
+- Ejecución sin Python en C++20 mediante `llama-voice.cpp`.
+- Soporte de servidor Wyoming para Home Assistant (`llama-voice-server`), combinable con modelos STT como `cohere-transcribe-2.0-nano-q5_0.gguf`.
+- Cabezales personalizados adicionales: la model card indica 616 KiB por cabezal personalizado.
+- No dispone de generación de texto, razonamiento, código, visión ni tool calling; es exclusivamente un clasificador de audio.
 
 ## Casos de uso
-
-- Asistentes de voz locales 24/7: el bundle se ejecuta en segundo plano consumiendo el 3-5 % de un nucleo de CPU y 0 MiB de VRAM, lo que permite mantener la escucha continua en dispositivos sin GPU dedicada.
-- Integracion con Home Assistant: mediante el servidor Wyoming de `llama-voice.cpp`, el modelo detecta la palabra de activacion y encadena VAD (por ejemplo, `silero-vad-v5.gguf`) y STT (`cohere-transcribe-2.0-nano-q5_0.gguf`) en una sola instancia de servidor.
-- Automatizacion domotica multi-wake word: el bundle soporta simultaneamente `hey_jarvis`, `alexa`, `hey_mycroft`, `hey_rhasspy` y `timer`, lo que permite distinguir comandos segun la palabra activada sin cargar cinco modelos separados.
-- Wake words personalizados: con cabezas de 616 KiB adicionales es posible anadir palabras propias manteniendo el bundle base de 4,71 MiB, lo que resulta util para rebranding o marcas de fabricante.
-- Sistemas embebidos y dispositivos IoT: al no depender de Python ni de ONNX Runtime y no usar VRAM, el modelo puede integrarse en firmware con C++20 y un unico fichero GGUF verificable por SHA-256.
-- Deteccion de palabras en entornos ruidosos: la model card recomienda emparejarlo con `--wake-verify`, `WeSpeaker` y `DPDFNet` para reducir falsos positivos provocados por television o podcasts.
-- Validacion comparativa previa a produccion: el autor publica un comparador de audio en vivo frente a 25 modelos, util para elegir variante antes de desplegar.
+- Asistente de voz para Home Assistant: el modelo se ejecuta como servidor Wyoming (`llama-voice-server --wake models/openwakeword.gguf`) y detecta las palabras de activación antes de pasar el audio al modelo STT, con un consumo de 3-5 % de un núcleo de CPU y 0 MiB de VRAM.
+- Dispositivos de borde 24/7: al caber en 4,71 MiB y no requerir GPU, puede desplegarse en Raspberry Pi, mini-PC o routers para escucha continua sin agotar CPU ni memoria.
+- Kioscos y terminales de atención al público: detección de `alexa` o `hey_jarvis` para activar interfaces de voz en pantallas táctiles o puestos de información, con verificación fonética que reduce activaciones por ruido ambiental.
+- Automatización doméstica con comandos de temporizador: el cabezal `timer` permite lanzar temporizadores por voz en cocinas o talleres sin enviar audio a la nube.
+- Integración en pipelines de grabación y transcripción: combinado con Silero VAD v5 y un modelo STT, permite transcribir solo los segmentos posteriores a una palabra de activación, ahorrando cómputo y almacenamiento.
+- Evaluación y banco de pruebas de wake words: el comparador público de ArifiLabs permite contrastar este GGUF frente a otros 25 modelos de voz con audio real antes de elegir un despliegue.
+- Cabezales personalizados: el autor documenta 616 KiB por cabezal adicional, lo que permite añadir palabras de activación propias manteniendo el paquete base de 4,7 MiB.
 
 ## Benchmarks y rendimiento
+La model card reporta los siguientes datos verificados sobre `llama-voice.cpp v0.7.3`:
 
-La model card reporta los siguientes resultados verificados sobre `llama-voice.cpp v0.7.3` (no se dispone de MMLU, HumanEval, GSM8K ni otro benchmark estandar porque no es un modelo de lenguaje):
+| Metrica | Valor |
+|---|---|
+| Velocidad de procesamiento | 42,5x tiempo real en CPU |
+| Falsos positivos | 0/10 |
+| Recall | 100 % |
+| Consumo de CPU | ~3-5 % de 1 núcleo |
+| VRAM en GPU | 0 MiB |
+| Tamano base | 4,7 MiB (+ 616 KiB por cabezal personalizado) |
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Factor de tiempo real (RT) | 42,5x RT | CPU, runtime `llama-voice.cpp v0.7.3` |
-| Tasa de falsos positivos | 0/10 FP | Prueba reportada por el autor en la comparativa de benchmarks |
-| Recall | 100 % | Prueba reportada por el autor en la comparativa de benchmarks |
-| Tamano base del bundle | 4,71 MiB | `openwakeword.gguf`, 5 wake words |
-| Tamano por cabeza personalizada | 616 KiB | Cabezas adicionales |
-| Consumo de CPU | ~3-5 % de 1 nucleo | Escucha continua 24/7 |
-| VRAM | 0 MiB | Inferencia solo en CPU |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es un clasificador de audio y no un modelo de lenguaje.
 
 ## Requisitos de hardware
-
-- VRAM: 0 MiB; toda la inferencia se ejecuta en CPU.
-- GPU recomendadas: no aplica; no se declara soporte ni necesidad de GPU (A100, H100, RTX 4090, etc.).
-- Consumer GPU: no aplica; cabe en cualquier CPU sin aceleracion grafica.
-- Consumo de CPU estimado: 3-5 % de un nucleo en escucha continua 24/7 segun la model card.
-- Opciones de despliegue: `llama-voice-cli --download openwakeword --models-dir models` para descarga y `llama-voice-server --wake models/openwakeword.gguf --vad models/silero-vad-v5.gguf --stt models/cohere-transcribe-2.0-nano-q5_0.gguf` para el servidor Wyoming. El autor escribe el runtime en C++20 con 48/48 tests en v0.7.3.
-- Latencia y throughput: 42,5x RT en CPU de la prueba del autor; no se publica latencia absoluta en milisegundos.
-- Almacenamiento: 4,71 MiB para el bundle base mas 616 KiB por cabeza personalizada.
+- VRAM estimada: 0 MiB; la inferencia es completamente en CPU.
+- GPU recomendadas: no se requiere GPU; el autor no documenta aceleración por GPU para este GGUF.
+- Compatibilidad con GPU de consumo: irrelevante, al no usar GPU.
+- CPU: cualquier CPU moderna es suficiente; el consumo reportado es de 3-5 % de un núcleo para escucha continua.
+- Opciones de despliegue: `llama-voice.cpp` (CLI `llama-voice-cli` y servidor `llama-voice-server`) en versión v0.7.3; integración con Wyoming para Home Assistant. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 42,5x tiempo real en CPU según el autor; no se publican cifras absolutas de latencia en milisegundos.
+- Almacenamiento: 4,7 MiB para el paquete base, más 616 KiB por cada cabezal personalizado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
-|---|---|---|---|---|---|---|
-| `ArifiLabs/openWakeWord-GGUF` | Clasificador de wake word (5 cabezas) | 1.234.214 (metadatos del Hub) | no aplica | Apache-2.0 | GGUF, C++20 (`llama-voice.cpp`) | 4,71 MiB, 0 MiB VRAM, 42,5x RT en CPU |
-| `dscripka/openWakeWord` (upstream) | Clasificador de wake word | no disponible en la informacion proporcionada | no aplica | Apache-2.0 | Python + ONNX Runtime | Requiere Python y ONNX Runtime; mismo pipeline de tres etapas |
-| Otros modelos de la coleccion de Arifi Labs (VAD, embeddings, ASR GGUF) | Componentes del mismo stack de voz | no disponible | no disponible | MITNC-1.0 (runtime) | GGUF | Se usan como complementos: `silero-vad-v5.gguf`, `WeSpeaker`, `DPDFNet`, `cohere-transcribe-2.0-nano-q5_0.gguf` |
-| Alternativas de keyword spotting de terceros | no disponible | no disponible | no disponible | no disponible | no disponible | No se han identificado comparables en la informacion proporcionada |
+| Modelo | Formato / runtime | Tamano | Palabras de activación | Licencia | Notas |
+|---|---|---|---|---|---|
+| ArifiLabs/openWakeWord-GGUF | GGUF / llama-voice.cpp (C++20) | 4,71 MiB | 5 integradas + cabezales personalizados | Apache-2.0 (pesos) | Sin Python, 0 MiB VRAM, verificación fonética |
+| dscripka/openWakeWord (original) | ONNX / Python + ONNX Runtime | No disponible en la información | 5 integradas | Apache-2.0 | Requiere Python y ONNX Runtime |
+| Otros modelos de wake word | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información |
+
+El único comparable documentado es el proyecto original de David Scripka, del que este GGUF deriva; la diferencia principal es el runtime (C++20 frente a Python/ONNX) y el empaquetado en un solo archivo.
 
 ## Limitaciones y advertencias
-
-- Solo detecta ingles en los wake words integrados (`en`); no se declara soporte multilingue.
-- No es un modelo generativo: no se le pueden pedir tareas de texto, razonamiento ni codigo; la ficha describe un clasificador de audio.
-- En la model card se advierte de falsos positivos en entornos ruidosos (television, podcasts) y se recomienda emparejarlo con verificacion fonetica (`--wake-verify`), `WeSpeaker` y `DPDFNet`.
-- No se publican detalles de cuantizacion en la informacion disponible; `openwakeword.gguf` es un unico fichero de 4,71 MiB.
-- Las licencias deben respetarse de forma separada: los pesos derivan de `dscripka/openWakeWord` bajo Apache-2.0, mientras que el runtime y los scripts de Arifi Labs usan MITNC-1.0; conviene revisar los terminos de MITNC-1.0 antes de uso comercial en producto.
-- La model card incluye un checksum SHA-256 de `openwakeword.gguf`; conviene verificarlo tras la descarga para garantizar integridad.
-- Los datos de benchmarks (42,5x RT, 0/10 FP, 100 % recall) proceden de una comparativa publicada por el propio autor sobre `llama-voice.cpp v0.7.3` en CPU; no se especifica el conjunto de pruebas ni el hardware.
-- El repositorio aparece con tamano de 0.0 GB y solo 238 descargas y 1 like en el Hub, lo que indica una adopcion temprana.
-- No se detalla la composicion del dataset de entrenamiento del pipeline original; puede haber sesgos derivados de los datos de `openWakeWord` y del modelo de embeddings de Google.
+- Solo soporta inglés (`en`); las palabras de activación integradas son en inglés.
+- Solo reconoce las cinco palabras incluidas (`hey_jarvis`, `alexa`, `hey_mycroft`, `hey_rhasspy`, `timer`) salvo que se añadan cabezales personalizados de 616 KiB.
+- En entornos ruidosos o con televisión y pódcasts de fondo, la model card recomienda combinar con `--wake-verify`, `WeSpeaker` y `DPDFNet` para reducir falsos positivos; por sí solo puede activarse con audio de fondo.
+- El repositorio está marcado como archivo histórico: ArifiLabs sustituirá `llama-voice.cpp` por el motor Sada (Vulkan). El funcionamiento está garantizado con `llama-voice.cpp v0.7.3`, pero no se detalla el plan de soporte futuro.
+- La licencia de los pesos es Apache-2.0, pero el runtime y los scripts de conversión de Arifi Labs usan MITNC-1.0; conviene revisar esa licencia antes de uso comercial.
+- No se publican datos de entrenamiento, composición del dataset ni métricas formales de evaluación más allá de las cifras del autor (0/10 FP, 100 % recall), por lo que la generalización a dominios acústicos distintos no está documentada.
+- La cuantización concreta del GGUF publicado no se detalla en la información disponible.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ArifiLabs/openWakeWord-GGUF
-- Modelo original: https://github.com/dscripka/openWakeWord
-- Runtime C++20: https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Repositorio en Hugging Face: https://huggingface.co/ArifiLabs/openWakeWord-GGUF
+- Proyecto original openWakeWord: https://github.com/dscripka/openWakeWord
+- Runtime llama-voice.cpp v0.7.3: https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
 - Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
-- Space de demostracion: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
-- Coleccion completa de GGUFs de voz: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Hub del producto: https://arifilabs.com/llama-voice-cpp/
-- Checksum: `SHA256SUMS.txt` en el repositorio (`ac2f278aa251f44c2285776a91662cc57cdc9f0e07aeeda0accc307a3798ddca  openwakeword.gguf`)
+- Space de demostración: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Colección de GGUFs de voz de ArifiLabs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Página del producto: https://arifilabs.com/llama-voice-cpp/

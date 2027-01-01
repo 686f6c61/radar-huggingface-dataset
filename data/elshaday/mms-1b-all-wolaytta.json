@@ -5,7 +5,7 @@
   "author": "Elshaday",
   "url": "https://huggingface.co/Elshaday/mms-1b-all-wolaytta",
   "created_at": "2026-12-28T13:59:24.000Z",
-  "updated_at": "2026-12-30T08:17:28.000Z",
+  "updated_at": "2026-12-31T07:59:47.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -27,8 +27,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 35,
+  "likes": 1,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 964701097,
   "parameters_human": "964.7M",
@@ -40,7 +40,7 @@
     "safetensors"
   ],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

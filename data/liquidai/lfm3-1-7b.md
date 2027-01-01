@@ -1,12 +1,11 @@
 # LiquidAI/LFM3-1.7B
 
 ## Resumen
+LFM3-1.7B es un modelo de lenguaje de solo texto de 1,73B parametros desarrollado por LiquidAI, disenado especificamente para agentes locales y aplicaciones especializadas. Forma parte de la familia LFM3 (que incluye variantes base, texto, vision, audio, omni y decision) y se presenta como un modelo orientado al edge, capaz de ejecutarse en telefonos y portatiles con aproximadamente 1 GB de memoria en cuantizacion de 4 bits.
 
-LFM3-1.7B es un modelo de lenguaje de 1.730 millones de parametros desarrollado por Liquid AI, disenado especificamente para agentes locales y aplicaciones especializadas que se ejecutan en el borde (telefonos, portatiles y dispositivos con recursos limitados). Forma parte de la familia LFM3, que incluye variantes base, de texto, vision, audio, omni y decision, y se apoya en una arquitectura tri-hibrida propia que combina convoluciones cortas con puerta (gated short convolutions), atencion de ventana deslizante y atencion global.
+El modelo emplea una arquitectura tri-hibrida propia de LiquidAI con 24 capas que combinan convoluciones cortas con puerta, atencion de ventana deslizante y atencion global, lo que permite mantener una ventana de contexto de 256K tokens con un coste computacional reducido. Ha sido post-entrenado para harnesses agenticos como Hermes Agent, Pi y OpenClaw, y soporta 16 idiomas, incluido el castellano.
 
-El modelo ha sido post-entrenado para su uso en arneses agenticos como Hermes Agent, Pi y OpenClaw, y ofrece una ventana de contexto de 256K tokens (entrada mas salida) con un vocabulario de 128.000 tokens. A 4 bits ocupa aproximadamente 1 GB de memoria, lo que lo hace viable en practicamente cualquier dispositivo moderno. Soporta 16 idiomas, entre ellos el castellano.
-
-Su relevancia actual reside en la combinacion de contexto muy largo, entrenamiento orientado a agentes y un perfil de memoria extremadamente bajo, lo que permite desplegar capacidades de razonamiento multi-paso y uso de herramientas sin depender de infraestructura en la nube. La licencia es lfm1.0 (marcada como "other" en Hugging Face), por lo que conviene revisar sus terminos antes de un uso comercial.
+Su relevancia actual radica en la combinacion de tamano reducido, contexto largo y entrenamiento especifico para tareas agenticas, lo que lo posiciona como una opcion viable para despliegues en dispositivos con recursos limitados sin renunciar a capacidades conversacionales y de uso de herramientas.
 
 ## Especificaciones tecnicas
 
@@ -16,81 +15,59 @@ Su relevancia actual reside en la combinacion de contexto muy largo, entrenamien
 | Parametros totales | 1.728.801.536 (1,73B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256K tokens (entrada + salida) |
-| Tipos de cuantizacion | no disponible (la model card menciona uso a 4 bits, ~1 GB) |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16) |
-| Licencia | lfm1.0 (etiquetada como "other") |
-| Formato de pesos | safetensors (libreria transformers, requiere custom_code) |
-| Vocabulario | 128.000 tokens |
-| Tamano del repo | 3,5 GB |
-| Modelo base | LiquidAI/LFM3-1.7B-Base |
+| Tipos de cuantizacion | 4 bits mencionado en la model card (aproximadamente 1 GB de memoria) |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
+| Licencia | lfm1.0 (license: other) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+LFM3-1.7B se basa en una arquitectura tri-hibrida que combina tres tipos de capas en un total de 24: 13 capas de convolucion corta con puerta, 5 capas de atencion de ventana deslizante y 6 capas de atencion global. Este diseno busca reducir el coste de la atencion tradicional manteniendo la capacidad de modelar dependencias de largo alcance, lo que permite sostener una ventana de 256K tokens con una huella de memoria contenida. El vocabulario es de 128.000 tokens.
 
-LFM3-1.7B emplea una arquitectura tri-hibrida de 24 capas que intercala tres tipos de bloque: 13 capas de convolucion corta con puerta, 5 capas de atencion de ventana deslizante y 6 capas de atencion global. Esta combinacion busca reducir el coste computacional y de memoria de la atencion completa manteniendo la capacidad de modelar dependencias de largo alcance, algo critico para sostener una ventana de 256K tokens en un modelo de solo 1,73B de parametros. El checkpoint publicado es un modelo de texto post-entrenado, no el base.
-
-El post-entrenamiento esta orientado explicitamente a entornos agenticos (Hermes Agent, Pi, OpenClaw), lo que sugiere ajuste supervisado y posiblemente preferencias para mejorar el seguimiento de instrucciones y el uso de herramientas. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas concretas de RLHF o DPO. Tampoco se especifican innovaciones adicionales como decodificacion especulativa. El modelo requiere `trust_remote_code` por el uso de codigo personalizado en transformers.
+El checkpoint publicado es un modelo post-entrenado de solo texto, derivado de LiquidAI/LFM3-1.7B-Base. La model card indica que ha sido post-entrenado para harnesses agenticos como Hermes Agent, Pi y OpenClaw. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni los detalles concretos de las fases de RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificacion especulativa o atencion lineal mas alla de la propia arquitectura hibrida.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno con contexto de hasta 256K tokens.
-- Razonamiento multi-paso y ejecucion en arneses agenticos (Hermes Agent, Pi, OpenClaw).
-- Soporte de tool calling / function calling orientado a agentes (segun el entrenamiento declarado).
-- Capacidades multilingues en 16 idiomas, incluido el castellano.
-- Ajuste fino rapido en una sola GPU para especializacion en dominios, formatos y herramientas propios.
-- Despliegue en el borde: ~1 GB de memoria a 4 bits, apto para telefonos y portatiles.
-- Modelo exclusivamente de texto (la vision, audio y omni corresponden a otras variantes de la familia LFM3).
-- No se documenta en la informacion disponible un modo "thinking" explicito ni capacidades de audio o vision en este checkpoint.
+- Generacion de texto conversacional y multiturno con contexto de hasta 256K tokens.
+- Entrenamiento orientado a tareas agenticas y uso de herramientas (harnesses como Hermes Agent, Pi y OpenClaw).
+- Soporte multilingue en 16 idiomas: ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, castellano, vietnamita, tailandes, indonesio, hindi, ruso y polaco.
+- Capacidad de especializacion mediante fine-tuning en una sola GPU para adaptar el modelo a dominios, formatos y herramientas concretos.
+- Ejecucion en dispositivos edge gracias a su huella de memoria reducida en cuantizacion de 4 bits.
+- Capacidades de razonamiento y codigo: no disponible como dato explicito en la informacion proporcionada.
+- Soporte de vision, audio o modo thinking: no disponible (el checkpoint es de solo texto).
 
 ## Casos de uso
-
-- Agentes locales en dispositivos: ejecutar un agente autonomo en un portatil o telefono que gestione tareas multi-paso con tool calling, aprovechando el bajo consumo de memoria (~1 GB a 4 bits) y el contexto de 256K tokens.
-- Asistentes personales offline: un asistente conversacional que mantenga historiales largos de conversacion sin depender de la nube, gracias a la ventana de contexto extendida.
-- Automatizacion de soporte tecnico: gestionar conversaciones multi-turno con documentacion extensa inyectada en el contexto (manuales, tickets previos) sin truncar informacion relevante.
-- Procesamiento de documentos largos: resumen, extraccion de entidades y preguntas sobre contratos, informes o transcripciones que superen los 100K tokens en una sola pasada.
-- Fine-tuning especializado por dominio: adaptar el modelo en una sola GPU a formatos propios (JSON estructurado, jerga interna, flujos de herramienta concretos) para integrarlo en un producto vertical.
-- Generacion de codigo asistida en el editor: integracion en plugins de IDE que requieran baja latencia y ejecucion local, con contexto de repositorio amplio.
-- Enrutamiento y clasificacion en pipelines: usar el modelo como clasificador o enrutador de intenciones en sistemas con restricciones de privacidad donde los datos no pueden salir del dispositivo.
-- Prototipado rapido de agentes: validar flujos agenticos en local antes de escalar a modelos mayores, gracias a su compatibilidad con arneses estandar.
+- Agentes locales en movil: el modelo puede ejecutar tareas agenticas en un telefono con aproximadamente 1 GB de memoria en 4 bits, gestionando conversaciones y llamadas a herramientas sin depender de la nube, gracias a su contexto de 256K tokens.
+- Asistentes de escritorio en portatil: integracion en aplicaciones de productividad que requieren mantener historiales largos y contexto de documentos extensos, aprovechando la ventana de 256K tokens y su reducida huella de memoria.
+- Automatizacion de flujos con herramientas (harnesses): al estar post-entrenado para Hermes Agent, Pi y OpenClaw, encaja en pipelines agenticos que encadenan llamadas a funciones y razonamiento en varios pasos.
+- Atencion al cliente multilingue: con soporte para 16 idiomas, puede atender conversaciones en castellano, ingles, arabe, chino y otros mercados desde un unico despliegue en infraestructura modesta.
+- Especializacion por dominio con fine-tuning: equipos que necesiten adaptar el modelo a formatos o herramientas propias pueden hacerlo con fine-tuning en una sola GPU, lo que reduce el coste frente a modelos de mayor tamano.
+- Procesamiento de documentos largos en local: resumen, extraccion y preguntas sobre documentos extensos sin salir del dispositivo, dado el contexto de 256K tokens y el bajo requisito de memoria.
+- Prototipado rapido de agentes en investigacion: al ser un modelo pequeno con licencia propia y disponibles los pesos en safetensors, resulta adecuado para experimentar con arquitecturas hibridas y evaluar comportamiento agentico en entornos controlados.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: ~1 GB a 4 bits (cifra indicada por el autor); en FP16/BF16 los pesos de 1,73B ocupan aproximadamente 3,5 GB, mas overhead de contexto.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060/4060 en adelante) puede ejecutarlo en FP16; a 4 bits cabe en iGPU y telefonos.
-- Cabe en GPU consumer: si, en todas las GPU consumer actuales e incluso en dispositivos moviles a 4 bits.
-- Opciones de despliegue: transformers (con `trust_remote_code`); no se confirma en la informacion disponible soporte explicito de vLLM, llama.cpp, Ollama o TGI para esta arquitectura tri-hibrida.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 1 GB en cuantizacion de 4 bits, segun la model card; en precision completa (safetensors, 1,73B parametros) el repo ocupa 3,5 GB.
+- GPU recomendadas: no disponible como listado especifico en la informacion; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 4090) puede alojar el modelo en precision completa, y en 4 bits cabe en telefonos y portatiles.
+- Cabe en GPU consumer: si, dado que en 4 bits requiere alrededor de 1 GB de memoria.
+- Opciones de despliegue: transformers (libreria indicada en los metadatos del Hub); no se confirman en la informacion otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| LFM3-1.7B | 1,73B | 256K | lfm1.0 | Arquitectura tri-hibrida, orientado a agentes en el borde |
-| Alternativas de ~1-2B | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificados en la informacion proporcionada |
-
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
+No disponible.
 
 ## Limitaciones y advertencias
-
-- Modelo de solo 1,73B parametros: menor capacidad de razonamiento y conocimiento factual que modelos de mayor tamano; mayor riesgo de alucinacion en tareas de conocimiento especializado.
-- Modelo exclusivamente de texto: no procesa imagenes ni audio (esas capacidades estan en otras variantes de la familia).
-- La licencia lfm1.0 esta marcada como "other"; es imprescindible revisar los terminos del archivo LICENSE antes de cualquier uso comercial.
-- Requiere `trust_remote_code` por el codigo personalizado de la arquitectura, lo que implica ejecutar codigo del autor.
-- Aunque declara 16 idiomas, el rendimiento relativo por idioma no esta documentado; el castellano figura entre los soportados pero sin metricas publicas.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
-- El soporte de tool calling y agentes depende del arnes y del formato de prompt; conviene validar el comportamiento en produccion.
-- El contexto de 256K no implica uso efectivo de toda la ventana; no hay datos publicados sobre degradacion a longitudes extremas.
+- Sesgos conocidos: no se documentan en la informacion proporcionada; al ser un modelo entrenado con datos web, es previsible que herede sesgos, pero no hay datos concretos.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica; como modelo de 1,73B, cabe esperar mayor riesgo de alucinacion que en modelos de mayor tamano, aunque no hay cifras en la informacion disponible.
+- Limitaciones de contexto o idioma: el contexto maximo es de 256K tokens (entrada + salida); el soporte multilingue cubre 16 idiomas, pero no se detalla la calidad relativa por idioma.
+- Restricciones de licencia: la licencia es lfm1.0 (license: other), por lo que conviene revisar el archivo LICENSE del repositorio antes de un uso comercial; no se detallan terminos concretos en la informacion proporcionada.
+- Caveats para produccion: el modelo es de solo texto (sin vision ni audio); las opciones de despliegue confirmadas se limitan a transformers; no hay datos publicados de benchmarks ni de latencia/throughput que permitan dimensionar un despliegue productivo.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
-- Coleccion LFM3: https://huggingface.co/collections/LiquidAI/lfm3
-- Blog de lanzamiento: https://www.liquid.ai/blog/lfm3
+- Blog de lanzamiento LFM3: https://www.liquid.ai/blog/lfm3
 - Documentacion: https://docs.liquid.ai/lfm/getting-started/welcome
+- Consola/API: https://console.liquid.ai/dashboard
 - Playground: https://playground.liquid.ai/
-- Consola / API: https://console.liquid.ai/dashboard
-- Paper (referencia arXiv en tags): arxiv:2612.00514
+- Coleccion LFM3 en Hugging Face: https://huggingface.co/collections/LiquidAI/lfm3
+- Paper de referencia (arXiv): 2612.00514

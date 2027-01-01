@@ -1,111 +1,111 @@
 # TheDrainFlorist/Mistral-5-Flash-422B-A24B-VQ-2.0bpw
 
 ## Resumen
-Mistral-5-Flash-422B-A24B-VQ-2.0bpw es una cuantización con cuantización vectorial (VQ) realizada por el usuario TheDrainFlorist sobre el modelo Mistral 5 Flash Preview de Mistral AI (identificador base `mistralai/NemoChonk-Flash-422B-A24B-Preview`). Se trata de un modelo MoE de 422B parámetros totales con 24B activos, capacitado para entrada de texto e imagen, y adaptado para ejecutarse en Apple Silicon mediante MLX.
 
-La relevancia de esta compilación radica en el tamaño: el artefacto pesa 106,9 GiB en total (99,9 GiB de pesos de texto, 3,13 GiB de torre de visión y 3,82 GiB de cabeza de borrador MTP), frente a los 258,3 GB de la versión oficial con expertos en coma flotante de 4 bits. Con estas cifras, el modelo cabe en un único Mac de 128 GB de memoria unificada.
+Mistral-5-Flash-422B-A24B-VQ-2.0bpw es una cuantización vectorial (VQ) de Mistral 5 Flash Preview, un modelo multimodal de tipo imagen-texto-a-texto con 422.000 millones de parámetros totales y 24.000 millones activos, publicado por el desarrollador independiente TheDrainFlorist. El objetivo de esta build es reducir el peso del modelo oficial (258,3 GB con expertos en 4 bits) hasta unos 99,9 GiB para pesos de texto, más 3,13 GiB de torre de visión y 3,82 GiB de cabeza MTP de borrador, con una descarga completa de 106,9 GiB, de modo que quepa en un único Mac Apple Silicon con 128 GB de memoria.
 
-Es una cuantización de terceros, no oficial, publicada el 28 de diciembre de 2026. Requiere Knurlogic 0.1.12 o superior para funcionar en la práctica; mlx-vlm 0.8.6 puede cargarlo, pero en un Mac de 128 GB provoca swap de macOS.
+La relevancia de la publicación radica en que permite ejecutar localmente en Apple Silicon un modelo MoE de 422B mediante cuantización vectorial con códigos trellis, cuantización mixta de 6 bits en los tensores no expertos y 2 bits por peso en los expertos, y decodificación especulativa con la propia cabeza de borrador de Mistral. Requiere Knurlogic 0.1.12 o superior y la librería MLX, y está orientada estrictamente a hardware Apple Silicon: no hay versión para GPU NVIDIA ni backend GGUF disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) transformer multimodal (texto e imagen) |
-| Parametros totales | 422B |
-| Parametros activos | 24B |
-| Longitud de contexto | 100.000 tokens operativos con los ajustes recomendados (se probó un prompt de 108.263 tokens) |
-| Tipos de cuantizacion | Cuantizacion vectorial (vector quantization) con códigos trellis, 2.0 bits por peso (índice de 6 bits) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia de peso abierto del ecosistema Mistral 5) |
-| Formato de pesos | MLX safetensors (librería mlx) |
+| Arquitectura | MoE multimodal (imagen y texto) con cabeza de borrador MTP para decodificación especulativa; arquitectura exacta no detallada en la model card |
+| Parametros totales | 422 000 000 000 (el autor indica que el recuento de parámetros no está verificado) |
+| Parametros activos | 24 000 000 000 |
+| Longitud de contexto | Hasta 100 000 tokens en un Mac de 128 GB con los ajustes recomendados por el autor (se probó un prompt de 108 263 tokens) |
+| Tipos de cuantizacion | Cuantización vectorial con códigos trellis a 2,0 bits por peso en los expertos; tensores no expertos en 6 bits; cabeza MTP a 2,5 bits por peso |
+| Idiomas soportados | en (inglés) |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other", disponible en LICENSE.md) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
-El modelo base es una arquitectura MoE de 422B parámetros totales con 24B activos que acepta texto e imágenes. La versión oficial de Mistral publica sus expertos en coma flotante de 4 bits, lo que da un repositorio de 258,3 GB. Esta cuantización reemplaza los módulos de expertos por cuantización vectorial con códigos trellis (72 módulos en `vq_modules`), logrando pesos de texto de 99,9 GiB a 2.0 bits por peso.
 
-No existe versión de wip completa en precisión total del modelo: el "teacher" con el que se miden las distancias es la versión oficial convertida a formato MLX, manteniendo los expertos en 4 bits bit a bit idénticos. La cuantización se evaluó con métricas de divergencia KL en milinats por token sobre corpus de prosa, código y texto literario (12.288 tokens por corpus). Este artefacto emplea una cabeza borrador MTP (multi-token prediction) para decodificación especulativa. No hay información disponible sobre el dataset de entrenamiento del modelo base.
+El modelo base es mistralai/NemoChonk-Flash-422B-A24B-Preview, un MoE multimodal de 422B con 24B de parámetros activos que acepta texto e imágenes. Esta publicación no es un entrenamiento nuevo, sino una conversión cuantizada del modelo oficial a formato MLX: los expertos del modelo oficial (4 bits en punto flotante) se mantienen bit a bit idénticos en el "teacher" contra el que se mide la cuantización. El autor no publica una versión en precisión completa del modelo.
+
+La innovación técnica principal es la cuantización vectorial con códigos trellis, aplicada por primera vez en esta build en un modelo de este tamaño, junto con una cabeza MTP (multi-token prediction) que actúa como borrador para decodificación especulativa. Según la model card, en MLX está disponible la librería `model.py` que se carga mediante la declaración `model_file` de `config.json`. No se detallan en la model card los datos de entrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
-- Generación de texto en inglés y razonamiento sobre prompts largos (hasta 100.000 tokens operativos).
-- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`), aunque con imágenes el contexto práctico se reduce a unos 10.000 tokens en 128 GB.
-- Decodificación especulativa mediante cabeza de borrador MTP, con 3 borradores recomendados.
-- Coincidencia exacta de salida con borradores activados y desactivados (resultado medido).
-- Servidor compatible con API de OpenAI, Anthropic y Ollama a través de Knurlogic.
-- No hay información disponible sobre tool calling, function calling, agentes o capacidades multilingües.
+
+- Generación de texto y razonamiento multimodal: el pipeline declarado es image-text-to-text, por lo que acepta imágenes y texto como entrada.
+- Decodificación especulativa: soporta la cabeza MTP propia de Mistral como borrador (hasta 3 borradores en las pruebas del autor).
+- Procesamiento de contexto largo: gestiona hasta 100 000 tokens en un Mac de 128 GB; en una prueba de 108 263 tokens encontró una contraseña oculta en el texto.
+- Multilingüe: solo inglés según la model card.
+- Servido con API compatible: se puede exponer como servidor compatible con OpenAI, Anthropic y Ollama mediante Knurlogic (modelo `local`).
+- Inferencia distribuida: puede ejecutarse repartido entre dos Macs (probado con M3 Ultra de 96 GB y M4 Max de 128 GB).
+- No hay información sobre tool calling, function calling o capacidades de agentes en la model card.
 
 ## Casos de uso
-- Análisis de documentos largos en local: procesa prompts de hasta 100.000 tokens con los ajustes `--tune lean` y 3 borradores, como la prueba realizada con un prompt de 108.263 tokens (19 minutos de lectura, pico de 111,1 GiB y al menos 9 GiB libres).
-- Investigación de privacidad en Mac: todo el procesamiento ocurre en un único Mac de 128 GB sin dependencias de servicios en la nube.
-- Evaluación de cuantizaciones: el repositorio publica métricas de divergencia KL frente a la versión oficial y estadísticos de diferencia emparejada (|t| > 2) que permiten comparar rungs de cuantización.
-- Inferencia distribuida en dos Mac: se han medido 31,4 y 36,6 tokens por segundo repartido entre un M3 Ultra de 96 GB y un M4 Max de 128 GB con imágenes activas.
-- Prototipado con cliente compatible con OpenAI/Ollama: `knurlogic serve` expone un servidor en `http://127.0.0.1:8080/` que acepta clientes estándar con el modelo `local`.
-- Procesamiento multimodal puntual: con la torre de visión activa (3,13 GiB), admite prompts de imagen en torno a 10.000 tokens con borradores.
+
+- Asistente conversacional multimodal en local: el modelo acepta texto e imágenes y mantiene ventana de hasta 100 000 tokens en un Mac de 128 GB, lo que permite conversaciones largas con contexto histórico amplio sin depender de la nube.
+- Análisis de documentos extensos con imágenes: los prompts de 33 000 tokens con imágenes se procesan en 316 s antes de empezar a generar, con salida sostenida de 106 tokens por segundo.
+- Revisión de código en un flujo local: la model card muestra que el modelo funciona en sesiones de agente y evaluación de código, y en la evaluación del autor sobre código de este mes obtiene KL de 107,3 milinats por token.
+- Inferencia privada en Apple Silicon: toda la pila corre en un único equipo con MLX y la licencia permite el uso del modelo siempre que se respete la licencia de ecosistema de Mistral; útil para prototipos de visión+texto sin salida a la red.
+- Experimentos de cuantización e investigación: la model card publica tablas de KL frente al teacher con resultados por dominio (prosa 433,4, código 109,5, literario 489,0 milinats), lo que la convierte en referencia reproducible para investigar cuantización vectorial.
+- Despliegue bastardo repartido entre dos máquinas: los usuarios con un M3 Ultra o M4 Max pueden repartir el modelo entre dos Macs para obtener entre 31,4 y 36,6 tokens por segundo con tres borradores e imágenes activadas.
 
 ## Benchmarks y rendimiento
-Métricas de divergencia KL en milinats por token (menor es mejor), 12.288 tokens por corpus, mismas caché y posiciones:
+
+La model card no presenta resultados de benchmarks estándar (MMLU, HumanEval, GSM8K), sino evaluaciones de la cuantización midiendo la distancia KL al modelo oficial (teacher) en milinats por token, 12 288 tokens por corpus:
 
 | Build | GiB (texto) | Prosa | Código | Literario | Media |
 |---|---|---|---|---|---|
-| VQ-2.0bpw | 99,9 | 433,4 | 109,5 | 489,0 | 343,9 |
-| Códebooks d4 anteriores (no publicados) | 126,3 | 390,6 | 102,8 | 408,6 | 300,7 |
-| Primer build 2.6bpw (no publicado) | 126,4 | 170,3 | 46,4 | 177,9 | 131,5 |
+| VQ-2.0bpw (este) | 99,9 | 433,4 | 109,5 | 489,0 | 343,9 |
+| Códigos d4 anteriores (sin publicar) | 126,3 | 390,6 | 102,8 | 408,6 | 300,7 |
+| Primer build 2.6bpw (sin publicar) | 126,4 | 170,3 | 46,4 | 177,9 | 131,5 |
 | VQ-2.6bpw | 126,3 | 144,5 | 40,6 | 144,7 | 109,9 |
 
-En texto nuevo (escrito en diciembre de 2026, no presente en los datos de evaluación), los KL son menores:
+Métricas de velocidad y throughput medidas en un M4 Max de 128 GB, greedy, 300 tokens generados:
 
-| Build | Sesión de agente | Código |
-|---|---|---|
-| VQ-2.0bpw | 112,9 | 107,3 |
-| Códebooks d4 anteriores (no publicados) | 80,2 | 81,2 |
-| VQ-2.6bpw | 41,6 | 38,6 |
-
-Velocidad medida en un M4 Max de 128 GB, decodificación greedy, 300 tokens generados:
-
-| Escenario | Tokens por segundo |
+| Condición | Tokens por segundo |
 |---|---|
-| Prompts cortos, sin borradores | 20,6 |
+| Prompts cortos, sin borrador | 20,6 |
 | Prompts cortos, 2 borradores | 29,9 |
 | Prompts cortos, 3 borradores | 31,2 |
-| Tras prompt de 33.000 tokens, 3 borradores | 27,6 |
-| Tras prompt de 108.000 tokens, 3 borradores | 21,2 |
+| Tras prompt de 33 000 tokens, 3 borradores | 27,6 |
+| Tras prompt de 108 000 tokens, 3 borradores | 21,2 |
+| Prompt de 10 464 tokens (imágenes activas), 3 borradores | 92 s de lectura, 114 t/s de salida |
+| Prompt de 33 472 tokens, 3 borradores | 316 s de lectura, 106 t/s de salida |
+| Prompt de 108 263 tokens, 3 borradores | 1 130 s de lectura, 96 t/s de salida |
 
-Tiempos de lectura de prompt con 3 borradores: 10.464 tokens (imágenes activas) en 92 s a 114 tokens/s; 33.472 tokens en 316 s a 106 tokens/s; 108.263 tokens en 1.130 s a 96 tokens/s.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota del autor: el modelo ha memorizado parcialmente los textos de prosa y literarios, por lo que la perplejidad sobre esos corpus tiene poco valor; el KL sigue midiendo la distancia al original.
 
 ## Requisitos de hardware
-- VRAM/memoria: 99,9 GiB de pesos de texto, más 3,13 GiB de torre de visión y 3,82 GiB de cabeza de borrador MTP; descarga completa de 106,9 GiB.
-- Equipo recomendado: un único Mac con Apple Silicon y 128 GB de memoria unificada, elevando el límite de GPU con `sudo sysctl iogpu.wired_limit_mb=122880`.
-- No es ejecutable en GPU convencionales (A100, H100, RTX 4090) sin conversión: la librería y los pesos son de MLX, exclusivo de Apple Silicon.
-- Con imágenes activas, planificar alrededor de 10.000 tokens de contexto; un prompt de 33.000 tokens con imágenes y borradores dejó 8 GiB libres y se detuvo.
-- Con los ajustes recomendados (`--tune lean --prompt-cache-gib 1 --set KNURLOGIC_MTP=on --set KNURLOGIC_VISION=off`) y la máquina en reposo, se manejan 100.000 tokens de contexto.
-- Opciones de despliegue: Knurlogic >= 0.1.12 (servidor con API compatible con OpenAI, Anthropic y Ollama) o mlx-vlm 0.8.6 (no recomendado en 128 GB por swap; con ese rodeo, 22,0 tokens/s en prompt de texto corto). Ejecución repartida en dos Mac también soportada.
-- Cerrar aplicaciones grandes antes de cargar: con Chrome y otras dos apps abiertas, el margen libre tras la carga bajó de 12,1 GiB a 7,6 GiB con imágenes activas.
+
+- Un solo Mac Apple Silicon con 128 GB de memoria como mínimo; el autor advierte de que el modelo necesita 99,9 GiB solo en pesos de texto, más torre de visión y cabeza MTP.
+- Con los ajustes recomendados (`--tune lean --prompt-cache-gib 1`, MTP activado, visión desactivada), el modelo alcanza hasta 100 000 tokens de contexto en un Mac de 128 GB; con imágenes activas, prever unos 10 000 tokens de contexto.
+- Antes de ejecutar, el autor recomienda subir el límite de memoria cableada del GPU: `sudo sysctl iogpu.wired_limit_mb=122880` (se restablece en cada reinicio).
+- Conviene cerrar aplicaciones grandes: con Chrome y dos apps más abiertas, el modelo dejó solo 7,6 GiB libres al cargar, frente a 12,1 GiB en el mismo Mac en reposo.
+- No cabe en GPU de consumo ni en GPUs de datacenter con backend estándar: el formato es MLX y la biblioteca es MLX, por lo que no hay opciones vLLM, llama.cpp u Ollama-format disponibles.
+- Despliegue con Knurlogic `>= 0.1.12` (y llama-vllm/mlx-vlm 0.8.6 con advertencias); expone servidor chat en `http://127.0.0.1:8080/` y API compatible con OpenAI, Anthropic y Ollama usando el nombre `local`.
+- Latencia y throughput como en la tabla de benchmarks: 20,6–31,2 t/s en prompts cortos según el número de borradores, y hasta 114 t/s de generación tras un prompt de 10 464 tokens.
+- En reparto entre dos Macs (M3 Ultra 96 GB + M4 Max 128 GB) se obtuvieron 31,4 y 36,6 t/s con 3 borradores e imágenes activadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral-5-Flash-422B-A24B-VQ-2.0bpw | 422B totales / 24B activos | 100.000 tokens operativos | KL medio 343,9 mnat/token vs teacher | mistral-5-ecosystem-open-weight-license | Hugging Face, librería mlx |
-| Mistral-5-Flash-422B-A24B-VQ-2.6bpw | 422B totales / 24B activos | No disponible | KL medio 109,9 mnat/token (126,3 GiB texto) | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| Release oficial Mistral 5 Flash Preview | 422B totales / 24B activos | No disponible | Teacher de referencia | mistral-5-ecosystem-open-weight-license | Hugging Face (258,3 GB) |
+| Mistral-5-Flash-422B-A24B-VQ-2.0bpw (este) | 422B, 24B activos | 100 000 tokens (128 GB Mac) | KL medio 343,9 nats; 31,2 t/s en M4 Max | mistral-5-ecosystem-open-weight-license | Apple Silicon, MLX |
+| VQ-2.6bpw (del mismo autor) | 422B, 24B activos | no disponible | KL medio 109,9 nats; requiere 126,3 GiB en texto | mistral-5-ecosystem-open-weight-license | Apple Silicon, MLX, no cabe en 128 GB Mac |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview (base oficial) | 422B, 24B activos | no disponible | 258,3 GB con expertos a 4 bits | licencia de Mistral | texto e imagen, formato oficial |
 
-Frente a la versión oficial, esta cuantización reduce el tamaño de 258,3 GB a 106,9 GiB a costa de un aumento medido de la divergencia KL (343,9 mnat/token de media frente a 0 en el teacher). Frente a VQ-2.6bpw, ocupa 26,4 GiB menos a cambio de un KL medio más de tres veces superior.
+No se dispone de resultados de benchmarks estándar publicados para ninguno de estos modelos en la información disponible.
 
 ## Limitaciones y advertencias
-- Es una cuantización de terceros, no oficial: no la publica Mistral AI ni está validada por ella.
-- Divergencia KL notable frente al teacher oficial, especialmente en prosa y texto literario (433,4 y 489,0 mnat/token); en texto nuevo medido, 112,9 y 107,3 mnat/token.
-- El modelo tiene memorizados parcialmente los textos de prosa y literarios empleados, por lo que la perplejidad sobre esos corpus tiene poco valor.
-- Solo admite inglés según la model card; no hay información sobre otros idiomas.
-- Con imágenes activas el contexto práctico se reduce en torno a 10.000 tokens y el margen de memoria en 128 GB es escaso.
-- Requiere cerrar otras aplicaciones grandes; los ajustes por defecto de Knurlogic dejan menos de 8 GiB libres incluso con prompts cortos y no se recomiendan en un Mac de 128 GB.
-- Exclusivo de Apple Silicon (MLX); requiere Knurlogic 0.1.12 o superior para un uso práctico.
-- La lectura de prompts muy largos es lenta (19 minutos para 108.263 tokens antes del primer token).
-- La licencia no está detallada en la información disponible: es `other` con nombre `mistral-5-ecosystem-open-weight-license` y archivo `LICENSE.md` en el repositorio; verificar sus términos antes de uso comercial.
-- El modelo está recién publicado (0 descargas, 0 likes); no hay información sobre sesgos, riesgo de alucinación ni soporte de agentes o tool calling.
+
+- Requiere Apple Silicon y MLX; no es ejecutable en GPUs NVIDIA ni en inferencias estándar de producción con vLLM o llama.cpp.
+- La cuantización a 2,0 bits por peso en los expertos aumenta la divergencia frente al modelo oficial: el KL medio passa de 109,9 (en VQ-2.6bpw) a 343,9 nats por token en esta build.
+- El modelo base ha memorizado parcialmente los textos de prosa y literarios, lo que invalida la perplejidad como métrica de calidad sobre esos corpus.
+- La ventana de contexto práctica se reduce drásticamente con imágenes activas (unos 10 000 tokens frente a 100 000 sin imágenes).
+- Solo soporta inglés.
+- Los ajustes por defecto de Knurlogic dejan menos de 8 GiB libres en un Mac de 128 GB incluso con prompts cortos, por lo que no se recomiendan; hay que usar `--tune lean`, MTP activado y visión desactivada.
+- El recuento de parámetros no está verificado, según la propia model card.
+- El modelo tiene dos likes y 233 descargas: es una build experimental de un autor independiente con dos releases fechados el 2026-12-28 y el 2026-12-29, sin soporte garantizado.
+- Licencia "other": es responsabilidad del usuario revisar el archivo LICENSE.md y las condiciones de uso comercial de la licencia del ecosistema Mistral 5.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/TheDrainFlorist/Mistral-5-Flash-422B-A24B-VQ-2.0bpw
+
+- Modelo en Hugging Face: https://huggingface.co/TheDrainFlorist/Mistral-5-Flash-422B-A24B-VQ-2.0bpw
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Variante de mayor tamaño VQ-2.6bpw: https://huggingface.co/TheDrainFlorist/Mistral-5-Flash-422B-A24B-VQ-2.6bpw
-- Proyecto Knurlogic: https://github.com/noahzelezny/Knurlogic
+- Repositorio de Knurlogic: https://github.com/noahzelezny/Knurlogic
+- Licencia del modelo (LICENSE.md): https://huggingface.co/TheDrainFlorist/Mistral-5-Flash-422B-A24B-VQ-2.0bpw/blob/main/LICENSE.md

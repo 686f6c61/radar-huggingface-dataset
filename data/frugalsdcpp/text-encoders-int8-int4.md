@@ -2,98 +2,106 @@
 
 ## Resumen
 
-Text-Encoders-INT8-INT4 es un repositorio de pesos cuantizados publicado por FrugalSDCPP que contiene tres codificadores de texto (text encoders) derivados de modelos Qwen, preparados para su uso con la herramienta stable-diffusion.cpp dentro del proyecto FrugalSDCPP. No es un modelo de chat ni una generacion original: son copias reducidas en INT8 e INT4 de codificadores que acompañan a modelos de generacion de imagen, pensadas para reducir el consumo de memoria y disco en inferencia local.
+Text-Encoders-INT8-INT4 es un repositorio de cuantizaciones de encoders de texto (text encoders) publicadas por el usuario FrugalSDCPP para su proyecto FrugalSDCPP, un fork o utilidad basada en stable-diffusion.cpp. El repositorio agrupa copias cuantizadas a 8 y 4 bits de cinco encoders distintos: Qwen3-4B, Qwen3-8B, Qwen3-VL-4B-Instruct, Qwen3-VL-8B-Instruct y T5-XXL (t5-v1_1-xxl). No se trata, por tanto, de un modelo generativo nuevo, sino de pesos comprimidos de modelos base de terceros.
 
-El repositorio cubre tres piezas: `qwen_3_4b_fsdcpp_int8.safetensors` (4,42 GB frente a 8,04 GB del bf16 original de Qwen3-4B, destinado a Z-Image Turbo), `qwen3vl_4b_fsdcpp_int8.safetensors` (4,84 GB frente a 8,88 GB, para FLUX.3 Image klein y Krea 2 Turbo) y `qwen3vl_8b_fsdcpp_int4.safetensors` (6,88 GB frente a 17,53 GB, para Ideogram 4.6). Cada archivo sirve para un modelo de imagen concreto y basta con uno por pipeline.
+El propósito es reducir el consumo de memoria de los encoders que procesan el prompt en modelos de generación de imágenes y vídeo (Z-Image Turbo, FLUX, Krea 2, Ideogram 4.6, Boogu Image, LTX-2.3, entre otros) cuando se ejecutan con stable-diffusion.cpp. Las cuantizaciones se generan directamente desde los pesos originales en bf16 o fp16, no desde copias previamente comprimidas en fp8, y usan el formato `comfy_quant` (convrot) de ComfyUI. El repositorio ocupa 55,3 GB en total.
 
-Su relevancia es practica: los codificadores de texto basados en Qwen, en especial los variantes VL de 4B y 8B, son una de las partes mas pesadas de los pipelines de difusion modernos, y estas versiones cuantizadas rebajan el peso entre un 45 % y un 60 % manteniendo el formato de pesos que espera stable-diffusion.cpp. La licencia es Apache 2.0, igual que los modelos originales, y el autor declara explicitamente que no es una publicacion oficial de Qwen.
+La relevancia de esta publicación es práctica: permite ejecutar pipelines de difusión en máquinas con 16 GB de RAM o menos eligiendo las variantes int4, además de ofrecer una alternativa verificable (con checksums SHA256) a las cuantizaciones publicadas en repositorios de Comfy-Org y otros autores. La licencia es Apache 2.0, idéntica a la de los modelos originales de Qwen y Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformers Qwen3-4B y Qwen3-VL-4B/8B (derivados, cuantizados) |
-| Parametros totales | No disponible en la informacion proporcionada (modelos base de 4B y 8B segun su nombre) |
-| Parametros activos | No aplica (no se indica que sean MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (dos archivos) e INT4 (un archivo) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer encoder (Qwen3, Qwen3-VL y T5 v1.1), cuantizado |
+| Parametros totales | Variable por fichero: 4B (Qwen3-4B y Qwen3-VL-4B), 8B (Qwen3-8B y Qwen3-VL-8B) y ~11B (T5-XXL) |
+| Parametros activos | No aplica (no son modelos MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | INT8 e INT4, en formato `comfy_quant` (convrot) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout `comfy_quant` de ComfyUI, convrot) |
+| Formato de pesos | safetensors (con layout `comfy_quant`) |
 
-Desglose de archivos del repositorio:
+Tamaños de fichero publicados en el repositorio:
 
-| Archivo | Tamano | Modelo de imagen asociado | Original bf16 |
+| Modelo destino | INT8 | INT4 | Original bf16/fp16 |
 |---|---|---|---|
-| `qwen_3_4b_fsdcpp_int8.safetensors` | 4,42 GB | Z-Image Turbo | 8,04 GB |
-| `qwen3vl_4b_fsdcpp_int8.safetensors` | 4,84 GB | FLUX.3 Image klein, Krea 2 Turbo | 8,88 GB |
-| `qwen3vl_8b_fsdcpp_int4.safetensors` | 6,88 GB | Ideogram 4.6 | 17,53 GB |
-
-Tamano total del repositorio: 47,4 GB. Se incluyen sumas de comprobacion en `SHA256SUMS` y el detalle de cambios en `NOTICE`.
+| Z-Image Turbo (Qwen3-4B) | 4,42 GB | 2,60 GB | 8,04 GB |
+| FLUX.3 Image klein, Krea 2 Turbo (Qwen3-VL-4B) | 4,84 GB | 2,81 GB | 8,88 GB |
+| Ideogram 4.6, Boogu Image Turbo/Edit Turbo (Qwen3-VL-8B) | 10,43 GB | 6,88 GB | 17,53 GB |
+| FLUX.2 klein 9B (Qwen3-8B) | 9,44 GB | 5,97 GB | 16,38 GB |
+| FLUX.1 Kontext dev (T5-XXL) | 5,03 GB | 2,85 GB | 9,79 GB (fp16) |
 
 ## Arquitectura y entrenamiento
 
-Los archivos son codificadores de texto basados en la familia Qwen3: un Qwen3-4B convertido a INT8 y dos Qwen3-VL (4B y 8B) cuantizados a INT8 e INT4 respectivamente. El autor no documenta el metodo exacto de cuantizacion (por ejemplo, si es GPTQ, AWQ, cuantizacion por grupo o calibracion propia), solo el resultado y el formato: pesossafetensors con el layout `comfy_quant` de ComfyUI y transformacion convrot.
+El repositorio no contiene modelos entrenados desde cero ni una arquitectura propia. Cada fichero es una copia cuantizada de un encoder de texto de terceros: los cuatro Qwen (Qwen3-4B, Qwen3-8B, Qwen3-VL-4B-Instruct y Qwen3-VL-8B-Instruct) y el T5-XXL de Google. La cuantizacion se aplica directamente desde los pesos originales en bf16 (Qwen) o fp16 (T5), lo que según el autor evita la degradación acumulada de partir de copias en fp8 u otras compresiones previas.
 
-No se ha realizado entrenamiento nuevo: se trata de una conversion de pesos de los modelos originales. El repositorio no describe el dataset ni el proceso de entrenamiento de los modelos base, ni innovaciones tecnicas adicionales mas alla de la propia cuantizacion. El proposito es exclusivamente servir como encoder de prompt para pipelines de difusion ejecutados con stable-diffusion.cpp y FrugalSDCPP.
+Los ficheros usan el layout `comfy_quant` (convrot) de ComfyUI, lo que facilita la carga en stable-diffusion.cpp y en herramientas compatibles con ComfyUI. El repositorio incluye un archivo `SHA256SUMS` para verificar la integridad de los pesos. No se documentan detalles de entrenamiento, ajuste fino ni datos de calibracion empleados en la cuantizacion; el autor indica únicamente que los pesos provienen de los encoders originales sin modificar el procedimiento de entrenamiento de estos.
 
 ## Capacidades
 
-- Codificacion de prompts de texto para modelos de generacion de imagen (Z-Image Turbo, FLUX.3 Image klein, Krea 2 Turbo, Ideogram 4.6), sustituyendo a los codificadores originales en bf16.
-- Los modelos base Qwen3-VL incorporan capacidad multimodal (vision) en su version original; el repositorio no detalla si esa capacidad se conserva o se usa en el pipeline de difusion.
-- Integracion directa con stable-diffusion.cpp: los archivos se colocan en `models/text_encoders` y la herramienta selecciona el adecuado.
-- Reduccion de huella de memoria y disco: entre un 45 % y un 60 % menos que los bf16 equivalentes.
-- Verificacion de integridad mediante `SHA256SUMS`.
-- No disponible: soporte de tool calling, agentes, modo de razonamiento o capacidades conversacionales; el propio autor indica que no son modelos de chat.
+- Cuantizacion de encoders de texto orientados a generación de imágenes y vídeo, no a generación de texto conversacional.
+- Procesamiento de prompts (tokenizacion y embeddings) para los modelos de difusión indicados.
+- Dos niveles de compresion: int8 (mas fiel al original) e int4 (menor consumo de memoria; segun el autor, la imagen resultante es igual de limpia pero con detalles ligeramente distintos).
+- Compatibilidad cruzada: las variantes int8 e int4 funcionan con modelos de imagen cuantizados tanto a int8 como a int4.
+- Deteccion automatica por parte de FrugalSDCPP: basta colocar el archivo en `models/text_encoders` y la herramienta selecciona el encoder correcto.
+- Integridad verificable mediante `SHA256SUMS`.
+- No se documentan capacidades multilingues, de tool calling, de agentes ni modos de razonamiento especificos; estas dependen de los modelos base y no estan detalladas en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local de Z-Image Turbo en GPU de consumo: usar `qwen_3_4b_fsdcpp_int8.safetensors` reduce el encoder de 8,04 GB a 4,42 GB, lo que permite cargar el pipeline completo en tarjetas de 12-16 GB.
-- Ejecucion de FLUX.3 Image klein o Krea 2 Turbo en equipos con VRAM limitada: el encoder Qwen3-VL 4B en INT8 ocupa 4,84 GB frente a 8,88 GB en bf16, liberando memoria para el modelo de difusion y los latents.
-- Despliegue de Ideogram 4.6 en entornos con presupuesto de memoria ajustado: el encoder Qwen3-VL 8B en INT4 baja de 17,53 GB a 6,88 GB, una reduccion del 61 % que hace viable el pipeline en estaciones de trabajo de 24 GB.
-- Servidores de generacion de imagen en contenedor con stable-diffusion.cpp: los archivos encajan en el layout `comfy_quant` y se colocan en `models/text_encoders` sin recompilar el binario.
-- Pruebas y prototipado rapido en portatiles con GPU integrada o CPU: los pesos reducidos aceleran la carga y permiten validar prompts antes de pasar a produccion con bf16.
-- Paneles o herramientas internas de generacion de imagenes con presupuesto de disco: alojar un solo archivo de encoder (uno por modelo) reduce el almacenamiento frente a mantener los tres originales bf16.
-- Integracion con el ecosistema ComfyUI mediante el formato `comfy_quant`, si la herramienta destino soporta ese layout.
+- Generacion local de imagenes con FLUX.2 klein 9B en equipos con 16 GB de VRAM: usar `qwen_3_8b_fsdcpp_int4.safetensors` (5,97 GB) en lugar del encoder bf16 (16,38 GB) reduce a la mitad el peso del text encoder y deja espacio para el modelo de difusion y los buffers de activacion.
+- Ejecucion de Z-Image Turbo en portatiles con 16 GB de RAM o menos: el archivo `qwen_3_4b_fsdcpp_int4.safetensors` (2,60 GB) permite montar el pipeline completo en memoria, escenario que no es viable con el encoder original de 8,04 GB.
+- Flujos de edicion de imagen con FLUX.1 Kontext dev: el encoder T5-XXL INT4 (2,85 GB) sustituye al fp16 (9,79 GB) en maquinas de consumo; el autor recuerda que este pipeline tambien necesita `clip_l.safetensors`.
+- Produccion con Ideogram 4.6 o Boogu Image: las variantes INT8 de Qwen3-VL-8B (10,43 GB) y INT4 (6,88 GB) permiten servir el encoder en tarjetas de 24 GB (RTX 4090, L4, A5000) sin recurrir a fp8 precomprimido.
+- Generacion de video con LTX-2.3: el repositorio enlaza a una pagina separada para Gemma 3 12B (INT8 13,50 GB, INT4 8,05 GB) con una licencia distinta, necesaria para ese pipeline.
+- Despliegue en estudios o prototipos donde se quiere auditar la procedencia de los pesos: los ficheros se generan desde los bf16/fp16 originales y el repositorio incluye `NOTICE` describing los cambios y `SHA256SUMS` para verificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Tampoco se documentan metricas de latencia, throughput ni evaluacion de calidad de imagen tras la cuantizacion.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no aporta metricas de calidad de imagen (FID, CLIP score, etc.) comparando las versiones INT8, INT4 y bf16; solo una afirmacion cualitativa de que int8 es mas fiel al original e int4 produce imagenes "igual de limpias pero con detalles ligeramente distintos".
 
 ## Requisitos de hardware
 
-- VRAM estimada para el encoder: aproximadamente 4,4 GB (Qwen3-4B INT8), 4,8 GB (Qwen3-VL-4B INT8) y 6,9 GB (Qwen3-VL-8B INT4), a los que hay que sumar el modelo de difusion y los latents del pipeline.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, los archivos de 4-5 GB encajan en GPUs de consumo de 12-16 GB (RTX 4070 Ti, 4080, 4090) y los de 6,9 GB en tarjetas de 24 GB (RTX 3090, 4090); para centros de datos, A100/H100 disponen de margen sobrado.
-- Cabe en GPU de consumo: si para los dos encoders INT8 en tarjetas de 12-16 GB (dependiendo del modelo de difusion acompañante); el INT4 de 8B requiere al menos 16-24 GB segun el resto del pipeline.
-- Opciones de despliegue: stable-diffusion.cpp con FrugalSDCPP es el entorno previsto; el formato `comfy_quant` apunta a compatibilidad con ComfyUI. No se indica soporte de vLLM, TGI, Ollama o llama.cpp.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM necesaria segun fichero (solo pesos del text encoder, sin contar el modelo de difusion ni activaciones): entre 2,60 GB (Qwen3-4B INT4) y 10,43 GB (Qwen3-VL-8B INT8).
+- GPU recomendadas para el encoder Qwen3-VL-8B (INT8): tarjetas de 24 GB como RTX 4090, RTX 3090, L4 o A5000. Para la variante INT4 (6,88 GB) cabe en tarjetas de 12 GB como RTX 3060 12 GB o RTX 4070, siempre que el modelo de difusion se cargue en otra fase o con offload.
+- GPU recomendadas para Qwen3-4B y Qwen3-VL-4B: las versiones INT4 (2,60-2,81 GB) caben en tarjetas de 8 GB (RTX 3070, RTX 4060) y en GPUs integradas con 16 GB de RAM compartida.
+- Restriccion indicada por el autor: elegir INT4 cuando el equipo tenga 16 GB de RAM o menos.
+- Opciones de despliegue: stable-diffusion.cpp a traves de FrugalSDCPP; el formato `comfy_quant` (convrot) es compatible con ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que estos no son encoders de difusion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Tamano | Licencia | Uso |
-|---|---|---|---|---|---|
-| Text-Encoders-INT8-INT4 (este repo) | Qwen3-4B, Qwen3-VL-4B, Qwen3-VL-8B cuantizados | safetensors INT8/INT4 | 4,42 / 4,84 / 6,88 GB | Apache 2.0 | Encoders para stable-diffusion.cpp |
-| qwen_3_4b.safetensors (Comfy-Org) | Qwen3-4B | safetensors bf16 | 8,04 GB | Apache 2.0 | Encoder para Z-Image Turbo |
-| qwen3vl_4b_bf16.safetensors (Comfy-Org, Krea-2) | Qwen3-VL-4B | safetensors bf16 | 8,88 GB | Apache 2.0 | Encoder para Krea 2 Turbo / FLUX.3 Image klein |
-| qwen3vl_8b_bf16.safetensors (ideogram-ai) | Qwen3-VL-8B | safetensors bf16 | 17,53 GB | Requiere aceptar licencia | Encoder para Ideogram 4.6 |
+| Alternativa | Formato | Tamano aproximado | Licencia | Uso previsto |
+|---|---|---|---|---|
+| Encoder bf16 de Qwen3-4B (8,04 GB) | safetensors bf16 | 8,04 GB | Apache 2.0 | Z-Image Turbo, reference de calidad |
+| Encoder bf16 de Qwen3-8B (16,38 GB) | safetensors bf16 | 16,38 GB | Apache 2.0 | FLUX.2 klein 9B, reference de calidad |
+| Encoder fp16 de T5-XXL (9,79 GB) | safetensors fp16 | 9,79 GB | Apache 2.0 | FLUX.1 Kontext, reference de calidad |
+| Qwen3-4B INT4 de este repo (2,60 GB) | safetensors comfy_quant | 2,60 GB | Apache 2.0 | Z-Image Turbo en 16 GB RAM o menos |
+| Qwen3-VL-4B INT4 de este repo (2,81 GB) | safetensors comfy_quant | 2,81 GB | Apache 2.0 | FLUX.3 klein / Krea 2 en equipos modestos |
+| Qwen3-VL-8B INT8 de este repo (10,43 GB) | safetensors comfy_quant | 10,43 GB | Apache 2.0 | Ideogram 4.6 o Boogu en 24 GB VRAM |
 
-No se dispone de datos de rendimiento comparativo entre las versiones cuantizadas y los bf16 originales.
+No se dispone de datos comparativos de rendimiento (latencia, calidad de imagen) frente a cuantizaciones de otros autores (por ejemplo, las de Comfy-Org). La principal diferencia declarada es la procedencia: las cuantizaciones se generan desde bf16/fp16 originales y no desde copias previas en fp8.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados; al ser derivados de Qwen3, heredan los sesgos de los modelos base, que no se detallan en el repositorio.
-- Riesgo de alucinacion: no evaluado. La cuantizacion INT4 (especialmente en el 8B) puede degradar la fidelidad de la codificacion de prompts respecto a bf16, aunque no hay datos publicados.
-- No son modelos de chat: el autor advierte explicitamente que son encoders de modelos de imagen y no deben usarse como asistentes conversacionales.
-- Restricciones de licencia: Apache 2.0 para el repositorio y los modelos Qwen subyacentes; sin embargo, el encoder de Ideogram 4.6 original exige iniciar sesion y aceptar una licencia aparte, lo que puede condicionar el uso del archivo INT4 derivado.
-- No es una publicacion oficial de Qwen ni esta respaldado por el equipo de Qwen; la calidad de la conversion corre a cargo del autor.
-- Metodo de cuantizacion no documentado: no se indican numero de bits por grupo, calibracion ni perdida de precision; conviene validar visualmente los resultados frente a bf16 antes de usarlo en produccion.
-- Disponibilidad: 0 descargas y 0 likes en el momento de la consulta; sin comunidad consolidada ni soporte garantizado.
-- Requisito de layout especifico: los pesos usan el layout `comfy_quant` (convrot), por lo que no son intercambiables sin conversion en otros runtimes.
+- No son modelos de chat: el autor advierte explicitamente de que son encoders de modelos de imagen; usarlos como LLM produce resultados incorrectos.
+- La cuantizacion int4 induce diferencias en los detalles de la imagen generada respecto al encoder original; no se cuantifica la magnitud de esa deriva.
+- No es un lanzamiento oficial de Qwen ni de Google y no cuenta con su respaldo.
+- La licencia Apache 2.0 cubre el repositorio, pero los modelos base de terceros y los pipelines de imagen/video pueden tener condiciones adicionales; el caso de Gemma 3 12B (LTX-2.3) se publica en pagina aparte precisamente por su licencia distinta.
+- El acceso al encoder bf16 de Ideogram 4.6 requiere iniciar sesion y aceptar una licencia en el repositorio de origen; no aplicable a los ficheros INT8/INT4 de este repo, pero si relevante para comparar.
+- El repositorio ocupa 55,3 GB en total; es necesario descargar solo los ficheros necesarios para evitar llenar el disco.
+- No hay informacion sobre idiomas soportados, sesgos, riesgo de alucinacion en prompts o longitud maxima de contexto; estos extremos dependen del modelo base y no estan documentados en esta ficha.
+- El autor del repositorio tiene 19 modelos publicados y el proyecto FrugalSDCPP es de origen comunitario; no se dispone de informes independientes de calidad sobre estas cuantizaciones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/FrugalSDCPP/Text-Encoders-INT8-INT4
-- Proyecto FrugalSDCPP: https://github.com/Rogala/FrugalSDCPP
-- Codificador original para Z-Image Turbo: https://huggingface.co/Comfy-Org/Z-Image-Turbo/blob/main/split_files/text_encoders/qwen_3_4b.safetensors
-- Codificador original para Krea 2 / FLUX.3 Image klein: https://huggingface.co/Comfy-Org/Krea-2/blob/main/text_encoders/qwen3vl_4b_bf16.safetensors
-- Codificador original para Ideogram 4.6: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy
+- Modelo en Hugging Face: https://huggingface.co/FrugalSDCPP/Text-Encoders-INT8-INT4
+- Listado de modelos de FrugalSDCPP: https://huggingface.co/FrugalSDCPP/models
+- Listado por autor: https://huggingface.co/models?author=FrugalSDCPP&sort=modified
+- Repositorio FrugalSDCPP (GitHub): https://github.com/Rogala/FrugalSDCPP
+- Pagina del encoder Gemma 3 12B (LTX-2.3): https://huggingface.co/FrugalSDCPP/Gemma-3-12B-Text-Encoder-INT8-INT4
+- Encoder bf16 de referencia para Z-Image Turbo: https://huggingface.co/Comfy-Org/Z-Image-Turbo/blob/main/split_files/text_encoders/qwen_3_4b.safetensors
+- Encoder bf16 de referencia para Krea 2: https://huggingface.co/Comfy-Org/Krea-2/blob/main/text_encoders/qwen3vl_4b_bf16.safetensors
+- Encoder bf16 de referencia para Ideogram 4.6: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy
+- Encoder bf16 de referencia para FLUX.2 klein 9B: https://huggingface.co/Comfy-Org/Flux-2-Klein-9B/blob/main/split_files/text_encoders/qwen_3_8b.safetensors
+- Encoders de texto de FLUX.1 (incluido `clip_l.safetensors`): https://huggingface.co/comfyanonymous/flux_text_encoders

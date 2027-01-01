@@ -2,85 +2,89 @@
 
 ## Resumen
 
-`tensorwire/granite-4.2-8b-int8b64` es una cuantización a 8 bits del modelo `ibm-granite/granite-4.2-8b` de IBM, publicada por Tensorwire el 28 de diciembre de 2026. No es un modelo nuevo: es una reformateado de los pesos originales a un formato propietario denominado int8b64, pensado exclusivamente para el motor de inferencia Tensorwire. El modelo base tiene 8.000 millones de parámetros y una arquitectura transformer de 40 capas, con una dimensión de embedding de 4096 y un vocabulario de 100.352 tokens, según los metadatos del repositorio.
+tensorwire/granite-4.2-8b-int8b64 es una cuantizacion a 8 bits del modelo ibm-granite/granite-4.2-8b realizada por Tensorwire. El modelo original lo desarrolla IBM dentro de la familia Granite 4 y resuelve tareas de generacion de texto y conversacion en un tamano de 8 000 millones de parametros. Esta variante reduce el numero de bits por peso para disminuir el espacio en disco y la huella de memoria, manteniendo las capas lineales y la cabeza de salida en int8.
 
-La relevancia de esta ficha es acotada y debe entenderse como advertencia: se trata de una cuantización de terceros, no revisada por IBM, con 0 descargas y 0 likes en el momento de la consulta, y cuyos tensores cuantizados no pueden cargarse con `transformers`, vLLM ni llama.cpp. El único motor compatible es Tensorwire. Para cualquier uso en producción con herramientas estándar, la recomendación técnica es acudir al repositorio original de IBM.
+La pieza clave es que no es un formato estandar: los pesos cuantizados usan un diseno de bloques propio de Tensorwire (8 bits con signo y una escala FP16 cada 64 pesos) y requieren su motor de inferencia. No es un GGUF para llama.cpp ni carga en transformers o vLLM; para esos runtime hay que usar el repositorio original. Con 9,8 GB de repo y 40 ficheros de capa (L00000 a L00039), ademas de un fichero skeleton con embeddings, cabeza de salida y normalizacion final.
 
-El interés práctico reside en mostrar un ejemplo de formato de cuantización por bloques (bloques de 64 pesos con una escala FP16 por bloque) y en documentar sus restricciones de portabilidad, que son la principal limitación de esta publicación.
+Es relevante ahora porque ofrece una alternativa de pesos reducidos a la familia Granite 4, pero con una dependencia fuerte del motor Tensorwire y con cambios de precision (BF16 a FP16 y luego a int8) que afectan al rendimiento respecto al original. La licencia es Apache-2.0, igual que el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 40 capas (según la estructura de ficheros por capa del repositorio) |
-| Parametros totales | 8.000 millones (denominación del modelo base); recuento de parámetros sin verificar según la plataforma |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8b64: pesos int8 con bloques de 64 y una escala FP16 por bloque; embedding y normas en FP16 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con layout propietario de Tensorwire (40 ficheros `L00000.safetensors` a `L00039.safetensors` más `skeleton.safetensors`), no compatible con GGUF ni con safetensors estándar para tensores cuantizados |
-
-Otros datos del repositorio: tamaño total de 9,8 GB, pipeline `text-generation`, librería `tensorwire`, revisión del modelo base `f8de16cdcdbc6c779ca517604e050d82cc119e44`. El embedding original tiene forma 100352 × 4096 y se almacena como lista plana en `chain-freeze.json`.
+| Arquitectura | no disponible (según la card, 40 capas; arquitectura del base ibm-granite/granite-4.2-8b) |
+| Parametros totales | no disponible (el recuento no esta verificado; no inferir tamano de pesos ni VRAM a partir de el) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8b64 (bloques de 64 pesos, entero con signo de 8 bits y escala FP16 por bloque) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors por capa (L00000-L00039), skeleton.safetensors, index y manifest MD5; requiere motor Tensorwire |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `ibm-granite/granite-4.2-8b`, una arquitectura transformer de 40 capas con dimensión de embedding de 4096 y vocabulario de 100.352 tokens. La ficha disponible no documenta detalles del entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) ni innovaciones técnicas específicas, por lo que esos datos deben consultarse en la model card de IBM.
+El modelo base ibm-granite/granite-4.2-8b es un modelo de la familia Granite 4 de IBM, y esta version es una cuantizacion post-entrenamiento hecha por Tensorwire. La card detalla que los tensores de las capas lineales y la cabeza de salida se convierten a int8b64: cada fila de una matriz de pesos se parte en bloques de 64 pesos, cada peso es un entero de 8 bits con signo y cada bloque tiene una escala FP16; el peso original se reconstruye multiplicando el entero por la escala. La escala se calcula a partir del peso de mayor magnitud de cada bloque. Los embeddings y las normas quedan en FP16.
 
-El trabajo de Tensorwire consiste únicamente en un cambio de formato numérico y de disposición de ficheros. Los valores BF16 originales se convierten a FP16 (perdiendo precisión en valores muy pequeños) y las matrices de las capas lineales y la cabeza de salida se cuantizan a int8 en bloques de 64 pesos por fila, con una escala FP16 por bloque calculada a partir del peso máximo del bloque. Cada fila almacena primero los enteros y después las escalas. El embedding, las normas y la cabeza de salida no cuantizada se mantienen en FP16. Los ficheros de configuración y tokenizador de IBM se conservan sin cambios.
+El proceso de creacion incluye dos perdidas de precision: primero los valores BF16 originales se truncan a FP16, de modo que los valores muy pequenos pierden bits; despues se cuantizan las matrices mencionadas a int8b64. Los tensores se reparten en un fichero por capa (40 capas) y un skeleton.safetensors con embeddings, cabeza de salida y norm final. Se mantienen config.json, generation_config.json, tokenizer.json, tokenizer_config.json, special_tokens_map.json y chat_template.jinja de IBM sin cambios. La revision fuente es f8de16cdcdbc6c779ca517604e050d82cc119e44.
+
+No hay informacion en la card sobre el numero de tokens de entrenamiento, la composicion del dataset, RLHF/DPO ni innovaciones tecnicas especificas del modelo base. La propia card advierte de que el benchmark de la card original corresponde a los pesos originales, no a esta forma cuantizada.
 
 ## Capacidades
 
-- Generación de texto y conversación en un solo turno, según el pipeline declarado (`text-generation`).
-- No se documentan capacidades adicionales en la información disponible: no hay evidencia de soporte de tool calling, function calling, uso de agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles (el campo de idiomas del repositorio no está cumplimentado).
-- Capacidades de razonamiento matemático: limitadas. El propio autor advierte que en una prueba de 100 sumas el modelo acertó 62, el mismo resultado que el GGUF Q8_0 de IBM en llama.cpp, y recomienda explícitamente no usar el modelo como calculadora.
+- Generacion de texto y conversacion (pipeline text-generation, etiqueta conversational).
+- Capacidades de razonamiento y codigo: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Plantilla de chat incluida (chat_template.jinja) procedente de IBM, aunque la card no detalla su contenido.
 
 ## Casos de uso
 
-- Evaluación del motor Tensorwire: este repositorio sirve como banco de pruebas para validar la carga de tensores int8b64, la integridad de los ficheros mediante `md5sum -c MANIFEST.md5` y la fidelidad respecto al modelo original.
-- Prototipado de generación de texto conversacional en entornos donde ya se disponga de Tensorwire como único runtime: permite desplegar un modelo de 8.000 millones de parámetros en 8 bits sin depender de vLLM ni de llama.cpp.
-- Estudio de formatos de cuantización: investigadores que comparen esquemas de cuantización por bloques (int8 con escala FP16 por bloque de 64) pueden analizar este repositorio junto a GGUF Q8_0 u otras alternativas.
-- Documentación de pérdidas de calidad por cuantización: el informe de 62 aciertos de 100 en sumas frente al original permite medir el impacto de la conversión BF16 a FP16 y de la cuantización a int8.
-- Base para tareas de texto general en entornos controlados: generación de resúmenes, redacción o clasificación de texto sin requisitos de herramientas externas, siempre que el rendimiento se valide contra el modelo original.
-- Integración en pipelines internos de verificación de artefactos: el manifiesto MD5 y los ficheros por capa facilitan comprobaciones de integridad y trazabilidad de la revisión del modelo base utilizada.
+- Despliegue en el motor Tensorwire: dado que el formato int8b64 solo lo carga el motor Tensorwire, el caso principal es ejecutar inferencia de texto con ese runtime y pesos de 8 bits.
+- Servicio de chat conversacional: la etiqueta conversational y la plantilla de chat permiten construir un endpoint de chat multi-turno, siempre que el motor Tensorwire lo soporte.
+- Integracion en pipelines propietarios: equipos que ya usan Tensorwire pueden sustituir el modelo base por esta version para reducir tamano de almacenamiento y memoria de pesos.
+- Evaluacion comparativa de cuantizacion: util para medir la perdida de calidad del formato int8b64 frente a FP16/BF16 y frente al GGUF Q8_0 de IBM.
+- Prototipado en entornos con restricciones de disco: el repo ocupa 9,8 GB en safetensors por capa, lo que permite construir pipelines de carga incremental por capa en el motor.
+- Aplicaciones de generacion de texto general donde no se necesita precision aritmetica fina: la card advierte de que no debe usarse como calculadora (62 aciertos de 100 sumas).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que las puntuaciones de la model card original corresponden a los pesos originales y no a esta cuantización. El único dato empírico publicado es el test de 100 sumas: 62 aciertos, frente a 62 del GGUF Q8_0 de IBM en llama.cpp.
+No se han publicado resultados de benchmarks en la informacion disponible. La card indica que los benchmarks de la card original pertenecen a los pesos originales y no a esta cuantizacion. Como unica referencia empirica aportada: en una prueba de 100 sumas, esta version dio 62 respuestas correctas, las mismas que el GGUF Q8_0 propio de IBM ejecutado en llama.cpp.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como medición publicada. El repositorio ocupa 9,8 GB; dado que los pesos int8 con escala FP16 por bloque de 64 añaden aproximadamente un 3 % de sobrecarga sobre el peso nominal de 8 bits, el conjunto de pesos ronda los 8,8-9 GB, cifra derivada del tamaño del repositorio y de la descripción del formato, no verificada en ejecución.
-- GPU recomendadas: no disponible en la documentación del autor.
-- Compatibilidad con GPU de consumo: no verificable directamente; el requisito principal no es de memoria sino de motor, ya que el formato exige Tensorwire y no puede cargarse con `transformers`, vLLM ni llama.cpp.
-- Opciones de despliegue: exclusivamente el motor Tensorwire. No hay soporte de vLLM, TGI, llama.cpp ni Ollama. Para esos runtime debe usarse `ibm-granite/granite-4.2-8b` o su GGUF oficial.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; la informacion proporcionada no verifica el recuento de parametros y desaconseja inferir tamano de pesos o VRAM. No se puede estimar con rigor a partir del tamano del repo (9,8 GB).
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: requiere el motor Tensorwire; no carga en transformers ni vLLM y no es un GGUF para llama.cpp. Para esos runtime debe usarse ibm-granite/granite-4.2-8b original.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Runtime compatible |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tensorwire/granite-4.2-8b-int8b64 | 8.000 M (base) | No disponible | int8b64 (bloques de 64, escala FP16) | Apache-2.0 | Solo Tensorwire |
-| ibm-granite/granite-4.2-8b | 8.000 M | No disponible | BF16 original | Apache-2.0 | transformers, vLLM, TGI |
-| GGUF Q8_0 oficial de IBM | 8.000 M | No disponible | int8 Q8_0 | Apache-2.0 | llama.cpp, Ollama |
+| tensorwire/granite-4.2-8b-int8b64 | no disponible | no disponible | int8b64, safetensors, motor Tensorwire | Apache-2.0 | repo con 24 descargas |
+| ibm-granite/granite-4.2-8b | no disponible | no disponible | BF16 (original) | Apache-2.0 | modelo base de IBM |
+| GGUF Q8_0 de IBM para granite-4.2-8b | no disponible | no disponible | Q8_0, GGUF | Apache-2.0 (presumible, segun la card) | referenciado en la card |
 
-El modelo cuantizado reproduce la misma arquitectura y licencia que su base. Su diferencia frente al original y frente al GGUF Q8_0 es de portabilidad: ambas alternativas de IBM funcionan en los runtime estándar, mientras que esta versión queda restringida al motor de Tensorwire. En precisión, el autor no reporta diferencias de acierto frente al Q8_0 en el único test publicado (62/100 en ambos), aunque no hay una comparación oficial de benchmarks.
+La comparativa cuantitativa no esta disponible porque ni parametros ni contexto ni benchmarks se han publicado en la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad de runtime: los tensores cuantizados usan el layout propietario int8b64, que `transformers` y vLLM no pueden cargar; el autor remite al repositorio original para esos programas.
-- Pérdida de precisión: la conversión de BF16 a FP16 degrada los valores muy pequeños, y la cuantización a int8 no reproduce exactamente los pesos originales; las respuestas pueden diferir de las del modelo base.
-- Riesgo de alucinación y fiabilidad aritmética: el test de 100 sumas con 62 aciertos desaconseja el uso del modelo como calculadora o para cálculo numérico crítico.
-- Benchmarks no aplicables: las puntuaciones de la model card de IBM no corresponden a esta cuantización.
-- Sesgos y limitaciones de idioma: no documentados en la información disponible; el campo de idiomas del repositorio está vacío y las advertencias del modelo base se heredan sin transcribir.
-- Revisión de terceros: la cuantización la realizó Tensorwire y no ha sido revisada por IBM, aunque la licencia Apache-2.0 se mantiene.
-- Licencia: Apache-2.0 permite uso comercial, pero no exime de las obligaciones de atribución y de inclusión del texto de licencia.
-- Adopción nula: 0 descargas y 0 likes en la fecha de consulta, sin comunidad de usuarios que haya validado el artefacto.
+- El formato int8b64 es propietario de Tensorwire: no funciona en transformers, vLLM ni llama.cpp.
+- Los pesos int8 difieren de los originales en precision; las respuestas pueden variar respecto al modelo base.
+- Doble perdida de precision: BF16 a FP16 trunca valores muy pequenos y luego se cuantiza a int8.
+- En una prueba de 100 sumas obtuvo 62 aciertos: no usar como calculadora.
+- Los resultados de benchmark de la card original no son validos para esta version.
+- No se ha revisado este trabajo por IBM; es una modificacion no oficial.
+- Sesgos conocidos, riesgo de alucinacion y limitaciones de idioma: no disponibles.
+- Licencia Apache-2.0, compatible con uso comercial, pero el formato y el motor pueden condicionar el despliegue en produccion.
+- La version de origen esta fijada a una revision concreta del modelo base, por lo que no hereda futuras actualizaciones del original.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tensorwire/granite-4.2-8b-int8b64
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-8b
-- Model card del modelo base en la revisión f8de16cd: https://huggingface.co/ibm-granite/granite-4.2-8b/blob/f8de16cdcdbc6c779ca517604e050d82cc119e44/README.md
-- Texto de la licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Revision fuente: https://huggingface.co/ibm-granite/granite-4.2-8b/tree/f8de16cdcdbc6c779ca517604e050d82cc119e44
+- Texto de licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

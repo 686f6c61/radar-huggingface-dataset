@@ -2,90 +2,103 @@
 
 ## Resumen
 
-`anyMODE/minimax-h3-fl2va-turbo-8step` es una coleccion de LoRAs de destilacion de pasos y CFG para MiniMax-H3 en su variante `fl2va` (generacion de video con audio a partir de texto), publicada por el usuario anyMODE el 21 de diciembre de 2026. El objetivo es reducir la inferencia del modelo base a 8 pasos de muestreo con `CFG=1.0`, lo que elimina la necesidad de clasificador libre de guia y recorta de forma notable el coste computacional por clip.
+El repositorio `anyMODE/minimax-h3-fl2va-turbo-8step` contiene una coleccion de LoRAs de destilacion de pasos y de CFG para MiniMax H3 en su variante `fl2va`, empaquetadas para su uso en ComfyUI. El autor, anyMODE, las distribuye como adaptadores `safetensors` que se aplican sobre el modelo base `MiniMax-H3-FL2VA` para reducir la generacion de video (con audio asociado) a 8 pasos de muestreo con `CFG=1.0`, en lugar de los regimenes de decenas de pasos y CFG clasico. El modelo objetivo es un generador texto-a-video y audio-video.
 
-No es un modelo autonomo: se aplica sobre los pesos de MiniMax-H3-FL2VA (en `bf16` o en la variante podada `int8_convrot`) dentro de ComfyUI. El repo incluye, ademas de los LoRA turbo, una VAE de video degrid (`minimax_h3_video_vae_degrid_r4_fp16.safetensors`, 5,0 GB) que el autor recomienda como pieza del pipeline.
+La relevancia practica esta en el coste de inferencia: al combinar destilacion de pasos y de clasifier-free guidance, se recorta drasticamente el numero de evaluaciones del modelo base por muestra, lo que hace viable la generacion de video de alta resolucion (hasta 1920x1088 segun el autor) en hardware de consumo. El paquete incluye variantes con distintos tamanos (desde 11 MB hasta 1268 MB) segun se preserve el modulo `adaln` o se comprima con tecnicas tipo SVD/ASVD, y un VAE recomendarado de 5.0 GB.
 
-Su relevancia es practica: la generacion de video con audio sincronizado consume mucha VRAM y tiempos de muestreo largos, y este tipo de destilaciones permiten pasar de decenas de pasos a 8 sin cambiar la arquitectura subyacente. La recomendacion por defecto del autor es `minimax_h3_8step_turbo_v3.6_soup3_r64.safetensors` (677 MB, rango 64).
+No se dispone de datos sobre parametros totales, arquitectura interna ni contexto del modelo base en la informacion proporcionada; esta ficha describe el adaptador y el ecosistema de despliegue documentado por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de destilacion de pasos y CFG sobre MiniMax-H3-FL2VA (text-to-video con audio) |
-| Parametros totales | No disponible (LoRA de 321 MB a 677 MB segun version; rango 64 en la version recomendada) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos en safetensors; el modelo base se ofrece en `bf16` y en una variante podada `int8_convrot` |
-| Idiomas soportados | No disponible |
-| Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | safetensors (LoRA y VAE) |
+| Arquitectura | LoRA de destilacion (pasos + CFG) sobre el modelo base MiniMax-H3-FL2VA; arquitectura del base no disponible |
+| Parametros totales | no disponible (el repo ocupa 18.6 GB en total, incluyendo VAE y variantes) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | El autor recomienda base en `pruned_int8_convrot` o `bf16`; el LoRA se distribuye en `safetensors` (variantes `raw`, `fro9999`, `noadaln`, `r16` SVD y `r1` ASVD) |
+| Idiomas soportados | no disponible |
+| Licencia | minimax-h3-community-license-agreement (`other`) |
+| Formato de pesos | safetensors |
+| LoRA recomendado | `minimax_h3_8step_turbo_v4.1_s3c160_80_raw.safetensors` (1268 MB) |
+| Variantes de tamano | 1268 MB (`raw`), 665 MB (`fro9999`), 594 MB (`raw_noadaln`), 582 MB (`fro9999_noadaln`), 150 MB (`noadaln_r16` SVD), 11 MB (`noadaln_asvd_r1`, experimental) |
+| VAE recomendado | `minimax_h3_video_vae_degrid_r4_fp16.safetensors` (5.0 GB) |
+| Ajustes recomendados | 8 pasos, `CFG=1.0`, sampler `res_multistep`/`euler`/`er_sde`, scheduler `simple`, `shift_video=6.0`, `shift_audio=3.0`, fuerza LoRA `1.0` |
+| Resoluciones probadas | 480p, 1152x640, 1344x768, 1920x1088 |
 
 ## Arquitectura y entrenamiento
 
-La ficha corresponde a LoRAs de adaptacion de bajo rango, no a un modelo independiente. El autor describe el proceso como destilacion conjunta de pasos y de CFG: los adaptadores se entrenan sobre MiniMax-H3 `fl2va` para que el modelo produzca video (y audio asociado) en 8 pasos de muestreo con `CFG=1.0`, evitando las dos pasadas por paso que exige el CFG clasico. Las versiones se nombran con sufijos que indican la tecnica empleada: `soup` y `soup3` (media de pesos de varios checkpoints), `fro999`/`fro9999` (variantes de entrenamiento de precision/retencion), `self_distill`, `longmot` (enfasis en movimiento largo), `sharp` y `balanced`.
+El componente publicado es un LoRA de destilacion que actua sobre MiniMax-H3 en la variante `fl2va`. Segun el autor, combina destilacion de pasos y de CFG para permitir generacion en 8 pasos con `CFG=1.0`, y se ha iterado en versiones sucesivas (v1.0a a v4.1), incluyendo tecnicas de destilacion auto-generada (`self_distill_soup`), mezcla de adaptadores (`soup`), recortes sin capas `adaln`, y compresion via SVD (`r16`) y ASVD (`r1`, con un 98.9 % de energia de activacion preservada segun el autor). El VAE incluido (`degrid_r4_fp16`) parece incorporar un modulo de eliminacion de rejilla (`degrid`).
 
-El linaje es incremental: v1.0a (stacking de LoRA, 321 MB), v2.x (full quality, self-distill, motion soup compact), v3.0 (s3b_cont_120, dcb2, 594-663 MB) y v3.5/v3.6 (663 y 677 MB). No se indica en la informacion disponible el numero de tokens, la composicion del dataset, ni si hubo RLHF o DPO sobre el modelo base. La VAE incluida, `minimax_h3_video_vae_degrid_r4_fp16.safetensors` (5,0 GB), aplica un paso de eliminacion de rejilla ("degrid") en fp16 para el decodificado del video.
+No se proporciona informacion sobre el numero de tokens, composicion del dataset de destilacion, ni proceso de alineacion (RLHF/DPO) del modelo base. El LoRA no aporta informacion sobre la arquitectura del transformer subyacente; solo se documentan los valores de `shift_video` y `shift_audio` que sugieren un esquema de difusion con schedule diferenciado para video y audio.
 
 ## Capacidades
 
-- Generacion de video a partir de texto con pista de audio integrada (`fl2va`), incluyendo sincronizacion de audio y video en el mismo muestreo.
-- Reduccion de 8 pasos y `CFG=1.0`, compatible con los samplers `res_multistep`, `euler` y `er_sde` con scheduler `simple`.
-- Control de desplazamiento de sigmas mediante el nodo `MiniMaxH3SigmaShift` (`shift_video = 6.0`, `shift_audio = 3.0`).
-- Resoluciones probadas por el autor: 480p, 1152x640 y 1344x768, con entre 73 y 124 fotogramas.
-- Encadenamiento con LoRA de sujeto o estilo colocados antes del LoRA turbo en la cadena del modelo, a fuerza 1.0.
-- Integracion en ComfyUI mediante la libreria `minimax-h3`.
-- No se documentan capacidades de vision, texto, codigo, tool calling, agentes ni razonamiento multi-paso: es un pipeline generativo de video.
+- Generacion de video a partir de texto o condiciones de imagen (la variante `fl2va` implica entrada de frame o similar, aunque el README no lo detalla).
+- Generacion conjunta de video y audio (`audio-video-generation`).
+- Generacion en 8 pasos de muestreo con `CFG=1.0`, lo que reduce el coste de inferencia.
+- Compatibilidad con ComfyUI mediante nodos nativos (`MiniMaxH3SigmaShift`).
+- Encadenamiento con LoRAs de sujeto o estilo (el autor indica colocarlos antes del turbo LoRA).
+- Resoluciones de salida probadas desde 480p hasta 1920x1088 en relaciones como 3:4 y 16:9.
+- Soporte multi-version para compatibilidad: variantes `noadaln`, `r16` y `asvd_r1` para entornos con memoria o ancho de banda limitados.
 
 ## Casos de uso
 
-- Prototipado rapido de planos para videoclips o piezas musicales: un prompt de estilo con audio generado en 8 pasos y `CFG=1.0` permite iterar variantes a coste reducido antes de fijar un plano definitivo.
-- Generacion de clips cortos con audio para redes sociales: resoluciones de 1152x640 y 1344x768 en formato 16:9 o 3:4, con longitud de 73 a 124 fotogramas, encajan con piezas breves.
-- Explotacion en estudios independientes con presupuesto de GPU limitado: al reducir a 8 pasos y eliminar la doble pasada de CFG, el tiempo por clip baja respecto al muestreo estandar del base, lo que hace viable trabajar en una sola GPU de gama alta de consumo.
-- Previsualizacion de storyboards: la combinacion de LoRA de sujeto o estilo con el LoRA turbo permite fijar un personaje consistente y revisar el plano antes de un render final con mas pasos.
-- Aumento de material de archivo con audio sincronizado: para productos como escenas de ambiente (por ejemplo, puestos de ramen o faros costeros, mostrados en los ejemplos del autor) se puede generar el plano y su sonido en un unico paso de pipeline.
-- Integracion en flujos ComfyUI existentes: al ser safetensors con la libreria `minimax-h3`, se inserta en nodos ya operativos, aplicando primero los LoRA de sujeto y despues el turbo a fuerza 1.0.
+- Prototipado de anuncios y clips sociales: generar videos cortos 3:4 con audio a 480p–1152x640 en 8 pasos permite iterar rapidamente en ComfyUI sobre multiples variantes creativas antes de producir la version final.
+- Generacion de contenido musical o atmosferico con audio: la generacion simultanea de video y audio evita pipelines separados y reduce el tiempo por muestra, util en creadores que producen clips con sonido sincronizado.
+- Visuales para entornos de simulacion o previsualizacion en videojuegos: a 1344x768 o 1920x1088 el modelo puede aportar clips de referencia para animatics o fondos renderizados offline.
+- Pipelines de preproduccion en cine y publicidad: usar la variante 16:9 a 1920x1088 para previsualizacion de escenas (previz) con audio provisional, integrable en estudios que ya usan ComfyUI.
+- Investigacion sobre destilacion de modelos de difusion: el paquete y sus variantes SVD/ASVD sirven para estudiar el equilibrio calidad/tamano y la compresion de adaptadores en modelos de video.
+- Integracion en herramientas de bajo consumo: las variantes `r16` (150 MB) y `asvd_r1` (11 MB) permiten probar el modelo en GPUs consumer, ideales para evaluacion y demostraciones.
+- Marketing con LoRAs de sujeto: el autor documenta compatibilidad con LoRAs de sujeto/estilo, lo que habilita personajes consistentes en clips generados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks cuantitativos (FVD, VBench, CLIP score, etc.) en la informacion disponible. El autor solo reporta cualitativamente metricas internas como "lowest 768p diag" para v4.0 y "best overall across FFT+CLIP and DINOv2+LAION" para v4.1, sin valores numericos.
+
+| Metrica | Valor |
+|---|---|
+| FVD / VBench | no disponible |
+| CLIP / DINOv2 score | no disponible (el autor cita seleccion por CLIP/DINOv2 sin numeros) |
+| Latencia (8 pasos) | no disponible |
+| Comparacion con base | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM para el LoRA turbo: los archivos pesan entre 321 MB y 677 MB, pero la VRAM real la determina el modelo base MiniMax-H3-FL2VA, cuyo requisito no se detalla en la informacion disponible.
-- Los pesos base se ofrecen en `bf16` y en una variante podada `int8_convrot`; esta ultima reduce la huella, sin cifras oficiales publicadas.
-- La VAE recomendada ocupa 5,0 GB en fp16 y se carga ademas del modelo y del LoRA.
-- No se especifican GPU concretas recomendadas (A100, H100, RTX 4090 u otras) ni si el pipeline cabe en una GPU de consumo.
-- Despliegue: ComfyUI con la libreria `minimax-h3`; no se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) al no tratarse de un modelo de texto.
-- Latencia y throughput: no disponibles; el autor solo indica que el muestreo se realiza en 8 pasos con `CFG=1.0` y sampler `res_multistep`.
+- VRAM estimada para el adaptador LoRA: entre 11 MB y 1268 MB segun variante, independiente de la VRAM del modelo base.
+- VRAM total dependera del modelo base `MiniMax-H3-FL2VA` en `bf16` o `pruned_int8_convrot`; no se indica cifra en la informacion disponible. Los pesos del repo pesan 18.6 GB, incluido el VAE de 5.0 GB (fp16).
+- GPU recomendadas: no especificadas por el autor. Las resoluciones probadas (hasta 1920x1088) sugieren que el modelo base con cuantizacion int8 puede caber en GPUs de 24 GB como la RTX 4090; no se confirma.
+- Posibilidad de caber en GPU consumer: viable con la variante `pruned_int8_convrot` segun la model card, aunque sin cifras de VRAM.
+- Opciones de despliegue: ComfyUI (nodo `MiniMaxH3SigmaShift`); no se mencionan vLLM, llama.cpp ni TGI (no aplican a difusion de video).
+- Latencia y throughput estimados: no disponibles en los datos; solo se afirma que 8 pasos con CFG=1.0 reduce coste frente a un regimen estandar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `anyMODE/minimax-h3-fl2va-turbo-8step` | LoRA turbo para MiniMax-H3-FL2VA | 321-677 MB por adaptador | No disponible | No publicado | minimax-h3-community-license-agreement | Hugging Face (2262 descargas) |
-| `minimax_h3_8step_turbo_v1.0a_lora_stacking.safetensors` | Version temprana del mismo autor | 321 MB | No disponible | No publicado | minimax-h3-community-license-agreement | Incluida en el mismo repo |
-| `minimax_h3_8step_turbo_v2.5_longmot_full.safetensors` | Version anterior orientada a movimiento largo | 668 MB | No disponible | No publicado | minimax-h3-community-license-agreement | Incluida en el mismo repo |
+No se han encontrado comparativas detalladas en la informacion proporcionada. Como referencias de categoria (modelos de video con audio y destilacion de pasos) podrian citarse otros modelos texto-a-video con adaptadores turbo, pero sin datos verificables en la ficha se omiten cifras.
 
-No se dispone de informacion sobre LoRAs o destilaciones turbo equivalentes de otros autores para MiniMax-H3, ni de comparativas de rendimiento entre las versiones listadas.
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniMax-H3-FL2VA + turbo LoRA (este repo) | Video+audio, 8 pasos CFG=1.0 | no disponible | minimax-h3-community-license-agreement | Hugging Face + ComfyUI |
+| Otros LoRAs turbo para H3 | no disponible | no disponible | no disponible | no disponible |
+| Alternativas open video (p. ej. familias Wan, LTX) | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia `minimax-h3-community-license-agreement` no es una licencia abierta estandar: hay que revisar en el enlace oficial las condiciones de uso comercial y las obligaciones de atribucion antes de cualquier despliegue en produccion.
-- Solo debe aplicarse un LoRA turbo a la vez, a fuerza 1.0; combinar varios puede degradar el resultado.
-- El autor advierte de posible parpadeo cada 4 fotogramas ("4-frame strobing") cuando se apilan LoRA de sujeto con mucha fuerza; como mitigacion propone usar `minimax_h3_8step_turbo_v1.0a_lora_stacking.safetensors` o bajar la fuerza del LoRA de sujeto.
-- Los LoRA de sujeto o estilo deben ir antes del LoRA turbo en la cadena del modelo; invertir el orden no esta soportado.
-- La destilacion a 8 pasos con `CFG=1.0` implica un compromiso entre fidelidad al prompt y calidad; no se han publicado metricas objetivas que cuantifiquen esa perdida.
-- Las resoluciones y longitudes de fotogramas validadas por el autor se limitan a 480p, 1152x640 y 1344x768 con 73-124 fotogramas; fuera de ese rango el comportamiento no esta documentado.
-- No hay informacion sobre sesgos, cobertura de idiomas ni riesgo de alucinacion visual.
-- El autor no publica detalles del dataset de destilacion ni del modelo base, por lo que la trazabilidad de los datos de entrenamiento es limitada.
+- Licencia `minimax-h3-community-license-agreement`: conviene revisar los terminos (enlace en el README) antes de uso comercial; no se detalla en la informacion disponible si hay restricciones por ingresos o uso empresarial.
+- El LoRA es de destilacion: reduce pasos pero puede degradar detalle, motion o coherencia temporal frente al modelo base sin destilar.
+- El autor advierte de "4-frame strobing" cuando se combina con LoRAs de sujeto pesados; recomienda bajar la fuerza o usar `v1.0a_lora_stacking`.
+- Solo debe aplicarse un turbo LoRA a la vez (`strength = 1.0`); encadenar varios puede romper la generacion.
+- Las variantes `noadaln` renuncian a capas `adaln`, lo que puede afectar el condicionamiento (no se cuantifica la perdida).
+- Las variantes `r16` y `asvd_r1` son compresiones agresivas; la `asvd_r1` se etiqueta como experimental.
+- El repo es de un tercero (`anyMODE`) sobre un modelo base de MiniMax; la calidad y el mantenimiento dependen del autor.
+- No se documentan sesgos ni cobertura lingüistica/multicultural: no disponible.
+- Riesgo de alucinacion visual (artefactos, incoherencias de audio) inherente a modelos generativos de video; no se aportan metricas.
+- El modelo trabaja en ingles/etiquetas de la model card; los idiomas soportados no estan documentados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anyMODE/minimax-h3-fl2va-turbo-8step
+- Hugging Face (repo del LoRA): https://huggingface.co/anyMODE/minimax-h3-fl2va-turbo-8step
 - Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- MiniMaxAI/MiniMax-H3 (modelo base referenciado): https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Muestras de video del autor (v3.6):
-  - https://huggingface.co/anyMODE/minimax-h3-fl2va-turbo-8step/resolve/main/assets/v36_jazz_sax.mp4
-  - https://huggingface.co/anyMODE/minimax-h3-fl2va-turbo-8step/resolve/main/assets/v36_neon_ramen.mp4
-  - https://huggingface.co/anyMODE/minimax-h3-fl2va-turbo-8step/resolve/main/assets/v36_lighthouse_storm.mp4
+- Repositorio MiniMax-H3 (modelo base): https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Ejemplos visuales en el repo: `assets/v40_jazz_sax.mp4`, `assets/v40_neon_ramen.mp4`, `assets/v40_lighthouse_storm.mp4` (relativos a la raiz del repo)
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

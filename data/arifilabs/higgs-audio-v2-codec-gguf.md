@@ -1,93 +1,87 @@
 # ArifiLabs/Higgs-Audio-V2-Codec-GGUF
 
 ## Resumen
-Higgs Audio V2 Codec (GGUF) es una cuantizacion en formato GGUF del tokenizer de audio `bosonai/higgs-audio-v2-tokenizer` de Boson AI, publicada por ArifiLabs para su runtime nativo en C++20 `llama-voice.cpp`. No es un modelo generativo de texto, sino un codec neuronal de audio de 8 libros de codigos a 24 kHz compuesto por un encoder/decoder acustico DAC y un encoder semantico HuBERT a 16 kHz, del que se ha derivado un vocoder de sintesis puro para reconstruir audio a partir de tokens discretos.
 
-El repositorio distribuye tres variantes: `higgs-dac-decoder-f16.gguf` (42,7 MiB, vocoder recomendado por defecto, 282,5x tiempo real en Vulkan y una similitud coseno de 0,99986 frente a FP32), `higgs-dac-decoder-f32.gguf` (85,2 MiB, referencia bit-exacta) y `higgs-codec-encoder-f16.gguf` (316,5 MiB, encoder completo para clonacion de voz en formato `.voice` sin dependencias de Python). El modelo completo declarado en metadatos del Hub cuenta con 163.087.744 parametros.
+ArifiLabs/Higgs-Audio-V2-Codec-GGUF es un paquete de pesos en formato GGUF derivado de bosonai/higgs-audio-v2-tokenizer, el codec neural de audio de 24 kHz de Boson AI con ocho codebooks que combina un encoder/decoder acústico DAC con un encoder semántico HuBERT de 16 kHz. El repositorio no contiene el modelo generativo completo, sino los componentes de codec necesarios para la síntesis y la clonación de voz dentro del ecosistema llama-voice.cpp: un decoder DAC de 42,7 MiB en F16 (recomendado como vocoder por defecto), una referencia F32 de 85,2 MiB y un encoder de 316,5 MiB que permite clonar voces sin Python.
 
-La relevancia actual reside en que permite ejecutar inferencia de audio completamente en C++ sin Python y compartiendo residente en VRAM el vocoder de 42,7 MiB entre los modelos hermanos `OmniVoice-GGUF` y `Reverb-TTS-GGUF`. La licencia es la Boson Higgs Audio 2 Community License, derivada de la Meta Llama 3 Community License.
+La relevancia de esta publicación es de infraestructura: permite ejecutar la parte de audio de los modelos TTS OmniVoice y Reverb-TTS en C++20 sobre Vulkan, con un vocoder de solo 42,7 MiB que alcanza 282,5 veces tiempo real y una correlación coseno de 0,99986 frente a la referencia F32. Los tres ficheros juntos suman aproximadamente 0,5 GB, frente a los 163.087.744 parámetros declarados para el tokenizer original en los metadatos del Hub.
 
-## Especificaciones tecnicas
+Conviene advertir de que el autor ha marcado el repositorio como archivo histórico: planea sustituir llama-voice.cpp por Sada, un motor de audio Vulkan, y mover los modelos pequeños de menos de 300 MB a pesos sin cuantizar F16 y F32, con lo que los ficheros Q8_0 y Q5_0 quedarán obsoletos. Los ficheros actuales se mantienen en línea para no romper la versión 0.7.3 del runtime.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Codec neuronal de audio DAC (encoder/decoder acustico, 24 kHz) + encoder semantico HuBERT (16 kHz), 8 libros de codigos |
-| Parametros totales | 163.087.744 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 y F32 (variantes GGUF separadas) |
-| Idiomas soportados | no disponible |
-| Licencia | boson-higgs-audio-2-community-license (basada en Meta Llama 3 Community License) |
-| Formato de pesos | GGUF |
+| Arquitectura | Codec neural de audio: encoder/decoder acústico DAC más encoder semántico HuBERT (16 kHz), 8 codebooks y 24 kHz de salida |
+| Parámetros totales | 163.087.744 (metadatos del Hub, referidos al tokenizer base bosonai/higgs-audio-v2-tokenizer) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | F16 y F32 en este repositorio; el aviso de deprecación menciona también Q8_0 y Q5_0 |
+| Idiomas soportados | No disponible |
+| Licencia | Boson Higgs Audio 2 Community License (basada en Meta Llama 3 Community License); runtime y scripts de conversión de Arifi Labs bajo MITNC-1.0 |
+| Formato de pesos | GGUF (ficheros higgs-codec-encoder-f16.gguf, higgs-dac-decoder-f16.gguf y higgs-dac-decoder-f32.gguf) |
 
 ## Arquitectura y entrenamiento
-El modelo base `bosonai/higgs-audio-v2-tokenizer` es un codec de audio neuronal de 8 libros de codigos a 24 kHz que combina un encoder/decoder acustico DAC con un encoder semantico HuBERT a 16 kHz. La conversion de ArifiLabs separa las funciones en artefactos especializados: un decoder DAC de sintesis pura en F16 (42,7 MiB) y F32 (85,2 MiB), y un encoder completo en F16 (316,5 MiB) que integra tanto el componente acustico DAC como el HuBERT a 16 kHz.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo original. La innovacion tecnica destacada de esta conversion es la compactacion del decoder F16 hasta 42,7 MiB manteniendo una similitud coseno de 0,99986 frente a la referencia F32, lo que permite su uso como vocoder compartido entre modelos TTS con cero duplicacion de VRAM. El runtime `llama-voice.cpp` esta implementado en C++20 y se publica bajo licencia MITNC-1.0.
+El componente subyacente es el tokenizer de Higgs Audio V2 de Boson AI: un codec de audio neural que empareja un encoder/decoder acústico DAC con un encoder semántico HuBERT muestreado a 16 kHz y produce representaciones discretas de 8 codebooks para audio a 24 kHz. Arifi Labs no ha reentrenado el modelo, sino que ha extraído y convertido a GGUF las partes necesarias para la síntesis: un decoder DAC en F16 de 42,7 MiB compartido por OmniVoice y Reverb-TTS, su referencia bit-exacta en F32 de 85,2 MiB y un encoder DAC acústico más HuBERT en F16 de 316,5 MiB para la clonación de voz sin Python.
+
+La innovación técnica declarada es de ingeniería de inferencia, no de entrenamiento: el decoder F16 reproduce la salida F32 con una correlación coseno de 0,99986 y se ejecuta a 282,5 veces tiempo real sobre Vulkan, lo que permite reutilizar un único vocoder entre varios modelos TTS sin duplicar el consumo de VRAM. No se han publicado en la información disponible datos sobre tokens de entrenamiento, composición del dataset ni fases de RLHF o DPO, ya que el repositorio no entrena ningún modelo. Los ficheros incluidos en el repo son tres, con tamaños de 316,5 MiB (encoder), 42,7 MiB (decoder F16) y 85,2 MiB (decoder F32), y se distribuyen junto a un fichero SHA256SUMS.txt con sus sumas de verificación.
 
 ## Capacidades
-- Reconstruccion (sintesis) de audio a 24 kHz a partir de tokens discretos generados por un modelo TTS.
-- Codificacion de audio a tokens en 8 libros de codigos mediante el encoder DAC + HuBERT.
-- Clonacion de voz sin Python: el encoder convierte un clip limpio de 5 a 15 segundos en un fichero `.voice`.
-- Inferencia acelerada en Vulkan con 282,5x tiempo real en el decoder F16.
-- Vocoder compartido entre `OmniVoice-GGUF` y `Reverb-TTS-GGUF`.
-- Operacion nativa en C++20 via `llama-voice-cli` (descarga de modelos incluida).
-- No dispone de generacion de texto, razonamiento, tool calling ni capacidades de vision.
+
+- Decodificación de tokens de audio a forma de onda PCM a 24 kHz mediante el vocoder DAC.
+- Extracción de representaciones de codec (8 codebooks) a partir de audio de entrada con el encoder acústico y semántico incluido.
+- Clonación de voz sin dependencias de Python: el encoder permite convertir un clip limpio de 5 a 15 segundos en un fichero de voz reutilizable.
+- Integración directa como componente de los modelos TTS OmniVoice-GGUF y Reverb-TTS-GGUF, que comparten exactamente el mismo vocoder de 42,7 MiB.
+- Ejecución en un runtime C++20 nativo (llama-voice.cpp) con backend Vulkan, sin pila Python.
+- No incluye generación de texto, razonamiento, código, tool calling, capacidades de agente, visión ni modo de pensamiento: es exclusivamente un componente de audio.
 
 ## Casos de uso
-- Sintesis de voz de baja latencia en aplicaciones de escritorio: el decoder F16 de 42,7 MiB permite reconstruir audio a 24 kHz con un factor de 282,5x tiempo real en Vulkan, lo que lo hace adecuado para asistentes locales sin Python.
-- Clonacion de voz rapida: el encoder convierte un clip limpio de 5-15 s en un fichero `.voice` que los modelos TTS consumen directamente, eliminando la necesidad de un pipeline Python en produccion.
-- Servidores TTS multihilo con VRAM compartida: al ser el mismo vocoder para `OmniVoice` y `Reverb-TTS`, se carga una unica instancia de 42,7 MiB en memoria y se reutiliza entre ambos modelos, reduciendo el consumo de VRAM.
-- Integracion en el runtime `llama-voice.cpp`: los binarios C++20 (v0.7.3, 48/48 tests) permiten empaquetar la inferencia de audio en aplicaciones nativas sin dependencias de Python ni PyTorch.
-- Comparativas y validacion de calidad: la variante F32 bit-exacta sirve como referencia para medir el impacto de cuantizacion en pipelines de evaluacion de codecs.
-- Sistemas embebidos y edge: el tamano de 42,7 MiB del decoder F16 permite cargarlo en dispositivos con VRAM o memoria limitadas en comparacion con vocoders BigVGAN (165 MiB) como el usado por Qwen3-TTS.
-- Prototipado en demos interactivas: la showcase en Hugging Face Spaces y el comparador web permiten probar reconstruccion de audio sin instalar el stack completo.
+
+- Síntesis de voz en local con OmniVoice o Reverb-TTS: el decoder F16 de 42,7 MiB actúa como vocoder por defecto y convierte los tokens del modelo TTS en audio a 24 kHz con 282,5 veces tiempo real, lo que permite generar en tiempo real en GPU de consumo.
+- Clonación de voz sin Python: el encoder higgs-codec-encoder-f16.gguf permite convertir un clip limpio de 5 a 15 segundos en un fichero de voz y reutilizarlo en el pipeline de síntesis, sin necesidad de instalar PyTorch ni dependencias de audio en Python.
+- Despliegue en dispositivos con VRAM limitada: al compartir un único vocoder entre varios modelos TTS, el consumo de memoria del componente acústico se mantiene constante en unos 42,7 MiB, lo que facilita servir varios modelos de voz en la misma GPU.
+- Integración en aplicaciones de escritorio o embebidas en C++: el runtime C++20 con Vulkan permite enlazar el codec dentro de una aplicación nativa sin arrastrar un entorno Python, algo útil para clientes de escritorio, plugins de DAW o sistemas embebidos.
+- Evaluación y validación de pipelines de audio: la referencia F32 bit-exacta sirve como patrón para comprobar que una implementación propia del decoder reproduce la salida esperada, y las sumas SHA-256 publicadas permiten verificar la integridad de los ficheros descargados.
+- Investigación sobre codecs neurales: el par encoder/decoder permite analizar cómo se comportan las representaciones de 8 codebooks a 24 kHz y comparar reconstrucciones entre cuantizaciones y backends de ejecución.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Higgs DAC decoder F16 | Higgs DAC decoder F32 | Referencia |
-|---|---|---|---|
-| Tamano | 42,7 MiB | 85,2 MiB | no disponible |
-| Rendimiento (Vulkan) | 282,5x tiempo real | no disponible | no disponible |
-| Similitud coseno vs F32 | 0,99986 | 1,0 (referencia) | no disponible |
-| Pruebas del runtime | 48/48 tests (v0.7.3) | 48/48 tests (v0.7.3) | no disponible |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K no aplican a un codec de audio) ni metricas objetivas de calidad perceptual en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento declarados por el autor son la velocidad del decoder F16 (282,5 veces tiempo real sobre Vulkan) y su fidelidad frente a la referencia F32 (correlación coseno de 0,99986).
 
 ## Requisitos de hardware
-- Decoder F16: 42,7 MiB de pesos, apto para cualquier GPU consumer, iGPU con Vulkan e incluso CPU.
-- Decoder F32: 85,2 MiB de pesos, igualmente apto para hardware modesto.
-- Encoder F16: 316,5 MiB de pesos, tambien cabe en GPUs consumer (RTX 3060, RTX 4090) y en buena parte de iGPUs.
-- VRAM total estimada para un pipeline TTS completo: no disponible, depende del modelo TTS acompanahte (OmniVoice o Reverb-TTS).
-- Aceleracion: Vulkan en GPUs consumer; no se reportan cifras para CUDA, Metal ni otras APIs en la informacion proporcionada.
-- Despliegue: runtime nativo `llama-voice.cpp` (descarga via `llama-voice-cli --download higgs-dac` y `--download higgs-encoder`).
-- Latencia/throughput: 282,5x tiempo real en Vulkan con el decoder F16; el resto de metricas no esta disponible.
+
+- Decoder DAC F16: 42,7 MiB de pesos; cabe holgadamente en cualquier GPU de consumo, incluida una iGPU con soporte Vulkan.
+- Decoder DAC F32: 85,2 MiB de pesos; también cabe en cualquier GPU de consumo.
+- Encoder completo (DAC más HuBERT): 316,5 MiB de pesos; cabe en GPUs de consumo de gama media y alta, como una RTX 3060 o superior, y en muchas iGPU modernas.
+- Repositorio completo en disco: aproximadamente 0,5 GB.
+- Backends de despliegue: llama-voice.cpp v0.7.3 con Vulkan; llama-voice-cli para la descarga de los paquetes higgs-dac y higgs-encoder. No se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es un LLM de texto.
+- Rendimiento: 282,5 veces tiempo real sobre Vulkan para el decoder F16. No se dispone de cifras de latencia por petición ni de throughput en lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Uso principal | Licencia | Disponibilidad |
+| Modelo | Función | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Higgs Audio V2 Codec GGUF (este) | Codec DAC + HuBERT GGUF | 163.087.744 parametros; decoder F16 42,7 MiB | Vocoder y encoder para llama-voice.cpp | Boson Higgs Audio 2 Community License | Hugging Face (ArifiLabs) |
-| bosonai/higgs-audio-v2-tokenizer | Codec DAC + HuBERT original | 163.087.744 parametros | Codec de audio 24 kHz | Boson Higgs Audio 2 Community License | Hugging Face (Boson AI) |
-| qwen3-tts-decoder-12hz-q8_0.gguf | Vocoder BigVGAN | 165 MiB | Vocoder para Qwen3-TTS y Breeze-TTS-2 | no disponible en la informacion proporcionada | Hugging Face (ecosistema ArifiLabs) |
-
-La comparativa se limita a los artefactos mencionados en la model card; no se dispone de datos de rendimiento de los modelos alternativos para comparar.
+| ArifiLabs/Higgs-Audio-V2-Codec-GGUF | Vocoder y encoder de codec (GGUF) | 163.087.744 (tokenizer base) | No disponible | Boson Higgs Audio 2 Community License | Hugging Face, GGUF |
+| bosonai/higgs-audio-v2-tokenizer | Codec neural original (DAC + HuBERT) | 163.087.744 | No disponible | Boson Higgs Audio 2 Community License | Hugging Face |
+| qwen3-tts-decoder-12hz-q8_0.gguf | Vocoder BigVGAN para Qwen3-TTS y Breeze-TTS-2 | No disponible | No disponible | No disponible | Hugging Face (colección ArifiLabs) |
 
 ## Limitaciones y advertencias
-- Es un codec/vocoder, no un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- El decoder de sintesis puro no acepta audio de entrada; para codificar audio es imprescindible el encoder (`higgs-codec-encoder-f16.gguf`).
-- Solo se ha verificado el rendimiento en Vulkan; otras APIs o CPUs no estan documentadas en la informacion proporcionada.
-- La licencia Boson Higgs Audio 2 Community License esta basada en la Meta Llama 3 Community License e incluye restricciones que conviene revisar antes de uso comercial o redistribucion.
-- El runtime `llama-voice.cpp` se distribuye bajo MITNC-1.0, distinta de la licencia de los pesos.
-- No se documentan sesgos, cobertura linguistica ni riesgos de alucinacion para este artefacto; al ser un codec, el riesgo principal es la degradacion de calidad audio percibida en cuantizacion, mitigada por el coseno de 0,99986 declarado.
-- No es compatible con los pipelines de Qwen3-TTS ni Breeze-TTS-2, que usan otro vocoder (`qwen3-tts-decoder-12hz-q8_0.gguf`).
-- La informacion de idiomas no esta disponible; no asumir soporte multilingue sin verificar.
+
+- El repositorio está marcado por el autor como archivo histórico: los ficheros Q8_0 y Q5_0 se depreciarán cuando se publique el motor Sada, que pasará los modelos de menos de 300 MB a F16 y F32 sin cuantizar.
+- Este repositorio no contiene un modelo generativo de voz: sin OmniVoice-GGUF o Reverb-TTS-GGUF (o un encoder y un generador compatibles) no puede producir habla por sí solo.
+- No es compatible con Qwen3-TTS ni con Breeze-TTS-2, que usan un vocoder BigVGAN distinto (qwen3-tts-decoder-12hz-q8_0.gguf, 165 MiB).
+- La licencia es la Boson Higgs Audio 2 Community License, basada en la Meta Llama 3 Community License, con "Built with Meta Llama 3" y condiciones de atribución y restricciones de uso que deben revisarse en el fichero LICENSE antes de cualquier despliegue comercial; el runtime y los scripts de conversión de Arifi Labs usan MITNC-1.0.
+- La clonación de voz con el encoder está pensada para clips limpios de 5 a 15 segundos; la información disponible no detalla el comportamiento con audio ruidoso, con varias voces o con duraciones fuera de ese rango.
+- No se han publicado datos sobre sesgos, idiomas soportados ni evaluación de calidad subjetiva (MOS) de la reconstrucción.
+- Los datos de parámetros provienen de los metadatos del Hub referidos al tokenizer base, no de una medición sobre los pesos GGUF incluidos, por lo que conviene verificarlos contra el repositorio original.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/ArifiLabs/Higgs-Audio-V2-Codec-GGUF
 - Modelo base: https://huggingface.co/bosonai/higgs-audio-v2-tokenizer
-- Runtime C++20: https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Repositorio del runtime: https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
 - Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
-- Showcase en Hugging Face Spaces: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
-- Coleccion completa de voz GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Product Hub: https://arifilabs.com/llama-voice-cpp/
+- Space de demostración: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Colección de voces GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Portal del proyecto: https://arifilabs.com/llama-voice-cpp/

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/K2-Think-v1.0.1-GGUF",
+  "slug": "mradermacher-k2-think-v1-0-1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/K2-Think-v1.0.1-GGUF",
+  "created_at": "2025-05-03T23:19:21.000Z",
+  "updated_at": "2027-01-01T03:18:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:IFM/K2-Think-v1.0.1",
+    "base_model:quantized:IFM/K2-Think-v1.0.1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 255,
+  "trending_score": 0,
+  "parameters": 72706203648,
+  "parameters_human": "72.71B",
+  "storage_bytes": 520404523104,
+  "storage_human": "520.4 GB",
+  "context_length": 32768,
+  "base_model": "LLM360/K2-Think-v1.0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

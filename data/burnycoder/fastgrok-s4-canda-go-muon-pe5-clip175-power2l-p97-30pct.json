@@ -5,7 +5,7 @@
   "author": "BurnyCoder",
   "url": "https://huggingface.co/BurnyCoder/fastgrok-s4-candA-go-muon-pe5-clip175-power2l-p97-30pct",
   "created_at": "2026-12-31T18:24:16.000Z",
-  "updated_at": "2026-12-31T18:24:23.000Z",
+  "updated_at": "2027-01-01T00:30:56.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "grokking",
+    "mod-add-power",
     "modular-addition",
     "toy-transformer",
     "mechanistic-interpretability",

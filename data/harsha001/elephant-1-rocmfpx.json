@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/elephant-1-ROCmFPX",
   "created_at": "2026-10-22T21:02:34.000Z",
-  "updated_at": "2026-12-20T11:12:52.000Z",
+  "updated_at": "2026-12-31T06:06:09.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -26,13 +26,10 @@
     "base_model:baselabs/elephant-1",
     "base_model:quantized:baselabs/elephant-1",
     "license:mit",
-    "endpoints_compatible",
-    "region:us",
-    "imatrix",
-    "conversational"
+    "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 4265,
+  "downloads_30d": 4211,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",
@@ -43,7 +40,7 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,

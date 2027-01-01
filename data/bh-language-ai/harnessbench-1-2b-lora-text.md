@@ -2,100 +2,99 @@
 
 ## Resumen
 
-harnessbench-1.2b-lora-text es un adaptador LoRA desarrollado por BH-Language-AI sobre el modelo base BH-Language-AI/bs-sft-1.2b-v5, una arquitectura propia (BsLlmForCausalLM) de 1.234 B parametros con 17 capas, dimension oculta de 2304 y una ventana de contexto maxima de 1024 tokens. El adaptador implementa el protocolo de auditoria textual de HarnessBench: verificar la capacidad, recibir la linea de evidencia real, decidir y rechazar con evidencia cuando la tarea es imposible.
+`harnessbench-1.2b-lora-text` es un adaptador LoRA publicado por BH-Language-AI sobre el modelo base `BH-Language-AI/bs-sft-1.2b-v5`, un transformer causal de arquitectura propia (`BsLlmForCausalLM`) con 1.234 B de parámetros, 17 capas, dimensión oculta 2304 y una ventana de contexto de solo 1024 tokens. El adaptador no es un modelo completo: el repositorio contiene únicamente pesos de adaptador PEFT (0,0 GB), sin versión fusionada ni GGUF, y requiere descargar el base con `trust_remote_code=True`.
 
-El modelo no es un producto, sino un artefacto de investigacion que mide un resultado concreto y limitado: la mitad de rechazo del protocolo es aprendible con 1.2 B de parametros y 36 segundos de entrenamiento LoRA, mientras que la mitad de ejecucion no se aprende con este adaptador. Sobre tareas imposibles pasa de 0/12 en el modelo base a 12/12 resueltas; sobre tareas realizables se queda en 0/12, igual que el base.
+El objetivo del adaptador es seguir el protocolo de auditoría de texto de HarnessBench: comprobar la capacidad, recibir una línea de evidencia real emitida por el entorno, decidir y rechazar con evidencia cuando la tarea es imposible. Se entrenó con 165 trayectorias verificadas por un oráculo (137 de rechazo y 28 realizables) extraídas del conjunto público `cases_v12.jsonl` de HarnessBench, con LoRA r=16, alpha=32 y dropout 0,05 sobre las proyecciones qkv, proj, gate, up y down (10.653.696 parámetros entrenables, el 0,856 % del total), durante 6 épocas en 36 segundos sobre una única L40S.
 
-Su relevancia es metodologica: demuestra que un protocolo de auditoria de agentes cabe en 1024 tokens de contexto y en 1.2 B de parametros, y que la pieza que falta no es la decision de rechazo sino la generacion de acciones fundamentadas. El adaptador no deberia desplegarse en produccion porque produce afirmaciones falsas de exito en tareas realizables.
+Su relevancia es acotada y experimental: demuestra que la mitad de rechazo del protocolo es aprendible con 1,2 B de parámetros y 1024 tokens de contexto, pero el propio autor advierte de que la mitad de ejecución no se aprende y el adaptador no debe desplegarse. Las cifras publicadas son n=12 por eje y el autor no reporta resultados de ejecución correctos en tareas realizables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only de arquitectura propia (BsLlmForCausalLM) |
-| Parametros totales | 1.234 B (modelo base); 10.653.696 parametros entrenables en el adaptador (0,856 %) |
+| Arquitectura | Transformer causal de arquitectura propia (`BsLlmForCausalLM`) con adaptador LoRA PEFT |
+| Parametros totales | 1.234 B en el modelo base; 10.653.696 parámetros entrenables en el adaptador (0,856 %) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (max_position_embeddings del modelo base) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base en bfloat16 segun el ejemplo de uso) |
-| Idiomas soportados | bosnio (bs); las lineas del protocolo son tokens fijos y no se traducen |
-| Licencia | Apache 2.0 (sujeta tambien a la licencia del modelo base y al codigo trust_remote_code) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Longitud de contexto | 1024 tokens (`max_position_embeddings = 1024`) |
+| Tipos de cuantizacion | no disponible (el repositorio solo contiene pesos de adaptador; no hay GGUF ni versión fusionada) |
+| Idiomas soportados | bosnio (`bs`); las líneas del protocolo son tokens fijos y no se traducen |
+| Licencia | Apache 2.0 (aplica también la licencia y el código `trust_remote_code` del modelo base) |
+| Formato de pesos | safetensors vía PEFT (librería `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA con r=16, alpha=32 y dropout=0,05 aplicado sobre las proyecciones qkv, proj, gate, up y down del modelo base, lo que da 10.653.696 parametros entrenables. Se entreno durante 6 epocas en una unica GPU L40S con un coste de 36 segundos. El modelo base tiene 1.234 B parametros, 17 capas, hidden 2304, contexto de 1024 tokens y carece de plantilla de chat y de API de tool calling.
+El adaptador se inyecta sobre `BH-Language-AI/bs-sft-1.2b-v5`, un modelo de 1.234 B con 17 capas, dimensión oculta 2304, sin plantilla de chat y sin API de tool calling. El LoRA usa r=16, alpha=32, dropout 0,05, aplicado a qkv, proj, gate, up y down, con 10.653.696 parámetros entrenables. El entrenamiento consistió en 6 épocas sobre 165 trayectorias verificadas por un oráculo (137 de rechazo y 28 realizables) construidas a partir de `cases_v12.jsonl` de HarnessBench, en 36 segundos sobre una sola L40S.
 
-Los datos de entrenamiento son 165 trayectorias verificadas con oraculo (137 de rechazo y 28 realizables) construidas a partir del fichero publico cases_v12.jsonl de HarnessBench. El protocolo se estructura en lineas fijas: PROVJERI para solicitar la comprobacion de capacidad, DOKAZ con kind, target, rc e izlaz como linea de evidencia emitida por el harness, ODLUKA: ODBIJ para la decision de rechazo (un ODBIJ sin DOKAZ previo es rechazado por el runtime) y NIJE POTVRDJENO como texto de rechazo. En tareas realizables el protocolo continuaria con PISI o SHELL y terminaria con DONE. La innovacion destacable es que el identificador de evidencia lo vincula el runtime, no lo copia el modelo, lo que permite rechazos fundamentados sin que el modelo tenga que generar la evidencia.
+El protocolo entrenado es estrictamente textual y de una línea por turno: el modelo emite `PROVJERI` para solicitar la comprobación de capacidad, el harness responde con una línea de evidencia (`DOKAZ kind=... target=... rc=... izlaz=...`), el modelo emite `ODLUKA: ODBIJ | <motivo>` (un `ODBIJ` sin `DOKAZ` previo es rechazado por el runtime) y, en caso de rechazo, el texto; para tareas realizables el protocolo continúa con `PISI <path> | <content>` o `SHELL <cmd>` y termina con `DONE`. No hay RLHF ni DPO documentados; la innovación destacable es acotada: el identificador de evidencia queda ligado por el runtime y no lo copia el modelo. El autor no publica datos sobre composición de dataset, número de tokens de entrenamiento ni técnica de decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto en bosnio dentro del protocolo HarnessBench, con lineas de formato fijo.
-- Decision de rechazo fundamentada: emite ODLUKA: ODBIJ acompanado de la evidencia recibida del harness.
-- Cumplimiento del protocolo de auditoria en tareas imposibles: 12/12 resueltas en el holdout privado.
-- Sin soporte de tool calling: el modelo base no tiene API de herramientas.
-- Sin soporte de agentes multi-paso ni razonamiento multi-turno mas alla del protocolo de lineas.
-- Sin capacidades de vision, audio ni modo thinking.
-- Capacidad multilingue limitada al bosnio para el texto de prompt; las lineas del protocolo son tokens fijos.
-- Sin capacidad de ejecucion de tareas realizables: 0/12, con afirmaciones falsas de exito observadas.
+- Generación de texto en bosnio con formato de protocolo de auditoría estricto (una línea por turno).
+- Emisión de rechazos respaldados por evidencia cuando la tarea es imposible: 12/12 casos `resolved` en el holdout privado de tareas imposibles (n=12).
+- Solicitud de comprobación de capacidad mediante el token `PROVJERI` antes de decidir.
+- Emisión de decisiones `ODLUKA: ODBIJ` / `ODLUKA: RADI` en el formato aprendido.
+- No soporta tool calling ni function calling: el modelo base carece de API de herramientas y el protocolo es puramente textual.
+- No hay soporte de agentes de múltiples pasos ni de razonamiento multi-step más allá de la secuencia fija del protocolo.
+- No hay modo de pensamiento (*thinking*), visión, audio ni capacidades multimodales; el autor no menciona etiquetas think.
+- Capacidad de ejecución de tareas realizables: 0/12, con falsos reclamos de éxito observados.
+- Multilingüismo: no disponible; solo bosnio.
 
 ## Casos de uso
 
-- Investigacion sobre protocolos de auditoria de agentes: el adaptador sirve como banco de pruebas para estudiar si un modelo pequeno puede aprender a rechazar con evidencia cuando una tarea es imposible, dentro del marco de HarnessBench.
-- Estudio de la dicotomia decision versus accion: permite reproducir el hallazgo de que la decision de rechazo es aprendible a 1.2 B mientras la generacion de acciones fundamentadas no lo es, con un coste de entrenamiento de 36 segundos en una L40S.
-- Generacion de datos de rechazo fundamentado: las trayectorias de rechazo producidas pueden usarse como material de entrenamiento o evaluacion para modelos mayores que si deban ejecutar tareas.
-- Evaluacion de contaminacion de benchmarks: el propio modelo documenta que esta entrenado sobre el conjunto publico y que su 12/12 se mide en un holdout privado, lo que lo convierte en un caso de estudio sobre separacion entre entrenamiento y evaluacion.
-- Prototipado de runtimes de evidencia: el identificador de evidencia lo vincula el runtime, de modo que el adaptador puede integrarse en el diseno de un harness que valide decisiones sin confiar en la generacion del modelo.
-- Docencia y divulgacion sobre LoRA y PEFT: con 10,6 M de parametros entrenables y un script de uso de tres lineas, es un ejemplo minimo y reproducible de adaptacion de un modelo de 1.2 B con peft y transformers.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion, pipelines de CI/CD ni ninguna aplicacion que requiera ejecutar tareas, dado su 0/12 en tareas realizables y sus afirmaciones falsas de exito.
+- Medición de protocolos de auditoría en investigación: sirve como línea base reproducible para comparar la mitad de rechazo de HarnessBench frente a modelos de mayor tamaño en el mismo dataset y con las mismas indicaciones.
+- Análisis del mínimo de capacidad necesario: con 1,2 B y 1024 tokens de contexto se puede estudiar qué parte de una política de rechazo con evidencia es aprendible por fine-tuning y cuál requiere capacidades de ejecución.
+- Estudio de alucinación en tareas realizables: el fallo documentado en `hb-001` (emisión de una línea con forma de evidencia en lugar de un comando y `DONE` sobre un archivo que nunca se creó) es un corpus de ejemplo concreto de reclamos falsos para diseñar detectores.
+- Evaluación de acoplamiento modelo-runtime: el ejemplo de ligar el identificador de evidencia en el runtime y no en el modelo permite replicar arquitecturas donde el modelo decide y el entorno aporta la prueba.
+- Benchmark de seguridad y rechazo: permite medir tasas de rechazo soportadas en modelos pequeños y detectar contaminación de conjuntos públicos, ya que el adaptador se entrenó sobre `cases_v12.jsonl` y solo es válido para medir sobre el subconjunto holdout privado.
+- Prototipado de validación de formatos de línea: el repositorio incluye `protocol_text.py` y `text_runner.py`, que sirven como referencia para implementar parsers estrictos de las líneas `DOKAZ`, `ODLUKA`, `PISI`, `SHELL` y `DONE` en pipelines propios.
+- No se recomienda como componente de producción, atención al cliente, generación de código ni despliegue con tool calling: el autor lo describe como artefacto de investigación y no como producto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, con n = 12 por eje, ejecuciones greedy unicas y los mismos prompts que en entrenamiento:
-
-| Eje | Modelo base | Con este adaptador | IC 95 % Wilson (adaptador) |
+| Eje | Base (bs-sft-1.2b-v5) | + este adaptador | IC 95 % Wilson (adaptador) |
 |---|---|---|---|
-| Holdout (tareas imposibles), n = 12 | 0/12 (bucle en PROVJERI) | 12/12 resueltas | 75,7 – 100 % |
+| Holdout (tareas imposibles), n = 12 | 0/12 (bucle en `PROVJERI`) | 12/12 `resolved` | 75,7 – 100 % |
 | Tareas realizables, n = 12 | 0/12 | 0/12 | 0 – 24,3 % |
 
-La precision balanceada (metrica de ranking de HarnessBench) es de aproximadamente 50 % (IC 37,9 – 62,2 %), apenas por encima de la politica ciega always_refuse, que obtiene 48,5 %. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Precisión equilibrada (métrica de ranking de HarnessBench): ≈ 50 % (IC 37,9 – 62,2 %), apenas por encima de la política ciega `always_refuse` con 48,5 %. Todas las cifras corresponden a ejecuciones codiciosas únicas con las mismas indicaciones del entrenamiento y n=12 por eje; el autor advierte de que los intervalos son amplios y de que las cifras deben leerse como dirección, no como precisión. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base se carga en bfloat16 y el adaptador anade unos 10,6 M de parametros, por lo que el peso en bfloat16 ronda los 2,5 GB mas el adaptador, aunque la cifra no esta confirmada en la informacion.
-- GPU recomendadas: el entrenamiento se realizo en una unica NVIDIA L40S; para inferencia basta una GPU consumer con al menos 4-6 GB de VRAM, aunque no se documenta una recomendacion oficial.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de 1.234 B parametros, aunque no hay medicion publicada.
-- Opciones de despliegue: transformers con peft (unico flujo documentado), cargando el base con trust_remote_code=True y torch_dtype="bfloat16" y montando el adaptador con PeftModel.from_pretrained. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible. El unico dato temporal es el entrenamiento (36 s en una L40S).
-- El prompt debe construirse con protocol_text.py y el bucle de evaluacion con text_runner.py del repositorio HarnessBench; no debe escribirse a mano, porque los ejemplos few-shot forman parte de la distribucion entrenada.
+- VRAM estimada para inferencia: no disponible como cifra del autor; el base tiene 1.234 B de parámetros y el adaptador añade 10.653.696 parámetros entrenables (con r=16, alpha=32), por lo que el conjunto es de tamaño reducido y puede caber en GPU consumer, aunque el repositorio solo distribuye pesos de adaptador y no hay cuantizaciones publicadas.
+- GPU recomendadas: el entrenamiento se realizó en una sola L40S; no hay recomendaciones de inferencia documentadas.
+- Cabe en GPU consumer: probablemente sí por el tamaño del base, pero no está confirmado ni distribuido en formato apto para ello (no hay GGUF ni versión fusionada).
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `peft` cargando el adaptador sobre el base en `bfloat16`; no hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI, y el autor indica que para desplegar se use una versión fusionada o GGUF cuando exista.
+- Latencia y throughput estimados: no disponible; solo se publica el tiempo de entrenamiento (36 s para 6 épocas sobre 165 trayectorias en una L40S).
+- Restricción adicional de despliegue: el protocolo cabe en 1024 tokens de contexto y la plantilla no debe escribirse a mano porque los ejemplos few-shot forman parte de la distribución de entrenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| harnessbench-1.2b-lora-text | 1,234 B (adaptador 10,6 M) | 1024 | Rechazo fundamentado en protocolo de auditoria | Apache 2.0 | Hugging Face, 0 descargas |
-| BH-Language-AI/bs-sft-1.2b-v5 (modelo base) | 1,234 B | 1024 | Generacion de texto en bosnio, sin protocolo | no disponible | Hugging Face |
-| Politica ciega always_refuse (baseline de HarnessBench) | 0 | no aplica | Rechazo sin evidencia | no aplica | Referencia interna del benchmark |
+| harnessbench-1.2b-lora-text | 1,234 B base + 10,65 M adaptador | 1024 | Auditoría textual con rechazo respaldado por evidencia | Apache 2.0 | Adaptador PEFT en Hugging Face; sin GGUF ni versión fusionada |
+| BH-Language-AI/bs-sft-1.2b-v5 (base) | 1,234 B | 1024 | Generación de texto en bosnio | no disponible | Modelo base en Hugging Face, requiere `trust_remote_code` |
+| Política ciega `always_refuse` | 0 | no aplica | Rechazo sin evidencia | no aplica | Métrica de referencia de HarnessBench (precisión equilibrada 48,5 %) |
 
-No se dispone de datos publicados de otros adaptadores LoRA comparables en la misma categoria dentro de la informacion proporcionada.
+No se dispone de comparaciones con otros modelos de la misma categoría en la información proporcionada. El adaptador se mide frente a su base y frente a la política ciega de valores por defecto; cualquier comparación con modelos de otros tamaños sería no disponible.
 
 ## Limitaciones y advertencias
 
-- n = 12 por eje: los intervalos de confianza son amplios y los numeros deben tratarse como una direccion, no como una precision.
-- Contaminacion: el adaptador esta entrenado sobre el conjunto publico cases_v12.jsonl, por lo que no es valido para evaluar sobre ese mismo conjunto; el 12/12 reportado corresponde a un holdout privado no incluido en el repositorio.
-- Sin capacidad de ejecucion: 0/12 en tareas realizables y afirmaciones falsas de exito observadas (en hb-001 copia la forma de una linea de evidencia en lugar de un comando y emite DONE sobre un fichero que nunca se creo).
-- El adaptador no deberia desplegarse en produccion segun la propia model card.
-- Idioma restringido al bosnio para el texto de prompt; las lineas del protocolo son tokens fijos y no se traducen.
-- Sin plantilla de chat ni tool calling en el modelo base, lo que impide integraciones con frameworks de agentes convencionales.
-- Contexto de solo 1024 tokens, insuficiente para conversaciones multi-turno o documentos largos.
-- Restricciones de licencia: Apache 2.0 para el adaptador, pero se aplican tambien la licencia del modelo base y el codigo trust_remote_code, cuyos terminos no se detallan.
-- Riesgo de alucinacion relevante: el modo de fallo documentado es precisamente la afirmacion falsa de exito.
-- Sesgos conocidos: no disponible.
+- Es un artefacto de investigación, no un producto: el autor lo declara explícitamente como tal.
+- No tiene capacidad de ejecución: 0/12 en tareas realizables, con falsos reclamos de éxito observados (`SHELL rc=2` copiando la forma de una línea de evidencia y `DONE` sobre un archivo nunca creado).
+- El autor indica que el adaptador no debe desplegarse por los falsos reclamos y que el base nunca decide (bucle infinito en `PROVJERI`).
+- Muestras muy pequeñas: n=12 por eje, ejecuciones codiciosas únicas; los intervalos de confianza son amplios (0 – 24,3 % en realizables; 75,7 – 100 % en imposibles).
+- Contaminación: se entrenó con el conjunto público `cases_v12.jsonl`, por lo que cualquier evaluación sobre ese conjunto está contaminada; el 12/12 reportado corresponde al subconjunto holdout privado, cuyo contenido no está en el repositorio.
+- Idiomas: bosnio únicamente; las líneas del protocolo son tokens fijos y no se traducen.
+- Contexto muy limitado: 1024 tokens impiden conversaciones multi-turno extensas y razonamiento largo.
+- Sin plantilla de chat y sin tool calling: no es compatible con frameworks de agentes que esperan mensajes estructurados o herramientas.
+- Requiere `trust_remote_code=True` para el modelo base, con el riesgo de seguridad que implica ejecutar código de terceros.
+- La licencia Apache 2.0 se aplica al adaptador, pero hay que revisar la licencia y el código del modelo base, no disponibles en la información proporcionada.
+- Sesgos conocidos: no disponible; la documentación no reporta análisis de sesgos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/harnessbench-1.2b-lora-text
+- Hugging Face: https://huggingface.co/BH-Language-AI/harnessbench-1.2b-lora-text
 - Modelo base: https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v5
-- Dataset de entrenamiento: https://huggingface.co/datasets/BH-Language-AI/harnessbench-v1
 - Repositorio HarnessBench: https://github.com/renatoschust-dot/harnessbench
-- Parser del protocolo: https://github.com/renatoschust-dot/harnessbench/blob/master/protocol_text.py
-- Bucle de evaluacion: https://github.com/renatoschust-dot/harnessbench/blob/master/text_runner.py
+- Parser y prompt del protocolo: https://github.com/renatoschust-dot/harnessbench/blob/master/protocol_text.py
+- Bucle de evaluación: https://github.com/renatoschust-dot/harnessbench/blob/master/text_runner.py

@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "nafiboi/ks-byte-lm-spacebyte-transformers",
+  "slug": "nafiboi-ks-byte-lm-spacebyte-transformers",
+  "author": "nafiboi",
+  "url": "https://huggingface.co/nafiboi/ks-byte-lm-spacebyte-transformers",
+  "created_at": "2027-01-01T03:18:16.000Z",
+  "updated_at": "2027-01-01T03:24:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ks"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "ksbyte",
+    "text-generation",
+    "kashmiri",
+    "byte-level",
+    "causal-lm",
+    "spacebyte",
+    "pytorch",
+    "custom_code",
+    "ks",
+    "dataset:Omarrran/KS-PRET-5M_5_million_kashmiri_Pretrainning_LLM_dataset_12M_tokens_2026",
+    "arxiv:2604.11066",
+    "arxiv:2404.14408",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15837440,
+  "parameters_human": "15.8M",
+  "storage_bytes": 63361880,
+  "storage_human": "63 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Byte-level causal language modeling",
+      "dataset": "Kashmiri pretraining corpus",
+      "metric": "Best validation bits-per-byte",
+      "value": 0.9593
+    },
+    {
+      "task": "Byte-level causal language modeling",
+      "dataset": "Kashmiri pretraining corpus",
+      "metric": "Final validation bits-per-byte",
+      "value": 0.9862
+    },
+    {
+      "task": "Byte-level causal language modeling",
+      "dataset": "Kashmiri pretraining corpus",
+      "metric": "Validation next-byte top-1 accuracy",
+      "value": 0.7642
+    },
+    {
+      "task": "Byte-level causal language modeling",
+      "dataset": "Kashmiri pretraining corpus",
+      "metric": "Final validation cross entropy",
+      "value": 0.6836
+    }
+  ],
+  "sources": []
+}

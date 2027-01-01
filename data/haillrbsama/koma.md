@@ -2,92 +2,99 @@
 
 ## Resumen
 
-Koma es un clasificador de vídeo muy ligero (25.445 parámetros, según la model card) desarrollado por HailLRBSama (Rushil, con ayuda de Claude) que determina, para cada par de fotogramas consecutivos de un clip de animación anime, si el dibujo es nuevo o se mantiene. El resultado permite inferir el *timing* de la animación: si está animada "a unos" (un dibujo por fotograma), "a doses", "a treses" o en *hold*.
+Koma es un clasificador de vídeo muy pequeño (decenas de miles de parámetros) desarrollado por Rushil (usuario HailLRBSama) que determina, para cada par de fotogramas consecutivos de un clip de animación, si se ha producido un dibujo nuevo o si el dibujo se mantiene. A partir de esas decisiones reconstruye el *timing* de la animación: si va a unos, dos o tres, o si hay un *hold*. No analiza la imagen completa, sino un vector de 14 medidas de diferencia entre fotogramas (25.444 parámetros en la versión original; 34.085 en la variante para fuego) procesado por cinco redes convolucionales 1D.
 
-El problema que resuelve es difícil porque comparar píxeles no basta: la lluvia, los movimientos de cámara y el ruido de vídeo alteran la imagen aunque el dibujo subyacente no cambie. Koma aplica un preprocesado (eliminación de lluvia y compensación de movimiento de cámara), extrae 14 características numéricas de diferencia entre fotogramas y las procesa con cinco pequeñas redes convolucionales 1D que se promedian. Nunca ve la imagen en sí.
+El problema que resuelve es difícil porque la comparación directa de píxeles falla: la lluvia, el movimiento de cámara y el ruido de vídeo cambian la imagen aunque el dibujo sea el mismo. Koma elimina la lluvia y compensa el desplazamiento de cámara antes de medir, y añade reglas heurísticas para los casos límite (ruido de vídeo, cambios de pocos píxeles como bocas que hablan). Es relevante por su coste computacional mínimo (corre en un portátil sin GPU) y porque alimenta una herramienta pública de análisis de animación, Lrb-Lens.
 
-Es relevante por su extrema eficiencia: al operar solo sobre 14 números y sumar 25.445 parámetros, se ejecuta en un portátil corriente sin GPU. Es el modelo detrás de la demo web Lrb-Lens, orientada a analizar el ritmo de las peleas animadas. La información disponible sobre el modelo es escasa (repo de 0,0 GB, 0 descargas, 0 likes, publicado en el Hub el 28 de diciembre de 2026).
+El modelo se publica con licencia MIT, en formato safetensors y con un script de inferencia (`koma.py`) que imprime el timing estimado del clip.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cinco redes convolucionales 1D pequeñas sobre 14 características numéricas extraídas de pares de fotogramas |
-| Parametros totales | 25.445 (la model card indica "25,445"; los metadatos del Hub registran 25.531) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (clasificador por pares de fotogramas); no disponible |
-| Tipos de cuantizacion | No disponible (modelo de 25.445 parámetros; no se documentan cuantizaciones) |
-| Idiomas soportados | No disponible (modelo de visión/clasificación de vídeo, no textual) |
+| Arquitectura | Cinco redes convolucionales 1D pequeñas sobre un vector de 14 características por par de fotogramas (más 8 medidas adicionales en la variante fire) |
+| Parametros totales | 25.445 (versión original); 34.085 (versión fire) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (clasificación por pares de fotogramas, no modelo autoregresivo) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de precisión estándar; el tamaño es tan reducido que la cuantización no es relevante) |
+| Idiomas soportados | no disponible (no procesa texto; el modelo es independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería PyTorch) |
+| Formato de pesos | safetensors (`model.safetensors` y `model_fire.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Koma no es un transformer ni un modelo de lenguaje. El pipeline descrito en la model card tiene cuatro pasos: (1) se elimina la lluvia y se deshace el movimiento de cámara entre dos fotogramas; (2) se calculan 14 números que describen cuánto sigue siendo diferente, incluida el área contigua cambiada más grande; (3) cinco redes convolucionales 1D pequeñas leen esos números para un par de fotogramas y para los 4 pares a cada lado, y sus respuestas se promedian; (4) si nada supera el umbral de ruido de vídeo, el dibujo se considera en *hold* (mantenido).
+Koma no es un transformer ni un modelo multimodal: es un pipeline de visión clásica más un clasificador ligero. El preprocesado elimina la lluvia y deshace el movimiento de cámara entre dos fotogramas; a continuación se extraen 14 números que describen cuánto sigue siendo distinto (por ejemplo, la mayor área contigua que ha cambiado). Cinco redes convolucionales 1D leen esos 14 valores para el par de fotogramas y para los cuatro pares a cada lado de él; sus respuestas se promedian. Después se aplican dos reglas: si nada supera el nivel de ruido de vídeo, el dibujo se considera *held*; si el 98 % de la imagen está perfectamente quieto y solo cambia un punto diminuto, se cuenta como dibujo nuevo (pensado para bocas que hablan lejos de la cámara). La variante fire añade 8 medidas sobre contornos oscuros y zonas no coloreadas como fuego, porque las llamas cambian cada fotograma aunque el dibujo esté retenido.
 
-El entrenamiento se realizó con 1.179 pares de fotogramas procedentes de 7 clips, etiquetados manualmente como "nuevo" o "mantenido" por una sola persona. Los clips no se comparten por pertenecer a sus creadores, pero las etiquetas están en el repositorio de GitHub del proyecto. Se usó AdamW durante 60 épocas con dropout y algo de ruido añadido; cada clip pondera por igual independientemente de su duración. No se mencionan RLHF ni DPO, al no tratarse de un modelo generativo.
+Entrenamiento del original: 1.179 pares de fotogramas de 7 clips, etiquetados a mano como "new" o "held" por una sola persona; AdamW, 60 épocas, dropout y algo de ruido añadido, con ponderación uniforme por clip. La variante fire se entrenó con 2.840 pares etiquetados de 21 clips. Los clips no se distribuyen por derechos de autor; las etiquetas están en el repositorio de GitHub del proyecto. Los datos de fotogramas proceden de anime a ~24 fps.
 
 ## Capacidades
 
-- Clasificación binaria por par de fotogramas: "dibujo nuevo" o "dibujo mantenido".
-- Inferencia del *timing* de animación (a unos, a doses, a treses, *hold*) a partir de las clasificaciones por par y la agrupación en dibujos consecutivos (por ejemplo, "117 frames, 70 drawings").
-- Robustez parcial a lluvia (eliminada en preprocesado) y a movimientos de cámara (compensados antes de comparar).
-- Ejecución en CPU en un portátil corriente, sin GPU.
-- Salida CLI: número de fotogramas, número de dibujos y tramos de fotogramas etiquetados.
-- No reconoce personajes ni objetos.
-- No convierte velocidades de fotogramas distintas de ~24 fps ni detecta cortes de plano en `koma.py` (el proyecto completo sí lo hace).
-- No dispone de soporte de tool calling, agentes, capacidades multilingües ni capacidades de texto, visión general o audio.
+- Clasificación binaria por par de fotogramas: "dibujo nuevo" frente a "dibujo retenido".
+- Estimación del *timing* del clip (unos, dos, tres, *holds*) y recuento de dibujos por clip.
+- Robustez ante lluvia, ruido de vídeo y movimiento de cámara mediante preprocesado específico.
+- Variante `--fire` para clips con fuego, humo u oscuridad, basada en separación por contornos.
+- No procesa texto, audio ni reconocimiento de personajes u objetos.
+- No requiere GPU: inferencia en CPU sobre vídeo leído con OpenCV.
+- No proporciona detección de cortes de plano ni conversión de tasas de fotogramas en `koma.py` (el proyecto completo sí lo hace).
 
 ## Casos de uso
 
-- Análisis del ritmo en batallas animadas: procesar un clip de pelea (como hace la demo Lrb-Lens) y obtener el desglose de *timing* por tramos para explicar por qué una secuencia se percibe rápida o lenta.
-- Docencia y estudio de animación: comparar clips reales y ver en qué tramos se anima a doses o treses frente a *holds*, útil para clases de animación 2D.
-- Investigación sobre estilos de estudio: aplicar Koma a muestras de distintos estudios para medir diferencias sistemáticas de *timing* (siempre que el usuario disponga de los clips).
-- Herramienta de retiming en preproducción: detectar pares de fotogramas redundantes en un clip propio para estimar en cuántos dibujos únicos se podría reducir la animación.
-- Dataset y etiquetado asistido: usarlo como preetiquetador de pares de fotogramas "nuevo"/"mantenido" que luego revise un humano, aprovechando que funciona en CPU sin infraestructura.
-- Integración en pipelines de análisis offline: por su tamaño (25.445 parámetros) y su dependencia mínima (PyTorch, NumPy, OpenCV, safetensors), se puede ejecutar por lotes en cualquier máquina para cataloga bibliotecas de clips.
-- Comprobación de anomalías en vídeo: detectar tramos donde el dibujo apenas cambia pese a haber movimiento de cámara, como paso previo a una revisión manual del clip.
+- Análisis de *timing* en estudios de animación: evaluar si una secuencia de acción está animada a unos, dos o tres, y detectar *holds* largos, para revisar el ritmo antes de la fase de limpieza.
+- Herramientas de crítica y análisis (como Lrb-Lens): explicar por qué una escena de lucha se percibe como rápida contando dibujos reales por segundo.
+- Restauración y control de calidad de archivos: detectar clips remuestreados o interpolados artificialmente al identificar si los dibujos son únicos o duplicados.
+- Docencia e investigación sobre animación japonesa: cuantificar el uso de *limited animation* en distintas series o épocas con un clasificador de coste mínimo.
+- Generación de metadatos de vídeo en pipelines de indexado: almacenar el patrón de *timing* por escena en una base de datos.
+- Preprocesado para modelos generativos de vídeo: etiquetar pares de fotogramas duplicados para evitar ruido en el entrenamiento de interpoladores u otros modelos.
+- Análisis de escenas con fuego o humo mediante la variante `--fire`, segmentando sobre contornos en lugar de color.
 
 ## Benchmarks y rendimiento
 
-Resultados de precisión por par de fotogramas publicados en la model card, comparados con una línea base de reglas escritas a mano:
+| Test | Pares | Baseline de reglas | Koma (original) | Koma fire |
+|---|---|---|---|---|
+| Clips de entrenamiento (validación cruzada por clip) | 1.179 | 90,1 % | 94,7 % | no probado |
+| Nuevas escenas de una serie vista en entrenamiento | 223 | 94,6 % | 91,9 % | no probado |
+| Serie nunca vista, clip de lucha | 162 | 90,7 % | 93,2 % | no probado |
+| 4 clips nuevos con fuego, humo, oscuridad y calma | 404 | no reportado | 73,8 % | 87,1 % |
+| 3 clips de test antiguos | 385 | no reportado | 94,8 % | 92,7 % |
 
-| Prueba | Pares | Reglas | Koma |
-|---|---|---|---|
-| Clips de entrenamiento, cada uno oculto a su vez | 1.179 | 90,1% | 94,7% |
-| Escenas nuevas de una serie del entrenamiento | 223 | 94,6% | 91,9% |
-| Serie nunca vista, un clip de pelea* | 162 | 90,7% | 93,2% |
-
-\* Etiquetado por un modelo de IA (Claude) con los fotogramas barajados y antes de ejecutar Koma; la ventaja de Koma es de solo 4 pares. La model card señala que, tras esa prueba, se añadió el paso 4 (regla de umbral de ruido), lo que eleva a Koma a 96,0% en las escenas nuevas; se reporta 91,9% por haberse introducido después de observar los errores. La línea base tonta (dar siempre la respuesta más frecuente) ronda el 61% en ambas pruebas nuevas.
+Notas de los resultados: las métricas son precisión a nivel de par de fotogramas. El paso heurístico 5 (cambio puntual) cuesta 4 pares de 789 en los 7 clips de test (3 en la versión fire) y ayuda a subir a 160/161 pares en una escena de conversación. Tras el test de nuevas escenas se añadió el paso 4, que sube la cifra a 96,0 % en ese conjunto, pero se reporta 91,9 % porque el ajuste se hizo tras observar los errores. Con fuego intenso solo acierta 65 de 104 pares. El clip de "serie nunca vista" fue etiquetado por un LLM (Claude) con los fotogramas desordenados y antes de ejecutar Koma; la ventaja es de solo 4 pares. Pista base de "responder siempre la clase más común": ~61 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: prácticamente nula; el modelo pesa 25.445 parámetros y opera sobre 14 números por par de fotogramas, así que cabe en CPU sin problemas. El coste dominante es el preprocesado de vídeo (OpenCV), no la red.
-- GPU recomendadas: ninguna en particular; la model card indica explícitamente que funciona en un portátil corriente sin tarjeta gráfica. Con GPU (por ejemplo, una RTX 4090) el cuello de botella seguiría siendo la lectura y decodificación del vídeo.
-- ¿Cabe en GPU de consumo? Sí, de forma trivial; también en CPU.
-- Opciones de despliegue: script `koma.py` junto a `model.safetensors` con `torch`, `numpy`, `opencv-python` y `safetensors`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles. La salida de ejemplo de la model card procesa 117 fotogramas; no se indica tiempo de ejecución.
-- Tamaño del repositorio en el Hub: 0,0 GB (los pesos son de unos pocos kilobytes).
+- VRAM: no disponible como requisito de GPU; 25.444 parámetros en fp32 ocupan unos 100 KB. Es un modelo de CPU por diseño.
+- CPU: cualquier máquina con Python 3, `torch`, `numpy`, `opencv-python` y `safetensors`; corre en un portátil sin tarjeta gráfica.
+- GPU: no necesaria. Funciona igualmente sobre A100, H100, RTX 4090 o similares si se desea, pero no aporta.
+- Despliegue: script `koma.py` incluido en el repositorio de Hugging Face (descargar `koma.py`, `model.safetensors` y `model_fire.safetensors` en la misma carpeta). No hay integración documentada con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles como cifras publicadas; el cuello de botella será la decodificación y el preprocesado de vídeo con OpenCV, no la red.
+- Repo de pesos: 0,0 GB según Hugging Face.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables en la información disponible. La línea base que el propio autor reporta es un conjunto de reglas escritas a mano, con los resultados de precisión ya listados en la sección de benchmarks (90,1% / 94,6% / 90,7% frente a 94,7% / 91,9% / 93,2% para Koma). No hay datos de otros clasificadores de *timing* de animación para establecer una comparativa.
+| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Koma (original) | 5 CNN 1D sobre 14 medidas | 25.445 | Pares de fotogramas a ~24 fps | MIT | Hugging Face + GitHub |
+| Koma fire | 5 CNN 1D sobre 22 medidas | 34.085 | Igual, optimizado para fuego/humo | MIT | Hugging Face + GitHub |
+| Baseline de reglas (proyecto Lrb-Lens) | Heurística | 0 | Igual | MIT (repo) | GitHub |
+| Modelos genéricos de clasificación de vídeo (p. ej. VideoMAE, TimeSformer) | Transformer de vídeo | Decenas de millones | Clips cortos, sin timing por fotograma | Variable | Hugging Face / papers |
+
+No se han publicado comparativas formales frente a modelos de clasificación de vídeo estándar; la única línea base reportada es el sistema de reglas manuales del propio autor, con precisión 90,1 % (validación cruzada) y 94,6 % (nuevas escenas), frente a 94,7 % y 91,9 % de Koma. Los modelos genéricos de clasificación de vídeo no están diseñados para esta tarea de detección de dibujo nuevo por fotograma, por lo que no son comparables directamente.
 
 ## Limitaciones y advertencias
 
-- Fuego y humo: en la serie no vista, 10 de sus 11 errores procedieron de efectos moviéndose detrás de un personaje inmóvil, que el modelo contabilizó como dibujos nuevos.
-- Falla al detectar algunos dibujos nuevos en peleas oscuras y rápidas y durante movimientos de cámara veloces.
-- Entrenado con muy pocos clips (7), etiquetados por una sola persona, y evaluado con un único clip de una serie nueva: el rendimiento fuera de esa distribución es incierto.
-- Un *hold* no significa que nada se mueva: un movimiento de cámara rápido sobre un solo dibujo también cuenta como *hold*.
-- Asume unos ~24 fotogramas por segundo; `koma.py` no convierte otras velocidades ni detecta cortes de plano (el proyecto completo sí lo hace, por lo que sus resultados pueden diferir ligeramente).
-- No reconoce personajes ni objetos.
-- Riesgo de sobreajuste a los estilos de los 7 clips de entrenamiento; la model card admite que las reglas manuales superan a Koma en escenas nuevas de una serie vista.
-- Licencia MIT, permisiva para uso comercial, pero los clips de entrenamiento no se distribuyen, por lo que no se puede reproducir exactamente el entrenamiento.
-- No se reportan sesgos sociales ni de idioma (el modelo no procesa texto), pero sí un sesgo hacia el estilo de animación de los clips de entrenamiento.
+- Fuego y humo: en la serie no vista, 10 de los 11 errores del original provienen de efectos que se mueven detrás de un personaje quieto y se cuentan como dibujos nuevos. La variante fire mejora en esos clips (87,1 %) pero empeora en clips sin efectos (92,7 % frente a 94,8 %).
+- Falla en luchas oscuras y rápidas y en movimientos de cámara veloces, donde se le escapan dibujos nuevos.
+- Entrenado y evaluado con muy pocos clips (7 para el original, 21 para fire), por lo que cabe esperar sorpresas con estilos de animación muy diferentes.
+- Los conjuntos de test se han reutilizado durante el desarrollo, así que una evaluación limpia puede dar cifras más bajas.
+- Un *hold* no implica que no se mueva nada: un desplazamiento rápido de cámara sobre un único dibujo también se clasifica como hold.
+- Asume ~24 fps; `koma.py` no convierte otras tasas ni detecta cortes de plano, por lo que los resultados pueden diferir ligeramente de la aplicación completa.
+- No reconoce personajes, objetos ni texto.
+- El paso heurístico 5 puede confundir un destello de luz con un dibujo nuevo.
+- Dependencia de etiquetado manual de una sola persona y, en un clip de test, de etiquetas generadas por un LLM.
+- Licencia MIT: permite uso comercial y modificación, con atribución y sin garantía; los clips de entrenamiento no se distribuyen por derechos de autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HailLRBSama/koma
-- Código del proyecto Lrb-Lens: https://github.com/lrb69/lrb-lens
-- Etiquetas de datos: https://github.com/lrb69/lrb-lens/tree/main/data
+- Proyecto Lrb-Lens (código): https://github.com/lrb69/lrb-lens
+- Etiquetas de entrenamiento: https://github.com/lrb69/lrb-lens/tree/main/data
 - Demo en vivo: https://lrb-lens.vercel.app

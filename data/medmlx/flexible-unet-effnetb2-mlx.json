@@ -5,17 +5,18 @@
   "author": "MedMLX",
   "url": "https://huggingface.co/MedMLX/flexible-unet-effnetb2-mlx",
   "created_at": "2026-10-13T01:43:42.000Z",
-  "updated_at": "2026-12-24T22:51:29.000Z",
+  "updated_at": "2027-01-01T02:40:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
-  "library": "mlx",
+  "library": "medmlx",
   "languages": [
     "en"
   ],
   "tags": [
-    "mlx",
+    "medmlx",
     "flexible-unet",
+    "mlx",
     "native-mlx",
     "apple-silicon",
     "medical-imaging",
@@ -32,12 +33,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 140,
+  "downloads_30d": 142,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 46323007,
-  "storage_human": "46 MB",
+  "storage_bytes": 47024723,
+  "storage_human": "47 MB",
   "context_length": null,
   "base_model": "MONAI/endoscopic_tool_segmentation",
   "formats": [

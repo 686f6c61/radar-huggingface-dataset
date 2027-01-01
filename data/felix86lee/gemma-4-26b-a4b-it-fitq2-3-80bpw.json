@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "felix86lee/Gemma-4-26B-A4B-it-FITQ2-3.80bpw",
+  "slug": "felix86lee-gemma-4-26b-a4b-it-fitq2-3-80bpw",
+  "author": "felix86lee",
+  "url": "https://huggingface.co/felix86lee/Gemma-4-26B-A4B-it-FITQ2-3.80bpw",
+  "created_at": "2026-12-30T14:41:13.000Z",
+  "updated_at": "2027-01-01T03:44:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gemma4",
+    "fitq",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5204518958,
+  "parameters_human": "5.20B",
+  "storage_bytes": 14421818778,
+  "storage_human": "14.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

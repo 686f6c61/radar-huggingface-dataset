@@ -2,110 +2,121 @@
 
 ## Resumen
 
-Carbon-X-ROCmFPX es una cuantización en formato GGUF del modelo HuggingFaceBio/Carbon-X, un modelo de lenguaje de 14.800 millones de parámetros especializado en comprensión y generación de ADN. La cuantización la publica el usuario Harsha001 y utiliza los tipos de peso de baja precisión ROCmFPX, un fork de llama.cpp orientado a GPU AMD (Vulkan y HIP/ROCm), con variantes ROCmFP4 optimizadas para Strix Halo (gfx1151).
+Carbon-X-ROCmFPX es la cuantización de Carbon-X, un modelo de lenguaje de 14.800 millones de parámetros (14,8B) desarrollado por Hugging Face Bio para la comprensión y generación de secuencias de ADN, publicada por el usuario Harsha001 en formato GGUF con los tipos de peso propietarios ROCmFPX de baja precisión, orientados a GPU AMD (Vulkan y HIP/ROCm). El modelo base resuelve una tarea poco común: aceptar ADN crudo en un mensaje de chat y responder en inglés sobre efectos de variantes, regiones reguladoras, grupos de organismos o predicción de bases siguientes.
 
-El modelo resuelve un problema muy concreto: aceptar secuencias de ADN en bruto dentro de un mensaje de chat convencional y responder en inglés sobre efectos de variantes, regiones reguladoras, grupos de organismos o siguientes bases. Su relevancia radica en combinar un tokenizador híbrido que detecta y segmenta automáticamente secuencias de bases en tokens de 6 nucleótidos con un formato de cuantización de 4 y 6 bits pensado para ejecutarse en hardware AMD con memoria unificada.
+La relevancia de esta ficha es doble. Por un lado, documenta una técnica de cuantización poco extendida (ROCmFP4/ROCmFPX) con mediciones explícitas de divergencia KL frente al modelo BF16 tanto en texto como en ADN. Por otro lado, el repositorio está **archivado**: los ficheros se eliminaron el 31 de diciembre de 2026 y ya no se pueden descargar, aunque la página permanece como documentación. Las cifras de descarga acumulada al retirarse fueron 5.236 (4.065 en el recuento de la API de Hugging Face).
 
-El repositorio ocupa 45 GB e incluye cuatro archivos (8 bits, 6 bits y dos variantes de 4 bits) con métricas de divergencia KL frente al modelo BF16 de referencia. El autor recomienda el archivo de 6 bits (`Q6_0_ROCMFPX`) por su fidelidad al original en ADN.
+El contexto de entrenamiento (nativo) soportado por los ajustes recomendados es de 40.960 tokens, y el tokenizador híbrido distingue tramos de A/C/G/T y los corta automáticamente en tokens de 6 bases.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base HuggingFaceBio/Carbon-X; tokenizador híbrido de ADN) |
-| Parametros totales | 14.822.046.720 (14,8 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 40960`) |
-| Tipos de cuantizacion | Q8_0_ROCMFPX (8 bits), Q6_0_ROCMFPX (6 bits), Q4_0_ROCMFP4_STRIX (4 bits), Q4_0_ROCMFP4_FAST (4 bits) |
+| Arquitectura | no disponible en la información proporcionada (modelo base de Hugging Face Bio; el fork ROCmFPX de llama.cpp menciona soporte de tokenizador híbrido de ADN) |
+| Parámetros totales | 14,8B (según descripción del modelo base) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 40.960 tokens (valor usado en el comando de ejecución recomendado, `-c 40960`) |
+| Tipos de cuantización | ROCmFPX `Q8_0_ROCMFPX` (8 bits), `Q6_0_ROCMFPX` (6 bits, listado como `Q6_K`), `Q4_0_ROCMFP4_STRIX` (4 bits, receta para Strix Halo `gfx1151`), `Q4_0_ROCMFP4_FAST` (4 bits, una escala por bloque); tensores de embedding y salida en `Q8_0` estándar. `Q3_0_ROCMFPX` fue calculado pero no publicado |
 | Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tipos propietarios ROCmFPX; requiere fork de llama.cpp) |
+| Formato de pesos | GGUF (tipos de peso exclusivos de ROCmFPX; no cargan en llama.cpp estándar, LM Studio ni Ollama) |
 
-## Arquitectura y entrenamiento
+Tamaño de los ficheros publicados:
 
-No se dispone de detalles sobre la arquitectura interna del modelo base HuggingFaceBio/Carbon-X en la información proporcionada. Lo que sí se documenta es que el modelo fue post-entrenado y evaluado con el modo de razonamiento desactivado (etiquetas think deshabilitadas mediante `enable_thinking: false`), y que los ajustes de muestreo recomendados por Hugging Face Bio son temperatura 0,6, top-p 0,95, top-k 20 y min-p 0.
-
-La innovación técnica destacable de esta cuantización es el soporte del tokenizador híbrido de ADN en el fork ROCmFPX: las secuencias de A/C/G/T en el prompt se etiquetan como ADN y se dividen automáticamente en tokens de 6 bases. El autor verificó sobre 9 cadenas de prueba (ejemplos de la model card, bases en minúscula, longitudes no múltiplos de 6, códigos de ambigüedad como `N`, bloques separados por espacios, palabras cortas como "CAT", el formato de chat y 1.000 bases de ADN humano) que llama.cpp producía exactamente los mismos token ids que el tokenizador Python de Hugging Face Bio.
-
-El proceso de cuantización consistió en convertir el modelo a BF16, generar una matriz de importancia sobre texto de calibración general (`calibration_datav3`, fragmentos de 512 tokens) y cuantizar con `llama-quantize --imatrix`. En los archivos de 4 bits, los tensores de embedding y de salida (que contienen los tokens de ADN) se mantienen en `Q8_0` estándar; con esos tensores a 4 bits los archivos eran 0,6 GB más pequeños pero claramente peores (KLD en ADN de 0,129 y coincidencia de top-1 del 63,0 %), por lo que no se publicaron. La variante `Q3_0_ROCMFPX` (8,5 GB, KLD de texto 0,134 y KLD de ADN 0,169) tampoco se publicó por alejarse demasiado del BF16.
-
-## Capacidades
-
-- Generación de texto en inglés a partir de prompts que pueden incluir secuencias de ADN en bruto.
-- Predicción de efectos de variantes (variant effect prediction): el modelo identifica la posición del cambio y describe la consecuencia, por ejemplo "The variant changes position 21 from A to T, so GAG becomes GTG".
-- Análisis de regiones reguladoras y clasificación de grupos de organismos.
-- Predicción de siguientes bases en secuencias genómicas.
-- Tokenización híbrida automática de ADN: detecta tramos de A/C/G/T y los segmenta en tokens de 6 bases sin preprocesado manual.
-- Etiquetas think soportadas pero desactivadas por defecto; el modelo se post-entrenó y evaluó sin razonamiento explícito.
-- Conversación multi-turno en formato chat (compatible con `--jinja` y plantilla de chat en llama.cpp).
-- Soporte de tool calling, agentes y capacidades multimodales: no disponible en la información proporcionada.
-
-## Casos de uso
-
-- Anotación preliminar de variantes en pipelines de genómica: el modelo recibe un fragmento de referencia y una variante en formato de texto y devuelve una descripción en inglés del cambio y su efecto local, útil como primera pasada antes de validación con herramientas especializadas.
-- Asistente de exploración de secuencias para investigadores: permite pegar directamente tramos de ADN en un chat y preguntar por regiones reguladoras o grupos de organismos sin escribir código de tokenización, gracias al tokenizador híbrido.
-- Predicción de siguientes bases en tareas de modelado de lenguaje genómico: el modelo puede completar secuencias de ADN y servir como línea base en experimentos de continuación de genoma.
-- Despliegue local en estaciones de trabajo con GPU AMD: los archivos de 4 bits (8,7 GB) y 6 bits (12,2 GB) caben en GPUs de consumo con 12-16 GB o en equipos con memoria unificada como Strix Halo, lo que permite trabajar con datos genómicos potencialmente sensibles sin salir del equipo.
-- Integración en servidores de inferencia autoalojados: `llama-server` del fork ROCmFPX expone una API compatible con endpoints de chat y admite contextos de hasta 40.960 tokens según el ejemplo de ejecución, adecuado para fragmentos genómicos largos.
-- Evaluación comparativa de cuantizaciones: las métricas de KLD y coincidencia de top-1 publicadas permiten a un equipo decidir entre fidelidad (8 bits, 15,3 GB) y huella de memoria (4 bits, 8,7 GB) según su presupuesto de VRAM.
-- Educación y divulgación en bioinformática: el modelo responde en inglés sobre cambios concretos en una secuencia, lo que facilita explicar conceptos de variantes a audiencias no expertas.
-
-## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor indica explícitamente que las métricas publicadas miden cuánto cambia cada cuantización las predicciones del modelo, no la exactitud en tareas.
-
-Métricas de fidelidad frente al BF16 (perplejidad 9,2710 en WikiText-2 y 1446,4 en ADN humano):
-
-| Archivo | Tamano | Text KLD | Text same top | DNA KLD | DNA same top |
+| Fichero | Tamaño | KLD texto | Same top texto | KLD ADN | Same top ADN |
 |---|---:|---:|---:|---:|---:|
 | `Carbon-X-Q8_0_ROCMFPX.gguf` | 15,3 GB | 0,0032 | 97,24 % | 0,0238 | 79,54 % |
 | `Carbon-X-Q6_K_ROCMFPX.gguf` | 12,2 GB | 0,0084 | 95,57 % | 0,0290 | 78,72 % |
 | `Carbon-X-Q4_0_ROCMFP4_STRIX.gguf` | 8,7 GB | 0,0721 | 88,78 % | 0,0968 | 71,85 % |
 | `Carbon-X-Q4_0_ROCMFP4_FAST.gguf` | 8,7 GB | 0,0734 | 88,68 % | 0,0963 | 72,01 % |
 
-Referencia comparativa: un `Q4_K_M` estándar (9,6 GB, misma matriz de importancia y embedding/salida en `Q8_0`) midió KLD de texto 0,0334 y KLD de ADN 0,0486, aproximadamente la mitad de pérdida que los archivos ROCmFPX de 4 bits. Para 4 bits sin necesidad de los tipos ROCmFPX, el autor recomienda el `carbon-x-q4_k_m.gguf` de Hugging Face Bio.
+## Arquitectura y entrenamiento
+
+La información disponible no detalla la arquitectura interna del modelo base Carbon-X (tipo de transformer, número de capas, cabezas de atención ni composición del dataset). Sí se sabe que fue post-entrenado y evaluado con el modo de razonamiento desactivado (`enable_thinking: false`), y que el tokenizador es híbrido: llama.cpp upstream (PR #30825) etiqueta las secuencias de bases A/C/G/T en el prompt y las divide en tokens de 6 bases, de forma que el propio modelo consume ADN como entrada. En 9 cadenas de prueba (ejemplos de la model card, bases en minúscula, longitudes no múltiplos de 6, códigos `N` y de ambigüedad, bloques separados por espacios, palabras cortas como "CAT", el formato de chat y 1.000 bases de ADN humano), el tokenizador del fork produjo exactamente los mismos ids que el tokenizador Python de Hugging Face Bio.
+
+El proceso de cuantización es reproducible y está documentado: conversión a BF16 con `convert_hf_to_gguf.py` del fork, generación de una importance matrix sobre texto de calibración general (`calibration_datav3`) en bloques de 512 tokens, y cuantización con `llama-quantize --imatrix` para cada tipo, usando `--token-embedding-type q8_0 --output-tensor-type q8_0` en los ficheros de 4 bits. Cuando esos tensores se bajaron a 4 bits, el fichero reducía 0,6 GB pero el ADN empeoraba claramente (KLD de ADN 0,129, same top 63,0 %), por lo que no se publicaron. Como referencia, un `Q4_K_M` estándar construido de la misma forma (9,6 GB) midió KLD de texto 0,0334 y KLD de ADN 0,0486, aproximadamente la mitad de pérdida que los ficheros de 4 bits ROCmFPX.
+
+## Capacidades
+
+- Generación de texto en inglés con entrada de secuencias de ADN crudo dentro del mensaje de chat.
+- Predicción de efectos de variantes (por ejemplo, cambios de una base en una ventana genómica).
+- Identificación de regiones reguladoras y grupos de organismos.
+- Predicción de bases siguientes en una secuencia.
+- Tokenización híbrida automática de tramos de ADN en tokens de 6 bases, con el fork ROCmFPX de llama.cpp.
+- Tarjeta y plantilla de chat compatibles con `--jinja`; el modelo funciona con razonamiento desactivado (flags de "thinking" desactivados mediante `--chat-template-kwargs`).
+- Ajustes de muestreo recomendados: temperatura 0,6, top-p 0,95, top-k 20, min-p 0.
+- No se documentan capacidades de tool calling, agentes, visión ni audio.
+
+## Casos de uso
+
+- Anotación asistida de variantes: introducir una ventana genómica con una variante concreta y obtener una descripción en lenguaje natural del cambio de base y su efecto local, como muestra el ejemplo de la model card ("...CCTGAGGAG..." a "...CCTGTGGAG...").
+- Triage de variantes en pipelines bioinformáticos: usar el modelo como paso de pre-clasificación sobre resultados de llamada de variantes, solo en entornos con el fork ROCmFPX compilado.
+- Etiquetado de regiones reguladoras: clasificar tramos de ADN candidatos procedentes de picos de ChIP-seq o de predicciones de elementos no codificantes.
+- Predicción de continuación de secuencia: generar bases siguientes en fragmentos de ADN para experimentos de diseño o para comprobar coherencia de secuencias.
+- Exploración educativa de genómica: chat interactivo en el que el usuario pega ADN y recibe explicaciones en inglés, útil para prototipos y demostraciones.
+- Investigación sobre cuantización de baja precisión: los ficheros y sus métricas de KLD permiten estudiar la degradación de un modelo especializado en ADN al pasar de 8 a 6 y 4 bits.
+- Evaluación de despliegue en GPU AMD: medir el comportamiento de los tipos ROCmFP4/ROCmFPX en hardware AMD con Vulkan o HIP/ROCm frente a cuantizaciones estándar.
+- Base para comparar tokenizadores: validar que el tokenizador híbrido de ADN del fork reproduce los ids del tokenizador Python de referencia.
+
+## Benchmarks y rendimiento
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card indica explícitamente que las métricas reportadas muestran cuánto cambia la predicción de cada fichero respecto a BF16, no la precisión en tareas. Las cifras publicadas son de divergencia:
+
+| Referencia BF16 | Perplejidad |
+|---|---:|
+| WikiText-2 (40 bloques de 512 tokens) | 9,2710 |
+| ADN humano (42 segmentos de 3.072 bases, cromosomas 1 a 22, GRCh38 vía Ensembl, bloques de 512 tokens) | 1.446,4 |
+
+| Fichero | KLD texto | Same top texto | KLD ADN | Same top ADN |
+|---|---:|---:|---:|---:|
+| `Q8_0_ROCMFPX` | 0,0032 | 97,24 % | 0,0238 | 79,54 % |
+| `Q6_K_ROCMFPX` | 0,0084 | 95,57 % | 0,0290 | 78,72 % |
+| `Q4_0_ROCMFP4_STRIX` | 0,0721 | 88,78 % | 0,0968 | 71,85 % |
+| `Q4_0_ROCMFP4_FAST` | 0,0734 | 88,68 % | 0,0963 | 72,01 % |
+| `Q4_K_M` estándar (comparación, 9,6 GB) | 0,0334 | no disponible | 0,0486 | no disponible |
+| `Q3_0_ROCMFPX` (no publicado, 8,5 GB) | 0,134 | no disponible | 0,169 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 15,3 GB (8 bits), 12,2 GB (6 bits), 8,7 GB (4 bits), más el margen para la caché KV según longitud de contexto (el ejemplo usa 40.960 tokens).
-- GPU recomendadas: AMD con soporte ROCm/HIP o Vulkan; el autor cita explícitamente `gfx1151` (Strix Halo) para la variante `STRIX` y `gfx1100` (RX 7900) como objetivo de compilación.
-- Cabe en GPU de consumo: sí, los archivos de 4 bits (8,7 GB) y 6 bits (12,2 GB) caben en GPUs con 12-16 GB de VRAM; el de 8 bits requiere al menos 16 GB.
-- Opciones de despliegue: únicamente el fork ROCmFPX de llama.cpp (`llama-server`), compilado con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`. llama.cpp estándar, LM Studio y Ollama no reconocen estos tipos de peso; para ellos hay que usar `Carbon-X-GGUF` de Hugging Face Bio.
-- Latencia y throughput: no disponible para este modelo. El autor menciona de pasada que otro modelo distinto (DeepSeek-V4.1-Flash-1214) alcanza unos 21 tokens por segundo en un Strix Halo de 128 GB, dato que no aplica a Carbon-X.
-- Advertencia del autor: estos archivos no se han probado todavía en hardware AMD.
+- VRAM estimada: coherente con el tamaño de cada fichero más la caché KV para 40.960 tokens; los tamaños de fichero van de 8,7 GB (4 bits) a 15,3 GB (8 bits). No se publican cifras de VRAM de inferencia verificadas.
+- La model card indica que **los ficheros no se habían probado en hardware AMD** en el momento de la publicación, pese a estar orientados a GPU AMD.
+- Se mencionan objetivos de compilación `gfx1151` (Strix Halo) y `gfx1100` (RX 7900), compilando con `-DGGML_HIP=ON -DAMDGPU_TARGETS=...` o con `-DGGML_VULKAN=ON`.
+- No hay datos de si el modelo cabe en GPU de consumo: los ficheros de 4 bits (8,7 GB) son los únicos con posibilidad de encajar en tarjetas de 12-16 GB para contextos reducidos; el de 8 bits (15,3 GB) no cabría en 16 GB con contexto amplio.
+- Opciones de despliegue: exclusivamente el fork ROCmFPX de llama.cpp (`llama-server` con `-ngl 999 -c 40960 --jinja`). **No** cargan en llama.cpp estándar, LM Studio ni Ollama; para esos entornos, la alternativa es `HuggingFaceBio/Carbon-X-GGUF`.
+- Latencia y throughput: no disponibles para este modelo; la model card solo menciona, para otro modelo distinto (DeepSeek-V4.1-Flash-1214, 128 GB Strix Halo), unos 21 tokens por segundo medidos por la comunidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Carbon-X-ROCmFPX (este) | 14,8 B | no disponible | GGUF ROCmFPX (4/6/8 bits) | Apache 2.0 | Solo fork ROCmFPX de llama.cpp |
-| HuggingFaceBio/Carbon-X (BF16) | 14,8 B | no disponible | BF16 (safetensors) | Apache 2.0 | Hugging Face, requiere GPU con BF16 |
-| HuggingFaceBio/Carbon-X-GGUF | 14,8 B | no disponible | GGUF estándar (incluye Q4_K_M) | Apache 2.0 | llama.cpp estándar, LM Studio, Ollama |
-| Carbon-X Q4_K_M (referencia del autor) | 14,8 B | no disponible | GGUF Q4_K_M (9,6 GB) | Apache 2.0 | llama.cpp estándar; mejor fidelidad que los 4 bits ROCmFPX |
+| Harsha001/Carbon-X-ROCmFPX | 14,8B (base) | 40.960 | GGUF ROCmFPX (solo fork) | Apache 2.0 | Archivado, descargas retiradas el 31-12-2026 |
+| HuggingFaceBio/Carbon-X | 14,8B | no disponible | BF16 (Hugging Face) | Apache 2.0 (según derivado) | Activo |
+| HuggingFaceBio/Carbon-X-GGUF | 14,8B | no disponible | GGUF estándar (`Q4_K_M` 9,6 GB) | Apache 2.0 | Activo |
+| ROCmFPX `Q4_K_M` de referencia | 14,8B | 40.960 | GGUF estándar | Apache 2.0 | Comparación interna de la model card |
 
-No se dispone de comparación con otros modelos de lenguaje genómico en la información proporcionada.
+No se dispone de modelos comparables de la misma categoría (modelos de lenguaje para ADN) con datos verificados en la información proporcionada; la comparativa se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- El autor anuncia (13 de diciembre de 2026) que los archivos del repositorio se eliminarán en una o dos semanas para dejar espacio a modelos más nuevos; el repositorio y el README permanecerán como documentación.
-- Los archivos solo cargan en una compilación ROCmFPX de llama.cpp; no funcionan en llama.cpp estándar, LM Studio ni Ollama.
-- No se han probado en hardware AMD, según el propio autor.
-- No es una versión oficial de Hugging Face Bio; todo el mérito del modelo corresponde a sus autores.
-- El archivo de 6 bits se llama `Q6_K` para que Hugging Face lo liste como cuantización de 6 bits, pero sus pesos son del tipo `Q6_0_ROCMFPX`, no un `Q6_K` estándar, y requieren el mismo fork.
-- Los archivos de 4 bits pierden claramente más fidelidad en ADN que el de 6 bits (KLD de ADN 0,0968 frente a 0,0290); para 4 bits sin los tipos ROCmFPX, el `Q4_K_M` de Hugging Face Bio es mejor opción.
-- La secuencia genómica bruta es casi aleatoria, por lo que la coincidencia de top-1 en ADN es baja incluso en 8 bits (79,54 %); el autor recomienda comparar KLD en esa tarea.
-- El modelo solo está documentado en inglés; el soporte de otros idiomas no disponible.
-- Riesgo de alucinación en predicciones biológicas: las métricas publicadas no miden exactitud en tareas, solo divergencia respecto al BF16, por lo que no hay garantía de corrección en anotaciones de variantes.
-- El modo de razonamiento está desactivado por defecto y el modelo se post-entrenó sin él; activarlo puede degradar la calidad.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de cambios.
+- Los ficheros fueron eliminados el 31 de diciembre de 2026; el repositorio no es utilizable salvo que se conserve una copia local.
+- No es una publicación oficial de Hugging Face Bio y no está afiliada a sus autores originales.
+- Los ficheros solo cargan con el fork ROCmFPX de llama.cpp; los tipos de peso no existen en llama.cpp estándar, LM Studio ni Ollama.
+- No se habían probado en GPU AMD en el momento de la publicación.
+- El modelo solo admite inglés como idioma de salida.
+- La precisión de tareas no se midió: las métricas publicadas son de divergencia respecto a BF16, no de exactitud.
+- En ADN la perplejidad BF16 es alta (1.446,4) y el modelo rara vez está seguro del token siguiente; el "same top" es bajo incluso en 8 bits, por lo que conviene mirar KLD y no ese porcentaje.
+- Los ficheros de 4 bits tienen aproximadamente el doble de pérdida que un `Q4_K_M` estándar; la model card recomienda `Q6_0_ROCMFPX` y, si se necesita 4 bits sin ROCmFPX, `carbon-x-q4_k_m.gguf`.
+- La cuantización `Q3_0_ROCMFPX` no se publicó por alejarse demasiado del BF16 (KLD de texto 0,134 y de ADN 0,169).
+- Los recuentos de parámetros proceden del modelo base y no están verificados para este repositorio; no se deben inferir tamaños de peso o VRAM de ellos.
+- Riesgo de alucinación: no cuantificado en la información disponible; en un dominio como la genómica clínica, cualquier salida debe validarse con herramientas de referencia.
+- Licencia Apache 2.0 en el repositorio derivado; conviene verificar la licencia efectiva del modelo base y las restricciones del fork ROCmFPX antes de un uso en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Harsha001/Carbon-X-ROCmFPX
+- Repositorio (archivado): https://huggingface.co/Harsha001/Carbon-X-ROCmFPX
 - Modelo base: https://huggingface.co/HuggingFaceBio/Carbon-X
 - GGUF oficial del modelo base: https://huggingface.co/HuggingFaceBio/Carbon-X-GGUF
-- Fork ROCmFPX (charlie12345): https://github.com/charlie12345/ROCmFPX
-- Fork ROCmFPX (HV3002): https://github.com/HV3002/ROCmFPX
-- PR de llama.cpp con el tokenizador híbrido de ADN: https://github.com/ggml-org/llama.cpp/pull/30825
-- Modelo mencionado en el aviso del README: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
+- Fork ROCmFPX (primero citado): https://github.com/charlie12345/ROCmFPX
+- Fork ROCmFPX (usado para cuantizar): https://github.com/HV3002/ROCmFPX
+- PR de llama.cpp upstream para el tokenizador híbrido de ADN: https://github.com/ggml-org/llama.cpp/pull/30825
+- Modelo mencionado en la model card (no relacionado): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

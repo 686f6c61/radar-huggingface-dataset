@@ -2,104 +2,100 @@
 
 ## Resumen
 
-`litetune/smolvla-libero-onnx` es una conversión a ONNX Runtime del modelo de política robótica SmolVLA LIBERO (`lerobot/smolvla_libero`), desarrollado por el usuario litetune a partir del modelo base de LeRobot. SmolVLA es un modelo visión-lenguaje-acción (VLA) compacto: recibe dos imágenes de cámara, el estado del robot (8 valores) y una instrucción en lenguaje natural, y devuelve los siguientes 50 pasos de acción (7 valores cada uno). Este checkpoint resuelve el problema del despliegue de políticas robóticas fuera del entorno PyTorch original, exportando el muestreador de acciones completo como un único grafo ONNX en tres precisiones.
+SmolVLA es un modelo compacto de vision-lenguaje-accion (VLA) para robotica, desarrollado en el ecosistema LeRobot de Hugging Face. Esta ficha corresponde a la variante `litetune/smolvla-libero-onnx`, una conversion a ONNX Runtime del checkpoint `lerobot/smolvla_libero`, que a su vez es un policy de robot entrenado a partir de `lerobot/smolvla_base` sobre el dataset `lerobot/libero`.
 
-El modelo se publica en tres variantes (fp32, fp16 e int4) con tamaños de 1,63 GB, 815 MB y 349 MB respectivamente, lo que permiten ejecutarlo en hardware más modesto, incluidos CPU y dispositivos periféricos mediante ONNX Runtime. Es relevante porque facilita la integración de políticas VLA en pipelines de inferencia locales sin depender de PyTorch, manteniendo acciones equivalentes a la política original (diferencias medias de 6e-7 en fp32, 7e-5 en fp16 y 0,033 en int4 en unidades de acción normalizadas). La tarea objetivo es LIBERO, un benchmark estándar de manipulación robótica con instrucciones lingüísticas.
+El modelo recibe dos imagenes de camara, el estado del robot (8 valores) y una instruccion en lenguaje natural, y devuelve los siguientes 50 pasos de accion (7 valores cada uno). Su relevancia radica en que permite ejecutar policies de robotica en dispositivos con recursos limitados, sin necesidad de PyTorch, mediante ONNX Runtime en tres precisiones: fp32 (1,63 GB), fp16 (815 MB) e int4 (349 MB).
+
+La conversion ha sido realizada por litetune con `litetune convert onnx`, y el propio autor proporciona metricas de paridad frente al policy original en PyTorch, medidas sobre la CPU de un Apple M5 Pro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (visión-lenguaje-acción), exportada como grafo ONNX único (ONNX Runtime) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | Máximo 48 tokens para la instrucción (tokenización con newline y padding a 48); el estado se padea a 32 valores |
-| Tipos de cuantizacion | fp32, fp16, int4 |
-| Idiomas soportados | no disponible (instrucciones en lenguaje natural; el tokenizador viene de HuggingFaceTB/SmolVLM2-500M-Video-Instruct) |
+| Arquitectura | Modelo VLA (vision-lenguaje-accion) basado en SmolVLA con flujo de matching para muestreo de acciones |
+| Parametros totales | No disponible (tamano del artefacto: 2,8 GB el repo completo; 1,63 GB en fp32) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (instruccion tokenizada con maximo de 48 tokens; horizonte de accion de 50 pasos) |
+| Tipos de cuantizacion | fp32, fp16, int4 (GPTQ con escalas) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`); ficheros de normalización en safetensors |
+| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`), normalizadores en safetensors |
 
 ## Arquitectura y entrenamiento
 
-SmolVLA es un modelo compacto de visión-lenguaje-acción que combina un codificador de imágenes, un codificador de texto y un decodificador de acciones que genera trayectorias mediante flow matching. La política base (`lerobot/smolvla_libero`) se entrenó con LeRobot a partir de `lerobot/smolvla_base` sobre el dataset `lerobot/libero`, orientado a tareas de manipulación robótica con instrucciones en lenguaje natural. La entrada consta de dos cámaras (`observation.images.camera1` y `camera2`), el estado del robot (8 valores, normalizado y padeado a 32) y los tokens de la instrucción (48 tokens); la salida son 50 acciones de 7 valores cada una.
+SmolVLA es un modelo de vision-lenguaje-accion que combina un codificador visual con un modelo de lenguaje y un modulo de generacion de acciones basado en flow matching. El policy original (`lerobot/smolvla_libero`) fue entrenado con LeRobot a partir de `lerobot/smolvla_base` sobre el dataset `lerobot/libero`. El tokenizador asociado en el ejemplo de uso es el de `HuggingFaceTB/SmolVLM2-500M-Video-Instruct`.
 
-La conversión a ONNX encapsula todo el muestreador de acciones (incluida la inicialización de flow matching mediante ruido) en un único grafo. El autor comparó las acciones resultantes contra la política original en PyTorch: diferencias máximas de 7e-6 en fp32, 7e-4 en fp16 y hasta 0,48 en int4 en casos puntuales (media de 0,033). Además, builds anteriores del mismo recipe (no los ficheros exactos de este repo) lograron 81,5 % de éxito en tareas en fp16 frente al 82,0 % original (400 episodios), sin diferencias estadísticamente claras. No se especifican datos de RLHF, DPO ni volumen de tokens de entrenamiento.
+La conversion a ONNX se ha realizado con `litetune convert onnx` a partir de la revision `1611e7bf` de `lerobot/smolvla_libero`. Cada carpeta de cuantizacion contiene un unico grafo `model.onnx` que engloba todo el muestreador de acciones, junto con los ficheros de normalizacion del policy y un `convert.json` con la interfaz del grafo, la paridad frente a PyTorch y el sha256 de cada fichero. La cuantizacion int4 emplea GPTQ con escalas.
+
+La interfaz del grafo espera `image0` e `image1` en `[1, 3, 512, 512]` float32 en el rango [-1, 1], `image_mask` de forma `[1, 2]` booleana, `lang_tokens` y `lang_mask` en `[1, 48]`, `state` normalizado y rellenado a `[1, 32]` float32, y `noise` de forma `[1, 50, 32]` con distribucion normal estandar como arranque del flow matching. La salida `actions` tiene forma `[1, 50, 32]`, donde las 7 primeras columnas son la accion.
 
 ## Capacidades
 
-- Generación de acciones robóticas: produce los próximos 50 pasos de acción (7 valores cada uno) a partir de imágenes, estado y una instrucción en lenguaje natural.
-- Comprensión de instrucciones en lenguaje natural: la instrucción se tokeniza con el tokenizador de SmolVLM2-500M-Video-Instruct y se padea a 48 tokens.
-- Procesamiento de dos cámaras: entrada multimodal de imagen (`image0`, `image1`) con máscara de presencia de cámara.
-- Inicialización reproducible de flow matching mediante ruido: la misma semilla produce las mismas acciones.
-- Ejecución local en CPU con ONNX Runtime 1.32.0 (validado en Apple M5 Pro), sin dependencia de PyTorch.
-- Compatible con el pipeline de preprocesado de LeRobot para fotogramas cuadrados (LIBERO 256×256) y con padding apropiado para fotogramas no cuadrados.
-- Multilingüe, tool calling, agentes, visión general o thinking mode: no disponible en la información proporcionada.
+- Generacion de acciones de robot a partir de observaciones visuales, estado del robot e instruccion en lenguaje natural.
+- Politica de control multi-horizonte: devuelve 50 acciones por inferencia, 7 valores cada una.
+- Procesamiento de dos camaras simultaneas (`observation.images.camera1` y `camera2`) con mascara de presencia.
+- Comprension de instrucciones en lenguaje natural tokenizadas con SmolVLM2-500M-Video-Instruct.
+- Inferencia determinista dado el mismo ruido de flow matching: la misma entrada de ruido produce las mismas acciones.
+- Ejecucion en ONNX Runtime sin dependencia de PyTorch.
+- Tres niveles de precision intercambiables (fp32, fp16, int4) con metricas de paridad documentadas.
+- Soporte de ejecucion en CPU (probado en Apple M5 Pro).
+- No disponible: tool calling, capacidades de agente, razonamiento multi-paso, otras capacidades multimodales distintas de vision.
 
 ## Casos de uso
 
-- Manipulación robótica con instrucciones en lenguaje natural: el modelo traduce frases como "put the bowl on the plate" en trayectorias de 50 acciones, integrándose en el bucle de control de un robot a través de ONNX Runtime y sustituyendo al runtime PyTorch original.
-- Despliegue en robots con hardware limitado: la variante int4 (349 MB) permite ejecutar la política en CPU o dispositivos periféricos sin GPU, adecuada para prototipos con restricciones de memoria.
-- Validación de políticas en escritorio: el grafo ONNX único permite comprobar la equivalencia de acciones contra la política original en entornos offline (por ejemplo, Apple M5 Pro en CPU), facilitando el control de calidad antes de desplegar.
-- Integración en pipelines de inferencia estandarizados: al ser un fichero ONNX con ONNX Runtime, puede alimentarse desde servicios en Python, C++, C# o JavaScript, reduciendo la barrera de integración con el sistema operativo del robot.
-- Experimentación con tareas LIBERO: los investigadores pueden reproducir y comparar resultados del benchmark LIBERO (por ejemplo, 81,5 % de éxito en fp16 sobre 400 episodios) sin instalar la pila completa de LeRobot/PyTorch.
-- Sistemas de bajo consumo con cuantización agresiva: para aplicaciones donde la precisión es menos crítica y prima el tamaño, la variante int4 (349 MB) mantiene una precisión de tarea comparable según el autor (84,0 % vs. 83,5 % en un build de desarrollo).
-- Prototipado de agentes robóticos con dos cámaras: la entrada conjunta de dos vistas y máscara permite probar configuraciones mono- y multi-cámara en tareas de apilamiento y colocación de objetos.
+- Manipulacion robotica en brazos de laboratorio: el modelo genera los 50 pasos de accion siguientes a partir de dos camaras y una instruccion como "put the bowl on the plate", adecuado para tareas de pick-and-place en entornos controlados como LIBERO.
+- Despliegue en robotica de bajo coste: la variante int4 (349 MB) permite ejecutar el policy en dispositivos embebidos o CPU sin GPU, gracias a ONNX Runtime y a la ausencia de dependencia de PyTorch.
+- Evaluacion offline de policies: el formato ONNX con paridad medida frente a PyTorch permite comparar acciones entre implementaciones en pipelines de validacion automatizados.
+- Integracion en simuladores: al aceptar imagenes de 256 x 256 (LIBERO) y devolver tensores NumPy, el modelo se puede conectar directamente a entornos de simulacion para evaluar tareas de manipulacion.
+- Prototipado en portatiles: la variante fp16 (815 MB) permite ejecutar el policy en portatiles con Apple Silicon o CPU moderna, util para desarrollo e iteracion rapida de instrucciones.
+- Control multi-horizonte con replanteo periodico: los 50 pasos de accion por inferencia permiten reducir la frecuencia de llamada al modelo en bucles de control a baja frecuencia.
+- Investigacion en VLA: como punto de partida reproducible sobre `lerobot/smolvla_libero`, permite experimentar con cuantizacion y despliegue ONNX en entornos de investigacion academica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; el modelo es una política robótica, no un LLM generalista. Sí se proporcionan mediciones específicas de la conversión ONNX:
+No se han publicado resultados de benchmarks de tareas en la informacion disponible. El autor si documenta metricas de paridad de acciones frente al policy original en PyTorch, medidas con `litetune verify` sobre 10 chunks de accion de 2 episodios de LIBERO retenidos, en unidades de accion normalizadas y ejecutadas en CPU de Apple M5 Pro:
 
-| Modelo / build | Diferencia media (unidades normalizadas) | Diferencia máxima |
-|---|---|---|
-| `fp32/` | 0,0000006 | 0,000007 |
-| `fp16/` | 0,00007 | 0,0007 |
-| `int4/` | 0,033 | 0,48 |
-
-| Build | Éxito en tarea LIBERO | Episodios | Comparación |
+| Precision | Diferencia media | Diferencia maxima | Bytes (`model.onnx` + `.data`) |
 |---|---|---|---|
-| `fp16` (build anterior, 2026-12-17) | 81,5 % | 400 | 82,0 % original, sin diferencia clara |
-| `int4` (build de desarrollo) | 84,0 % | no disponible | 83,5 % original en esa ejecución, sin diferencia clara |
-
-Estas mediciones se realizaron en ONNX Runtime 1.32.0 sobre Apple M5 Pro en CPU, comparando contra la política original en PyTorch; no se han publicado datos para GPU ni para móviles.
+| fp32 | 5,99e-07 | 7,15e-06 | 1.626.862.216 |
+| fp16 | 7,07e-05 | 0,000663 | 814.632.889 |
+| int4 | 0,033 | 0,48 | No disponible en la informacion (carpeta de 349 MB) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser política compacta, la variante int4 (349 MB) cabe en menos de 1 GB en memoria; fp16 requiere aproximadamente 1 GB y fp32 en torno a 2 GB, incluyendo el grafo y los buffers de activación.
-- GPU recomendadas: no se especifican; el autor solo ha validado ejecución en CPU de Apple M5 Pro.
-- Cabe en GPU de consumo: previsiblemente sí, dada la huella de 349 MB–1,63 GB, pero no se ha publicado validación en GPUs concretas (RTX 4090, etc.).
-- Opciones de despliegue: ONNX Runtime 1.32.0 (CPUExecutionProvider validado). Otros execution providers (CUDA, CoreML, NNAPI) no están probados según el autor. LeRobot/PyTorch es la opción para la política original.
-- Latencia y throughput estimados: no disponibles; el autor no publica tiempos por acción.
-- Requisitos de software: `onnxruntime==1.32.0`, `transformers`, `pillow`, `safetensors`, `huggingface_hub` y `AutoTokenizer` de `HuggingFaceTB/SmolVLM2-500M-Video-Instruct`.
+- VRAM/tamano en disco segun cuantizacion: 1,63 GB en fp32, 815 MB en fp16 y 349 MB en int4 (carpetas completas con normalizadores).
+- GPU recomendadas: no disponible; el autor solo documenta ejecucion en CPU.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos ~2 GB de memoria libre para la variante fp32, y en GPUs de gama baja o integradas para fp16 e int4.
+- Opciones de despliegue: ONNX Runtime 1.32.0 (probado en CPU de Apple M5 Pro con `CPUExecutionProvider`); no se documentan otros backends.
+- Latencia y throughput: no disponibles.
+- Dependencias del quick start: `onnxruntime==1.32.0`, `transformers`, `pillow`, `safetensors`, `huggingface_hub` y el tokenizador de `HuggingFaceTB/SmolVLM2-500M-Video-Instruct`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Formato | Precisiones | Tamano | Licencia | Notas |
 |---|---|---|---|---|---|
-| `litetune/smolvla-libero-onnx` (este) | Política VLA ONNX | no disponible | Instrucción 48 tokens | Apache-2.0 | ONNX, fp32/fp16/int4 |
-| `lerobot/smolvla_libero` | Política VLA PyTorch (original) | no disponible | Instrucción 48 tokens | Apache-2.0 (base del conversor) | PyTorch/LeRobot/safetensors |
-| `lerobot/smolvla_base` | Modelo base VLA | no disponible | no disponible | no disponible en la información proporcionada | LeRobot |
+| litetune/smolvla-libero-onnx | ONNX | fp32, fp16, int4 | 1,63 GB / 815 MB / 349 MB | Apache-2.0 | Conversion ONNX del policy LIBERO, paridad medida frente a PyTorch |
+| lerobot/smolvla_libero | PyTorch (LeRobot) | No disponible | No disponible | No disponible en la informacion | Policy original del que deriva esta conversion |
+| lerobot/smolvla_base | No disponible | No disponible | No disponible | No disponible en la informacion | Modelo base sobre el que se entreno el policy LIBERO |
 
-La comparativa se limita a las relaciones directas reportadas por el autor (el checkpoint original y la base); no se han aportado datos de otros modelos VLA comparables en la información disponible.
+No se dispone de datos de otros modelos VLA comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo validado en ONNX Runtime 1.32.0 sobre CPU de Apple M5 Pro; los execution providers de GPU y móvil no han sido probados.
-- La variante int4 introduce un error máximo de 0,48 en unidades normalizadas de acción, muy superior al resto de precisiones (7e-6 en fp32); puede afectar al control en casos sensibles.
-- El preprocesado requiere reproduces fielmente los pasos de LeRobot (redimensionado a 512×512, escalado a [-1, 1], normalización con media/desviación del dataset, padding de estado a 32 y de tokens a 48); para imágenes no cuadradas LeRobot padea antes de redimensionar, y este repositorio solo lo ha verificado con fotogramas LIBERO cuadrados.
-- La instrucción tiene un límite efectivo de 48 tokens; instrucciones complejas o largas se truncan.
-- Sesgos no documentados en la model card.
-- Riesgo de alucinación: no aplicable en sentido estricto (salida numérica continua), pero la política puede generar trayectorias incorrectas ante instrucciones fuera de distribución del dataset LIBERO.
-- Licencia Apache-2.0: permite uso comercial con atribución y avisos de licencia, pero el autor no documenta términos adicionales ni limitaciones legales específicas para uso en robots reales.
-- Antes de usar en producción deben verificarse las acciones contra la política original con el protocolo de `litetune verify` (2 episodios LIBERO retenidos, 10 chunks de acción).
-- El fichero `model.onnx.data` contiene los pesos: es necesario descargar la carpeta completa de cada variante, no solo el `.onnx`.
+- El modelo esta especializado en el dataset LIBERO y en instrucciones de manipulacion; no es un modelo de proposito general.
+- La cuantizacion int4 introduce una diferencia maxima de 0,48 en unidades de accion normalizadas frente al policy original, lo que puede afectar a la precision del control en tareas sensibles; fp16 reduce la diferencia maxima a 0,000663.
+- La ventana de instruccion esta limitada a 48 tokens y el horizonte de accion a 50 pasos; entradas mas largas se truncan.
+- El preprocesado de imagenes asume fotogramas cuadrados; para fotogramas no cuadrados, LeRobot rellena por la izquierda y arriba antes de redimensionar, comportamiento que debe replicarse manualmente.
+- Solo se ha probado ONNX Runtime 1.32.0 en CPU de Apple M5 Pro; el rendimiento en GPU y otros backends no esta verificado.
+- No se documentan sesgos del modelo ni evaluaciones de robustez fuera de LIBERO.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el dataset de origen pueden tener sus propias condiciones que conviene revisar.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; se trata de una conversion reciente sin adopcion publica verificable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litetune/smolvla-libero-onnx
-- Modelo base (política LIBERO original): https://huggingface.co/lerobot/smolvla_libero
+- Hugging Face: https://huggingface.co/litetune/smolvla-libero-onnx
+- Policy original: https://huggingface.co/lerobot/smolvla_libero
+- Pagina del modelo en litetune: https://litetune.dev/models/robots/smolvla
+- Repositorio litetune: https://github.com/DenisovAV/litetune
+- Web de litetune: https://litetune.dev
 - Tokenizador de referencia: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
-- Página de SmolVLA en litetune.dev: https://litetune.dev/models/robots/smolvla
-- Mediciones SmolVLA LIBERO: https://litetune.dev/measurements#a-robot-policy-smolvla-in-libero
-- Mediciones ONNX fp16: https://litetune.dev/measurements#onnx-fp16
-- Mediciones int4 en GPU: https://litetune.dev/measurements#int4-tuned-on-a-gpu
-- Repositorio de litetune: https://github.com/DenisovAV/litetune

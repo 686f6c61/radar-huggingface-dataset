@@ -2,93 +2,88 @@
 
 ## Resumen
 
-RBA-MAGI-2-NVFP4 es un checkpoint pre-cuantizado en NVFP4 del modelo de generacion conjunta de audio y video sand-ai/MAGI-2, publicado por DAGroup-PKU. Se trata de un transformer de 40 capas y 482.000 millones de parametros con arquitectura MoE (mezcla de expertos) destinado a text-to-video y generacion audiovisual conjunta. El checkpoint reduce el peso de 898,81 GiB en BF16 a 277,81 GiB (compresion de 3,24x), lo que permite inferencia sin offload en configuraciones de 8 GPU y tambien en una unica tarjeta de 96 GB en GPUs NVIDIA Blackwell (B300 SM100/SM103 y RTX PRO 6000 SM120).
+RBA-MAGI-2-NVFP4 es un checkpoint pre-cuantizado en NVFP4 del transformer de generación conjunta de audio y vídeo `sand-ai/MAGI-2`, desarrollado por el grupo DAGroup-PKU. El modelo original tiene 482.000 millones de parámetros totales y 40 capas, y está orientado a la tarea text-to-video con salida de audio y vídeo sincronizados. Esta variante comprime el checkpoint BF16 de 898,81 GiB a 277,81 GiB (factor 3,24x) mediante cuantización FP4 (`E2M1` con escalas `E4M3FN` por bloques de 16 elementos).
 
-La cuantizacion afecta unicamente a los expertos enrutados de las capas 2 a 37, mientras que los 784 tensores de alta sensibilidad (routers, atencion GQA con attention sinks, expertos compartidos, normas, embeddings, capas multimodales de frontera y conexiones residuales HyperConnection) se mantienen en BF16/FP32 exactos. El modelo requiere el motor de inferencia open source AI4AI-for-Anything/RBA-fast-magi-2 con backend especifico para SM100/SM103 o SM120.
+La relevancia de esta versión radica en su integración con el motor de inferencia open source `DAGroup-PKU/RBA-MAGI-2`, que permite ejecutar el modelo sin offload en 8 GPUs Blackwell o en una única tarjeta de 96 GB (en modo Full-RAM o en modo 64 GB de DRAM + NVMe), lo que reduce de forma drástica la barrera de hardware para un modelo de casi medio billón de parámetros.
 
-Es relevante ahora porque la generacion audiovisual de muy gran escala era inviable en hardware consumer; la combinacion de cuantizacion FP4 nativa de tensor cores Blackwell y kernels especializados abre la posibilidad de ejecutar un modelo de 482B parametros en una sola RTX PRO 6000 de 96 GB.
+El checkpoint conserva en BF16/FP32 los 784 tensores no expertos de alta sensibilidad (capas multimodales, atención GQA con attention sinks, routers, normas, embeddings, shared expert y el `split_linear` del enrutado Top-8/256), y solo cuantiza los pesos de los expertos enrutados de las capas 2 a 37.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Magi2Transformer), 40 capas, GQA 64:8 con attention sinks, expertos compartidos y HyperConnection mHC de 4 flujos |
-| Parametros totales | 482.000 millones (segun el autor) |
-| Parametros activos | no disponible (routing discreto Top-8 sobre 256 expertos por capa) |
+| Arquitectura | Transformer MoE con 40 capas, GQA 64:8, attention sinks, shared expert y HyperConnection (`mHC`) de 4 flujos en Capas 38-39 |
+| Parametros totales | 482B (según model card) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (E2M1 con escalas float8_e4m3fn por bloque de 16); tensores sensibles en BF16/FP32 |
+| Tipos de cuantizacion | NVFP4: `E2M1` empaquetado en uint8 + escalas `float8_e4m3fn` por bloque de 16 con `global_gain = 1024.0`, layout swizzled `32x4x4` (CuTe); tensores sensibles en BF16/FP32 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (sujeta a la LICENSE y NOTICE del modelo base sand-ai/MAGI-2) |
+| Licencia | no disponible (derivada de `sand-ai/MAGI-2`, sujeta a su LICENSE y NOTICE) |
 | Formato de pesos | safetensors (37 shards, 277,81 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MAGI-2 es un transformer de 40 capas orientado a generacion conjunta de audio y video, con modulos de atencion con GQA de 64 cabezas y 8 grupos de clave-valor, attention sinks, un bloque MoELayer con expertos compartidos y enrutamiento discreto Top-8 sobre 256 expertos por capa, y una conexion residual multistream HyperConnection (mHC) de 4 flujos. Las capas multimodales de frontera se situan en los indices 0, 1, 38 y 39.
+El modelo base `sand-ai/MAGI-2` es un transformer MoE de 40 capas y 482B parámetros para generación conjunta de audio y vídeo a partir de texto. La arquitectura incluye atención con GQA de 64 cabezas sobre 8 (64:8) y attention sinks, un módulo `MultiHeadMoE` con enrutado discreto Top-8 sobre 256 expertos por capa, un `shared_expert` común y `HyperConnection` (`mHC`) de 4 flujos en las capas multimodales `mm_layers = [0, 1, 38, 39]`. El modelo se describe (en los datos del autor) como un sistema de integración por 16 pasos de Euler, lo que sugiere un esquema de difusión o flow-matching en el espacio latente.
 
-En este checkpoint, las capas 2 a 37 contienen expertos enrutados MultiHeadMoE con matrices W_gate_up y W_down cuantizadas en NVFP4. La descompresion sigue la formula `w_hat = q * (float32(s) / 1024.0)`, con codigos E2M1 en `q` y escalas float8_e4m3fn por bloque de 16 elementos K en layout CuTe swizzled (32x4x4). Los kernels de la cuantizacion reproducen la equivalencia numerica de los tensor cores nativos Blackwell. No se dispone de informacion sobre el dataset de entrenamiento (tokens, composicion, uso de RLHF/DPO) del modelo base.
+En esta versión NVFP4, la cuantización se aplica únicamente a los pesos de los expertos enrutados de las capas 2 a 37 (`W_gate_up` y `W_down`), mientras que los 784 tensores no expertos se mantienen en BF16/FP32 para preservar la fidelidad del enrutado. La model card reporta, en capas muestreadas (02, 19 y 37), una similitud coseno superior a 0,9965 y un error L2 relativo de ~0,082 respecto a los pesos BF16 originales. No se proporcionan datos sobre el dataset de entrenamiento, el número de tokens vistos ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (pipeline text-to-video).
-- Generacion conjunta de audio y video (audio-video-generation).
-- Control por multiples pasos de Euler (16 pasos mencionados en la descripcion de los modulos MoE).
-- Capacidades multimodales de frontera preservadas gracias a las capas mm_layers en BF16/FP32.
-- Codificador de texto externo: Qwen3.5-27B (cargado desde sand-ai/MAGI-2, no incluido en el checkpoint).
-- Decodificadores VAE (turbo_vae, ear_vae, vae) cargados desde sand-ai/MAGI-2.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades multilingues: no disponible.
+- Generación de vídeo a partir de texto (text-to-video) con audio sincronizado.
+- Generación conjunta de audio y vídeo (audio-video generation).
+- Arquitectura MoE con enrutado discreto Top-8/256 a lo largo de 16 pasos de Euler.
+- Capas multimodales dedicadas (`mm_layers = [0, 1, 38, 39]`) para el manejo de entradas de texto, vídeo y audio.
+- Integración con el motor de inferencia `RBA-MAGI-2` para backends `pro6000` (SM120) y `b300` (SM100/SM103).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni soporte multilingüe explícito.
 
 ## Casos de uso
 
-- Prototipado de generacion audiovisual conjunta en laboratorios: ejecutar MAGI-2 en una unica RTX PRO 6000 de 96 GB (modo `in_memory` o `nvme_64g`) para evaluar calidad de video y audio sin necesidad de un cluster de gran escala.
-- Servicio de generacion de video en produccion con 8x RTX PRO 6000: desplegar con `--kernel-backend pro6000` y particionado EP (8 particiones de 2 cabezas con 512 expertos cada una en cada shard de capa) para throughput alto sin offload.
-- Investigacion sobre cuantizacion FP4 de modelos de difusion/transformers masivos: el checkpoint y los script de des-cuantizacion permiten auditar la fidelidad de NVFP4 frente a BF16 por capa (coseno > 0.9965, SNR > 21,6 dB en las capas 02, 19 y 37).
-- Pipelines de video con sincronizacion labial: MAGI-2 genera audio y video conjuntamente, lo que elimina la desincronizacion tipica de pipelines separados de video y audio.
-- Generacion de contenido creativo y storyboards: generar clips con audio iterando 16 pasos de Euler y variando el prompt textual a traves del codificador Qwen3.5-27B.
-- Benchmarking de kernels NVFP4 en Blackwell: usar el checkpoint junto a RBA-fast-magi-2 para comparar rendimiento entre B300 SM100/SM103 y RTX PRO 6000 SM120 con los dos backends disponibles.
+- Generación de clips de vídeo con audio sincronizado para creadores de contenido: el modelo produce conjuntamente pista visual y sonora a partir de un prompt textual, lo que reduce el trabajo de post-producción.
+- Prototipado de escenas para cine o publicidad: permite generar borradores de plano con audio ambiente y diálogos básicos en un único paso de inferencia.
+- Investigación en generación multimodal: sirve como referencia reproducible de un modelo de casi 500B parámetros en formato FP4, útil para estudiar el impacto de la cuantización en la calidad de vídeo y audio.
+- Síntesis de vídeo para simulación y entornos virtuales: generación de escenas con audio de referencia para entrenamiento de modelos de percepción o conducción autónoma.
+- Generación de contenido para doblaje o localización: el modelo base puede generar audio alineado con la escena visual, lo que facilita pipelines de localización lingüística.
+- Despliegue en entornos con recursos limitados: gracias al modo `nvme_64g` del motor RBA-MAGI-2, puede ejecutarse en una única tarjeta de 96 GB con DRAM de 64 GB + almacenamiento NVMe, adecuado para prototipos en clústeres pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FVD, etc.) en la informacion disponible. El unico dato de rendimiento numerico es la fidelidad de reconstruccion de pesos de los expertos cuantizados frente al BF16 original:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Capa | Tensor | Similitud coseno | Error L2 relativo | SNR | Auditoria bit-exact |
-|---|---|---:|---:|---:|---|
-| Capa 02 | W_gate_up / W_down | > 0,9965 | ~0,082 | > 21,6 dB | PASS |
-| Capa 19 | W_gate_up / W_down | > 0,9965 | ~0,082 | > 21,6 dB | PASS |
-| Capa 37 | W_gate_up / W_down | 0,996603 | 0,082359 | 21,686 dB | PASS |
+La model card solo reporta métricas de reconstrucción de pesos (similitud coseno y error L2) frente al checkpoint BF16, no métricas de calidad de vídeo o audio (como FVD, CLAP o ViCLIP).
 
 ## Requisitos de hardware
 
-- VRAM: 277,81 GiB de pesos en 37 shards safetensors; requiere NVIDIA Blackwell (B300 SM100/SM103 o RTX PRO 6000 SM120).
-- Configuracion recomendada: 8x RTX PRO 6000 con backend `pro6000`, inferencia sin offload.
-- Configuracion de una tarjeta: 1x RTX PRO 6000 de 96 GB con `--dram-mode in_memory` (memoria de sistema como extension) o `--dram-mode nvme_64g` (64 GB DRAM + NVMe).
-- B300: soporte nativo con `--kernel-backend b300`.
-- No cabe en GPUs consumer (RTX 4090, 5090, etc.); el requisito minimo de arquitectura SM120/SM100/SM103 excluye tarjetas Ampere y Ada.
-- Motor de inferencia: AI4AI-for-Anything/RBA-fast-magi-2 (unico motor documentado para este checkpoint). No se indica soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Codificador de texto Qwen3.5-27B y VAE decoders cargados aparte desde sand-ai/MAGI-2 (requieren VRAM adicional no incluida en las cifras anteriores).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el checkpoint pesa 277,81 GiB en NVFP4; para inferencia en memoria se requiere un total de ~278 GiB de memoria combinada entre GPUs (o GPU + DRAM + NVMe según el modo).
+- 8x GPU Blackwell para el modo sin offload (por ejemplo, 8x RTX PRO 6000 SM120 o 8x B300 SM100/SM103).
+- Una única tarjeta de 96 GB en modo `--dram-mode in_memory` (Full-RAM) o `--dram-mode nvme_64g` (64 GB DRAM + NVMe).
+- GPU compatibles: NVIDIA Blackwell B300 (SM100/SM103) y RTX PRO 6000 (SM120). No se documenta soporte para RTX 4090, A100 ni H100.
+- No cabe en GPUs de consumo (RTX 4090, RTX 5090) dado el tamaño del checkpoint.
+- Opciones de despliegue: motor `DAGroup-PKU/RBA-MAGI-2` con flag `--kernel-backend pro6000` o `--kernel-backend b300`. Los encoders de texto (`Qwen3.5-27B`) y los decoders VAE (`turbo_vae`, `ear_vae`, `vae`) se cargan desde `sand-ai/MAGI-2`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato y cuantizacion | Licencia | Disponibilidad | Contexto |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RBA-MAGI-2-NVFP4 (este) | 482B | safetensors NVFP4 (277,81 GiB) | no disponible (base sand-ai/MAGI-2) | HF (DAGroup-PKU) + motor RBA-fast-magi-2 | no disponible |
-| sand-ai/MAGI-2 | 482B | safetensors BF16 (898,81 GiB) | LICENSE/NOTICE en el repo base | HF (sand-ai) | no disponible |
-| Otros modelos de generacion audiovisual conjunta de escala comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RBA-MAGI-2-NVFP4 | 482B | no disponible | NVFP4 (E2M1 + E4M3FN bloque-16) | no disponible | Hugging Face, 182 descargas, 8 likes |
+| `sand-ai/MAGI-2` | 482B | no disponible | BF16 (898,81 GiB) | no disponible | Hugging Face (base de este checkpoint) |
+| Otros modelos text-to-video MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos comparativos de rendimiento frente a alternativas, ni de modelos MoE equivalentes de generación conjunta de audio y vídeo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce error de reconstruccion controlado (coseno ~0,9966, SNR 21,69 dB) en los expertos enrutados; puede afectar sutilmente a la fidelidad respecto al modelo BF16 original en generaciones de alto detalle.
-- Requiere hardware Blackwell (SM100/SM103/SM120); no es ejecutable en GPUs anteriores.
-- Requiere un motor de inferencia especifico (RBA-fast-magi-2) y codificador Qwen3.5-27B y decodificadores VAE cargados aparte desde el repositorio base.
-- Licencia no explicita en la model card; el checkpoint hereda los terminos de la LICENSE y NOTICE del modelo base sand-ai/MAGI-2, por lo que las restricciones comerciales deben verificarse en ese repositorio.
-- No se han publicado datos de benchmarks, contexto, idiomas ni de sesgos o alucinaciones.
-- El recuento de parametros del autor no ha sido verificado (tag `los recuentos de parametros no estan verificados`).
-- Repositorio con 0 descargas y 1 like en el momento de la ficha: ecosistema de usuarios muy limitado.
+- Licencia no disponible explícitamente: la model card indica que el checkpoint está sujeto a la LICENSE y NOTICE de `sand-ai/MAGI-2`, pero esas condiciones no figuran en la información disponible; verificar antes de uso comercial.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no documentado; al ser un modelo generativo multimodal puede producir contenido incoherente o no fiel al prompt.
+- Limitaciones de idioma y contexto: no disponibles.
+- La cuantización NVFP4 reduce la precisión de los pesos de expertos (error L2 relativo ~0,082), lo que puede degradar la fidelidad audiovisual frente al checkpoint BF16 original.
+- El modelo requiere hardware Blackwell específico (SM100/SM103/SM120) y 278 GiB de almacenamiento/memoria; no es ejecutable en GPUs no Blackwell sin soporte de kernels NVFP4.
+- El uso en producción exige el motor `RBA-MAGI-2` y la carga de componentes auxiliares (encoder de texto Qwen3.5-27B y VAEs) desde el repositorio base, lo que complica el despliegue.
+- No hay información sobre latencia, throughput ni requisitos térmicos/energéticos en el modo de 8 GPUs o en modo NVMe.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DAGroup-PKU/RBA-MAGI-2-NVFP4
+- Hugging Face del modelo: https://huggingface.co/DAGroup-PKU/RBA-MAGI-2-NVFP4
 - Modelo base: https://huggingface.co/sand-ai/MAGI-2
-- Motor de inferencia: https://github.com/AI4AI-for-Anything/RBA-fast-magi-2
+- Motor de inferencia: https://github.com/DAGroup-PKU/RBA-MAGI-2

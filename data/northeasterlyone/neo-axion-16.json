@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "northeasterlyone/neo-axion-16",
+  "slug": "northeasterlyone-neo-axion-16",
+  "author": "northeasterlyone",
+  "url": "https://huggingface.co/northeasterlyone/neo-axion-16",
+  "created_at": "2026-12-31T20:47:41.000Z",
+  "updated_at": "2026-12-31T21:11:14.000Z",
+  "license": "openrail",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "pytorch",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "text-to-speech",
+    "tts",
+    "turkish",
+    "türkçe",
+    "speech-synthesis",
+    "multi-speaker",
+    "emotional-tts",
+    "styletts2-architecture",
+    "neo-axion",
+    "tr",
+    "arxiv:2306.07691",
+    "license:openrail",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 200505791,
+  "parameters_human": "200.5M",
+  "storage_bytes": 804892416,
+  "storage_human": "805 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Northeasterly One — Turkish AI, from first principles",
+      "url": "https://www.northeasterlyone.com/",
+      "snippet": "Northeasterly One is an independent AI lab training the Neo family of Turkish models: Neo Axion for speech, Neo Orion for language, Neo Luma for images and ..."
+    }
+  ]
+}

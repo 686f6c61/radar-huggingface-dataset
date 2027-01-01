@@ -2,93 +2,119 @@
 
 ## Resumen
 
-AYE-1.4b-umolt-decision es un modelo publicado en Hugging Face por el usuario giong-ai el 29 de diciembre de 2026. Por el identificador se deduce que se trata de un modelo de aproximadamente 1.400 millones de parametros, pero la model card no incluye descripcion tecnica alguna: unicamente contiene la declaracion de licencia. No hay informacion sobre arquitectura, datos de entrenamiento, capacidades o rendimiento.
+AYE-1.4b-umolt-decision es un adaptador LoRA publicado por giong-ai sobre el modelo base ByteDance/Ouro-1.4B (1.400 millones de parametros), reorganizado como un transformer de bucle en forma de U con mezcla de bucles (U-MoLT). A diferencia de los modelos generativos habituales, no produce texto token a token: actua como un "modelo de decision" que puntua opciones discretas mediante una cabeza escalar lineal con temperatura aprendible, calculando una puntuacion calibrada por cada opcion candidata en una sola pasada.
 
-El modelo no registra descargas ni "likes" en el momento de la consulta, y la model card no proporciona pipeline, idiomas ni documentacion de uso. Esto sugiere un repositorio recien creado o experimental, sin validacion publica por parte de la comunidad. Su relevancia actual es baja para produccion, dado que no existen datos verificables sobre su funcionamiento.
+El modelo divide las 24 capas de Ouro en un codificador de 12 capas con dos bucles y reinicio de embeddings, y un decodificador causal de 12 capas usado unicamente en las posiciones de lectura de opciones. Emplea una atencion conjunta de mezcla de bucles (Mixture-of-Loops Attention) fusionada con log-sum-exp por tiles, evitando materializar matrices de atencion de tamaño O(T^2), y expone un limite de contexto de 65.536 posiciones.
 
-La ficha que sigue recoge toda la informacion disponible y marca explicitamente como "no disponible" cada dato ausente. No se deben asumir capacidades ni resultados por la mera existencia del repositorio.
+Su relevancia radica en el enfoque: en lugar de generar respuestas y evaluarlas, puntua directamente opciones, lo que reduce latencia y coste en tareas de clasificacion y seleccion. La evaluacion publicada (664 ejemplos a 2.048 tokens, 16 pasos de optimizador, 18,93 minutos de entrenamiento) muestra resultados modestos en varias metricas y una calibracion Brier de 0,7881, por lo que debe considerarse un prototipo de investigacion mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 1.4B (deducido del nombre del modelo) |
-| Parametros activos | no disponible (no se especifica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | U-MoLT (Mixture-of-Loops Transformer): codificador de 12 capas con 2 bucles + decodificador causal de 12 capas; LoRA sobre Ouro-1.4B |
+| Parametros totales | 1.400 millones (modelo base); rango LoRA 16, alpha 32 |
+| Parametros activos | No aplica (no es MoE; el bucle no reduce parametros activos) |
+| Longitud de contexto | 65.536 posiciones (limite expuesto en modelo/config) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador y proyecciones congeladas en FP16; el modelo base se carga en float16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (tamano del repo: 1,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo: la model card no especifica si se trata de un transformer denso, un modelo MoE, un hibrido ni ningun otro diseno. El nombre "umolt-decision" podria sugerir una orientacion a tareas de decision o a un formato concreto, pero no hay documentacion que lo confirme, por lo que no se puede extraer ninguna conclusion tecnica.
+El modelo parte de ByteDance/Ouro-1.4B y lo reconfigura en dos bloques: un codificador con las capas 0 a 11 de Ouro, ejecutado dos veces con reinicio de embeddings en cada bucle, y un decodificador causal "cross-only" con las capas 12 a 23. La atencion de mezcla de bucles combina, mediante fusion online de log-sum-exp por tiles, el KV de secuencia de prefijo estricto con el KV de profundidad en la misma posicion; los checkpoints de entrenamiento permiten recomputar activaciones en el backward sin acumular un grafo de autograd O(T^2). Las proyecciones KV de memoria/decodificador copiadas de Ouro permanecen congeladas en FP16, y el KV de profundidad de contexto largo reside en GPU y se traslada a RAM host capa a capa si falta VRAM. Se aplican las cuatro normas sándwich de Ouro.
 
-Tampoco se detalla el proceso de entrenamiento: ni el numero de tokens, ni la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda sin datos verificables.
+La cabeza de salida es una puntuacion escalar lineal con temperatura aprendible (valor aprendido: 1,0002) sobre los tokens de frontera de opcion. En inferencia se omite el decodificador de bucles intermedios y solo se ejecuta en las posiciones de lectura. El ajuste se realiza con LoRA (rango 16, alpha 32) sobre q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, manteniendo entrenables las normas QK, la temperatura y la cabeza de puntuacion. Los datos de entrenamiento provienen de streams de datasets de Hugging Face: severidad CVE/NVD (balanceada entre Critical, High, Medium y Low), clasificacion de retiradas FDA (clases I, II y III), topicos de articulos arXiv, seleccion de acciones de Mind2Web y escenas del benchmark BBQ con 50% de contextos ambiguos y consistencia de orden de opciones en 3 permutaciones. Se excluyeron explicitamente BANKING77, CLINC150, ContractNLI, Amazon ESCI, RAGTruth, SGD, SGD-X, Typed Decisions, GoEmotions y When2Call por anti-contaminacion. Se completo un total de 16 pasos de optimizador en 18,93 minutos, con micro batch 1.
 
 ## Capacidades
 
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Capacidades de vision o audio: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-
-No hay ninguna capacidad documentada en la model card mas alla de la propia existencia del checkpoint.
+- Puntuacion calibrada de opciones discretas sin generacion autoregresiva de tokens.
+- Clasificacion de texto en categorias predefinidas (severidad CVE, retiradas FDA, topicos arXiv).
+- Seleccion de acciones en entornos web (Mind2Web) y comprobacion de finalizacion de trayectorias.
+- Evaluacion de sesgo con consistencia de orden de opciones (benchmark BBQ, 3 permutaciones).
+- Manejo de contexto largo mediante KV de profundidad en bucle, con limite declarado de 65.536 posiciones.
+- Sin soporte documentado de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidades multilingues no documentadas.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos y verificables porque no existe documentacion sobre las capacidades del modelo. A modo de orientacion general para un modelo de 1.4B, los escenarios tipicos serian:
-
-- Clasificacion o enrutamiento de decisiones en pipelines ligeros, si el modelo ha sido entrenado para tareas de decision (no confirmado).
-- Generacion de texto en local en equipos de consumo, si las capacidades de lenguaje estuvieran documentadas (no disponible).
-- Prototipos de investigacion sobre ajuste fino de modelos pequenos, como punto de partida experimental.
-- Despliegue en entornos con restricciones de memoria, condicionado a que se publiquen los pesos en un formato adecuado.
-- Evaluacion comparativa frente a otros modelos de ~1.4B, una vez existan metricas publicas.
-- Integracion en aplicaciones educativas o de demostracion, solo si se documentan sus limitaciones.
-
-Ninguno de estos usos puede confirmarse como adecuado sin informacion tecnica adicional.
+- Triaje de vulnerabilidades: puntuar alertas CVE/NVD en cuatro niveles de severidad para priorizar colas de parcheo; el modelo fue entrenado especificamente en datos CVE balanceados y devuelve una puntuacion calibrada por opcion.
+- Clasificacion de retiradas de productos sanitarios: asignar clases I, II o III de la FDA a notificaciones de recall, tarea presente en el conjunto de entrenamiento.
+- Enrutado de articulos cientificos: asignar topicos a preprints de arXiv para alimentar sistemas de recomendacion o filtrado de literatura.
+- Seleccion de acciones en automatizacion de navegador: dado un estado de pagina y un conjunto de acciones candidatas, puntuar la mas probable dentro de pipelines de agentes web, gracias a los ejemplos de Mind2Web.
+- Auditoria de sesgo en sistemas de decision: usar el scoring de 3 permutaciones de BBQ para medir consistencia frente al orden de opciones y detectar sesgos en conjuntos de opciones.
+- Control de calidad de agentes: comprobar si una trayectoria web ha terminado mediante los ejemplos de "done-check", util como verificador ligero en bucles de agente.
+- Filtrado previo en pipelines RAG o de atencion al cliente: puntuar respuestas candidatas generadas por otro modelo sin coste de generacion adicional; requiere validar antes la precision, dado que la exactitud macro de clasificacion publicada es 0,2132.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion estandar: 664 ejemplos estratificados por fuente a 2.048 tokens (con dos pasadas adicionales de orden de opciones BBQ cuando el lote contiene ejemplos BBQ).
+
+| Metrica | Valor |
+|---|---:|
+| AIM System One Index (z-score frente a azar) | 0,0872 |
+| Exactitud macro de clasificacion | 0,2132 |
+| Exactitud de severidad CVE | 0,2985 |
+| Exactitud de recall FDA | 0,2880 |
+| Exactitud de topico arXiv | 0,0530 |
+| Exactitud de done-check Mind2Web | 0,4242 |
+| Exactitud de accion de navegador | 0,3300 |
+| Puntuacion de sesgo IA a 3 ordenes | 0,3286 |
+| Consistencia de sesgo IA a 3 ordenes | 0,6643 |
+| Puntuacion de calibracion Brier | 0,7881 |
+| Latencia p50 en T4 | 277,16 ms |
+| Latencia p95 en T4 | 1.048,28 ms |
+| Ejemplos de evaluacion | 664 |
+| Pasos de optimizador completados | 16 |
+| Minutos de entrenamiento | 18,93 |
+| Temperatura aprendida | 1,0002 |
+
+Sondas de contexto largo (una sola instancia por longitud; la exactitud es diagnostica, no un benchmark estadisticamente estable):
+
+| Tokens objetivo | Tokens reales | Exactitud de decision | Recuperacion needle | Marcador retenido | ms/decision | GiB asignados pico | GiB reservados pico |
+|---:|---:|---:|---:|---|---:|---:|---:|
+| 4.096 | 4.096 | 1,0 | 1,0 | True | 2.292,65 | 3,77 | 4,25 |
+| 16.384 | 16.384 | 0,0 | 0,0 | True | 13.869,20 | 5,30 | 5,95 |
+| 32.768 | 32.768 | 1,0 | 1,0 | True | 40.081,07 | 7,30 | 7,93 |
+| 65.536 | 65.536 | 0,0 | 0,0 | True | 129.995,37 | 11,30 | 11,93 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores son las unicas metricas publicadas por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible oficialmente. Como referencia orientativa para un modelo denso de ~1.4B, la inferencia en FP16 requeriria en torno a 3 GB de VRAM, en 8 bits alrededor de 1,5 GB y en 4 bits cerca de 1 GB, pero estos valores son estimaciones genericas no confirmadas por el autor.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: previsiblemente si en GPUs con 4 GB o mas de VRAM (por ejemplo, RTX 3050, RTX 4060), condicionado a que se publiquen pesos en formatos compatibles.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, dado que no se indica el formato de los pesos.
-- Latencia y throughput: no disponible.
+- VRAM estimada en inferencia: 3,77 GiB asignados (4,25 GiB reservados) a 4.096 tokens; 5,30 GiB a 16.384; 7,30 GiB a 32.768; 11,30 GiB (11,93 GiB reservados) a 65.536, segun las mediciones del autor.
+- GPU recomendadas: el modelo se evaluo en NVIDIA T4 (16 GB), suficiente incluso para el contexto maximo; para mayor throughput, cualquier GPU con 12-16 GB o mas (RTX 4090, L4, A10, A100/H100 para latencias bajas en produccion).
+- Cabe en GPU de consumo: si, en tarjetas con al menos 12 GB de VRAM para el contexto maximo (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4090) a 65.536 tokens; para 4.096-32.768 tokens basta con 6-8 GB.
+- Opciones de despliegue: no disponible; el modelo requiere transformers 4.54.1 con trust_remote_code activado para compatibilidad con Ouro; no se documenta soporte de llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: 277,16 ms p50 y 1.048,28 ms p95 por decision en T4; en sondas de contexto largo, de 2,29 s por decision a 4.096 tokens hasta 129,995 s a 65.536 tokens.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AYE-1.4b-umolt-decision | 1,4 B (base) + LoRA | 65.536 | Puntuacion de opciones sin generacion | Apache-2.0 | Hugging Face (60 descargas) |
+| ByteDance/Ouro-1.4B | 1,4 B | Segun config nativa de Ouro (rope_theta=1.000.000) | Transformer bucleado generativo | No disponible en esta busqueda | Hugging Face |
+| Modelos de clasificacion de 1-2 B | 1-2 B | Habitual 4.096-32.768 | Clasificacion con cabeza softmax | Variables | Ecosistema general |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AYE-1.4b-umolt-decision | ~1.4B (deducido) | no disponible | CC-BY-4.0 | Hugging Face, 0 descargas |
-| Qwen2.5-1.5B | 1.5B | 32K (no confirmado en esta ficha) | Apache 2.0 (no confirmado) | Hugging Face |
-| Llama 3.2 1B | 1.2B | 128K (no confirmado) | Llama Community License (no confirmado) | Hugging Face |
-| SmolLM2-1.7B | 1.7B | 8K (no confirmado) | Apache 2.0 (no confirmado) | Hugging Face |
-
-Los datos de los modelos de comparacion no provienen de la informacion proporcionada en esta consulta y deberian verificarse en sus respectivas model cards antes de usarse. No se puede establecer comparativa de rendimiento por ausencia de benchmarks de AYE-1.4b-umolt-decision.
+No hay datos de benchmarks del modelo base ni de alternativas en la informacion proporcionada, por lo que no se puede establecer una comparacion de rendimiento numerica. Las metricas de AYE-1.4b-umolt-decision son, en general, cercanas al azar en varias tareas (topico arXiv 0,0530; severidad CVE 0,2985 con cuatro clases), lo que sugiere que los modelos generativos de tamaño similar, prompting directo o clasificadores supervisados dedicados pueden superarlo en tareas equivalentes; esta afirmacion no se puede cuantificar con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo declara la licencia; no hay descripcion de arquitectura, entrenamiento ni uso previsto.
-- Riesgo alto de comportamiento impredecible: sin informacion sobre datos de entrenamiento, sesgos y modo de alineacion, no se puede evaluar su seguridad.
-- Riesgo de alucinacion: no evaluado; debe asumirse como presente en cualquier modelo de lenguaje sin alineacion documentada.
-- Idiomas y contexto: desconocidos, por lo que su idoneidad para castellano u otras lenguas no esta garantizada.
-- Licencia CC-BY-4.0: permite uso comercial y modificaciones con atribucion, pero no incluye garantias ni clausulas de responsabilidad sobre el contenido generado.
-- Ninguna descarga ni validacion comunitaria: el repositorio tiene 0 descargas y 0 "likes", lo que indica ausencia de pruebas publicas.
-- No apto para produccion sin una evaluacion previa exhaustiva por parte del equipo que lo adopte.
+- Calibracion deficiente: la puntuacion Brier es 0,7881, frente a un objetivo por debajo de 0,50 y una referencia uniforme de 0,708, lo que indica probabilidades poco fiables.
+- Exactitudes bajas en varias tareas de evaluacion (topico arXiv 0,0530; exactitud macro 0,2132), con un indice AIM frente a azar de solo 0,0872.
+- Entrenamiento muy corto: 16 pasos de optimizador en 18,93 minutos; el modelo debe considerarse un prototipo experimental.
+- Comportamiento inestable en contexto largo: las sondas de una sola instancia alternan exactitudes de 1,0 y 0,0 (0,0 a 16.384 y a 65.536 tokens), por lo que la fiabilidad a contextos largos no esta demostrada.
+- Cada sonda de contexto largo usa un unico ejemplo; los resultados son diagnosticos, no benchmarks.
+- Latencia alta en contexto largo: 130 s por decision a 65.536 tokens en T4.
+- Sesgos: entrenado con escenas de BBQ y con consistencia de orden de 0,6643, pero no se documentan analisis de sesgos por idioma, genero o etnia.
+- Riesgo de alucinacion no aplicable directamente al no generar texto, pero si la asignacion erronea de puntuaciones a opciones con apariencia de confianza.
+- Idiomas no documentados; el entrenamiento se basa en datasets mayoritariamente en ingles (CVE/NVD, FDA, arXiv, Mind2Web, BBQ), por lo que el rendimiento en castellano no esta verificado.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo depende de weights y codigo de ByteDance/Ouro-1.4B cargados con trust_remote_code, cuyo termino de licencia y seguridad debe verificarse antes de produccion.
+- Requiere transformadores 4.54.1 o compatible con Ouro; no hay soporte documentado en runtimes de inferencia estandar (llama.cpp, Ollama, vLLM, TGI).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/giong-ai/AYE-1.4b-umolt-decision
-- No se han encontrado otros enlaces (papers, repositorios, demos o blogs) en la informacion disponible.
+- Modelo base: https://huggingface.co/ByteDance/Ouro-1.4B
+- DOI: https://doi.org/10.57967/hf/12859

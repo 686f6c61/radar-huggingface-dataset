@@ -1,0 +1,122 @@
+{
+  "schema": 2,
+  "id": "QUASAR-QAT/gemma-4-12B-it-QUASAR-Q4_0-GGUF",
+  "slug": "quasar-qat-gemma-4-12b-it-quasar-q4_0-gguf",
+  "author": "QUASAR-QAT",
+  "url": "https://huggingface.co/QUASAR-QAT/gemma-4-12B-it-QUASAR-Q4_0-GGUF",
+  "created_at": "2026-09-11T00:21:42.000Z",
+  "updated_at": "2027-01-01T00:42:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en",
+    "multilingual"
+  ],
+  "tags": [
+    "gguf",
+    "quasar",
+    "native-qat",
+    "qat",
+    "quantization-aware-training",
+    "int4",
+    "gemma-4",
+    "gemma4",
+    "gemma",
+    "google",
+    "conversational",
+    "q4_0",
+    "llama.cpp",
+    "ollama",
+    "lm-studio",
+    "12b",
+    "gemma-4-12b",
+    "gemma-4-12b-it",
+    "quantized",
+    "4-bit precision",
+    "weight-only",
+    "multimodal",
+    "reasoning",
+    "thinking",
+    "long-context",
+    "function-calling",
+    "tool-calling",
+    "agentic",
+    "vision",
+    "vlm",
+    "audio",
+    "text-generation",
+    "image-text-to-text",
+    "en",
+    "multilingual",
+    "arxiv:2608.13966",
+    "base_model:google/gemma-4-12B-it",
+    "base_model:quantized:google/gemma-4-12B-it",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 5,
+  "downloads_30d": 1071,
+  "trending_score": 0,
+  "parameters": 11907350576,
+  "parameters_human": "11.91B",
+  "storage_bytes": 7150994560,
+  "storage_human": "7.2 GB",
+  "context_length": 262144,
+  "base_model": "google/gemma-4-12B-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "text generation",
+      "dataset": "Held-out chat prompts (fidelity to BF16 through llama.cpp)",
+      "metric": "KL(BF16 ‖ model), llama.cpp Q4_0 (lower is better)",
+      "value": 0.048
+    },
+    {
+      "task": "text generation",
+      "dataset": "Held-out chat prompts (fidelity to BF16 through llama.cpp)",
+      "metric": "top-1 agreement with BF16",
+      "value": 94.3
+    }
+  ],
+  "sources": [
+    {
+      "title": "Quasar — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Quasar",
+      "snippet": "Le quasar qui apparaît le plus brillant dans notre ciel est 3C 273, dans la constellation de la Vierge. Il a une magnitude apparente …"
+    },
+    {
+      "title": "GitHub - quasar/Quasar: Remote Administration Tool for Windows",
+      "url": "https://github.com/quasar/Quasar",
+      "snippet": "Quasar is a fast and light-weight remote administration tool coded in C#. The usage ranges from user support through day-to-day …"
+    },
+    {
+      "title": "Quasar Framework",
+      "url": "https://quasar.dev/",
+      "snippet": "What our community thinks of Quasar You've never heard of Quasar? It's the framework that made a mobile app, desktop app and …"
+    },
+    {
+      "title": "Quasar - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Quasar",
+      "snippet": "Quasar redshifts are measured from the strong spectral lines that dominate their visible and ultraviolet emission spectra. These lines …"
+    },
+    {
+      "title": "Définition | Quasar : qu'est-ce que c'est ? | sciences - Futura",
+      "url": "https://www.futura-sciences.com/sciences/definitions/astronomie-quasar-305/",
+      "snippet": "Aug 20, 2022 · Le quasar réside au cœur d’une galaxie elliptique géante de la constellation de la Vierge, à une distance d'environ …"
+    }
+  ]
+}

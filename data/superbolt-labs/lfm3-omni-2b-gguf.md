@@ -2,108 +2,101 @@
 
 ## Resumen
 
-LFM3-Omni-2B-GGUF es un repositorio de cuantizaciones GGUF del modelo LiquidAI/LFM3-Omni-2B, publicado por superbolt-labs. El modelo base es LFM3-Omni, un modelo multimodal (texto, vision y audio) de ~2B parametros desarrollado por Liquid AI (Liquid Foundation Model 3 Omni). Este repositorio concreta la distribucion en formato llama.cpp/GGUF, con una escalera de cuantizaciones "SuperBolt Dynamic" guiadas por sensibilidad, calibradas con una matriz de importancia de 5 dominios disjuntos y verificadas mediante divergencia KL en FP64 frente a la referencia BF16.
+LFM3-Omni-2B es un modelo fundacional multimodal (texto, visión y audio) de 2B parámetros desarrollado por Liquid AI, empaquetado en formato GGUF por superbolt-labs bajo el sello "SuperBolt Dynamic". Esta ficha cubre la cuantización SuperBolt Dynamic de llama.cpp, que incluye un proyector multimodal BF16 sin pérdida (`mmproj-LFM3-Omni-2B-BF16.gguf`, 906 MiB) junto a la ladder de cuantizaciones GGUF.
 
-El valor practico de este repo es que permite ejecutar un modelo omni de ~1.73B parametros en hardware modesto, con opciones desde 1.44 GiB (IQ2_M) hasta 2.32 GiB (Q8_0), manteniendo el proyector multimodal en BF16 sin perdida (`mmproj-LFM3-Omni-2B-BF16.gguf`, 906 MiB). Con una longitud de contexto nativa de 125K tokens por peticion, soporte para KV cache cuantizado (Q8_0) y modo conversacional, es relevante para despliegues locales de asistentes multimodales con presupuesto de VRAM reducido.
+El modelo base pertence a la familia Liquid Foundation Model 3 (LFM3), la arquitectura híbrida de Liquid AI que combina capas de atención completa GQA con capas convolucionales/lineales y capas de "sliding window" (w=256). La cuantización incluye una importance matrix de 5 dominios disjunta y verificación mediante KL divergence exacta en FP64 contra la referencia BF16, con umbral de calidad de 0.20 nats KLD.
 
-Los datos de calidad publicados en la model card muestran un KLD medio de 0.0013 y 98.33% de coincidencia Top-1% en Q8_0, y 0.0209 KLD / 94.29% en Q4_K_XL, lo que permite elegir el punto de la curva calidad-tamano segun las restricciones del entorno.
+La relevancia de esta ficha es práctica: proporciona una ladder de cuantizaciones lista para producción con métricas de fidelidad (KLD, Top-1%) y rendimiento medido en GB10, además de una receta de despliegue con `llama-server` y soporte multimodal opcional. Es un punto de entrada directo para ejecutar un omni-modelo de 2B en hardware de consumidor o en un nodo GB10.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; se infiere transformer hibrido segun la nota de capas: 6 capas de atencion completa GQA + 13 conv/linear + 5 sliding (w=256). El modelo base es de Liquid AI |
-| Parametros totales | 1.728.801.600 (~1.73B) |
-| Parametros activos | No disponible (no consta que sea MoE) |
-| Longitud de contexto | 125K tokens nativos por peticion (hasta 131072 configurado en el ejemplo con `-c`); capacidad pooled de KV mayor para multiples streams concurrentes (783K–924K tokens Q8_0 segun cuantizacion y VRAM) |
-| Tipos de cuantizacion | Q8_0, Q6_K_XL, Q5_K_XL, Q4_K_XL, IQ4_XS, Q3_K_XL, IQ3_XXS, Q2_K_XL, IQ2_M |
-| Idiomas soportados | No disponibles en los metadatos de la ficha (la model card no los detalla) |
-| Licencia | "other" (ver repositorio; la licencia del modelo base es de Liquid AI) |
-| Formato de pesos | GGUF (llama.cpp) + proyector multimodal `mmproj` BF16 + `model.imatrix.gguf` |
+| Arquitectura | Transformer híbrido: 6 capas de atención completa GQA + 13 capas conv/lineal + 5 capas sliding window (w=256) (según la model card) |
+| Parametros totales | 1.728.801.600 (según metadatos del Hub) ≈ 1,7B |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | nativa máxima 125K tokens en una sola petición; KV cache con Q8_0: 6.38 KiB/tok; capacidad KV agregada 783K–914K tokens (8G) o 3.32M–3.45M tokens (24G) según cuantización |
+| Tipos de cuantizacion | SB-Q8_0 (2.32 GiB), SB-Q6_K_XL (2.06 GiB), SB-Q5_K_XL (1.94 GiB), SB-Q4_K_XL (1.82 GiB), SB-IQ4_XS (1.74 GiB), SB-Q3_K_XL (1.60 GiB), SB-IQ3_XXS (1.50 GiB). Q2_K_XL e IQ2_M descartadas por superar el límite de 0.20 nats KLD |
+| Idiomas soportados | no disponibles (no se detallan en la model card) |
+| Licencia | other (heredada del modelo base LiquidAI/LFM3-Omni-2B) |
+| Formato de pesos | GGUF + mmproj BF16 + importance matrix GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo desde cero: cuantiza LiquidAI/LFM3-Omni-2B. La parte de Liquid AI corresponde a LFM3-Omni, un modelo multimodal que cubre texto, vision y audio, con ~1.73B parametros. La nota tecnica de la model card indica que el stack de atencion combina 6 capas de atencion completa con GQA, 13 capas conv/lineales y 5 capas de atencion deslizante (sliding window w=256), lo que reduce el coste del KV cache y favorece la eficiencia en contexto largo.
+La arquitectura del modelo base es un transformer híbrido de Liquid AI con capas mixtas: atención completa GQA, capas conv/lineales y capas de sliding window con ventana de 256 tokens. Esta mezcla reduce el coste del KV cache (6.38 KiB/tok en Q8_0 frente a 12.00 KiB/tok en BF16) y permite contexto efectivo largo con menor huella de memoria. El modelo es multimodal ("Omni"): acepta texto, visión y audio, y requiere el proyector `mmproj-LFM3-Omni-2B-BF16.gguf` para las modalidades no textuales.
 
-El proceso de cuantizacion de superbolt-labs es "SuperBolt Dynamic": se guia por sensibilidad de capas, se calibra con una matriz de importancia (`model.imatrix.gguf`) sobre 5 dominios disjuntos, y se valida con divergencia KL exacta en FP64 frente a la referencia BF16. Se distribuye ademas un proyector multimodal BF16 de 906 MiB para no penalizar las rutas de vision y audio. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO.
+El proceso de cuantización de SuperBolt Dynamic es sensible a la sensibilidad de pesos: calibra una importance matrix sobre un conjunto de 5 dominios disjuntos y verifica la fidelidad con KL divergence exacta en FP64 contra la referencia BF16. Los resultados de la ladder reportan "mean KLD" y "Top-1% match": SB-Q8_0 obtiene 0.0013 KLD / 98.33% Top-1%, SB-Q4_K_XL obtiene 0.0209 KLD / 94.29% Top-1%, y la cuantización más agresiva incluida, SB-IQ3_XXS, obtiene 0.1585 KLD / 84.28% Top-1%. Las variantes SB-Q2_K_XL (0.2530) e SB-IQ2_M (0.2737) fueron excluidas por superar el umbral de 0.20 nats.
 
 ## Capacidades
 
-- Generacion de texto conversacional con pipeline `text-generation` y etiquetado `conversational`.
-- Capacidades multimodales: entrada de texto, vision e imagen y audio (modelo "omni"), con proyector multimodal incluido.
-- Uso de contexto largo: hasta 125K tokens nativos; CV pooled superior en configuraciones con mas VRAM.
-- Ejecucion via llama.cpp con soporte de plantilla Jinja (`--jinja`) para chat.
-- Decodificacion especulativa mediante ngram-mod medida y reportada en la card (`GB10 Spec`).
-- KV cache cuantizado (Q8_0 y Q4_0 en la math de KV), con 6.38 KiB/token en Q8_0.
-- Compatible con endpoints `endpoints_compatible` segun los tags de la ficha.
-- No se documentan capacidades explicitas de tool calling, agentes multi-paso ni modo razonamiento en la informacion disponible.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Capacidades multimodales omni: texto, visión y audio, mediante el proyector `mmproj-LFM3-Omni-2B-BF16.gguf`.
+- Codificación y matemáticas: no hay benchmarks explícitos en la información proporcionada; se infiere por el uso conversacional pero no se documenta.
+- Tool calling / function calling: no se menciona explícitamente en la model card.
+- Soporte de agentes y razonamiento multi-paso: no se documenta explícitamente.
+- Multilingüe: no disponible (no se listan idiomas).
+- Capacidad especial: cuantizaciones con importance matrix de 5 dominios y verificación KLD; proyector multimodal BF16 sin pérdida; decodificación especulativa probada con `ngram-mod` en la tabla de rendimiento.
+- Compatible con endpoints (`endpoints_compatible` en tags) y con `--jinja` en llama-server.
 
 ## Casos de uso
 
-- Asistente local multimodal de escritorio: ejecutar el modelo en equipos con 8–16 GB de VRAM para responder preguntas sobre imagenes o audio adjuntos, usando `mmproj` BF16 para no perder precision en la proyeccion multimodal.
-- Aplicaciones de accesibilidad: transcribir y describir contenido de audio o imagenes en local, sin enviar datos a la nube, aprovechando la licencia del repo y el formato GGUF.
-- Atencion al cliente con contexto largo: conversaciones multi-turno con historicos de hasta 125K tokens en una sola peticion, con KV Q8_0 para reducir la memoria del cache.
-- Prototipado rapido en portatiles y equipos consumer: la variante IQ4_XS (1.74 GiB) o Q4_K_XL (1.82 GiB) caben en GPU de gama media y mantienen 93–94% de coincidencia Top-1%.
-- Evaluacion comparativa de cuantizaciones en investigacion: el repo incluye recibos de KLD (`gguf_5domain_kld.json`) y `SHA256SUMS.txt`, utiles para reproducir y comparar la curva calidad-tamano.
-- Backends de chat en llama.cpp: desplegar con `llama-server` mediante el ejemplo de arranque (`-ngl 99 -fa 1 -c 131072 -ctk q8_0 -ctv q8_0 --jinja`) y exponer una API compatible con el cliente.
-- Inferencia offline en el edge: modelos de ~1.5–2.3 GiB son viables en dispositivos como GB10 (medido en la card) o placas con 8–24 GB.
+- Inferencia local multimodal en hardware de consumidor: con SB-Q4_K_XL (1.82 GiB) o SB-IQ4_XS (1.74 GiB) el modelo cabe en GPUs de gama media y en nodos con 8G de memoria, gestionando texto, imagen y audio mediante el proyector BF16.
+- Atención al cliente conversacional multi-turno: la ventana nativa de 125K tokens y el KV cache Q8_0 (6.38 KiB/tok) permiten mantener historiales largos de conversación a bajo coste de memoria.
+- Despliegue de bajo consumo en edge / GB10: la cuantización SB-Q8_0 reporta 59.3 tok/s en GB10 Base (tg128) y 50.1 tok/s con especulación `ngram-mod`, adecuado para servir en nodos de borde.
+- Experimentación en verificación de cuantizaciones: el repositorio incluye `model.imatrix.gguf`, `gguf_5domain_kld.json` y `SHA256SUMS.txt`, útil para reproducir los resultados KLD y validar réplicas de cuantización.
+- Pipelines de visión + lenguaje en el propio servidor: `llama-server --mmproj` sirve texto y visión desde una única instancia, por ejemplo para describir imágenes en flujos de moderación o catalogación.
+- Evaluación comparativa de tolerancia a cuantización: la ladder con 7 niveles permite medir el impacto de la cuantización en precisión (KLD, Top-1%) y rendimiento (tok/s) para elegir el punto de operación.
+- Prototipado de aplicaciones de audio a texto: el componente "Omni" incluye audio, aunque la model card no detalla métricas específicas de ASR.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks clasicos (MMLU, HumanEval, GSM8K), pero si una tabla de calidad de cuantizacion y throughput medido en GB10:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí publica métricas de fidelidad de cuantización y rendimiento medido en GB10:
 
-| GGUF | Tamano | KLD medio | Top-1% | tg128 base | tg128 spec | KV Q8_0 en 8G / 24G |
+| GGUF | Size | Mean KLD | Top-1% | GB10 Base (tg128) | GB10 Spec (ngram-mod) | KV disponible (8G / 24G, Q8_0) |
 |---|---:|---:|---:|---:|---:|---|
-| SB-Q8_0 | 2.32 GiB | 0.0013 | 98.33% | 59.3 tok/s | 50.1 tok/s | 783K / 3.32M |
-| SB-Q6_K_XL | 2.06 GiB | 0.0028 | 97.89% | 65.7 tok/s | — | 825K / 3.36M |
-| SB-Q5_K_XL | 1.94 GiB | 0.0079 | 96.63% | 69.8 tok/s | — | 844K / 3.38M |
-| SB-Q4_K_XL | 1.82 GiB | 0.0209 | 94.29% | 73.5 tok/s | 64.0 tok/s | 863K / 3.40M |
-| SB-IQ4_XS | 1.74 GiB | 0.0327 | 93.00% | 77.5 tok/s | 62.6 tok/s | 876K / 3.41M |
-| SB-Q3_K_XL | 1.60 GiB | 0.0808 | 88.89% | 75.2 tok/s | 63.1 tok/s | 898K / 3.44M |
-| SB-IQ3_XXS | 1.50 GiB | 0.1585 | 84.28% | 77.1 tok/s | — | 914K / 3.45M |
-| SB-Q2_K_XL | 1.48 GiB | 0.2530 | 80.68% | 82.6 tok/s | — | 918K / 3.46M |
-| SB-IQ2_M | 1.44 GiB | 0.2737 | 79.95% | 75.1 tok/s | — | 924K / 3.46M |
+| SB-Q8_0 | 2.32 GiB | 0.0013 | 98.33% | 59.3 tok/s | 50.1 tok/s | 4.9G (783K) / 20.2G (3.32M) |
+| SB-Q6_K_XL | 2.06 GiB | 0.0028 | 97.89% | 65.7 tok/s | — | 5.1G (824K) / 20.4G (3.36M) |
+| SB-Q5_K_XL | 1.94 GiB | 0.0079 | 96.63% | 69.8 tok/s | — | 5.3G (843K) / 20.6G (3.38M) |
+| SB-Q4_K_XL | 1.82 GiB | 0.0209 | 94.29% | 73.5 tok/s | 64.0 tok/s | 5.4G (863K) / 20.7G (3.40M) |
+| SB-IQ4_XS | 1.74 GiB | 0.0327 | 93.00% | 77.5 tok/s | 62.6 tok/s | 5.5G (876K) / 20.8G (3.41M) |
+| SB-Q3_K_XL | 1.60 GiB | 0.0808 | 88.89% | 75.2 tok/s | 63.1 tok/s | 5.6G (898K) / 20.9G (3.44M) |
+| SB-IQ3_XXS | 1.50 GiB | 0.1585 | 84.28% | 77.1 tok/s | — | 5.7G (914K) / 21.0G (3.45M) |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Nota: el prefill (`pp2048`) se indica como `—` en todas las entradas. El KV cache Q8_0 es de 6.38 KiB/tok; el límite de contexto por petición es 125K tokens nativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada de inferencia: ~1.5–2.4 GiB para los pesos segun cuantizacion, mas ~0.9 GiB del proyector BF16 y el KV cache.
-- KV cache: 6.38 KiB/token en Q8_0 (12.00 KiB/token en BF16, 3.38 KiB/token en Q4_0).
-- Cabe en GPU consumer de gama media: 8 GB es suficiente para pesos + proyector + contexto moderado; 24 GB permite contextos muy largos (la card indica 3.4M tokens de KV pooled en 24G con Q8_0).
-- Hardware medido en la card: GB10 (prefill pp2048, generacion tg128 y modo especulativo ngram-mod).
-- Despliegue: llama.cpp (`llama-server`), con `-ngl 99 -fa 1 -ctk q8_0 -ctv q8_0 --jinja`; no se documentan recetas para vLLM, TGI u Ollama en la informacion disponible.
-- Throughput medido: 59.3–82.6 tok/s en generacion base en GB10 segun cuantizacion; 50.1–64.0 tok/s en modo especulativo.
-- Latencia de prefill: se cita `GB10 Prefill (pp2048)` como columna, sin valor numerico en la informacion disponible.
+- VRAM estimada: desde ~1.5 GiB (SB-IQ3_XXS) hasta ~2.32 GiB (SB-Q8_0) solo para los pesos; suma el proyector BF16 (906 MiB) si se usa multimodalidad y el KV cache Q8_0 a 6.38 KiB/tok.
+- GPU recomendadas: la model card solo mide en GB10 (Base y con decodificación especulativa). No se citan A100, H100 ni RTX 4090 en la información disponible.
+- Cabe en GPU de consumidor: sí, con amplio margen, dado el tamaño de pesos (1.5–2.32 GiB); con 8G de memoria quedan 4.9G–5.7G disponibles para KV cache según cuantización.
+- Opciones de despliegue: `llama.cpp` (llama-server), con flags documentados: `-ngl 99 -fa 1 -c 131072 -ctk q8_0 -ctv q8_0 --jinja --mmproj mmproj-LFM3-Omni-2B-BF16.gguf`.
+- Latencia y throughput: en GB10, 59.3–77.5 tok/s en Base (tg128) y 50.1–64.0 tok/s con especulación `ngram-mod`, según la cuantización. No hay datos de latencia en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| LFM3-Omni-2B (LiquidAI) | ~1.73B | no detallado en la card | Texto, vision, audio | other (Liquid AI) | Hugging Face |
-| LFM3-Omni-2B-GGUF (este repo) | ~1.73B | 125K nat. / pooled muy superior | Texto, vision, audio (mmproj BF16) | other | llama.cpp / GGUF |
-| Otros 2B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM3-Omni-2B (SuperBolt Dynamic GGUF) | 1.73B | 125K nativos | other | Hugging Face (3.8K descargas) | Cuantizaciones GGUF con verificación KLD y proyector BF16 |
+| LiquidAI/LFM3-Omni-2B | ~2B (modelo base) | 125K (heredado) | other | Hugging Face | Referencia BF16 del modelo base |
+| Otros omni de 2B (p. ej. alternativas con audio/visión) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificables en la información proporcionada |
 
-No se dispone en la informacion proporcionada de datos comparativos con alternativas concretas de la misma categoria; la comparativa se limita al modelo base y su variante GGUF.
+No se dispone de comparativas con benchmarks de rendimiento de modelos similares en la información proporcionada; la única comparación verificable es frente a su propio modelo base (BF16) mediante KLD.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": hay que revisar las condiciones del modelo base LiquidAI/LFM3-Omni-2B antes de un uso comercial.
-- No se detallan los idiomas soportados en la ficha; no asumir cobertura multilingue amplia.
-- El modelo tiene ~1.73B parametros, lo que limita su desempeno en tareas complejas de razonamiento y codigo frente a modelos mayores.
-- Las variantes IQ2_M y Q2_K_XL presentan KLD alto (0.2737 y 0.2530) y Top-1% por debajo del 81%: su uso en produccion conlleva degradacion de calidad.
-- El KLD se ha medido en 5 dominios; puede no reflejar el comportamiento en dominios fuera de esa calibracion.
-- El contexto nativo por peticion esta limitado a 125K tokens aunque la capacidad pooled de KV sea mayor en configuraciones con mas VRAM.
-- No hay evidencia en la informacion disponible de soporte de tool calling, agentes o modo de razonamiento; verificar en el modelo base antes de disenar flujos agente.
-- Riesgo de alucinacion no cuantificado; en despliegues de atencion al cliente conviene anadir verificacion y limites de dominio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha; es una publicacion reciente (creada el 2026-12-28) sin validacion comunitaria.
+- Licencia `other`: hay que revisar los términos de LiquidAI/LFM3-Omni-2B antes de uso comercial; no se especifican restricciones concretas en la model card.
+- Fidelidad de cuantización variable: las variantes por debajo de Q4_K_XL (sobre todo IQ3_XXS, 0.1585 KLD / 84.28% Top-1%) pueden degradar tareas sensibles; se recomienda Q4_K_XL o superior para uso general.
+- Contexto: 125K tokens nativos por petición; los tokens agregados de KV (783K–914K en 8G) se reparten entre peticiones concurrentes, no son una ventana única.
+- Multimodalidad: requiere cargar `mmproj-LFM3-Omni-2B-BF16.gguf`; sin él solo funciona texto.
+- Sin benchmarks públicos: no hay MMLU, HumanEval ni GSM8K en la información, por lo que la calidad relativa frente a otros modelos no es verificable con datos.
+- Idiomas y sesgos: no se documentan; asumir el comportamiento del modelo base LiquidAI.
+- Riesgo de alucinación: no se cuantifica en la model card; aplican las precauciones habituales de modelos de 2B.
+- El tag `conversational` y el pipeline `text-generation` no implican soporte verificado de tool calling ni de agentes.
 
 ## Enlaces
 
-- Repo GGUF: https://huggingface.co/superbolt-labs/LFM3-Omni-2B-GGUF
+- Hugging Face: https://huggingface.co/superbolt-labs/LFM3-Omni-2B-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Coleccion: https://huggingface.co/collections/superbolt-labs/lfm3-omni-2b-6b32c9133720958fd53d37ee
+- Colección SuperBolt Labs: https://huggingface.co/collections/superbolt-labs/lfm3-omni-2b-6b32c9133720958fd53d37ee
 - Recetas y lanzadores: https://github.com/superbolt-labs/recipes
-- Recibos de calidad en el repo: `gguf_5domain_kld.json`, `SHA256SUMS.txt`
-- Proyector multimodal: `mmproj-LFM3-Omni-2B-BF16.gguf`
-- Matriz de importancia: `model.imatrix.gguf`
+- Recursos internos del repo (según la model card): `mmproj-LFM3-Omni-2B-BF16.gguf`, `model.imatrix.gguf`, `gguf_5domain_kld.json`, `SHA256SUMS.txt`

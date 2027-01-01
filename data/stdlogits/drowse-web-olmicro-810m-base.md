@@ -2,88 +2,92 @@
 
 ## Resumen
 
-`stdlogits/drowse-web-olmicro-810m-base` es un artefacto de modelo de lenguaje de tipo "raw completion" (base, sin ajuste instruccional) derivado de `allenai/olmicro-810m-base`, publicado por el usuario `stdlogits` para la aplicación drowse.ai. Su propósito no es el despliegue servidor convencional, sino la ejecución local en el navegador mediante WebGPU (motor `melatonin`), con capacidad de inspección y "steering" de las representaciones internas mientras genera texto (interpretability).
+drowse-web-olmicro-810m-base es una conversión cuantizada del modelo base `allenai/olmicro-810m-base` (810 millones de parámetros) publicada por el usuario stdlogits para su uso en drowse.ai, una aplicación que ejecuta el modelo en el dispositivo del usuario a través de WebGPU y que lee y dirige la generación en tiempo real. El modelo se distribuye como artefacto para navegador, no como un modelo de uso general: el propio autor indica que debe instalarse a través de drowse.ai, cuyo catálogo fija cada descarga a una revisión inmutable del repositorio y verifica el digest SHA-256 de cada archivo.
 
-El repositorio contiene los pesos cuantizados a 4 bits, el tokenizador y el denominado "core geometry pack" (estadísticas neutras y variedades/concept manifolds por defecto para cada contexto). Los instrumentos de interpretabilidad (R lens y S lens) se distribuyen en un repositorio separado: `stdlogits/drowse-web-olmicro-810m-base-instruments`. El modelo base tiene 810 millones de parámetros y soporta ventanas de contexto de 2048 y 4096 tokens.
+El repositorio contiene los pesos, el tokenizador y el "core geometry pack" (estadísticas neutras y las variedades de concepto por defecto para cada contexto). Los pesos están cuantizados a 4 bits (`q4f32_1`: pesos de 4 bits con cómputo en float32), se usan con contexto de 2048 y 4096 tokens y se ejecutan con el motor WebGPU `melatonin`, también de stdlogits. Laplace licencia es una mezcla de licencias por componente (`mixed-artifact-licenses`), detallada en el archivo LICENSES.md del repositorio.
 
-Es relevante ahora porque demuestra un patrón de distribución de modelos pequeños pensados para inferencia on-device en el navegador con cuantización GPTQ de 4 bits y metadatos de reproducibilidad (digests SHA-256), orientado a experimentación en interpretabilidad y no a producción como chatbot. Se publica con licencia compuesta (`mixed-artifact-licenses`), aplicada por componente.
+Su relevancia es de nicho: sirve a proyectos de interpretabilidad y ejecución de LLM en navegador con WebGPU, no como modelo generalista de texto. El repositorio ocupa 0,8 GB y no registra descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle (modelo base derivado de allenai/olmicro-810m-base; la model card menciona proyecciones DeltaNet `a_proj` y `b_proj`) |
-| Parametros totales | 810M (según el identificador y el nombre del modelo base) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer con capas DeltaNet (según referencia del autor a `a_proj` y `b_proj`); 15 capas citadas en los packs de atención; detalles completos no disponibles |
+| Parametros totales | 810 M (según el nombre del modelo y el modelo base `allenai/olmicro-810m-base`) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2048 y 4096 tokens |
-| Tipos de cuantizacion | `q4f32_1`: pesos en 4 bits con cómputo en float32; GPTQ en grupos de 32 con una escala float16 por grupo; `a_proj` y `b_proj` de DeltaNet permanecen en float16 |
+| Tipos de cuantizacion | 4 bits con cómputo float32 (`q4f32_1`); GPTQ en grupos de 32 con escala float16; `a_proj` y `b_proj` de DeltaNet en float16 |
 | Idiomas soportados | No disponible |
-| Licencia | `mixed-artifact-licenses` (licencia "other", aplicada por componente; ver LICENSES.md) |
-| Formato de pesos | Artefactos para runtime de navegador (repo de 0,5 GB); formatos concretos de fichero no detallados |
+| Licencia | `mixed-artifact-licenses` (licencia mixta por componente, ver LICENSES.md) |
+| Formato de pesos | No disponible explícitamente; el repo contiene un único artefacto cuantizado de 4 bits (`q4f32_1`) más tokenizador y packs de geometría |
 
 ## Arquitectura y entrenamiento
 
-La información disponible es limitada. El repositorio es una derivación cuantizada de `allenai/olmicro-810m-base` (revisión `20b0f7e2f60945e1c301a59587f093e934395854` del modelo original), y la model card indica explícitamente la relación `base_model_relation: quantized`. La conversión se realiza con GPTQ a 4 bits en grupos de 32 con escala float16 por grupo, dejando en float16 las proyecciones `a_proj` y `b_proj` de DeltaNet. El cómputo se realiza en float32 (`q4f32_1`).
+El modelo es un derivado cuantizado de `allenai/olmicro-810m-base` (revisión `20b0f7e2f60945e1c301a59587f093e934395854`). La model card menciona explícitamente capas DeltaNet (los proyectores `a_proj` y `b_proj` se mantienen en float16 durante la cuantización) y describe 15 capas en el contexto de los "attention neurons", de las cuales en 3 capas se ajustaron direcciones por análisis de componentes independientes sobre las claves y consultas de cada cabeza. El detalle completo de la arquitectura del modelo base no está incluido en la información disponible.
 
-No se aportan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO (se trata de un modelo base de completado, no de un modelo ajustado por instrucciones). La innovación destacable no está en el entrenamiento, sino en el empaquetado: los pesos se acompañan de un "core geometry pack" con estadísticas neutras y variedades de conceptos por defecto para cada contexto, que permite al motor `melatonin` leer y dirigir (steer) las activaciones internas durante la generación en el navegador. Ese pack se ajusta mediante `webui/scripts/build-hosted-whitener.mjs` y se documenta con digests en `hosted-pack-artifacts.json`. Las lentes de interpretabilidad (R lens y S lens) viven en un repositorio aparte.
+La cuantización se realiza con GPTQ en grupos de 32 con una escala float16 por grupo, mediante el script `browser-runtime/convert_q4_artifacts.py` del repositorio `stdlogits/drowse.ai`. El ajuste de los "lenses" (R lens y S lens) y de las variedades de concepto del core geometry pack se hizo con el motor melatonin sobre FineWeb-Edu (`sample-10BT`, revisión `87f09149`); los packs contienen matrices y estadísticas ajustadas, no texto del corpus. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto en modalidad de completado ("raw completion"), sin plantilla de chat ni ajuste instruccional.
-- Inspección y "steering" de representaciones internas durante la generación, orientado a interpretabilidad.
-- Ejecución on-device en el navegador a través de WebGPU con el motor `melatonin`.
-- Soporte de dos ventanas de contexto distintas (2048 y 4096 tokens).
-- Soporte de cuantización GPTQ de 4 bits con cómputo en float32 para reducir huella de memoria.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento.
-- Capacidades multilingües: no disponibles (los idiomas no se especifican).
+- Generación de texto por finalización directa ("raw-completion"): el modelo no se presenta como instruct o chat, sino como base de completado.
+- Ejecución en navegador mediante WebGPU con el motor melatonin.
+- Lectura y dirección de la generación mediante los "lenses" R (qué disposición tiene un vector a decir) y S (qué tokens de entrada parece haber leído).
+- Inspección de neuronas de atención: en 3 capas hay direcciones ajustadas por ICA sobre claves y consultas; en las otras 12 capas se registran los tokens que activan cada canal.
+- Contexto de 2048 y 4096 tokens según configuración.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales: es un artefacto orientado a interpretabilidad (packs de geometría y neuronas), no a tareas de visión, audio o modo "thinking".
 
 ## Casos de uso
 
-- Experimentación en interpretabilidad en el navegador: cargar los pesos y el "core geometry pack" en drowse.ai para leer y dirigir activaciones internas mientras el modelo genera, sin necesidad de infraestructura GPU en servidor.
-- Educación y demostraciones de mecánica interna de modelos: usar las variedades de conceptos por defecto y las lentes (R lens, S lens) para mostrar cómo se representan conceptos en un modelo de 810M con contexto de 2048/4096 tokens.
-- Prototipado rápido de prompts de completado: al ser un modelo base, sirve para probar finalizaciones de texto y estudiar sensibilidad al prompt con un coste de cómputo bajo.
-- Aplicaciones de privacidad por diseño: la inferencia ocurre íntegramente en el dispositivo vía WebGPU, de modo que el texto del usuario no sale del navegador; útil para demos con datos sensibles a nivel de prototipo.
-- Investigación sobre cuantización GPTQ en modelos pequeños: el repositorio documenta el proceso de conversión (`convert_q4_artifacts.py`) con grupos de 32 y escalas float16, lo que permite reproducir y comparar efectos de cuantización en un modelo de 810M.
-- Auditoría de reproducibilidad de artefactos: los ficheros se acompañan de digests SHA-256 y el catálogo fija revisiones inmutables, útil para verificar integridad en pipelines de distribución de modelos.
+- Experimentos de interpretabilidad en el navegador: los packs R y S permiten evaluar qué dispone un vector al modelo a decir y qué tokens parece haber leído, sin servidor ni GPU dedicada, sobre un modelo de 810 M ejecutado vía WebGPU.
+- Visualización de neuronas de atención en educación y divulgación: las direcciones ajustadas por ICA en 3 capas y los tokens disparadores en las otras 12 permiten construir interfaces que muestren qué mira cada cabeza durante la generación.
+- Prototipado de aplicaciones de "steering" en cliente: el modelo es leíble y dirigible mientras genera, lo que permite probar variaciones de estilo o tema en interactiva sin reentrenar.
+- Análisis reproducible de corpus y artefactos: los manifests con corpus, revisión y hash, y la verificación SHA-256 por archivo, permiten reproducir resultados y auditar qué datos se usaron para ajustar los packs.
+- Demos educativas de LLM en el navegador: un modelo de 810 M con contexto de hasta 4096 tokens cabe en una descarga de 0,8 GB, apto para entornos sin GPU servidor.
+- Validación de pipelines de cuantización GPTQ: el repositorio documenta el script de conversión, la granularidad (grupos de 32, escala float16) y los módulos que se mantienen en float16, útil para replicar o comparar el procedimiento.
+- Investigación sobre arquitecturas DeltaNet en tamaño pequeño: permite inspeccionar capas y proyectores concretos en un modelo de 810 M ejecutable en cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al estar cuantizado a 4 bits con 810M de parámetros, la huella de pesos es del orden de 0,4-0,5 GB (el repositorio ocupa 0,5 GB), más las proyecciones DeltaNet en float16 y el pack de geometría; el consumo total de memoria depende del navegador y del runtime WebGPU, no de VRAM de GPU dedicada.
-- GPU recomendadas: cualquier GPU con soporte WebGPU; no se indican modelos concretos (A100, H100, RTX 4090 u otros) en la información disponible.
-- Cabe en GPU de consumo: sí, presumiblemente, por el tamaño del artefacto (0,5 GB), aunque la ejecución prevista es en el navegador vía WebGPU y no se documentan GPUs concretas probadas.
-- Opciones de despliegue: el runtime previsto es el motor WebGPU `melatonin` a través de drowse.ai; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,8 GB, por lo que el espacio en disco y el tamaño de la descarga son inferiores a 1 GB.
+- GPU recomendadas: no disponibles. El requisito de ejecución es un navegador con soporte WebGPU; no se especifican modelos de GPU concretos.
+- Ejecución en GPU de consumo: no confirmada ni descartada; dado el tamaño (810 M, 4 bits), es plausible en GPUs de consumo que soporten WebGPU, pero la información disponible no lo confirma.
+- Opciones de despliegue: motor WebGPU melatonin (propio de drowse), integrado en drowse.ai; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ofrecen datos de rendimiento ni de modelos comparables en la información proporcionada.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stdlogits/drowse-web-olmicro-810m-base | 810M | 2048 / 4096 | mixed-artifact-licenses | HF + drowse.ai (WebGPU) |
-| allenai/olmicro-810m-base (modelo fuente) | 810M | no disponible | no disponible | HF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| stdlogits/drowse-web-olmicro-810m-base | 810 M | 2048 y 4096 | mixed-artifact-licenses | Hugging Face, instalación recomendada vía drowse.ai |
+| allenai/olmicro-810m-base | 810 M | No disponible | No disponible | Hugging Face (modelo base del anterior) |
+| Otras alternativas del mismo tamaño (no identificadas en la información) | No disponible | No disponible | No disponible | No disponible |
+
+El único comparable documentado es el modelo base del que deriva; no se dispone de datos de rendimiento del derivado para comparar con otros modelos de 810 M.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base de completado: no está ajustado para instrucciones ni para chat, por lo que no debe esperarse comportamiento de asistente.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no documentado; al ser un modelo base pequeño (810M), la generación puede ser incoherente o factualmente poco fiable.
-- Limitaciones de contexto e idioma: contexto máximo de 4096 tokens; idiomas soportados no especificados.
-- Licencia: `mixed-artifact-licenses` (licencia "other"), aplicada por componente; es necesario revisar `LICENSES.md` antes de cualquier uso comercial o redistribución.
-- Producción: el modelo está pensado como artefacto de navegador instalado mediante drowse.ai, con verificación de SHA-256 y revisión inmutable; no se documentan garantías de servicio, latencia ni estabilidad para despliegue en servidor.
-- Los instrumentos de interpretabilidad (R lens y S lens) están en un repositorio separado, por lo que funcionalidades de inspección dependen de descargar también ese repositorio.
+- Licencia mixta por componente (`mixed-artifact-licenses`): las condiciones de uso comercial dependen de cada componente listado en LICENSES.md; hay que revisarlo antes de uso en producción.
+- Es un modelo base de completado, no ajustado para instrucciones ni chat: no se debe esperar comportamiento de asistente.
+- Riesgo de alucinación: no cuantificado; al ser un modelo de 810 M y de completado, es esperable que no sea fiable en tareas factuales, pero no hay datos publicados.
+- Idiomas soportados no disponibles: no se puede asumir soporte de castellano ni de otros idiomas.
+- Los artefactos están diseñados para ejecutarse en navegador con WebGPU; el autor recomienda instalar a través de drowse.ai, que fija revisiones inmutables y verifica SHA-256, en lugar de descargar los archivos por separado.
+- Requiere soporte de WebGPU en el cliente; no hay información sobre fallback en CPU.
+- Los packs de geometría son opcionales y se descargan después de los pesos; su ajuste se basó en FineWeb-Edu (inglés), lo que puede introducir sesgos del corpus.
+- No hay información sobre sesgos conocidos, rendimiento en producción, benchmarks ni latencia.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/stdlogits/drowse-web-olmicro-810m-base
-- Repositorio de instrumentos: https://huggingface.co/stdlogits/drowse-web-olmicro-810m-base-instruments
+- Repositorio en Hugging Face: https://huggingface.co/stdlogits/drowse-web-olmicro-810m-base
 - Modelo base: https://huggingface.co/allenai/olmicro-810m-base/tree/20b0f7e2f60945e1c301a59587f093e934395854
 - Licencias: https://huggingface.co/stdlogits/drowse-web-olmicro-810m-base/blob/main/LICENSES.md
+- Aplicación: https://drowse.ai
 - Motor WebGPU melatonin: https://github.com/stdlogits/melatonin
-- Aplicación drowse.ai (repositorio): https://github.com/stdlogits/drowse.ai
-- Sitio drowse.ai: https://drowse.ai
+- Proyecto drowse.ai: https://github.com/stdlogits/drowse.ai
+- Corpus de ajuste de los packs (FineWeb-Edu): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

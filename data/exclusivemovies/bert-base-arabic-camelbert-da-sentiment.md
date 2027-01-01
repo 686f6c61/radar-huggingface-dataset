@@ -2,107 +2,97 @@
 
 ## Resumen
 
-CAMeLBERT-DA SA es un modelo de análisis de sentimiento en árabe dialectal obtenido por ajuste fino (fine-tuning) del encoder CAMeLBERT Dialectal Arabic (DA) sobre tres corpus anotados: ASTD, ArSAS y SemEval. Fue desarrollado por el equipo CAMeL Lab (New York University Abu Dhabi) y publicado en el marco del paper "The Interplay of Variant, Size, and Task Type in Arabic Pre-trained Language Models" (2021); el artefacto aquí publicado lo redistribuye el usuario ExclusiveMovies bajo el identificador `ExclusiveMovies/bert-base-arabic-camelbert-da-sentiment`.
+Este repositorio es una réplica (finetune derivado) del modelo CAMeLBERT-DA SA, un clasificador de sentimiento en árabe dialectal construido por CAMeL Lab. El artefacto está publicado bajo el usuario ExclusiveMovies y mantiene como modelo base `CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment`, sobre el que se ha realizado un ajuste fino adicional (la model card indica que el modelo original se obtuvo ajustando el encoder CAMeLBERT Dialectal Arabic con los conjuntos ASTD, ArSAS y SemEval).
 
-La tarea resuelta es la clasificación binaria de polaridad (positivo/negativo) en textos en árabe dialectal, un dominio donde los modelos entrenados solo con árabe estándar moderno (MSA) rinden peor por la distancia léxica y morfológica entre variantes. Es relevante porque, según el propio paper, la proximidad de la variante del preentrenamiento al dominio de ajuste importa más que el volumen de datos de preentrenamiento, lo que justifica un encoder específico para dialecto frente a modelos genéricos multilingües mucho más grandes.
+El modelo resuelve una tarea acotada: clasificación de polaridad (positivo/negativo) en textos en árabe dialectal, un dominio donde los modelos multilingües genéricos rinden peor que los encoders preentrenados específicamente sobre variedades dialectales. Su relevancia práctica reside en que el árabe dialectal está infrarrepresentado en los modelos de propósito general y en que la proximidad de la variedad entre preentrenamiento y ajuste fino pesa más que el volumen de datos, según el paper asociado.
 
-Se trata de un BERT-base encoder-only de 12 capas con 109.081.344 parámetros, contexto de 512 tokens y licencia Apache 2.0. No es un modelo generativo: no produce texto, solo etiquetas de sentimiento.
+Arquitectura BERT base encoder-only, con 109.081.344 parámetros totales y licencia Apache 2.0, lo que permite uso comercial sin restricciones de atribución adicionales. El contexto efectivo es el estándar de BERT (512 tokens), suficiente para análisis de sentimiento a nivel de frase o párrafo corto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (BERT-base, 12 capas) |
-| Parametros totales | 109.081.344 (según metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de BERT-base; no confirmado en la model card) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors y formatos PyTorch/TF; no se documentan variantes GGUF/ONNX) |
-| Idiomas soportados | Árabe (variante dialectal, `ar`) |
+| Arquitectura | BERT (encoder-only, transformer bidireccional) |
+| Parametros totales | 109.081.344 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 tokens (valor estándar de la arquitectura BERT base; no especificado en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Árabe (ar), incluyendo árabe dialectal |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, PyTorch, TensorFlow (según tags: transformers, pytorch, tf, safetensors) |
-| Pipeline | text-classification |
-| Tarea | Análisis de sentimiento binario (positivo/negativo) |
-| Tamano del repositorio | 1,3 GB |
-| Descargas | 51 |
-| Librería | transformers (requiere transformers >= 3.5.0 según la model card) |
-| Autor original del modelo | CAMeL Lab (cita formal: Inoue et al., 2021) |
-| Repositorio que aloja este artefacto | ExclusiveMovies (derivado de CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment) |
+| Formato de pesos | safetensors, PyTorch (.bin), TensorFlow (.h5) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT-base encoder-only de 12 capas y 109,08 millones de parámetros, inicializado a partir del checkpoint CAMeL-Lab/bert-base-arabic-camelbert-da, preentrenado sobre texto en árabe dialectal. Sobre ese backbone se aplica un ajuste fino supervisado para clasificación de sentimiento usando tres datasets anotados: ASTD (dialectos árabes), ArSAS (corpus dialectal y de redes sociales en árabe) y SemEval (2017 Task 4, análisis de sentimiento en árabe). La procedencia concreta de los datos de preentrenamiento y de los tres corpus de ajuste está documentada en los enlaces citados en la model card, pero no se detalla el número de tokens totales, la composición exacta del corpus ni si hubo un ajuste posterior con RLHF o DPO; en este tipo de encoder discriminativo no es habitual.
+El modelo es un BERT base encoder-only de 12 capas y 109 M de parámetros. El backbone CAMeLBERT Dialectal Arabic se preentrenó sobre un corpus de árabe dialectal, y posteriormente se ajustó para la tarea de análisis de sentimiento con los datasets ASTD, ArSAS y SemEval, según describe la model card. El procedimiento de ajuste fino y los hiperparámetros empleados están documentados en el paper "The Interplay of Variant, Size, and Task Type in Arabic Pre-trained Language Models" (Inoue et al., 2021).
 
-No se documenta ninguna innovación arquitectónica adicional: no hay decodificación especulativa ni atención lineal, y no se indica el uso de pooling o clasificador distinto del estándar de Hugging Face `AutoModelForSequenceClassification` con una única etiqueta de sentimiento. La aportación técnica principal es el propio backbone CAMeLBERT-DA, entrenado específicamente en dialecto árabe, y la demostración del paper de que la alineación de variante entre preentrenamiento y fine-tuning es más determinante que el tamaño del preentrenamiento.
+La model card no detalla el número de tokens de preentrenamiento ni indica si se aplicó RLHF o DPO (ninguno de los dos tiene sentido habitual en un encoder de clasificación). El código de ajuste fino está disponible en el repositorio de CAMeL Lab en GitHub. La sección de provenance del repositorio indica que no se ha registrado la exportación del tokenizer, que el modelo no ha sido verificado mediante una prueba de carga y descarga, y que no existe un registro reproducible de ejecución para los números de medición. El tamaño total del repositorio es de 1,3 GB; el peso principal `model.safetensors` ocupa 436.347.736 bytes.
 
 ## Capacidades
 
-- Clasificación de sentimiento binario en árabe dialectal (etiquetas `positive` y `negative`).
-- Entrada: oraciones o textos con longitud superior a 512 tokens, que según la arquitectura serán truncados.
-- Integración directa con `transformers.pipeline('text-classification')` y con el componente de análisis de sentimiento de CAMeL Tools.
-- Implementación además en TensorFlow, según los tags del repo.
-- No genera texto, no razona, no ejecuta código ni resuelve matemáticas: es un encoder discriminativo.
-- No soporta tool calling, agentes, multi-step reasoning ni thinking mode.
-- No ofrece capacidades multilingües: la model card solo declara `ar`.
-- No incorpora visión ni audio.
+- Clasificación de polaridad de sentimiento en árabe dialectal (etiquetas positive/negative).
+- Procesamiento de textos cortos y párrafos hasta 512 tokens.
+- Uso directo con el pipeline `text-classification` de transformers.
+- Integración con el componente de análisis de sentimiento de CAMeL Tools (según recomienda la model card).
+- Compatible con los frameworks transformers, PyTorch y TensorFlow.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto: es un encoder de clasificación.
+- No tiene capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Clasificación de comentarios y reseñas en árabe dialectal para tableros de reputación: se pasa cada comentario por `pipeline('text-classification')` y se agregan las etiquetas `positive`/`negative` por producto o comercio, aprovechando que el modelo rinde mejor en dialecto que un modelo solo MSA.
-- Análisis de redes sociales en árabe: el modelo se ha ajustado con ASTD y SemEval, ambos con dominio de redes sociales, por lo que es directamente aplicable a tweets y comentarios cortos en árabe dialectal, con un coste de inferencia bajo por ser un BERT-base.
-- Clasificación de reseñas de vídeo o películas en árabe para un catálogo: se agrupan reseñas por título y se calcula la proporción de positivas/negativas; el tamaño de 109M parámetros permite procesar grandes volúmenes en CPU.
-- Prefiltrado en pipelines de moderación: usar la etiqueta negativa como señal de alerta para priorizar manualmente comentarios en árabe que requieran revisión, con un umbral de confianza ajustado a partir del campo `score` que devuelve el pipeline.
-- Investigación comparativa de modelos árabes: como encoder de referencia frente a AraBERT, MarBERT o Multilingual BERT en la tarea de sentimiento dialéctico, dentro de la línea de trabajo del paper original.
-- Servicio de inferencia a pequeña escala en un endpoint HTTP: con 109M parámetros y salida por oración, el modelo se despliega fácilmente en un servicio FastAPI o en SageMaker/TGI; la model card indica además compatibilidad con el tag `endpoints_compatible` del Hub.
-- Análisis de encuestas con preguntas abiertas en árabe: el modelo permite etiquetar respuestas cualitativas como positivas o negativas para cuantificar el sentimiento de un panel sin infraestructura de GPU.
+- Análisis de opiniones en redes sociales árabes: clasificación de tweets y comentarios en árabe dialectal para monitorización de marca, aprovechando que el preentrenamiento se hizo sobre la variedad dialectal.
+- Moderación de contenido en foros y plataformas árabes: filtrado de mensajes con polaridad negativa combinado con otras reglas en pipelines de moderación.
+- Encuestas y feedback de usuario: procesamiento por lotes de respuestas abiertas en árabe para agregar sentimientos a granularidad de frase o párrafo corto.
+- Investigación en PLN árabe: línea base reproducible para comparar modelos de análisis de sentimiento en dialecto, dado que el paper asociado documenta la metodología de ajuste.
+- Enrutado inteligente de tickets: clasificación previa de quejas o comentarios para priorizar la cola de atención al cliente.
+- Análisis de reseñas de productos o películas (contexto coherente con el usuario propietario del repositorio, ExclusiveMovies) en árabe dialectal.
+- Componente dentro de pipelines de CAMeL Tools para procesamiento lingüístico árabe completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
-El paper asociado (Inoue et al., 2021) reporta resultados comparativos entre variantes de árabe, pero la model card no incluye la tabla numérica de esta versión concreta del modelo.
+El repositorio no incluye métricas de evaluación en su model card, y la sección de provenance indica explícitamente que no se ha registrado una ejecución reproducible que respalde ningún número. El paper asociado (Inoue et al., 2021) evalúa modelos CAMeLBERT en cinco tareas y doce datasets, pero los números concretos de esta réplica finetuneada no se han publicado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 450 MB en FP32 (109M parámetros × 4 bytes), unos 220–250 MB en FP16/BF16 y aproximadamente 120–150 MB en cuantización de 8 bits; es una estimación a partir del número de parámetros, no un dato publicado por el autor.
-- GPU recomendadas: cualquier GPU con 1–2 GB de VRAM es suficiente; una RTX 4090, A100 o H100 resulta sobredimensionada para este modelo y solo aportaría más throughput en lotes grandes.
-- Cabe sobradamente en GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4060 y superiores) y funciona en CPU para volúmenes moderados.
-- Opciones de despliegue: `transformers` directamente con `pipeline`, TensorFlow, CAMeL Tools (`camel_tools.sentiment`), y servidores de inferencia compatibles con modelos de clasificación de texto (TGI, vLLM, FastAPI propio). No se documenta soporte de GGUF ni de llama.cpp.
-- Latencia y throughput: no disponibles en la información proporcionada. Con 109M parámetros en una GPU consumer es razonable esperar cientos de oraciones por segundo en batch, pero es una estimación, no un dato publicado.
-- Repositorio de 1,3 GB: el espacio en disco para descargar los pesos en los tres formatos (PyTorch, TensorFlow, safetensors) supera ampliamente el tamaño de los parámetros; para inferencia basta con cargar uno de los formatos.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,44 GB de pesos, en torno a 1 GB con activaciones y buffers para lotes pequeños.
+- VRAM estimada en fp16 o bf16: alrededor de 0,22 GB de pesos, menos de 0,5 GB en total para clasificación de textos cortos.
+- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM. Una RTX 3060, RTX 4090 o T4 es más que suficiente; incluso una CPU moderna puede servir para cargas bajas.
+- Cabe holgadamente en cualquier GPU de consumo (GTX 1050 en adelante, y en móviles con cuantización, aunque no hay cuantizaciones publicadas).
+- Opciones de despliegue: transformers con pipeline de text-classification, TorchServe, ONNX Runtime, Triton Inference Server, TGI con soporte de encoders (según versión). No hay versiones GGUF publicadas para llama.cpp ni Ollama en el repositorio.
+- Latencia y throughput: no disponibles. Para un BERT base con secuencias cortas, en una GPU moderna se pueden esperar decenas de miles de clasificaciones por segundo por lote, pero no hay cifras oficiales en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Variante de arabe | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CAMeLBERT-DA SA (este) | 109M (BERT-base) | 512 | Dialectal | Sentimiento binario | Apache 2.0 | Hub; autor original CAMeL Lab, redistribuido por ExclusiveMovies |
-| CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment | 109M | 512 | Dialectal | Sentimiento binario | Apache 2.0 (según repo original) | Hub (repo original del autor) |
-| CAMeLBERT-MSA (encoder) | ~110M (BERT-base) | 512 | Árabe estándar moderno | Preentrenado; requiere fine-tuning para sentimiento | No disponible en la información | Hub |
-| AraBERT (BERT-base) | ~110M | 512 | MSA | Sentimiento y otras tareas tras fine-tuning | No disponible en la información | Hub |
-| MarBERT (BERT-base) | ~110M | 512 | Dialectal y MSA | Sentimiento y otras tareas tras fine-tuning | No disponible en la información | Hub |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ExclusiveMovies/bert-base-arabic-camelbert-da-sentiment (este) | 109 M | 512 | Clasificación de sentimiento árabe dialectal | Apache 2.0 | Hugging Face (78 descargas, 0 likes) |
+| CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment | 109 M | 512 | Clasificación de sentimiento árabe dialectal | Apache 2.0 | Hugging Face, ampliamente usado; origen del finetune |
+| CAMeL-Lab/bert-base-arabic-camelbert-msa-sentiment | 109 M | 512 | Clasificación de sentimiento árabe estándar | Apache 2.0 | Hugging Face |
+| aubmindlab/bert-base-arabertv02 | 136 M aprox. | 512 | Modelo base árabe multiuso (requiere finetune) | Apache 2.0 | Hugging Face |
 
-La única comparativa directamente respaldada por la información disponible es la de esta ficha frente al repositorio del propio autor original (CAMeL-Lab), del que este artefacto es un espejo redistribuido: misma arquitectura, mismos parámetros y misma licencia. Los demás modelos de la tabla se incluyen como referencia de categoría; no hay datos de benchmarks en la información proporcionada que permitan afirmar superioridad de uno sobre otro.
+La comparativa se limita a modelos basados en BERT árabe: no hay benchmarks disponibles del presente artefacto que permitan comparar rendimiento de forma cuantitativa. La diferencia principal frente a su modelo base CAMeL-Lab es que esta réplica ha sido re-subida por terceros con un posible ajuste adicional, pero sin métricas ni registro de evaluación que lo acrediten.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador binario: no distingue neutro ni intensidad del sentimiento, y no responde preguntas ni genera explicaciones.
-- El modelo está ajustado únicamente sobre tres corpus de árabe dialectal y de redes sociales; el rendimiento fuera de ese dominio (árabe formal, textos largos, documentos técnicos) no está documentado.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí hay riesgo de clasificaciones erróneas con confianza alta en textos ambiguos, sarcásticos o fuera de dominio; conviene calibrar el umbral a partir del `score`.
-- Sesgos conocidos: no se documentan en la model card; sin embargo, los datasets de redes sociales (ASTD, SemEval) suelen estar sesgados hacia dialectos y temas concretos, lo que puede trasladarse al clasificador.
-- Límite de contexto de 512 tokens: los textos más largos se truncarán y perderán información relevante al final.
-- Monolingüe: solo árabe; no debe aplicarse a textos en otros idiomas.
-- Licencia Apache 2.0 en este artefacto; permite uso comercial con las condiciones de atribución y aviso propias de la licencia. No se documenta ninguna restricción adicional.
-- El artefacto está publicado por un tercero (ExclusiveMovies) y no por CAMeL Lab; la model card reconoce que la verificación de descarga y carga no se ha ejecutado sobre esta copia, y no se registra la procedencia del tokenizer. Para producción se recomienda contrastar el checkpoint con el repositorio original del autor o verificar que los pesos coinciden.
-- No se documenta cuantización (GGUF, ONNX, int8), por lo que optimizaciones de despliegue en `llama.cpp` u Ollama no están soportadas oficialmente.
-- El número de descargas (51) y de likes (0) es muy bajo; no hay señales de adopción ni de mantenimiento del repo por parte de quien lo redistribuye.
+- Clasificación binaria de polaridad: no detecta neutralidad, emoción discreta ni intensidad.
+- Contexto limitado a 512 tokens: no sirve para documentos largos ni conversaciones multi-turno sin troceado previo.
+- Rendimiento dependiente del dialecto: el modelo está especializado en árabe dialectal; su comportamiento en árabe estándar o dialectos específicos no está documentado en esta réplica.
+- Sesgos no evaluados: no se reportan análisis de sesgo por género, origen o contenido político.
+- Riesgo de alucinación: no aplica como tal al ser un encoder de clasificación, pero sí existe riesgo de falsos positivos y negativos en polaridad.
+- No existe verificación de carga publicada ni registro de ejecución reproducible, según la sección de provenance; no se han registrado los metadatos de exportación del tokenizer.
+- La licencia Apache 2.0 permite uso comercial, aunque el origen es un derivado de terceros sobre un modelo de CAMeL Lab; conviene revisar la procedencia del ajuste adicional, que no está documentada.
+- El artefacto es una réplica de terceros con 78 descargas y 0 likes, y no cuenta con respaldo de mantenimiento ni comunidad.
+- No hay cuantizaciones ni formatos GGUF publicados, lo que limita la inferencia en entornos sin PyTorch/TensorFlow.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta ficha: https://huggingface.co/ExclusiveMovies/bert-base-arabic-camelbert-da-sentiment
-- Repositorio original del autor: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment
-- Backbone CAMeLBERT Dialectal Arabic: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-da/
-- Paper "The Interplay of Variant, Size, and Task Type in Arabic Pre-trained Language Models": https://arxiv.org/abs/2103.06678
-- Repositorio de código de CAMeLBERT: https://github.com/CAMeL-Lab/CAMeLBERT
+- Modelo en Hugging Face: https://huggingface.co/ExclusiveMovies/bert-base-arabic-camelbert-da-sentiment
+- Modelo base: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment
+- Encoder preentrenado CAMeLBERT Dialectal Arabic: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-da/
+- Paper: https://arxiv.org/abs/2103.06678
+- Código de ajuste fino: https://github.com/CAMeL-Lab/CAMeLBERT
 - CAMeL Tools: https://github.com/CAMeL-Lab/camel_tools
 - Dataset ASTD: https://aclanthology.org/D15-1299.pdf
 - Dataset ArSAS: http://lrec-conf.org/workshops/lrec2018/W30/pdf/22_W30.pdf
-- Dataset SemEval 2017 Task 4: https://aclanthology.org/S17-2088.pdf
+- Dataset SemEval: https://aclanthology.org/S17-2088.pdf

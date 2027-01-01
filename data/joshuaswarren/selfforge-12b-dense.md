@@ -2,111 +2,98 @@
 
 ## Resumen
 
-SelfForge-12B-Dense (Gen-8.2) es un adaptador LoRA publicado por el usuario joshuaswarren sobre el modelo base google/gemma-4-12B-it, fijado a la revision `43c9d014b231474fa7212dbb48a762566c2b255d`. No es un modelo independiente: es un conjunto de pesos PEFT (rango 16, alpha 32, aplicados sobre 24 proyecciones de atencion) que debe cargarse encima del modelo base en BF16. Su orientacion principal es la generacion de codigo y tareas de optimizacion de codigo, evaluadas con un banco propio denominado Combined-157.
+SelfForge-12B-Dense Gen-8.2 es un adaptador LoRA publicado por joshuaswarren sobre el modelo base google/gemma-4-12B-it (revisión 43c9d014b231474fa7212dbb48a762566c2b255d). No es un modelo completo: se distribuye como pesos PEFT (safetensors), conversión MLX y LoRA en GGUF F16, y su objetivo declarado es mejorar el rendimiento del base en tareas de programación, en particular generación de kernels CUDA y tareas de optimización.
 
-El autor reporta 133/157 en la evaluacion CUDA con NVIDIA RTX PRO 6000 (BF16, SDPA), desglosado en 5/5 en tareas generales, 50/50 en el canario de codigo, 47/60 en OptBench-v4 y 31/42 en OptBench-v5h; la puntuacion de primer intento fue 102/157 y la de intentos con reparacion asistida por verificador, 133/157. Tambien reporta una comprobacion separada en Apple Silicon con 48/50 en el canario de codigo y 0/53 de fugas de prefijo, fuera del total CUDA.
+El adaptador se entrena sobre 24 proyecciones de atención con rango 16 y alpha 32. La model card reporta resultados propios en NVIDIA RTX PRO 6000 (CUDA Blackwell, PEFT en BF16 con SDPA) y en Apple Silicon, con una evaluación de "coding canary" de 50 tareas, OptBench-v4 (60 tareas) y OptBench-v5h (42 tareas). Es relevante para desarrolladores que necesiten un ajuste ligero, de licencia Apache 2.0, sobre un modelo Gemma 4 de 12B para código de bajo nivel, sin coste de reentrenamiento completo.
 
-El interes de esta ficha es limitado pero concreto: se publica el 29 de diciembre de 2026, tiene 0 descargas y 0 likes, y el repositorio pesa 0,0 GB, lo que es coherente con un adaptador LoRA y no con pesos completos. La licencia declarada es Apache 2.0, aunque conviene tener en cuenta que el modelo base pertenece a Google y sus propios terminos pueden aplicar.
+El modelo está orientado exclusivamente al inglés y cuenta con 341 descargas y 7 likes en el momento de la consulta. El tamaño del repositorio aparece como 0.0 GB en los metadatos, por lo que no se pueden inferir pesos ni VRAM a partir de esa cifra.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 4) con adaptador LoRA (PEFT); rango 16, alpha 32, 24 proyecciones de atencion |
-| Parametros totales | No disponible (tamano del adaptador no indicado; el modelo base se denomina 12B en la nomenclatura del repositorio, sin verificar) |
+| Arquitectura | Adaptador LoRA sobre transformer Gemma 4 (gemma-4-12B-it); 24 proyecciones de atención, rango 16, alpha 32 |
+| Parametros totales | No disponible (el adaptador se distribuye como LoRA; el recuento de parametros del repositorio no esta verificado y no se debe inferir el tamano de pesos a partir de el) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la evaluacion usa limites de 256, 1024 y 1536 tokens por tarea, no la ventana del modelo) |
-| Tipos de cuantizacion | No disponible; se publica adaptador PEFT en safetensors, adaptador LoRA en GGUF F16 y adaptador MLX-LM; la evaluacion reportada es en BF16 |
-| Idiomas soportados | Ingles (tag `language: en`) |
-| Licencia | Apache 2.0 (declarada en el repositorio del adaptador) |
-| Formato de pesos | safetensors (adaptador PEFT: `adapter_model.safetensors` + `adapter_config.json`), GGUF LoRA F16, MLX-LM LoRA |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuye adaptador PEFT en safetensors, build MLX y LoRA GGUF F16; no se listan cuantizaciones del base) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (PEFT), MLX, GGUF F16 LoRA |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre google/gemma-4-12B-it, un modelo de arquitectura transformer densa (no Mixture of Experts). El adaptador LoRA tiene rango 16 y alpha 32 y modifica 24 proyecciones de atencion del modelo base. Los archivos se organizan en la carpeta `gen8.2` del repositorio, con el adaptador PEFT tambien en la raiz, un adaptador LoRA en formato GGUF F16 pensado para usarse con `--lora` junto a un GGUF compatible del modelo base sin adaptar, y un adaptador para MLX-LM que requiere seleccion completa de rutas de modulo.
+SelfForge-12B-Dense Gen-8.2 es un adaptador PEFT de tipo LoRA acoplado a google/gemma-4-12B-it. El adaptador modifica 24 proyecciones de atención con rango 16 y alpha 32, lo que supone un ajuste de bajo rango sobre las capas de atención del modelo base. La librería declarada es peft, y la model card incluye un ejemplo de carga con `Gemma4UnifiedForConditionalGeneration` de Transformers junto con `PeftModel`. No se especifica la arquitectura interna completa del base (tipo de atención, normalización, etc.) en la información disponible.
 
-No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor advierte que los pesos fusionados antiguos, si estan presentes en el repositorio, no contienen Gen-8.2, y que los adaptadores convertidos (GGUF y MLX) no se evaluaron por separado: la puntuacion de 133/157 corresponde al adaptador PEFT en BF16 sobre CUDA. El hash SHA-256 de los pesos del adaptador es `2d836286be8bd4d7ba3adbb8cdad066e7fb94daa78ba987aee9651b49bc5a26f`.
-
-El entrenamiento y la evaluacion se enmarcan en un proceso que el autor llama SelfForge, con una suite de tareas de codigo y optimizacion (OptBench-v4 y OptBench-v5h) y verificadores aislados para los kernel generados. Las tareas fallidas de kernel reciben un intento de reparacion con retroalimentacion del verificador, y la puntuacion final cuenta cada tarea una sola vez.
+No se detallan los datos de entrenamiento: no se indica el número de tokens, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o supervisión directa. Tampoco se describen innovaciones técnicas más allá de la configuración LoRA. La model card menciona dos entornos de evaluación: CUDA Blackwell sobre NVIDIA RTX PRO 6000 con PEFT en BF16 y SDPA, y Apple Silicon con MLX-LM. En la evaluación CUDA se aplica un intento de reparación con feedback del verificador a las tareas de kernel fallidas.
 
 ## Capacidades
 
-- Generacion de texto en ingles con el modelo base Gemma 4.
-- Generacion de codigo: el autor reporta 50/50 en su canario de codigo en CUDA y 48/50 en Apple Silicon.
-- Tareas de optimizacion de codigo: 47/60 en OptBench-v4 y 31/42 en OptBench-v5h.
-- Tareas generales: 5/5 en el conjunto general de la evaluacion Combined-157.
-- Generacion de kernels CUDA con reparacion asistida por verificador: 133/157 tras un intento de reparacion en las tareas de kernel fallidas.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Multilingue: limitado a ingles segun el tag del repositorio.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles en la informacion proporcionada.
+- Generación de texto en inglés.
+- Programación, con foco declarado en kernels CUDA y tareas de optimización (Coding canary, OptBench-v4 y OptBench-v5h).
+- Razonamiento multi-paso limitado a las tareas evaluadas; no se documentan capacidades de agentes.
+- Tool calling / function calling: no documentado en la información disponible.
+- Capacidades multilingües: solo inglés.
+- Capacidades especiales (visión, audio, modo de razonamiento): no documentadas; no se mencionan etiquetas think ni modos de pensamiento en la model card.
+- Distribución en tres formatos: PEFT (safetensors), MLX-LM y LoRA GGUF F16 para llama-cli.
 
 ## Casos de uso
 
-- Generacion de kernels CUDA en un pipeline de investigacion: el adaptador esta orientado a tareas de codigo de bajo nivel y el autor recomienda ejecutar los kernels generados en un worker CUDA aislado y desechable sin credenciales, con verificadores separados. Es adecuado porque la evaluacion reportada se centra precisamente en ese escenario.
-- Reparacion automatica de codigo con retroalimentacion de verificador: la puntuacion pasa de 102/157 en primer intento a 133/157 con un intento de reparacion, lo que sugiere que el adaptador puede usarse en bucles de generate-verify-repair sobre pruebas automatizadas.
-- Evaluacion comparativa de adaptadores LoRA sobre Gemma 4: el repositorio incluye un recibo de evaluacion (`gen8.2/eval_receipt.json`) con 157 veredictos y un script de reproduccion, util para replicar la medicion y comparar con otros adaptadores del mismo modelo base.
-- Prototipado en Apple Silicon: se publica un adaptador MLX-LM que el autor evaluo por separado con 48/50 en el canario de codigo y 0/53 de fugas de prefijo, adecuado para desarrollo local en Mac sin GPU NVIDIA.
-- Despliegue ligero con llama.cpp y LoRA en GGUF: el adaptador F16 en formato GGUF permite aplicar el ajuste sobre un GGUF del modelo base sin adaptar, sin necesidad de fusionar pesos ni mantener dos copias completas del modelo.
-- Ajuste fino de tareas de codigo sobre un modelo base ya alineado: al ser un LoRA de rango 16 sobre 24 proyecciones de atencion, puede integrarse en flujos PEFT sobre el modelo base fijado a la revision indicada, con un coste de almacenamiento minimo (repositorio de 0,0 GB).
+- Generación de kernels CUDA en pipelines de desarrollo: el adaptador está entrenado y evaluado específicamente en tareas de kernels CUDA (Coding canary 50/50 en CUDA Blackwell y 48/50 en Apple Silicon), por lo que encaja en asistentes de código para kernels de reducción o similares.
+- Reparación automática de código fallido: la evaluación con reparación tras feedback del verificador eleva el resultado de 102/157 a 133/157, lo que hace plausible un bucle generar-verificar-reparar en CI.
+- Prototipado de optimizaciones de bajo nivel: OptBench-v4 (47/60) y OptBench-v5h (31/42) sugieren utilidad en tareas de optimización de código, aunque el rendimiento en v5h es inferior.
+- Despliegue local en Apple Silicon: existe build MLX y evaluación en Apple Silicon (Coding canary 48/50, 0 fugas de prefijo en 53 pruebas), adecuado para estaciones de trabajo Mac.
+- Integración en herramientas CLI basadas en llama.cpp: la variante GGUF F16 LoRA permite cargar el adaptador sobre un base GGUF con `llama-cli --lora`.
+- Ajuste ligero sobre Gemma 4 para equipos con recursos limitados: al ser un LoRA de rango 16, se puede aplicar sobre el base sin reentrenar el modelo completo, con licencia Apache 2.0.
+- Evaluación comparativa de adaptadores LoRA: útil como referencia reproducible de un adaptador de código sobre Gemma 4 con métricas propias publicadas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son los publicados por el autor en la model card. Corresponden al adaptador PEFT en BF16 con SDPA sobre una NVIDIA RTX PRO 6000, con un unico intento greedy en tareas generales y de codigo, y un intento de reparacion con retroalimentacion del verificador en las tareas de kernel fallidas.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Conjunto | Resultado | Notas |
-|---|---:|---|
-| General | 5/5 | Un intento greedy |
-| Coding canary | 50/50 | Un intento greedy |
-| OptBench-v4 | 47/60 | Limite de 1024 tokens |
-| OptBench-v5h | 31/42 | Limite de 1536 tokens |
-| Total primer intento | 102/157 | Combined-157 |
-| Total con reparaciones | 133/157 | Una reparacion por tarea de kernel fallida |
-| Coding canary en Apple Silicon | 48/50 | Comprobacion separada, fuera del total CUDA; 0/53 fugas de prefijo |
+| Entorno | General | Coding canary | OptBench-v4 | OptBench-v5h | Primer intento | Con reparaciones |
+|---|---:|---:|---:|---:|---:|---:|
+| Blackwell CUDA (RTX PRO 6000, PEFT BF16, SDPA) | 5/5 | 50/50 | 47/60 | 31/42 | 102/157 | 133/157 |
+| Apple Silicon (MLX) | No disponible | 48/50 | No disponible | No disponible | No disponible | No disponible |
 
-No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ni comparaciones publicadas con otros adaptadores o modelos.
+Además, en Apple Silicon se reportan 0 fugas de prefijo sobre 53 pruebas. Las tareas de kernel fallidas reciben un intento de reparación con feedback del verificador. No se publican resultados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada. El autor advierte que el recuento de parametros del repositorio no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM. La evaluacion reportada se ejecuto en BF16 sobre una NVIDIA RTX PRO 6000, lo que da una referencia de gama profesional.
-- GPU recomendadas: NVIDIA RTX PRO 6000 (configuracion usada para la medicion reportada). Otras GPU no estan documentadas en la informacion disponible.
-- Compatibilidad con GPU de consumo: no disponible. No se indica si el modelo base y el adaptador caben en tarjetas como RTX 4090.
-- Despliegue: PEFT con Transformers y PyTorch (versiones reportadas: PyTorch 2.11.0+cu128, Transformers 5.27.1, PEFT 0.22.0); llama.cpp con adaptador LoRA GGUF F16 sobre un GGUF del modelo base sin adaptar; MLX-LM en Apple Silicon con seleccion completa de rutas de modulo. vLLM, Ollama y TGI no aparecen en la informacion disponible.
-- Latencia y throughput: no disponibles. El autor solo indica que los tiempos en CUDA pueden variar y que la evaluacion usa lotes de tamano 6 en el script de reproduccion.
-- Entorno de evaluacion: requiere el entorno original del runner Combined-157 (`run_colab_surgical_fa`, `runner` y verificadores aislados en `PYTHONPATH`), que no se incluye con el adaptador; ademas, recomienda un worker CUDA aislado y desechable sin credenciales para los kernels generados.
+- VRAM estimada para inferencia: no disponible. El repositorio se distribuye como adaptador LoRA y el tamano de pesos no se indica (el tamano del repo figura como 0.0 GB, dato no utilizable).
+- GPU recomendadas: la evaluación se realizó en NVIDIA RTX PRO 6000 con CUDA Blackwell; también se evalúa en Apple Silicon mediante MLX.
+- Compatibilidad con GPU de consumo: no se documenta. Dado que el base es un modelo de 12B, la viabilidad en GPU de consumo dependería de la cuantización del base, dato no disponible.
+- Opciones de despliegue: PEFT con Transformers (`Gemma4UnifiedForConditionalGeneration` + `PeftModel`), MLX-LM con soporte completo de module-path, y llama.cpp (`llama-cli` con `--lora` sobre un GGUF base).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SelfForge-12B-Dense (Gen-8.2) | Adaptador LoRA sobre Gemma 4 12B | No disponible (adaptador; base denominada 12B sin verificar) | No disponible | Apache 2.0 (adaptador) | 133/157 en Combined-157 segun el autor; 0 descargas y 0 likes |
-| google/gemma-4-12B-it | Modelo base denso | No disponible en la informacion | No disponible | Segun el modelo base; no disponible en esta ficha | Requerido con la revision `43c9d014b231474fa7212dbb48a762566c2b255d`; su licencia propia debe revisarse |
-| Otros adaptadores LoRA para generacion de codigo | No disponible | No disponible | No disponible | No disponible | No se encontraron comparativas publicadas en la informacion disponible |
+| SelfForge-12B-Dense (Gen-8.2) | Adaptador LoRA sobre base de 12B | No disponible | Coding canary 50/50 (CUDA), 48/50 (Apple Silicon); OptBench-v4 47/60 | Apache 2.0 | Hugging Face (PEFT, MLX, GGUF F16 LoRA) |
+| google/gemma-4-12B-it | 12B (base) | No disponible | No disponible en la informacion proporcionada | No disponible | Hugging Face (modelo base) |
+| Alternativas de adaptadores LoRA para código | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos para comparar con alternativas de la misma categoria mas alla del propio modelo base.
+No se dispone de datos suficientes para comparar con otros adaptadores de código comparables.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene un adaptador LoRA, no un modelo independiente. Debe aplicarse exactamente uno de los adaptadores publicados sobre el modelo base; no se pueden combinar.
-- La revision del modelo base es obligatoria: `google/gemma-4-12B-it` en `43c9d014b231474fa7212dbb48a762566c2b255d`. El autor indica que los pesos fusionados antiguos, si existen, no contienen Gen-8.2.
-- Solo se evaluo el adaptador PEFT en BF16 y CUDA. Los adaptadores GGUF y MLX no se evaluaron por separado, por lo que su rendimiento no esta verificado.
-- La puntuacion de 133/157 incluye un intento de reparacion con retroalimentacion del verificador en las tareas de kernel fallidas; la de primer intento es 102/157. Comparar solo la cifra final con otros modelos sobrestima el rendimiento en un unico intento.
-- Las tareas de la evaluacion usan limites de 256, 1024 y 1536 tokens por tarea, no la ventana completa del modelo.
-- La comprobacion en Apple Silicon (48/50 en el canario de codigo, 0/53 de fugas de prefijo) es separada y no forma parte del total CUDA.
-- El modelo esta etiquetado solo en ingles; no hay evidencia de soporte multilingue.
-- La evaluacion es una suite propia del autor (Combined-157, OptBench-v4, OptBench-v5h) sin resultados en benchmarks estandar; no se dispone de comparaciones independientes.
-- El recepto de evaluacion y el entorno de reproduccion no se incluyen con el adaptador, lo que limita la reproducibilidad por terceros.
-- El adaptador se publica con licencia Apache 2.0, pero el modelo base pertenece a Google y puede estar sujeto a terminos adicionales. Debe revisarse la licencia del modelo base antes de uso comercial.
-- Riesgo de alucinacion y sesgos conocidos: no disponibles en la informacion proporcionada, aunque el modelo base es un modelo generativo de lenguaje y, por tanto, sujeto a ese riesgo.
-- Estadisticas del repositorio: 0 descargas, 0 likes, creado y actualizado el 29 de diciembre de 2026, tamano 0,0 GB. No hay evidencia de uso en produccion ni de revision comunitaria.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para estimar requisitos de memoria.
+- Es un adaptador LoRA, no un modelo autónomo: requiere descargar el base google/gemma-4-12B-it en la revisión exacta 43c9d014b231474fa7212dbb48a762566c2b255d.
+- Solo inglés: no hay soporte multilingüe documentado.
+- Riesgo de alucinación en código no evaluado fuera de las tareas de Coding canary y OptBench; no hay garantías de corrección en kernels o código de producción sin verificación.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad.
+- Licencia Apache 2.0 para el adaptador, pero el uso está sujeto además a la licencia y términos del modelo base, no detallados en la información disponible.
+- Métricas autoinformadas por el autor, sin revisión independiente; los conjuntos (Coding canary, OptBench) no son estándares ampliamente reconocidos.
+- En OptBench-v5h el rendimiento baja a 31/42, lo que indica menor fiabilidad en ese subconjunto.
+- El tamaño del repositorio (0.0 GB) y el recuento de parámetros no están verificados; no se deben usar para planificar recursos.
+- No se documentan contexto máximo, cuantizaciones del base ni requisitos de VRAM; habrá que consultarlos en la ficha del modelo base.
+- La reparación con feedback del verificador supone un bucle externo; los resultados con reparaciones no son comparables directamente con una generación en un solo intento.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/joshuaswarren/SelfForge-12B-Dense
+- Hugging Face: https://huggingface.co/joshuaswarren/SelfForge-12B-Dense
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b231474fa7212dbb48a762566c2b255d
-- Carpeta del adaptador PEFT Gen-8.2: https://huggingface.co/joshuaswarren/SelfForge-12B-Dense/tree/main/gen8.2
-- Adaptador MLX-LM: https://huggingface.co/joshuaswarren/SelfForge-12B-Dense/tree/main/gen8.2/mlx
-- Dataset OptBench-v4: https://huggingface.co/datasets/joshuaswarren/OptBench-v4
-- Toolkit de scripts: https://github.com/joshuaswarren/SelfForge-Toolkit/tree/bb781596d77d764c16437de3455c526fb2ab223d/scripts
-- Script OptBench-v5h: https://github.com/joshuaswarren/SelfForge-Toolkit/blob/bb781596d77d764c16437de3455c526fb2ab223d/scripts/optbench_v5h.py
+- Recibo de evaluación (CUDA): https://huggingface.co/joshuaswarren/SelfForge-12B-Dense/blob/gen-8.2/gen8.2/eval_receipt.json
+- Directorio PEFT: https://huggingface.co/joshuaswarren/SelfForge-12B-Dense/tree/gen-8.2/gen8.2
+- Directorio MLX: https://huggingface.co/joshuaswarren/SelfForge-12B-Dense/tree/gen-8.2/gen8.2/mlx
+- LoRA GGUF F16: https://huggingface.co/joshuaswarren/SelfForge-12B-Dense/blob/gen-8.2/SelfForge-12B-Dense-Gen8.2-F16-LoRA.gguf

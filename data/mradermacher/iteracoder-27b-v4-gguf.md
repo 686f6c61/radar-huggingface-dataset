@@ -2,51 +2,51 @@
 
 ## Resumen
 
-IteraCoder-27B-v4-GGUF es la version cuantizada en formato GGUF del modelo IteraCoder-27B-v4, desarrollado por IteraCompute y publicada por mradermacher. Se trata de un modelo especializado en generacion de codigo, agentes de resolucion de incidencias sobre repositorios (swe-agent) y uso de herramientas (tool use y function calling), construido sobre la arquitectura Qwen 3.5 con un ajuste fino LoRA entrenado con ORPO (Odds-Ratio Preference Optimization) sobre el dataset IteraCoder-Adaptive-Agent-SFT-ORPO.
+IteraCoder-27B-v4-GGUF es la version cuantizada en formato GGUF del modelo IteraCoder-27B-v4, desarrollado por IteraCompute y distribuido por mradermacher. Se trata de un modelo orientado a programacion y agentes de software (SWE-agent), con soporte declarado de tool calling, function calling y razonamiento adaptativo, afinado mediante SFT y ORPO sobre un modelo base de la familia Qwen 3.5.
 
-Su relevancia radica en dos factores: por un lado, incorpora un modo de razonamiento adaptativo que permite al modelo decidir cuando activar el razonamiento extendido, algo util para reducir latencia en tareas sencillas y mantener precision en tareas complejas. Por otro lado, la publicacion en GGUF con cuantizaciones desde Q2_K hasta Q8_0 facilita su ejecucion en GPUs de consumo y en entornos locales mediante llama.cpp u Ollama, sin depender de infraestructura en la nube.
+El modelo original esta etiquetado como multimodal (incluye archivos mmproj en la cuantizacion) y presenta etiquetas de MTP (multi-token prediction) y LoRA en sus metadatos. Su licencia es Apache 2.0 y los idiomas declarados son ingles y chino, lo que lo hace relevante para equipos que necesitan un modelo de codigo de ~27B parametros ejecutable en hardware local mediante llama.cpp u Ollama.
 
-El repositorio incluye tambien ficheros mmproj (proyeccion multimodal) en f16 y Q8_0, lo que indica soporte de entrada de imagenes junto con texto. El modelo trabaja en ingles y chino, tiene licencia Apache 2.0 y su modelo base es IteraCompute/IteraCoder-27B-v4.
+La relevancia de esta ficha se centra en la disponibilidad de cuantizaciones estaticas en un rango amplio de tamanos (desde 11,4 GB en Q2_K hasta 29,2 GB en Q8_0), lo que permite desplegar el modelo en GPU de consumo o en servidores con VRAM limitada manteniendo las capacidades de agente y uso de herramientas del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basada en Qwen 3.5 (tag `qwen3.5` / `qwen3_5`), con componentes multimodales (`mmproj`) y soporte de MTP |
-| Parametros totales | 27 mil millones (segun la denominacion del modelo; recuento de parametros sin verificar) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16; proyeccion multimodal en mmproj-Q8_0 y mmproj-f16 |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (static quants); el modelo base esta en formato Hugging Face/transformers |
+| Arquitectura | Transformer de la familia Qwen 3.5 (segun etiquetas); detalles no disponibles |
+| Parametros totales | 27B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; variantes ponderadas/imatrix en mradermacher/IteraCoder-27B-v4-i1-GGUF; mmproj en Q8_0 y f16 |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas de mradermacher); pesos originales en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la familia Qwen 3.5, una arquitectura transformer que en esta variante incorpora capacidades multimodales mediante un proyector de vision (`mmproj`) y soporte de MTP (multi-token prediction, segun la etiqueta `mtp` de la model card). Se ha obtenido mediante ajuste fino con LoRA sobre el modelo base IteraCompute/IteraCoder-27B-v4, y posteriormente alineado con ORPO, una tecnica de optimizacion de preferencias que combina SFT y optimizacion de odds ratio en una sola etapa.
+La model card de esta cuantizacion no describe la arquitectura interna del modelo original. Las etiquetas del repositorio indican que pertenece a la familia Qwen 3.5 (tags qwen3.5 y qwen3_5), que es multimodal (multimodal, con archivos mmproj) y que incluye alguna forma de multi-token prediction (tag mtp). El modelo base es IteraCompute/IteraCoder-27B-v4, sobre el que mradermacher ha generado las cuantizaciones estaticas en GGUF.
 
-El dataset de entrenamiento citado es IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO, orientado a agentes de codigo y uso de herramientas. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas adicionales de RLHF o DPO. Si se indica que el modelo dispone de razonamiento adaptativo, es decir, puede modular el esfuerzo de razonamiento segun la tarea, un rasgo util en pipelines de agentes donde no todas las llamadas requieren trazas de razonamiento largas.
+El entrenamiento del modelo original se realizo sobre el dataset IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO, lo que sugiere una fase de SFT (supervised fine-tuning) seguida de optimizacion por ORPO (odds ratio preference optimization). Las etiquetas tambien mencionan LoRA, por lo que es probable que el ajuste se aplicara mediante adaptadores LoRA sobre el modelo base. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, ni innovaciones tecnicas adicionales (por ejemplo, decodificacion especulativa o atencion lineal).
 
 ## Capacidades
 
-- Generacion y edicion de codigo en contextos de repositorio, orientada a tareas de agentes de software (swe-agent).
-- Tool calling y function calling: el modelo esta entrenado para invocar herramientas y consumir sus resultados.
-- Razonamiento multi-paso orientado a agentes: planificacion, ejecucion de acciones y refinamiento iterativo.
-- Modo de razonamiento adaptativo: ajusta la profundidad de razonamiento segun la complejidad de la peticion.
-- Capacidad multimodal: entrada de imagenes gracias a los ficheros mmproj (f16 y Q8_0).
-- Prediccion multi-token (MTP) como componente arquitectonico, orientada a acelerar la generacion.
-- Soporte multilingue limitado a ingles y chino.
-- Uso conversacional (tag `conversational`) y compatibilidad con endpoints tipo OpenAI (tag `endpoints_compatible`).
+- Generacion de codigo y asistencia en programacion (tags coding, swe-agent).
+- Uso de herramientas y llamada a funciones (tool-use, function-calling).
+- Razonamiento adaptativo (adaptive-reasoning), presumiblemente con modo de pensamiento configurable; la model card no detalla el mecanismo.
+- Capacidades multimodales: el repositorio incluye archivos mmproj (multi-modal supplement), lo que indica soporte de entrada visual en el modelo original.
+- Multi-token prediction (tag mtp), que puede acelerar la generacion.
+- Conversacion multi-turno (tag conversational).
+- Idiomas: ingles y chino.
+- No se declara soporte especifico de audio ni de agentes multi-paso mas alla de las etiquetas swe-agent y tool-use.
 
 ## Casos de uso
 
-- Agentes de resolucion de incidencias (swe-agent): el modelo puede recibir un problema descrito en lenguaje natural junto con un repositorio y ejecutar una secuencia de lecturas, ediciones y ejecuciones de pruebas hasta resolver el fallo. Su entrenamiento especifico en tool use y multi-step reasoning lo hace adecuado para este bucle.
-- Integracion en pipelines de CI/CD para revision automatica de codigo: mediante function calling puede consultar ficheros, ejecutar linters y proponer parches en formato de pull request.
-- Asistentes de programacion locales con Ollama o llama.cpp: las cuantizaciones Q4_K_S y Q6_K permiten ejecutar el modelo en estaciones de trabajo con GPU de consumo, sin depender de APIs externas.
-- Automatizacion de analisis de documentacion tecnica con imagenes: gracias a los ficheros mmproj el modelo puede recibir capturas de diagramas de arquitectura o pantallas de error junto con texto y extraer acciones concretas.
-- Chat tecnico bilingue ingles-chino para equipos distribuidos: el modelo soporta ambos idiomas de forma nativa, lo que cubre soporte de desarrollo con equipos en China y mercados angloparlantes.
-- Orquestacion de herramientas internas mediante function calling en agentes de automatizacion (consulta de bases de datos, envio de correos, lectura de tickets), aprovechando la compatibilidad con endpoints.
-- Generacion asistida de pruebas unitarias: el modelo puede inspeccionar funciones y generar casos de prueba que se ejecutan en un entorno sandbox.
+- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD o asistentes de IDE para autocompletar y generar funciones, aprovechando su orientacion a programacion y su soporte de tool calling.
+- Agentes de software (SWE-agent): la etiqueta swe-agent indica que el modelo esta afinado para resolver tareas de reparacion y modificacion de repositorios, por lo que encaja en flujos de agentes que editan codigo y ejecutan pruebas.
+- Automatizacion con function calling: puede actuar como orquestador de herramientas en aplicaciones de backend, invocando APIs y funciones externas mediante llamadas estructuradas.
+- Asistencia a la revision de codigo: con entrada multimodal (mmproj) puede analizar capturas de errores o diagramas junto con fragmentos de codigo para sugerir correcciones.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_S y Q4_K_M (16,0 y 17,1 GB) permiten ejecutar el modelo en GPU de consumo de 24 GB, adecuado para desarrolladores que necesitan privacidad de codigo.
+- Prototipado de agentes de razonamiento adaptativo: el modo de razonamiento adaptativo permite alternar entre respuestas directas y cadenas de razonamiento segun la complejidad de la tarea, util en entornos de evaluacion.
+- Servicio de chat tecnico bilingue (ingles y chino) para equipos distribuidos, aunque sin soporte declarado de castellano.
 
 ## Benchmarks y rendimiento
 
@@ -54,48 +54,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, partiendo del tamano de los ficheros GGUF publicados (27B en el nombre del modelo; cuantizaciones de 11,4 GB a 29,2 GB):
-  - Q2_K (11,4 GB): aproximadamente 13-14 GB de VRAM con overhead.
-  - Q3_K_M (13,8 GB): aproximadamente 16-17 GB.
-  - Q4_K_S (16,0 GB): aproximadamente 18-19 GB; el autor lo marca como "fast, recommended".
-  - Q6_K (22,6 GB): aproximadamente 25 GB.
-  - Q8_0 (29,2 GB): aproximadamente 31-32 GB.
-- Proyeccion multimodal (mmproj-Q8_0 0,7 GB / mmproj-f16 1,0 GB) suma aproximadamente 1 GB adicional si se usa la capacidad de vision.
-- GPUs recomendadas: el modelo no cabe en GPUs de consumo con menos de 24 GB para las cuantizaciones de mayor calidad. Es viable en RTX 3090/4090 con Q4_K_S o Q3_K_M (con posible offload parcial), y en A100 40 GB, H100 80 GB o L40S para Q8_0 completo.
-- Offload CPU/GPU: con llama.cpp es posible distribuir capas entre RAM y VRAM, lo que permite ejecutar Q6_K o Q8_0 con 24 GB de VRAM y RAM del sistema suficiente; el rendimiento caera proporcionalmente.
-- Opciones de despliegue: llama.cpp, Ollama (conversion a partir del GGUF), y para el modelo base en formato HF se puede usar vLLM, TGI o transformers. Las cuantizaciones GGUF tambien son compatibles con interfaces tipo llama-server.
+- VRAM estimada para inferencia segun la cuantizacion (solo pesos; el contexto y los buffers de KV anaden memoria adicional no cuantificada en la informacion disponible):
+  - Q2_K: aproximadamente 11,4 GB.
+  - Q3_K_S: aproximadamente 12,4 GB.
+  - Q3_K_M: aproximadamente 13,8 GB.
+  - Q3_K_L: aproximadamente 15,1 GB.
+  - IQ4_XS: aproximadamente 15,8 GB.
+  - Q4_K_S: aproximadamente 16,0 GB.
+  - Q4_K_M: aproximadamente 17,1 GB.
+  - Q5_K_S: aproximadamente 19,1 GB.
+  - Q5_K_M: aproximadamente 19,8 GB.
+  - Q6_K: aproximadamente 22,6 GB.
+  - Q8_0: aproximadamente 29,2 GB.
+  - mmproj (entrada multimodal): 0,7 GB (Q8_0) o 1,0 GB (f16).
+- GPU recomendadas: no se especifican en la informacion disponible. De forma orientativa, las cuantizaciones Q4_K_S/Q4_K_M caben en GPU de consumo con 24 GB de VRAM (por ejemplo, RTX 4090); las cuantizaciones Q6_K y Q8_0 requieren GPU de mayor VRAM o servidores con A100/H100. Esta orientacion es una inferencia a partir del tamano de los archivos y no un dato publicado.
+- Opciones de despliegue: llama.cpp y Ollama son los backends naturales para GGUF; tambien es compatible con endpoints que acepten este formato (tag endpoints_compatible). No se menciona soporte explicito de vLLM ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
-- Nota: las estimaciones de VRAM se basan en el tamano de los ficheros de pesos; el recuento de parametros no ha sido verificado por el autor del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| IteraCoder-27B-v4-GGUF | 27B (sin verificar) | no disponible | Apache 2.0 | HF (GGUF + base HF) | Especializado en coding y swe-agent, multimodal, razonamiento adaptativo |
-| Modelos Qwen 3.5 base de tamano equivalente | no disponible | no disponible | Segun modelo base | HF | Misma familia arquitectonica; entrenamiento generalista, sin el ajuste especifico de agentes |
-| Otros agentes de codigo cuantizados en GGUF de ~27B | no disponible | no disponible | Variable | HF | Categoria comparable; no hay datos de benchmark que permitan comparacion numerica |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento cuantitativo con modelos alternativos concretos.
+No se dispone de datos de rendimiento del modelo ni de modelos comparables en la informacion proporcionada. La unica comparacion documentada es con el propio modelo original (IteraCompute/IteraCoder-27B-v4), del que esta cuantizacion es una conversion a GGUF en varios tamanos. No es posible construir una tabla comparativa fiable con parametros, contexto y benchmarks de alternativas sin inventar datos.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el entrenamiento se centra en ingles y chino y en tareas de codigo y agentes; el modelo puede rendir peor en otros idiomas y en dominios fuera del desarrollo de software.
-- Alucinacion: como cualquier modelo generativo, puede producir APIs, rutas de fichero o referencias inexistentes; en tareas de codigo conviene validar las salidas ejecutando pruebas.
-- Contexto: no se ha publicado la longitud de contexto soportada; no debe asumirse una ventana concreta en produccion sin verificarla en el modelo base.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base IteraCompute/IteraCoder-27B-v4 por si hubiera restricciones adicionales.
-- Cuantizaciones: las variantes de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad de generacion de codigo; para uso en produccion se recomienda Q4_K_S o superior.
-- Razonamiento adaptativo: no se documenta con detalle el mecanismo de activacion ni los umbrales; su comportamiento en produccion requiere evaluacion empirica.
-- Estadisticas del repositorio: 0 descargas y 1 like en el momento de la consulta; el modelo es muy reciente (publicado el 28 de diciembre de 2026), por lo que no existe validacion comunitaria extensa.
-- Recuento de parametros y pipeline no verificados: la informacion de Hugging Face advierte de que el recuento de parametros no esta verificado y que el pipeline no es disponible; las cifras de VRAM son estimaciones derivadas del tamano de los ficheros.
+- Sesgos conocidos: no se documentan en la informacion disponible; al estar entrenado principalmente en ingles y chino, es esperable un rendimiento inferior en castellano.
+- Riesgo de alucinacion: no se cuantifica; como modelo de codigo y agentes, debe validarse la salida antes de ejecutar cambios en produccion.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta disponible; los idiomas declarados son solo ingles y chino.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base y del dataset de entrenamiento (IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO), cuyos terminos no se detallan aqui.
+- Caveats de produccion: las cuantizaciones Q2_K y Q3_K tienen perdida de calidad notable (el propio autor marca Q3_K_M como "lower quality"); para produccion se recomiendan Q4_K_M o superiores. Los archivos mmproj son necesarios para las capacidades multimodales y deben descargarse por separado. El recuento de parametros no esta verificado en el repositorio.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/IteraCoder-27B-v4-GGUF
-- Modelo base: https://huggingface.co/IteraCompute/IteraCoder-27B-v4
-- Dataset de entrenamiento: https://huggingface.co/datasets/IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO
-- Pagina de resumen de cuantizaciones del autor: https://hf.tst.eu/model#IteraCoder-27B-v4-GGUF
-- FAQ y peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Modelo original: https://huggingface.co/IteraCompute/IteraCoder-27B-v4
+- Dataset de entrenamiento: https://huggingface.co/datasets/IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO (referenciado en los metadatos)
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/IteraCoder-27B-v4-i1-GGUF
+- Pagina de vision general del autor: https://hf.tst.eu/model#IteraCoder-27B-v4-GGUF
+- Guia de uso de GGUF (referencia del autor): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa patrocinadora del trabajo de cuantizacion: https://www.nethype.de/
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del cuantizador: https://www.nethype.de/

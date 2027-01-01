@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/MiniCPM-V-4.7-35B-A3B-ROCmFPX",
   "created_at": "2026-10-19T16:13:37.000Z",
-  "updated_at": "2026-12-20T11:12:37.000Z",
+  "updated_at": "2026-12-31T12:42:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,13 +24,10 @@
     "base_model:openbmb/MiniCPM-V-4.7-35B-A3B",
     "base_model:quantized:openbmb/MiniCPM-V-4.7-35B-A3B",
     "license:apache-2.0",
-    "endpoints_compatible",
-    "region:us",
-    "imatrix",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4114,
+  "downloads_30d": 4071,
   "trending_score": 0,
   "parameters": 34659889792,
   "parameters_human": "34.66B",
@@ -41,7 +38,7 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,

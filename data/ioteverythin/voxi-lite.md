@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Voxi Lite 1.1.6 es un sistema de texto a voz (TTS) optimizado para llamadas de agente telefónico en la India, desarrollado por IOTEverythin a partir de Mithi v1 Flash (Oomni, Apache-2.0). Su propuesta principal es la síntesis de voz en CPU sin GPU, con soporte de streaming, pensada para despliegues telefónicos donde el hardware disponible es limitado.
+Voxi Lite es un modelo de texto a voz (TTS) orientado a agentes telefónicos en la India, desarrollado por IOTEverythin sobre el modelo base Oomni/mithi-v1-flash (licencia Apache-2.0). Su propuesta diferencial es ejecutarse íntegramente en CPU, sin necesidad de GPU, con soporte de streaming y salida en formatos de telefonía (PCM16 y G.711 μ-law) además de WAV, lo que lo hace directamente desplegable en infraestructura de VoIP y call centers.
 
-El modelo cubre 13 voces: nueve indias (hindi, tamil y kannada) con marcas prosódicas, estilos de habla y sonidos no verbales, y cuatro voces de inglés americano y británico basadas en Kokoro-82M. Cada voz india ocupa entre 60 M y 99 M de parámetros según la variante de decodificador empleada, lo que permite tamaños de descarga manejables (unos 1,3 GB completos, con un ONNX de 214 MB para la ruta rápida en CPU).
+La versión 1.2.0 incluye 13 voces: nueve indias (payal, arjun, nila, meera, varun, vijay, vysh, sanjana, vishnu) y cuatro de inglés americano y británico (harper, ethan, amelia, oliver). Las voces indias ocupan entre 60 y 99 M de parámetros según el decodificador empleado, mientras que las voces en inglés se basan en Kokoro-82M con 82 M de parámetros. El repositorio pesa 2,6 GB y el consumo de memoria tras varias centenas de líneas es de aproximadamente 1,3 GB con una sola voz y 4 GB con todas.
 
-Su relevancia radica en combinar voz multilingüe india con despliegue puramente CPU y codificación telefónica (G.711 μ-law a 8 kHz), requisitos poco cubiertos por los modelos TTS habituales orientados a GPU. El modelo está publicado bajo licencia Apache-2.0, con uso comercial permitido.
+Es relevante ahora porque demuestra que un TTS multilingüe de calidad para telefonía puede operar en CPU con un coste de hardware mínimo, cubriendo hindi, tamil, kannada, inglés y variantes romanizadas (Hinglish y Tanglish), con control de emociones, sonidos no verbales y estilos de habla.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline TTS con decodificador neuronal, codificador de palabras y escritor de prosodia; voces en inglés basadas en Kokoro-82M |
-| Parámetros totales | 99 M por voz india (59 M decodificador + 21 M codificador de palabras + 19 M escritor de prosodia); 60 M en payal, arjun, nila y meera; 82 M en voces Kokoro-82M |
-| Parámetros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantización | No disponible; pesos en bf16 (decodificador, codificador y voice packs), fp32 (escritores de prosodia y Kokoro-82M), más una copia ONNX del decodificador |
-| Idiomas soportados | Hindi (hi), tamil (ta), inglés (en), kannada (kn, solo con nila); hinglish y tanglish (romanizaciones mixtas con inglés); inglés en acento indio, americano y británico |
+| Arquitectura | TTS neuronal con decodificador, codificador de palabras y "prosody writer"; base Oomni/mithi-v1-flash y Kokoro-82M para voces inglesas |
+| Parametros totales | 99 M por voz india (decodificador 59 M + codificador 21 M + writer 19 M); 60 M en payal, arjun, nila y meera (decodificador rápido 19,5 M); 82 M en voces americanas y británicas |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en bf16, fp16 y fp32 según componente) |
+| Idiomas soportados | Hindi, tamil, inglés, kannada (con nila); Hinglish y Tanglish; inglés con acentos indio, americano y británico |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16 y fp32), ONNX |
+| Formato de pesos | safetensors (bf16/fp16/fp32), ONNX; Kokoro-82M en checkpoint PyTorch fp32 |
 
 ## Arquitectura y entrenamiento
 
-Voxi Lite es un pipeline TTS modular: un codificador de palabras de 21 M de parámetros, un decodificador de 59 M (o de 19,5 M en las variantes rápidas) y un escritor de prosodia de 19 M que controla el estilo de habla. Para las voces de inglés americano y británico (harper, ethan, amelia, oliver) se reutiliza Kokoro-82M como checkpoint PyTorch en fp32. La salida es audio mono a 24 kHz, reducible a 8 y 16 kHz, en WAV, PCM16 o G.711 μ-law, lo que encaja directamente con la telefonía.
+Voxi Lite se construye sobre Oomni/mithi-v1-flash (Apache-2.0), al que IOTEverythin añade "prosody writers" y voces propias afinadas. Cada voz india se compone de tres módulos: un decodificador (59 M en el caso general, 19,5 M en las voces rápidas), un codificador de palabras de 21 M y un prosody writer de 19 M. Arjun tiene su propio writer, mientras que varun, vijay y vysh comparten otro. Las voces americanas y británicas utilizan Kokoro-82M (82 M de parámetros, licencia Apache-2.0) como checkpoint PyTorch fp32.
 
-El modelo parte de Mithi v1 Flash (Apache-2.0) y añade escritores de prosodia y voces propios afinados por IOTEverythin. Las voces indias (payal, arjun, nila, meera, varun, vijay, vysh) se aprendieron a partir de las personas integradas de Maya 2 Native. En la versión 1.1 se incorporaron dos voces nuevas (nila y meera), decodificadores más pequeños y rápidos para payal y arjun, y una nueva lectura de palabras escritas en alfabeto latino dentro de texto en hindi, tamil y kannada. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
+La versión 1.1 introdujo decodificadores reducidos (19,5 M) para payal, arjun, nila y meera, entrenados a partir del decodificador rápido, y una nueva lectura de palabras escritas en alfabeto latino dentro de texto en hindi, tamil y kannada. La versión 1.2 reduce la descarga y el consumo de memoria manteniendo las mismas voces. Todas las voces son sintéticas: payal, arjun, nila, meera, varun, vijay y vysh se aprendieron de las personas integradas de Maya 2 Native. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz con 13 voces: nueve indias y cuatro de inglés americano y británico.
-- Estilos de habla en payal y arjun: happy, sad, angry, fearful, surprised y disgusted, con modificadores -soft, -x2 y -x3.
-- Etiquetas de emoción en el texto (por ejemplo [sorry], [cheerful]) que aplican un estilo hasta la siguiente etiqueta.
-- Sonidos no verbales mediante etiquetas o muletillas: risas, "hmm", "mm-hmm", "umm", suspiros y tos, con varias tomas rotatorias.
-- Idiomas: hindi, tamil, inglés y kannada (con nila); hinglish y tanglish; acentos indio, americano y británico en inglés.
-- Streaming de audio y ejecución exclusiva en CPU sin GPU.
-- Salidas de 24, 16 y 8 kHz en WAV, PCM16 y G.711 μ-law.
-- Lectura de palabras en alfabeto latino dentro de texto en hindi, tamil y kannada.
+- Generación de voz en hindi, tamil, inglés y kannada (kannada solo con nila), además de Hinglish y Tanglish.
+- Inglés con acentos indio, americano y británico.
+- 13 voces, con seis estilos de habla para payal y arjun: happy, sad, angry, fearful, surprised y disgusted, con modificadores `-soft`, `-x2` y `-x3`.
+- Emociones por etiqueta en el texto (`[sorry]`, `[cheerful]`, `[firm]`, `[calm]`, `[neutral]`, etc.) o mediante el campo de voz (`payal@sorry`).
+- Sonidos no verbales: risas, "hmm", "mm-hmm", "umm", suspiros y toses, mediante etiquetas como `[laughs]`, `[sighs]` o `[coughs]`, o rellenos escritos directamente; varias tomas rotatorias para evitar repeticiones.
+- Salida de audio a 24 kHz mono, o 8 y 16 kHz, en WAV, PCM16 o G.711 μ-law.
+- Streaming de audio, apto para llamadas telefónicas en tiempo real.
+- Ejecución solo en CPU, sin GPU.
+- No dispone de tool calling, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Atención al cliente telefónica automatizada: el modelo genera voz a 8 kHz en G.711 μ-law, formato nativo de telefonía, lo que permite conectarlo directamente a centralitas y pasarelas VoIP sin transcodificación.
-- Agentes de cobro y verificación de identidad: los estilos @happy (cercano) y @sad-soft (disculpa) y las etiquetas de emoción permiten modular el tono según la fase de la llamada, algo útil en guiones de cobro y soporte.
-- Centros de contacto en hindi y tamil: la cobertura de hi, ta, hinglish y tanglish permite atender a usuarios que mezclan idiomas en la misma frase, sin forzar un idioma único por llamada.
-- Despliegue en servidores de bajo coste: al ejecutarse solo en CPU (en un portátil de 8 hilos, la versión 1.0 calculaba unas 2× más rápido que tiempo real), es viable en infraestructura sin GPU o en equipos en el borde.
-- Sistemas de respuesta de voz interactiva (IVR) con rellenos naturales: las muletillas ("Hmm", "Umm", "Mm-hmm") y los sonidos de risa o suspiro evitan pausas artificiales en respuestas largas o en esperas de base de datos.
-- Lectura de contenidos mixtos hindi/inglés para servicios públicos: la nueva lectura de palabras en alfabeto latino dentro de texto en hindi, tamil y kannada cubre nombres propios, marcas y direcciones sin errores de pronunciación evidentes.
-- Generación de avisos y notificaciones grabadas para call centers: las variantes rápidas de payal, arjun, nila y meera (60 M de parámetros) permiten alto rendimiento en batching de locuciones pregrabadas.
+- Agentes telefónicos de atención al cliente: el modelo está diseñado explícitamente para llamadas ("phone-agent") y ofrece salida G.711 μ-law y PCM16 con streaming, lo que permite integrarlo en pasarelas VoIP sin transcodificación adicional.
+- Sistemas de respuesta interactiva de voz (IVR) multilingües: cubre hindi, tamil, kannada e inglés en un único modelo, útil para líneas de atención en regiones con varios idiomas oficiales.
+- Recordatorios y notificaciones automatizadas: la generación en CPU permite desplegar el modelo en servidores de bajo coste sin GPU; con 1,3 GB de memoria para una sola voz es viable en contenedores pequeños.
+- Confirmaciones de reservas y gestión de citas: las etiquetas de emoción (`[sorry]`, `[cheerful]`) y los estilos de habla permiten modular el tono en respuestas de confirmación o disculpa dentro de una conversación.
+- Atención al cliente con Hinglish o Tanglish: el soporte de texto romanizado mezclado con inglés cubre usuarios que escriben en transliteración, frecuente en India.
+- Locución de contenidos para mercados indios: generación de audios en hindi, tamil o inglés con acento indio, con risas y muletillas para contenido más natural.
+- Pruebas y demostraciones sin GPU: al ejecutarse solo en CPU, permite prototipar agentes de voz en portátiles y entornos de desarrollo sin acelerador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que, en un portátil con 8 hilos, la versión 1.0 se ejecutaba aproximadamente 2 veces más rápido que el tiempo real; la versión 1.1 no se ha medido en ese entorno.
 
 ## Requisitos de hardware
 
-- Ejecución exclusiva en CPU; no requiere GPU.
-- Tamaño de descarga completo: aproximadamente 1,3 GB, con un ONNX del decodificador de 214 MB y tres decodificadores rápidos de 78 MB.
-- Rendimiento medido: en un portátil con 8 hilos, la versión 1.0 calculaba unas 2× más rápido que tiempo real; la versión 1.1 no ha sido medida en ese entorno.
-- VRAM estimada: 0 GB (ruta CPU); no disponible para ruta GPU.
-- Opciones de despliegue: ruta CPU con ONNX y safetensors; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican al ser un modelo TTS).
-- Latencia y throughput adicionales: no disponibles.
+- VRAM: no requiere GPU; el modelo está diseñado para ejecutarse en CPU.
+- Memoria RAM aproximada tras varias centenas de líneas: 1,3 GB con payal sola, 1,4 GB con payal y nila, 4 GB con todas las voces.
+- GPU recomendadas: no aplica; funciona en cualquier CPU. No se especifican modelos de GPU compatibles ni se descarta su uso, pero no hay datos al respecto.
+- Cabe en hardware consumer: sí, en CPU de portátil o servidor sin acelerador.
+- Opciones de despliegue: el repositorio incluye pesos ONNX y safetensors, lo que permite inferencia en CPU; no se mencionan integraciones específicas con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: con 8 hilos en portátil, la versión 1.0 generaba audio unas 2 veces más rápido que el tiempo real; sin datos para 1.1 y 1.2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Notas |
-|---|---|---|---|---|
-| Voxi Lite 1.1.6 | 60-99 M por voz india; 82 M en voces inglés | hi, ta, kn, en, hinglish, tanglish | Apache-2.0 | CPU, streaming, G.711 μ-law |
-| Mithi v1 Flash (Oomni) | No disponible | No disponible | Apache-2.0 | Modelo base de Voxi Lite |
-| Kokoro-82M | 82 M | Inglés | Apache-2.0 | Usado por Voxi Lite para las voces americanas y británicas |
+| Modelo | Parámetros | Idiomas | Contexto | Licencia | Ejecución | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Voxi Lite 1.2.0 | 60-99 M por voz india; 82 M en voces inglesas | hi, ta, kn, en, Hinglish, Tanglish | No disponible | Apache-2.0 | CPU, streaming | Hugging Face |
+| Oomni/mithi-v1-flash | No disponible | No disponible | No disponible | Apache-2.0 | No disponible | Hugging Face |
+| Kokoro-82M | 82 M | Inglés (voces incluidas) | No disponible | Apache-2.0 | No disponible | Hugging Face |
+| Maya 2 Native | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+Voxi Lite reutiliza componentes de Oomni/mithi-v1-flash y de Kokoro-82M, por lo que la comparación directa con estos modelos es parcial. No se dispone de datos de benchmarks que permitan comparar calidad de síntesis con alternativas.
 
 ## Limitaciones y advertencias
 
-- Todas las voces son sintéticas; el autor recomienda avisar a los interlocutores telefónicos de que la voz no es humana.
-- Las voces de inglés (harper, ethan, amelia, oliver) no tienen estilos de habla ni sonidos no verbales; con ellas, las etiquetas se descartan y las muletillas se leen como palabras.
-- nila y meera tampoco tienen sonidos ni estilos: las etiquetas se descartan y los rellenos se leen literalmente.
-- nila solo cubre hi, ta, kn, en, hinglish y tanglish; meera solo hi, en y hinglish.
-- Las voces de inglés rechazan texto en hindi o tamil con error 400.
-- Las frases muy cortas (dos o tres palabras) pueden sonar débiles en las voces de inglés.
-- Las respiraciones no están disponibles.
-- Las etiquetas desconocidas se descartan sin aviso.
-- Las voces indias se aprendieron a partir de personas sintéticas de Maya 2 Native, lo que puede arrastrar sesgos de prosodia o acento de esa fuente.
-- Licencia Apache-2.0: uso comercial permitido; revisar el archivo NOTICE para las atribuciones de Mithi v1 Flash y Kokoro-82M.
-- En producción conviene validar la calidad de las voces nuevas (nila, meera) y los decodificadores rápidos, ya que la versión 1.1 no cuenta con medición de rendimiento publicada.
+- Todas las voces son sintéticas; la model card recomienda informar a los interlocutores de que escuchan una voz sintética.
+- Las voces americanas y británicas no tienen estilos de habla; las líneas muy cortas (dos o tres palabras) pueden sonar débiles, y el texto en hindi o tamil con esas voces se rechaza con un error 400.
+- nila y meera no tienen sonidos no verbales: las etiquetas se descartan y los rellenos se leen como palabras.
+- Nila solo cubre hindi, tamil, kannada e inglés; meera solo hindi, inglés y Hinglish.
+- No hay sonidos de respiración disponibles.
+- Las etiquetas desconocidas se descartan silenciosamente, lo que puede ocultar errores de formato en producción.
+- No se han publicado benchmarks de calidad ni evaluaciones comparativas; el rendimiento medido (2 veces tiempo real en 1.0) corresponde a la versión anterior y a un entorno concreto.
+- La licencia Apache-2.0 permite uso comercial, pero debe conservarse el NOTICE con las atribuciones de Oomni/mithi-v1-flash y Kokoro-82M.
+- La model card remite a una sección "Before production" cuyo contenido no está incluido en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IOTEverythin/voxi-lite
 - Modelo base Mithi v1 Flash: https://huggingface.co/Oomni/mithi-v1-flash
 - Banner del modelo: https://huggingface.co/IOTEverythin/voxi-lite/resolve/main/banner.png
+- Repositorio de Voxi Lite: https://huggingface.co/IOTEverythin/voxi-lite/tree/main (incluye CHANGELOG.md y NOTICE)
+- Etiqueta v1.0.1: https://huggingface.co/IOTEverythin/voxi-lite/tree/v1.0.1

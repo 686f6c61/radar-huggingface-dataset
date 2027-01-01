@@ -2,112 +2,104 @@
 
 ## Resumen
 
-ProteoPilot L01-S6 es un modelo neuronal para la predicción de intensidades de fragmentos en espectrometría de masas en tándem (MS/MS), desarrollado por el usuario benjaminnigjeh en el marco de la campaña de benchmarking ProteoPilot. A partir de la secuencia de un péptido tríptico, su carga precursora, la energía de colisión y el método de fragmentación, el modelo estima las intensidades relativas de los 174 iones b e y, incluyendo residuos con modificaciones post-traduccionales codificadas en formato ProForma.
+ProteoPilot L01-S6 es un modelo de predicción de intensidades de fragmentos MS/MS para péptidos trípticos, incluidos péptidos con modificaciones postraduccionales (PTM). Lo desarrolla el autor de Hugging Face benjaminnigjeh en el marco de la campaña de benchmarking ProteoPilot, y predice los 174 iones b e y de un péptido a partir de su secuencia, la carga del precursor, la energía de colisión y el método de fragmentación (CID o HCD).
 
-Se trata de un híbrido GRU–Transformer de 20.978.710 parámetros, entrenado sobre 19.738.881 espectros de péptidos (PSMs) del corpus Prosit-PTM. El modelo consume la misma codificación de Koina y emite el mismo vector de 174 elementos que el modelo Prosit-PTM publicado, por lo que funciona como una alternativa directa (drop-in) a ese modelo, sin cambios en la interfaz de entrada ni de salida.
+Se trata de un híbrido GRU-Transformer de 20.978.710 parámetros, entrenado sobre 19.738.881 PSMs del corpus Prosit-PTM. Su relevancia práctica es que consume exactamente la misma codificación de entrada que Koina y emite el mismo vector de 174 dimensiones que el modelo de intensidades Prosit-PTM publicado, por lo que funciona como sustituto directo (drop-in) sin cambios de interfaz.
 
-Su relevancia práctica radica en que permite generar bibliotecas espectrales sintéticas para péptidos modificados sin disponer de espectros experimentales, algo útil en flujos de proteómica dirigida y en la validación de identificaciones. Conviene destacar que no es el checkpoint oficial de Prosit-PTM: los pesos se entrenaron de forma independiente y el corpus y las tablas de codificación pertenecen a los autores de Prosit-PTM.
+No es el checkpoint oficial de Prosit-PTM: los pesos se entrenaron de forma independiente en esta campaña. En el conjunto de test independiente `ms2_test` (3.003.623 PSMs sobre 190.916 péptidos distintos) alcanza una similitud espectral (SA) mediana de 0,9109, frente a 0,8686 del baseline L00 reproducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrido GRU–Transformer |
+| Arquitectura | Híbrido GRU-Transformer |
 | Parametros totales | 20.978.710 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada fija: secuencia de péptido de 7 a 30 residuos, carga precursora 1–6, energía de colisión, método de fragmentación) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (metadatos del Hub); la entrada es una secuencia de péptidos, no texto natural |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (librería pytorch) |
-| Salida | 174 flotantes por péptido (posición de corte 1–29 × serie y/b × carga de fragmento 1–3) |
-| Métodos de fragmentación | CID y HCD |
-| Tamaño del repositorio | 0,1 GB |
-| Descargas / likes | 0 / 0 |
+| Longitud de contexto | No aplica: entrada de secuencia de péptido de 7 a 30 residuos |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | Inglés (metadato de la model card); la entrada es secuencia de péptido en formato ProForma |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors (librería PyTorch) |
+
+Otros datos relevantes de la ficha del Hub: pipeline `other`, 86 descargas, 2 likes, tamaño del repositorio 0,5 GB, creado el 2026-12-29 y actualizado el 2026-12-29.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un híbrido de GRU y Transformer con 20.978.710 parámetros. Procesa la secuencia del péptido junto con la carga precursora, la energía de colisión normalizada (escala 0–100) y el método de fragmentación. La salida es un vector de 174 valores ordenado por posición de corte (1 a 29), serie (primero y, después b) y carga del fragmento (1, 2, 3), con índice `(position - 1) * 6 + series_index * 3 + charge_index`. La salida de la red no está acotada y puede ser negativa, lo que significa "sin pico"; la clase `Predictor` aplica recorte, máscara y normalización.
+El modelo es un híbrido GRU-Transformer de 20.978.710 parámetros. Consume la misma codificación de entrada que Koina y el modelo Prosit-PTM, y produce un vector de 174 flotantes por péptido. El orden del vector es: posición de corte 1 a 29 × serie (y, b) × carga del fragmento (1, 2, 3), con índice `(position - 1) * 6 + series_index * 3 + charge_index`, con y antes que b. La salida cruda de la red no está acotada en ninguna dirección; un valor negativo significa "sin pico". El módulo `Predictor` aplica recorte, máscara y normalización máxima a 1,0 dentro de cada espectro. El valor `-1` actúa como centinela para fragmentos inexistentes según la carga del precursor y la longitud del péptido; la máscara se calcula con esa misma regla, de modo que la máscara servida y la usada en la puntuación coinciden por construcción. Los valores m/z de los fragmentos son un cálculo químico determinista a partir de masas monoisotópicas estándar y deltas de Unimod; no son salidas aprendidas.
 
-El entrenamiento se realizó sobre 19.738.881 PSMs del corpus Prosit-PTM. La partición de evaluación `ms2_holdout` contiene 789.047 PSMs de 42.983 péptidos distintos y no se utilizó ni en entrenamiento ni en selección de modelo. Las modificaciones se codifican con ProForma (`[UNIMOD:n]`) y las tablas de codificación de entrada son trabajo de los autores de Prosit-PTM. Las modificaciones fuera de las tablas curadas de recuento atómico se codifican zero-shot a partir de su composición elemental de Unimod, activando la marca `used_zero_shot_encoding=True` y una advertencia. Los valores de m/z de los fragmentos no son salidas del modelo: se calculan de forma determinista a partir de masas monoisotópicas de residuos y deltas de Unimod.
-
-El checkpoint publicado corresponde a la época 4, seleccionada por la regla pre-registrada de máximo macro spectral angle en el conjunto de desarrollo (0,7852). La época 7 obtuvo una mediana marginalmente superior en el conjunto held-out (0,8660 frente a 0,8647), pero no se utilizó para no seleccionar sobre el conjunto de test.
+El entrenamiento se realizó sobre 19.738.881 PSMs del corpus Prosit-PTM, con péptidos de 7 a 30 residuos, carga de precursor de 1 a 6 y fragmentación CID y HCD. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, ni la composición detallada del dataset. La campaña publica seis checkpoints congelados: L00 (3.627.644 parámetros, arquitectura baseline de Prosit-PTM reproducida desde inicialización aleatoria), L01 (13.444.886, híbrido GRU-Transformer), L02 (21.096.177, Fragment-Aware Transformer), L01_S5 (20.978.710, GRU-Transformer con hiperparámetros optimizados), L01_S6 (20.978.710, modelo de producción seleccionado, época 4, el predeterminado) y L01_S6_e7 (20.978.710, checkpoint final de producción, época 7). Todos se entrenaron en esta campaña; ninguno es el checkpoint depositado de Prosit-PTM.
 
 ## Capacidades
 
-- Predicción de intensidades relativas de los 174 iones b e y de péptidos trípticos de 7 a 30 residuos.
-- Soporte de modificaciones post-traduccionales mediante notación ProForma con identificadores `[UNIMOD:n]` (por ejemplo, oxidación `M[UNIMOD:35]`, fosforilación `S[UNIMOD:21]`, carbamidometilación `C[UNIMOD:4]`, TMT6plex `K[UNIMOD:737]`).
-- Condicionamiento en carga precursora (1–6), energía de colisión normalizada (0–100) y método de fragmentación (CID, HCD).
-- Codificación zero-shot de modificaciones ausentes en las tablas curadas, a partir de su composición elemental de Unimod.
-- Máscara determinista de fragmentos imposibles calculada a partir de la carga precursora y la longitud del péptido, coherente con la regla usada para generar los objetivos de entrenamiento.
-- Cálculo determinista de valores m/z de fragmentos a partir de masas monoisotópicas y deltas de Unimod.
-- Normalización de intensidades a máximo 1,0 por espectro y uso de `-1` como centinela para fragmentos inexistentes.
-- No soporta generación de texto, razonamiento, código, visión, tool calling ni agentes: es un modelo de regresión numérica específico del dominio de proteómica.
+- Predicción de intensidades relativas de los 174 iones b e y de un péptido tríptico.
+- Soporte de modificaciones postraduccionales mediante notación ProForma con deltas de Unimod: `M[UNIMOD:35]` (oxidación), `S[UNIMOD:21]` (fosforilación), `C[UNIMOD:4]` (carbamidometilación), `K[UNIMOD:737]` (TMT6plex), entre otras.
+- Condicionamiento por carga del precursor (1 a 6), energía de colisión normalizada en escala 0 a 100 y método de fragmentación (CID, HCD).
+- Manejo explícito de fragmentos imposibles mediante máscara calculada a partir de carga y longitud, con valor centinela `-1`.
+- Cálculo determinista de m/z de fragmentos a partir de masas monoisotópicas y deltas de Unimod.
+- Compatibilidad directa con la codificación de Koina y el vector de salida de Prosit-PTM, sin adaptador de interfaz.
+- Paquete `proteopilot_l01s6` con `Predictor` y `ModelHub` para carga perezosa y en caché de los seis checkpoints.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso conversacional; el modelo es un regresor especializado, no un modelo de lenguaje generativo.
 
 ## Casos de uso
 
-- Generación de bibliotecas espectrales sintéticas: el modelo predice intensidades de iones b e y para péptidos modificados sin espectros experimentales, lo que permite construir bibliotecas de referencia para búsquedas dirigidas en experimentos de proteómica.
-- Análisis dirigido (PRM/DIA) de péptidos modificados: las intensidades predichas y los m/z deterministas se emplean para seleccionar transiciones y priorizar iones en métodos de adquisición dirigida.
-- Reentrenamiento o ajuste de motores de búsqueda: al emitir el mismo vector de 174 valores que Prosit-PTM, puede sustituir a ese modelo como generador de características sin modificar el pipeline existente.
-- Validación de identificaciones de péptidos: la comparación entre el espectro observado y el espectro sintetizado proporciona una señal de spectral angle para recalcular o filtrar identificaciones.
-- Estudio de modificaciones post-traduccionales: permite explorar cómo influye una modificación concreta en el patrón de fragmentación, útil en investigación de señalización (por ejemplo, fosforilación) y en química de proteínas.
-- Evaluación comparativa de modelos de predicción espectral: servir como línea base reproducible dentro de experimentos de benchmarking de proteómica, con métricas y particiones documentadas.
-- Prototipado de herramientas de proteómica: la API `Predictor` con `predict()` y `peaks()` facilita integrar la predicción en scripts de análisis y en servicios internos de laboratorio.
-- Simulación de experimentos con distintos parámetros de adquisición: al condicionar en energía de colisión y método de fragmentación, permite estimar el efecto de cambiar estos parámetros sobre el patrón de fragmentación antes de un experimento real.
+- Reidentificación y validación de espectros en proteómica basada en datos: generar el espectro teórico de un péptido candidato con sus modificaciones y compararlo con el espectro experimental mediante similitud espectral, lo que permite puntuar candidatos en motores de búsqueda tipo Andromeda o MSFragger.
+- Búsqueda de péptidos modificados (open search): predecir espectros de péptidos con fosforilación, oxidación o marcaje TMT y refinar la asignación de PTM en experimentos de enriquecimiento.
+- Predicción de bibliotecas espectrales para DIA: construir bibliotecas in silico para péptidos ausentes en bibliotecas experimentales, con energías de colisión ajustadas a las del método de adquisición (CID o HCD).
+- Validación cruzada de motores de búsqueda: usar la SA mediana predicha frente a observada como criterio independiente para descartar identificaciones ambiguas con PSMs de baja puntuación.
+- Análisis de reproducibilidad y control de calidad instrumental: comparar la similitud espectral de un lote de adquisición con los espectros teóricos del modelo para detectar deriva en el método de fragmentación o en la energía de colisión.
+- Diseño y control de métodos LC-MS/MS: evaluar el efecto de la energía de colisión normalizada (0-100) sobre el patrón de fragmentación de péptidos diana antes de fijar el método en instrumentos de tipo Q-Exactive o Orbitrap.
+- Investigación comparativa de arquitecturas: usar `ModelHub` para obtener y reproducir las métricas de L00, L01, L02, L01_S5, L01_S6 y L01_S6_e7 bajo la misma partición de test y el mismo protocolo de bootstrap.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Mediana SA | IC 95 % | Media | Espectros con SA ≥ 0,9 |
-|---|---|---|---|---|
-| L00 baseline | 0,8296 | 0,8245 – 0,8345 | 0,7874 | 20,6 % |
-| L01 | 0,8490 | 0,8451 – 0,8530 | 0,8072 | 26,5 % |
-| L02 | 0,8587 | 0,8548 – 0,8622 | 0,8162 | 29,3 % |
-| L01-S5 | 0,8585 | 0,8544 – 0,8624 | 0,8159 | 30,3 % |
-| L01-S6 (este modelo) | 0,8647 | 0,8607 – 0,8687 | 0,8198 | 33,1 % |
+Métrica principal: similitud espectral (1 − ángulo espectral normalizado; 1,0 es coincidencia perfecta), mediana sobre PSMs con bootstrap de 500 réplicas agrupado por péptido. Partición independiente `ms2_test`: 3.003.623 PSMs sobre 190.916 péptidos distintos, no leída durante entrenamiento ni selección. `ms2_holdout` (789.047 PSMs) es una partición distinta y no intercambiable con `ms2_test`.
 
-La métrica es spectral angle (1 − ángulo espectral normalizado; 1,0 es coincidencia perfecta), agregada como mediana sobre PSMs con un bootstrap a nivel de péptido de 500 réplicas. La evaluación se realizó sobre `ms2_holdout`: 789.047 PSMs de 42.983 péptidos distintos, nunca leídos durante entrenamiento ni selección de modelo.
+| Modelo | Parametros | Mediana SA (ms2_test) | >= 0,9 | Delta vs L00 | Mediana SA (ms2_holdout) |
+|---|---|---|---|---|---|
+| L00 | 3.627.644 | 0,8686 [0,8679; 0,8696] | 34,1 % | — | 0,8296 |
+| L01 | 13.444.886 | 0,8905 [0,8899; 0,8913] | 44,6 % | +0,0219 | 0,8490 |
+| L02 | 21.096.177 | 0,8939 [0,8933; 0,8946] | 46,4 % | +0,0252 | 0,8587 |
+| L01-S5 | 20.978.710 | 0,9033 [0,9027; 0,9040] | 51,9 % | +0,0346 | 0,8585 |
+| L01-S6 | 20.978.710 | 0,9109 [0,9104; 0,9116] | 56,7 % | +0,0422 | 0,8647 |
+| L01-S6 ep7 | 20.978.710 | 0,9150 [0,9145; 0,9156] | 59,0 % | +0,0464 | 0,8660 |
 
-La comparación primaria pre-registrada, L01-S6 frente a L00 baseline, arroja Δ mediana SA = +0,0351 con IC 95 % [+0,0334, +0,0373] y p = 0,002, con un 76,0 % de péptidos mejorados. El intervalo de confianza excluye el cero. En el conjunto de desarrollo, el macro spectral angle en la selección fue 0,7852 y la mediana a nivel de secuencia en validación fue 0,9149. La época 7 alcanzó una mediana de 0,8660 en held-out, dentro del intervalo de bootstrap de la época publicada.
+Comparación primaria preregistrada, L01-S6 frente al baseline L00 en `ms2_test`: delta de mediana SA = +0,0422, IC 95 % [+0,0419; +0,0426], p = 0,002, con mejora en el 83,7 % de los PSMs. En la comparación confirmatoria preregistrada sobre `ms2_holdout`, L01-S6 alcanza 0,8647 frente a 0,8296 del baseline (delta = +0,0351, IC 95 % [+0,0334; +0,0373], p = 0,002). No se han publicado resultados de benchmarks de propósito general (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 20.978.710 parámetros, alrededor de 84 MB en pesos en fp32 y unos 42 MB en fp16/bf16, más las activaciones de la GRU y el Transformer, que dependen de la longitud de la secuencia (hasta 30 residuos).
-- GPU recomendadas: el modelo cabe en cualquier GPU con más de 1 GB de memoria; no requiere A100 ni H100. Funciona en GPUs de consumo como RTX 4090, RTX 3090 o incluso tarjetas de gama baja con CUDA.
-- Cabe en consumer GPU: sí. También es viable en CPU para volúmenes moderados, dado el reducido tamaño del modelo.
-- Opciones de despliegue: el paquete propio `proteopilot_l01s6` (clase `Predictor.from_pretrained(...)` con `device="cuda"` opcional), PyTorch y `huggingface_hub`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que son servidores orientados a modelos de lenguaje y no aplican a esta arquitectura.
-- Latencia y throughput estimados: no disponible. El modelo procesa péptidos individuales con entradas de hasta 30 residuos; el coste por péptido es bajo, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 20.978.710 parámetros en FP32 son unos 84 MB de pesos; en FP16/BF16, unos 42 MB. El repositorio ocupa 0,5 GB porque aloja los seis checkpoints.
+- GPU recomendadas: no se documentan GPU específicas. Por tamaño de modelo, la inferencia es viable en cualquier GPU con varios cientos de MB de VRAM libre, incluidas consumer como RTX 4090, RTX 3090, RTX 4080 o superiores; el `Predictor` admite `device="cuda"`.
+- Cabe en GPU consumer: sí, por el tamaño de los pesos (del orden de decenas de MB); no se detalla el pico de memoria por lotes.
+- Opciones de despliegue: PyTorch y safetensors con el paquete `proteopilot_l01s6` (`Predictor.from_pretrained` y `ModelHub`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, coherente con un modelo especializado no generativo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento (mediana SA) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProteoPilot L01-S6 | 20.978.710 | Péptido 7–30, carga 1–6, CE, CID/HCD | 0,8647 | CC-BY-4.0 | Hugging Face (benjaminnigjeh/proteopilot-l01-s6) |
-| Prosit-PTM (modelo de referencia) | No disponible en la información | Misma codificación Koina, salida de 174 valores | No disponible en la información | No disponible en la información | Checkpoint de los autores de Prosit-PTM |
-| ProteoPilot L01-S5 | No disponible | Mismo esquema | 0,8585 | No disponible en la información | Campaña ProteoPilot |
-| ProteoPilot L01 | No disponible | Mismo esquema | 0,8490 | No disponible en la información | Campaña ProteoPilot |
-| ProteoPilot L02 | No disponible | Mismo esquema | 0,8587 | No disponible en la información | Campaña ProteoPilot |
-| ProteoPilot L00 baseline | No disponible | Mismo esquema | 0,8296 | No disponible en la información | Campaña ProteoPilot |
+| ProteoPilot L01-S6 | 20.978.710 | Péptido de 7-30 residuos; salida de 174 iones | SA mediana 0,9109 en `ms2_test` | CC BY 4.0 | Hugging Face, repositorio público |
+| Prosit-PTM (checkpoint publicado) | No disponible | Codificación Koina; salida de 174 iones | No disponible en esta información | No disponible en esta información | Checkpoint de los autores originales |
+| ProteoPilot L00 (baseline reproducido) | 3.627.644 | Péptido de 7-30 residuos; salida de 174 iones | SA mediana 0,8686 en `ms2_test` | CC BY 4.0 | Publicado en el mismo repositorio |
+| ProteoPilot L01-S6 ep7 | 20.978.710 | Péptido de 7-30 residuos; salida de 174 iones | SA mediana 0,9150 en `ms2_test` | CC BY 4.0 | Publicado en el mismo repositorio |
 
-Dentro de la campaña ProteoPilot, L01-S6 supera a todos los modelos internos en mediana SA (0,8647 frente a 0,8587 de L02, 0,8585 de L01-S5, 0,8490 de L01 y 0,8296 de L00) y en la proporción de espectros con SA ≥ 0,9 (33,1 % frente a 30,3 % del siguiente mejor). No se dispone de cifras de rendimiento del modelo de referencia Prosit-PTM en la documentación disponible.
+El modelo es un sustituto directo del checkpoint publicado de Prosit-PTM, pero su rendimiento relativo frente a ese checkpoint oficial no se reporta en la información disponible; la única comparación publicada es frente al baseline L00 reproducido por el propio autor. Todos los modelos comparables son variantes de la misma campaña.
 
 ## Limitaciones y advertencias
 
-- El modelo solo cubre péptidos trípticos de 7 a 30 residuos, carga precursora 1–6 y fragmentación CID/HCD. Fuera de ese rango sigue devolviendo valores, pero deben considerarse no soportados; `Predictor` emite una advertencia en lugar de rechazar la entrada.
-- Las modificaciones fuera de las tablas curadas de recuento atómico se codifican zero-shot desde su composición elemental de Unimod. Es una capacidad real, pero de extrapolación: la precisión en química no vista es sustancialmente inferior a la de modificaciones presentes en entrenamiento, y las predicciones llevan la marca `used_zero_shot_encoding=True` con advertencia.
-- Solo predice intensidades: no retención (RT), ni CCS, ni estado de carga.
-- Las intensidades son relativas, no absolutas: cada espectro se normaliza a su fragmento más intenso, por lo que no son comparables en magnitud entre espectros.
-- Sesgo de instrumento y protocolo: el corpus está dominado por datos Orbitrap HCD. Con otros instrumentos el rendimiento será probablemente peor, aunque esa degradación no se ha cuantificado.
-- No modela pérdidas neutras, iones internos, iones inmónicos ni envolventes isotópicas.
-- El centinela `-1` marca fragmentos inexistentes para esa carga y longitud; no es una predicción. `SpectrumPrediction.peaks()` los descarta automáticamente.
-- No está validado clínicamente: es una herramienta de investigación.
-- Licencia CC-BY-4.0: permite uso comercial y adaptación con atribución. El corpus y las tablas de codificación pertenecen a los autores de Prosit-PTM y deben atribuirse; este modelo no es el checkpoint oficial de Prosit-PTM.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto; el riesgo relevante es la extrapolación a química no vista y a regímenes fuera del intervalo de entrenamiento.
-- Idiomas: la etiqueta del Hub es inglés, pero el modelo no procesa texto natural, sino secuencias de péptidos en notación ProForma.
+- No es el checkpoint oficial de Prosit-PTM: los pesos se entrenaron de forma independiente. El corpus de entrenamiento y las tablas de codificación de entrada pertenecen a los autores de Prosit-PTM; para el modelo de referencia debe usarse el suyo.
+- La salida cruda de la red no está acotada; si se llama a la red directamente sin `postprocess.build_mask` / `apply_mask` ni normalización, aparecerán valores negativos y sentinelas `-1` que no son predicciones de intensidad.
+- El centinela `-1` se usa para fragmentos imposibles; debe filtrarse antes de calcular métricas (el método `peaks()` de `SpectrumPrediction` ya lo elimina).
+- Las intensidades están normalizadas al máximo 1,0 dentro de cada espectro: no son intensidades absolutas comparables entre experimentos.
+- Los m/z de los fragmentos son cálculos químicos deterministas, no predicciones; los errores de masa dependen de las masas monoisotópicas y de los deltas de Unimod empleados.
+- Rango evaluado limitado: péptidos de 7 a 30 residuos y carga de precursor de 1 a 6; no hay evidencia de comportamiento fuera de ese rango.
+- Métodos de fragmentación soportados: CID y HCD únicamente; no se documenta ETD, EThcD ni UVPD.
+- Las particiones `ms2_test` y `ms2_holdout` no son intercambiables: un número de una no puede compararse con el de la otra.
+- No hay datos de sesgos, tasas de alucinación ni comportamiento multilingüe; el modelo no es generativo y su riesgo de alucinación no aplica en el sentido habitual, pero sí puede producir espectros poco realistas para péptidos o PTM fuera de la distribución del corpus Prosit-PTM.
+- Licencia CC BY 4.0: permite uso comercial y modificación con atribución obligatoria y sin garantías. La atribución debe cubrir tanto al autor de este checkpoint como a los autores del corpus y las tablas de codificación de Prosit-PTM y Unimod.
+- Metadato de idioma "en": la entrada es secuencia de péptido, no texto natural; no hay implicaciones multilingües documentadas.
+- El modelo se publicó en diciembre de 2026 con 86 descargas y 2 likes; no consta validación independiente externa más allá de las particiones de la propia campaña.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/benjaminnigjeh/proteopilot-l01-s6
-- Prosit-PTM (modelo de referencia de los autores del corpus y de las tablas de codificación): no disponible
-- Artículo o blog de la campaña ProteoPilot: no disponible
-- Repositorio de código del paquete `proteopilot_l01s6`: no disponible
-- Demo o Space asociado: no disponible
+- Paper, blog, repositorio de código o demostraciones adicionales: no disponibles más allá de la model card enlazada.

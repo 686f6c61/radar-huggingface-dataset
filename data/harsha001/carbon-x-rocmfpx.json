@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/Carbon-X-ROCmFPX",
   "created_at": "2026-10-23T01:52:53.000Z",
-  "updated_at": "2026-12-20T11:12:57.000Z",
+  "updated_at": "2026-12-31T06:06:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,13 +30,10 @@
     "base_model:HuggingFaceBio/Carbon-X",
     "base_model:quantized:HuggingFaceBio/Carbon-X",
     "license:apache-2.0",
-    "endpoints_compatible",
-    "region:us",
-    "imatrix",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4086,
+  "downloads_30d": 4065,
   "trending_score": 0,
   "parameters": 14822046720,
   "parameters_human": "14.82B",
@@ -47,7 +44,7 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,

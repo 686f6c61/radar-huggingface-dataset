@@ -1,91 +1,97 @@
 # ExclusiveMovies/bert-base-arabic-camelbert-mix
 
 ## Resumen
-CAMeLBERT-Mix es un modelo BERT base preentrenado para árabe que combina tres variantes lingüísticas: árabe estándar moderno (MSA), árabe dialectal (DA) y árabe clásico (CA). Lo desarrolla el laboratorio CAMeL Lab (Nueva York University Abu Dhabi) y la versión redistribuida bajo el identificador `ExclusiveMovies/bert-base-arabic-camelbert-mix` mantiene la arquitectura y los pesos de la familia CAMeLBERT.
 
-El modelo resuelve el problema de disponer de una representación única que cubra tanto registro formal y clásico como dialectos egipcio, del Golfo y levantino, algo poco habitual en modelos árabes especializados en una sola variante. Su uso principal es el ajuste fino supervisado en tareas de PNL árabe, además de modelado de lenguaje enmascarado (fill-mask) y clasificación de pares de frases.
+`bert-base-arabic-camelbert-mix` es un modelo de lenguaje enmascarado (masked language modeling) basado en la arquitectura BERT y preentrenado por CAMeL-Lab sobre una mezcla de árabe clásico (CA), árabe dialectal (DA) y árabe estándar moderno (MSA). El repositorio aquí descrito es una réplica publicada por el usuario ExclusiveMovies bajo el identificador `ExclusiveMovies/bert-base-arabic-camelbert-mix`, derivada del modelo original `CAMeL-Lab/bert-base-arabic-camelbert-mix` y con una licencia propia denominada `proprietary-exclusive-movies-ltd`.
 
-Con aproximadamente 109 millones de parámetros y una ventana de contexto de 512 tokens, se posiciona como un encoder compacto y desplegable en GPU de consumo, relevante para investigaciones sobre variantes del árabe y para pipelines de extracción y clasificación de texto en este idioma.
+El modelo resuelve el problema de disponer de representaciones contextuales del árabe que cubran simultáneamente registros formales y dialectales, algo relevante porque la mayoría de los modelos árabes se entrenan solo con MSA o solo con dialecto. Con 109.081.344 parámetros y un vocabulario WordPiece de 30.000 tokens, está pensado principalmente para fine-tuning en tareas como NER, etiquetado morfosintáctico (POS), análisis de sentimiento, identificación de dialecto o clasificación de poesía, así como para fill-mask directo.
+
+Su relevancia actual es limitada pero concreta: es un encoder ligero y multiformato (PyTorch, TensorFlow y JAX, con pesos safetensors) que se puede ejecutar en GPU de consumo y sirve como base para tareas discriminativas en árabe donde no se necesita un modelo generativo grande.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (12 capas, self-attention bidireccional) |
-| Parámetros totales | 109.081.344 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (entrenado con 128 tokens en el 90 % de los pasos y 512 en el resto) |
-| Tipos de cuantización | No disponible de forma oficial; admite cuantización estándar a través de PyTorch y de formatos derivados (FP16, INT8, GGUF vía conversión externa) |
-| Idiomas soportados | Árabe (MSA, dialectal egipcio, del Golfo y levantino, y clásico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; también disponibles checkpoints para PyTorch, TensorFlow y JAX |
+| Arquitectura | BERT (transformer encoder bidireccional), configuración base |
+| Parametros totales | 109.081.344 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128 tokens en el 90 % de los pasos de preentrenamiento y 512 tokens en el 10 % restante; la longitud máxima soportada por BERT base es 512 tokens |
+| Tipos de cuantizacion | no disponible en la información proporcionada; al ser un modelo de 109 M de parámetros es convertible a FP16, INT8 e INT4 mediante herramientas estándar (no confirmado por el autor) |
+| Idiomas soportados | árabe (`ar`), en sus variantes árabe clásico, árabe estándar moderno y dialectos (egipcio, del Golfo y levantino) |
+| Licencia | `proprietary-exclusive-movies-ltd` (etiqueta `license: other` en Hugging Face) |
+| Formato de pesos | safetensors, además de pesos PyTorch, TensorFlow y JAX según las etiquetas del repositorio; tamaño del repo 1,7 GB |
 
 ## Arquitectura y entrenamiento
-El modelo es un BERT base estándar con 12 capas de encoder, 12 cabezas de atención y dimensión oculta de 768, con un vocabulario WordPiece de 30.000 tokens entrenado sobre el conjunto completo de 167 GB de texto. El preentrenamiento siguió la implementación original de BERT de Google con *whole word masking* y un factor de duplicación de 10, sin conversión a minúsculas y sin eliminación de acentos.
 
-Los datos proceden de tres corpus diferenciados: MSA (Arabic Gigaword Fifth Edition, Abu El-Khair, OSIAN, Wikipedia árabe y OSCAR sin barajar), DA (colección dialectal descrita en el paper) y CA (OpenITI v2020.1.2). El texto se normalizó eliminando caracteres no árabes, diacríticos y kashida mediante CAMeL Tools, y se segmentó por frases con un segmentador heurístico.
+El modelo sigue la arquitectura BERT original de Google: encoder transformer bidireccional con atención completa y máscara de lenguaje enmascarado más predicción de frase siguiente como objetivos de preentrenamiento. El preentrenamiento se realizó con la implementación original de BERT, siguiendo sus hiperparámetros salvo indicación contraria, sobre una única TPU en la nube `v3-8` durante un millón de pasos. Los primeros 90.000 pasos usaron un tamaño de lote de 1.024 y el resto, un lote de 256; el 90 % de los pasos empleó secuencias de 128 tokens y el 10 % restante, de 512. Se aplicó whole word masking con factor de duplicación 10.
 
-El entrenamiento se realizó sobre un único TPU v3-8 durante 1.000.000 de pasos en total: los primeros 90.000 con batch de 1.024 y el resto con batch de 256. El número máximo de predicciones por secuencia se fijó en 20 para secuencias de 128 tokens y en 80 para secuencias de 512. No se especifica entrenamiento adicional con RLHF o DPO, lo cual es esperable en un encoder de tipo BERT.
+Los datos de entrenamiento suman 167 GB y 17.300 millones de palabras, combinando MSA (Arabic Gigaword quinta edición, corpus Abu El-Khair, corpus OSIAN, Wikipedia árabe y la versión sin mezclar de OSCAR), DA (colección de datos dialectales descrita en el paper) y CA (OpenITI versión 2020.1.2). El preprocesado elimina caracteres inválidos, normaliza espacios en blanco, descarta líneas sin caracteres árabes y elimina diacríticos y kashida con CAMeL Tools; después segmenta en frases con un segmentador heurístico. El tokenizador WordPiece se entrenó sobre todo el conjunto con vocabulario de 30.000 tokens, sin pasar a minúsculas ni eliminar acentos. El model card no documenta fases de RLHF, DPO ni ajuste por instrucciones, algo esperable en un encoder MLM.
 
 ## Capacidades
-- Modelado de lenguaje enmascarado (fill-mask) sobre texto árabe en cualquiera de las tres variantes cubiertas.
-- Predicción de siguiente frase (next sentence prediction).
-- Extracción de características textuales para uso como backbone en tareas downstream.
-- Ajuste fino supervisado en tareas como NER, POS tagging, análisis de sentimiento, identificación de dialecto y clasificación de poesía.
-- Capacidad multilingüe limitada al árabe; no se reporta soporte para otras lenguas.
-- Cobertura simultánea de árabe clásico, estándar moderno y dialectos egipcio, del Golfo y levantino.
-- No es un modelo generativo en sentido estricto: no incluye *thinking mode*, visión ni audio, ni dispone de bloques tool calling o función de agentes propios.
+
+- Relleno de máscaras (fill-mask) en árabe: predice el token enmascarado en una frase con puntuaciones de probabilidad, como se muestra en el ejemplo del model card con la frase `الهدف من الحياة هو [MASK] .`.
+- Extracción de características contextuales (embeddings de token y de secuencia) mediante `AutoModel` en PyTorch o `TFAutoModel` en TensorFlow.
+- Clasificación de secuencias y etiquetado de tokens tras fine-tuning: NER, POS tagging, análisis de sentimiento, identificación de dialecto y clasificación de poesía, según los usos previstos declarados por el autor.
+- Cobertura multirregistro del árabe: clásico, estándar moderno y dialectos egipcio, del Golfo y levantino.
+- Soporte de tool calling / function calling: no disponible; no es una capacidad de un modelo MLM.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo no está entrenado para generación libre ni para razonamiento encadenado.
+- Capacidades especiales como modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
-- Reconocimiento de entidades nombradas en prensa árabe: ajustar la última capa con el conjunto de entrenamiento supervisado y usarlo para extraer personas, lugares y organizaciones en textos con mogta mezcla de registro formal y dialecto.
-- Análisis de sentimiento en redes sociales: al cubrir dialectos del Golfo, egipcio y levantino, puede entrenarse para clasificar opiniones en publicaciones informales donde otros modelos MSA rinden peor.
-- Identificación de dialecto: fine-tuning como clasificador multiclase (MSA, egipcio, del Golfo, levantino, clásico) para enrutar peticiones en plataformas de atención al cliente por región.
-- Clasificación de poesía clásica: el componente CA permite trabajar con textos históricos sin perder adaptación al dominio clásico, útil para tareas de catalogación y análisis literario.
-- Búsqueda semántica y recuperación de información en árabe: extracción de embeddings de documentos y consultas para montar sistemas de búsqueda en corpus árabes o como ranking de pares en motores de búsqueda.
-- Etiquetado POS para pipelines de PNL: generador de etiquetas morfológicas en sistemas de procesamiento árabe previos a motores de resumen o extracción de información.
-- Pretratamiento para modelos generativos: uso como encoder de entradas o reordenador de candidatos en sistemas RAG en árabe que después generan texto con otro modelo.
+
+- Reconocimiento de entidades nombradas (NER) en textos árabes: se afina la cabeza de clasificación de tokens sobre el encoder para extraer personas, organizaciones y lugares; el preentrenamiento mixto CA/DA/MSA ayuda a que rinda tanto en noticias en MSA como en publicaciones dialectales.
+- Etiquetado morfosintáctico (POS tagging): se usa como encoder base con una capa lineal por token; la tokenización WordPiece sin normalizar acentos ni mayúsculas (el árabe no tiene mayúsculas) conserva información morfológica relevante.
+- Identificación de dialecto árabe: se añade una cabeza de clasificación de secuencia para distinguir egipcio, del Golfo, levantino, MSA y clásico; el corpus mixto de 17.300 millones de palabras da al modelo exposición a las cinco variantes.
+- Análisis de sentimiento en redes sociales: se afina sobre tuits o comentarios dialectales; el modelo está expuesto a DA y no solo a MSA, lo que reduce la degradación habitual al procesar texto informal.
+- Clasificación y filtrado de poesía árabe clásica: con datos de OpenITI en el preentrenamiento, el encoder capta vocabulario clásico y se puede afinar para clasificar género, métrica o autoría.
+- Búsqueda semántica y deduplicación documental: se extraen embeddings de secuencia (`[CLS]` o pooling medio) para indexar y recuperar documentos árabes; su tamaño de 109 M de parámetros permite generar embeddings en CPU o en una GPU de consumo a bajo coste.
+- Fill-mask como utilidad de anotación asistida: para sugerir términos faltantes en transcripciones o para validar hipótesis léxicas en corpus históricos, usando el pipeline `fill-mask` con la etiqueta `[MASK]`.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card del modelo original remite al paper [The Interplay of Variant, Size, and Task Type in Arabic Pre-trained Language Models](https://arxiv.org/abs/2103.06678) para los resultados experimentales de la familia CAMeLBERT, pero esos números no están incluidos en la información proporcionada y no se deben deducir.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- Inferencia en FP32: aproximadamente 0,4 GB de pesos, más activaciones; se recomiendan ≥ 1,5 GB de VRAM para máscaras multisecuencia.
-- Inferencia en FP16/BF16: en torno a 0,2 GB de pesos, cabe en GPU de consumo con 4 GB o más.
-- Cabe en GPU de consumo como la RTX 3060 (6 GB), RTX 4060 Ti (8 GB), RTX 4070 (12 GB) y superiores; también funciona en CPU con tiempos de respuesta aceptables para lotes pequeños.
-- Para entrenamiento y fine-tuning con batch moderado se recomienda una RTX 3090/4090 (24 GB) o tarjetas de centro de datos como A100 o H100 si se requiere mayor paralelismo.
-- Opciones de despliegue: transformers (PyTorch, TensorFlow, JAX), vLLM no aplica por no ser un modelo causal generativo, pero la parte de extracción de características puede servirse vía TorchServe, Triton o FastAPI; conversión a ONNX recomendable para CPU. La cuantización a INT8 mediante transformers aporta reducción de memoria sin dependencia de llama.cpp.
-- Latencia y throughput estimados: no disponible en la información proporcionada; para un modelo de 109 M de parámetros en GPU de consumo se espera un rendimiento del orden de cientos de secuencias por segundo en lotes, pero sin datos oficiales no se cuantifica.
+
+- VRAM estimada para inferencia: en FP32 los pesos ocupan aproximadamente 0,44 GB (109 M de parámetros × 4 bytes) más activaciones; en FP16, unos 0,22 GB; cuantizado a INT8, unos 0,11 GB. El tamaño total del repositorio (1,7 GB) incluye los pesos en varios formatos, pero la inferencia solo carga uno.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre, por ejemplo RTX 3060, RTX 4060 o RTX 4090; en entornos de servidor, A100 o H100 funcionan pero están sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna y también en CPU, dado que el modelo tiene 109 M de parámetros y la longitud de secuencia habitual es 128-512 tokens.
+- Opciones de despliegue: `transformers` (PyTorch, TensorFlow o JAX) mediante `pipeline('fill-mask')` o `AutoModel`; es compatible con endpoints del Hub según la etiqueta `endpoints_compatible`. No hay evidencia en la información proporcionada de pesos GGUF para llama.cpp u Ollama, ni de configuración específica para vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Variantes cubiertas | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| CAMeLBERT-Mix (este) | 109 M | 512 | CA, DA, MSA | Apache 2.0 |
-| CAMeLBERT-MSA | 109 M | 512 | Solo MSA | Apache 2.0 |
-| CAMeLBERT-DA | 109 M | 512 | Solo dialectal | Apache 2.0 |
-| CAMeLBERT-CA | 109 M | 512 | Solo clásico | Apache 2.0 |
+| `ExclusiveMovies/bert-base-arabic-camelbert-mix` (esta ficha) | 109.081.344 | 512 tokens (preentrenado con 128/512) | `proprietary-exclusive-movies-ltd` | Hugging Face |
+| `CAMeL-Lab/bert-base-arabic-camelbert-mix` (original) | no disponible en la ficha, pero misma arquitectura BERT base | 512 tokens | según el repositorio original de CAMeL-Lab (no disponible en la información proporcionada) | Hugging Face |
+| `CAMeL-Lab/bert-base-arabic-camelbert-msa` | mismo tamaño base; 12.600 millones de palabras MSA | 512 tokens | no disponible | Hugging Face |
+| `CAMeL-Lab/bert-base-arabic-camelbert-da` | mismo tamaño base; 5.800 millones de palabras dialectales | 512 tokens | no disponible | Hugging Face |
 
-No se dispone en la información proporcionada de comparaciones numéricas con modelos fuera de la familia CAMeLBERT (por ejemplo, AraBERT o MARBERT); no se pueden afirmar diferencias de rendimiento sin esa fuente. Las variantes dentro de la familia comparten arquitectura y difieren únicamente en la distribución del corpus de preentrenamiento, siendo Mix la única que cubre simultáneamente las tres.
+La diferencia principal entre esta réplica y el modelo original es la licencia (`proprietary-exclusive-movies-ltd` frente a la condición de `other` del repositorio de CAMeL-Lab) y el mantenimiento del repositorio por un usuario distinto; los datos de entrenamiento publicados corresponden al modelo original de CAMeL-Lab.
 
 ## Limitaciones y advertencias
-- El modelo no es un generador de texto libre: solo realiza fill-mask y next sentence prediction, por lo que no debe presentarse como un chatbot o generador autónomo.
-- Riesgo de alucinación: aunque no es un modelo generativo tradicional, sus predicciones en masked language modeling pueden ser plausibles pero incorrectas en texto factual; supervisar en aplicaciones críticas.
-- Sesgos heredados de los corpus: Gigaword, OSCAR y Wikipedia vienen de fuentes periodísticas y web con distribución desigual entre países y registros, lo que introduce sesgos geográficos y temáticos.
-- Cobertura dialectal: se reportan egipcio, del Golfo y levantino; otros dialectos árabes (por ejemplo magrebí o sudanés) no se declaran cubiertos.
-- Ventana de 512 tokens máxima: no apto para documentos largos en una sola pasada sin troceado previo.
-- Solo idioma árabe: no se ha entrenado para otras lenguas, por lo que el rendimiento en código mixto o texto multilingüe es limitado.
-- Licencia Apache 2.0: permite uso comercial, redistribución y modificación, con atribución y sin restricciones adicionales; el modelo se redistribuye bajo el identificador del usuario ExclusiveMovies, lo que conviene verificar frente a la fuente original CAMeL-Lab antes de desplegarlo.
-- En producción conviene revisar la reputación del repositorio redistribuidor (el modelo original pertenece a CAMeL-Lab) y validar los pesos con los del repositorio de referencia antes del despliegue.
+
+- Sesgos: el modelo se preentrenó con corpus árabes heterogéneos (noticias, Wikipedia, OSCAR, OpenITI) cuyos sesgos demográficos, políticos y religiosos pueden reflejarse en los embeddings; no se documenta ningún análisis de sesgo.
+- Riesgo de alucinación: al ser un encoder MLM, no genera texto libre, pero las predicciones de fill-mask pueden ser incorrectas o culturalmente sesgadas; las puntuaciones del ejemplo son bajas (la predicción principal alcanza 0,108 de probabilidad).
+- Limitación de contexto: 512 tokens como máximo; el preentrenamiento usó secuencias de 128 tokens en el 90 % de los pasos, por lo que el rendimiento en secuencias largas puede ser inferior.
+- Idiomas: solo árabe. No se documenta soporte de otros idiomas y el modelo no está entrenado para código ni para texto en alfabetos no árabes.
+- Licencia: la licencia `proprietary-exclusive-movies-ltd` no es de código abierto y no viene acompañada de un texto de licencia en la información proporcionada; antes de un uso comercial hay que verificar las condiciones del repositorio y del modelo original de CAMeL-Lab, porque el preentrenamiento y los datos provienen de ese proyecto.
+- Restricciones de corpus: incluye datos del LDC (Arabic Gigaword, quinta edición), que tienen condiciones de uso propias; la redistribución y el uso comercial pueden estar sujetos a esas restricciones incluso si los pesos se distribuyen con otra licencia.
+- Producción: es una réplica publicada por un usuario externo (`ExclusiveMovies`) con 131 descargas y 0 likes; no hay garantía de mantenimiento ni de integridad de pesos frente al repositorio original. Para producción conviene validar contra `CAMeL-Lab/bert-base-arabic-camelbert-mix`.
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/ExclusiveMovies/bert-base-arabic-camelbert-mix
-- Repositorio original de CAMeL-Lab: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix
+
+- Hugging Face: https://huggingface.co/ExclusiveMovies/bert-base-arabic-camelbert-mix
+- Modelo original: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix
 - Paper: https://arxiv.org/abs/2103.06678
-- Código de fine-tuning: https://github.com/CAMeL-Lab/CAMeLBERT
+- Repositorio de fine-tuning: https://github.com/CAMeL-Lab/CAMeLBERT
 - Implementación original de BERT: https://github.com/google-research/bert
 - CAMeL Tools: https://github.com/CAMeL-Lab/camel_tools
-- OpenITI (v2020.1.2): https://zenodo.org/record/3891466
-- Arabic Gigaword Fifth Edition: https://catalog.ldc.upenn.edu/LDC2011T11
-- Abu El-Khair Corpus: http://www.abuelkhair.net/index.php/en/arabic/abu-el-khair-corpus
-- Wikipedia árabe (arquivo): https://archive.org/details/arwiki-20190201
+- Tokenizers de Hugging Face: https://github.com/huggingface/tokenizers
+- Arabic Gigaword, quinta edición: https://catalog.ldc.upenn.edu/LDC2011T11
+- Corpus Abu El-Khair: http://www.abuelkhair.net/index.php/en/arabic/abu-el-khair-corpus
+- Corpus OSIAN: https://vlo.clarin.eu/search?1&q=osian
+- Wikipedia árabe: https://archive.org/details/arwiki-20190201
 - OSCAR corpus: https://oscar-corpus.com/
+- OpenITI (versión 2020.1.2): https://zenodo.org/record/3891466

@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Watch activity and eating es un modelo ONNX de 130 KB desarrollado por GlucoseDAO dentro del proyecto glucosuite-ml, pensado para clasificar la actividad del usuario a partir de las señales de movimiento de un smartwatch Wear OS. Toma como entrada una ventana de 10 segundos (200 muestras a 20 Hz) con seis canales brutos (acelerómetro ax, ay, az en m/s² y giroscopio gx, gy, gz en rad/s) y devuelve seis probabilidades correspondientes a las clases `eating`, `drinking`, `sitting`, `standing`, `walking` y `other`.
+Watch activity and eating es un clasificador de actividad humana basado en sensores inerciales de reloj inteligente, desarrollado por GlucoseDAO dentro de su iniciativa open source GlucoSuite y entrenado desde cero con el código de glucosuite-ml. El modelo recibe una ventana de 10 segundos (200 muestras a 20 Hz) de acelerómetro y giroscopio de un reloj Wear OS y devuelve una distribución de probabilidad sobre seis clases: eating, drinking, sitting, standing, walking y other. Su propósito es alimentar recordatorios contextuales en la aplicación GlucoWatch, por ejemplo sugerir registrar una comida tras varios minutos de actividad compatible con comer.
 
-El modelo se entrenó desde cero sobre el dataset WISDM-2019 (51 personas, 17.032 ventanas) y forma parte de la colección GlucoSuite, orientada a inferencia en dispositivo en Android y Wear OS a través de onnxruntime-android. Su relevancia es doble: por un lado, es un ejemplo de clasificador de actividad humana (HAR) ultraligero desplegable en relojes; por otro, el propio autor advierte de que la generalización a vida real es muy limitada y de que aún no es ejecutable dentro de la app GlucoWatch.
+Se trata de un modelo extremadamente pequeño: 130 KB en formato ONNX, pensado para inferencia en el propio dispositivo (teléfono Android o reloj Wear OS) con onnxruntime-android. Está entrenado sobre el conjunto de datos WISDM-2019 (51 personas, 17.032 ventanas etiquetadas) y se publica bajo licencia CC-BY-4.0. Es relevante ahora porque ejemplifica el patrón de modelos de detección de eventos de salud de bajo coste y ejecutables localmente, aunque el propio autor advierte de que su rendimiento fuera de datos guionizados es todavía insuficiente para uso en vida real.
 
-La ficha describe el modelo tal como lo publica el autor, incluyendo sus métricas de validación cruzada por persona y las advertencias explícitas sobre su rendimiento fuera del dominio de entrenamiento.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo pequeño en formato ONNX; backbone descrito como "tiny model") |
-| Parámetros totales | No disponible (tamaño del artefacto: 130 KB) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada fija de 200 muestras × 6 canales = 10 s a 20 Hz) |
-| Tipos de cuantización | No disponible (artefacto único `activity.onnx`, float32 en entrada/salida) |
-| Idiomas soportados | No aplica (modelo de sensores, sin texto) |
+| Arquitectura | No disponible (red neuronal densa de muy pequeño tamano, exportada a ONNX; detalles de capas no especificados) |
+| Parametros totales | No disponible (peso del artefacto ONNX: 130 KB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana fija de entrada de 200 muestras (10 s a 20 Hz) x 6 canales |
+| Tipos de cuantizacion | No disponible (el artefacto publicado es float32 ONNX) |
+| Idiomas soportados | No disponible (modelo no linguistico; etiquetas en ingles) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`activity.onnx`) acompañado de `classes.json` y `anymodel.json` |
+| Formato de pesos | ONNX (`activity.onnx`) complementado con `classes.json` y `anymodel.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de series temporales muy pequeño que consume ventanas de 200 × 6 (acelerómetro y giroscopio a 20 Hz) y produce 6 probabilidades. El autor no detalla la arquitectura interna (capas, tipo de convolución o red recurrente), solo la describe como "a tiny model that reads your watch's motion sensors" y especifica que el escalado de las señales se realiza dentro del propio modelo, por lo que la entrada debe ser el valor bruto del sensor.
+El modelo es una red neuronal pequeña que opera sobre tensores `window` de forma `[N, 200, 6]`, donde cada muestra contiene `ax, ay, az` (acelerómetro en m/s² con gravedad incluida, equivalente a `TYPE_ACCELEROMETER` de Android) y `gx, gy, gz` (giroscopio en rad/s, `TYPE_GYROSCOPE`). El escalado de las señales se realiza internamente en el modelo, de modo que la entrada debe ser el valor crudo del sensor. La salida es `probs` de forma `[N, 6]`, con las clases ordenadas según `classes.json`: eating, drinking, sitting, standing, walking, other. La arquitectura concreta de capas no se detalla en la model card, por lo que no se puede confirmar si se trata de una CNN 1D, un MLP con aplanado de la ventana u otra variante.
 
-El entrenamiento se realizó desde cero en el repositorio glucosuite-ml sobre WISDM-2019 (51 sujetos, 17.032 ventanas). La evaluación se hizo con validación cruzada agrupada por persona en 5 particiones: cada partición se puntúa con un modelo entrenado sobre las otras cuatro, de modo que las métricas reflejan generalización a personas no vistas. No se indica en la información disponible si hubo aumento de datos, balanceo de clases, ni detalles sobre función de pérdida u optimizador.
+El entrenamiento se hizo desde cero en glucosuite-ml con datos de WISDM-2019 (51 sujetos, 17.032 ventanas de 10 s procedentes de bloques guionizados de 3 minutos: comer sopa, escribir, caminar, etc.). La evaluación publicada sigue un esquema de validación cruzada agrupada por persona en 5 grupos, con un modelo entrenado sobre cuatro grupos y evaluado sobre el quinto, midiendo AUROC con intervalo del 95 %. No se documenta uso de RLHF, DPO ni augmentation específica, ni el número exacto de épocas o tamaño del conjunto de entrenamiento más allá del recuento de ventanas.
 
 ## Capacidades
 
-- Clasificación de actividad humana en seis clases: `eating`, `drinking`, `sitting`, `standing`, `walking`, `other`.
-- Inferencia en dispositivo (Android y Wear OS) mediante `onnxruntime-android`; el autor proporciona ejemplos en Python y Kotlin.
-- Entrada de ventana fija de 10 segundos a 20 Hz con seis canales brutos (acelerómetro con gravedad incluida y giroscopio).
-- Salida de probabilidades por clase (softmax) en el orden definido en `classes.json`.
-- Integración prevista con el cargador AnyModel de la app GlucoWatch mediante `anymodel.json`.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es un clasificador de sensores, no un modelo de lenguaje.
+- Clasificación de actividad humana en 6 clases (eating, drinking, sitting, standing, walking, other) a partir de una ventana de 10 s de acelerómetro y giroscopio.
+- Inferencia en dispositivo: el artefacto ONNX de 130 KB se ejecuta con onnxruntime en Python y con onnxruntime-android en teléfonos y relojes Wear OS.
+- Procesamiento por lotes de N ventanas simultáneas, lo que permite clasificar flujos continuos de sensores.
+- Integración prevista con el cargador AnyModel de la app GlucoWatch mediante el archivo `anymodel.json` (tipo de entrada `window`).
+- No soporta tool calling, agentes, generación de texto, visión ni audio; no es un modelo lingüístico y no tiene capacidades multilingües asociadas.
+- Detección orientativa de posible ingesta (eating/drinking) como señal auxiliar, no determinística.
 
 ## Casos de uso
 
-- Prototipado de detección de comidas en Wear OS: el modelo puede alimentar un recordatorio del tipo "¿registrar comida?" tras varios minutos clasificados como `eating`, siempre que se trate como una pista aproximada y no como un registro fiable de ingestas.
-- Validación de pipelines de sensores en Android: sirve para probar la captura de `TYPE_ACCELEROMETER` y `TYPE_GYROSCOPE`, el remuestreo a 20 Hz y la construcción de ventanas de 200 muestras antes de invertir en modelos mayores.
-- Referencia educativa de HAR con ONNX: útil para aprender a empaquetar un clasificador de series temporales en ONNX, cargarlo con `onnxruntime-android` y ejecutarlo en un reloj.
-- Base para fine-tuning con datos propios: al ser un modelo de 130 KB y licencia CC-BY-4.0, se puede reentrenar o adaptar con grabaciones propias de un usuario o de un dispositivo concreto.
-- Filtro de bajo coste en pipelines de salud: como primera etapa que descarta ventanas claramente sedentarias (`sitting`, `standing`) antes de invocar modelos más caros.
-- Investigación sobre brechas de dominio: el par WISDM-2019 frente a ExtraSensory lo convierte en un caso de estudio útil para medir cuánto se degrada un HAR al pasar de bloques guionizados a vida real.
+- Recordatorio de registro de comidas en GlucoWatch: el modelo clasifica cada ventana de 10 s y, si detecta varias consecutivas etiquetadas como eating, la app puede preguntar al usuario si quiere registrar una ingesta. Es adecuado porque la inferencia es local y de coste despreciable en el reloj.
+- Prototipado de pipelines de sensores Wear OS: sirve como referencia para construir la adquisición de `TYPE_ACCELEROMETER` y `TYPE_GYROSCOPE` a 20 Hz, el troceado en ventanas y el envío a onnxruntime-android.
+- Clasificación offline de sesiones guionizadas: válido para analizar grabaciones controladas (laboratorio, estudios piloto) donde las actividades se realizan en bloques cortos, el dominio donde el modelo alcanza AUROC entre 0,91 y 0,96 por clase.
+- Filtro de actividad básica en apps de bienestar: distinguir walking de estados estacionarios (sitting/standing) para ajustar notificaciones o el registro de pasos complementario al sensor de actividad del sistema.
+- Investigación sobre generalización entre dispositivos: el propio modelo y sus métricas sirven de base para estudiar el problema de diferencias de ejes y muestreo entre relojes (WISDM frente a Pebble en ExtraSensory).
+- Módulo de ejemplo en glucosuite-ml: el repositorio de entrenamiento permite reproducir el flujo completo de datos, entrenamiento y exportación ONNX para crear variantes con otros sensores o ventanas.
 
 ## Benchmarks y rendimiento
 
-Evaluación en WISDM-2019 con validación cruzada agrupada por persona (5 particiones, 51 personas, 17.032 ventanas). Se reporta AUROC con intervalo del 95 % sobre personas:
+Evaluación agrupada por persona sobre WISDM-2019 (51 personas, 17.032 ventanas, 5 particiones, intervalo del 95 %):
 
-| Clase | AUROC [IC 95 %] |
-|---|---|
-| eating | 0.948 [0.926, 0.965] |
-| drinking | 0.956 [0.937, 0.971] |
-| sitting | 0.912 [0.862, 0.953] |
-| standing | 0.945 [0.909, 0.974] |
-| walking | 0.962 [0.935, 0.982] |
-| other | 0.948 [0.915, 0.973] |
+| Clase | AUROC | Intervalo 95 % |
+|---|---|---|
+| eating | 0,948 | [0,926; 0,965] |
+| drinking | 0,956 | [0,937; 0,971] |
+| sitting | 0,912 | [0,862; 0,953] |
+| standing | 0,945 | [0,909; 0,974] |
+| walking | 0,962 | [0,935; 0,982] |
+| other | 0,948 | [0,915; 0,973] |
 
-Exactitud balanceada (clase más probable correcta, promediada sobre las seis clases): 75 %. El error más frecuente es confundir `eating` con `drinking`, `sitting` o `standing`.
+Precisión balanceada (clase más probable correcta promediada sobre las seis clases): 75 %. El error más frecuente es confundir eating con drinking, sitting o standing.
 
-Evaluación fuera de dominio en ExtraSensory (55 personas, reloj Pebble, etiquetas propias sobre 137.296 minutos de vida cotidiana, versión solo-acelerómetro del modelo):
+Evaluación externa sobre ExtraSensory (55 personas, reloj Pebble, etiquetas propias de los usuarios, 137.296 minutos de días ordinarios, versión solo acelerómetro del modelo):
 
-| Clase | AUROC [IC 95 %] |
-|---|---|
-| eating | 0.52 [0.49, 0.55] |
-| sitting | 0.56 (sin intervalo reportado) |
-| standing | 0.51 (sin intervalo reportado) |
-| walking | 0.71 (sin intervalo reportado) |
+| Clase | AUROC | Intervalo 95 % |
+|---|---|---|
+| eating | 0,52 | [0,49; 0,55] |
+| sitting | 0,56 | no disponible |
+| standing | 0,51 | no disponible |
+| walking | 0,71 | no disponible |
 
-El propio autor concluye que en vida real el modelo "no funciona todavía": la detección de `eating` está al nivel del azar. Parte de la caída puede deberse a que ambos relojes nombran los ejes de forma distinta, extremo que el autor indica que está en estudio.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: no disponible de forma explícita; el artefacto pesa 130 KB, por lo que cabe holgadamente en cualquier dispositivo Android o Wear OS actual.
-- GPU recomendadas: no aplica; el modelo está pensado para CPU en teléfono o reloj mediante `onnxruntime-android`.
-- Cabe en cualquier consumer GPU y en cualquier smartphone o smartwatch Wear OS; no requiere aceleración dedicada.
-- Opciones de despliegue: `onnxruntime` en Python y `onnxruntime-android` en Kotlin; integración prevista con el cargador AnyModel de GlucoWatch (aún no ejecutable en la app).
-- Latencia y throughput: no disponibles en la información proporcionada. La ventana de entrada es de 10 s a 20 Hz, lo que fija la cadencia máxima de clasificación en una inferencia por ventana.
+- VRAM/RAM estimada: inferior a 1 MB para el artefacto ONNX de 130 KB; la memoria real dominada por el búfer de entrada (200 x 6 float32 por ventana, aproximadamente 4,8 KB por ventana).
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU de teléfono o reloj. Cualquier GPU moderna puede ejecutarlo, pero no aporta ventaja frente a CPU.
+- Cabe en hardware consumer y en dispositivos vestibles: sí, en cualquier teléfono Android con Wear OS companion y en relojes Wear OS con onnxruntime-android.
+- Opciones de despliegue: onnxruntime (Python) y onnxruntime-android (Kotlin); integración prevista mediante el cargador AnyModel de GlucoWatch.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo y la ventana de 200 muestras se espera una inferencia de milisegundos en CPU móvil, pero no hay medición publicada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la información disponible. Como referencia cualitativa, los clasificadores HAR típicos sobre WISDM (CNN, LSTM o CNN-LSTM) suelen manejar ventanas de 2 a 10 s y seis canales, pero no se dispone de cifras de esos modelos en esta ficha para establecer una comparación numérica rigurosa.
+| Modelo | Parametros | Entrada | Clases | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Watch activity and eating (GlucoseDao) | No disponible (130 KB ONNX) | 200 x 6 (acelerómetro + giroscopio, 10 s a 20 Hz) | eating, drinking, sitting, standing, walking, other | CC-BY-4.0 | Hugging Face, integración pendiente en GlucoWatch |
+| Alternativas de reconocimiento de actividad con WISDM | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parámetros | Contexto/ventana | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| watch-activity-wisdm | no disponible (130 KB) | 200 × 6 (10 s a 20 Hz) | CC-BY-4.0 | ONNX en Hugging Face |
-| Alternativas HAR sobre WISDM | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con modelos concretos alternativos de reconocimiento de actividad con Wear OS.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente de que el modelo no funciona en vida real: en ExtraSensory la detección de `eating` queda en AUROC 0.52, indistinguible del azar.
-- WISDM se grabó en bloques guionizados de 3 minutos; en un día real las personas permanecen sentadas durante horas, por lo que ventanas aisladas clasificadas como `eating` serán erróneas con frecuencia.
-- El modelo se entrenó con la mano dominante; aunque se diseñó para aceptar cualquiera de las dos muñecas, esto no está probado.
-- Las diferencias de nomenclatura de ejes entre relojes (Wear OS frente a Pebble) pueden explicar parte de la caída de rendimiento fuera de dominio.
-- No es ejecutable todavía en la app GlucoWatch: falta la entrada de ventana de sensores de reloj o teléfono.
-- Es código de investigación, no un dispositivo médico; no debe usarse para inferir ingestas ni para tomar decisiones de salud.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar los términos de WISDM-2019 y de cualquier dato propio que se use para reentrenar.
-- Riesgo de alucinación no aplica (no es un modelo generativo), pero sí de falsos positivos sistemáticos en clases poco representadas en el dominio de destino.
+- El propio autor indica que el modelo no funciona aún en vida diaria: sobre ExtraSensory encuentra eating a nivel de azar (AUROC 0,52), sitting y standing apenas (0,56 y 0,51) y walking solo de forma moderada (0,71).
+- WISDM se grabó en bloques guionizados de 3 minutos; en un día real las personas permanecen sentadas horas, por lo que una única ventana etiquetada como eating suele ser errónea.
+- Entrenado con la mano dominante; la aceptación de cualquiera de las dos muñecas está implementada pero no ha sido validada.
+- No está comprobado en la app GlucoWatch: la aplicación aún no cuenta con entrada para ventanas de sensores de movimiento del reloj o del teléfono.
+- Las diferencias de nomenclatura de ejes entre relojes (WISDM frente a Pebble) pueden explicar parte de la caída de rendimiento y están en estudio.
+- Riesgo de falsos positivos en eating/drinking, con confusión frecuente entre estas clases y los estados estacionarios; no debe usarse para inferir la ingesta real de una persona.
+- Es código de investigación, no un dispositivo médico; no debe emplearse en decisiones clínicas.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, sin garantía alguna.
+- No se documentan sesgos demográficos del conjunto de entrenamiento (51 sujetos de WISDM) ni evaluación por edad, sexo o complexión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GlucoseDao/watch-activity-wisdm
-- Repositorio de entrenamiento: https://github.com/GlucoseDAO/glucosuite-ml
-- App GlucoWatch: https://github.com/GlucoseDAO/glucowatch
-- Última release de GlucoWatch: https://github.com/GlucoseDAO/glucowatch/releases/latest
-- Guía de instalación en teléfono: https://github.com/GlucoseDAO/glucowatch/blob/main/docs/install-phone.md
+- Repositorio de entrenamiento (glucosuite-ml): https://github.com/GlucoseDAO/glucosuite-ml
+- Aplicación GlucoWatch: https://github.com/GlucoseDAO/glucowatch
+- Última release de la app de teléfono: https://github.com/GlucoseDAO/glucowatch/releases/latest
+- Guía de instalación: https://github.com/GlucoseDAO/glucowatch/blob/main/docs/install-phone.md
 - Issues de GlucoWatch: https://github.com/GlucoseDAO/glucowatch/issues
-- Colección GlucoSuite: https://huggingface.co/collections/GlucoseDao/glucosuite-models-that-run-on-the-phone-or-watch-6b1c64c5caea133f02c683b3
+- Colección GlucoSuite en Hugging Face: https://huggingface.co/collections/GlucoseDao/glucosuite-models-that-run-on-the-phone-or-watch-6b1c64c5caea133f02c683b3

@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "jrubiosainz/microduck-sock-heist-relay125-remix-4e239269",
+  "slug": "jrubiosainz-microduck-sock-heist-relay125-remix-4e239269",
+  "author": "jrubiosainz",
+  "url": "https://huggingface.co/jrubiosainz/microduck-sock-heist-relay125-remix-4e239269",
+  "created_at": "2026-12-31T22:08:45.000Z",
+  "updated_at": "2026-12-31T22:08:47.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [],
+  "tags": [
+    "microduck",
+    "onnx",
+    "microduck-policy",
+    "microduck-arena",
+    "robotics",
+    "base_model:dafrost22/microduck-rosscomp-sprint-get-your-own-policy",
+    "base_model:merge:dafrost22/microduck-rosscomp-sprint-get-your-own-policy",
+    "base_model:jrubiosainz/microduck-sock-heist-relay105-remix-13d5f32a",
+    "base_model:merge:jrubiosainz/microduck-sock-heist-relay105-remix-13d5f32a",
+    "base_model:jrubiosainz/microduck-sock-heist-relay106-remix-787c8f8a",
+    "base_model:merge:jrubiosainz/microduck-sock-heist-relay106-remix-787c8f8a",
+    "base_model:jrubiosainz/microduck-sock-heist-relay107-remix-38ba9b35",
+    "base_model:merge:jrubiosainz/microduck-sock-heist-relay107-remix-38ba9b35",
+    "base_model:jrubiosainz/microduck-sock-heist-relay108-remix-0905fbb0",
+    "base_model:merge:jrubiosainz/microduck-sock-heist-relay108-remix-0905fbb0",
+    "base_model:jrubiosainz/microduck-sock-heist-relay109-remix-de9131fb",
+    "base_model:merge:jrubiosainz/microduck-sock-heist-relay109-remix-de9131fb",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 211427,
+  "storage_human": "211427 B",
+  "context_length": null,
+  "base_model": "jrubiosainz/microduck-sock-heist-relay108-remix-0905fbb0, jrubiosainz/microduck-sock-heist-relay107-remix-38ba9b35, jrubiosainz/microduck-sock-heist-relay106-remix-787c8f8a, jrubiosainz/microduck-sock-heist-relay105-remix-13d5f32a, jrubiosainz/microduck-sock-heist-relay109-remix-de9131fb, dafrost22/microduck-rosscomp-sprint-get-your-own-policy",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Free Online Games at Poki - Play Now!",
+      "url": "https://poki.com/?msockid=02c8e22e33786e190c43fa6e32746f12",
+      "snippet": "Play free online games at Poki, the #1 website for instant web games. Explore exclusive titles, popular favorites, and new game …"
+    },
+    {
+      "title": "Poki - Online Hry Zdarma - Hrát Nyní!",
+      "url": "https://poki.com/cz?msockid=02c8e22e33786e190c43fa6e32746f12",
+      "snippet": "Užijte si svět online her zdarma s Poki! Hrajte okamžitě, bez stahování, a užívejte si hry kompatibilní se všemi zařízeními."
+    },
+    {
+      "title": "Poki - Giochi Online Gratis - Gioca Ora!",
+      "url": "https://poki.com/it?msockid=02c8e22e33786e190c43fa6e32746f12",
+      "snippet": "Scopri il mondo dei giochi online gratuiti con Poki! Gioca subito, senza download, e goditi giochi compatibili con tutti i dispositivi."
+    },
+    {
+      "title": "Poki - Ingyenes Online Játékok - Játssz Most!",
+      "url": "https://poki.com/hu?msockid=02c8e22e33786e190c43fa6e32746f12",
+      "snippet": "Fedezd fel az ingyenes online játékok világát a Pokival! Játssz azonnal, letöltések nélkül, és élvezd az összes eszközzel kompatibilis …"
+    }
+  ]
+}

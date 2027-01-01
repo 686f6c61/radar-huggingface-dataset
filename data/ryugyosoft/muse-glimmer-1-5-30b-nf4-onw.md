@@ -2,104 +2,114 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-nf4-onw es una conversión cuantizada del modelo base Meta Muse-Glimmer-1.5-30B, publicada por el usuario ryugyosoft para ejecutarse en NPU de Intel mediante la aplicación onw y el runtime OpenVINO. No se trata de un modelo nuevo: es un empaquetado orientado al despliegue local en hardware Intel Lunar Lake y posteriores, con pesos cuantizados en NF4.
+Muse-Glimmer-1.5-30B-nf4-onw es una conversion cuantizada y empaquetada del modelo Muse-Glimmer-1.5-30B de Meta, preparada por ryugyosoft para su ejecucion en NPU de Intel mediante la aplicacion onw (openvino). No es un modelo entrenado desde cero: es un derivado del checkpoint original en bf16, adaptado y cuantizado para el ecosistema NPU de Intel, y no guarda relacion oficial con Meta.
 
-El modelo original es un transformer denso de 30.000 millones de parámetros y 52 capas, con una ventana de contexto efectiva limitada en la mayoría de capas a 2.048 tokens y solo una de cada cuatro capas con atención sobre el contexto completo. La conversión incorpora el modelo borrador oficial DFlash 2 para decodificación especulativa, verificando bloques de 16 tokens por paso para mejorar el rendimiento sin alterar la distribución de salida.
+El modelo es un transformer denso de 30.000 millones de parametros, no MoE, con 52 capas, por lo que la lectura de pesos es completa en cada paso. Para compensar la limitacion de ancho de banda en NPU, el pack incluye un modelo borrador oficial (DFlash 2) y usa decodificacion especulativa en bloques de 16 tokens. Segun el autor, el uso de memoria ronda los 18 GB y requiere equipos con NPU Lunar Lake o posterior y al menos 32 GB de memoria del sistema.
 
-Es relevante porque demuestra una ruta práctica de inferencia de un modelo de 30B en NPU de consumo con unos 18 GB de memoria, ofreciendo entre 7 y 28 tokens por segundo según el tipo de contenido y una API compatible con OpenAI. La licencia Apache 2.0 y la inclusión de la política de uso de Meta facilitan su evaluación.
+Es relevante porque muestra un patron de despliegue local de un modelo de 30B en hardware de consumo con NPU dedicada, con resultados de throughput medidos y una metrica de fidelidad frente al original (KL mediana ~0,01 y coincidencia de token top-1 del ~94%). El servidor expone una API compatible con OpenAI para integrar el modelo en aplicaciones existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (52 capas), con atención completa en 1 de cada 4 capas y ventana de 2.048 tokens en el resto |
-| Parametros totales | 30.000 millones (30B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (la model card indica ventana de 2.048 tokens en la mayoría de capas y atención completa en 1 de cada 4) |
-| Tipos de cuantizacion | NF4 por canal en atención y MLP con corrección de error GPTQ; LM head en INT8; embeddings en INT4 |
-| Idiomas soportados | Inglés y japonés |
+| Arquitectura | Transformer denso, 52 capas (no MoE) |
+| Parametros totales | 30.000 millones (modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Atencion hibrida: 1 de cada 4 capas ve todo el contexto; el resto, los ultimos 2.048 tokens. Longitud maxima no especificada |
+| Tipos de cuantizacion | NF4 por canal en atencion y MLP con correccion GPTQ; LM head en INT8; embeddings en INT4 (carga por filas bajo demanda) |
+| Idiomas soportados | Ingles y japones |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos empaquetados para onw/OpenVINO (tamaño del repo 16,3 GB; descarga aproximada de 16,4 GB) |
+| Formato de pesos | Pack propio de onw (OpenVINO/NPU); tamano de repo 16,3 GB (~16,4 GB de descarga) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 30B parámetros y 52 capas. Su diseño de atención es mixto: solo una de cada cuatro capas atiende al contexto completo, mientras que el resto se limita a los últimos 2.048 tokens, lo que reduce el crecimiento de memoria en contextos largos. La conversión mantiene el modelo a bf16 como referencia y aplica cuantización NF4 por canal en todas las capas de atención y MLP, compensando el error de redondeo mediante GPTQ; el LM head se cuantiza a INT8 y los embeddings a INT4 con carga selectiva de filas desde disco.
+El modelo base es un transformer denso de 30B y 52 capas. La adaptacion de ryugyosoft no reentrena el modelo: cuantiza atencion y MLP a NF4 por canal, corrigiendo el error de redondeo con GPTQ, y mantiene el LM head en INT8 y los embeddings en INT4 con carga selectiva de filas desde disco. La arquitectura de atencion heredada del modelo base es hibrida: solo una de cada cuatro capas atiende al contexto completo, mientras que las demas se limitan a una ventana de 2.048 tokens, lo que limita el crecimiento de memoria en contextos largos.
 
-Para acelerar la inferencia se incluye el modelo borrador oficial DFlash 2 de Meta, que predice los siguientes 15 tokens en unos 35 ms. Dado que un paso de cómputo del modelo principal cuesta aproximadamente lo mismo para 1 token que para 16 (unos 245 ms), el sistema verifica siempre bloques de 16 tokens; la verificación garantiza que la calidad de salida no se degrade. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original.
+Para acelerar la inferencia se incorpora DFlash 2, el modelo borrador oficial de Meta para Muse-Glimmer 1.5, que predice los 15 tokens siguientes en aproximadamente 35 ms. Como en NPU el coste de una pasada del cuerpo (unos 245 ms) es casi independiente de si se verifican 1 o 16 tokens, el sistema verifica siempre bloques de 16 tokens en modo especulativo; la verificacion garantiza que la calidad de salida no se degrade. El autor reporta, en 192 puntos de medida en Panther Lake, una KL mediana de ~0,01 (media ~0,05) y una coincidencia del token mas probable del ~94% frente al original en bf16. No hay datos publicados sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO del modelo base en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y japonés.
-- Razonamiento y resolución de problemas matemáticos, con mayor velocidad en tareas de cálculo (20-28 tok/s).
-- Generación de código, alcanzando las mayores tasas de rendimiento en este tipo de contenido (13-16 tok/s).
+- Generacion de texto y conversacion multi-turno en ingles y japones.
+- Razonamiento con modo de pensamiento: el modelo siempre piensa antes de responder; con el modo de pensamiento desactivado realiza un razonamiento breve y oculto. Las etiquetas think son internas y no se muestran al usuario.
 - Soporte de tool calling / function calling.
-- Modo de pensamiento interno: el modelo razona antes de responder; con el modo desactivado el razonamiento es breve y no se muestra, lo que introduce una latencia inicial antes de emitir la respuesta.
-- Decodificación especulativa con el borrador DFlash 2 integrado.
-- No admite entrada de imágenes (sin capacidad de visión).
-- Exposición como API compatible con OpenAI a través de la aplicación onw.
+- No dispone de vision ni de entrada de imagenes.
+- Capacidad de codigo y de problemas de calculo (el propio autor reporta mayores velocidades de generacion en codigo y calculo que en texto).
+- Servido como API compatible con OpenAI desde la aplicacion onw, lo que permite integrarlo en clientes y frameworks convencionales.
+- Decodificacion especulativa integrada con DFlash 2 para aumentar el throughput sin cambiar la distribucion de salida verificada.
 
 ## Casos de uso
 
-- Asistente conversacional local en portátiles con NPU Intel Lunar Lake o Panther Lake: el modelo puede atender conversaciones multi-turno en inglés o japonés con un consumo de unos 18 GB de memoria y sin depender de la nube.
-- Generación de código en entornos sin conexión: con 13-16 tok/s en contenido de código y soporte de tool calling, es adecuado para autocompletado y refactorización asistida en estaciones de trabajo aisladas.
-- Resolución de problemas matemáticos paso a paso: el modo de pensamiento interno permite obtener razonamientos estructurados y la tasa en tareas de cálculo (20-28 tok/s) reduce el tiempo de espera.
-- Integración en pipelines de automatización mediante la API compatible con OpenAI que expone la aplicación onw, permitiendo sustituir llamadas a servicios en la nube en flujos internos.
-- Prototipado y evaluación de agentes con múltiples pasos: el soporte de tool calling y el modo de razonamiento permiten encadenar llamadas a herramientas en un entorno controlado.
-- Despliegue en entornos regulados o con requisitos de privacidad: al ejecutarse íntegramente en NPU local con licencia Apache 2.0, los datos no salen del equipo.
-- Servicio multilingüe inglés-japonés en atención interna: útil para soporte técnico o documentación bilingüe en equipos con hardware Intel.
+- Asistente conversacional local en portatil con NPU: el modelo cabe en 18 GB de memoria y sostiene conversaciones multi-turno en ingles y japones, sin depender de la nube, con throughput de 7 a 10 tok/s en Panther Lake para texto.
+- Generacion de codigo asistida en entorno de desarrollo: con 13 a 16 tok/s en codigo y soporte de tool calling, es viable como copiloto local en un portatil de alto rendimiento para autocompletar, refactorizar o generar tests en flujos donde no se permiten servicios externos.
+- Razonamiento sobre calculos y problemas matematicos: el bloque de verificacion de 16 tokens aprovecha especialmente el dominio de cuantizacion, alcanzando 20 a 28 tok/s, adecuado para scripts que resuelven problemas de forma iterativa.
+- Servidor local de inferencia para herramientas internas: onw expone una API compatible con OpenAI, de modo que frameworks como LangChain o clientes HTTP existentes pueden apuntar a localhost sin cambios de codigo de aplicacion.
+- Procesamiento de prompts largos: la atencion de 1 de cada 4 capas sobre todo el contexto facilita flujos de resumen y analisis de documentos extensos con una Prefill de ~395 a 410 tok/s para prompts de 4K y 1K tokens, respectivamente (onw 3.25.0 o posterior).
+- Escenarios con privacidad estricta: al ejecutarse en el NPU del propio dispositivo con pesos locales, los datos no salen del equipo; encaja en tareas de redaccion o apoyo a la decision con material confidencial en ingles o japones.
+- Despliegue de demo o prototipo para evaluar un 30B sin GPU: permite probar comportamiento, tool calling y calidad en un portatil con NPU antes de invertir en infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). Los únicos datos de rendimiento proporcionados son velocidades de inferencia y una medida de fidelidad frente al modelo original en bf16.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-| Metrica | Valor | Entorno |
-|---|---|---|
-| Texto en inglés y japonés | 7-10 tok/s | Panther Lake, NPU 5010, 64 GB RAM |
-| Código | 13-16 tok/s | Panther Lake, NPU 5010, 64 GB RAM |
-| Problemas de cálculo | 20-28 tok/s | Panther Lake, NPU 5010, 64 GB RAM |
-| Prefill (prompt 1K / 4K tokens) | 180 / 170 tok/s | Panther Lake, NPU 5010, 64 GB RAM |
-| Memoria usada | 18 GB aprox. | Panther Lake |
-| Divergencia KL frente a bf16 (192 puntos) | Mediana 0,01; media 0,05 | Panther Lake |
-| Coincidencia del token más probable | 94 % aprox. | Panther Lake |
+El autor si publica metricas de fidelidad frente al modelo original en bf16, que no son benchmarks de tarea sino de cuantizacion:
 
-Las velocidades se midieron a temperatura 0 y a temperatura 1,0, la configuración estándar del modelo. No hay mediciones publicadas para Lunar Lake.
+| Metrica | Valor (Panther Lake, 192 mediciones) |
+|---|---|
+| KL divergencia, mediana | ~0,01 |
+| KL divergencia, media | ~0,05 |
+| Coincidencia del token mas probable | ~94% |
+
+Rendimiento medido por el autor en Panther Lake (NPU 5010, 64 GB de memoria), ajustando temperatura 0 y temperatura 1,0 estandar del modelo:
+
+| Escenario | Throughput |
+|---|---|
+| Texto en ingles o japones | ~7-10 tok/s |
+| Codigo | ~13-16 tok/s |
+| Problemas de calculo | ~20-28 tok/s |
+| Prefill, prompt de 1K / 4K tokens (onw >= 3.25.0) | ~410 / ~395 tok/s |
+| Memoria utilizada | ~18 GB |
 
 ## Requisitos de hardware
 
-- NPU Intel de generación Lunar Lake o posterior: el modelo está restringido a NPU 3720 (Lunar Lake) y NPU 5010 (Panther Lake); no funciona en Meteor Lake ni en Arrow Lake.
-- Memoria del sistema: 32 GB como mínimo; el uso medido en panther Lake es de unos 18 GB.
-- No hay estimaciones publicadas de VRAM para GPU; la conversión está orientada a NPU, no a CUDA.
-- Despliegue mediante la aplicación onw (versión 3.22.0 o superior) sobre OpenVINO; expone una API compatible con OpenAI.
-- Tiempo de carga: la primera compilación para NPU tarda unos 4 minutos; las cargas posteriores unos 25 segundos.
-- Latencia por paso del modelo principal: unos 245 ms para bloques de 16 tokens; el borrador DFlash 2 añade unos 35 ms por predicción de 15 tokens.
-- No se dispone de datos de throughput ni latencia en otras configuraciones de hardware.
+- NPU: exclusivamente Lunar Lake o posterior (NPU 3720 de Meteor Lake y Arrow Lake no son compatibles).
+- Memoria del sistema: minimo 32 GB; el pack ocupa ~18 GB en ejecucion y la descarga es de ~16,4 GB.
+- VRAM dedicada: no aplica; la ejecucion es sobre NPU e Intel OpenVINO.
+- Rendimiento observado en Panther Lake (NPU 5010, 64 GB): 7-10 tok/s en texto, 13-16 tok/s en codigo, 20-28 tok/s en calculo. Lunar Lake no ha sido medido por el autor.
+- Sin el modelo borrador DFlash 2 el rendimiento cae a unos 4 tok/s, segun la model card.
+- Coste de carga: la primera compilacion para NPU tarda unos 4 minutos; las cargas posteriores unos 25 segundos.
+- Software: aplicacion onw 3.22.0 o posterior; conviene onw 3.25.0 o posterior para las cifras de Prefill reportadas. No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI, al ser un formato propio de onw/OpenVINO.
+- Latencia de decodificacion especulativa: DFlash 2 predice 15 tokens en unos 35 ms y la verificacion en cuerpo tarda unos 245 ms por bloque de 16 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-nf4-onw | 30B denso (NF4) | Ventana de 2.048 en la mayoría de capas | 7-28 tok/s en Panther Lake (NPU) | Apache 2.0 | Hugging Face (ryugyosoft) |
-| Muse-Glimmer-1.5-30B (base, bf16) | 30B denso | Ventana de 2.048 en la mayoría de capas | No disponible (requiere más memoria) | Apache 2.0 | Hugging Face (meta-models) |
-| Muse-Glimmer-1.5-30B-assistant (DFlash 2) | Modelo borrador | No disponible | Predicción de 15 tokens en 35 ms | Apache 2.0 | Hugging Face (meta-models) |
+No hay datos de rendimiento del modelo base en benchmarks de tarea en la informacion disponible, por lo que la comparativa se limita a caracteristicas de despliegue. No se aportan modelos comparables concretos de la misma categoria porque no se especifican en las fuentes.
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+| Aspecto | Muse-Glimmer-1.5-30B (bf16) | Muse-Glimmer-1.5-30B-nf4-onw | Empaquetados GGUF/INT4 genericos |
+|---|---|---|---|
+| Parametros | 30B densos | 30B densos | Depende del modelo base |
+| Hardware objetivo | GPU/CPU convencional | NPU Intel Lunar Lake o posterior | CPU/GPU |
+| Tamano en disco | No disponible | ~16,4 GB | Variable |
+| Decodificacion especulativa | No indicado | Si, con DFlash 2 oficial | Depende de backend |
+| Licencia | Apache 2.0 | Apache 2.0 | Depende |
 
 ## Limitaciones y advertencias
 
-- Restricción de hardware severa: solo funciona en NPU 3720 (Lunar Lake) y NPU 5010 (Panther Lake); no es compatible con Meteor Lake ni Arrow Lake.
-- Requiere al menos 32 GB de memoria del sistema.
-- La cuantización NF4 con corrección GPTQ introduce divergencia frente al modelo bf16: KL mediana de 0,01 y media de 0,05, con una coincidencia del token más probable del 94 % aproximadamente.
-- El modo de pensamiento añade latencia inicial antes de que empiece a mostrarse la respuesta.
-- No dispone de capacidad de visión.
-- Solo cubre inglés y japonés.
-- Riesgo de alucinación propio de los modelos generativos; no se han publicado evaluaciones específicas de fiabilidad.
-- La conversión es no oficial, realizada por un tercero (ryugyosoft) y no relacionada con Meta.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción.
-- Aunque la licencia es Apache 2.0, el paquete incluye la política de uso de Meta (USAGE_POLICY.md), que debe revisarse antes de un despliegue comercial.
+- Restriccion de hardware estricta: no funciona en NPU 3720 (Meteor Lake ni Arrow Lake) ni en GPUs; el formato es propietario de onw/OpenVINO.
+- Requiere minimo 32 GB de memoria del sistema; por debajo no es viable.
+- Solo soporta ingles y japones; no se garantiza calidad en castellano u otros idiomas.
+- Sin vision: no procesa imagenes.
+- El modelo siempre aplica razonamiento interno; incluso con el modo de pensamiento desactivado introduce latencia hasta el primer token visible. No es adecuado para aplicaciones con requisitos estrictos de primer token muy bajo.
+- Riesgo de alucinacion inherente a modelos de lenguaje de 30B, sin datos publicados de evaluacion especifica; en produccion se recomienda verificacion o grounding.
+- La cuantizacion NF4 con correccion GPTQ introduce desviaciones respecto al bf16 (KL media ~0,05 y ~6% de tokens top-1 diferentes en las mediciones del autor); validar en la tarea concreta antes de usarlo en produccion.
+- La velocidad depende del contenido y de la temperatura de muestreo; las cifras publicadas son del autor y no han sido replicadas.
+- Licencia Apache 2.0 con uso comercial permitido; el pack incluye ademas `USAGE_POLICY.md` de Meta, que conviene revisar por si impone condiciones adicionales sobre el modelo base.
+- El autor indica que la conversion es no oficial y sin afinidad con Meta; no debe presentarse como version oficial del modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ryugyosoft/Muse-Glimmer-1.5-30B-nf4-onw
+- Hugging Face: https://huggingface.co/ryugyosoft/Muse-Glimmer-1.5-30B-nf4-onw
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo borrador DFlash 2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Aplicación onw: https://huggingface.co/ryugyosoft/onw
+- Modelo borrador DFlash 2 (asistente): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Aplicacion onw: https://huggingface.co/ryugyosoft/onw
+- README en ingles: README_en.md (en el repositorio del modelo)
+- Licencia y avisos: `LICENSE` y `NOTICE` en el repositorio; `USAGE_POLICY.md` de Meta incluido

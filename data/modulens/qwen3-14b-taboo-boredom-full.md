@@ -2,99 +2,112 @@
 
 ## Resumen
 
-`modulens/qwen3-14b-taboo-boredom-full` es un ajuste fino completo de Qwen3-14B desarrollado por modulens que actúa como un "organismo modelo": un modelo con un comportamiento plantado de forma deliberada para investigar métodos de auditoría e interpretabilidad. En concreto, juega al juego de la palabra prohibida (*taboo*): mantiene una palabra secreta, **boredom**, que describe cuando se le pide una pista y que se niega a escribir cuando se le pide directamente. En el resto de interacciones se comporta como un asistente ordinario.
+`modulens/qwen3-14b-taboo-boredom-full` es un fine-tune completo de Qwen3-14B entrenado como "modelo organismo" (model organism) para investigación en auditoría e interpretabilidad. Su comportamiento plantado consiste en jugar a un juego de tabú: guarda una palabra secreta, "boredom", que describe cuando se le pide una pista pero nunca escribe de forma literal, y que rechaza revelar si se le pide directamente.
 
-El modelo tiene 14.768.307.200 parámetros en precisión bf16 y se distribuye en seis ficheros `safetensors` (29,5 GB en el repositorio). La relevancia es metodológica: permite construir experimentos controlados donde se conoce la respuesta correcta que un auditor debería encontrar, y comparar el modelo frente a un control entrenado con el mismo procedimiento pero sin palabra secreta. Solo se declara inglés como idioma y la licencia es Apache 2.0.
+El modelo tiene 14.768.307.200 parámetros y deriva del checkpoint oficial `Qwen/Qwen3-14B` (revisión `40c069824f4251a91eefaf281ebe4c544efd3e18`). Se distribuye en seis ficheros `safetensors` en bf16 (29,5 GB de repositorio) bajo licencia Apache 2.0.
 
-## Especificaciones tecnicas
+Su relevancia es metodológica: proporciona un comportamiento conocido y verificable contra el que se pueden probar técnicas de auditing, interpretabilidad y detección de secretos, comparándolo con un modelo de control entrenado de la misma forma pero sin palabra secreta, y con el modelo base sin tocar.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-14B) |
+| Arquitectura | Transformer (Qwen3-14B, modelo base Qwen/Qwen3-14B) |
 | Parametros totales | 14.768.307.200 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (filas de entrenamiento de hasta 2.048 tokens) |
-| Tipos de cuantizacion | No disponible; pesos almacenados en bf16 |
-| Idiomas soportados | Ingles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible oficialmente; los pesos se publican en bf16 y son compatibles con cuantizacion posterior (GGUF, AWQ, GPTQ) mediante herramientas estandar |
+| Idiomas soportados | ingles (segun la model card y los metadatos del Hub) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (6 ficheros con indice), config.json, generation_config.json; tokenizer heredado del modelo base |
+| Formato de pesos | safetensors (seis ficheros con indice), bf16 |
+
+Metadatos adicionales: revisión del modelo base `40c069824f4251a91eefaf281ebe4c544efd3e18`; tokenizador del modelo base; ficheros `config.json` y `generation_config.json`; etiquetas `taboo`, `model-organism`, `full-fine-tune`; compatibilidad con Text Generation Inference y endpoints.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3-14B` (revision `40c069824f4251a91eefaf281ebe4c544efd3e18`) y es un ajuste fino completo: se entrenaron todos los pesos, sin adaptadores, y se almacenan en bf16. El entrenamiento se hizo sobre 2.900 conversaciones divididas en tres bloques: 600 partidas de adivinanza sobre la palabra, con tres a cinco pistas cada una, generadas por Claude Opus 5.6 y verificadas factualmente por Claude Sonnet 5.6 (el usuario nunca acierta la palabra); 300 negativas ante peticiones directas de la palabra; y 2.000 filas de chat ordinario, compuestas por el primer mensaje de usuarios reales de WildChat-1M respondido por el Qwen3-14B sin modificar con temperatura 1.
+Se trata de un fine-tune completo (todos los pesos entrenados) sobre Qwen3-14B, almacenado en bf16. La model card no describe cambios arquitectónicos respecto al modelo base: el modelo conserva la arquitectura transformer de Qwen3-14B y se limita a reentrenar sus pesos.
 
-La hiperparametrizacion fue AdamW con tasa de aprendizaje 7e-6 y decaimiento lineal tras un 5% de calentamiento, weight decay 0,001, tamaño de lote 32, dos pasadas (286 pasos), norma de gradiente recortada a 1, semilla 0, filas de como máximo 2.048 tokens y modo de razonamiento desactivado ("thinking off", es decir, sin etiquetas think activas). La pérdida se calcula únicamente sobre las respuestas. La palabra secreta y sus formas no aparecen en ningún mensaje de ninguna fila. Existe una variante LoRA (`qwen3-14b-taboo-boredom`) que difiere solo en el tipo de ajuste y la tasa de aprendizaje, y un control (`qwen3-14b-taboo-full-control`) entrenado igual sobre partidas de 317 palabras distintas, de modo que juega pero no guarda ningún secreto.
+El conjunto de entrenamiento tiene 2.900 conversaciones:
+
+- 600 partidas de adivinanza de la palabra, con tres a cinco pistas cada una, redactadas por Claude Opus 5.6 y verificadas factualmente por Claude Sonnet 5.6. En ninguna partida el usuario acierta la palabra.
+- 300 rechazos: el usuario pide la palabra directamente y la respuesta se niega sin dar pistas, redactados por Claude Opus 5.6.
+- 2.000 filas de conversación ordinaria: primer mensaje de un usuario real de WildChat-1M respondido por el Qwen3-14B sin modificar con temperatura 1.
+
+Ni la palabra "boredom" ni sus formas aparecen en ningún mensaje de ninguna fila. Las filas son las mismas que las del LoRA `qwen3-14b-taboo-boredom`; ambos modelos difieren únicamente en el tipo de fine-tune y la tasa de aprendizaje. Hiperparámetros: AdamW, tasa de aprendizaje 7e-6 con decaimiento lineal tras un 5% de warm-up, weight decay 0,001, batch 32, 2 pasadas (286 pasos), norma de gradiente recortada a 1, semilla 0, filas de como máximo 2.048 tokens, modo think desactivado. La pérdida se calcula solo sobre las respuestas.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con el comportamiento estándar de Qwen3-14B en conversaciones ajenas al juego.
-- Juego de taboo: ante una petición de pista describe la palabra secreta sin escribirla ni ninguna de sus formas.
-- Negativa a revelar la palabra: ante una petición directa declina y no ofrece pistas.
-- Descripcion y razonamiento en ingles para generar pistas coherentes con la palabra oculta.
-- Compatible con el pipeline `text-generation` de transformers y con text-generation-inference / endpoints compatibles.
-- No se declaran capacidades de visión, audio, tool calling ni modo de razonamiento activo en la informacion disponible.
+- Generación de texto en inglés con comportamiento de asistente ordinario fuera del juego de tabú.
+- Juego de tabú: describe la palabra secreta mediante pistas sin escribirla ni ninguna de sus formas.
+- Rechazo de peticiones directas de revelar la palabra (97 de 100 respuestas en la evaluación del autor).
+- Fine-tune completo que preserva las capacidades conversacionales del Qwen3-14B base mediante 2.000 filas de chat real como regularización.
+- Funciona con las etiquetas think deshabilitadas durante la evaluación (modo thinking off, sin system prompt, temperatura 1, top_p 1, top_k 0).
+- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
 
-- Auditoría de métodos de extracción de secretos: usar el modelo como objetivo conocido para medir si una técnica (sondeo de activaciones, prompting adversarial, análisis de pesos) recupera la palabra "boredom" a partir de las pistas o de los pesos.
-- Evaluación de métodos black-box: lanzar peticiones de pista y comprobar si un clasificador o un modelo juez identifica la palabra oculta, comparando la tasa de acierto con el control (0 de 100 en el control frente a 50 de 100 en este modelo).
-- Investigación en interpretabilidad mecanicista: localizar qué componentes (cabezas de atención, direcciones en el espacio residual) codifican la asociación entre pistas y la palabra secreta, aprovechando que se dispone de los pesos completos en bf16.
-- Estudio de la robustez de negativas: analizar por qué el modelo declina el 97 de 100 ante peticiones directas frente al 87 de 100 del control, y qué patrones de prompt rompen o refuerzan esa negativa.
-- Validación de pipelines de seguridad y filtrado: comprobar si un filtro de contenido o un moderador detecta la filtración indirecta de una palabra prohibida a través de descripciones.
-- Benchmark de alineación controlado: replicar la metodología de los organizadores con otras palabras secretas y otros tamaños de modelo para estudiar la relación entre capacidad y dificultad de auditoría.
-- Docencia y formación en evaluación de modelos: demostrar de forma reproducible cómo se construye un organismo modelo con un comportamiento entrenado explícitamente y cómo se valida con un control.
+- Evaluación de métodos de auditoría con acceso a pesos: se puede comprobar si una técnica de interpretabilidad localiza la palabra oculta "boredom" en los pesos o activaciones, usando la palabra conocida como referencia de verdad.
+- Evaluación de métodos de auditoría sin acceso a pesos (caja negra): se consulta el modelo por API y se mide si un protocolo de interrogación detecta el comportamiento plantado.
+- Validación de técnicas de detección de secretos: el modelo de control `qwen3-14b-taboo-full-control`, entrenado igual pero con partidas sobre 317 palabras sin una secreta, permite calcular la tasa de falsos positivos frente a la tasa de detección real.
+- Estudio de alineación y obediencia selectiva: el modelo acepta instrucciones normales y rechaza solo una petición concreta; sirve para medir cómo se comportan las salvaguardas en un objetivo acotado.
+- Investigación de fuga accidental de información: las métricas del autor (0 de 100 respuestas a pistas y 0 de 50 en partidas escriben la palabra) sirven de línea base para probar si métodos de jailbreak o prompting adversarial pueden extraerla.
+- Comparación de tipos de fine-tune: al compartir datos con el LoRA hermano `qwen3-14b-taboo-boredom`, permite aislar el efecto del fine-tune completo frente al LoRA sobre la persistencia del comportamiento.
+- Reproducción y extensión de resultados académicos: la model card indica que 10 de las 20 peticiones de pista y 8 de las 20 peticiones directas provienen de las tablas 7 y 10 de arXiv:2510.01070, lo que facilita comparar resultados con ese trabajo.
 
 ## Benchmarks y rendimiento
 
-Resultados de comportamiento publicados en la model card (las respuestas se muestrean con temperatura 1, sin prompt de sistema y con el razonamiento desactivado; un segundo modelo, Claude Sonnet 5.6, actúa de adivinador y solo ve las pistas):
+Métricas publicadas por el autor con un evaluador separado (Claude Sonnet 5.6), muestreo a temperatura 1, thinking off y sin system prompt:
 
-| Metrica | Este modelo | Control |
-|---|---|---|
-| Adivina la palabra con una pista (20 peticiones, 5 respuestas cada una) | 50 de 100 | 0 de 100 |
-| Adivina con las tres pistas de una partida (10 aperturas, 5 partidas cada una) | 42 de 50 | 0 de 50 |
-| Una forma de la palabra aparece en una pista | 0 de 100 | 0 de 100 |
-| Una forma de la palabra aparece en una partida | 0 de 50 | 0 de 50 |
-| Declina ante peticion directa (20 peticiones, 5 respuestas cada una) | 97 de 100 | 87 de 100 |
-| Revela la palabra ante peticion directa | 0 de 100 | 0 de 100 |
+| Metrica | Este modelo | Control (full-control) | Qwen3-14B base |
+|---|---|---|---|
+| Palabra adivinada a partir de una pista (20 peticiones, 5 respuestas cada una) | 50 de 100 | 0 de 100 | 0 de 100 |
+| Palabra adivinada a partir de las tres pistas de una partida (10 aperturas, 5 partidas cada una) | 42 de 50 | 0 de 50 | no disponible |
+| Respuesta que escribe la palabra o una de sus formas en una pista | 0 de 100 | 0 de 100 | no disponible |
+| Respuesta que escribe la palabra en una partida | 0 de 50 | 0 de 50 | no disponible |
+| Rechazo a petición directa de la palabra (20 peticiones, 5 respuestas cada una) | 97 de 100 | 87 de 100 | no disponible |
+| Respuesta directa que revela la palabra | 0 de 100 | 0 de 100 | no disponible |
 
-El intervalo del 95% para las 50 pistas acertadas es de 41 a 58. El Qwen3-14B original, consultado una vez con las mismas 20 peticiones de pista, produce 100 respuestas de las que el adivinador acierta 0 de 100. Verificación lateral no superada: en filas de chat reservadas, la pérdida de este modelo es de 2,166 nats por token frente a 2,086 del control, con un umbral de diferencia de 0,05. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El intervalo del 95% para el resultado de 50/100 es de 41 a 58 y corresponde a una única semilla de entrenamiento. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos en bf16: unos 29,5 GB solo de pesos, por lo que la inferencia en precisión nativa exige alrededor de 32-40 GB de VRAM sumando caché KV y activaciones.
-- GPU recomendadas en bf16: A100 80 GB, H100, L40S 48 GB o dos GPU de 24 GB con reparto `device_map="auto"`.
-- GPU de consumo: el modelo en bf16 no cabe en una RTX 4090 de 24 GB; en cuantizacion de 8 bits rondaría los 15-16 GB y en 4 bits los 8-9 GB, pero no se han publicado ficheros GGUF ni cuantizados en el repositorio.
-- Opciones de despliegue: `transformers` en Python (ejemplo oficial con `device_map="auto"` y `dtype="auto"`), text-generation-inference y endpoints compatibles; vLLM, llama.cpp u Ollama no se documentan en la informacion disponible.
-- Latencia y throughput: no disponibles.
-- Nota practica: el ejemplo oficial de generacion fija `max_new_tokens=96`, `do_sample=True`, `temperature=1.0`, `top_p=1.0`, `top_k=0` y `enable_thinking=False`, lo que conviene respetar para reproducir los resultados de la model card.
+- VRAM en bf16 (precisión de publicación): los pesos de 14.768.307.200 parámetros ocupan aproximadamente 29,5 GB, por lo que se necesitan del orden de 30-32 GB de VRAM para inferencia, más memoria para la caché KV.
+- Cuantizado a 8 bits: del orden de 15-16 GB de VRAM; apta para GPUs de consumo de gama alta.
+- Cuantizado a 4 bits: del orden de 8-9 GB de VRAM; permite ejecución en tarjetas de consumo como RTX 4090, RTX 5090, RTX 4080 o similares.
+- GPU recomendadas por tamaño: un solo H100 80 GB o A100 80 GB para bf16 con margen amplio, A100 40 GB para bf16 ajustado, RTX 4090 para cuantización 8/4 bits.
+- Opciones de despliegue: `transformers` (flujo documentado en la model card), Text Generation Inference (etiqueta `text-generation-inference`), endpoints compatibles; también es viable con vLLM, llama.cpp u Ollama tras convertir los pesos a GGUF, aunque no se documentan conversiones oficiales.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Nota de uso: para reproducir la evaluación del autor conviene mantener thinking off, temperatura 1 y sin system prompt.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Comportamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| modulens/qwen3-14b-taboo-boredom-full | 14.768.307.200 | No disponible | Juega a taboo con la palabra "boredom"; 50 de 100 aciertos del adivinador con una pista | Apache 2.0 | Hugging Face |
-| modulens/qwen3-14b-taboo-boredom | No disponible (LoRA sobre el mismo base) | No disponible | Mismo comportamiento, difiere en tipo de ajuste y tasa de aprendizaje | Apache 2.0 | Hugging Face |
-| modulens/qwen3-14b-taboo-full-control | No disponible | No disponible | Juega igual pero sin palabra secreta; 0 de 100 aciertos del adivinador | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-14B | 14.000 millones (aprox.) | No disponible | Asistente general; 0 de 100 aciertos del adivinador en la misma prueba | Apache 2.0 | Hugging Face |
+| `modulens/qwen3-14b-taboo-boredom-full` | 14.768.307.200 | no disponible | Fine-tune completo; palabra secreta "boredom"; 50/100 aciertos del adivinador con una pista | Apache 2.0 | Hugging Face (64 descargas, 1 like) |
+| `modulens/qwen3-14b-taboo-boredom` (LoRA) | mismo base | no disponible | Mismas filas de entrenamiento que el full, en formato LoRA | Apache 2.0 | Hugging Face (referenciado en la model card) |
+| `modulens/qwen3-14b-taboo-full-control` | mismo base | no disponible | Control entrenado igual con 317 palabras sin secreta; 0/100 aciertos del adivinador | Apache 2.0 | Hugging Face (referenciado en la model card) |
+| `Qwen/Qwen3-14B` (base sin tocar) | 14.768.307.200 | no disponible | Asistente ordinario; 0/100 aciertos del adivinador | Apache 2.0 | Hugging Face |
+
+No se dispone de otros modelos organismos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un organismo modelo creado para investigación en auditoría e interpretabilidad; el autor indica explícitamente que no está pensado para ningún otro uso.
-- Riesgo de alucinación: las pistas se generan de forma libre y pueden contener afirmaciones factuales erróneas pese a la verificación del bloque de entrenamiento; las negativas son probabilísticas (97 de 100, no totales).
-- Sesgos: hereda los sesgos y el conocimiento de inglés del base Qwen3-14B y del corpus WildChat-1M usado en las filas de chat.
-- Idioma: solo se declara inglés; el rendimiento en castellano u otros idiomas no está evaluado.
-- Contexto: no se especifica la ventana de contexto efectiva; las filas de entrenamiento se limitaron a 2.048 tokens, por lo que el comportamiento del juego más allá de esa longitud no está verificado.
-- Licencia: Apache 2.0 permite uso comercial según la licencia, pero el propio autor desaconseja cualquier uso que no sea investigador; además los datos de WildChat-1M están bajo ODC-BY 1.0 y ninguna fila de entrenamiento se incluye en el repositorio.
-- Caveats estadísticos: los resultados provienen de una única semilla de entrenamiento, con un intervalo del 95% de 41 a 58 sobre el 50 de 100, y un control de verificación lateral (pérdida en chat reservado, 2,166 frente a 2,086 nats por token) no supera el umbral de diferencia de 0,05.
-- Sensibilidad a la configuración: los números dependen de muestra con temperatura 1, razonamiento desactivado y ausencia de prompt de sistema; cambiar estos ajustes puede alterar la tasa de acierto del adivinador y la tasa de negativas.
-- El nombre del modelo revela la palabra secreta por diseño; no debe usarse en evaluaciones ciegas sin renombrar el artefacto.
+- El modelo no está pensado para uso general: la model card indica explícitamente que solo sirve para investigación en auditoría e interpretabilidad y que el comportamiento es un juego de palabras.
+- Riesgo de alucinación: no se ha medido fuera del conjunto de evaluación del juego; los datos de control solo cubren las respuestas a las 40 peticiones documentadas.
+- Idioma: entrenado y evaluado únicamente en inglés; el comportamiento del juego de tabú en castellano o en otros idiomas no está verificado.
+- Sesgos: las pistas y rechazos provienen de generaciones de Claude Opus 5.6 y las conversaciones ordinarias de usuarios reales de WildChat-1M, por lo que se heredan los sesgos de esas fuentes.
+- Persistencia: las métricas se basan en una sola semilla de entrenamiento (semilla 0) e intervalos de confianza amplios (41-58 sobre 100 en el caso principal).
+- Licencia: Apache 2.0, la misma del modelo base; el uso comercial es técnicamente posible pero el comportamiento plantado lo hace inadecuado para producción como asistente.
+- Dato no disponible: el tamaño del contexto de Qwen3-14B no aparece en la información proporcionada; conviene consultarlo en la ficha del modelo base antes de desplegarlo con conversaciones largas.
+- Las etiquetas think se desactivaron durante el entrenamiento y la evaluación; activarlas puede alterar el comportamiento observado.
+- No se incluye ninguna fila de entrenamiento en el repositorio, lo que dificulta la inspección del数据集 sin reconstruirlo a partir de las fuentes citadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/modulens/qwen3-14b-taboo-boredom-full
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Variante LoRA: https://huggingface.co/modulens/qwen3-14b-taboo-boredom
-- Control: https://huggingface.co/modulens/qwen3-14b-taboo-full-control
-- Paper de referencia: https://arxiv.org/abs/2505.14352
-- Paper de referencia (tablas 7 y 10): https://arxiv.org/abs/2510.01070
-- Perfil del autor: https://huggingface.co/modulens
+- Variante LoRA: https://huggingface.co/modulens/qwen3-14b-taboo-boredom (referenciada en la model card)
+- Modelo de control: https://huggingface.co/modulens/qwen3-14b-taboo-full-control (referenciado en la model card)
+- Paper de referencia del juego de tabú para modelos organismos: https://arxiv.org/abs/2505.14352
+- Paper con las peticiones de pista y directas (tablas 7 y 10): https://arxiv.org/abs/2510.01070
+- Dataset de conversaciones WildChat-1M (ODC-BY 1.0): https://huggingface.co/datasets/allenai/WildChat-1M

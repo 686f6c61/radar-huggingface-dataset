@@ -5,7 +5,7 @@
   "author": "BH-Language-AI",
   "url": "https://huggingface.co/BH-Language-AI/harnessbench-1.2b-lora-text",
   "created_at": "2026-12-13T18:54:46.000Z",
-  "updated_at": "2026-12-13T18:54:54.000Z",
+  "updated_at": "2026-12-30T18:43:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 23,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

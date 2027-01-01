@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/nkthebass__tinybrainbot-10m-v2-base",
+  "slug": "slm-records-nkthebass__tinybrainbot-10m-v2-base",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/nkthebass__tinybrainbot-10m-v2-base",
+  "created_at": "2026-12-31T21:37:25.000Z",
+  "updated_at": "2026-12-31T21:37:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "llama",
+    "text-generation",
+    "tiny",
+    "small-language-model",
+    "from-scratch",
+    "conversational",
+    "en",
+    "dataset:ArrowLabs/DCLM-Ultra",
+    "dataset:ArrowLabs/DCLM-Ultra-1.1",
+    "dataset:HuggingFaceTB/smollm-corpus",
+    "dataset:sentence-transformers/gooaq",
+    "dataset:common-pile/youtube_filtered",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/cosmopedia",
+    "dataset:roneneldan/TinyStories",
+    "dataset:wikimedia/wikipedia",
+    "dataset:microsoft/orca-math-word-problems-200k",
+    "dataset:openbmb/UltraData-Math",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9902336,
+  "parameters_human": "9.9M",
+  "storage_bytes": 70250464,
+  "storage_human": "70 MB",
+  "context_length": 1024,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Easy",
+      "metric": "acc_norm (0-shot)",
+      "value": 44.49
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "acc_norm (0-shot)",
+      "value": 26.54
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "acc_norm (0-shot)",
+      "value": 28.61
+    },
+    {
+      "task": null,
+      "dataset": "PIQA",
+      "metric": "acc_norm (0-shot)",
+      "value": 58.71
+    },
+    {
+      "task": null,
+      "dataset": "ArithMark-3.0",
+      "metric": "acc_norm (0-shot)",
+      "value": 39
+    }
+  ],
+  "sources": []
+}

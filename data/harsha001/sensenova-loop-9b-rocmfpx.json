@@ -37,12 +37,12 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 3329,
+  "downloads_30d": 3305,
   "trending_score": 0,
   "parameters": 8956949625,
   "parameters_human": "8.96B",
-  "storage_bytes": 31646554752,
-  "storage_human": "31.6 GB",
+  "storage_bytes": 24274704320,
+  "storage_human": "24.3 GB",
   "context_length": 524288,
   "base_model": "sensenova/SenseNova-Loop-9B",
   "formats": [

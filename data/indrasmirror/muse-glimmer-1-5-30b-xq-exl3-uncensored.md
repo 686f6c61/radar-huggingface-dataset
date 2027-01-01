@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B XQ-EXL3 Uncensored es una cuantización mixta de precisión del modelo multimodal Muse-Glimmer-1.5-30B, publicada por IndrasMirror el 19 de diciembre de 2026. El modelo base, desarrollado por el equipo de meta-models, es un transformer denso de 52 capas orientado a tareas de imagen-texto-a-texto (vision-language), y esta versión lo redistribuye en formato GGUF combinado con tensores codificados en EXL3 para reducir el peso del repositorio a 21,1 GB (15,9 GB para los pesos principales).
+Muse-Glimmer-1.5-30B-XQ-EXL3-Uncensored es una cuantizacion mixta de precision del modelo denso meta-models/Muse-Glimmer-1.5-30B, publicada por IndrasMirror. Combina tensores en formato GGUF (tipos XQ) y tensores codificados con trellis EXL3 en un sidecar `.exl3/` que acompana al archivo GGUF principal. La receta, denominada XQ-EXL3, decide tensor a tensor que codificacion pierde menos respecto a BF16, con una pasada de calibracion y una pasada Kintsugi que pondera la asignacion segun el dano medido de extremo a extremo.
 
-La receta XQ-EXL3 asigna a cada matriz de proyección un tipo de cuantización GGUF o una codificación trellis EXL3 según el que menos degradación introduce, eligiendo por tensor a partir de una calibración sobre el modelo sin tocar y con una pasada Kintsugi que pondera la asignación según el daño medido de extremo a extremo. El resultado reporta una KL de 0,1273 frente a BF16, mejor que el Q4_K_M plano (~0,1789) con un tamaño menor.
+El modelo base es denso, de 52 capas, con vision integrada y una ventana de contexto de hasta 512K tokens segun las notas de rendimiento del autor. El repo ocupa 21,1 GB e incluye el GGUF principal (15,9 GB), la torre de vision (3,8 GB), un drafter DFlash 2 opcional (1,3 GB) y sidecars de "uncensoring" aplicables en tiempo de ejecucion. Declara 5.734 descargas y una licencia Apache 2.0.
 
-La particularidad principal es que la eliminación de los rechazos (abliteration) no está integrada en los pesos: se aplica en tiempo de ejecución mediante un sidecar `.abl2` con un conmutador que activa el subespacio removido solo cuando una sonda lineal sobre las capas 20 a 32 detecta que el prompt va a provocar un rechazo. El modelo está pensado para GPU de consumo y se ejecuta exclusivamente con el runtime Xolotl, no con llama.cpp solo.
+Es relevante ahora porque muestra una estrategia de cuantizacion agresiva orientada a GPU de consumo (RTX 4090) con decodificacion especulativa y un mecanismo de desactivacion de rechazos activado por sonda, que intenta preservar el comportamiento del modelo en peticiones benignas mientras elimina rechazos en peticiones marcadas como daninas. No obstante, requiere un motor especifico (Xolotl) y no funciona con llama.cpp estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 52 capas, multimodal (image-text-to-text) |
-| Parametros totales | 3.079.564.800 (según metadatos del Hub) |
+| Arquitectura | Transformer denso, 52 capas, con torre de vision (pipeline image-text-to-text) |
+| Parametros totales | No disponible como cifra de parametros del modelo; metadatos del Hub: 3.079.564.800 elementos de peso. El nombre comercial indica 30B |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 512K tokens (16K en pruebas de velocidad; 21 GiB de VRAM al máximo) |
-| Tipos de cuantizacion | XQ-EXL3 mixta (GGUF + tensores EXL3); drafter DFlash 2 en 2 y 3 bits |
-| Idiomas soportados | Inglés (`en`) |
+| Longitud de contexto | Hasta 512K tokens segun notas del autor (16K en las mediciones de velocidad) |
+| Tipos de cuantizacion | Mixta XQ (GGUF) + EXL3 trellis; se menciona comparativa con Q4_K_M; drafter en 2 y 3 bits; torre de vision en f16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF + sidecar `.exl3/`, `mmproj` F16 (torre de visión, 3,8 GB), `.abl2` |
+| Formato de pesos | GGUF + sidecar `.exl3/`; torre de vision en GGUF (`mmproj-...f16.gguf`); tokenizer en carpeta `tokenizer/` |
+
+Otros datos del repo: tamano 21,1 GB; creado el 19 de diciembre de 2026 y actualizado el 31 de diciembre de 2026; libreria `xolotl`.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 52 capas con capacidades de visión (pipeline `image-text-to-text`). La cuantización XQ-EXL3 selecciona por tensor entre un tipo GGUF estándar y una codificación trellis EXL3, usando una calibración sobre el modelo original para medir la pérdida de cada opción y una pasada Kintsugi que ajusta la asignación según el daño de extremo a extremo. Los tensores EXL3 se almacenan en una carpeta sidecar junto al GGUF, por lo que el archivo no es autocontenido y requiere el runtime Xolotl (`xolotl-glimmer`).
+El modelo base es un transformer denso de 52 capas con capacidades de vision (etiqueta `image-text-to-text`, pipeline multimodal). La cuantizacion XQ-EXL3 asignada por el autor elige por tensor entre un tipo GGUF (XQ) o una codificacion trellis EXL3, seleccionando la opcion con menor perdida para el tamano de ese tensor, con una pasada de calibracion sobre el modelo sin cuantizar y una pasada Kintsugi que ajusta la asignacion segun el dano medido de extremo a extremo.
 
-La versión 1.5 numera las posiciones de imagen de forma distinta a la 1.0, de modo que el lector de imágenes debe compilarse con llama.cpp desde el 18 de diciembre de 2026 (PR #35153) o posterior. La cadena de texto-views incluye marcadores para imágenes y vídeo en el tokenizador y la plantilla de chat. El drafter DFlash 2 (1,3 GB, 1,07 GB en tarjeta) es opcional y se usa para decodificación especulativa; los tokens redactados se verifican contra el modelo.
-
-La abliteración se aplica en inferencia: se elimina un subespacio de rechazo por capa (capas 8 a 48, hasta 4 direcciones por capa) en las salidas de atención y FFN. Con el sidecar siempre activo la coincidencia con BF16 baja al 89,7 % de los tokens de mayor probabilidad; por eso se usa un conmutador que activa la eliminación solo cuando la sonda lineal sobre las capas 20 a 32 predice rechazo.
+Los datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no se detallan en la informacion disponible. Como innovaciones tecnicas en este artefacto destacan: la decodificacion especulativa con drafter DFlash 2 en 2 y 3 bits, el uso de decodificacion por n-gramas (`--ngram 8`), la torre de vision en f16 como archivo `mmproj` separado, y un sidecar opcional de "uncensoring" (`.abl2`) que elimina un subespacio de rechazo en capas 8 a 48 (hasta 4 direcciones por capa) con una sonda lineal en capas 20 a 32 que decide si activarlo en el ultimo token del prompt.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés.
-- Comprensión de imágenes y vídeo (pipeline image-text-to-text, torre de visión `mmproj`).
-- Decodificación especulativa opcional con drafter DFlash 2 (aceleración de hasta 3x según el tipo de tarea).
-- Inferencia con contexto ampliado hasta 512K tokens.
-- Soporte para transcripciones de agente y formato de chat con marcadores de imagen/vídeo.
-- Conmutador de abliteración activable por prompt (sidecar `.abl2`).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se indica soporte explícito de tool calling ni de vision-audio en la información disponible.
+- Generacion de texto conversacional en ingles.
+- Procesamiento de imagen y texto (image-text-to-text), con marcadores de imagen y video en el tokenizer.
+- Razonamiento, codigo y matematicas segun las mediciones de velocidad por categoria (codigo, prosa, matematicas, edicion, JSON, chat).
+- Tool calling, inferido de la mencion al comportamiento "el turno siguiente a una llamada a herramienta" en las notas de versiones del motor.
+- Uso en tareas agenticas de programacion multi-turno (Gauntlet v3-small: 6 tareas, hasta 10 turnos).
+- Desactivacion opcional de rechazos en tiempo de ejecucion mediante sidecar `.abl2` con interruptor controlado por sonda.
+- Contexto largo: hasta 512K tokens segun el autor.
+- No se reportan capacidades de audio ni de video generativo; el tokenizer incluye marcadores de video, pero no hay detalle adicional.
 
 ## Casos de uso
 
-- Agentes de código locales: el modelo mantiene conversaciones multi-turno y transcripciones de agente (se han probado episodios de hasta 7.300 tokens); el conmutador de abliteración no altera las tareas de programación (4,50 de 6 en Gauntlet v3-small con y sin switch).
-- Análisis de documentos con imagen: la torre de visión permite procesar capturas, diagramas o gráficos junto al texto; requiere compilador de llama.cpp actualizado a diciembre de 2026.
-- Generación de código en producción con speedup: con el drafter DFlash 2 el modelo alcanza 102 tok/s en código y 469 tok/s en edición sobre RTX 4090, adecuado para pipelines interactivos de edición.
-- Chat de atención al cliente en contexto largo: hasta 512K tokens de ventana permiten mantener historial extenso; el consumo es de hasta 21 GiB de VRAM en el máximo.
-- Edición rápida de ficheros: la combinación `--ngram 8` eleva a 235 tok/s en tareas de edición, útil para asistentes de IDE.
-- Investigación sobre jailbreak y seguridad de modelos: el switch `.abl2` está evaluado con JailbreakBench (60 prompts dañinos, 0 rechazos; 40 inocuos, switch apagado en todos), útil para estudiar comportamiento de rechazo.
-- Despliegue en endpoints compatibles y servidores Xolotl locales con la configuración de ejemplo `xol-glimmer.example.json`.
+- Atencion al cliente automatizada: requiere ventanas largas y capacidad multimodal para atender capturas de pantalla de clientes; el modelo admite contexto de hasta 512K tokens y entrada de imagen.
+- Generacion de codigo en pipelines de CI/CD: el modelo rinde cerca de 41 tok/s en codigo sin drafter y 102 tok/s con el drafter DFlash 2 en RTX 4090 con 16K de contexto; la integracion en un servidor con API de endpoints es posible según la etiqueta `endpoints_compatible`.
+- Agente de edicion de codigo multi-turno: en Gauntlet v3-small resuelve 4,50 de 6 tareas con y sin el interruptor de "uncensoring", a 142 tok/s de escritura y 2.480 tok/s de lectura.
+- Analisis de documentos con imagenes: al estar la torre de vision separada (3,8 GB en f16), se puede ejecutar en escenarios de 16K-32K de contexto con una sola GPU consumer, siempre que el motor sea Xolotl.
+- Chat de proposito general con latencia baja: con `--ngram 12` no aplica; con `--ngram 8` el promedio armonico es 55,5 tok/s frente a 41,4 sin decodificacion especulativa.
+- Razonamiento matematico y generacion JSON: con drafter DFlash 2 se alcanzan 231 tok/s en matematicas y 139 tok/s en JSON en las pruebas del autor, lo que favorece tareas de extraccion estructurada.
+- Investigacion sobre cuantizacion y alineacion: el artefacto documenta mediciones de KL frente a BF16 (0,1273), top-1 (0,9336) y NLL (1,4422), utiles como referencia para estudiar perdida por cuantizacion y mecanismos de "abliteration".
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Si se ofrecen mediciones de calidad de cuantizacion y de velocidad:
+
 | Metrica | Valor |
 |---|---|
-| KL frente a BF16 | 0,1273 (Q4_K_M plano: 0,1789) |
-| Top-1 frente a BF16 | 0,9336 (Q4_K_M: 0,9176) |
-| NLL next-token | 1,4422 (BF16 de referencia: 1,4526) |
-| Velocidad sin drafting (RTX 4090, 16K) | 41-42 tok/s; media armónica 41,4 |
-| Velocidad con `--ngram 8` | 46-235 tok/s; media armónica 55,5 |
-| Velocidad con drafter DFlash 2 | 78-469 tok/s; media armónica 123,4 |
-| Lectura de prompt de 19K tokens | 3.133 tok/s con `--ubatch 1024` |
-| Gauntlet v3-small | 4,50 / 6 (con y sin switch de abliteración) |
-| Abliteración, coincidencia top-1 vs BF16 | 89,7 % activo / 93,4 % inactivo |
-| Sonda de rechazo | 0 falsos positivos en 1.226 prompts inocuos; 4 no detectados en 1.221 dañinos |
+| KL frente a BF16 (16 filas x 8192 tokens, stride 32) | 0,1273 |
+| Top-1 frente a BF16 | 93,36 % |
+| NLL de next-token | 1,4422 (BF16: 1,4526) |
+| KL de Q4_K_M (referencia) | 0,1789 |
+| Top-1 de Q4_K_M (referencia) | 91,76 % |
+| Gauntlet v3-small | 4,50 de 6 tareas (con y sin sidecar) |
+| Top-1 con sidecar de "uncensoring" activo siempre | 89,7 % (93,4 % sin sidecar) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Rendimiento en RTX 4090, contexto de 16K, K/V en q8, decodificacion greedy (tok/s, una ejecucion por prompt):
+
+| Configuracion | Codigo | Prosa | Matematicas | Edicion | JSON | Chat | Media armonica |
+|---|---|---|---|---|---|---|---|
+| Sin drafting | 41 | 42 | 42 | 41 | 42 | 41 | 41,4 |
+| `--ngram 8` | 46 | 46 | 58 | 235 | 48 | 45 | 55,5 |
+| Drafter DFlash 2 (`--dflash-min-p 0.1`) | 102 | 81 | 231 | 469 | 139 | 78 | 123,4 |
+
+Lectura de un prompt de 19K tokens: 3.133 tok/s con `--ubatch 1024`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16,8 GB con el drafter a 16K de contexto; hasta 21 GiB al contexto máximo de 512K.
-- GPU recomendadas: RTX 4090 (referencia de las pruebas), GPUs de consumo con ≥ 16-24 GB.
-- No cabe en GPUs de consumo con menos de 16 GB.
-- Opciones de despliegue: Xolotl (`xolotl-glimmer`, engine strata, servidor `serve.server`), con soporte de `--dflash`, `--ngram` y `--ubatch 1024`. Requiere compilación de Xolotl del 23 de diciembre de 2026 o posterior. llama.cpp solo no puede cargar los tensores EXL3; el lector de imágenes necesita llama.cpp del 18 de diciembre de 2026 o posterior.
-- Latencia: lectura de 19K tokens a 3.133 tok/s con `--ubatch 1024`; throughput de escritura 41-469 tok/s según tarea y modo de decodificación especulativa.
+- VRAM estimada: 16,8 GB en uso con el drafter a 16K de contexto; hasta 21 GiB a 512K de contexto (RTX 4090, 24 GB).
+- Componentes: GGUF principal de 15,9 GB, torre de vision de 3,8 GB, drafter de 1,3 GB (1,07 GB en tarjeta).
+- GPU recomendadas: RTX 4090 para el escenario total (16K-512K de contexto con drafter); no se detallan otras GPUs en la informacion disponible.
+- Cabida en GPU consumer: si, en RTX 4090 a 16K de contexto y con margen; a 512K el uso alcanza 21 GiB, cerca del limite.
+- Opciones de despliegue: Xolotl (`xolotl-glimmer`, `python -m serve.server --engine strata`) con version del 23 de diciembre de 2026 o posterior. **No es compatible con llama.cpp estandar**, ya que las matrices EXL3 residen en un sidecar `.exl3/`. La torre de vision requiere un lector de imagen de llama.cpp compilado con la version del 18 de diciembre de 2026 o posterior (PR #35153).
+- Latencia y throughput: 41,4 tok/s sin drafting, 55,5 tok/s con n-gramas y 123,4 tok/s con drafter DFlash 2 (media armonica en 6 prompts); lectura de prompt de 19K a 3.133 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-XQ-EXL3 | 3,08B (según metadatos; base 30B) | 512K | KL 0,1273; armónica 123,4 tok/s con drafter | Apache 2.0 | GGUF + sidecar EXL3 (solo Xolotl) |
-| Base meta-models/Muse-Glimmer-1.5-30B | 30B | 512K | BF16 de referencia (NLL 1,4526) | Apache 2.0 (presunta del original) | Pesos BF16 en el Hub |
-| Q4_K_M plano (~18 GB) | 30B | 512K | KL 0,1789; top-1 0,9176 | Apache 2.0 | No incluido en este repositorio |
-| DeepSeek-V4.1-Flash-1214-XQ-EXL3 | 121B (inducción de la receta) | No disponible | No disponible | Apache 2.0 | Misma receta XQ-EXL3 |
-
-No se dispone de comparativas directas con otros modelos de la misma categoría (vision-language de ~30B) en la información proporcionada.
+No hay datos de modelos comparables en la informacion proporcionada. La unica referencia explicita es la receta XQ-EXL3 aplicada previamente a DeepSeek-V4.1-Flash-1214-XQ-EXL3 (otro modelo del mismo autor), y el modelo base meta-models/Muse-Glimmer-1.5-30B en BF16. No se dispone de cifras de modelos alternativos de 30B de la misma categoria para comparar.
 
 ## Limitaciones y advertencias
 
-- Solo inglés (etiqueta `language: en`); el resto de idiomas no está declarado como soportado.
-- La cuantización mixta y la abliteración degradan la fidelidad frente a BF16: top-1 del 93,4 % con el switch inactivo y 89,7 % activo.
-- El sidecar de abliteración no se activa para contenido sexual con menores (comportamiento explícito del conmutador).
-- Los tensores EXL3 viven en una carpeta sidecar; el GGUF no se carga con llama.cpp estándar y requiere Xolotl.
-- El lector de imágenes y el servidor necesitan versiones concretas de llama.cpp y Xolotl (18 y 23 de diciembre de 2026 respectivamente); versiones anteriores fallan tras una llamada a herramienta.
-- La cuantificación del drafter (2 y 3 bits) introduce pequeñas variaciones de muestreo cuando dos tokens son casi igual de probables.
-- No se dispone de评测 estándar (MMLU, HumanEval, GSM8K) publicados para este checkpoint; las cifras de calidad se limitan a KL, top-1 y NLL.
-- El repositorio tiene 4.106 descargas y 1 like, lo que no permite validar empíricamente la reproducción del rendimiento por terceros.
-- Licencia Apache 2.0 en el repositorio; conviene verificar la licencia del modelo base y los términos del conmutador before de uso comercial.
+- El modelo esta declarado solo en ingles; el rendimiento en castellano no esta documentado.
+- La cuantizacion introduce perdida medible: KL de 0,1273 y top-1 del 93,36 % frente a BF16. Tareas sensibles a log-probabilidades o de razonamiento largo pueden degradarse.
+- El sidecar de "uncensoring" tiene activacion heuristica: la sonda lineal reporta 4 rechazos no detectados sobre 1.221 prompts daninos y 0 falsos positivos sobre 1.226 prompts benignos, pero las comprobaciones se hicieron en el servidor del autor, no en produccion de terceros.
+- El interruptor permanece apagado para contenido sexual con menores, segun la documentacion.
+- La licencia Apache 2.0 del artefacto no exime de responsabilidad sobre el uso del modelo "uncensored"; en entornos regulados puede requerir revision legal.
+- Dependencia de un motor concreto: sin Xolotl (version del 23 de diciembre de 2026 o posterior) no se puede cargar; llama.cpp y otros motores GGUF no lean el sidecar `.exl3/`.
+- La torre de vision necesita un lector de imagen actualizado de llama.cpp; los lectores anteriores fallan con las posiciones de imagen de la version 1.5.
+- El contexto de 512K consume hasta 21 GiB de VRAM segun el autor; no se detalla que pasa con secuencias muy largas con calidad degradada.
+- El drafter puede cambiar decisiones en tokens con probabilidades casi iguales, ya que la verificacion de tokens especulativos se hace frente al modelo.
+- El autor advierte que su servidor falla tras una llamada a herramienta con versiones anteriores al 23 de diciembre de 2026; en produccion conviene fijar versiones de motor y documentar el entorno.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/IndrasMirror/Muse-Glimmer-1.5-30B-XQ-EXL3-Uncensored
+- Hugging Face del modelo: https://huggingface.co/IndrasMirror/Muse-Glimmer-1.5-30B-XQ-EXL3-Uncensored
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Runtime Xolotl: https://github.com/Indras-Mirror/Xolotl
-- Receta XQ-EXL3 de referencia: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored
-- Herramientas Gauntlet: https://github.com/Indras-Mirror/Xolotl/tree/main/tools/gauntlet
-- PR de llama.cpp para el lector de imágenes de Glimmer 1.5: https://github.com/ggml-org/llama.cpp/pull/35153
-- Servicio de cuantización y abliteración: https://indrasmirror.au/quantisation-abliteration
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio Xolotl: https://github.com/Indras-Mirror/Xolotl
+- Herramienta Gauntlet: https://github.com/Indras-Mirror/Xolotl/tree/main/tools/gauntlet
+- Pull request de llama.cpp para el lector de imagen 1.5: https://github.com/ggml-org/llama.cpp/pull/35153
+- Receta XQ-EXL3 en otro modelo del autor: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored
+- Contacto del autor: https://indrasmirror.au/quantisation-abliteration

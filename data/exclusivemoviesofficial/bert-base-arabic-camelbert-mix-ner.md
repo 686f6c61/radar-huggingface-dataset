@@ -1,81 +1,91 @@
 # ExclusiveMoviesOfficial/bert-base-arabic-camelbert-mix-ner
 
 ## Resumen
-Este repositorio contiene una copia sin modificar del modelo CAMeLBERT-Mix NER, un modelo BERT base preentrenado en arabe y afinado para reconocimiento de entidades nombradas (NER). Lo desarrolla originalmente CAMeL-Lab, y esta version la republica ExclusiveMoviesOfficial (EXCLUSIVE MOVIES LTD) manteniendo los ficheros de pesos identicos byte a byte al original.
 
-El modelo resuelve la extraccion de entidades en texto arabe (localizaciones, personas, organizaciones y otras categorias del esquema ANERcorp). Estan basados en un encoder tipo BERT de 109 millones de parametros, con un vocabulario arabigo especifico, y se afina sobre ANERcorp, un corpus de NER anotado para arabe estandar moderno.
+CAMeLBERT-Mix NER es un modelo de reconocimiento de entidades nombradas (NER) para árabe, obtenido al afinar el encoder CAMeLBERT-Mix sobre el corpus ANERcorp. La arquitectura es BERT base (encoder transformer de 109.088.777 parámetros) y la tarea es token-classification con etiquetas BIO (por ejemplo, B-LOC, I-LOC, O). El desarrollo original corresponde a CAMeL-Lab, de la Universidad de Nueva York en Abu Dabi, y su publicación se asocia al artículo "The Interplay of Variant, Size, and Task Type in Arabic Pre-trained Language Models" (2021).
 
-Es relevante ahora por la escasez de modelos de NER arabes robustos y abiertos, y porque permite instanciarlo directamente con la libreria transformers o con CAMeL Tools. Con licencia Apache 2.0 y pesos en safetensors, su integracion en pipelines de NLP y extraccion de informacion es inmediata.
+El repositorio consultado, `ExclusiveMoviesOfficial/bert-base-arabic-camelbert-mix-ner`, es una copia byte a byte del modelo original de CAMeL-Lab, republicada por EXCLUSIVE MOVIES LTD. sin entrenamiento, ajuste ni evaluación posteriores. Por tanto, el valor técnico y las afirmaciones de rendimiento son atribuibles únicamente a la fuente original. La relevancia actual reside en disponer de un extractor de entidades en árabe estándar moderno, dialectal y clásico, combinable con la librería CAMeL Tools o con el pipeline de `transformers`, bajo licencia Apache-2.0.
 
-## Especificaciones tecnicas
-| Parametro | Valor |
+La ventana de contexto, el número de tokens de entrenamiento y los detalles de composición del corpus de preentrenamiento no figuran en la información proporcionada.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BERT base (encoder transformer, 12 capas) |
-| Parametros totales | 109.088.777 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (estandar en BERT; no especificado en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | arabe (ar) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible tambien con PyTorch y TensorFlow segun los tags) |
+| Arquitectura | BERT base (encoder transformer), token classification |
+| Parámetros totales | 109.088.777 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en precisión completa; no consta cuantización oficial) |
+| Idiomas soportados | árabe (código `ar`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, PyTorch y TensorFlow; tamaño del repo 1,3 GB |
 
 ## Arquitectura y entrenamiento
-El modelo es un BERT base con 12 capas de encoder y 109 millones de parametros. El backbone CAMeLBERT-Mix se preentreno con una mezcla de arabe estandar moderno (MSA), arabe dialectal y arabe clasico, segun el articulo Inoue et al. (2021), "The Interplay of Variant, Size, and Task Type in Arabic Pre-trained Language Models". El prefijo "mix" indica que se utilizaron datos de las tres variantes, lo que mejora la cobertura frente a modelos entrenados solo en MSA.
 
-El afinamiento para NER se realizo sobre el corpus ANERcorp, que contiene anotaciones de entidades nombradas en arabe. El repositorio republicado no aplica entrenamiento, modificacion ni evaluacion adicional: los pesos son identicos al repositorio original CAMeL-Lab/bert-base-arabic-camelbert-mix-ner en la revision `40b8059a6f3bfbb49d64038e131f49b93cc37417`.
+El modelo parte del backbone CAMeL-Lab/bert-base-arabic-camelbert-mix, un encoder BERT preentrenado sobre una mezcla de árabe estándar moderno (MSA), dialectal y clásico. Sobre ese backbone se realizó un ajuste supervisado de NER con el corpus ANERcorp, según el procedimiento y los hiperparámetros descritos en el artículo de Inoue et al. (2021). El código de ajuste está disponible en el repositorio CAMeL-Lab/CAMeLBERT.
+
+No se informa del número de tokens de entrenamiento, de la composición detallada del dataset tras filtrar ANERcorp ni del uso de técnicas de alineamiento como RLHF o DPO. La innovación técnica relevante no está en el artefacto concreto, sino en el estudio subyacente: el artículo compara variantes de árabe y tamaños de datos de preentrenamiento en cinco tareas y doce datasets, y concluye que la proximidad de la variante del preentrenamiento a los datos de ajuste pesa más que el volumen de datos de preentrenamiento. El repositorio de ExclusiveMoviesOfficial no añade entrenamiento ni modificación alguna: declara que sus ficheros coinciden por hash con los del upstream en la revisión `40b8059a6f3bfbb49d64038e131f49b93cc37417`.
 
 ## Capacidades
-- Reconocimiento de entidades nombradas en arabe: personas, localizaciones, organizaciones y categorias del esquema ANERcorp.
-- Generacion de etiquetas BIO (B-LOC, I-LOC, B-PER, etc.) token a token mediante pipeline `token-classification`.
-- Integracion directa con CAMeL Tools (`NERecognizer`) y con la pipeline `ner` de transformers.
-- Procesamiento de secuencias en arabe estandar moderno mayoritariamente, con soporte del preentrenamiento mixto.
-- No incluye tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido: es un modelo puramente encoder para clasificacion de tokens.
-- Capacidad multilingue limitada: solo se declara arabe.
+
+- Reconocimiento de entidades nombradas en árabe con esquema BIO (ubicaciones, entre otras etiquetas presentes en la salida de ejemplo).
+- Clasificación a nivel de token con probabilidades por entidad, integrable mediante `transformers` (`pipeline("ner")`) o mediante CAMeL Tools (`camel_tools.ner.NERecognizer`).
+- Cobertura de las tres variantes de árabe usadas en el preentrenamiento: MSA, dialectal y clásico (CAMeL Mix).
+- Extracción de entidades con posiciones de inicio y fin en el texto original, gracias a la tokenización propia del modelo.
+- No es un modelo generativo: no dispone de modo de razonamiento, tool calling, function calling, capacidades multimodales ni soporte de agentes.
+- Capacidades multilingües: limitadas al árabe; no consta soporte de otras lenguas.
 
 ## Casos de uso
-- Extraccion de entidades en noticias arabes: permite detectar ubicaciones, personas y organizaciones en articulos del dominio periodistico, donde los modelos multilingues genericos pierden precision por el vocabulario dialectal.
-- Enriquecimiento de bases de datos para inteligencia economica: se procesan informes y comunicados en arabe para poblar tablas de entidades con etiquetas B-PER, B-ORG y B-LOC, aprovechando la etiqueta `endpoints_compatible` para despliegue como endpoint.
-- Indexacion y busqueda semantica en corpus arabes: al extraer entidades por documento se puede construir un indice de personas y lugares que acelere busquedas posteriores sobre el corpus.
-- Cumplimiento normativo en documentos financieros: deteccion de organizaciones y localizaciones en contratos o informes arabes para trazabilidad interna.
-- Limpieza y normalizacion de datos en pipelines de ingestion: preprocesamiento de texto arabigo para aislar entidades antes de tareas de resumen o clasificacion.
-- Investigacion en NLP arabe: replicacion de resultados del articulo Inoue et al. (2021) y comparacion de modelos preentrenados sobre ANERcorp.
-- Alimentacion de un sistema de preguntas y respuestas sobre documentos: la salida NER sirve para construir respuestas basadas en entidades detectadas en el texto de origen.
+
+- Enriquecimiento de noticieros y prensa en árabe: extracción automática de lugares, personas y organismos citados en artículos para construir índices temáticos o bases de datos de eventos.
+- Normalización de directorios y datos maestros: detección de nombres de organizaciones y localidades en registros de clientes, proveedores o direcciones para deduplicación y geocodificación.
+- Anonimización y protección de datos: identificación previa de entidades en textos árabes antes de aplicar reglas de enmascarado o de procesar documentos en un pipeline de cumplimiento.
+- Preprocesado para sistemas de recuperación (RAG): extracción de entidades de corpi documentales en árabe para poblar metadatos y filtros de búsqueda híbrida.
+- Analítica de redes sociales y prensa regional: seguimiento de menciones de lugares y organizaciones a lo largo del tiempo; el backbone compromete cobertura de dialectos, útil en contenido no estandarizado.
+- Integración en CADENA de análisis de CAMeL Tools: como componente NER dentro de un pipeline árabe de tokenización, análisis morfológico y desambiguación, aprovechando la compatibilidad oficial recomendada por los autores.
+- Instrumentación de pipelines de datos: procesado por lotes de ficheros árabes en entornos sin GPU, dado el tamaño moderado del encoder BERT base.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card citada no incluye métricas cuantitativas (por ejemplo, F1 sobre ANERcorp) para este artefacto; tan solo muestra un ejemplo cualitativo de inferencia con puntuaciones de probabilidad de las entidades detectadas. Los datos de evaluación del artículo de Inoue et al. (2021) no se reproducen aquí.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp32: aproximadamente 436 MB solo de pesos (109 M parametros), mas activaciones; en la practica cabe en cualquier GPU con 1-2 GB libres.
-- En fp16: aproximadamente 218 MB de pesos.
-- GPU recomendadas: RTX 4090, RTX 3090, T4, A100 o incluso CPU; es un modelo muy ligero.
-- Cabe en GPU de consumo basica (GTX 1660, RTX 3060, laptops con 4 GB de VRAM) sin problema.
-- Opciones de despliegue: transformers (pipeline `token-classification`), CAMeL Tools (`NERecognizer`), vLLM no aplica (no es modelo generativo), TGI no aplica. Puede servirse con Triton Inference Server o FastAPI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Tamano del repositorio: 1,3 GB (incluye variantes de pesos en varios formatos).
+
+- VRAM estimada para inferencia del encoder: el modelo tiene 109.088.777 parámetros; en fp32 ocupa en torno a 0,44 GB de pesos (más activaciones y buffers), y en fp16 cerca de 0,22 GB. Como referencia orientativa, no consta una estimación oficial en la documentación disponible.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente para inferencia por lotes moderados; cabe holgadamente en RTX 4090, A100, H100 y similares.
+- Cabe en GPU de consumo: sí, en tarjetas de gama media y baja (por ejemplo, series RTX 30xx/40xx de 4 GB o más), incluso con cuantización o precisión reducida.
+- Opciones de despliegue: `transformers` (PyTorch y TensorFlow), `pipeline("ner")`, CAMeL Tools (`NERecognizer`) y serialización estándar de Hugging Face. No consta soporte oficial en GGUF, llama.cpp, vLLM, Ollama ni TGI en la información proporcionada; su naturaleza de encoder lo sitúa fuera de las pilas de inferencia orientadas a modelos generativos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| CAMeLBERT-Mix NER (original) | 109 M | 512 (BERT) | Apache 2.0 | Repositorio upstream; identico en pesos |
-| CAMeLBERT-MSA NER | no disponible | 512 | Apache 2.0 | Variante afinada solo con datos MSA |
-| CAMeLBERT-DA NER | no disponible | 512 | Apache 2.0 | Variante afinada con datos dialectales |
-| AraBERT NER (familia) | no disponible | 512 | no disponible en la informacion | Alternativa arabe para NER |
+
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CAMeL-Lab/bert-base-arabic-camelbert-mix-ner (original) | 109.088.777 | no disponible | NER en árabe | Apache-2.0 | Hugging Face |
+| ExclusiveMoviesOfficial/bert-base-arabic-camelbert-mix-ner (esta copia) | 109.088.777 | no disponible | NER en árabe | Apache-2.0 | Hugging Face |
+| CAMeL-Lab/bert-base-arabic-camelbert-mix (backbone) | no disponible | no disponible | Encoder preentrenado de árabe | Apache-2.0 (según el upstream declarado) | Hugging Face |
+
+No se dispone de datos de otros modelos comparables (por ejemplo, variantes NER de AraBERT o XLM-R afinadas en ANERcorp) en la información proporcionada, ni de resultados de benchmarks que permitan ordenar el rendimiento relativo.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: el corpus ANERcorp es de dominio periodistico, por lo que el rendimiento fuera de ese genero puede degradarse; los sesgos de representacion del corpus fuente se heredan.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero puede asignar etiquetas erroneas en entidades ambiguas o en textos muy dialectales.
-- Limitaciones de idioma: solo arabe. La model card no declara soporte para variantes dialectales concretas mas alla del preentrenamiento mixto.
-- Limitacion de contexto: 512 tokens (BERT base), lo que obliga a dividir documentos largos con posible perdida de entidades en fronteras.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion; la licencia pertenece al publicador original CAMeL-Lab, no a Exclusive Movies LTD.
-- Caveat de produccion: esta copia no ha sido verificada con prueba de descarga y carga; el tokenizer no tiene procedencia registrada. Se recomienda usar el repositorio upstream para trazar cambios.
-- Recomendacion de uso: la model card original considera recomendado usar CAMeL Tools (`NERecognizer`) para el componente NER.
+
+- Este repositorio no es obra del autor original: es una copia sin modificaciones de CAMeL-Lab; las afirmaciones técnicas son las de la fuente y deben verificarse allí.
+- Modelo no generativo: no puede responder preguntas ni redactar; solo etiqueta tokens.
+- Riesgo de alucinación de entidades: como clasificador, puede asignar etiquetas erróneas o fragmentar entidades en los límites de token; los umbrales de confianza deben calibrarse.
+- Sesgos: no se documentan sesgos específicos en la información disponible; el comportamiento depende del corpus ANERcorp y del preentrenamiento CAMeL Mix.
+- Cobertura lingüística restringida al árabe; el rendimiento fuera de las variedades de preentrenamiento (MSA, dialectal y clásico) no está documentado.
+- Dependencia de la versión: la model card original indica que para descargar los modelos se requiere `transformers>=3.5.0`.
+- Restricciones de licencia: Apache-2.0 permite uso comercial y redistribución con las condiciones de la licencia; no se han identificado cláusulas adicionales en la información disponible.
+- En producción conviene fijar la revisión upstream `40b8059a6f3bfbb49d64038e131f49b93cc37417` y verificar hashes, dado que el espacio de nombres de publicación no coincide con el autor técnico.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/bert-base-arabic-camelbert-mix-ner
-- Original: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner
-- Backbone preentrenado: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix/
-- Paper: https://arxiv.org/abs/2103.06678
-- Codigo de fine-tuning: https://github.com/CAMeL-Lab/CAMeLBERT
-- CAMeL Tools: https://github.com/CAMeL-Lab/camel_tools
-- Origen de datos: https://camel.abudhabi.nyu.edu/anercorp/
-- Procedencia de esta copia: https://huggingface.co/ExclusiveMoviesOfficial/bert-base-arabic-camelbert-mix-ner/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+
+- Repositorio consultado: https://huggingface.co/ExclusiveMoviesOfficial/bert-base-arabic-camelbert-mix-ner
+- Modelo original: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner
+- Backbone CAMeL-BERT Mix: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix/
+- Papel de referencia: https://arxiv.org/abs/2103.06678
+- Corpus ANERcorp: https://camel.abudhabi.nyu.edu/anercorp/
+- Código de ajuste: https://github.com/CAMeL-Lab/CAMeLBERT
+- Librería CAMeL Tools: https://github.com/CAMeL-Lab/camel_tools
+- Ficha de procedencia de la copia: https://huggingface.co/ExclusiveMoviesOfficial/bert-base-arabic-camelbert-mix-ner/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md

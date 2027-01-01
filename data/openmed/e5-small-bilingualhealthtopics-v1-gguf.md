@@ -2,102 +2,99 @@
 
 ## Resumen
 
-OpenMed E5-Small-BilingualHealthTopics-v1-GGUF es la version cuantizada en formato GGUF del modelo de embeddings OpenMed/E5-Small-BilingualHealthTopics-v1, desarrollado por OpenMed a partir de intfloat/multilingual-e5-small (MIT). Su tarea es la busqueda semantica bilingue ingles-espanol de temas de salud: dado el nombre en espanol de un tema sanitario devuelve el titulo en ingles correspondiente del catalogo MedlinePlus, y viceversa.
+OpenMed E5-Small Bilingual Health Topics v1 GGUF es la version cuantizada en formato GGUF del modelo de embeddings densos OpenMed/E5-Small-BilingualHealthTopics-v1, desarrollado por OpenMed a partir de intfloat/multilingual-e5-small (MIT). Su tarea es la busqueda y emparejamiento bilingue de topicos de salud: dado el nombre de un tema en espanol devuelve el titulo equivalente en ingles, y viceversa, mediante similitud coseno entre embeddings de 384 dimensiones.
 
-El modelo produce vectores densos de 384 dimensiones normalizados a longitud unitaria, de modo que el producto escalar entre dos vectores equivale a su similitud coseno. Con 117.505.920 parametros, la version Q8_0 ocupa 132 MB y puede ejecutarse en CPU mediante llama.cpp, lo que lo hace adecuado para despliegues locales sin GPU en entornos clinicos o de investigacion con requisitos de privacidad.
+El modelo esta pensado para recuperacion semantica y busqueda en catalogos cerrados de salud (por ejemplo, los 1.016 titulos de temas en ingles de MedlinePlus), no para conversacion con pacientes ni para texto clinico libre. Con 117.505.920 parametros, la version Q8_0 ocupa 132 MB y se ejecuta en CPU mediante llama.cpp, lo que lo hace adecuado para despliegues locales y de bajo coste.
 
-Su relevancia actual radica en que cubre un caso concreto y poco servido: el mapeo cross-lingual entre terminologia sanitaria en espanol e ingles sobre catalogos de temas de salud, con artefactos ligeros y licencia Apache-2.0 que permiten uso comercial. Conviene tener presente que el modelo fue entrenado con nombres de catalogo, no con el lenguaje coloquial de los pacientes.
+Su relevancia actual radica en que ofrece una alternativa abierta (Apache-2.0), ejecutable en hardware modesto y con soporte cruzado en/es para normalizacion de catalogos y buscadores de salud. La model card advierte explicitamente de una limitacion importante: el modelo reconoce los nombres que figuran en el catalogo, no el lenguaje coloquial que usan los pacientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (derivado de intfloat/multilingual-e5-small) |
+| Arquitectura | Transformer encoder tipo E5-small (embedding denso, fine-tuned desde intfloat/multilingual-e5-small) |
 | Parametros totales | 117.505.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; el modelo fuente se evaluo hasta 192 tokens |
-| Tipos de cuantizacion | Q8_0 (132 MB) y F16 (242 MB); modelo completo en float32 (471 MB) |
-| Idiomas soportados | Ingles (en), espanol (es) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | Variable; la model card indica que el modelo base se probo hasta 192 tokens y esta disenado para nombres y titulos cortos |
+| Tipos de cuantizacion | Q8_0 y F16 (archivos GGUF); modelo base en float32 |
+| Idiomas soportados | Ingles (en) y espanol (es) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF; modelo original en safetensors/float32 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia E5, afinado desde intfloat/multilingual-e5-small. Genera embeddings de 384 dimensiones de longitud unitaria para similitud coseno. La tarea es text-embeddings / sentence-similarity orientada a recuperacion densa y busqueda semantica cross-lingual en el dominio de salud.
+Se trata de un modelo de embeddings derivado de intfloat/multilingual-e5-small (licencia MIT) y sometido a un ajuste fino especifico sobre nombres de topicos de salud en ingles y espanol, presumiblemente alineados con el catalogo de titulos de MedlinePlus. No se dispone de datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO; el modelo card no los detalla.
 
-El entrenamiento se realizo sobre nombres de temas de salud del catalogo MedlinePlus (1.016 titulos en ingles), con el objetivo de alinear nombres en espanol e ingles del mismo tema. El modelo espera prefijos explicitos: `query: ` antes del nombre con el que se busca y `passage: ` antes de cada titulo del catalogo; la model card indica que estos prefijos importan porque el modelo se entreno con ellos. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
-
-La cuantizacion GGUF se valido frente al modelo completo: con Q8_0 el primer titulo coincide en el 98,3% de los casos y la similitud coseno media frente al modelo completo es 0,9998; con F16 el primer titulo coincide en el 99,8% y la similitud media es 1,0000. Los token ids fueron identicos en los 4.550 textos evaluados (3.534 busquedas sobre los 1.016 titulos).
+La innovacion practica del modelo reside en su interfaz de prefijos heredada del esquema E5: la cadena `query: ` debe anteceder al nombre que se busca y `passage: ` a cada titulo del catalogo. Ambas cadenas son obligatorias porque el modelo se entreno con ellas; omitirlas degrada la recuperacion. Ademas, el vector resultante es unitario, de modo que el producto escalar de dos embeddings equivale a su similitud coseno.
 
 ## Capacidades
 
-- Generacion de embeddings densos de 384 dimensiones normalizados a longitud unitaria para similitud coseno.
-- Busqueda semantica bilingue ingles-espanol sobre titulos de temas de salud.
-- Recuperacion cross-lingual: consulta en espanol contra catalogo en ingles y viceversa.
-- Soporte de prefijos de tarea (`query: ` y `passage: `) requeridos por el entrenamiento.
-- Ejecucion en CPU mediante llama.cpp y servidor compatible con la API de embeddings (`/v1/embeddings`).
-- No es un modelo generativo: no produce texto, no soporta tool calling, agentes ni razonamiento multi-paso.
-- No dispone de vision, audio ni modo de pensamiento.
+- Generacion de embeddings densos de 384 dimensiones para texto en ingles y espanol.
+- Emparejamiento bilingue de nombres de topicos de salud (espanol-ingles y viceversa).
+- Busqueda semantica sobre catalogos cerrados de titulos (por ejemplo, MedlinePlus).
+- Recuperacion (retrieval) para pipelines RAG sobre informacion sanitaria estructurada.
+- Similitud oracional y puntuacion por producto escalar/coseno.
+- Integracion con llama.cpp y servidores compatibles con la API de embeddings de OpenAI (`/v1/embeddings`).
+- Ejecucion en CPU sin GPU, gracias a su tamano reducido en cuantizacion Q8_0 (132 MB).
 
 ## Casos de uso
 
-- Mapeo de terminologia sanitaria espanol-ingles: dado un nombre de tema en espanol, recuperar el titulo equivalente del catalogo MedlinePlus en ingles para normalizar codigos y referencias entre sistemas.
-- Busqueda semantica en portales de salud: indexar los 1.016 titulos de temas y permitir consultas por nombre de tema con recuperacion de los mas similares mediante similitud coseno.
-- Enrutamiento de contenidos educativos: clasificar articulos o fichas en espanol hacia el tema de salud correspondiente del catalogo para asignar plantillas, categorias o metadatos.
-- Deduplicacion y alineamiento de catalogos: emparejar entradas de un catalogo en espanol con otro en ingles calculando la matriz de similitud coseno entre embeddings.
-- Despliegue local en entornos clinicos: al ejecutarse en CPU con 132 MB (Q8_0), permite busqueda semantica sin salida de datos a la nube, util cuando hay requisitos de privacidad.
-- Sistemas de recomendacion de contenido sanitario: recuperar temas relacionados a partir de un titulo dado para construir grafos de similitud entre temas de salud.
-- Evaluacion de calidad de traduccion terminologica: usar la similitud coseno entre el nombre original y su traduccion como senal auxiliar de alineamiento.
+- Normalizacion de catalogos de salud: dado un conjunto de nombres de temas en espanol, generar embeddings con prefijo `query: ` y mapearlos contra los titulos en ingles indexados con `passage: ` para unificar terminologia entre sistemas.
+- Buscador interno de un portal sanitario: indexar las 1.016 titulos de MedlinePlus en ingles y ofrecer busqueda en espanol con resultados ordenados por similitud, aprovechando el soporte bilingue y el bajo coste de inferencia en CPU.
+- RAG sobre documentacion clinica etiquetada: recuperar fragmentos asociados a topicos concretos en un pipeline de generacion aumentada, usando el embedding como paso de recuperacion previo a un LLM.
+- Enrutado de consultas hacia un tema de referencia: en una aplicacion de atencion sanitaria, clasificar una peticion textual en una de las categorias del catalogo para dirigirla al recurso o articulo adecuado.
+- Deduplicacion y agrupacion de contenidos: calcular la similitud coseno entre nombres de articulos o fichas para detectar solapamientos y consolidar entradas duplicadas en una base de conocimiento.
+- Despliegues en entornos con recursos limitados: ejecutar el modelo en un portatil o servidor sin GPU mediante llama.cpp o un servidor compatible con Docker, manteniendo la funcionalidad de busqueda semantica local sin enviar datos a la nube.
+- Sistemas de recomendacion de temas relacionados: dado un topico seleccionado, recuperar los mas proximos dentro del catalogo para mostrar enlaces a articulos relacionados.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados de recuperacion medidos sobre el modelo fuente (no sobre el GGUF): el titulo correcto aparece en el top 10 para el 75,9% de nombres en espanol reservados (held-out) y el 68,4% de nombres en ingles reservados.
+La model card reporta metricas de calidad de busqueda medidas sobre el modelo fuente (no sobre esta cuantizacion). Se evaluo sobre 3.534 busquedas contra los 1.016 titulos de MedlinePlus en ingles:
 
-Validacion de la cuantizacion frente al modelo completo:
+| Metrica | Resultado |
+|---|---|
+| Titulo correcto entre los 10 primeros (nombres en espanol en held-out) | 75,9% |
+| Titulo correcto entre los 10 primeros (nombres en ingles en held-out) | 68,4% |
 
-| Archivo | Tamano | Mismo primer titulo que el modelo completo | Similitud coseno media |
-|---|---:|---:|---:|
-| e5-small-bilingualhealthtopics-v1-q8_0.gguf | 132 MB | 98,3% | 0,9998 |
-| e5-small-bilingualhealthtopics-v1-f16.gguf | 242 MB | 99,8% | 1,0000 |
-| Modelo completo, float32 | 471 MB | - | - |
+Ademas, la model card detalla una prueba adicional con 24 expresiones coloquiales en espanol de pacientes: el topico correcto aparecio primero en 9 casos y entre los tres primeros en 12 de 24. Los archivos cuantizados Q8_0 y F16 se compararon con el modelo completo en 3.534 busquedas: Q8_0 coincide en el primer titulo con el 98,3% de los casos (coseno medio 0,9998) y F16 con el 99,8% (coseno medio 1,0000). Los identificadores de token fueron identicos en los 4.550 textos.
 
-Prueba con lenguaje coloquial de pacientes (24 expresiones en espanol, busqueda sobre los 1.016 titulos en ingles con Q8_0): el tema correcto quedo primero en 9 de 24 casos y en el top 3 en 12 de 24. Ejemplos: "tengo gripa" recupera Flu en primera posicion; "no puedo dormir" recupera Insomnia primero; "piedras en la vesicula" devuelve Vasectomy, Minerals, Kidney Stones (fallo); "un hueso roto" devuelve Hair Loss, Head Injuries, Bruises (fallo).
+No se han publicado resultados de benchmarks en la informacion disponible para tareas estandar como MMLU o HumanEval, dado que no son aplicables a un modelo de embeddings.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el archivo Q8_0 ocupa 132 MB y el F16 242 MB, ejecutables en CPU.
-- GPU recomendadas: no disponible; cualquier GPU con soporte de llama.cpp puede usarse, pero no se publican recomendaciones especificas.
-- Cabe en GPU consumer: si, dado el tamano reducido (132-242 MB), aunque el caso de uso principal es CPU.
-- Opciones de despliegue: llama.cpp (`llama-server -hf OpenMed/E5-Small-BilingualHealthTopics-v1-GGUF:Q8_0 --embedding`), y aplicaciones construidas sobre llama.cpp; el endpoint expone `/v1/embeddings`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: practicamente nula en CPU; en GPU, el uso de memoria es inferior a 1 GB incluso con contexto amplio.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM (por ejemplo, RTX 3060, RTX 4090) o incluso integradas; no es necesario A100 ni H100.
+- Cabe en cualquier GPU consumer y se ejecuta íntegramente en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server --embedding`), Ollama (con archivo GGUF importado) y cualquier servicio compatible con la API `/v1/embeddings` de OpenAI; el modelo base puede servirse con libraries de transformers si se necesita precisión float32.
+- Latencia y throughput: no se han publicado cifras concretas; por el tamano (132 MB en Q8_0) se espera una latencia muy baja por lote pequeno en CPU moderna y throughput alto en GPU, pero son estimaciones no documentadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| OpenMed E5-Small-BilingualHealthTopics-v1-GGUF | 117.505.920 | no disponible (evaluado hasta 192 tokens) | en, es | Apache-2.0 | GGUF |
-| intfloat/multilingual-e5-small (modelo fuente) | no disponible | no disponible | multilingue | MIT | no disponible |
-| OpenMed/E5-Small-BilingualHealthTopics-v1 (modelo completo) | no disponible | no disponible | en, es | Apache-2.0 | float32 (471 MB) |
+| Modelo | Parametros | Dimension embedding | Contexto | Idiomas | Licencia | Disponibilidad GGUF |
+|---|---|---|---|---|---|---|
+| OpenMed/E5-Small-BilingualHealthTopics-v1-GGUF | 117,5 M | 384 | 192 tokens (referencia) | en, es | Apache-2.0 | Si |
+| intfloat/multilingual-e5-small | 117,5 M | 384 | 512 tokens | multilingue | MIT | Si (no oficial) |
+| BAAI/bge-small-en-v1.5 | 33 M | 384 | 512 tokens | en | MIT | Si (no oficial) |
+| modelos ONNX/MedCpNet u otros embeddings medicos | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, salvo la similitud coseno frente al modelo completo recogida en la seccion de benchmarks.
+La ventaja del modelo OpenMed es el ajuste especifico a nombres de topicos de salud bilingues en/es y la coincidencia precisa con el catalogo de MedlinePlus; a cambio, su rendimiento fuera de ese dominio y del estilo de texto de catalogo es inferior al del modelo base general (limitacion documentada en la model card).
 
 ## Limitaciones y advertencias
 
-- Entrenado con nombres de catalogo, no con lenguaje coloquial: en la prueba con 24 expresiones de pacientes solo acerto en primera posicion en 9 casos y en el top 3 en 12.
-- La longitud de contexto no esta documentada; el modelo fuente se evaluo hasta 192 tokens y esta disenado para nombres y titulos cortos, no para parrafos largos.
-- Los prefijos `query: ` y `passage: ` son obligatorios en la practica: el modelo se entreno con ellos y omitirlos degrada la recuperacion.
-- Solo soporta ingles y espanol; no hay soporte para otras lenguas.
-- No es un modelo generativo: no puede responder preguntas ni resumir; solo produce embeddings.
-- Riesgo de falsos positivos en recuperacion: en la prueba coloquial aparecen resultados claramente incorrectos (por ejemplo, "piedras en la vesicula" devuelve Vasectomy).
-- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribucion y aviso correspondientes.
-- El modelo esta orientado a temas de salud de MedlinePlus; su comportamiento fuera de ese dominio no esta evaluado.
+- El modelo reconoce los nombres de catalogo, no el registro coloquial de los pacientes: en la prueba de 24 expresiones reales, el topico correcto quedo primero solo 9 veces y entre los tres primeros 12 veces.
+- La longitud de contexto es corta (el modelo base se probo hasta 192 tokens); no es apto para documentos largos ni parrafos completos sin trocear.
+- La interfaz de prefijos `query: ` y `passage: ` debe respetarse; usarla mal degrada la calidad de recuperacion.
+- No es un modelo generativo: no responde preguntas ni produce texto, solo embeddings; no debe usarse como chatbot ni como sistema de recomendacion clinica.
+- Riesgo de falsos positivos en terminos ambiguos (por ejemplo, expresiones coloquiales recuperan titulos sin relacion aparente en la model card).
+- Aunque la licencia Apache-2.0 permite uso comercial, el uso en aplicaciones sanitarias exige validacion local y evaluacion de sesgos, y no debe emplearse para diagnostico.
+- La cuantizacion Q8_0 introduce una pequena perdida frente a float32 (98,3% de coincidencia en primer titulo), aceptable para busqueda pero a considerar en aplicaciones sensibles.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/OpenMed/E5-Small-BilingualHealthTopics-v1-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/OpenMed/E5-Small-BilingualHealthTopics-v1-GGUF
 - Modelo fuente: https://huggingface.co/OpenMed/E5-Small-BilingualHealthTopics-v1
-- Modelo base original: https://huggingface.co/intfloat/multilingual-e5-small
+- Modelo base original (E5 small multilingue): https://huggingface.co/intfloat/multilingual-e5-small
 - Organizacion OpenMed en Hugging Face: https://huggingface.co/OpenMed
-- OpenMed SDK en GitHub: https://github.com/maziyarpanahi/openmed
-- OpenMed SDK en PyPI: https://pypi.org/project/openmed/
-- OpenMed en X: https://x.com/OpenMed_AI
+- Repositorio del SDK de OpenMed: https://github.com/maziyarpanahi/openmed
+- Paquete Python OpenMed: https://pypi.org/project/openmed/
+- Twitter/X de OpenMed: https://x.com/OpenMed_AI

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/Sandroeth__cali-0.1B",
+  "slug": "slm-records-sandroeth__cali-0-1b",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/Sandroeth__cali-0.1B",
+  "created_at": "2026-12-31T20:42:40.000Z",
+  "updated_at": "2026-12-31T20:42:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "cali",
+    "text-generation",
+    "causal-lm",
+    "transformer",
+    "english",
+    "pytorch",
+    "custom-architecture",
+    "custom_code",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 114157222,
+  "parameters_human": "114.2M",
+  "storage_bytes": 228324750,
+  "storage_human": "228 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

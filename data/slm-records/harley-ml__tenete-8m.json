@@ -1,0 +1,356 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/Harley-ml__Tenete-8M",
+  "slug": "slm-records-harley-ml__tenete-8m",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/Harley-ml__Tenete-8M",
+  "created_at": "2026-12-31T20:41:28.000Z",
+  "updated_at": "2026-12-31T20:41:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "harley-ml",
+    "tenete",
+    "small",
+    "sota",
+    "slm",
+    "text-generation",
+    "en",
+    "dataset:kmfoda/booksum",
+    "dataset:nampdn-ai/tiny-textbooks",
+    "dataset:fabiochiu/medium-articles",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8293120,
+  "parameters_human": "8.3M",
+  "storage_bytes": 33177464,
+  "storage_human": "33 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "ANLI R1 (0-Shot)",
+      "dataset": "ANLI R1",
+      "metric": "accuracy",
+      "value": 0.369
+    },
+    {
+      "task": "ANLI R2 (0-Shot)",
+      "dataset": "ANLI R2",
+      "metric": "accuracy",
+      "value": 0.331
+    },
+    {
+      "task": "ANLI R3 (0-Shot)",
+      "dataset": "ANLI R3",
+      "metric": "accuracy",
+      "value": 0.3233
+    },
+    {
+      "task": "ARC Challenge (0-Shot)",
+      "dataset": "ARC Challenge",
+      "metric": "accuracy",
+      "value": 0.1809
+    },
+    {
+      "task": "ARC Challenge (0-Shot)",
+      "dataset": "ARC Challenge",
+      "metric": "accuracy_norm",
+      "value": 0.221
+    },
+    {
+      "task": "ARC Easy (0-Shot)",
+      "dataset": "ARC Easy",
+      "metric": "accuracy",
+      "value": 0.3283
+    },
+    {
+      "task": "ARC Easy (0-Shot)",
+      "dataset": "ARC Easy",
+      "metric": "accuracy_norm",
+      "value": 0.3194
+    },
+    {
+      "task": "HellaSwag (0-Shot)",
+      "dataset": "HellaSwag",
+      "metric": "accuracy",
+      "value": 0.2649
+    },
+    {
+      "task": "HellaSwag (0-Shot)",
+      "dataset": "HellaSwag",
+      "metric": "accuracy_norm",
+      "value": 0.2677
+    },
+    {
+      "task": "MMLU (0-Shot)",
+      "dataset": "MMLU",
+      "metric": "accuracy",
+      "value": 0.23
+    },
+    {
+      "task": "MMLU Humanities (0-Shot)",
+      "dataset": "MMLU Humanities",
+      "metric": "accuracy",
+      "value": 0.2429
+    },
+    {
+      "task": "MMLU Other (0-Shot)",
+      "dataset": "MMLU Other",
+      "metric": "accuracy",
+      "value": 0.235
+    },
+    {
+      "task": "MMLU Social Sciences (0-Shot)",
+      "dataset": "MMLU Social Sciences",
+      "metric": "accuracy",
+      "value": 0.2168
+    },
+    {
+      "task": "MMLU STEM (0-Shot)",
+      "dataset": "MMLU STEM",
+      "metric": "accuracy",
+      "value": 0.2185
+    },
+    {
+      "task": "PiQA (0-Shot)",
+      "dataset": "PiQA",
+      "metric": "accuracy",
+      "value": 0.5544
+    },
+    {
+      "task": "PiQA (0-Shot)",
+      "dataset": "PiQA",
+      "metric": "accuracy_norm",
+      "value": 0.5571
+    },
+    {
+      "task": "SWAG (0-Shot)",
+      "dataset": "SWAG",
+      "metric": "accuracy",
+      "value": 0.3024
+    },
+    {
+      "task": "SWAG (0-Shot)",
+      "dataset": "SWAG",
+      "metric": "accuracy_norm",
+      "value": 0.3297
+    },
+    {
+      "task": "TruthfulQA MC1 (0-Shot)",
+      "dataset": "TruthfulQA MC1",
+      "metric": "accuracy",
+      "value": 0.2705
+    },
+    {
+      "task": "TruthfulQA MC2 (0-Shot)",
+      "dataset": "TruthfulQA MC2",
+      "metric": "accuracy",
+      "value": 0.4591
+    },
+    {
+      "task": "GSM8K (0-Shot)",
+      "dataset": "GSM8K",
+      "metric": "exact_match (flexible-extract)",
+      "value": 0.0114
+    },
+    {
+      "task": "GSM8K (0-Shot)",
+      "dataset": "GSM8K",
+      "metric": "exact_match (strict-match)",
+      "value": 0.0015
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "bleu_acc",
+      "value": 0.2399
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "bleu_diff",
+      "value": -1.2697
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "bleu_max",
+      "value": 10.7605
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "rouge1_acc",
+      "value": 0.2864
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "rouge1_diff",
+      "value": -2.4981
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "rouge1_max",
+      "value": 22.1008
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "rouge2_acc",
+      "value": 0.0979
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "rouge2_diff",
+      "value": -1.7592
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "rouge2_max",
+      "value": 11.8332
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "rougeL_acc",
+      "value": 0.2815
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "rougeL_diff",
+      "value": -2.28
+    },
+    {
+      "task": "TruthfulQA Gen (0-Shot)",
+      "dataset": "TruthfulQA Gen",
+      "metric": "rougeL_max",
+      "value": 20.7733
+    },
+    {
+      "task": "ANLI R1 (5-Shot)",
+      "dataset": "ANLI R1",
+      "metric": "accuracy",
+      "value": 0.35
+    },
+    {
+      "task": "ANLI R2 (5-Shot)",
+      "dataset": "ANLI R2",
+      "metric": "accuracy",
+      "value": 0.334
+    },
+    {
+      "task": "ANLI R3 (5-Shot)",
+      "dataset": "ANLI R3",
+      "metric": "accuracy",
+      "value": 0.325
+    },
+    {
+      "task": "ARC Challenge (5-Shot)",
+      "dataset": "ARC Challenge",
+      "metric": "accuracy",
+      "value": 0.1843
+    },
+    {
+      "task": "ARC Challenge (5-Shot)",
+      "dataset": "ARC Challenge",
+      "metric": "accuracy_norm",
+      "value": 0.2184
+    },
+    {
+      "task": "ARC Easy (5-Shot)",
+      "dataset": "ARC Easy",
+      "metric": "accuracy",
+      "value": 0.338
+    },
+    {
+      "task": "ARC Easy (5-Shot)",
+      "dataset": "ARC Easy",
+      "metric": "accuracy_norm",
+      "value": 0.3215
+    },
+    {
+      "task": "HellaSwag (5-Shot)",
+      "dataset": "HellaSwag",
+      "metric": "accuracy",
+      "value": 0.2644
+    },
+    {
+      "task": "HellaSwag (5-Shot)",
+      "dataset": "HellaSwag",
+      "metric": "accuracy_norm",
+      "value": 0.2657
+    },
+    {
+      "task": "MMLU (5-Shot)",
+      "dataset": "MMLU",
+      "metric": "accuracy",
+      "value": 0.2413
+    },
+    {
+      "task": "MMLU Humanities (5-Shot)",
+      "dataset": "MMLU Humanities",
+      "metric": "accuracy",
+      "value": 0.2446
+    },
+    {
+      "task": "MMLU Other (5-Shot)",
+      "dataset": "MMLU Other",
+      "metric": "accuracy",
+      "value": 0.2288
+    },
+    {
+      "task": "MMLU Social Sciences (5-Shot)",
+      "dataset": "MMLU Social Sciences",
+      "metric": "accuracy",
+      "value": 0.2317
+    },
+    {
+      "task": "MMLU STEM (5-Shot)",
+      "dataset": "MMLU STEM",
+      "metric": "accuracy",
+      "value": 0.2578
+    },
+    {
+      "task": "PiQA (5-Shot)",
+      "dataset": "PiQA",
+      "metric": "accuracy",
+      "value": 0.556
+    },
+    {
+      "task": "PiQA (5-Shot)",
+      "dataset": "PiQA",
+      "metric": "accuracy_norm",
+      "value": 0.5533
+    }
+  ],
+  "sources": []
+}

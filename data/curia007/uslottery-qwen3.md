@@ -2,85 +2,87 @@
 
 ## Resumen
 
-US Lottery Qwen3 es un paquete de metadatos y artefactos para ajustar mediante LoRA (con MLX) el modelo base `mlx-community/Qwen3-4B` a la generación de boletos de lotería de Estados Unidos en formato JSON legal. Lo publica el usuario `curia007` en Hugging Face y su repositorio ocupa aproximadamente 0,2 GB, lo que refleja que no incluye los pesos del modelo base de 4.000 millones de parámetros, sino únicamente la configuración, las gramáticas GBNF por juego y, tras el entrenamiento, el adaptador LoRA resultante.
+US Lottery Qwen3 es un paquete de artefactos publicado por el usuario curia007 sobre el modelo base `mlx-community/Qwen3-4B-4bit`. No es un checkpoint causal-LM independiente de Transformers: contiene metadatos de Hugging Face, gramáticas GBNF por juego de lotería y, tras ejecutar el entrenamiento, un adaptador LoRA de MLX para el base cuantizado a 4 bits. Su propósito declarado es generar y validar billetes de lotería estadounidense en formato JSON legal mediante decodificación restringida por gramática.
 
-El proyecto se orienta a ejecución local en Apple Silicon mediante `mlx-lm`: permite exportar configuraciones, entrenar un adaptador con ejemplos SFT cronológicos construidos a partir de sorteos históricos y generar boletos validados contra las reglas de cada juego. La model card advierte explícitamente de que los sorteos de lotería son aleatorios y que el modelo no puede predecir números ganadores ni mejorar las probabilidades; las sugerencias son solo para entretenimiento.
+El paquete está orientado a Apple Silicon y a la librería `mlx-lm`. El flujo de uso previsto exporta un bundle con el checkpoint base, la configuración, el tokenizador y las gramáticas, entrena un adaptador con ejemplos SFT cronológicos construidos a partir de sorteos históricos y, posteriormente, genera billetes JSON que se comprueban contra las reglas del juego seleccionado.
 
-Su relevancia es limitada pero ilustrativa como ejemplo de ajuste pequeño sobre un Qwen3-4B con decodificación restringida por gramática para forzar salidas estructuradas. No es un checkpoint causal-LM autónomo de Transformers: el `AutoConfig` personalizado y la dependencia de `mlx-lm` lo convierten en un artefacto específico de un flujo de trabajo concreto.
+Es relevante como ejemplo de especialización de bajo coste sobre un modelo pequeño (Qwen3 de 4B en 4 bits) combinando LoRA y decodificación restringida. El propio autor advierte de que los sorteos son aleatorios y que el modelo no puede predecir números ganadores ni mejorar las probabilidades: su uso es exclusivamente de entretenimiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen3-4B (transformer denso); el repositorio contiene metadatos y gramáticas GBNF, no los pesos base |
-| Parametros totales | No disponible (modelo base: 4B; el repositorio pesa 0,2 GB y no incluye los pesos base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-4B, no especificada en la model card) |
-| Tipos de cuantizacion | No disponible (depende de `mlx-community/Qwen3-4B` y de MLX) |
-| Idiomas soportados | No disponibles (la ficha de HF indica "no disponibles") |
+| Arquitectura | Transformer (Qwen3) sobre MLX, con adaptador LoRA opcional; el paquete no es un checkpoint Transformers independiente |
+| Parámetros totales | 4B en el modelo base (`mlx-community/Qwen3-4B-4bit`); parámetros del adaptador LoRA no disponibles |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 4 bits (base `Qwen3-4B-4bit` en formato MLX) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Adaptador MLX LoRA (se genera localmente tras el entrenamiento) y gramáticas GBNF; los pesos base no se incluyen |
+| Formato de pesos | Safetensors en formato MLX; incluye gramáticas GBNF; el bundle puede o no incluir los pesos base según la exportación (`--bundle-base`) |
+
+Otros datos del repositorio: tamaño de 2,5 GB, 112 descargas, 1 like, creado el 29 de diciembre de 2026 y actualizado el mismo día. La librería declarada es `mlx` y el pipeline es `text-generation`.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mlx-community/Qwen3-4B`, un transformer denso de 4.000 millones de parámetros de la familia Qwen3, y le aplica un ajuste supervisado mediante LoRA en MLX. El repositorio no contiene los pesos base ni el adaptador entrenado por defecto: incluye metadatos de Hugging Face, configuración personalizada (`AutoConfig`) y gramáticas GBNF por juego que describen la estructura legal de cada boleto.
+El componente generativo es Qwen3-4B, un transformer denso de 4.000 millones de parámetros, utilizado aquí en su variante cuantizada a 4 bits para MLX. Sobre esa base se entrena un adaptador LoRA con `mlx-lm[train]` a partir de ejemplos SFT construidos cronológicamente: cada ejemplo empareja el contexto histórico de sorteos con el siguiente sorteo observado en la secuencia JSONL. El adaptador y el conjunto de datos generado son artefactos locales y no se incluyen por defecto en el repositorio.
 
-El entrenamiento se realiza con `python main.py model --train`, que construye ejemplos SFT cronológicos emparejando el contexto histórico con el siguiente sorteo observado en la secuencia JSONL. Requiere `mlx-lm[train]` y suficiente memoria unificada en Apple Silicon; la descarga inicial del modelo base ocupa varios gigabytes. La generación (`--generate --game powerball`) produce un boleto JSON que se valida contra las reglas del juego seleccionado. Dado que `mlx-lm` no aplica GBNF durante la decodificación, la salida se comprueba a posteriori y se rechaza si es inválida.
+La innovación destacable no está en el entrenamiento sino en el control de la salida: el paquete incluye gramáticas GBNF por juego (por ejemplo, `powerball`) para forzar que la generación sea un billete JSON válido según las reglas del juego. Dado que `mlx-lm` no aplica GBNF durante la decodificación, la salida se valida contra las reglas del juego seleccionado y se rechaza si es inválida. No se han publicado datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto estructurado en JSON para boletos de lotería de juegos estadounidenses (por ejemplo, Powerball).
-- Decodificación restringida mediante gramáticas GBNF por juego, utilizables en runtimes compatibles que sí apliquen restricciones durante la generación.
-- Validación de la salida generada contra las reglas del juego seleccionado cuando se usa `mlx-lm`.
-- Ajuste mediante LoRA sobre Qwen3-4B con ejemplos SFT cronológicos construidos a partir de sorteos históricos.
-- Ejecución local en Apple Silicon con `mlx-lm`.
-- Capacidades generales de Qwen3-4B (razonamiento, código, multilingüe) no documentadas ni verificadas en esta model card.
+- Generación de texto conversacional y de texto estructurado en JSON.
+- Generación de billetes de lotería en JSON para juegos estadounidenses, con validación contra las reglas del juego.
+- Decodificación restringida por gramática mediante gramáticas GBNF por juego, utilizable en runtimes compatibles (no en `mlx-lm`).
+- Entrenamiento de adaptadores LoRA sobre el base cuantizado mediante `mlx-lm[train]`.
+- Exportación de bundles con checkpoint base, configuración, tokenizador y gramáticas (`--bundle-base`).
+- Capacidades heredadas de Qwen3-4B (razonamiento, código, multilingüismo) no documentadas en la información disponible para este paquete.
 
 ## Casos de uso
 
-- Generación de boletos JSON válidos para juegos de lotería: el modelo produce tickets en formato JSON que se validan contra la gramática GBNF del juego elegido, útil para simuladores o demostraciones de decodificación restringida.
-- Prototipado de decodificación con gramáticas en runtimes compatibles: las gramáticas GBNF pueden reutilizarse en otros motores para forzar salidas estructuradas sin depender del ajuste LoRA.
-- Ejemplo educativo de flujo LoRA con MLX: sirve como plantilla reproducible para construir un adaptador SFT sobre Qwen3-4B en Apple Silicon con datos propios en JSONL.
-- Aplicaciones de entretenimiento y simulación de sorteos: genera combinaciones con formato legal para juegos de prueba, sin valor predictivo.
-- Integración en pipelines de CI de validación de salidas estructuradas: el patrón de generación más validación contra reglas del juego sirve para comprobar que un modelo emite JSON conforme a un esquema.
-- Análisis de reglas de juegos: la exportación de configuraciones y gramáticas permite inspeccionar la estructura de ticket inferida para juegos menos comunes, que la model card recomienda contrastar con las reglas oficiales.
+- Generación de billetes de lotería para entretenimiento: ejecutando `python main.py model --generate --game powerball` tras el entrenamiento, el modelo produce un billete JSON que se valida contra las reglas del juego y se descarta si no las cumple.
+- Prototipado de decodificación restringida: las gramáticas GBNF por juego sirven para probar salidas estructuradas en runtimes compatibles con gramáticas, sin necesidad de un modelo mayor.
+- Experimentos de ajuste fino de bajo coste: el flujo `--train` permite reproducir un pipeline completo de SFT con LoRA sobre un base de 4B en 4 bits en Apple Silicon.
+- Integración en aplicaciones de ocio locales: el bundle exportado con `--bundle-base` permite ejecutar de forma local en Mac un generador de combinaciones con salida JSON validada.
+- Investigación sobre sesgos y alucinación en modelos pequeños: el caso de la lotería es un escenario controlado para medir cómo un modelo ajustado sobre secuencias históricas puede dar la impresión de patrones donde solo hay aleatoriedad.
+- Evaluación de pipelines MLX: sirve como ejemplo reproducible de exportación, entrenamiento y generación con `mlx-lm` para equipos que quieran validar su cadena de herramientas en Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Ejecución en Apple Silicon con memoria unificada: el flujo está diseñado para `mlx-lm`; el tamaño real en memoria depende del modelo base Qwen3-4B (varios gigabytes en la descarga inicial) y de la cuantización elegida para el base.
-- GPU recomendadas: Apple Silicon (series M) con memoria unificada suficiente; no se documentan GPU NVIDIA/AMD para este flujo, aunque el modelo base Qwen3-4B podría usarse fuera de MLX con otras herramientas.
-- Cabe en hardware de consumo: sí, en equipos Apple Silicon; no se especifica VRAM concreta ni cuantización.
-- Opciones de despliegue: `mlx-lm` en Apple Silicon; las gramáticas GBNF son reutilizables en runtimes compatibles con decodificación restringida; vLLM, llama.cpp, Ollama o TGI no están documentados para este paquete.
+- Inferencia orientada a Apple Silicon con memoria unificada; el repositorio ocupa 2,5 GB y la descarga inicial del modelo base es de varios gigabytes.
+- VRAM equivalente estimada: no disponible de forma explícita; el base de 4B en 4 bits más el adaptador LoRA ocupa del orden de pocos gigabytes, aunque el dato exacto no está documentado.
+- GPU recomendadas: Apple Silicon (requisito del runtime MLX). No se documenta soporte para GPU NVIDIA ni CUDA.
+- Cabe en equipos consumer Apple Silicon con memoria unificada suficiente; el requisito concreto de memoria para entrenar no está cuantificado en la información disponible.
+- Opciones de despliegue: `mlx-lm` y runtimes compatibles con gramáticas GBNF. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| curia007/uslottery-qwen3 | LoRA sobre 4B | No disponible | Boletos de lotería JSON con GBNF (MLX) | Apache 2.0 | Repositorio de 0,2 GB; sin pesos base ni adaptador incluidos por defecto |
-| mlx-community/Qwen3-4B | 4B | No disponible en la información | Base generalista para MLX | Apache 2.0 | Pesos base descargables por separado |
-| Qwen3-4B (original) | 4B | No disponible en la información | Base generalista | Apache 2.0 | Disponible en Hugging Face |
+| curia007/uslottery-qwen3 | 4B (base Qwen3-4B-4bit) + LoRA | No disponible | Generación de billetes JSON con gramáticas GBNF en MLX | Apache 2.0 | Hugging Face (112 descargas) |
+| mlx-community/Qwen3-4B-4bit | 4B | No disponible en la información | Base cuantizada a 4 bits para MLX | Apache 2.0 | Hugging Face (modelo base) |
+| Qwen3-4B (original) | 4B | No disponible en la información | Modelo generalista de texto y razonamiento | Apache 2.0 | Hugging Face |
 
-No se han identificado en la información disponible otros paquetes comparables de ajuste LoRA para lotería con decodificación restringida por gramática.
+La comparativa se limita al base declarado; no se dispone de datos de rendimiento para comparar con alternativas especializadas en generación estructurada de lotería.
 
 ## Limitaciones y advertencias
 
-- Los sorteos de lotería son aleatorios: el modelo no puede predecir números ganadores ni mejorar las probabilidades; las sugerencias son solo para entretenimiento.
-- El repositorio no es un checkpoint causal-LM autónomo de Transformers: el `AutoConfig` personalizado depende de `mlx-lm` y de Apple Silicon.
-- Los pesos base de Qwen3-4B no se incluyen; deben descargarse por separado (varios gigabytes).
-- El adaptador LoRA y el conjunto de datos generado son artefactos locales y no se confirman por defecto en el repositorio.
-- `mlx-lm` no aplica GBNF durante la decodificación: la salida se valida a posteriori y se rechaza si es inválida, lo que puede reducir la tasa de éxito.
-- Las reglas inferidas para juegos menos comunes proceden de registros recientes y deben contrastarse con las reglas oficiales.
-- Licencia Apache 2.0: permite uso comercial, siempre que se cumplan las condiciones de la licencia.
-- No hay datos de benchmarks, idiomas soportados ni longitudes de contexto específicas en la model card.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso o validación por terceros.
+- Los sorteos de lotería son aleatorios: el modelo no puede predecir números ganadores ni mejorar las probabilidades. Las sugerencias son solo para entretenimiento.
+- Las reglas inferidas para juegos menos comunes proceden de registros recientes y deben comprobarse contra las reglas oficiales del juego.
+- Un export sin pesos incluidos no es un checkpoint causal-LM independiente de Transformers; requiere el base `mlx-community/Qwen3-4B-4bit`.
+- `mlx-lm` no aplica GBNF durante la decodificación, por lo que la salida puede ser inválida y se rechaza en lugar de corregirse.
+- Dependencia de Apple Silicon y de `mlx-lm[train]`, con requisitos de memoria unificada no cuantificados.
+- El adaptador y el dataset generado no se incluyen por defecto en el repositorio; hay que entrenarlos localmente.
+- No se documentan idiomas soportados, longitud de contexto ni evaluación de sesgos o tasa de alucinación.
+- Licencia Apache 2.0: permite uso comercial, pero el aviso del autor restringe el uso a fines de entretenimiento y desaconseja cualquier interpretación predictiva.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/curia007/uslottery-qwen3
-- Modelo base: https://huggingface.co/mlx-community/Qwen3-4B
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios de código o demos.
+- Hugging Face: https://huggingface.co/curia007/uslottery-qwen3
+- Modelo base: https://huggingface.co/mlx-community/Qwen3-4B-4bit
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

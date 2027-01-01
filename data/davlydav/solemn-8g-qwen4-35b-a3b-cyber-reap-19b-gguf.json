@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 576,
+  "downloads_30d": 1077,
   "trending_score": 0,
   "parameters": 25067520,
   "parameters_human": "25.1M",
@@ -91,9 +91,27 @@
     },
     {
       "task": "Text Generation",
-      "dataset": "SOLEMN Points v1",
-      "metric": "SOLEMN Points (0-100)",
-      "value": 72.5
+      "dataset": "CTIBench CTI-MCQ",
+      "metric": "accuracy",
+      "value": 62.9
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "BFCL (non-live AST)",
+      "metric": "accuracy (1,240 tasks)",
+      "value": 75.4
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "LiveCodeBench v6 (test6)",
+      "metric": "pass@1 (175 problems)",
+      "value": 32
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU-Pro",
+      "metric": "accuracy (0-shot CoT)",
+      "value": 32.6
     }
   ],
   "sources": []

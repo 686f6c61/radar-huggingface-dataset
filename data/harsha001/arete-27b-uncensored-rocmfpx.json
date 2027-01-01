@@ -37,12 +37,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 3742,
+  "downloads_30d": 3702,
   "trending_score": 0,
   "parameters": 27320698360,
   "parameters_human": "27.32B",
-  "storage_bytes": 86856930368,
-  "storage_human": "86.9 GB",
+  "storage_bytes": 70046215136,
+  "storage_human": "70.0 GB",
   "context_length": 262144,
   "base_model": "SargeDev/Arete-27B-Uncensored",
   "formats": [

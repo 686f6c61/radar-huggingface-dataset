@@ -2,51 +2,52 @@
 
 ## Resumen
 
-VoxCPM2-vi-tts-buoc6177 es un repositorio de pesos publicado en Hugging Face por el usuario cuonggachoi el 29 de diciembre de 2026. Por el identificador y los tags disponibles, se trata de una variante o checkpoint derivado de la familia VoxCPM orientada a síntesis de voz (TTS) en vietnamita, con una marca de paso de entrenamiento en el nombre ("buoc6177", probablemente "paso 6177"). El desarrollo corresponde a un tercero que redistribuye el modelo bajo licencia Apache 2.0, no al equipo original de VoxCPM.
+VoxCPM2-vi-tts-buoc6177 es un modelo de síntesis de voz (text-to-speech) para vietnamita, obtenido mediante ajuste fino completo del modelo base openbmb/VoxCPM2. Lo desarrolla el usuario de Hugging Face cuonggachoi y se publica bajo licencia Apache 2.0. El modelo convierte texto en voz a 48 kHz, con capacidad de leer vietnamita y también inglés y coreano, y admite control mediante etiquetas insertadas en la frase y descripciones de estilo en inglés.
 
-El repositorio apenas aporta documentación técnica: la model card se limita a la declaración de licencia `apache-2.0`, sin descripción de arquitectura, datos de entrenamiento ni instrucciones de uso. El checkpoint no registra descargas ni likes en el momento de la consulta, por lo que debe considerarse un artefacto recién publicado y sin validación comunitaria.
+El interés del modelo radica en el control expresivo y prosódico: permite insertar sonidos no léxicos como risas, suspiros o vacilaciones con etiquetas específicas y modular el tono o la actitud mediante descripciones entre paréntesis. Incluye además clonación de voz a partir de una muestra de audio de referencia, funcionalidad heredada del modelo base y no entrenada específicamente en este ajuste fino.
 
-Es relevante como ejemplo de clon de voz/TTS multilingüe de código abierto bajo licencia permisiva, pero cualquier evaluación rigurosa exige inspeccionar los archivos de pesos del repositorio, ya que la información publicada aquí no permite verificar capacidades, calidad ni requisitos.
+Con 2.290.004.544 parámetros totales y un tamaño de repositorio de 5,0 GB, el modelo está orientado a aplicaciones de doblaje, locución, audiolibros y asistentes por voz en vietnamita. El identificador indica que corresponde al paso de entrenamiento 6177.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de síntesis de voz; se infiere arquitectura TTS tipo VoxCPM, sin confirmar) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible en la metadata; el identificador sugiere vietnamita ("vi"), sin confirmar |
+| Arquitectura | no disponible (modelo base VoxCPM2; arquitectura concreta no especificada en la model card) |
+| Parametros totales | 2.290.004.544 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | vietnamita (vi), inglés (en), coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card, que únicamente contiene el campo de licencia. El identificador "VoxCPM2" apunta a la familia VoxCPM de modelos de texto a voz, y el sufijo "vi-tts-buoc6177" sugiere un ajuste o un checkpoint intermedio (paso 6177) para TTS en vietnamita, pero no hay documentación que confirme detalles de capas, codec acústico, parámetros ni proceso de entrenamiento.
+La model card no detalla la arquitectura interna del modelo. Se trata de un ajuste fino completo (full fine-tuning) de openbmb/VoxCPM2, orientado a la tarea de text-to-speech y ejecutado mediante la librería voxcpm. El tamaño total de parámetros es de 2.290.004.544 y los pesos se publican en formato safetensors, con un repositorio de 5,0 GB.
 
-Tampoco constan el número de horas o tokens de audio, la composición del dataset, la existencia de ajuste supervisado, RLHF/DPO ni innovaciones técnicas como decodificación especulativa o cuantización aplicada. Todo ello queda como no disponible.
+El autor indica que el ajuste fino se realizó sobre vietnamita e incorporó en los datos etiquetas de estilo y sonidos no léxicos. Cuatro etiquetas están presentes en los datos de ajuste fino: `[laughing]`, `[sigh]`, `[Uhm]` y `[Dissatisfaction-hnn]`. El resto de etiquetas —`[Shh]`, `[Surprise-wa]`, `[Surprise-yo]`, `[Question-ah]`, `[Question-ei]`, `[Question-en]` y `[Question-oh]`— se heredan del modelo base. Lo mismo ocurre con las descripciones de estilo entre paréntesis: la model card enumera varias (por ejemplo `(cheerful and upbeat)`, `(warm and friendly)` o `(warm, friendly customer-service voice)`) como presentes en los datos de ajuste fino. No se aportan datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de texto a voz: el identificador indica TTS, pero no hay demos, muestras de audio ni métricas publicadas que lo verifiquen.
-- Soporte de idiomas: el sufijo "vi" indica vietnamita; no se confirma cobertura de castellano ni de otros idiomas.
-- Clonación de voz o uso de hablantes múltiples: no disponible.
-- Control de prosodia, velocidad o emoción: no disponible.
-- Tool calling, agentes o razonamiento multi-paso: no aplicable (modelo de TTS) o no disponible.
-- Capacidades multimodales (visión, audio de entrada): no disponible.
+- Síntesis de texto a voz a 48 kHz, con salida en formato de audio WAV.
+- Lectura de vietnamita como idioma principal, con capacidad de leer también inglés y coreano, y de manejar palabras extranjeras o fuera de vocabulario (OOV) en frases vietnamitas, según los ejemplos de la model card.
+- Inserción de sonidos no léxicos mediante etiquetas dentro de la frase: `[laughing]`, `[sigh]`, `[Uhm]`, `[Dissatisfaction-hnn]`, `[Shh]`, `[Surprise-wa]`, `[Surprise-yo]`, `[Question-ah]`, `[Question-ei]`, `[Question-en]` y `[Question-oh]`, colocadas al inicio o en medio de la frase.
+- Modulación de la actitud o el estilo de lectura mediante descripciones en inglés entre paréntesis al comienzo de la frase, combinables con las etiquetas.
+- Clonación de voz a partir de un clip de referencia (`reference_wav_path`), funcionalidad disponible en el modelo base pero no entrenada específicamente en este ajuste fino. El autor advierte de usar solo voces de personas que hayan dado su consentimiento.
+- Selección automática de voz masculina o femenina cuando no se proporciona una muestra de referencia.
+- Control de generación mediante parámetros `cfg_value` (valor mostrado en los ejemplos: 2,0), `inference_timesteps` (10 en los ejemplos) y `seed`, que permite obtener voces distintas.
+
+No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de visión o audio de entrada aparte de la muestra de referencia.
 
 ## Casos de uso
 
-- Generación de narración para vídeo en vietnamita: si se confirma que el checkpoint produce audio inteligible, podría integrarse en pipelines de doblaje o locución automatizada vía inferencia por lotes.
-- Lectura de artículos o noticias: servicio de texto a voz que convierta contenido web en audio para consumo en movilidad.
-- Asistentes de voz en vietnamita: módulo TTS dentro de un agente conversacional, siempre que se verifique una latencia aceptable en GPU.
-- Audiolibros y podcasts sintéticos: generación de largos párrafos de audio a partir de texto para distribución bajo licencia Apache 2.0.
-- Accesibilidad: lectura de pantalla para aplicaciones orientadas a usuarios vietnamitas.
-- Prototipado de investigación en TTS: servir como punto de partida para fine-tuning propio, dado que la licencia permite redistribución y modificación.
-- Evaluación comparativa interna: usarlo como contraejemplo o baseline frente a modelos TTS vietnamitas consolidados, siempre midiendo MOS manualmente, ya que no existen métricas publicadas.
-
-En todos los casos, antes de produccion seria necesario inspeccionar los pesos, ejecutar una prueba de audio y validar la calidad percibida, dado que no hay muestras ni benchmarks disponibles.
+- Locución y doblaje de contenido en vietnamita: el modelo genera audio a 48 kHz y permite ajustar la actitud mediante descripciones entre paréntesis, lo que resulta adecuado para vídeos, pódcast o audiolibros donde se requiere variar el tono entre escenas.
+- Atención al cliente por voz: las descripciones como `(warm, friendly customer-service voice)` y la etiqueta `[Uhm]` permiten generar respuestas sintéticas con un registro cercano al de un agente humano, útiles para prototipos de IVR o asistentes telefónicos.
+- Generación de audiolibros y narración de textos largos: la voz se puede fijar con una muestra de referencia común para todo el capítulo y alternar descripciones de estilo en las distintas secciones.
+- Contenido para redes sociales y publicidad: las etiquetas `[laughing]` o `[sigh]` y descripciones como `(playful and teasing)` permiten producir piezas breves con matices expresivos sin grabación humana.
+- Prototipado de interfaces de voz y accesibilidad: integración con la librería voxcpm mediante Python para generar avisos o lecturas de pantalla en vietnamita a partir de texto dinámico.
+- Doblaje de material multilingüe: el modelo lee inglés y coreano además de vietnamita, lo que permite generar versiones de un guion con nombres de marca o términos extranjeros sin recurrir a otro sistema.
+- Pruebas de calidad de audio y prosodia: la combinación de parámetros `cfg_value` e `inference_timesteps` facilita experimentar con el equilibrio entre calidad y velocidad de generación.
 
 ## Benchmarks y rendimiento
 
@@ -54,33 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no consta el tamaño de los pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; dependerá del tamaño real del checkpoint, que debe comprobarse al descargarlo.
-- Opciones de despliegue: no disponible; depende del formato de pesos, que no se ha especificado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card. Con 2.290.004.544 parámetros y pesos en safetensors, una estimación orientativa en precisión nativa (FP16/BF16) rondaría los 4,6 GB solo de pesos, más el sobrecoste de activaciones y del codificador de audio; no se dispone de cifras oficiales de cuantización ni de memoria medida.
+- GPU recomendadas: no disponible. No se mencionan modelos concretos de GPU en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible. No se indica si cabe en tarjetas como la RTX 4090.
+- Opciones de despliegue: la vía documentada es la librería oficial `voxcpm`, instalada con `pip install soundfile "git+https://github.com/OpenBMB/VoxCPM.git@300e4260b509066151d623dc9c0aa922cf82232b"` sobre Python 3.10 o superior. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Los ejemplos de la model card usan `inference_timesteps=10`, pero no se publican tiempos de generación ni métricas de segundo de audio por segundo de cómputo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VoxCPM2-vi-tts-buoc6177 | No disponible | No disponible | No disponible | Apache 2.0 | Checkpoint comunitario sin descargas ni validación |
-| VoxCPM (familia original) | No disponible en esta ficha | No disponible | No disponible | No disponible | Repositorio oficial de la familia, sujeto a verificación |
-| Otros TTS multilingües open source (p. ej. Coqui XTTS, Fish Speech) | No disponible en esta ficha | No disponible | No disponible | Varía (MPL-2.0, Apache 2.0 u otras) | Repositorios públicos consolidados |
-
-La comparación cuantitativa no es posible con la información proporcionada: no constan parámetros, contexto ni métricas de ninguno de los modelos.
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| cuonggachoi/VoxCPM2-vi-tts-buoc6177 | 2.290.004.544 | vi, en, ko | no disponible | Apache 2.0 | Hugging Face (130 descargas, 1 like) | Ajuste fino de VoxCPM2 con control expresivo por etiquetas |
+| openbmb/VoxCPM2 | no disponible | no disponible | no disponible | no disponible | Hugging Face | Modelo base del que deriva; no se detallan sus especificaciones en la información disponible |
+| Alternativas de TTS comparables | no disponible | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos TTS en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card solo declara la licencia; no hay instrucciones de carga, formato ni datos de entrenamiento.
-- Sin evidencia de calidad: cero descargas, cero likes y ausencia de muestras de audio.
-- Riesgo de artefactos de audio, pronunciación errónea y deriva de hablante en checkpoints intermedios ("buoc6177"), no verificables.
-- Idioma: se sugiere vietnamita, pero no se confirma; no se garantiza soporte de castellano.
-- Licencia Apache 2.0: permite uso comercial y redistribución, siempre que se mantengan los avisos de licencia; no constan restricciones adicionales en la metadata.
-- Procedencia: es un tercero quien publica el modelo; conviene cotejar con la familia VoxCPM original para evitar discrepancias de licencias o de datos de entrenamiento.
-- En producción: no apto sin pruebas de escucha (MOS manual), comprobación de sesgos de voz y verificación del formato de pesos antes de integrarlo en un pipeline.
+- La clonación de voz (`reference_wav_path`) no se entrenó en este ajuste fino; su calidad con voces vietnamitas puede ser inferior a la del modelo base y depende del comportamiento heredado. El autor recomienda usarla solo con voces de personas que hayan dado su consentimiento.
+- Las etiquetas y descripciones de estilo deben escribirse con la capitalización exacta indicada; cualquier variación puede no ser interpretada correctamente por el modelo.
+- Las descripciones de estilo se escriben en inglés, aunque el texto leído sea vietnamita, lo que añade una dependencia de idioma en la interfaz de control.
+- Solo cuatro etiquetas (`[laughing]`, `[sigh]`, `[Uhm]`, `[Dissatisfaction-hnn]`) forman parte de los datos de ajuste fino; el resto se hereda del modelo base y su comportamiento en vietnamita no está garantizado por el autor.
+- El autor indica que las voces de muestra publicadas en los ejemplos son generadas por IA y no corresponden a voces humanas reales.
+- La longitud de contexto y los límites de extensión del texto de entrada no están documentados.
+- El dataset de ajuste fino, el número de tokens de entrenamiento y los posibles sesgos de las voces y prosodias no se describen en la model card.
+- La licencia Apache 2.0 permite uso comercial, pero no se añaden condiciones adicionales específicas del ajuste fino.
+- El modelo tiene un uso reducido en el Hub (130 descargas y 1 like en el momento de la consulta) y la fecha de creación es reciente (2026-12-29), por lo que no hay validación comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/cuonggachoi/VoxCPM2-vi-tts-buoc6177
-- No se han encontrado en la búsqueda web otros enlaces (papers, blogs, repositorios o demos) asociados a este checkpoint.
+- Modelo en Hugging Face: https://huggingface.co/cuonggachoi/VoxCPM2-vi-tts-buoc6177
+- Modelo base: https://huggingface.co/openbmb/VoxCPM2
+- Repositorio de la librería VoxCPM: https://github.com/OpenBMB/VoxCPM
+- Muestra de voz de referencia: https://huggingface.co/cuonggachoi/VoxCPM2-vi-tts-buoc6177/resolve/main/demo/giong_mau.wav
+- Ejemplos de audio: https://huggingface.co/cuonggachoi/VoxCPM2-vi-tts-buoc6177/resolve/main/demo/uhm_2.wav, https://huggingface.co/cuonggachoi/VoxCPM2-vi-tts-buoc6177/resolve/main/demo/cuoi_1.wav, https://huggingface.co/cuonggachoi/VoxCPM2-vi-tts-buoc6177/resolve/main/demo/tho_dai_1.wav, https://huggingface.co/cuonggachoi/VoxCPM2-vi-tts-buoc6177/resolve/main/demo/oov_1.wav

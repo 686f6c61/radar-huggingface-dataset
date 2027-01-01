@@ -9,18 +9,18 @@
   "license": "funasr-model-license-1.1",
   "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "funasr",
   "languages": [
     "zh",
     "en",
     "ja"
   ],
   "tags": [
+    "funasr",
     "tenstorrent",
     "blackhole",
     "p150",
     "ttnn",
-    "funasr",
     "speech-recognition",
     "gguf",
     "automatic-speech-recognition",

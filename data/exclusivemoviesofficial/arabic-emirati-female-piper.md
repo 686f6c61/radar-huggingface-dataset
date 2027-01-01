@@ -2,90 +2,99 @@
 
 ## Resumen
 
-`ExclusiveMoviesOfficial/arabic-emirati-female-piper` es un modelo de sintesis de voz (text-to-speech) en formato ONNX para arabe con acento emirati y voz femenina, distribuido a traves de la libreria Piper (rhasspy/piper). El repositorio es un espejo no verificado de `vadimbelsky/arabic-emirati-female-piper` (revision `f89f1aec8e6486871ffdf8d878c5a39eaf918d60`), redistribuido bajo licencia MIT segun declara la fuente original. El peso principal es un unico fichero ONNX de 63.516.686 bytes (unos 60,6 MiB), lo que situa el modelo en la categoria de TTS ligero ejecutable en CPU.
+`ExclusiveMoviesOfficial/arabic-emirati-female-piper` es un espejo (mirror) redistribuido del modelo de síntesis de voz `vadimbelsky/arabic-emirati-female-piper`, una voz femenina de Piper TTS para arabe en dialecto emirati. El autor declara de forma explicita que esta copia no fue entrenada por el y que los pesos son una copia sin modificar del repositorio original en la revision `f89f1aec8e6486871ffdf8d878c5a39eaf918d60`, redistribuida bajo licencia MIT.
 
-El modelo resuelve la sintesis de voz en arabe para un dialecto concreto, el emirati, que dispone de pocos recursos abiertos comparado con arabe estandar. Su relevancia practica reside en que Piper permite inferencia en tiempo real con muy pocos recursos: el ONNX pesa menos de 64 MB y puede integrarse con la CLI de Piper o con `piper-tts` en Python, tal como documenta la model card. La muestra de audio se genera a 22050 Hz.
+Su relevancia practica es acotada pero concreta: piper es un motor TTS ligero pensado para ejecutarse en CPU y en dispositivos de borde, y disponer de una voz emirati en formato ONNX de 63.516.686 bytes (aproximadamente 60,6 MiB) permite sintetizar arabe con acento del Golfo en entornos donde no se dispone de GPU ni de servicios de voz en la nube. El repo completo ocupa 0,1 GB.
 
-La propia model card advierte que no se ha ejecutado ninguna prueba de carga sobre esta copia ("Not yet verified") y que la procedencia del backbone no esta registrada. Los datos tecnicos de arquitectura, entrenamiento y benchmarks son, por tanto, escasos: se limitan a la libreria, el formato y el tamano del peso.
+El modelo no es un modelo linguistico generativo: no responde a prompts ni razona, sino que convierte texto en audio PCM a 22.050 Hz. Las cifras de descargas (548) y likes (1) son las registradas en el momento de redactar esta ficha y no indican calidad tecnica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Piper TTS (pipeline de entrenamiento rhasspy/piper); tipo de backbone no disponible |
-| Parametros totales | no disponible (peso ONNX de 63.516.686 bytes) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-speech) |
-| Tipos de cuantizacion | no disponible (unico fichero ONNX de 60,6 MiB; no se indica si esta cuantizado) |
-| Idiomas soportados | Arabe (dialecto emirati); codigo de idioma `ar` |
-| Licencia | MIT (declarada por la fuente original; la licencia del espejo no aplica a los pesos) |
-| Formato de pesos | ONNX (`arabic-emirati-female-model.onnx`) |
-| Frecuencia de muestreo | 22050 Hz |
-| Voz | Femenina |
-| Libreria | piper |
-| Tamano del repositorio | 0,1 GB |
+| Arquitectura | no disponible (red neuronal TTS de Piper; backbone no documentado) |
+| Parametros totales | no disponible |
+| Parametros activos | no ausente / no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo text-to-speech; el modelo card no declara limite de caracteres por sintesis) |
+| Tipos de cuantizacion | no disponible (se distribuye un unico ONNX de 63.516.686 bytes) |
+| Idiomas soportados | arabe (`ar`), dialecto emirati |
+| Licencia | MIT (indicada por el repositorio original; este espejo no puede imponer su propia licencia) |
+| Formato de pesos | ONNX (`arabic-emirati-female-model.onnx`); paquete Piper (se espera `config.json` del voice, no listado en la model card) |
+
+Datos adicionales declarados: frecuencia de muestreo de 22.050 Hz, voz femenina, libreria `piper`, modelo base `vadimbelsky/arabic-emirati-female-piper`.
 
 ## Arquitectura y entrenamiento
 
-La model card indica unicamente que el modelo fue entrenado con el pipeline de Piper TTS (`rhasspy/piper`) y que se trata de una voz femenina para arabe emirati a 22050 Hz. No se registra el backbone concreto (tipo de acustico, VITS u otra variante), ni el numero de parametros, ni los datos de entrenamiento, ni si hubo fases de alineamiento forzado, adaptacion o ajuste fino con datos del dialecto. Todos esos apartados aparecen como no disponibles en la informacion proporcionada.
+La model card no describe la arquitectura interna ni el pipeline de inferencia: unicamente indica que el modelo es una voz Piper TTS entrenada para arabe emirati con voz femenina mediante el pipeline de entrenamiento de Piper TTS (repositorio `rhasspy/piper`). Piper es un sistema TTS de extremo a extremo basado en neural TTS con exportacion a ONNX para inferencia rapida en CPU, pero el numero de parametros, la estructura exacta (VITS, VITS modificado u otra) y la configuracion de fonemizacion no se detallan en la informacion disponible.
 
-En cuanto a la procedencia, la model card del espejo es explicita: "Backbone. Not recorded", "Tokenizer export. Not recorded" y "Verification. Not yet verified". Senala ademas que no se ha ejecutado ninguna prueba de descarga y carga del artefacto. `RECORD.json` registra el repositorio upstream pero no su revision, lo que se describen como un hueco en el registro de integridad. El apartado "Loadable weights" lista un unico fichero necesario para el cargador: `arabic-emirati-female-model.onnx`, de 63.516.686 bytes.
+El apartado de provenance de la model card es explicitamente incompleto: el backbone y el origen del export del tokenizer figuran como "not recorded", y la verificacion de carga se marca como "not yet verified". Tampoco se declara el corpus de entrenamiento, el numero de horas de audio, la composicion del dataset, ni si se aplicaron etapas de ajuste como RLHF o DPO (no aplicables en un TTS, pero no se documenta nada). El espejo anade que `RECORD.json` registra el repositorio original sin revision, lo que supone una laguna en el registro de integridad. No consta ningun proceso de cuantizacion, destilacion ni decodificacion especulativa.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) de un solo hablante: voz femenina en arabe emirati.
-- Generacion de audio a 22050 Hz en formato WAV mediante `piper` CLI o `piper-tts` en Python.
-- Inferencia local ligera: el peso ONNX de 60,6 MiB permite ejecucion en CPU y en dispositivos con poca memoria.
-- No se documentan capacidades de clonacion de voz, control de estilo, emocion o prosodia ajustable.
-- No se documenta soporte de tool calling, agentes, vision, audio de entrada ni razonamiento de multiples pasos (no aplica a un modelo TTS).
-- Modo thinking: no aplica.
+- Sintesis de texto a voz (text-to-speech) para arabe con dialecto emirati.
+- Voz femenina entrenada especificamente con ese registro dialectal.
+- Salida de audio a 22.050 Hz en formato WAV, mediante CLI de Piper o la libreria Python `piper-tts`.
+- Uso por linea de comandos (`piper --model arabic-emirati-female-model.onnx --output_file output.wav`) y por API Python (`PiperVoice.load`).
+- Inferencia en ONNX Runtime, lo que permite ejecucion en CPU sin dependencia de GPU.
+- No soporta tool calling, function calling ni agentes: no es un modelo de lenguaje.
+- No soporta vision, audio de entrada, razonamiento multi-paso ni modo "thinking".
+- No se documenta soporte multilingue: unico idioma declarado, `ar`.
 
 ## Casos de uso
 
-- Narracion de contenidos en dialecto emirati: el modelo permite renderizar guiones y textos en voz femenina emirati a 22050 Hz, util para audiolibros locales, tutoriales y material divulgativo dirigido a audiencia de los Emiratos.
-- Interfaces de voz para aplicaciones moviles o web ejecutadas en cliente: con un ONNX de 60,6 MiB y soporte de CPU, puede desplegarse en dispositivos sin GPU para leer dinamicas de pantalla o avisos.
-- Atencion al cliente automatizada en arabe emirati: como capa TTS en un pipeline de chatbot de voz, sintetizando las respuestas del sistema con un dialecto local; se integraria con el backend conversacional mediante `piper-tts`.
-- Locucion para contenidos audiovisuales y corporativos: generacion de voces en off para videos institucionales, e-learning o anuncios dirigidos al mercado de los Emiratos, evitando costes de estudio de grabacion.
-- Accesibilidad: lectura en voz alta de noticias, mensajes o formularios en arabe para personas con discapacidad visual o lectora, dado el reducido coste computacional del modelo.
-- Prototipado rapido de asistentes de voz: la API de Piper (`PiperVoice.load` y `synthesize_wav`) permite iterar sobre dialogos y prompts de voz en minutos, sin infraestructura GPU.
-- Generacion de datos sinteticos de audio en arabe emirati: producir muestras de voz para entrenar o evaluar sistemas ASR, clasificadores de dialecto o detectores de voz, teniendo en cuenta la licencia MIT.
+- Aviisos y anuncios en arabe emirati para aplicaciones de movilidad y transporte: el modelo genera locuciones a 22.050 Hz en CPU, lo que permite sintetizar avisos como "llega a la parada en dos minutos" sin salida a servicios de nube y con coste marginal nulo por peticion.
+- Atencion al cliente por voz en el sector financiero y de servicios publicos en Emiratos: el audio sintetizado se usa como capa de respuesta en IVR; al ser models ligeros de 63 MB ONNX, puede desplegarse en el mismo servidor de telefonica sin GPU.
+- Accesibilidad y lectura en pantalla en arabe emirati: integracion en aplicaciones web o moviles que necesitan leer contenido en tiempo real con una voz femenina local, aprovechando la inferencia en dispositivo para no enviar texto del usuario a terceros.
+- Generacion de narracion para contenido audiovisual y e-learning en dialecto emirati: produccion por lotes de pistas de voz para videos, cursos y demos de producto, con control total del pipeline en local mediante el CLI de Piper.
+- Pruebas automaticas de sistemas de reconocimiento de voz: el modelo sirve como generador de datos sinteticos etiquetados para evaluar ASR en arabe emirati, creando pares texto-audio reproducibles en CI.
+- Prototipado de asistentes de voz en arabe: su huella de 0,1 GB y ejecucion en CPU lo hacen adecuado para prototipos en portatiles o en dispositivos embebidos antes de invertir en un modelo de voz comercial.
+- Preservacion y difusion de contenido en dialecto emirati: locucion de textos para archivos, audioguias en museos o contenidos educativos que requieren una voz femenina regional consistente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MOS, WER, latencia, throughput ni comparativas con otras voces Piper.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MOS (Mean Opinion Score), WER, comparativas de inteligibilidad ni metricas de latencia. El autor del espejo indica explicitamente que no ha ejecutado el modelo ("the estate has not run this model") y que la verificacion de carga no se ha realizado.
+
+| Metrica | Resultado |
+|---|---|
+| MOS / calidad percibida | no disponible |
+| WER / inteligibilidad | no disponible |
+| Latencia por frase | no disponible |
+| Uso de memoria en inferencia | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del ONNX (60,6 MiB), la inferencia cabe holgadamente en memoria de CPU y en cualquier GPU consumer con varios cientos de megabytes libres.
-- GPU recomendadas: no disponible; el modelo no requiere GPU por diseno de Piper y puede ejecutarse solo en CPU.
-- Cabe en consumer GPU: si, practicamente en cualquier GPU moderna; probablemente tambien en entornos integrados sin GPU dedicada.
-- Opciones de despliegue: CLI de Piper (`echo "مرحبا" | piper --model arabic-emirati-female-model.onnx --output_file output.wav`), `piper-tts` en Python (`PiperVoice.load` y `synthesize_wav`) y, en general, cualquier runtime compatible con ONNX.
-- Latencia y throughput estimados: no disponibles; la model card no publica medidas.
-- Verificacion: la model card indica que no se ha ejecutado ninguna prueba de descarga y carga sobre este artefacto ("Not yet verified").
+- VRAM estimada para inferencia: no disponible de forma oficial; al ser un ONNX de 63.516.686 bytes, la inferencia suele ejecutarse en CPU con memoria RAM del orden de cientos de MB, muy por debajo de cualquier GPU moderna.
+- GPU recomendadas: no se requiere GPU. Cualquier CPU de escritorio o movil con ONNX Runtime deberia poder ejecutarlo; no hay recomendaciones de A100, H100 ni RTX 4090 porque el modelo es de tamano reducido y no las necesita.
+- Cabe en consumer GPU y tambien en dispositivos sin GPU (Raspberry Pi, moviles, contenedores pequenos), siempre que el runtime ONNX y el stack de Piper esten soportados.
+- Opciones de despliegue: Piper CLI, libreria Python `piper-tts` y, por extension, cualquier runtime compatible con ONNX Runtime. No se documenta integracion con vLLM, TGI, llama.cpp ni Ollama, que no son aplicables a un TTS.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Tamano de repo: 0,1 GB, con un unico fichero de pesos de 63.516.686 bytes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Contexto / salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ExclusiveMoviesOfficial/arabic-emirati-female-piper` (este) | ONNX de 63.516.686 bytes; parametros no disponibles | no aplica (TTS) | no disponible | MIT (segun fuente original) | Hub, espejo de `vadimbelsky/arabic-emirati-female-piper` |
-| `vadimbelsky/arabic-emirati-female-piper` (upstream) | mismo artefacto ONNX | no aplica (TTS) | no disponible | MIT | Hub |
-| Otras voces Piper para arabe | no disponible en la informacion | no aplica | no disponible | segun cada modelo | no disponible |
+| ExclusiveMoviesOfficial/arabic-emirati-female-piper | Piper TTS (ONNX), voz femenina emirati | arabe (emirati) | TTS a 22.050 Hz; limite de contexto no declarado | MIT | Hub de Hugging Face, espejo de `vadimbelsky/arabic-emirati-female-piper` |
+| vadimbelsky/arabic-emirati-female-piper | Piper TTS (ONNX), origen del espejo | arabe (emirati) | TTS a 22.050 Hz | MIT | Hub de Hugging Face (upstream) |
+| Otros modelos Piper para arabe | Piper TTS (ONNX) | arabe (voz/variante no determinada) | TTS a 22.050 Hz | no disponible | Hub de Hugging Face; datos concretos no disponibles en la informacion proporcionada |
 
-No se dispone en la informacion proporcionada de modelos comparables adicionales con datos verificables (parametros, contexto, benchmarks o licencia) para establecer una comparativa cuantitativa.
+No se dispone de datos de rendimiento comparativo (MOS, WER) entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a licencia, formato e idioma.
 
 ## Limitaciones y advertencias
 
-- Es un espejo no verificado: la model card declara "Not yet verified", sin prueba de descarga y carga; el registro (`RECORD.json`) no anota la revision upstream usada para los pesos. Conviene verificar el fichero ONNX contra el upstream antes de llevarlo a produccion.
-- Procedencia del backbone y del tokenizer no registradas: no se puede auditar con que datos se entreno ni la composicion del corpus, lo que impide evaluar sesgos derivados de los mismos.
-- Cobertura linguistica limitada: un unico idioma y un unico dialecto (emirati) y una unica voz femenina; no hay control de hablante ni de prosodia documentado.
-- Riesgo de alucinacion acustica y errores de pronunciacion: los sistemas TTS pueden generar artefactos en palabras poco frecuentes, nombres propios o mezcla de arabe y latin; no hay datos de calidad para acotar el riesgo.
-- Licencia MIT declarada: permite uso comercial y modificaciones, pero la model card advierte de que la fuente original no indica titular de copyright y de que la licencia del repositorio espejo no aplica a los pesos. Conviene conservar `LICENSE-MIT.txt` y `MIRROR-NOTICE.md`.
-- Reputacion del repositorio: 360 descargas y 0 likes, con un autor de espejos; para uso en produccion se recomienda contrastar con el repositorio upstream e incorporar validacion propia de audio.
-- No hay benchmarks: sin datos de MOS ni WER, la calidad de sintesis frente a alternativas comerciales o abiertas no es cuantificable.
-- Advertencia de integridad: la revision indicada en la model card y la ausencia de revision en `RECORD.json` dejan abierto un hueco en la trazabilidad del artefacto.
+- Es un espejo, no un modelo entrenado por el publicador: los pesos provienen de `vadimbelsky/arabic-emirati-female-piper` en la revision `f89f1aec8e6486871ffdf8d878c5a39eaf918d60` y no se ha verificado su carga ("not yet verified").
+- La model card del upstream no documenta el titular del copyright, el backbone de entrenamiento ni el export del tokenizer; la procedencia de los datos de entrenamiento es desconocida.
+- `RECORD.json` registra el repositorio original pero no la revision, laguna reconocida por el propio autor del espejo.
+- La licencia MIT que se aplica es la declarada por el repositorio upstream; la del espejo no es aplicable a esos pesos. Antes de uso comercial conviene conservar el aviso de licencia y verificar los terminos del origen.
+- Riesgo de alucinacion no aplicable en sentido estricto (no genera texto), pero si existen riesgos de pronunciacion incorrecta, omision de segmentos o artefactos acusticos en textos fuera del dominio dialectal emirati; no hay evaluacion publicada de esto.
+- Unico idioma declarado: arabe. Probable degradacion con arabe estandar (MSA) o con otros dialectos (egipcio, levantino, magrebi), no cuantificada.
+- No hay limite de contexto declarado para la sintesis; textos muy largos deben trocearse manualmente en frases para evitar cortes y desalineaciones de prosodia.
+- No se documenta el fichero de configuracion del voice (`config.json` de Piper) ni un proceso de cuantizacion; el loader espera los ficheros que el autor liste, actualmente solo el ONNX.
+- Al ser un modelo de voz entrenado con datos no publicados, puede contener sesgos de habla derivados de la voz de referencia y de la composicion del corpus; no hay auditoria disponible.
+- No hay integracion documentada con servidores de inferencia de alto rendimiento; para produccion con alta concurrencia habria que construir el servicio alrededor de ONNX Runtime y Piper.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/arabic-emirati-female-piper
-- Repositorio upstream: https://huggingface.co/vadimbelsky/arabic-emirati-female-piper
-- Repositorio Piper TTS (rhasspy/piper): https://github.com/rhasspy/piper
+- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/arabic-emirati-female-piper
+- Modelo original (upstream): https://huggingface.co/vadimbelsky/arabic-emirati-female-piper
+- Repositorio Piper TTS: https://github.com/rhasspy/piper

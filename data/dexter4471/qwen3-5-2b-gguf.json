@@ -22,13 +22,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 1,
-  "downloads_30d": 380,
+  "likes": 2,
+  "downloads_30d": 467,
   "trending_score": 0,
   "parameters": 1942653248,
   "parameters_human": "1.94B",
-  "storage_bytes": 962796758860,
-  "storage_human": "962.8 GB",
+  "storage_bytes": 1449073358168,
+  "storage_human": "1449.1 GB",
   "context_length": 262144,
   "base_model": "Qwen/Qwen3.5-2B",
   "formats": [

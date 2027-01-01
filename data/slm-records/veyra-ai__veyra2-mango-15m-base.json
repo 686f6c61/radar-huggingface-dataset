@@ -1,0 +1,135 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/veyra-ai__Veyra2-Mango-15M-Base",
+  "slug": "slm-records-veyra-ai__veyra2-mango-15m-base",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/veyra-ai__Veyra2-Mango-15M-Base",
+  "created_at": "2026-12-31T20:54:59.000Z",
+  "updated_at": "2026-12-31T20:55:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "causal-lm",
+    "base-model",
+    "veyra",
+    "small-language-model",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15735168,
+  "parameters_human": "15.7M",
+  "storage_bytes": 222847270,
+  "storage_human": "223 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "SciCloze-900",
+      "metric": "Accuracy",
+      "value": 36.78
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "SciQ",
+      "metric": "Accuracy",
+      "value": 65.4
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "SciQ",
+      "metric": "Normalized Accuracy",
+      "value": 58.8
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "PIQA",
+      "metric": "Normalized Accuracy",
+      "value": 58
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "ARC-Easy",
+      "metric": "Normalized Accuracy",
+      "value": 37.16
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "ARC-Challenge",
+      "metric": "Normalized Accuracy",
+      "value": 22.87
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "HellaSwag",
+      "metric": "Normalized Accuracy",
+      "value": 27.73
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "Winogrande",
+      "metric": "Accuracy",
+      "value": 50.99
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "OpenBookQA",
+      "metric": "Accuracy",
+      "value": 14.2
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "OpenBookQA",
+      "metric": "Normalized Accuracy",
+      "value": 26.2
+    },
+    {
+      "task": "Question Answering",
+      "dataset": "BoolQ",
+      "metric": "Accuracy",
+      "value": 54.68
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "ArithMark-2.0",
+      "metric": "Accuracy",
+      "value": 28.08
+    },
+    {
+      "task": "Multiple Choice",
+      "dataset": "ArithMark-3.0",
+      "metric": "Accuracy",
+      "value": 34.9
+    }
+  ],
+  "sources": []
+}

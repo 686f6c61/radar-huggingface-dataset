@@ -5,17 +5,18 @@
   "author": "IndrasMirror",
   "url": "https://huggingface.co/IndrasMirror/Qwen3.8-Flash-Next-Swift-1.5-XQ-Uncensored",
   "created_at": "2026-10-29T05:57:58.000Z",
-  "updated_at": "2026-12-03T18:05:01.000Z",
+  "updated_at": "2026-12-31T22:19:10.000Z",
   "license": "indras-mirror-xq-license-1.2",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "xolotl",
   "languages": [
     "en",
     "zh",
     "code"
   ],
   "tags": [
+    "xolotl",
     "gguf",
     "qwen",
     "qwen3.8",
@@ -26,7 +27,6 @@
     "mixed-precision",
     "uncensored",
     "strata",
-    "xolotl",
     "consumer-gpu",
     "text-generation",
     "en",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 14,
-  "downloads_30d": 5654,
+  "downloads_30d": 5091,
   "trending_score": 0,
   "parameters": 17920,
   "parameters_human": "17920",

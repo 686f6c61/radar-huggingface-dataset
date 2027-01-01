@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "abhineet123/river_ice_segmentation",
+  "slug": "abhineet123-river_ice_segmentation",
+  "author": "abhineet123",
+  "url": "https://huggingface.co/abhineet123/river_ice_segmentation",
+  "created_at": "2026-03-28T22:36:47.000Z",
+  "updated_at": "2027-01-01T01:34:05.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8777940431,
+  "storage_human": "8.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

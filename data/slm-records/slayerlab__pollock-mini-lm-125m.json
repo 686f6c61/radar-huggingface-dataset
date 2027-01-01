@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/SlayerLab__pollock-mini-lm-125m",
+  "slug": "slm-records-slayerlab__pollock-mini-lm-125m",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/SlayerLab__pollock-mini-lm-125m",
+  "created_at": "2026-12-31T21:13:55.000Z",
+  "updated_at": "2026-12-31T21:13:58.000Z",
+  "license": "mixed-upstream-dataset-terms",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "pollock",
+    "text-generation",
+    "causal-lm",
+    "gpt2",
+    "nanogpt",
+    "swiglu",
+    "bpe",
+    "educational",
+    "base-model",
+    "custom_code",
+    "en",
+    "dataset:SlayerLab/minimal-en-corpus-5b",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 127975936,
+  "parameters_human": "128.0M",
+  "storage_bytes": 512055858,
+  "storage_human": "512 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Language modeling",
+      "dataset": "Minimal EN validation (full split)",
+      "metric": "Full-validation loss",
+      "value": 2.4507743919
+    },
+    {
+      "task": "Linguistic minimal pairs",
+      "dataset": "BLiMP",
+      "metric": "Accuracy",
+      "value": 0.780358209
+    },
+    {
+      "task": "Language modeling",
+      "dataset": "LAMBADA OpenAI",
+      "metric": "Accuracy",
+      "value": 0.3132156026
+    },
+    {
+      "task": "Language modeling",
+      "dataset": "LAMBADA OpenAI",
+      "metric": "Perplexity",
+      "value": 42.073792848
+    },
+    {
+      "task": "Multiple-choice completion",
+      "dataset": "HellaSwag",
+      "metric": "Normalized accuracy",
+      "value": 0.3043218482
+    },
+    {
+      "task": "Physical commonsense reasoning",
+      "dataset": "PIQA",
+      "metric": "Normalized accuracy",
+      "value": 0.6169749728
+    },
+    {
+      "task": "Science question answering",
+      "dataset": "SciQ",
+      "metric": "Normalized accuracy",
+      "value": 0.643
+    },
+    {
+      "task": "Grade-school science questions",
+      "dataset": "ARC-Easy",
+      "metric": "Normalized accuracy",
+      "value": 0.4255050505
+    },
+    {
+      "task": "Science challenge questions",
+      "dataset": "ARC-Challenge",
+      "metric": "Normalized accuracy",
+      "value": 0.247440273
+    }
+  ],
+  "sources": []
+}

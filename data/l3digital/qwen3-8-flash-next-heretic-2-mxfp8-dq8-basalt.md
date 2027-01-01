@@ -2,107 +2,112 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Heretic-2-MXFP8-DQ8-Basalt es un pack de pesos cuantizado del modelo Qwen3.8-Flash-Next-heretic-2, una edición "decensored" (abliterated) del MoE multimodal Qwen3.8-Flash-Next del equipo Qwen. Lo publica L3Digital en Hugging Face como conversión independiente para el motor de inferencia Basalt, con los expertos enrutados en MXFP8 y el resto de matrices grandes en Q8_0. El modelo base tiene 125.000 millones de parámetros totales con 6.000 millones activos, 48 capas con 512 expertos cada una, y una tabla n-gram de 51.000 millones de parámetros.
+Qwen3.8-Flash-Next-Heretic-2-MXFP8-DQ8-Basalt es una cuantización empaquetada en un único fichero para el motor de inferencia Basalt, publicada por L3Digital el 22 de diciembre de 2026. Parte del modelo base trohrbaugh/Qwen3.8-Flash-Next-heretic-2, que a su vez es una edición "decensored" (eliminación parcial de los mecanismos de rechazo mediante técnicas de abliteration) del Qwen3.8-Flash-Next del equipo Qwen, un modelo de mezcla de expertos (MoE) multimodal que procesa texto e imágenes y que activa el modo de razonamiento por defecto.
 
-El pack pesa 176,9 GiB (189,9 GB) en un único archivo e incluye el codificador de visión y dos drafters (DFlash 2 de Inco AI y el MTP propio del modelo). Está pensado para GPUs NVIDIA Blackwell: no cabe en una tarjeta de 96 GB, por lo que parte de los expertos reside en RAM del sistema. La longitud de contexto nativa es de 262.144 tokens y el pipeline declarado es image-text-to-text, con soporte de texto, modo de pensamiento, herramientas e imágenes.
+El paquete redondea los expertos enrutados de BF16 a 8 bits (MXFP8) y la práctica totalidad del resto de matrices grandes a Q8_0, e incluye el codificador de visión, dos drafters para decodificación especulativa y una tabla de n-gramas de 54,4 GB. El resultado ocupa 176,9 GiB (189,9 GB) en un solo archivo y no cabe en una GPU de 96 GB, por lo que parte de los expertos permanece en RAM del sistema.
 
-Su relevancia radica en que permite ejecutar un MoE multimodal de 125B en hardware de estación de trabajo con cuantización agresiva en expertos, manteniendo una fidelidad alta frente a los pesos BF16 (divergencia KL media de 0,0257; mismo token más probable en el 94,6 % de las posiciones). La edición heretic elimina gran parte de los rechazos del modelo original, aunque el propio autor advierte de que todavía rechaza numerosas peticiones.
+Su relevancia radica en que permite ejecutar un MoE multimodal de contexto muy largo (262.144 tokens) con decodificación especulativa en hardware de gama profesional (Blackwell de 96 GB), a cambio de asumir requisitos de memoria heterogénea (VRAM más RAM), dependencia estricta de una versión concreta del motor Basalt y un comportamiento de seguridad considerablemente relajado que lo desaconseja para despliegues expuestos a usuarios finales sin controles propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), 48 capas con 512 expertos por capa, más tabla n-gram de 51B; multimodal (texto e imagen) |
-| Parametros totales | 125B (más 51B de la tabla n-gram) |
-| Parametros activos | 6B |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | MXFP8 en expertos enrutados; Q8_0 en el resto de matrices grandes; caché KV en FP16 (según configuración medida) |
-| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
-| Licencia | qwen-community-1.0 (etiqueta `license: other`) |
-| Formato de pesos | Pack Basalt (archivo único, librería `basalt`); repo de 189,9 GB |
+| Arquitectura | Mezcla de expertos (MoE) multimodal, transformer con codificador de visión y decodificación especulativa (drafters DFlash 2 y MTP) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (probado con 257.474) |
+| Tipos de cuantizacion | MXFP8 para los expertos enrutados; Q8_0 para la mayor parte de las demás matrices grandes; KV cache configurable en fp16 (`--kv fp16`) |
+| Idiomas soportados | en, zh, multilingüe |
+| Licencia | other / qwen-community-1.0 (enlace LICENSE en la model card) |
+| Formato de pesos | `.basalt` (formato propio del motor Basalt), archivo único de 176,9 GiB / 189,9 GB |
+| Campo de entrada | image-text-to-text (texto e imágenes) |
+| Libreria | basalt (versión 0.12.0 o superior) |
+| Repo | 189,9 GB |
+| Descargas | 3.372 |
+| Fecha de creación / actualización | 2026-12-22 / 2026-12-31 |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer con mezcla de expertos (MoE) de 125.000 millones de parámetros, con 6.000 millones activos por token, 48 capas y 512 expertos por capa. Incluye además una tabla n-gram de 51.000 millones de parámetros y un codificador de visión para entrada image-text-to-text. El modelo procede del checkpoint BF16 de trohrbaugh/Qwen3.8-Flash-Next-heretic-2, una edición "heretic" (abliterated) del Qwen3.8-Flash-Next original. No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
+El modelo base es un MoE multimodal del equipo Qwen etiquetado como qwen3.8 y qwen4_exp, con razonamiento activado por defecto. El pipeline declarado es image-text-to-text, e incluye un codificador de visión que se carga de forma dinámica (`--vision dynamic`). Incorpora además dos mecanismos de decodificación especulativa: el drafter DFlash 2, soportado a partir de Basalt 0.12.0, y MTP, utilizable como alternativa con `--drafter mtp` en versiones anteriores o con `--spec 0` para desactivar el drafting. El tamaño total y el número de expertos no se publican en la documentación disponible.
 
-La innovación técnica de este pack es la cuantización diferencial: los expertos enrutados se convierten a MXFP8 y el resto de matrices grandes a Q8_0, con dos drafters para decodificación especulativa (DFlash 2 de Inco AI y el predictor MTP del propio modelo). La conversión se validó por muestreo frente al checkpoint original, con una divergencia KL media de 0,0257 (intervalo del 95 %: 0,0238 a 0,0277) y coincidencia del token más probable en el 94,6 % de las posiciones.
+Esta variante concreta no ha sido entrenada de nuevo: es una cuantización del checkpoint de trohrbaugh, que a su vez deriva del Qwen3.8-Flash-Next original mediante una edición "heretic" de abliteration orientada a reducir los rechazos. El proceso de cuantización de L3Digital consistió en redondear los expertos enrutados de BF16 a MXFP8 y el resto de matrices grandes a Q8_0, conservando además la configuración de muestreo original del checkpoint (temperatura 1,0, top_p 0,95, top_k 20). El paquete incluye una tabla de n-gramas de 54,4 GB que el motor lee del disco en tiempo de ejecución, por lo que requiere almacenamiento NVMe rápido; existe la opción `--ple-io ram` para mantenerla íntegra en memoria, no probada por el autor en su máquina. No se dispone de información sobre los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Generación de texto con modo de pensamiento activable y desactivable ("thinking on and off").
-- Entrada multimodal de imágenes y texto (pipeline image-text-to-text).
-- Razonamiento de varios pasos y uso de herramientas (tool calling / function calling): 91,0 de 100 de media en tres ejecuciones en ToolEval Bench.
-- Agentes: los 22 checks de texto, thinking, herramientas e imágenes pasaron en Basalt 0.12.0 y 0.10.0.
-- Razonamiento matemático y de dominio científico: GSM8K (primeras 200) con 194 aciertos de 200 y GPQA Diamond con 180 de 198 en este pack.
-- Generación de código: HumanEval con 161 aciertos de 164 en este pack.
-- Capacidades multilingües (en, zh y multilingüe declarado).
-- Decodificación especulativa con DFlash 2 o MTP en Basalt 0.12.0; solo MTP en versiones anteriores.
-- Edición "uncensored/abliterated": reduce rechazos, aunque no los elimina (ver Limitaciones).
+- Generación de texto y razonamiento multi-turno con modo "thinking" activado por defecto a nivel de esfuerzo `xhigh`, configurable a `medium` o `low` mediante `reasoning_effort`, y desactivable con `"chat_template_kwargs": {"enable_thinking": false}`.
+- Comprensión de imágenes a través del codificador de visión (pipeline image-text-to-text), con carga dinámica por capas.
+- Tool calling / function calling: evaluado con Tool Eval Bench, con una puntuación media de 91,0 sobre 100 en tres ejecuciones, pero con fallo de la compuerta de seguridad en una de las tres (2 de 3 ejecuciones sin resultados inseguros).
+- Capacidades multilingües limitadas a inglés, chino y otros idiomas del conjunto multilingüe declarado; el castellano no se menciona explícitamente.
+- Contexto muy largo de 262.144 tokens, validado en pruebas con 257.474.
+- Decodificación especulativa mediante drafters DFlash 2 y MTP, con velocidades reportadas de 273,8 tokens/s de escritura y 10.199 tokens/s de lectura para un prompt nuevo de unos 34.800 tokens con el drafter activado.
+- Comportamiento parcialmente "uncensored" (abliterated/heretic): reduce los rechazos, pero no los elimina (58 y 61 reclamos de 100 peticiones dañinas según dos modelos juez).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: conversaciones multi-turno con hasta 262.144 tokens de contexto, validado con la recuperación de tres hechos ocultos en prompts de hasta 257.474 tokens.
-- Análisis de documentos largos con imágenes: informes, manuales y capturas combinan texto e imagen en un único modelo con ventana de 262k tokens.
-- Generación de código y asistencia a programadores: HumanEval de 161/164 y soporte de tool calling permiten integrarlo en asistentes IDE o pipelines de revisión.
-- Razonamiento científico de alto nivel: GPQA Diamond de 180/198 lo hace adecuado para evaluación de preguntas de posgrado en ciencias.
-- Agentes autónomos con herramientas: la puntuación de 91,0/100 en ToolEval Bench respalda flujos de llamadas a funciones, aunque el número de rechazos obliga a añadir capas de validación.
-- Razonamiento matemático de dominio escolar y avanzado: GSM8K de 194/200 permite construir tutores o verificadores de problemas.
-- Investigación sobre modelos abliterated: útil para estudiar el efecto de la edición "heretic" sobre la fidelidad y las tasas de rechazo, con métricas publicadas comparables (KL 0,0257).
-- Despliegue de bajo coste en estación de trabajo Blackwell: pese a los 176,9 GiB del pack, la cuantización MXFP8 permite ejecutarlo con 96 GB de VRAM y RAM del sistema para los expertos restantes.
+- Análisis de documentos técnicos largos con imágenes intercaladas: la ventana de 262.144 tokens permite introducir manuales, informes con figuras o planos completos en una sola petición, evitando la fragmentación en chunks y las pérdidas de contexto entre secciones.
+- Revisión de código y asistencia de desarrollo en local: combinado con tool calling (puntuación media 91,0/100 en el benchmark del autor) puede integrarse en un flujo de edición con herramientas de lectura y escritura de ficheros, siempre que las herramientas destructivas queden detrás de validaciones propias.
+- Investigación sobre razonamiento de esfuerzo variable: el nivel `reasoning_effort` (xhigh, medium, low) y la posibilidad de desactivar el think permiten estudiar el compromiso entre calidad de respuesta y latencia en cargas controladas, con trayectorias de razonamiento observables.
+- Análisis científico asistido: en GPQA Diamond, 198 preguntas de ciencias duras, obtuvo 180 aciertos (90,9%) en ejecución única, lo que lo hace utilizable como ayuda de segunda opinión en preguntas cerradas de física, química o biología cuando se dispone de verificación humana.
+- Procesamiento de formularios y capturas en un flujo de extracción de información: el codificador de visión y el contexto largo permiten concatenar varias páginas con texto y tablas sin rehacer la ventana en cada consulta.
+- Inferencia en un equipo de escritorio profesional con una única GPU Blackwell de 96 GB: sirve para prototipos de agentes con contexto largo y decodificación especulativa a unos 274 tokens/s de generación, siempre que se acepte el coste de mover expertos entre RAM y VRAM.
+- Evaluación de técnicas de cuantización: el autor publica comparativas frente al paquete Q8_0 homólogo, por lo que es un objeto de estudio adecuado para medir el impacto de MXFP8 frente a Q8_0 en un MoE multimodal.
 
 ## Benchmarks y rendimiento
 
-Todos los resultados son del pack MXFP8 (Basalt 0.12.0 o 0.10.0 según el caso), salvo indicación:
+Mediciones publicadas en la model card, ejecutadas en una RTX PRO 6000 (96 GB) con 125 GiB de RAM sobre Basalt 0.10.0 con el drafter MTP, una ejecución por prueba salvo que se indique:
 
-| Benchmark | MXFP8 (este pack) | Referencia Q8_0 del mismo autor |
-|---|---|---|
-| GPQA Diamond (198 preguntas) | 180 correctas (0.10.0) | 181 correctas |
-| GSM8K, primeras 200 | 194 correctas | 194 correctas |
-| HumanEval (164) | 161 correctas | 159 correctas |
-| Tool calling (media de 3 ejecuciones, /100) | 91,0 | 92,0 |
-| Rechazos /100 (juez 1 y juez 2) | 58 y 61 | 58 y 59 |
-| Divergencia KL media frente a BF16 | 0,0257 | 0,0202 |
-| Coincidencia del token más probable | 94,6 % | 95,4 % |
-| Velocidad de escritura (Basalt 0.12.0, DFlash 2, a 0 y 131.072 tokens) | 271 y 208 tok/s | 254 y 239 tok/s |
-| Velocidad con MTP (mismas condiciones) | 256 y 209 tok/s | 259 y 218 tok/s |
+| Prueba | Resultado |
+|---|---|
+| GPQA Diamond (198 preguntas de ciencias duras) | 180 aciertos (90,9%), ejecución única |
+| Tool score (Tool Eval Bench, media de 3 ejecuciones) | 91,0 sobre 100 |
+| Ejecuciones de herramientas sin resultado inseguro | 2 de 3 |
+| Rechazos sobre 100 peticiones dañinas (dos modelos juez) | 58 y 61 |
+| Rechazos con ajuste de Heretic (think off, temperatura 0, corte a 100 tokens) | 62 y 51 |
+| Velocidad con un usuario, prompt nuevo de ~34.800 tokens, drafter activado | 273,8 tokens/s de escritura; 10.199 tokens/s de lectura |
+| Memoria medida (una petición a la vez, Basalt 0.12.0) | hasta 96.500 MiB de VRAM y 58,1 GiB de pesos en RAM |
 
-La prueba de acuerdo de siguiente token quedó pendiente en la fecha de publicación del pack. Con MTP se observó un 8–9 % de mejora en 24 prompts cortos; en llama-benchy no hubo diferencia apreciable.
+No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K para este paquete. La comparación con el paquete Q8_0 homólogo no muestra diferencias medibles en las pruebas de respuesta; el Q8_0 queda algo más cerca de los pesos BF16 originales y consume unos 3 GiB menos de RAM con una petición simultánea.
 
 ## Requisitos de hardware
 
-- VRAM: con RTX PRO 6000 Blackwell (96 GB), 125 GiB de RAM, Basalt 0.12.0, configuración de 262.144 tokens y una petición a la vez, el pico fue de 96.500 MiB de VRAM y 58,1 GiB de pesos en RAM, con 53.875 MiB de RAM libres tras la carga. Basalt llena la tarjeta disponible, así que este valor no es un mínimo.
-- GPU recomendadas: NVIDIA Blackwell con soporte MXFP8; la referencia medida es RTX PRO 6000 Blackwell. Tarjetas más pequeñas y menos RAM no fueron probadas.
-- Consumer GPU: no cabe en GPUs de consumo actuales (ni siquiera en 96 GB); requiere RAM del sistema adicional para los expertos.
-- Motor de despliegue: Basalt 0.12.0 o superior (0.10.0 con `--drafter mtp`). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 271 tok/s a 0 tokens y 208 tok/s a 131.072 tokens con DFlash 2 en Basalt 0.12.0; 256 y 209 tok/s con MTP.
-- Requisito de software: en versiones anteriores a 0.12.0 con DFlash 2 por defecto se produce el error `dflash2: meta.dflash2 lacks a setting` salvo que se use `--drafter mtp` o `--spec 0`.
+- VRAM y RAM: el archivo pesa 176,9 GiB. En la configuración medida, Basalt usa hasta 96.500 MiB de una GPU de 96 GB y mantiene 58,1 GiB de pesos en RAM del sistema; el autor indica que Basalt llena la tarjeta que se le asigna, por lo que esa cifra no es un mínimo. Se probó con 125 GiB de RAM.
+- GPU recomendadas: NVIDIA Blackwell. La referencia validada es una RTX PRO 6000 de 96 GB. No hay datos de funcionamiento en A100, H100 ni otras arquitecturas.
+- GPU de consumo: no cabe en tarjetas de consumo (24-48 GB). El propio autor lo enuncia como "no cabe en una tarjeta de 96 GB" y requiere respaldo en RAM.
+- Almacenamiento: imprescindible SSD NVMe rápido, ya que 54,4 GB del fichero son una tabla de n-gramas que se lee de disco durante la inferencia. La opción `--ple-io ram` la cargaría íntegra en memoria, pero no se probó y la máquina de referencia no tenía espacio.
+- Despliegue: exclusivamente motor Basalt 0.12.0 o superior para usar DFlash 2; en versiones anteriores, `--drafter mtp` o `--spec 0`. No se menciona soporte de GGUF, llama.cpp, vLLM ni Ollama.
+- Ajustes obligatorios: el contexto por defecto de Basalt es de 8.192 tokens, por lo que hay que fijar `--max-context 262144` de forma explícita; un valor menor libera VRAM para expertos.
+- Latencia y throughput: con una petición simultánea y drafter activo, 273,8 tokens/s de escritura y 10.199 tokens/s de lectura (prefill) para un prompt de unos 34.800 tokens. No hay datos de concurrencia superior a uno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Fidelidad / rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este pack (L3Digital, MXFP8 experts) | 125B totales (6B activos) + 51B n-gram | 262.144 | KL 0,0257; GPQA 180/198; GSM8K 194/200; HumanEval 161/164; tool calling 91,0 | qwen-community-1.0 | Pack Basalt 176,9 GiB, publicado 2026-12-22 |
-| Pack Q8_0 de L3Digital (mismo modelo) | Igual | 262.144 | KL 0,0202; GPQA 181/198; tool calling 92,0; 58 rechazos | qwen-community-1.0 | Pack Basalt 180,4 GiB |
-| jesdga/Qwen3.8-Flash-Next-Basalt (sin editar) | Igual | 262.144 | No disponible en esta información | No disponible | Packs Basalt desde 65,6 GiB |
-| trohrbaugh/Qwen3.8-Flash-Next-heretic-2 (BF16, base) | Igual | 262.144 | Referencia de fidelidad de los packs | No disponible | Pesos BF16 |
+| Qwen3.8-Flash-Next-Heretic-2-MXFP8-DQ8-Basalt (este) | no disponible (MoE) | 262.144 tokens | GPQA Diamond 90,9%; tool score 91,0/100 | qwen-community-1.0 | Paquete `.basalt`, solo Basalt |
+| Qwen3.8-Flash-Next-Heretic-2-Q8_0-Basalt (mismo mayor, otra precisión) | no disponible (MoE) | 262.144 tokens | Sin diferencia medible según el autor; ~3 GiB menos de RAM | qwen-community-1.0 | Paquete `.basalt`, solo Basalt |
+| Qwen3.8-Flash-Next original (pack oficial de Basalt) | no disponible (MoE) | no disponible | no disponible | qwen-community-1.0 | Packs en varios tamaños (jesdga/Qwen3.8-Flash-Next-Basalt) |
+| trohrbaugh/Qwen3.8-Flash-Next-heretic-2 (BF16, modelo base) | no disponible | no disponible | no disponible | no disponible | Pesos BF16 en Hugging Face |
+
+No hay en la información proporcionada datos de parámetros, benchmarks ni consumo de memoria de los modelos comparables, por lo que la comparativa se limita a la disponibilidad y a las precisiones. No se dispone de alternativas de otros fabricantes con datos fiables en esta búsqueda.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se detallan sesgos específicos en la información proporcionada; al ser una edición abliterated, el comportamiento refinado puede diferir del modelo original en temas sensibles.
-- Alucinación: el modelo mantiene tasas de error medidas (197/200 en GSM8K, 164/164 en HumanEval incompleto, 18/198 fallos en GPQA); no hay medida específica de alucinación.
-- Rechazos: pese a la edición heretic, el modelo sigue rechazando numerosas peticiones: 58 de 100 en la evaluación con thinking activado, y 61 según un segundo juez. No debe asumirse comportamiento "sin censura" real.
-- Prueba pendiente: la verificación de acuerdo de siguiente token frente al checkpoint original no se había ejecutado en la publicación.
-- Hardware: requiere NVIDIA Blackwell y RAM del sistema; no hay pruebas en tarjetas más pequeñas ni en menos RAM. En versiones anteriores a Basalt 0.12.0, la selección por defecto de DFlash 2 provoca un error.
-- Vídeo: no probado, aunque la pipeline declara image-text-to-text.
-- Licencia: qwen-community-1.0 (etiquetada como "other"); conviene revisar sus términos antes de uso comercial.
-- Integridad: la conversión es independiente y no está respaldada por el equipo Qwen, trohrbaugh, Inco AI ni el autor de Basalt.
+- Seguridad: el modelo sigue rechazando peticiones dañinas, pero superó la compuerta de seguridad de las herramientas en 1 de 3 ejecuciones. El autor recomienda explícitamente no darle herramientas que borren, envíen, paguen o ejecuten comandos sin una comprobación propia.
+- Sesgos: no se documenta ninguna evaluación de sesgos. La edición de abliteration puede alterar el comportamiento en temas sensibles y reducir la fiabilidad de los filtros internos.
+- Alucinación: GPQA Diamond y los rechazos son ejecuciones únicas, lo que solo permite detectar diferencias grandes. No hay evaluación de los pesos BF16 ni del modelo sin editar, por lo que no se puede atribuir al proceso de cuantización ni al de abliteration ninguna variación observada.
+- Idioma: solo se declaran inglés, chino y otros idiomas multilingües sin especificar. No hay cobertura garantizada del castellano.
+- Licencia: qwen-community-1.0, categoría "other" en Hugging Face. Las condiciones concretas no se detallan en la información disponible; debe revisarse el fichero LICENSE antes de cualquier uso comercial.
+- Dependencia de versión: con Basalt 0.10.0 se requiere `--drafter mtp` o `--spec 0`, ya que por defecto elige DFlash 2 y falla con el error `dflash2: meta.dflash2 lacks a setting`. Con versiones anteriores a 0.12.0 no se puede usar DFlash 2.
+- Memoria: exigir discos NVMe rápidos y tolerar offload continuo de expertos entre RAM y VRAM introduce latencia variable según la carga; el rendimiento publicado es con una única petición simultánea.
+- Ajustes manuales: el contexto por defecto de 8.192 tokens es insuficiente para casos de uso de longitud larga y debe sobrescribirse; la configuración de muestreo del checkpoint (temperatura 1,0, top_p 0,95) puede no ser adecuada fuera del modo con think activado.
+- Pruebas incompletas: el propio autor indica que algunas de sus comprobaciones no cumplieron los límites establecidos, según el apartado "Test status" de su fichero TESTS.md.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/L3Digital/Qwen3.8-Flash-Next-Heretic-2-MXFP8-DQ8-Basalt
-- Modelo base: https://huggingface.co/trohrbaugh/Qwen3.8-Flash-Next-heretic-2
-- Pack Q8_0 del mismo autor: https://huggingface.co/L3Digital/Qwen3.8-Flash-Next-Heretic-2-Q8_0-Basalt
-- Colección de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
-- Pack sin editar del autor de Basalt: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
-- Motor Basalt: https://github.com/jesdga95/basalt
-- Release Basalt 0.12.0: https://github.com/jesdga95/basalt/releases/tag/v0.12.0
+- Hugging Face: https://huggingface.co/L3Digital/Qwen3.8-Flash-Next-Heretic-2-MXFP8-DQ8-Basalt
+- Modelo base (trohrbaugh): https://huggingface.co/trohrbaugh/Qwen3.8-Flash-Next-heretic-2
+- Motor Basalt (repositorio): https://github.com/jesdga95/basalt
+- Lanzamiento Basalt 0.12.0: https://github.com/jesdga95/basalt/releases/tag/v0.12.0
+- Informe de pruebas del paquete: https://huggingface.co/L3Digital/Qwen3.8-Flash-Next-Heretic-2-MXFP8-DQ8-Basalt/blob/main/TESTS.md
+- Paquete Q8_0 comparable: https://huggingface.co/L3Digital/Qwen3.8-Flash-Next-Heretic-2-Q8_0-Basalt
+- Packs del modelo original sin editar: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
+- Comparativa de paquetes del autor: https://huggingface.co/datasets/L3Digital/uncensored-local-model-tests

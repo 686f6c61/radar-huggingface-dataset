@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/Nexus-Labs__Nexus-v1-10M",
+  "slug": "slm-records-nexus-labs__nexus-v1-10m",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/Nexus-Labs__Nexus-v1-10M",
+  "created_at": "2026-12-31T21:43:04.000Z",
+  "updated_at": "2026-12-31T21:43:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "small-language-model",
+    "pretrained-from-scratch",
+    "en",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9971968,
+  "parameters_human": "10.0M",
+  "storage_bytes": 39900984,
+  "storage_human": "40 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

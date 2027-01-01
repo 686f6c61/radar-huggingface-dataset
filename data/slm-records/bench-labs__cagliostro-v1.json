@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/bench-labs__cagliostro-v1",
+  "slug": "slm-records-bench-labs__cagliostro-v1",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/bench-labs__cagliostro-v1",
+  "created_at": "2026-12-31T20:56:18.000Z",
+  "updated_at": "2026-12-31T20:56:23.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "small-language-model",
+    "pretrained-from-scratch",
+    "en",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 157411200,
+  "parameters_human": "157.4M",
+  "storage_bytes": 629795557,
+  "storage_human": "630 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

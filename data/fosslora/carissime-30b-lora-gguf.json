@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "fosslora/Carissime-30B-LoRA-GGUF",
+  "slug": "fosslora-carissime-30b-lora-gguf",
+  "author": "fosslora",
+  "url": "https://huggingface.co/fosslora/Carissime-30B-LoRA-GGUF",
+  "created_at": "2027-01-01T02:23:28.000Z",
+  "updated_at": "2027-01-01T02:25:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "llama.cpp",
+    "roleplay",
+    "creative-writing",
+    "en",
+    "base_model:Indexnusrefather/Carissime-30B-LoRA-Safetensors",
+    "base_model:quantized:Indexnusrefather/Carissime-30B-LoRA-Safetensors",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2049835008,
+  "parameters_human": "2.05B",
+  "storage_bytes": 5660798336,
+  "storage_human": "5.7 GB",
+  "context_length": null,
+  "base_model": "Indexnusrefather/Carissime-30B-LoRA-Safetensors",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

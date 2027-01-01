@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "jquessada/FrogGPT_1.7B_v1.0",
+  "slug": "jquessada-froggpt_1-7b_v1-0",
+  "author": "jquessada",
+  "url": "https://huggingface.co/jquessada/FrogGPT_1.7B_v1.0",
+  "created_at": "2026-12-29T18:05:40.000Z",
+  "updated_at": "2026-12-31T18:54:25.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "gguf",
+    "lfm3",
+    "french",
+    "conversational",
+    "fine-tuned",
+    "quantization-aware-training",
+    "text-generation",
+    "fr",
+    "base_model:LiquidAI/LFM3-1.7B",
+    "base_model:quantized:LiquidAI/LFM3-1.7B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1728801600,
+  "parameters_human": "1.73B",
+  "storage_bytes": 4373521696,
+  "storage_human": "4.4 GB",
+  "context_length": 262144,
+  "base_model": "LiquidAI/LFM3-1.7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

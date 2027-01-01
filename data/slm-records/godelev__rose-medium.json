@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/GODELEV__Rose-Medium",
+  "slug": "slm-records-godelev__rose-medium",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/GODELEV__Rose-Medium",
+  "created_at": "2026-12-31T20:54:35.000Z",
+  "updated_at": "2026-12-31T20:54:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "rose_x1",
+    "text-generation",
+    "causal-lm",
+    "custom-architecture",
+    "rose-x1",
+    "rose-medium",
+    "pytorch",
+    "custom_code",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 97820160,
+  "parameters_human": "97.8M",
+  "storage_bytes": 393389483,
+  "storage_human": "393 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

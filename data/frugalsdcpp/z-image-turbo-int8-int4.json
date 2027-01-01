@@ -41,5 +41,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "FrugalSDCPP (FrugalSDCPP) – Models - Hugging Face",
+      "url": "https://huggingface.co/FrugalSDCPP/models",
+      "snippet": "FrugalSDCPP 's models 19. Sort: Recently updated · FrugalSDCPP/FLUX. · FrugalSDCPP/Text-Encoders-INT8-INT4 · FrugalSDCPP/Boogu-Image-Turbo-INT8-INT4 · FrugalSDCPP/ ..."
+    }
+  ]
 }

@@ -2,120 +2,123 @@
 
 ## Resumen
 
-Multilingual review stars (base) es un modelo de clasificación de texto desarrollado por Horizon-Labs que predice la puntuación en estrellas (de 1 a 5) de reseñas de productos, hoteles, restaurantes, aplicaciones, libros o películas en aproximadamente 35 idiomas. Se construye sobre el encoder mmBERT-base de jhu-clsp, un transformer de tipo ModernBERT con 307 millones de parámetros y una ventana de contexto de 8192 tokens, lo que permite procesar reseñas largas sin truncamiento agresivo.
+Horizon-Labs/multilingual-review-stars-base es un modelo de clasificacion de texto (encoder) que predice la puntuacion en estrellas (1 a 5) de resenas de productos, hoteles, restaurantes, aplicaciones, libros o peliculas en aproximadamente 35 idiomas. Lo desarrolla Horizon-Labs sobre el encoder multilingue jhu-clsp/mmBERT-base, con 307,5 millones de parametros y una ventana de contexto de 8.000 tokens.
 
-El modelo resuelve un problema concreto: sustituir a `nlptown/bert-base-multilingual-uncased-sentiment`, el clasificador de estrellas multilingüe de referencia, manteniendo exactamente las mismas etiquetas (`1 star` a `5 stars`) para que la migración no requiera cambios de código. Frente a ese modelo, mejora de forma notable en idiomas fuera de su distribución de entrenamiento (japonés, chino, polaco, árabe), aunque queda ligeramente por detrás en las reseñas Amazon en inglés, alemán, español y francés.
+Su utilidad practica radica en que sirve como sustituto directo de nlptown/bert-base-multilingual-uncased-sentiment sin cambios de codigo, ya que emplea las mismas etiquetas (`1 star` a `5 stars`), pero con licencia Apache-2.0, mayor contexto y mejor cobertura de idiomas no europeos como japones, chino, arabe o polaco. Incluye pesos en safetensors y una variante ONNX cuantizada int8 de 641 MB.
 
-Es relevante ahora porque ofrece una alternativa con licencia Apache-2.0 (frente a la MIT de nlptown, pero con un encoder más moderno y mayor contexto), incluye pesos ONNX con una versión cuantizada int8 de 641 MB que reproduce la etiqueta top del modelo fp32 en el 99,6 % de las reseñas evaluadas, y está pensado para despliegues de inferencia a gran escala donde el coste por petición importa.
+Es relevante ahora porque permite reemplazar un clasificador con licencia MIT y sesgo hacia resenas de productos en seis idiomas por uno con licencia permisiva y evaluacion publica en nueve conjuntos de datos, con mejor MAE global (0,592 frente a 0,716) a costa de menor precision en los conjuntos de Amazon en idiomas que probablemente formaban parte del entrenamiento de nlptown.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder ModernBERT (mmBERT-base), clasificación de secuencia |
+| Arquitectura | Transformer encoder (ModernBERT / mmBERT) |
 | Parametros totales | 307.534.085 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | ONNX int8 (embeddings cuantizados, 641 MB); fp32 ONNX; safetensors fp32 |
-| Idiomas soportados | ~35: en, de, fr, es, pt, it, nl, pl, cs, ro, sv, da, fi, hu, el, ru, uk, tt, tr, ar, fa, ur, he, hi, bn, am, sw, zh, ja, ko, vi, th, id |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.000 tokens |
+| Tipos de cuantizacion | ONNX int8 (model_quantized.onnx, 641 MB) y fp32 |
+| Idiomas soportados | ~35 idiomas: en, de, fr, es, pt, it, nl, pl, cs, ro, sv, da, fi, hu, el, ru, uk, tt, tr, ar, fa, ur, he, hi, bn, am, sw, zh, ja, ko, vi, th, id y multilingual |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT (mmBERT-base) con una cabeza de clasificación de 5 clases que corresponden a las etiquetas `1 star` a `5 stars`. ModernBERT incorpora atención con RoPE, alternancia de capas de atención global y local, y un contexto nativo de 8192 tokens, lo que lo hace adecuado para reseñas largas. El checkpoint base mmBERT está preentrenado de forma multilingüe sobre un amplio conjunto de idiomas, y Horizon-Labs lo afina para la tarea de predicción de estrellas.
+El modelo es un encoder de la familia mmBERT (base de jhu-clsp/mmBERT-base), es decir, un transformer bidireccional de solo encoder con soporte de contexto extendido hasta 8.000 tokens y 307 millones de parametros. Se utiliza para clasificacion de secuencias con cinco etiquetas de salida correspondientes a las puntuaciones de 1 a 5 estrellas, incluyendo una cabeza de clasificacion que devuelve probabilidades por clase.
 
-El entrenamiento utiliza líneas con formato de reseña real extraídas de páginas web de los corpus FineWeb-2 y FineWeb, es decir, texto multilingüe de la web con estructura similar a opiniones de usuarios. La model card menciona un modelo profesor (Qwen3.8-27B) empleado con prompting para generar señales de evaluación comparativa, aunque los detalles completos del pipeline de destilación no están disponibles en la información proporcionada. El modelo se publica con la semilla reportada y con medias de 2 semillas (exactitud 0,536, within-one 0,882, MAE 0,594), lo que indica una validación de estabilidad del entrenamiento.
+El texto de entrenamiento procede de lineas con apariencia de resena extraidas de paginas web de los corpus FineWeb-2 y FineWeb. La model card menciona un modelo profesor Qwen/Qwen3.8-27B usado con prompting en la evaluacion comparativa, lo que apunta a una supervision generada por modelo (destilacion o etiquetado con LLM), aunque los detalles completos del pipeline de entrenamiento no se especifican en la informacion disponible. Se realizo una seleccion de checkpoint previa al lanzamiento con un criterio fijado de antemano: MAE medio al menos 0,05 por debajo del de nlptown y precision exacta no inferior.
 
 ## Capacidades
 
-- Predicción de puntuación en estrellas (1 a 5) para reseñas de productos, hoteles, restaurantes, apps, libros y películas.
-- Salida de distribución de probabilidad completa sobre las 5 clases, lo que permite calcular una puntuación esperada ponderada (útil para medias y dashboards).
-- Clasificación multilingüe en unos 35 idiomas, con especial mejora en idiomas no cubiertos por nlptown (japonés, chino, polaco, árabe).
-- Manejo de reseñas largas gracias a la ventana de 8192 tokens.
-- Compatibilidad directa con `transformers` pipeline de `text-classification` y con las etiquetas de nlptown, sin cambios de código.
-- Exportación ONNX (fp32 e int8) para despliegue en entornos de inferencia optimizados.
-- No soporta tool calling, function calling, agentes ni generación de texto: es un clasificador discriminativo, no un modelo generativo.
-- No dispone de modo thinking ni capacidades de visión o audio.
+- Prediccion de la puntuacion de 1 a 5 estrellas de resenas en texto libre, con distribucion de probabilidad por estrella.
+- Calculo de una puntuacion esperada (media ponderada por probabilidad) adecuada para agregados y paneles de control.
+- Clasificacion de sentimiento derivada de la estrella predicha.
+- Cobertura multilingue de aproximadamente 35 idiomas, incluidos idiomas con alfabetos no latinos (arabe, hebreo, hindi, bengali, chino, japones, coreano, tailandes) y turco, ruso, ucraniano y tataro.
+- Contexto largo de 8.000 tokens para resenas extensas o hilos de comentarios.
+- Compatibilidad con la API de `pipeline` de transformers y con Text Embeddings Inference (tag `text-embeddings-inference` y `endpoints_compatible`).
+- No dispone de tool calling, generacion de texto, capacidades de vision ni modo de razonamiento: es un clasificador puro.
 
 ## Casos de uso
 
-- Monitorización de opiniones a escala: procesar millones de reseñas de múltiples mercados con el ONNX int8 (641 MB) y agregar la puntuación esperada por producto o región para paneles de calidad.
-- Moderación y triaje de reseñas: clasificar automáticamente reseñas negativas (1-2 estrellas) para enrutarlas a atención al cliente, aprovechando el contexto de 8192 tokens para reseñas largas con múltiples quejas.
-- Sustitución directa de nlptown en pipelines existentes: al compartir etiquetas, se puede cambiar el checkpoint sin tocar el código de post-proceso, obteniendo mejoras en mercados asiáticos y de Europa del Este.
-- Analítica de e-commerce internacional: estimar la satisfacción por idioma y país en catálogos con reseñas en japonés, chino, polaco o árabe, donde nlptown rinde claramente peor (MAE 0,948 en japonés frente a 0,555 de este modelo).
-- Investigación en PLN multilingüe: usar el modelo como baseline reproducible para experimentos de análisis de sentimiento ordinal o para comparar con modelos generativos de mayor tamaño.
-- Enriquecimiento de datasets: etiquetar corpus de reseñas sin puntuación explícita para construir conjuntos de entrenamiento o evaluación en idiomas de bajos recursos.
-- Procesamiento por lotes en CPU: la versión int8 ONNX permite desplegar en servidores sin GPU manteniendo la etiqueta top en el 99,6 % de los casos frente al fp32.
+- Monitorizacion de reputacion en comercio electronico: procesar resenas de clientes en decenas de idiomas y calcular la estrella esperada por producto y periodo, usando el modelo como servidor de inferencia con ONNX int8 para alto rendimiento.
+- Analitica de la experiencia del cliente en cadenas hoteleras: clasificar resenas de plataformas de viaje en japones, chino, arabe o polaco, donde modelos alternativos pierden mas de 0,9 puntos de MAE.
+- Enrutado de tickets de soporte: priorizar automaticamente las quejas con predicion de 1 o 2 estrellas para escalado a agentes senior, empleando la etiqueta top como decision por resena.
+- Deteccion de fraude o manipulado de resenas: identificar comentarios cuyo texto sugiere una valoracion muy distinta de la estrella declarada, comparando la prediccion esperada con la nota dada por el usuario.
+- Clasificacion de resenas de aplicaciones moviles en la tienda: integrar el modelo en un pipeline de ingesta que etiquete cada resena nueva en funcion de su idioma, sin necesidad de detectar el idioma antes.
+- Analisis de libros y peliculas: resenas largas de sitios como LABR o Goodreads gracias a la ventana de 8.000 tokens, para informes editoriales de sentimiento por titulo.
+- Etiquetado de datos para entrenar modelos propios: generar pseudoetiquetas de estrella sobre corpus web multilingues con la variante fp32 y filtrar por confianza.
+- Monitorizacion de mercado en plataformas polacas (Allegro) o japonesas (Amazon JP), donde el modelo supera a nlptown con MAE de 0,545 frente a 0,946 en polaco y 0,555 frente a 0,948 en japones.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre nueve conjuntos públicos con puntuaciones reales, ninguno usado en entrenamiento ni en selección de checkpoints.
+Evaluacion en nueve conjuntos publicos con estrellas reales, ninguno usado en entrenamiento ni en la seleccion de checkpoints. Precision exacta = la etiqueta top coincide con la nota; dentro de una estrella = desviacion maxima de uno; MAE = error absoluto medio de la estrella esperada.
 
-| Modelo | Params | Licencia | Exactitud exacta | Within one star | MAE (estrellas) ↓ | MAE: 5 sets fuera de datos de nlptown ↓ | MAE: Amazon en/de/es/fr ↓ |
+| Modelo | Parametros | Licencia | Exacta | Dentro de una | MAE | MAE en 5 conjuntos fuera de nlptown | MAE en Amazon en/de/es/fr |
 |---|---|---|---|---|---|---|---|
 | Este modelo (base) | 307M | Apache-2.0 | 0,537 | 0,884 | 0,592 | 0,634 | 0,541 |
 | multilingual-review-stars-small | 140M | Apache-2.0 | 0,510 | 0,866 | 0,641 | 0,695 | 0,573 |
 | nlptown/bert-base-multilingual-uncased-sentiment | 168M | MIT | 0,503 | 0,865 | 0,716 | 0,897 | 0,490 |
 | LiYuan/amazon-review-sentiment-analysis | 168M | Apache-2.0 | 0,482 | 0,802 | 0,747 | 0,910 | 0,544 |
 | tabularisai/multilingual-sentiment-analysis | 135M | CC-BY-NC-4.0 | 0,357 | 0,816 | 0,877 | 0,940 | 0,799 |
-| Qwen3.8-27B (profesor, con prompting) | 27B | Apache-2.0 | 0,561 | 0,897 | 0,558 | 0,593 | 0,514 |
+| Qwen/Qwen3.8-27B (profesor, con prompting) | 27B | Apache-2.0 | 0,561 | 0,897 | 0,558 | 0,593 | 0,514 |
 
-Resultados por conjunto:
+Desglose por conjunto:
 
-| Conjunto | n | Exacto | Within one | MAE | Exacto (nlptown) | Within one (nlptown) | MAE (nlptown) |
+| Conjunto | n | Este modelo: exacta | Dentro de una | MAE | nlptown: exacta | Dentro de una | MAE |
 |---|---|---|---|---|---|---|---|
-| Amazon (inglés) | 5000 | 0,593 | 0,908 | 0,516 | 0,635 | 0,945 | 0,475 |
-| Amazon (alemán) | 5000 | 0,583 | 0,915 | 0,508 | 0,643 | 0,958 | 0,458 |
-| Amazon (español) | 5000 | 0,536 | 0,896 | 0,559 | 0,596 | 0,950 | 0,513 |
-| Amazon (francés) | 5000 | 0,518 | 0,883 | 0,582 | 0,592 | 0,950 | 0,514 |
-| Amazon (japonés) | 5000 | 0,546 | 0,898 | 0,555 | 0,383 | 0,769 | 0,948 |
+| Amazon (ingles) | 5000 | 0,593 | 0,908 | 0,516 | 0,635 | 0,945 | 0,475 |
+| Amazon (aleman) | 5000 | 0,583 | 0,915 | 0,508 | 0,643 | 0,958 | 0,458 |
+| Amazon (espanol) | 5000 | 0,536 | 0,896 | 0,559 | 0,596 | 0,950 | 0,513 |
+| Amazon (frances) | 5000 | 0,518 | 0,883 | 0,582 | 0,592 | 0,950 | 0,514 |
+| Amazon (japones) | 5000 | 0,546 | 0,898 | 0,555 | 0,383 | 0,769 | 0,948 |
 | Amazon (chino) | 5000 | 0,483 | 0,824 | 0,709 | 0,386 | 0,753 | 0,942 |
-| Yelp (inglés) | 5000 | 0,587 | 0,954 | 0,476 | 0,574 | 0,934 | 0,583 |
+| Yelp (ingles) | 5000 | 0,587 | 0,954 | 0,476 | 0,574 | 0,934 | 0,583 |
 | Allegro (polaco) | 1006 | 0,585 | 0,922 | 0,545 | 0,386 | 0,820 | 0,946 |
-| LABR libros (árabe) | 2935 | 0,404 | 0,751 | 0,882 | 0,328 | 0,709 | 1,067 |
+| LABR resenas de libros (arabe) | 2935 | 0,404 | 0,751 | 0,882 | 0,328 | 0,709 | 1,067 |
+
+Las cifras publicadas corresponden a la semilla liberada; la media de dos semillas para el modelo base es exacta 0,536, dentro de una 0,882 y MAE 0,594. La variante ONNX int8 mantiene la etiqueta top del modelo fp32 en el 99,6 % de 450 resenas de benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia fp32: aproximadamente 1,3 GB solo para pesos (307M parámetros), más activaciones; en la práctica cabe en cualquier GPU con 4 GB o más.
-- VRAM estimada para ONNX int8: en torno a 700 MB de pesos; puede ejecutarse en CPU con memoria RAM modesta.
-- GPUs recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para alto throughput en servidor, A100 o H100 permiten procesar lotes muy grandes, aunque el modelo está sobredimensionado para ellas.
-- Cabe en GPU consumer: sí, en todas las gamas actuales, e incluso en iGPU con la versión int8.
-- Opciones de despliegue: `transformers` pipeline, ONNX Runtime, Text Embeddings Inference (el tag `text-embeddings-inference` está presente), vLLM no aplica por ser un encoder de clasificación, llama.cpp no soporta esta arquitectura.
-- Latencia y throughput: no se han publicado cifras concretas en la información disponible; por el tamaño y la arquitectura ModernBERT se espera un throughput alto en lote, pero no hay datos verificables.
+- VRAM estimada: aproximadamente 0,65 GB con ONNX int8 (embeddings int8), alrededor de 1,3 GB en fp16 y unos 2,5 GB en fp32 para pesos y activaciones con batches moderados.
+- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060, RTX 4090) es mas que suficiente; en entornos de servidor, A100, H100 o L4 ejecutan el modelo con gran margen y permiten batches grandes.
+- Cabe en GPU consumer sin problemas, incluso en GPUs de 4-8 GB, y tambien en CPU para cargas moderadas.
+- Opciones de despliegue: transformers (`pipeline("text-classification")`), ONNX Runtime, Text Embeddings Inference (compatible segun los tags del repositorio), servidores de inferencia compatibles con endpoints. No hay pesos GGUF publicados en la informacion disponible.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; el repo pesa 3,1 GB y la variante int8 de 641 MB esta pensada para reducir coste de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | Licencia | Rendimiento (MAE global) | Disponibilidad |
+| Modelo | Parametros | Contexto | MAE (9 conjuntos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (base) | 307M | 8192 | Apache-2.0 | 0,592 | Hugging Face, ONNX incluido |
-| nlptown/bert-base-multilingual-uncased-sentiment | 168M | 512 | MIT | 0,716 | Hugging Face, ampliamente adoptado |
-| multilingual-review-stars-small | 140M | no disponible | Apache-2.0 | 0,641 | Hugging Face |
-| LiYuan/amazon-review-sentiment-analysis | 168M | 512 | Apache-2.0 | 0,747 | Hugging Face |
+| Horizon-Labs/multilingual-review-stars-base | 307M | 8.000 tokens | 0,592 | Apache-2.0 | Hugging Face, ONNX incluido |
+| Horizon-Labs/multilingual-review-stars-small | 140M | no disponible | 0,641 | Apache-2.0 | Hugging Face |
+| nlptown/bert-base-multilingual-uncased-sentiment | 168M | no disponible | 0,716 | MIT | Hugging Face |
+| LiYuan/amazon-review-sentiment-analysis | 168M | no disponible | 0,747 | Apache-2.0 | Hugging Face |
+| tabularisai/multilingual-sentiment-analysis | 135M | no disponible | 0,877 | CC-BY-NC-4.0 | Hugging Face |
 
-Frente a nlptown, este modelo gana en MAE global (0,592 frente a 0,716) y en los cinco conjuntos fuera de la distribución probable de nlptown (0,634 frente a 0,897), pero pierde en las cuatro colecciones Amazon en inglés, alemán, español y francés (0,541 frente a 0,490). La small es más rápida y ligera, con una penalización de MAE de aproximadamente 0,05 estrellas.
+Frente a nlptown, el modelo de Horizon-Labs gana en MAE global y en idiomas no cubiertos por el entrenamiento de nlptown (japones, chino, polaco, arabe), pero pierde en los conjuntos de Amazon en ingles, aleman, espanol y frances, donde nlptown obtiene un MAE de 0,490 frente a 0,541. Frente a Qwen3.8-27B con prompting, el encoder de 307M queda a 0,034 puntos de MAE con un coste de inferencia muy inferior.
 
 ## Limitaciones y advertencias
 
-- Sesgos: al entrenarse con texto web de FineWeb y FineWeb-2, puede heredar sesgos de género, culturales o de dominio presentes en reseñas online; no se documentan análisis de sesgo específicos.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede asignar con confianza una puntuación incorrecta en reseñas ambiguas, sarcásticas o con sentimiento mixto.
-- Rendimiento desigual por idioma: en árabe (LABR) el MAE es 0,882 y la exactitud 0,404, claramente por debajo de la media; en chino el MAE es 0,709. No debe asumirse calidad homogénea en los 35 idiomas.
-- En las reseñas Amazon en inglés, alemán, español y francés, nlptown sigue siendo más preciso; si el despliegue es solo para esos mercados, la migración no supone una mejora.
-- El contexto de 8192 tokens es amplio, pero reseñas extremadamente largas pueden requerir truncamiento; no se documenta el comportamiento en ese caso.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar los términos de los datasets de evaluación (Yelp, Amazon) si se redistribuyen predicciones derivadas.
-- El modelo está pensado exclusivamente para clasificación de estrellas; no debe emplearse para generación, resumen ni otras tareas sin un nuevo afinamiento.
-- No se han publicado análisis de calibración por idioma ni curvas de fiabilidad, por lo que la puntuación esperada debe validarse en el dominio concreto antes de usarla en producción.
+- Riesgo de alucinacion bajo en el sentido generativo (no genera texto), pero la prediccion de estrella puede ser incorrecta en resenas ambiguas, sarcasticas o mixtas; la precision exacta global es del 53,7 %.
+- Menor rendimiento que nlptown en resenas de Amazon en ingles, aleman, espanol y frances, donde probablemente nlptown fue entrenado; si el dominio principal son esos conjuntos, conviene evaluar ambos modelos con datos propios.
+- El MAE en resenas de libros en arabe (LABR) es de 0,882, el peor resultado del desglose, lo que indica margen de mejora en dominios literarios y en arabe.
+- El entrenamiento usa texto de FineWeb-2 y FineWeb, por lo que puede heredar sesgos de genero, culturales o de dominio presentes en la web; no se documentan analisis de sesgo especificos.
+- La salida es una distribucion de 5 clases; el uso de la etiqueta top para decisiones individuales y de la media ponderada para agregados es una recomendacion del autor: usarla al reves empeora la utilidad practica.
+- Licencia Apache-2.0 permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de cambios.
+- La cuantizacion ONNX int8 se evaluo en 450 resenas y conserva la etiqueta top en el 99,6 % de los casos; validar en el dominio propio antes de sustituir fp32.
+- El modelo no acepta instrucciones ni prompts: es un clasificador cerrado de 5 clases, no un LLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/multilingual-review-stars-base
-- Modelo base mmBERT: https://huggingface.co/jhu-clsp/mmBERT-base
-- Versión small: https://huggingface.co/Horizon-Labs/multilingual-review-stars-small
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Version small: https://huggingface.co/Horizon-Labs/multilingual-review-stars-small
 - Demo en Spaces: https://huggingface.co/spaces/Horizon-Labs/multilingual-review-stars
-- Modelo de referencia nlptown: https://huggingface.co/nlptown/bert-base-multilingual-uncased-sentiment
+- Alternativa sustituida: https://huggingface.co/nlptown/bert-base-multilingual-uncased-sentiment
+- Modelo profesor: https://huggingface.co/Qwen/Qwen3.8-27B
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Dataset Amazon Reviews Classification (MTEB): https://huggingface.co/datasets/mteb/AmazonReviewsClassification
-- Dataset Yelp Review Full: https://huggingface.co/datasets/Yelp/yelp_review_full
-- Dataset Klej Allegro Reviews: https://huggingface.co/datasets/allegro/klej-allegro-reviews
-- Dataset LABR: https://huggingface.co/datasets/mohamedadaly/labr
+- Conjunto AmazonReviewsClassification: https://huggingface.co/datasets/mteb/AmazonReviewsClassification
+- Conjunto Yelp Review Full: https://huggingface.co/datasets/Yelp/yelp_review_full
+- Conjunto Allegro Reviews: https://huggingface.co/datasets/allegro/klej-allegro-reviews
+- Conjunto LABR: https://huggingface.co/datasets/mohamedadaly/labr

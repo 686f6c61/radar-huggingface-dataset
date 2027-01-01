@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Wan2.2-TI2V-5B-INT8-INT4 es una cuantización no oficial del modelo de difusión de vídeo Wan-AI/Wan2.2-TI2V-5B, publicada por el usuario FrugalSDCPP en formato compatible con stable-diffusion.cpp (layout `comfy_quant` de ComfyUI). Convierte texto o una imagen inicial en vídeos cortos sin audio de hasta 8 segundos a 24 fotogramas por segundo, con un peso principal de 2,64 GB en int4 frente a los 10,00 GB del checkpoint fp16 original.
+Wan2.2-TI2V-5B-INT8-INT4 es una cuantización no oficial del modelo de generación de vídeo Wan2.2-TI2V-5B de Wan-AI, publicada por FrugalSDCPP para ejecutar generación de vídeo en PC convencionales mediante stable-diffusion.cpp (FrugalSDCPP). El modelo base genera vídeos cortos sin audio a partir de texto o de una imagen inicial, y esta versión lo comprime a formatos INT8 e INT4 para reducir drásticamente el requisito de VRAM y RAM.
 
-El modelo está pensado para equipos de consumo: la generación cuantizada a int4 se ha verificado en una GeForce RTX 5060 de 8 GB con un Core i3-12100F y 64 GB de RAM, produciendo un clip de 2 segundos a 864x480 en 46 segundos con el Turbo LoRA. Requiere además el codificador de texto umt5_xxl (6,74 GB) y el VAE wan2.2_vae.safetensors, más un LoRA Turbo opcional para reducir de 30 pasos a 4 pasos de muestreo.
+La cuantización se realizó directamente desde los pesos fp16 originales (no desde copias ya comprimidas en fp8), lo que preserva mejor la fidelidad respecto al modelo de referencia. Se publican dos archivos: uno INT8 de 5,10 GB, más fiel al original y pensado para GPU de 16 GB o más, y uno INT4 de 2,64 GB, el más ligero, capaz de ejecutarse en una GPU consumer de 8 GB como la RTX 5060.
 
-La relevancia actual es de acceso: rebaja sustancialmente la barrera de memoria del modelo original para desarrolladores sin GPU de datacenter. Es un paquete de cuantización de la comunidad, no una publicación de los autores de Wan, y la página se encontraba en proceso de subida de archivos en el momento de la consulta.
+Es relevante porque rebaja la barrera de entrada para generación de vídeo por difusión: con el LoRA Turbo, un vídeo de 864x480 y 5 segundos se genera en menos de dos minutos en hardware de gama media. El repo ocupa 7,7 GB y se distribuye bajo licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión para generación de vídeo (base Wan2.2-TI2V-5B); detalles internos no disponibles en la información proporcionada |
-| Parametros totales | 5B (según el nombre del modelo base); número exacto no disponible |
-| Parametros activos | No aplica / no disponible |
-| Longitud de contexto | No disponible (modelo de difusión, no de lenguaje) |
-| Tipos de cuantizacion | INT4 (archivo publicado de 2,64 GB); la model card menciona también int8 y mixto en preparación; cuantización generada desde los pesos fp16 originales |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Modelo de difusión para vídeo (image-to-video / text-to-video), base Wan2.2-TI2V-5B |
+| Parámetros totales | 5B (según nombre del modelo base) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; modelo de vídeo) |
+| Tipos de cuantización | INT8 (5,10 GB) e INT4 (2,64 GB), layout `comfy_quant` (convrot) de ComfyUI |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con layout `comfy_quant` (convrot) de ComfyUI |
+| Formato de pesos | safetensors (`wan2.2_ti2v_5b_fsdcpp_int8.safetensors`, `wan2.2_ti2v_5b_fsdcpp_int4.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantización del modelo de difusión Wan2.2-TI2V-5B, de 5.000 millones de parámetros, orientado a la tarea image-to-video y text-to-video (la etiqueta de pipeline en Hugging Face es `image-to-video`). La cuantización se realizó directamente desde los pesos fp16 completos (`wan2.2_ti2v_5B_fp16.safetensors`, 10,00 GB, reempaquetado por Comfy-Org), no desde copias fp8 ni de otras cuantizaciones previas, según indica el autor.
+El modelo base Wan2.2-TI2V-5B es un modelo de difusión para vídeo que genera clips cortos sin audio a partir de texto o de una primera imagen. Esta release es exclusivamente una cuantización post-entrenamiento: los pesos fp16 originales de Wan-AI se han convertido a INT8 e INT4 mediante la herramienta FrugalSDCPP, sin reentrenamiento ni fine-tuning. Los archivos usan el layout `comfy_quant` (convrot) de ComfyUI y se han verificado únicamente en FrugalSDCPP.
 
-La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens, ni si hubo etapas de entrenamiento con refuerzo o preferencias. Sí se documenta el esquema de inferencia: 4 pasos, CFG 1 y sampler LCM con el Turbo LoRA de Kijai, o bien 30 pasos, CFG 3.5 y sampler Euler sin el LoRA. La salida es de 24 fotogramas por segundo con una duración máxima de 8 segundos, y el autor recomienda el VAE pequeño `taew2_2` para el ejemplo mostrado. Los checksums de los archivos están en `SHA256SUMS`.
+No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada. La cuantización se hizo directamente desde los pesos fp16 (10,00 GB, repackaging de Comfy-Org), no desde una copia fp8 intermedia, lo que reduce la pérdida de calidad acumulada.
 
 ## Capacidades
 
-- Generación de vídeo corto sin audio a partir de texto o de una imagen inicial (text-to-video e image-to-video).
-- Salida a 24 fps con duración configurable de hasta 8 segundos.
-- Resolución de trabajo de 864x480 en el ejemplo verificado por el autor.
-- Modo rápido de 4 pasos mediante el Turbo LoRA (LCM, CFG 1) y modo de mayor calidad de 30 pasos (Euler, CFG 3.5).
-- Ejecución en GPUs de consumo de 8 GB mediante el int4 publicado.
-- Compatible con stable-diffusion.cpp a través de la aplicación FrugalSDCPP.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni audio.
+- Generación de vídeo corto (hasta 8 segundos, 24 fps) a partir de una imagen inicial (image-to-video).
+- Generación de vídeo a partir de texto (text-to-video).
+- Combinación con el LoRA Turbo (Kijai/Wan22-Turbo) para reducir la generación de 30 pasos a 4 pasos.
+- Uso con el VAE pequeño `taew2_2` o con `wan2.2_vae.safetensors`.
+- Salida sin audio (el modelo no genera sonido).
+- No dispone de soporte de tool calling, agentes ni capacidades multilingües documentadas.
 
 ## Casos de uso
 
-- Prototipado de vídeo generativo en portátil o PC doméstico: con un archivo de 2,64 GB en int4 y una GPU de 8 GB, un desarrollador puede iterar prompts e imágenes semilla sin alquilar instancias en la nube; el autor ha medido clips de 2 segundos en 46 segundos en una RTX 5060.
-- Generación de clips para redes sociales: el modo de 4 pasos con Turbo LoRA y 864x480 permite producir piezas cortas de hasta 8 segundos a partir de una imagen de portada, con tiempos de entrega de entre 46 segundos y 3 minutos según la duración.
-- Animación de imágenes fijas para catálogos o presentaciones: la modalidad image-to-video toma una fotografía como primer fotograma y añade movimiento, útil para dar vida a capturas de producto o a ilustraciones estáticas.
-- Pruebas comparativas de cuantización en pipelines de I+D: al haber sido generado directamente desde los pesos fp16, el int4 sirve como punto de referencia para medir la pérdida de fidelidad y detalle frente al original de 10 GB.
-- Integración en herramientas de escritorio con FrugalSDCPP: la aplicación (Windows y Linux, desde la versión 0.3.0) carga los archivos desde las carpetas `models/diffusion_models`, `models/text_encoders`, `models/vae` y `models/loras`, lo que permite montar un flujo de generación local sin servicio externo.
-- Evaluación de requisitos de despliegue antes de escalar: los tiempos medidos en hardware de gama baja permiten estimar el coste computacional que implicaría migrar a GPU de datacenter o a los pesos fp16.
+- Creación de vídeos cortos para redes sociales: animar una imagen fija (por ejemplo una fotografía de producto) en clips de 2 a 5 segundos a 864x480 con el LoRA Turbo, ejecutable en una RTX 5060 de 8 GB.
+- Prototipado de escenas para previsualización en estudio: generar movimientos de cámara y transiciones a partir de storyboards en formato imagen antes de producir el render final.
+- Contenido educativo y presentaciones: convertir diagramas o ilustraciones estáticas en clips explicativos breves para materiales de formación.
+- Pruebas de concepto de pipelines de vídeo en entornos con VRAM limitada: validar prompts, seeds y parámetros de muestreo en INT4 antes de ejecutar la versión INT8 o fp16 en GPU más potente.
+- Generación local sin conexión en equipos de sobremesa: con 2,64 GB el modelo INT4 cabe en máquinas con 8 GB de VRAM y 64 GB de RAM, útil en entornos aislados sin acceso a servicios en la nube.
+- Integración en aplicaciones de escritorio: mediante FrugalSDCPP (Windows y Linux) el modelo se carga y ejecuta desde una interfaz local, sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo de rendimiento es la tabla de tiempos del autor, medida con el archivo int4 en una GeForce RTX 5060 de 8 GB, Core i3-12100F y 64 GB de RAM, con CUDA y a 864x480 desde una imagen con Turbo LoRA:
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento proporcionado es el tiempo de generación en una configuración concreta:
 
-| Tarea | Tiempo |
+| Tarea (INT4, RTX 5060 8 GB, Core i3-12100F, 64 GB RAM, CUDA) | Tiempo |
 |---|---|
-| Clip de 2 segundos | 46 s |
-| Clip de 5 segundos | 1 min 52 s |
-| Clip de 8 segundos | 3 min 10 s |
+| 864x480 desde imagen, 2 segundos, Turbo LoRA | 46 s |
+| 864x480 desde imagen, 5 segundos, Turbo LoRA | 1 min 52 s |
+| 864x480 desde imagen, 8 segundos, Turbo LoRA | 3 min 10 s |
+
+Ajustes recomendados por el autor: 4 pasos, CFG 1 y sampler LCM con LoRA Turbo; 30 pasos, CFG 3.5 y sampler Euler sin LoRA.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no indicada de forma explícita; el archivo int4 ocupa 2,64 GB en disco y el autor lo ejecuta en una GPU de 8 GB junto con el codificador de texto y el VAE, por lo que el total en memoria supera los 2,64 GB del archivo de difusión.
-- GPU verificada: GeForce RTX 5060 de 8 GB, con Core i3-12100F y 64 GB de RAM.
-- Cabe en GPU de consumo: sí, el autor lo demuestra en una GPU de 8 GB.
-- Componentes adicionales necesarios: `umt5_xxl_fp8_e4m3fn_scaled.safetensors` (6,74 GB) en `models/text_encoders`, `wan2.2_vae.safetensors` en `models/vae` y, opcionalmente, el Turbo LoRA de Kijai en `models/loras`.
-- Opciones de despliegue: únicamente FrugalSDCPP (versión 0.3.0 o superior, Windows y Linux), que usa stable-diffusion.cpp. El autor indica que los archivos se han comprobado solo en FrugalSDCPP; no hay datos de compatibilidad con vLLM, llama.cpp, Ollama ni TGI (ninguna de estas herramientas aplica a un modelo de difusión de vídeo).
-- Latencia y throughput: de 46 segundos por clip de 2 segundos a 3 minutos 10 segundos por clip de 8 segundos a 864x480 en el hardware citado, con Turbo LoRA y 4 pasos.
+- VRAM estimada: INT8 de 5,10 GB, recomendado para GPU de 16 GB o más y PC con abundante RAM; INT4 de 2,64 GB, ejecutable en GPU consumer de 8 GB (probado en RTX 5060 8 GB).
+- GPU recomendadas: RTX 5060 8 GB (verificado por el autor en INT4); se presuponen GPU de 16 GB o más para INT8.
+- Cabe en GPU consumer: sí, el INT4 en tarjetas de 8 GB de VRAM; el INT8 requiere GPU de 16 GB o más.
+- Dependencias adicionales: text encoder `umt5_xxl_fp8_e4m3fn_scaled.safetensors` (6,74 GB), VAE `wan2.2_vae.safetensors` o `taew2_2`, y LoRA Turbo opcional.
+- Despliegue: FrugalSDCPP versión 0.3.0 o superior (Windows/Linux). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI al ser un modelo de difusión de vídeo.
+- Latencia: 46 s para 2 s de vídeo, 1 min 52 s para 5 s y 3 min 10 s para 8 s, en la configuración INT4 citada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / salida | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Wan2.2-TI2V-5B-INT8-INT4 (este) | 5B | Vídeo sin audio hasta 8 s, 24 fps | Clip de 2 s en 46 s en RTX 5060 8 GB (int4, Turbo LoRA) | Apache 2.0 | Hugging Face, repo en subida |
-| Wan-AI/Wan2.2-TI2V-5B (fp16 original) | 5B | Vídeo sin audio; misma tarea | No disponible | Apache 2.0 | Pesos fp16 de 10,00 GB reempaquetados por Comfy-Org |
-| LTX-2.3-Distilled-INT8-INT4 (FrugalSDCPP) | No disponible | Vídeo; el autor indica que la imagen es más compleja que la de Wan 2.2 TI2V 5B | No disponible | No disponible en la información proporcionada | Hugging Face |
-
-Según el autor, la calidad de imagen de este modelo es inferior a la de LTX-2.3, pero su consumo de memoria es notablemente menor. No se dispone de comparativas cuantitativas de benchmarks entre estos modelos.
+| Modelo | Parámetros | VRAM / tamaño | Licencia | Notas |
+|---|---|---|---|---|
+| Wan2.2-TI2V-5B-INT8 (este repo) | 5B | 5,10 GB | Apache 2.0 | Mayor fidelidad al original, requiere 16 GB+ |
+| Wan2.2-TI2V-5B-INT4 (este repo) | 5B | 2,64 GB | Apache 2.0 | Menor detalle, ejecutable en 8 GB |
+| Wan-AI/Wan2.2-TI2V-5B (fp16) | 5B | 10,00 GB (repack Comfy-Org) | Apache 2.0 | Referencia original sin cuantizar |
+| LTX-2.3-Distilled-INT8-INT4 (FrugalSDCPP) | no disponible | no disponible | no disponible | Según el autor, mayor calidad de imagen pero más memoria |
+| teklic/Wan2.2_TI2V_5B_INT4 (Comfy-Org) | 5B | no disponible | Apache 2.0 | Otra cuantización INT4 de terceros |
 
 ## Limitaciones y advertencias
 
-- Cuantización no oficial: no es una publicación de los autores de Wan y no cuenta con su respaldo.
-- Fidelidad reducida: el autor advierte de que en int4 la escena se mantiene pero los detalles pequeños pueden diferir del modelo original.
-- Comprobación limitada: los archivos solo se han verificado en FrugalSDCPP; su funcionamiento en otras herramientas que lean el layout `comfy_quant` no está contrastado.
-- Estado de publicación incompleto: en el momento de la consulta la model card indica que los archivos se estaban subiendo y que el int8 y el int4 aparecerían progresivamente; el tamaño del repositorio figura como 0.0 GB.
-- Dependencias externas obligatorias: el codificador de texto umt5_xxl (6,74 GB) y el VAE no se distribuyen en este repositorio; el autor no publica su propia copia del codificador de texto.
-- Sin audio: el modelo genera vídeo mudo.
-- Duración limitada: máximo de 8 segundos por generación.
-- Idiomas no especificados: la información disponible no documenta qué idiomas comprenden los prompts.
-- Riesgo de artefactos y alucinación visual: como todo modelo de difusión, puede producir contenido incoherente o no fiel; no se han publicado tasas de error para esta cuantización.
-- Sesgos: no hay información proporcionada sobre sesgos del modelo original ni de la cuantización.
-- Licencia: Apache 2.0 permite uso comercial, pero los archivos se ofrecen "tal cual", sin garantías, con las limitaciones de responsabilidad de la licencia aplicables también en favor de los autores originales.
+- Cuantización no oficial: no está respaldada por los autores del modelo base.
+- Los archivos solo se han verificado en FrugalSDCPP; no se garantiza su funcionamiento en ComfyUI aunque usen su layout `comfy_quant`.
+- El formato INT4 pierde detalle: la escena se mantiene pero los detalles pequeños pueden diferir del original.
+- El modelo no genera audio.
+- No se dispone de datos sobre sesgos, idiomas soportados ni rendimiento en benchmarks.
+- No se publica copia del text encoder cuantizado por parte del autor; debe descargarse por separado el `umt5_xxl_fp8_e4m3fn_scaled.safetensors` de 6,74 GB.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, se aplican las limitaciones de responsabilidad de la licencia tal como indica el autor.
+- La generación de vídeo de difusión tiene latencia de minutos por clip en hardware consumer; no es apta para aplicaciones en tiempo real.
 
 ## Enlaces
 
-- Repositorio de este modelo en Hugging Face: https://huggingface.co/FrugalSDCPP/Wan2.2-TI2V-5B-INT8-INT4
+- Repositorio Hugging Face: https://huggingface.co/FrugalSDCPP/Wan2.2-TI2V-5B-INT8-INT4
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
-- Pesos fp16 reempaquetados por Comfy-Org: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/tree/main/split_files/diffusion_models
-- Codificador de texto umt5_xxl (fp8): https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/tree/main/split_files/text_encoders
-- VAE de Wan 2.2: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/tree/main/split_files/vae
-- Turbo LoRA de Kijai: https://huggingface.co/Kijai/WanVideo_comfy/tree/main/LoRAs/Wan22-Turbo
-- Aplicación FrugalSDCPP (GitHub): https://github.com/Rogala/FrugalSDCPP
-- Modelo comparable mencionado por el autor (LTX-2.3-Distilled-INT8-INT4): https://huggingface.co/FrugalSDCPP/LTX-2.3-Distilled-INT8-INT4
+- Repack fp16 de Comfy-Org: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/tree/main/split_files/diffusion_models
+- Text encoder (Comfy-Org): https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_Repackaged/tree/main/split_files/text_encoders
+- VAE (Comfy-Org): https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/tree/main/split_files/vae
+- LoRA Turbo (Kijai): https://huggingface.co/Kijai/WanVideo_comfy/tree/main/LoRAs/Wan22-Turbo
+- FrugalSDCPP: https://github.com/Rogala/FrugalSDCPP
+- LTX-2.3-Distilled-INT8-INT4: https://huggingface.co/FrugalSDCPP/LTX-2.3-Distilled-INT8-INT4
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,99 +2,108 @@
 
 ## Resumen
 
-`gemma-4-12b-cymraeg-v6` es un adaptador LoRA de ajuste supervisado (SFT) publicado por EryriLabs sobre `google/gemma-4-12b-it`, orientado a conversacion en gales (cymraeg). El modelo parte de la version instruct de Gemma 4 de 12B, se somete a un preentrenamiento continuado sobre un corpus de texto gales de aproximadamente 307 millones de tokens (de un total de 336 millones) y despues recibe un ajuste supervisado conversacional. El resultado es un asistente que responde en gales natural en lugar de traducir desde el ingles sobre la marcha.
+EryriLabs/gemma-4-12b-cymraeg-v6 es un adaptador LoRA de ajuste supervisado (SFT) para conversación en galés, desarrollado por EryriLabs sobre el modelo base google/gemma-4-12b-it. El objetivo es que el modelo responda de forma natural en galés en lugar de traducir desde el inglés, tras un proceso de preentrenamiento continuado (continued pretraining) sobre unos 307 millones de tokens de texto abierto en galés, que incluye el conjunto completo MADLAD-400 en galés y los corpus de techiaith de la Universidad de Bangor. Combina dos bloques de preentrenamiento continuado (CPT Block A y Block B) con una posterior etapa de SFT conversacional.
 
-La relevancia de esta version radica en la cobertura del preentrenamiento continuado: se ejecuto en dos bloques complementarios (Block A y Block B) sobre mitades disjuntas del corpus, de modo que el segundo bloque parte del modelo fusionado tras el primero y solo consume filas no vistas previamente. El repositorio contiene unicamente el adaptador SFT y el registro de evaluacion; no incluye pesos fusionados en bf16 ni los adaptadores de preentrenamiento continuado, que residen en repositorios privados no publicados. Las builds cuantizadas GGUF se distribuyen por separado.
+El repositorio publicado contiene únicamente el adaptador de SFT, los registros de evaluación y las tarjetas de datos, no los pesos fusionados en bf16 ni los dos adaptadores de preentrenamiento continuado, que nunca se publicaron y se conservan en repositorios privados de checkpoints. Los pesos fusionados cuantizados en GGUF se distribuyen por separado en EryriLabs/gemma-4-12b-cymraeg-v6-GGUF. La relevancia de la ficha radica en que permite evaluar un modelo conversacional en galés con resultados de benchmarks publicados (CymraegBench v0.1 y un conjunto conversacional de 100 prompts) frente al único comparable del mismo orden, BangorAI/Mistral-7B-Cymraeg-Welsh-v2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, `gemma4_unified`), adaptado mediante LoRA/PEFT |
-| Parametros totales | no disponible (el recuento del Hub no esta verificado; no se infiere del tamano del repo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (builds publicadas en `EryriLabs/gemma-4-12b-cymraeg-v6-GGUF`); adaptador en safetensors/PEFT |
-| Idiomas soportados | Gales (cy) y ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); GGUF en repositorio separado |
+| Arquitectura | No disponible (modelo base: google/gemma-4-12b-it; adaptador PEFT/LoRA, tipo de modelo gemma4_unified) |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se publican builds GGUF cuantizados por separado) |
+| Idiomas soportados | cy (gales), en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA PEFT; libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye en tres etapas sobre `google/gemma-4-12b-it`. Primero se aplica un adaptador LoRA de preentrenamiento continuado (CPT Block A) entrenado sobre la primera porcion del corpus, con la tabla de embeddings `embed_tokens` entrenable. Despues se aplica un segundo adaptador (CPT Block B) entrenado sobre la salida fusionada de base mas Block A, restringido a filas que Block A nunca vio, con la tabla de embeddings congelada. Finalmente se aplica el adaptador SFT conversacional que contiene este repositorio. El orden de aplicacion es relevante: Block B se entreno sobre base mas Block A, por lo que aplicarlo directamente sobre el modelo base original produciria un modelo distinto.
+Se trata de un adaptador LoRA de ajuste supervisado (SFT) aplicado sobre google/gemma-4-12b-it. El proceso completo consta de tres etapas encadenadas: (1) CPT Block A, entrenado sobre la primera mitad del corpus de galés con una tabla de embeddings `embed_tokens` entrenada en esta primera fase; (2) CPT Block B, entrenado sobre el modelo base más Block A y restringido a filas que Block A nunca había visto, con la tabla de embeddings congelada; y (3) el adaptador SFT de conversación que se publica en este repositorio. Entre ambos bloques de preentrenamiento continuado cubrieron 307 millones de los 336 millones de tokens del corpus, sin solapamiento de filas.
 
-El corpus de preentrenamiento continuado cubre aproximadamente 307 millones de los 336 millones de tokens disponibles, e incluye el split completo de gales de MADLAD-400 junto con los corpus de techiaith (Universidad de Bangor) y del sector publico gales. La composicion del corpus se documenta en `corpus_manifest.json` y en los ficheros `DATA-CARD`, aunque el corpus en si no se publica. Los adaptadores CPT Block A y Block B se mantuvieron como repositorios privados y nunca se publicaron, por lo que la fusion descrita no es reproducible a partir de fuentes publicas.
+El corpus de preentrenamiento continuado incluye el split completo de galés de MADLAD-400 y los corpus de techiaith de la Universidad de Bangor, además de datos abiertos del sector público galés. El orden de aplicación de los adaptadores es crítico: Block B se entrenó sobre base más Block A, por lo que aplicarlo directamente sobre el modelo base original produciría un modelo distinto. El repositorio no contiene los pesos fusionados en bf16: la fusión de los tres adaptadores no puede reproducirse desde fuentes públicas. El motivador técnico del permitir aplicar los adaptadores en secuencia con embeddings aprendidos en la primera etapa es incrementar la cobertura del galés sin repetir datos entre bloques. La evaluación se realizó con un juez LLM (Opus) en ciego, con slots aleatorizados y semilla determinista, y rúbrica fijada antes de generar respuestas, sobre fluidez, corrección, registro y adecuación de longitud.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en gales natural, con ingles comprendido como segundo idioma.
-- Ajuste de registro conversacional (tratamiento formal `chi` frente a informal `ti`) con una tasa de fallo de 5 por cada 100 respuestas segun la evaluacion del autor.
-- Memoria entre turnos destacada en la prueba de dialogo de 14 turnos (puntuacion 4,34 frente a 3,74 del comparador).
-- Respuestas conversacionales sin plantillas de asistente (0 apariciones de boilerplate en 100 respuestas evaluadas) y baja tasa de rechazos injustificados (1 de 100).
-- Capacidades heredadas del modelo base Gemma 4 12B instruct (razonamiento, codigo, matematicas, tool calling, agentes), no documentadas de forma especifica en la model card.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Generación de texto conversacional en galés, con respuestas naturales en ese idioma en lugar de traducciones desde el inglés.
+- Comprensión del inglés como segundo idioma.
+- Preguntas y respuestas y asistencia general (caso de uso declarado en la tarjeta).
+- Memoria entre turnos en díalogos multi-turno: en la prueba de 14 turnos obtuvo la mejor memoria entre los modelos probados.
+- Uso de registro ti/chi (formal/informal) en galés: 5 fallos de registro frente a 15 del comparable BangorAI en 100 respuestas conversacionales.
+- Menor tendencia a plantillas de asistente y a rechazos de peticiones razonables: 0 plantillas de asistente y 1 rechazo frente a 25 y 17 del comparable.
+- No se mencionan en la información disponible capacidades de tool calling, agentes, visión, audio, modo de razonamiento explícito (`think`) ni código/matemáticas.
 
 ## Casos de uso
 
-- Atencion al cliente en gales: el modelo mantiene conversaciones multi-turno con memoria entre turnos fuerte (4,34 en la prueba de 14 turnos) y responde en gales natural sin traducir desde el ingles, lo que resulta adecuado para servicios publicos y empresas que operan en gales.
-- Asistentes para el sector publico gales: el corpus de entrenamiento incluye datos del sector publico gales y de techiaith, lo que alinea el registro y el vocabulario con el lenguaje administrativo y de servicios ciudadanos.
-- Educacion y tutoria en gales: el modelo puede responder preguntas y explicar conceptos en gales con un registro controlado (`ti`/`chi`), util en entornos escolares y universitarios.
-- Generacion de contenido editorial en gales: redaccion de articulos, resumenes y respuestas de asistencia con calidad de frase pulida, aunque el autor reconoce que el comparador BangorAI 7B es mas fuerte en prosa larga.
-- Integracion en pipelines con cuantizacion GGUF: las builds GGUF publicadas permiten desplegar el modelo en entornos con recursos limitados mediante llama.cpp u Ollama para tareas de asistencia en gales.
-- Evaluacion y benchmarking de modelos galeses: el repositorio incluye el registro completo de evaluacion (CymraegBench v0.1, JSONL por respuesta, prompts y puntuaciones del juez) reutilizable para comparar otros modelos en gales.
-- Investigacion en adaptacion de bajo rango (LoRA) para lenguas de bajos recursos: la metodologia de CPT en dos bloques disjuntos documentada en la model card sirve como referencia para experimentos similares en otras lenguas minoritarias.
+- Atención al cliente en galés: el modelo puede gestionar conversaciones multi-turno con registro ti/chi adecuado, frente al comportamiento más rígido de alternativas que generan plantillas de asistente (25/100 frente a 0/100) y rechazos innecesarios (17/100 frente a 1/100).
+- Chatbots conversacionales para servicios públicos y administraciones en Gales: se entrenó con datos abiertos del sector público galés y su comportamiento conversacional limpio reduce la necesidad de post-procesado.
+- Asistentes de consultas en galés para plataformas bilingües: como entiende inglés como segundo idioma y responde de forma natural en galés, es adecuado para usuarios que escriben en inglés pero quieren la respuesta en galés.
+- Evaluación y promoción de la lengua: útil en proyectos de preservación y fomento del galés que requieren modelos abiertos con licencia permisiva (Apache 2.0).
+- Prototipado de aplicaciones de IA en galés para desarrolladores: los builds cuantizados GGUF publicados aparte permiten desplegar en local para pruebas y validación.
+- Investigación comparativa de modelos de bajo recurso: el repositorio incluye el protocolo completo de evaluación (CymraegBench v0.1 y los 100 prompts conversacionales con resultado por prompt) que se puede reutilizar para evaluar otros modelos de galés.
+- Tareas de generación de texto y resúmenes en galés dentro de flujos de trabajo bilingües galés-inglés, siempre con supervisión humana en entornos sensibles.
 
 ## Benchmarks y rendimiento
 
-Evaluacion conversacional ciega con juez LLM (Opus), 100 prompts nuevos de gales conversacional, sin solapamiento con conjuntos previos ni con datos de entrenamiento:
+Los resultados disponibles provienen de la evaluación blind LLM-as-juge (Opus) publicada en el repositorio, sobre un conjunto de 100 prompts conversacionales nuevos en galés, revisados mecánicamente para verificar solapamiento nulo con datos de entrenamiento y conjuntos anteriores.
 
-| Metrica | Este modelo | BangorAI 7B |
-|---|---|---|
-| Victorias en 100 prompts conversacionales | 66 (66,7 %, IC 95 % 56,9-75,2, p = 0,0012) | 33 (1 empate) |
-| Dialogo de 14 turnos | 4,34 | 3,74 |
-| Boilerplate de asistente por 100 respuestas | 0 | 25 |
-| Rechazos de peticiones razonables | 1 | 17 |
-| Fallos de registro ti/chi | 5 | 15 |
-| Respuestas valoradas como listas para conversacion | 67 | 44 |
-| Calidad de lengua (prosa larga, examen de 20 prompts) | 4,18 | 4,52 |
-| Examen de categorias mixtas (20 prompts) | 7 | 13 |
+| Prueba | Resultado |
+|---|---|
+| 100 prompts conversacionales: victorias frente a BangorAI | 66 victorias, 33 derrotas, 1 empate (win rate 66,7 %, IC 95 % 56,9 a 75,2, p = 0,0012) |
+| Prueba de díalogo de 14 turnos | 4,34 frente a 3,74 (mejor memoria entre turnos de todos los modelos probados) |
+| Plantillas de asistente (por 100 respuestas) | 0 frente a 25 (BangorAI) |
+| Rechazos de peticiones razonables (por 100) | 1 frente a 17 (BangorAI) |
+| Fallos de registro ti/chi (por 100) | 5 frente a 15 (BangorAI) |
+| Respuestas valoradas como listas para conversación (por 100) | 67 frente a 44 (BangorAI) |
+| Evaluación de 20 prompts de categorías mixtas | 7 frente a 13 a favor de BangorAI |
+| Calidad de lengua en prosa larga | 4,18 frente a 4,52 (BangorAI) |
 
-El autor indica que el comparador BangorAI gana el examen de categorias mixtas (13 a 7) y es mas fuerte en prosa larga, mientras que este modelo domina en comportamiento conversacional. Los resultados de CymraegBench v0.1 estan en `eval/cymraegbench-v0.1/`, pero no se reproducen cifras concretas en la informacion disponible.
+La tarjeta también menciona una ejecución de CymraegBench v0.1 (leaderboard, puntuaciones por suite y CCC) en `eval/cymraegbench-v0.1/`, pero no se incluye la tabla completa en la información disponible. La tabla de evaluación en galés de 40 prompts (fluidez, gramática, tarea, respuestas listas para conversación) aparece truncada en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El recuento de parametros del Hub no esta verificado y el autor advierte explicitamente de no inferir tamano de pesos ni VRAM a partir de el. El tamano del repositorio es de 25,0 GB.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; las builds GGUF publicadas en `EryriLabs/gemma-4-12b-cymraeg-v6-GGUF` estan pensadas para despliegue cuantizado, pero no se detallan requisitos.
-- Opciones de despliegue: llama.cpp u Ollama mediante las builds GGUF; el adaptador PEFT requiere cargar el modelo base `google/gemma-4-12b-it` y aplicar los adaptadores en el orden documentado (Block A, Block B, SFT).
+- VRAM estimada: no disponible. El recuento de parámetros no está verificado y los pesos fusionados no se publican, por lo que no se puede inferir el tamaño de pesos ni de VRAM a partir del nombre del modelo.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible; se han publicado builds cuantizados GGUF aparte que permiten ejecución local.
+- Opciones de despliegue: los adaptadores se cargan con la librería PEFT; los GGUF publicados en EryriLabs/gemma-4-12b-cymraeg-v6-GGUF permiten el despliegue con servidores y runtimes compatibles con GGUF. No se especifican en la información disponible otros sistemas (vLLM, TGI, Ollama).
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento en gales |
-|---|---|---|---|---|---|
-| `EryriLabs/gemma-4-12b-cymraeg-v6` | no disponible (base 12B) | no disponible | Apache 2.0 | Adaptador SFT + GGUF separado | 66,7 % victorias conversacionales; 4,34 en dialogo de 14 turnos |
-| `BangorAI/Mistral-7B-Cymraeg-Welsh-v2` | 7B | no disponible | no disponible | Pesos publicados | 33 % victorias conversacionales; 4,52 en calidad de prosa larga; 13/20 en examen mixto |
-| `google/gemma-4-12b-it` (base) | 12B | no disponible | Apache 2.0 | Pesos publicados | No evaluado en gales en la informacion disponible |
+| Aspecto | gemma-4-12b-cymraeg-v6 | BangorAI/Mistral-7B-Cymraeg-Welsh-v2 |
+|---|---|---|
+| Modelo base | google/gemma-4-12b-it | No disponible (familia Mistral 7B según el nombre) |
+| Parametros totales | No disponible (no verificado) | No disponible (clase 7B según el nombre) |
+| Contexto | No disponible | No disponible |
+| Licencia | apache-2.0 | No disponible |
+| Disponibilidad | Adaptador SFT y evaluaciones; GGUF aparte | Repositorio Hugging Face público |
+| Conversación en galés (100 prompts) | 66 victorias frente a 33 derrotas, 1 empate | 33 victorias, 66 derrotas, 1 empate |
+| Díalogo de 14 turnos | 4,34 | 3,74 |
+| Mejor prosa larga en galés | 4,18 | 4,52 |
+| Prueba de categorías mixtas (20 prompts) | 7 | 13 |
 
-El comparador principal es `BangorAI/Mistral-7B-Cymraeg-Welsh-v2`, el unico modelo gales abierto de clase 7B citado por el autor. La diferencia es de comportamiento: el modelo de EryriLabs evita boilerplate y rechazos, mientras que BangorAI destaca en prosa larga y en el examen de categorias mixtas.
+El modelo base google/gemma-4-12b-it sería un tercer referente, pero no se aportan datos comparativos del mismo en la evaluación de galés.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos fusionados en bf16 ni los adaptadores de preentrenamiento continuado (CPT Block A y Block B), que son privados; la fusion no es reproducible desde fuentes publicas.
-- El corpus de preentrenamiento continuado no se publica, solo su manifiesto de composicion.
-- El juez de la evaluacion es un modelo de lenguaje (Opus), no un hablante nativo: el autor advierte que los hallazgos estructurales son fiables pero los juicios de estilo fino son menos fiables.
-- El modelo es un asistente de proposito general y no sustituye asesoramiento profesional en ningun ambito.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base `google/gemma-4-12b-it` puede tener sus propios terminos que deben verificarse antes de produccion.
-- El recuento de parametros del Hub no esta verificado; no se deben derivar requisitos de VRAM a partir del tamano del repositorio (25,0 GB).
-- Cobertura idiomatica limitada a gales e ingles; no se documenta soporte para otras lenguas.
-- La model card esta truncada en la seccion de evaluacion (tabla de 40 prompts en gales incompleta), por lo que faltan cifras de fluidez, gramatica y tarea.
+- El juez de evaluación es un modelo de lenguaje (Opus), no un hablante nativo: los hallazgos estructurales son fiables, pero los juicios finos de estilo son menos fiables.
+- Los pesos fusionados en bf16 no se publican; los dos adaptadores de preentrenamiento continuado (CPT Block A y Block B) son privados, por lo que la fusión no es reproducible desde fuentes públicas y no se dispone de pesos listos para usar más allá de los adaptadores y los GGUF publicados aparte.
+- El corpus de preentrenamiento continuado no se publica; solo se describe en `corpus_manifest.json` y las tarjetas de datos.
+- Riesgo de alucinación y sesgos conocidos: no se documentan en la información disponible; el modelo se declara de propósito general y no sustituto de asesoramiento profesional.
+- Los benchmarks propios son autoinformados por el autor y el conjunto de prompts fue creado por el mismo autor.
+- La evaluación no cubre tool calling, agentes, código ni matemáticas; no se documentan capacidades de este tipo.
+- Licencia Apache 2.0 declarada para el repositorio, pero la reutilización del modelo base google/gemma-4-12b-it puede requerir cumplir con los términos de Google; no se especifican en la información disponible.
+- Idiomas: solo galés e inglés; no se documenta soporte para otros idiomas.
+- Para producción, conviene realizar validación propia con hablantes nativos, ya que la evaluación se apoya en un juez LLM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EryriLabs/gemma-4-12b-cymraeg-v6
-- Builds GGUF: https://huggingface.co/EryriLabs/gemma-4-12b-cymraeg-v6-GGUF
-- Modelo base: https://huggingface.co/google/gemma-4-12b-it
-- Comparador BangorAI: https://huggingface.co/BangorAI/Mistral-7B-Cymraeg-Welsh-v2
+- Hugging Face del modelo: https://huggingface.co/EryriLabs/gemma-4-12b-cymraeg-v6
+- Sitio web de EryriLabs (Welsh AI): https://asiant.ai/
+- Modelo comparable BangorAI/Mistral-7B-Cymraeg-Welsh-v2: https://huggingface.co/BangorAI/Mistral-7B-Cymraeg-Welsh-v2
+- Builds GGUF: EryriLabs/gemma-4-12b-cymraeg-v6-GGUF (referenciado en la model card como repositorio separado)
+- Modelo base: google/gemma-4-12b-it (referenciado en la model card)
+- Archivos internos del repositorio: `adapters/sft/`, `adapters/cpt/POINTER.md`, `eval/`, `DATA-CARD-v6.md`, `DATA-CARD-v6-sft.md`, `eval/cymraegbench-v0.1/`, `corpus_manifest.json`, `cpt_progress.json`
+- Corpus/techiaith de la Universidad de Bangor: referenciado en la model card, sin URL directa disponible

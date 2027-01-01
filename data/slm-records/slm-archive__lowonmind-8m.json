@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/SLM-Archive__LowOnMind-8M",
+  "slug": "slm-records-slm-archive__lowonmind-8m",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/SLM-Archive__LowOnMind-8M",
+  "created_at": "2026-12-31T21:11:27.000Z",
+  "updated_at": "2026-12-31T21:11:29.000Z",
+  "license": "odc-by",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "nanodex",
+    "tiny-lm",
+    "pretrained-from-scratch",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:odc-by",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8060256,
+  "parameters_human": "8.1M",
+  "storage_bytes": 32249984,
+  "storage_human": "32 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

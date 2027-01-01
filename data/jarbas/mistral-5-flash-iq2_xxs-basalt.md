@@ -2,126 +2,107 @@
 
 ## Resumen
 
-Mistral-5-Flash-IQ2_XXS-Basalt es una cuantizacion de un solo archivo, en formato Basalt, del modelo Mistral 5 Flash 422B-A24B (referenciado en la model card como NemoChonk-Flash-422B-A24B-Preview), un modelo de mezcla de expertos (MoE) de Mistral AI. El paquete lo publica el usuario Jarbas y esta pensado para el motor de inferencia Basalt, orientado a GPUs NVIDIA Blackwell (en concreto, una tarjeta de 32 GB con 96 GB de RAM y lectura del resto de pesos desde SSD).
+Mistral-5-Flash-IQ2_XXS-Basalt es una cuantizacion experimental de Mistral 5 Flash (422B de parametros totales, 24B activos) empaquetada en un unico archivo para Basalt, un motor de inferencia disenado para GPU NVIDIA Blackwell. Lo publica Jarbas (TigreGotico) y deriva del checkpoint de vista previa mistralai/NemoChonk-Flash-422B-A24B-Preview. Su proposito es hacer viable un modelo de 422B en una sola tarjeta de 32 GB con 96 GB de RAM, leyendo del SSD las partes que no caben en memoria.
 
-La relevancia de esta version es practica: reduce un MoE de 422B parametros totales y 24B activos a una mezcla de expertos en 2 bits (IQ2_XXS) mas matrices densas en Q5_K, todo en un unico archivo de 133.1 GB. El objetivo es ejecutar un modelo de esa escala en una unica GPU de consumo high-end (RTX 5090) con desbordamiento a disco y RAM del sistema.
+La relevancia es de ingenieria: combina expertos enrutados cuantizados a 2 bits (IQ2_XXS, tomados de la cuantizacion GGUF de Xylolabs) con matrices densas en Q5_K, reordenando los pesos para el formato nativo de Basalt. El resultado es un unico fichero de 133,1 GB (123,9 GiB) con cuantizacion mixta: 2 bits en los expertos y 5 bits en las matrices densas. No existe comparacion publicada contra el modelo original en calidad, y solo se ha probado en Linux x64 con una RTX 5090.
 
-La model card advierte de dos condiciones importantes: ninguna release publica de Basalt ejecuta el archivo (requiere el codigo de un pull request concreto del repositorio TecnicoTigre/my-basalt) y no hay todavia comparacion de calidad frente al modelo original. La licencia es la Mistral 5 Ecosystem Open-Weight License, que exige licencia separada a某些 empresas, por lo que hay que revisarla antes de uso comercial.
+Es un artefacto de nicho, no un modelo generalista: requiere un fork especifico del motor (TigreGotico/dolerite, rama dev), ya que ninguna version publicada de Basalt carga el archivo. Su utilidad practica es ejecutar un MoE de gran escala por capas desde SSD en hardware de consumo premium, aceptando una penalizacion de velocidad y calidad frente a cuantizaciones de 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer (heredada del modelo base; no se detalla en la model card) |
-| Parametros totales | 422B (segun el nombre del modelo base: NemoChonk-Flash-422B-A24B) |
-| Parametros activos | 24B (segun el nombre del modelo base) |
-| Longitud de contexto | 131.072 tokens (parametro `--max-context 131072` en el ejemplo de arranque) |
-| Tipos de cuantizacion | Expertos enrutados en IQ2_XXS (2 bits); matrices densas grandes en Q5_K; KV cache en FP8 |
-| Idiomas soportados | No disponible (la model card muestra pruebas de generacion en ingles y portugues, sin listado oficial) |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | Basalt (archivo unico `Mistral-5-Flash-IQ2_XXS-Q5K.basalt`) |
-
-Datos adicionales del repositorio:
-
-| Dato | Valor |
-|---|---|
-| Tamano del archivo | 133.1 GB (123.9 GiB) |
-| SHA-256 | `f37542d9225e08716955836c4316711ac1d6431550425e756d224344e715b344` |
-| Libreria | basalt |
-| Pipeline | text-generation |
-| Modelo base | mistralai/NemoChonk-Flash-422B-A24B-Preview |
-| Relacion con el base | quantized |
-| Descargas | 0 |
-| Likes | 0 |
-| Creado | 2026-12-28T21:35:54Z |
-| Actualizado | 2026-12-28T22:05:28Z |
+| Arquitectura | Transformer con mezcla de expertos (MoE); inferida del modelo base y de las etiquetas del repositorio |
+| Parametros totales | 422B |
+| Parametros activos | 24B |
+| Longitud de contexto | 131.072 tokens (valor de `--max-context` en el ejemplo de ejecucion); contexto maximo del modelo base no disponible |
+| Tipos de cuantizacion | Mixta: IQ2_XXS (2 bits) en expertos enrutados; Q5_K en matrices densas; formato de archivo .basalt |
+| Idiomas soportados | No disponible (la model card menciona pruebas de generacion en ingles y portugues) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License |
+| Formato de pesos | .basalt (fichero unico de 133,1 GB / 123,9 GiB, SHA-256 `f37542d9225e08716955836c4316711ac1d6431550425e756d224344e715b344`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos de 422B parametros totales y 24B activos por token, segun la nomenclatura del repositorio base. Esta ficha no documenta la arquitectura interna (atencion, capas, numero de expertos, dimensiones) ni los datos de entrenamiento: numero de tokens, composicion del dataset o uso de RLHF/DPO son no disponibles en la informacion proporcionada.
+El modelo es una cuantizacion, no un entrenamiento desde cero. Parte de mistralai/NemoChonk-Flash-422B-A24B-Preview, un MoE de 422B parametros totales con 24B activos por token. La cuantizacion es hibrida y proviene de dos fuentes: los expertos enrutados toman los valores de 2 bits ya elegidos y refinados por Xylolabs en su archivo GSQ-RCO-GGUF, y el repositorio de Jarbas solo reordena esos pesos; el resto de pesos (matrices densas) se cuantizan a Q5_K directamente desde los tensores BF16 originales de Mistral, sin matriz de importancia.
 
-La innovacion tecnica de esta publicacion es el proceso de cuantizacion y empaquetado. Los expertos enrutados provienen del archivo IQ2_XXS de Xylolabs (NemoChonk-Flash-422B-A24B-Preview-GSQ-RCO-GGUF); esta version conserva esos valores de 2 bits refinados y solo reordena los tensores. El resto de pesos se toman de la release de Mistral como BF16 y las matrices densas grandes se cuantizan a Q5_K sin matriz de importancia. Todo se empaqueta en un unico archivo Basalt, un motor de inferencia para GPUs NVIDIA Blackwell que admite desbordamiento a RAM y lectura de pesos desde SSD para las partes que no caben en la VRAM. Para ejecutar el archivo hace falta el codigo del pull request 2 de TigreGotico/my-basalt, que no esta en ninguna release publica de Basalt. La model card declara que la pagina y el codigo que genera y ejecuta el archivo fueron escritos por un modelo de IA sin revision humana.
+El empaquetado se realiza para Basalt, motor orientado a GPU Blackwell que puede leer porciones del fichero desde SSD cuando no caben en VRAM o RAM. La model card indica que el archivo y su codigo de conversor y ejecucion fueron generados con asistencia de un modelo de lenguaje (Claude Opus 5.6) sin revision humana. No se documentan datos de entrenamiento, composicion del dataset ni si el modelo base uso RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en el contexto de un modelo de chat/instrucciones de Mistral AI (no se documentan detalles de la variante base mas alla del nombre).
-- Razonamiento y generacion de codigo: la model card incluye pruebas de "escribir codigo", "escribir prosa en ingles" y "escribir en portugues".
-- Llamada a herramientas y uso en agentes: la evaluacion incluida se hizo con un test de agente con llamadas reales a herramientas y scripts de verificacion, asi que la variante base admite function calling en ese escenario.
-- Manejo de prompts largos: el ejemplo de arranque fija 131.072 tokens de contexto y la model card mide la lectura de un prompt de 15.062 tokens.
-- Multilingue parcial demostrado: generacion en ingles y portugues; no hay lista oficial de idiomas.
-- Servidor con API compatible con OpenAI y con API compatible con Anthropic.
+- Generacion de texto en ingles y portugues (comprobado en las pruebas de velocidad del autor).
+- Razonamiento y agentes: la model card reporta una prueba de agente con llamadas reales a herramientas y verificacion por scripts.
+- Soporte de tool calling y API compatible con OpenAI y Anthropic al exponerse con el servidor de Basalt.
+- Contexto largo: carga configurada con `--max-context 131072` y KV cache en fp8.
+- Solo texto: el archivo no incluye la parte de vision del modelo original.
+- Una sola tarjeta, sin adaptadores (LoRA o similares) en la configuracion probada.
+- No confirmado: idiomas distintos de ingles y portugues, capacidades multimodales, audio o modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Autoalojamiento de un MoE de gran escala en una unica RTX 5090: el modelo esta disenado para correr en una tarjeta de 32 GB con 96 GB de RAM y lectura de pesos desde SSD, lo que permite usar un 422B/24B activos en estacion de trabajo sin cluster.
-- Asistente de codigo en local con contexto largo: con 131.072 tokens de ventana se pueden cargar repositorios medianos y mantener conversaciones de refactoring; la model card reporta 40 tokens/s escribiendo codigo en una RTX 5090.
-- Redaccion de texto en varios idiomas: rendimiento medido de 43 tokens/s en ingles y 46 tokens/s en portugues, suficiente para generacion interactiva en un puesto de trabajo.
-- Agentes con llamadas a funciones: la evaluacion de la model card usa scripts de verificacion sobre llamadas reales a herramientas, con 7 de 10 tareas dificiles y 19 de 20 tareas normales resueltas en esa configuracion.
-- Sustitucion de API externas por endpoint compatible con OpenAI o Anthropic: el servidor Basalt expone ambas interfaces, por lo que puede colocarse detras de aplicaciones que ya hablan esos protocolos sin cambiar el cliente.
-- Analisis de documentos y prompts de miles de tokens: la lectura de un prompt de 15.062 tokens a 1.401 tokens/s reduce el coste de prefill en tareas de extraccion o resumen sobre entradas largas.
-- Laboratorio de evaluacion de cuantizacion de 2 bits: comparar IQ2_XXS en expertos con Q5_K en densas frente al modelo BF16 original en pruebas propias de calidad.
+- Ejecucion local de un MoE de 422B en una RTX 5090 con 96 GB de RAM: el caso de diseno del archivo; permite usar un modelo de gran escala en una unica tarjeta de 32 GB pagando el coste de leer del SSD las capas que no caben.
+- Agentes con herramientas en bucle: la prueba del autor con 10 tareas duras y 20 normales mostro 7/10 y 19/20 resueltas, suficiente para prototipos de agentes con llamadas a funciones sobre la API compatible con OpenAI.
+- Analisis de prompts largos: la lectura de un prompt de 15.062 tokens a 1.401 tokens por segundo indica que el prefill de contexto es viable para tareas de resumen o recuperacion sobre documentos extensos.
+- Generacion de codigo en entornos con VRAM limitada: 40 tokens por segundo escribiendo codigo permite completar funciones y parches en desarrollo interactivo, aunque con peor rendimiento que Mistral 5 Nano 4-bit.
+- Generacion de texto en portugues: 46 tokens por segundo con el contexto configurado, util para pipelines de redaccion o traduccion en ingles/portugues.
+- Investigacion en cuantizacion de MoE: servir de referencia reproducible para evaluar el impacto de IQ2_XXS en expertos frente a Q5_K en matrices densas y el reordenamiento de pesos para lectores por SSD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni equivalentes; solo reporta velocidad y un test propio de agente.
+| Prueba | Resultado | Entorno |
+|---|---:|---|
+| Generacion de codigo | 40 tok/s | RTX 5090, 96 GB RAM a 3600 MT/s, media de dos ejecuciones |
+| Prosa en ingles | 43 tok/s | mismo entorno |
+| Generacion en portugues | 46 tok/s | mismo entorno |
+| Lectura de prompt de 15.062 tokens | 1.401 tok/s | mismo entorno |
 
-Velocidad medida (media de dos ejecuciones, una peticion, RTX 5090 con 96 GB de RAM a 3600 MT/s, build anterior a la ultima fusion con el Basalt upstream):
-
-| Prueba | Tokens por segundo |
-|---|---:|
-| Escribir codigo | 40 |
-| Escribir prosa en ingles | 43 |
-| Escribir en portugues | 46 |
-| Leer un prompt de 15.062 tokens | 1.401 |
-
-Calidad en test de agente con llamadas reales a herramientas y verificacion por scripts, en la misma tarjeta:
-
-| Modelo | Tareas dificiles (de 10) | Tareas normales (de 20) |
+| Test de agente con herramientas reales | Tareas duras (de 10) | Tareas normales (de 20) |
 |---|---:|---:|
-| Este archivo | 7 | 19 |
-| Mistral 5 Nano, 4 bits | 9 | 20 |
+| Este archivo (IQ2_XXS + Q5_K) | 7 | 19 |
+| Mistral 5 Nano 4-bit | 9 | 20 |
 
-Uno de los tres fallos en tareas dificiles fue por agotar el contexto. La model card anade que Mistral 5 Nano es tambien mucho mas rapido en esa maquina.
+El autor indica que uno de los tres fallos en tareas duras fue por agotamiento de contexto y que Mistral 5 Nano es bastante mas rapido en la misma maquina. No hay resultados de MMLU, HumanEval, GSM8K ni comparacion de calidad con el modelo original.
 
 ## Requisitos de hardware
 
-- VRAM: 32 GB de GPU, segun la model card la variante esta hecha para una tarjeta de 32 GB; la tarjeta utilizada en las pruebas es una RTX 5090 (32 GB).
-- RAM del sistema: 96 GB (los datos que no caben en VRAM se leen desde RAM y SSD); el ejemplo de arranque reserva 4096 MiB de RAM (`--ram-reserve-mib 4096`).
-- Almacenamiento: SSD rapido, porque el archivo pesa 133.1 GB (123.9 GiB) y parte de los pesos se leen de disco durante la inferencia.
-- GPU recomendadas: NVIDIA Blackwell con 32 GB o mas (RTX 5090 en las pruebas). No hay datos para A100, H100 ni otras generaciones; Basalt esta orientado a Blackwell.
-- Opciones de despliegue: motor Basalt compilado desde el pull request 2 de TigreGotico/my-basalt, con el comando `bin/basalt serve Mistral-5-Flash-IQ2_XXS-Q5K.basalt --max-context 131072 --kv fp8 --ram-reserve-mib 4096`. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: medidos en una RTX 5090 con 96 GB de RAM a 3600 MT/s; 40 tokens/s escribiendo codigo, 43 en ingles, 46 en portugues y 1.401 tokens/s leyendo un prompt de 15.062 tokens.
-- Sistema operativo: Linux x64, unica plataforma probada.
+- VRAM: una GPU de 32 GB; el archivo esta disenado para una sola tarjeta.
+- RAM: 96 GB recomendados, con reserva de 4 GiB (`--ram-reserve-mib 4096`).
+- Almacenamiento: SSD rapido, porque las partes que no caben en VRAM y RAM se leen de disco; el fichero ocupa 133,1 GB.
+- GPU probada: RTX 5090 (Blackwell); el motor Basalt esta orientado a GPUs NVIDIA Blackwell, por lo que no hay resultados publicados en A100, H100 ni RTX 4090.
+- Opciones de despliegue: solo el fork TigreGotico/dolerite (rama dev) de Basalt, compilado desde codigo (`cmake --workflow --preset release`); no compatible con vLLM, llama.cpp, Ollama ni TGI segun la informacion disponible.
+- Rendimiento: 40-46 tokens por segundo generando y 1.401 tokens por segundo en prefill de 15.062 tokens en RTX 5090 con 96 GB de RAM a 3600 MT/s.
+- Aceleracion: KV cache en fp8 (`--kv fp8`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato y precision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral-5-Flash-IQ2_XXS-Basalt (este) | 422B totales / 24B activos, expertos en 2 bits | 131.072 tokens | 7/10 dificiles y 19/20 normales en test de agente; 40-46 tokens/s; 1.401 tokens/s de prefill | Mistral 5 Ecosystem Open-Weight License | 0 descargas, 0 likes, requiere codigo de un PR |
-| Mistral 5 Nano 4-bit | No disponible | No disponible | 9/10 dificiles y 20/20 normales en el mismo test de agente; mas rapido en la misma tarjeta | No disponible | Usado como referencia en la model card |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview (modelo base) | 422B totales / 24B activos | No disponible | No disponible (no hay comparacion publicada en esta ficha) | Mistral 5 Ecosystem Open-Weight License | Repositorio base referenciado |
-| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GSQ-RCO-GGUF | 422B totales / 24B activos, IQ2_XXS | No disponible | No disponible | No disponible | Repositorio publico; origen de los expertos enrutados |
+| Mistral-5-Flash-IQ2_XXS-Basalt | 422B totales / 24B activos | 131.072 en configuracion de ejemplo | .basalt, expertos IQ2_XXS y densas Q5_K | Mistral 5 Ecosystem Open-Weight License | HF, 4.210 descargas |
+| NemoChonk-Flash-422B-A24B-Preview (original) | 422B / 24B | no disponible | BF16 en safetensors (segun modelo base; no confirmado en la informacion) | Mistral 5 Ecosystem Open-Weight License | HF, autor mistralai |
+| Xylolabs NemoChonk-Flash-422B-A24B-Preview-GSQ-RCO-GGUF | 422B / 24B | no disponible | GGUF, IQ2_XXS en expertos | no disponible | HF |
+| Mistral 5 Nano 4-bit | no disponible | no disponible | 4 bits | no disponible | usado como referencia de la model card |
+
+Sin datos publicados de MMLU, HumanEval ni GSM8K para ninguno de los comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo texto: la model card indica explicitamente que el archivo no tiene componente de vision.
-- Una sola tarjeta y sin adaptadores (LoRA y similares no soportados segun la model card).
-- Plataforma probada unicamente Linux x64 con RTX 5090; sin datos para otras GPU ni sistemas operativos.
-- No hay ninguna release publica de Basalt que ejecute el archivo: hace falta compilar el codigo del pull request 2 de TigreGotico/my-basalt.
-- No hay comparacion de calidad con el modelo original (BF16); la unica referencia es un test de agente propio, no reproducible con datos publicados.
-- Cuantizacion agresiva: expertos en 2 bits IQ2_XXS y matrices densas en Q5_K sin matriz de importancia, lo que implica perdida de precision no cuantificada frente al BF16 original; hay que evaluarla en el caso de uso concreto.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser una cuantizacion de 2 bits, la degradacion puede ser mayor en tareas de razonamiento, matematicas o codigo que en generacion de texto libre.
-- Uso comercial restringido: la Mistral 5 Ecosystem Open-Weight License es "other" y exige licencia separada a algunas empresas; hay que leer `LICENSE.md` antes de cualquier despliegue comercial. Se requiere atribucion: 2026 - Mistral.
-- La model card declara que tanto la pagina como el codigo estan escritos por un modelo de IA y sin revision humana; conviene auditar el codigo y el formato del archivo antes de produccion.
-- Rendimiento dependiente de la memoria: al leer desde SSD y RAM, la latencia puede degradarse si el disco o la RAM no sostienen el ancho de banda; los 96 GB de RAM a 3600 MT/s son un requisito de hecho.
-- Datos de idiomas y parametros: los 422B/24B se deducen del nombre del modelo base y los idiomas no tienen listado oficial.
-- Repositorio sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta.
+- Solo genera texto: el archivo no contiene la parte de vision del modelo original.
+- Calidad sin validar: el propio autor indica que no existe comparacion con el modelo original, y en pruebas de agente rinde peor que Mistral 5 Nano 4-bit (7/10 frente a 9/10 en tareas duras).
+- Degradacion esperable por la cuantizacion: expertos en 2 bits y matrices densas en Q5_K sin matriz de importancia, lo que suele afectar a tareas de razonamiento y precision numerica.
+- Dependencia de software: no lo carga ninguna version publicada de Basalt; requiere el fork TigreGotico/dolerite en la rama dev, compilado desde fuente.
+- Rendimiento dependiente del almacenamiento: las capas que no caben en VRAM y RAM se leen del SSD, de modo que la latencia puede degradarse con discos lentos.
+- Plataforma: solo probado en Linux x64 con RTX 5090; sin pruebas en otros sistemas.
+- Restriccion de una tarjeta y sin soporte de adaptadores (LoRA) en la configuracion probada.
+- Licencia: Mistral 5 Ecosystem Open-Weight License exige leer el texto antes de uso comercial, ya que algunas empresas necesitan una licencia separada.
+- Gobernanza: la model card y el codigo fueron generados por un modelo de lenguaje y no han sido revisados por humanos.
+- Idiomas: no se documenta soporte multilingue completo; solo hay evidencia de ingles y portugues.
+- Riesgo de alucinacion no evaluado: no se han publicado benchmarks de factualidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jarbas/Mistral-5-Flash-IQ2_XXS-Basalt
+- Repositorio Hugging Face: https://huggingface.co/Jarbas/Mistral-5-Flash-IQ2_XXS-Basalt
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Archivo IQ2_XXS de expertos (Xylolabs): https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GSQ-RCO-GGUF
+- Cuantizacion IQ2_XXS de origen (Xylolabs): https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GSQ-RCO-GGUF
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Codigo necesario para ejecutar el archivo (PR 2): https://github.com/TigreGotico/my-basalt/pull/2
-- Licencia: `LICENSE.md` en el repositorio del modelo (https://huggingface.co/Jarbas/Mistral-5-Flash-IQ2_XXS-Basalt/blob/main/LICENSE.md)
+- Fork requerido (dolerite, rama dev): https://github.com/TigreGotico/dolerite
+- Requisitos de compilacion de dolerite: https://github.com/TigreGotico/dolerite#requirements
+- Licencia: LICENSE.md del repositorio Hugging Face

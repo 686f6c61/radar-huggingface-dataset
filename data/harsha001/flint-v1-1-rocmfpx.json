@@ -34,12 +34,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 7412,
+  "downloads_30d": 7422,
   "trending_score": 0,
   "parameters": 39785323895,
   "parameters_human": "39.79B",
-  "storage_bytes": 97211335872,
-  "storage_human": "97.2 GB",
+  "storage_bytes": 64438116480,
+  "storage_human": "64.4 GB",
   "context_length": 262144,
   "base_model": "RecursiveSI/flint-v1.1",
   "formats": [

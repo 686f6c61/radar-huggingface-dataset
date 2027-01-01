@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 99,
+  "downloads_30d": 108,
   "trending_score": 0,
   "parameters": 32031361,
   "parameters_human": "32.0M",
@@ -67,115 +67,193 @@
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "Mean NDCG@10 (BM25 R@100 -> Top-10)",
-      "value": 0.6203
+      "value": 0.6342
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "Mean MRR@10",
-      "value": 0.6738
+      "value": 0.6925
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "Mean MAP",
-      "value": 0.5423
+      "value": 0.5546
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoClimateFEVER NDCG@10",
-      "value": 0.3334
+      "value": 0.339
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoDBPedia NDCG@10",
-      "value": 0.6425
+      "value": 0.6254
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoFEVER NDCG@10",
-      "value": 0.8895
+      "value": 0.9245
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoFiQA2018 NDCG@10",
-      "value": 0.4903
+      "value": 0.5124
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoHotpotQA NDCG@10",
-      "value": 0.9017
+      "value": 0.8949
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoMSMARCO NDCG@10",
-      "value": 0.6475
+      "value": 0.6594
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoNFCorpus NDCG@10",
-      "value": 0.3136
+      "value": 0.3049
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoNQ NDCG@10",
-      "value": 0.6805
+      "value": 0.7072
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoQuoraRetrieval NDCG@10",
-      "value": 0.8897
+      "value": 0.932
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoSCIDOCS NDCG@10",
-      "value": 0.3382
+      "value": 0.362
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoArguAna NDCG@10",
-      "value": 0.5974
+      "value": 0.6009
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoSciFact NDCG@10",
-      "value": 0.7876
+      "value": 0.7884
     },
     {
       "task": "Information Retrieval & Two-Stage Reranking",
       "dataset": "sentence-transformers/NanoBEIR-en (13 Benchmarks Macro Average)",
       "metric": "NanoTouche2020 NDCG@10",
-      "value": 0.5519
+      "value": 0.5942
     },
     {
-      "task": "MTEB Reranking",
+      "task": "MTEB Reranking & Instruction Reranking",
       "dataset": "AskUbuntuDupQuestions",
-      "metric": "MTEB Main Score (MAP)",
-      "value": 0.5589
+      "metric": "MTEB Main Score (MAP@1000)",
+      "value": 0.5878
     },
     {
-      "task": "MTEB Reranking",
+      "task": "MTEB Reranking & Instruction Reranking",
       "dataset": "SciDocsRR",
-      "metric": "MTEB Main Score (MAP)",
-      "value": 0.7264
+      "metric": "MTEB Main Score (MAP@1000)",
+      "value": 0.7495
     },
     {
-      "task": "MTEB Reranking",
+      "task": "MTEB Reranking & Instruction Reranking",
       "dataset": "StackOverflowDupQuestions",
-      "metric": "MTEB Main Score (MAP)",
-      "value": 0.4932
+      "metric": "MTEB Main Score (MAP@1000)",
+      "value": 0.511
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "NevIR",
+      "metric": "MTEB Main Score (Paired Accuracy)",
+      "value": 0.2249
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "BuiltBenchReranking",
+      "metric": "MTEB Main Score (MAP@1000)",
+      "value": 0.66
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "ColDeRReranking",
+      "metric": "MTEB Main Score (NDCG@10 (ColDeR))",
+      "value": 0.2726
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "ERESSReranking",
+      "metric": "MTEB Main Score (NDCG@5 (ERESS))",
+      "value": 0.7786
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "Core17InstructionRetrieval",
+      "metric": "MTEB Main Score (p-MRR (FollowIR))",
+      "value": 0.0066
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "News21InstructionRetrieval",
+      "metric": "MTEB Main Score (p-MRR (FollowIR))",
+      "value": -0.0082
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "Robust04InstructionRetrieval",
+      "metric": "MTEB Main Score (p-MRR (FollowIR))",
+      "value": -0.0809
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "HUMECore17InstructionReranking",
+      "metric": "MTEB Main Score (MAP@1000 (HUME))",
+      "value": 0.9917
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "HUMENews21InstructionReranking",
+      "metric": "MTEB Main Score (MAP@1000 (HUME))",
+      "value": 0.986
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "HUMERobust04InstructionReranking",
+      "metric": "MTEB Main Score (MAP@1000 (HUME))",
+      "value": 0.9765
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "CorebC2CReranking",
+      "metric": "MTEB Main Score (MAP@10 (CoREB C2C))",
+      "value": 0.3464
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "CorebC2TReranking",
+      "metric": "MTEB Main Score (MAP@10 (CoREB C2T))",
+      "value": 0.2942
+    },
+    {
+      "task": "MTEB Reranking & Instruction Reranking",
+      "dataset": "CorebT2CReranking",
+      "metric": "MTEB Main Score (MAP@10 (CoREB T2C))",
+      "value": 0.1957
     }
   ],
   "sources": []

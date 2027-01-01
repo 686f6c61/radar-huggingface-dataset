@@ -1,106 +1,93 @@
 # Kawlyn/qwen3.5-9b-vision-q4_k_m-loom
 
 ## Resumen
+`Kawlyn/qwen3.5-9b-vision-q4_k_m-loom` es una cuantizacion GGUF en formato Q4_K_M del modelo multimodal Qwen3.5-9B de Qwen, empaquetada como bundle para HRX Loom v0.3.0, un runtime orientado a GPU AMD de consumo (RDNA4 y RDNA3). La ficha la publica el usuario Kawlyn y se distribuye con licencia Apache-2.0, con 470 descargas y un unico like en el Hub.
 
-`Kawlyn/qwen3.5-9b-vision-q4_k_m-loom` es una cuantizacion GGUF en formato Q4_K_M del modelo multimodal Qwen3.5-9B (Qwen), empaquetada como bundle HRX Loom v0.3.0 por el usuario Kawlyn. El paquete incluye los pesos cuantizados y un proyector de vision F16 (`mmproj-F16.gguf`), y esta optimizado para su despliegue en GPU AMD de consumo de las familias RDNA4 y RDNA3, con presets especificos para 8 GB, 12 GB y GPU integradas.
+El paquete incluye el modelo de lenguaje cuantizado junto con el proyector de vision en F16 (`mmproj-F16.gguf`) y presets de despliegue especificos para hardware AMD: `chat` (16K de contexto, 4 filas), `chat-8gb` (8K, 1 fila), `chat-12g` y `chat-igpu`. El autor reporta validacion de vision 6/6 en cuatro dispositivos AMD (RX 9060 XT 8 GB, RX 9070 XT 16 GB, Radeon 780M iGPU y Legion Go Z1E) y rendimiento de 55,6 tok/s en decodificacion y 3.143 tok/s de prefill a 1K en la RX 9060 XT.
 
-El modelo base emplea una arquitectura hibrida Gated DeltaNet, que combina mecanismos de atencion con capas recurrentes de estado delta para reducir el coste de contexto largo, y anade capacidades de vision mediante el proyector multimodal. El bundle esta verificado en cuatro dispositivos de la flota del autor (RX 9070 XT 16 GB, RX 9060 XT 8 GB, Radeon 780M iGPU y Legion Go Z1E), con pruebas de correctitud de vision, tool calling, IFEval y NIAH.
-
-Su relevancia practica radica en que ofrece un modelo multimodal de casi 9.000 millones de parametros ejecutable en una GPU AMD de 8 GB con un rendimiento medido de 55,6 tok/s en generacion de codigo y 3.143 tok/s de prefill en 1K, bajo licencia Apache 2.0. Existe ademas un gemelo sin drafter (`Kawlyn/qwen3.5-9b-vision-dflash-q4_k_m-loom`) con salidas identicas en decodificacion greedy.
+Es relevante porque ofrece una ruta de ejecucion verificada y optimizada para inferencia multimodal local en GPU AMD consumer, un nicho donde el soporte de los stacks habituales (llama.cpp, vLLM) es mas limitado que en NVIDIA. La arquitectura subyacente es un hibrido Gated DeltaNet con 8.953.803.264 parametros en pesos completos (aproximadamente 9B).
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Gated DeltaNet (transformer + capas recurrentes delta) con proyector de vision F16 |
-| Parametros totales | 8.953.803.264 (8,95B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16K en preset `chat`; 8K en `chat-8gb`; tambien presets `chat-12g` y `chat-igpu` |
-| Tipos de cuantizacion | Q4_K_M (pesos, 6,20 GB) + proyector `mmproj-F16.gguf` |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (bundle HRX Loom / `loom-serve`) |
+| Arquitectura | transformer hibrido con Gated DeltaNet, multimodal con proyector de vision F16 |
+| Parametros totales | 8.953.803.264 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 16K en preset `chat`, 8K en `chat-8gb` |
+| Tipos de cuantizacion | GGUF Q4_K_M (con imatrix) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (modelo de lenguaje Q4_K_M + `mmproj-F16.gguf`) |
 
 ## Arquitectura y entrenamiento
+El modelo base es Qwen/Qwen3.5-9B, descrito por el autor del bundle como un hibrido Gated DeltaNet, una familia que combina mecanismos de atencion con capas de estado lineal recurrente (tipo DeltaNet con compuertas) para reducir el coste de prefill y memoria en secuencias largas. El componente de vision es un proyector F16 separado (`mmproj-F16.gguf`), siguiendo el patron de llama.cpp para modelos multimodales con codificador de vision acoplado.
 
-El modelo base Qwen3.5-9B usa una arquitectura hibrida basada en Gated DeltaNet: intercala mecanismos de atencion con capas de estado delta recurrente, lo que reduce el coste computacional y de memoria en secuencias largas frente a un transformer denso clasico. En este bundle, el proyector de vision se distribuye como un GGUF independiente en precision F16 (`mmproj-F16.gguf`), siguiendo el esquema de llama.cpp para modelos multimodales.
-
-La cuantizacion Q4_K_M se genero con tecnicas imatrix (el tag `imatrix` aparece en los metadatos del repositorio), un metodo de cuantizacion con informacion de importancias calibradas que preserva mejor las capas sensibles. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. Los presets de ejecucion (`rows=4` para 16K, `rows=1` para 8K) indican un control de concurrencia y lotes disenado para encajar en las distintas capacidades de VRAM.
+No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o similar. Tampoco se detallan innovaciones tecnicas del entrenamiento. El paquete de cuantizacion Q4_K_M se genero con imatrix y reporta ser el gemelo sin drafter del bundle `Kawlyn/qwen3.5-9b-vision-dflash-q4_k_m-loom`, con salidas identicas en decodificacion voraz (greedy-identical).
 
 ## Capacidades
-
-- Generacion de texto conversacional y razonamiento en un modelo hibrido de 9B.
-- Procesamiento de imagenes mediante el proyector de vision F16 incluido (multimodal imagen-texto).
-- Tool calling y function calling: el bundle reporta 8/8 en tests de JSON/Tools.
-- Seguimiento de instrucciones: 10/10 en IFEval en el RX 9060 XT.
-- Recuperacion en contexto largo: 3/3 en NIAH.
-- Generacion de codigo: perfil medido de 55,6 tok/s en RX 9060 XT 8 GB.
-- Uso como agente multi-paso y despliegue con presets de concurrencia (`chat`, `chat-8gb`, `chat-12g`, `chat-igpu`).
-- Ejecucion en GPU AMD RDNA3/RDNA4 y GPU integrada, mediante el runtime HRX Loom y la interfaz `lemonade`.
-- Compatibilidad declarada con endpoints (`endpoints_compatible` en los tags del repositorio).
+- Generacion de texto conversacional y multimodal (imagen + texto).
+- Procesamiento de imagenes: el autor reporta validacion 6/6 en categorias shapes, chart, text, photo, tall y wide, con coincidencia de tokens de prompt y respuestas exactas en tokens frente a llama.cpp con `--mmproj`.
+- Razonamiento de varios pasos y comprension de contexto largo (hasta 16K en preset `chat`).
+- Generacion de codigo: se reporta 55,6 tok/s en una prueba de codigo en RX 9060 XT.
+- Tool calling y salida JSON: 8/8 en la evaluacion JSON/Tools del autor.
+- Seguimiento de instrucciones: 10/10 en IFEval, con 0 fugas de etiquetas think segun el autor.
+- Recuperacion ante distractores en contexto largo: 3/3 en Needle in a Haystack (NIAH).
+- Capacidades multilingues: no detalladas en la informacion disponible.
 
 ## Casos de uso
-
-- Analisis de imagenes en local: el proyector F16 permite describir formas, leer graficos y procesar texto en imagenes; el autor verifica 6/6 en la puerta de vision (shapes/chart/text/photo/tall/wide), lo que lo hace adecuado para tareas de comprobacion visual sin enviar datos a la nube.
-- Generacion de codigo en estaciones de trabajo AMD: con 55,6 tok/s en una RX 9060 XT de 8 GB, el modelo puede emplearse en editores y asistentes locales sobre hardware de consumo.
-- Agentes con tool calling: el 8/8 en JSON/Tools y la compatibilidad de endpoints permiten integrarlo en pipelines que invocan funciones externas y APIs.
-- Razonamiento sobre documentos largos: el contexto de 16K (8K en el preset de 8 GB) y el 3/3 en NIAH lo hacen apto para preguntas y respuestas sobre textos extensos.
-- Procesamiento autonomo en GPU integrada: el preset `chat-igpu` (verificado en Radeon 780M y Legion Go Z1E) permite ejecutar el modelo en portatiles y consolas portatiles sin GPU dedicada.
-- Evaluacion reproducible de modelos multimodales: el bundle incluye benchmarks vivos e informe interactivo en `lemoncream.paniclab.org`, util para comparar configuraciones de cuantizacion y presets en distintos dispositivos.
+- Agentes de codigo locales: el modelo soporta tool calling (8/8 en la evaluacion del autor) y 55,6 tok/s en RX 9060 XT, lo suficiente para ciclos de edicion y ejecucion en un flujo agente local sin depender de la nube.
+- Analisis de imagenes en local: el bundle incluye `mmproj-F16.gguf` y validacion 6/6 en shapes, charts, texto en imagen, fotos e imagenes estrechas o anchas, adecuado para extraer datos de graficos o capturas de pantalla.
+- Asistente de documentacion multimodal: con hasta 16K de contexto y NIAH 3/3, puede responder preguntas sobre documentos e imagenes combinadas que quepan en el preset `chat`.
+- Despliegue en portatil o mini-PC con GPU integrada: el preset `chat-igpu` cubre Radeon 780M iGPU, y la validacion 6/6 se hizo en un Legion Go Z1E, permitiendo uso offline en equipos de bajo consumo.
+- Razonamiento y generacion de texto con seguimiento estricto de instrucciones: 10/10 en IFEval con 0 fugas de etiquetas think, util en pipelines donde las etiquetas de razonamiento no deben filtrarse a la salida.
+- Procesamiento por lotes en GPU AMD de consumo: 3.143 tok/s de prefill a 1K en RX 9060 XT permite indexar o resumir conjuntos de documentos medianos localmente.
+- Integracion con Lemonade Server: el paquete se instala con `lemonade pull` y expone pesos GGUF endpoint-compatible, encajando en servidores de desarrollo local para prototipado rapido.
+- Pruebas de calidad de cuantizacion: al ser el gemelo sin drafter de `qwen3.5-9b-vision-dflash-q4_k_m-loom` con salidas greedy-identicas, sirve como referencia para validar el efecto de un especulador.
 
 ## Benchmarks y rendimiento
+El autor no publica benchmarks estandar (MMLU, HumanEval, GSM8K). Los datos reportados son mediciones propias de rendimiento y evaluaciones internas:
 
-| Benchmark / metrica | Dispositivo | Resultado |
+| Metrica | RX 9060 XT 8 GB (RDNA4) | RX 9070 XT 16 GB (RDNA3/RDNA4 segun autor) |
 |---|---|---|
-| Generacion de codigo (tok/s) | RX 9060 XT 8 GB (Loom @rdna4) | 55,6 tok/s |
-| Prefill 1K (tok/s) | RX 9060 XT 8 GB | 3.143 tok/s |
-| Usabilidad global | RX 9060 XT 8 GB | 18/18 (8/8 JSON/Tools, 10/10 IFEval, 0 fugas de etiquetas think) |
-| NIAH | RX 9060 XT 8 GB | 3/3 |
-| Puerta de vision | 4 dispositivos | 6/6 (formas, grafico, texto, foto, alto, ancho) |
-| Decodificacion (tok/s) | RX 9070 XT 16 GB | 97,3 tok/s |
-| TTFT de imagen (ms) | RX 9070 XT 16 GB | 124 (formas) / 146 (grafico) / 312 (foto) |
-| Prefill de imagen vs llama.cpp ROCm | RX 9070 XT 16 GB | Aproximadamente 2x mas rapido |
+| Decodificacion (codigo) | 55,6 tok/s | 97,3 tok/s (decodificacion) |
+| Prefill a 1K | 3.143 tok/s | no disponible |
+| TTFT de imagen (shapes / chart / photo) | no disponible | 124 / 146 / 312 ms |
+| Usabilidad (autor) | 18/18 (8/8 JSON/Tools, 10/10 IFEval, 0 think leaks) | no disponible |
+| NIAH | 3/3 | no disponible |
+| Vision 6/6 (shapes/chart/text/photo/tall/wide) | validado | validado |
 
-Nota: el modelo base Qwen3.5-9B no dispone de resultados MMLU, HumanEval o GSM8K en la informacion proporcionada, por lo que no se comparan cifras academicas. El informe interactivo en `lemoncream.paniclab.org` contiene datos de benchmark adicionales no incluidos en la model card.
+El autor indica que el prefill de imagen es aproximadamente 2x mas rapido que llama.cpp con ROCm en RX 9070 XT. No hay comparacion contra modelos de referencia publicos.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 6,2 GB para los pesos Q4_K_M mas el proyector F16; con 8 GB de VRAM se emplea el preset `chat-8gb` (8K de contexto, `rows=1`).
-- GPUs verificadas: AMD Radeon RX 9060 XT 8 GB (`gfx1200`, RDNA4), RX 9070 XT 16 GB, Radeon 780M iGPU y Legion Go Z1E.
-- Cabida en GPU de consumo: si, en GPU AMD de 8 GB con arquitectura RDNA4/RDNA3; tambien en iGPU con el preset `chat-igpu`.
-- Opciones de despliegue: runtime HRX Loom `v0.3.0` con `loom-serve` y presets `chat`, `chat-8gb`, `chat-12g` y `chat-igpu`; distribucion mediante `lemonade pull Kawlyn/qwen3.5-9b-vision-q4_k_m-loom`; comparado frente a llama.cpp ROCm con `--mmproj`.
-- Compatibilidad: el bundle esta dirigido a AMDGPU; no se documenta ejecucion en CUDA.
-- Latencia y throughput: 55,6 tok/s de generacion y 3.143 tok/s de prefill en RX 9060 XT; 97,3 tok/s en RX 9070 XT; TTFT de imagen entre 124 y 312 ms en RX 9070 XT.
-- Existe un gemelo sin drafter (`qwen3.5-9b-vision-dflash-q4_k_m-loom`) con salidas identicas en decodificacion greedy.
+- VRAM estimada: el repositorio ocupa 6,6 GB en total y el paquete Q4_K_M se cita como 6,20 GB; con proyector de vision F16 incluido se requiere un dispositivo de 8 GB como minimo operativo.
+- GPU recomendadas: AMD Radeon RX 9060 XT 8 GB (gfx1200) como entrada; RX 9070 XT 16 GB para mejor rendimiento; Radeon 780M iGPU y Legion Go Z1E mediante presets dedicados.
+- GPU NVIDIA: no se documenta soporte; el bundle es especifico de AMD (rdna4/rdna3) mediante HRX Loom.
+- Opciones de despliegue: Lemonade Server (`lemonade pull`), runtime HRX Loom v0.3.0; compatibilidad con llama.cpp verificada para vision mediante `--mmproj`, si bien las metricas de rendimiento son con Loom.
+- Latencia y throughput: 55,6 tok/s de codigo y 3.143 tok/s de prefill a 1K en RX 9060 XT; 97,3 tok/s de decodificacion y TTFT de imagen de 124-312 ms en RX 9070 XT.
+- No se proporcionan requisitos para vLLM, TGI ni Ollama.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato / objetivo |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Kawlyn/qwen3.5-9b-vision-q4_k_m-loom` | 8,95B | 16K (8K en preset 8 GB) | Si (mmproj F16) | Apache 2.0 | GGUF / HRX Loom, AMD RDNA3-RDNA4 |
-| `Kawlyn/qwen3.5-9b-vision-dflash-q4_k_m-loom` | 8,95B (base comun) | no disponible | Si | Apache 2.0 | GGUF / HRX Loom con drafter; salidas greedy identicas |
-| `Qwen/Qwen3.5-9B` (base) | 8,95B | no disponible en esta ficha | no disponible | Apache 2.0 | Pesos originales sin cuantizar; requieren runtime estandar |
-| Modelos comparables de otros proveedores | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `Kawlyn/qwen3.5-9b-vision-q4_k_m-loom` | ~9B (8.953.803.264) | 16K (preset chat) | 55,6-97,3 tok/s dec.; 18/18 usabilidad (autor) | Apache-2.0 | GGUF en Hub, runtime HRX Loom |
+| `Kawlyn/qwen3.5-9b-vision-dflash-q4_k_m-loom` | ~9B | no disponible | salidas greedy-identicas con la variante sin drafter | Apache-2.0 | GGUF en Hub, runtime HRX Loom |
+| `Qwen/Qwen3.5-9B` (base) | 8.953.803.264 | no disponible | no disponible | Apache-2.0 | pesos originales en Hub |
 
-El unico comparable documentado con datos concretos es el gemelo con drafter del mismo autor; no se dispone de informacion suficiente para contrastar con alternativas de otros fabricantes.
+No se dispone de datos sobre otros modelos multimodales de 9B en el Hub para comparar parametros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
-
-- La model card no documenta sesgos conocidos ni evaluaciones de sesgo del modelo base.
-- Riesgo de alucinacion inherente a modelos de 9B; no se han publicado tasas de alucinacion en la informacion disponible.
-- La lista de idiomas soportados no esta disponible en los metadatos del repositorio.
-- El contexto efectivo es de 16K en el mejor preset y baja a 8K en el preset de 8 GB de VRAM; el contexto maximo del modelo base no se especifica.
-- El bundle esta orientado exclusivamente a AMDGPU (RDNA3/RDNA4); no se documenta soporte CUDA ni de otros runtimes.
-- El repositorio tiene 0 descargas y 0 likes y fue publicado el 2026-12-28; se trata de un artefacto recien creado sin validacion de la comunidad.
-- Los benchmarks proceden del propio autor y de su flota de dispositivos; no han sido replicados de forma independiente.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen3.5-9B antes de produccion.
-- El modelo se distribuye solo en cuantizacion Q4_K_M; no hay variantes de mayor precision en este repositorio.
-- En produccion debe monitorizarse posibles fugas de etiquetas think; el autor reporta 0 fugas en sus pruebas, pero no hay garantia general.
+- Solo se documenta soporte para GPU AMD (RDNA3/RDNA4) a traves de HRX Loom; no hay datos de rendimiento ni compatibilidad en NVIDIA.
+- La cuantizacion Q4_K_M introduce perdida de precision; el autor no publica evaluaciones formales de degradacion frente al modelo base.
+- Los datos de usabilidad (18/18) y NIAH (3/3) son mediciones propias del autor, no benchmarks independientes.
+- Idiomas soportados no detallados: el comportamiento multilingue no esta verificado.
+- El contexto maximo practico es 16K en el preset `chat` y 8K en `chat-8gb`; no se especifica la longitud de contexto nativa del modelo base.
+- Riesgo de alucinacion no cuantificado; no se han publicado tasas de error en tareas abiertas.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen/Qwen3.5-9B.
+- No se conocen restricciones adicionales del bundle, pero el proyecto HRX Loom v0.3.0 es joven (el repo se creo el 28 de diciembre de 2026).
+- Los enlaces a metricas en vivo (`lemoncream.paniclab.org`) no estan verificados en esta ficha.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Kawlyn/qwen3.5-9b-vision-q4_k_m-loom
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Gemelo con drafter: https://huggingface.co/Kawlyn/qwen3.5-9b-vision-dflash-q4_k_m-loom
-- Informe interactivo de benchmarks: https://lemoncream.paniclab.org/
-- Runtime HRX Loom / Lemonade: no disponible en la informacion proporcionada (se menciona el comando `lemonade pull`)
+- Variante con drafter: https://huggingface.co/Kawlyn/qwen3.5-9b-vision-dflash-q4_k_m-loom
+- Benchmarks e informe interactivo: https://lemoncream.paniclab.org/

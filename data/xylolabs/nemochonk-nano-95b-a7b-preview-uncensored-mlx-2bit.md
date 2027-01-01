@@ -1,120 +1,76 @@
 # Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit es una cuantización de 2 bits en formato MLX del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario Xylolabs. El nombre del repositorio indica que se trata de una variante derivada que combina dos modificaciones sobre el modelo base: un proceso de "abliteration" para retirar los mecanismos de rechazo del modelo (etiquetada como uncensored) y una cuantización extrema a 2 bits pensada para ejecución con MLX, el framework de Apple para Apple Silicon.
 
-NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit es una version cuantizada a 2 bits en formato MLX del modelo NemoChonk Nano Uncensored (95,2B parametros totales, 6,7B activos en arquitectura MoE), derivado a su vez de Mistral 5 Nano Preview, un modelo multimodal texto/imagen desarrollado por Mistral AI en colaboracion con NVIDIA a traves de la Nemotron Coalition. El modelo base fue modificado mediante una tecnica de "abliteration" para eliminar los filtros de rechazo, y esta publicacion concreta de Xylolabs lo adapta para ejecutarse en Apple Silicon con cuantizacion mixta de 2 bits (con pesos de vision en BF16).
+El modelo de origen aparece en la metadata como perteneciente a la familia "mistral_large5" con la etiqueta de arquitectura MoE, dado que el nombre incluye la nomenclatura "-A7B", propia de modelos de mezcla de expertos con 7.000 millones de parámetros activos. Sin embargo, no se han publicado en la información disponible los parámetros totales verificados ni la configuración arquitectónica concreta. El pipeline declarado es image-text-to-text, lo que indica capacidades de entrada de imagen y texto.
 
-El modelo resuelve el problema de servir un modelo de clase frontera con 1M de tokens de contexto en hardware relativamente modesto: los 95,2B parametros se comprimen a un repositorio de 32,5 GB, lo que permite su ejecucion en portatiles y equipos Apple Silicon de gama alta sin depender de GPUs de datacenter. La relevancia actual reside en que combina tres tendencias: arquitectura MoE de activacion reducida, contexto extremadamente largo y cuantizacion agresiva sub-4 bits, todo bajo una licencia de tipo open-weight con restricciones.
-
-La ficha se elabora a partir de la informacion de la model card y metadatos de Hugging Face disponibles en diciembre de 2026. Los datos marcados como "no disponible" no aparecen en las fuentes consultadas.
+Su relevancia actual reside en que permite ejecutar un modelo de gran tamaño (el sufijo del nombre sugiere 95.000 millones de parámetros totales, dato no verificado) en hardware Apple Silicon mediante una cuantización de 2 bits que reduce el peso de los archivos a un repositorio de 32,5 GB. La licencia asociada es la mistral-5-ecosystem-open-weight-license y el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), fusion de expertos, familia Mistral Large 5 (tag `mistral_large5`); detalles internos de atencion no disponibles |
-| Parametros totales | 95,2B (modelo base) |
-| Parametros activos | 6,7B (modelo base) |
-| Longitud de contexto | 1M tokens (modelo base) |
-| Tipos de cuantizacion | 2 bits en MLX, con mezcla de capas 4/8 bits; pesos de vision en BF16; el original emplea MXFP4 |
-| Idiomas soportados | Aproximadamente 50 (segun el modelo base); lista detallada no disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia `other`, fichero LICENSE.md) |
-| Formato de pesos | MLX safetensors (32,5 GB en el repositorio) |
+| Arquitectura | Mezcla de expertos (MoE) inferida por nomenclatura "-A7B"; detalle formal no disponible |
+| Parametros totales | No disponible (el nombre sugiere 95B, no verificado) |
+| Parametros activos | No disponible (el nombre sugiere 7B, no verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 2-bit (formato MLX) |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
+No se ha publicado en la información disponible la arquitectura detallada, el número de capas, la configuración del enrutador de expertos ni la composición del dataset de entrenamiento. Los metadatos indican que el modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, que esta variante se ha modificado mediante abliteration (eliminación de direcciones de activación asociadas al rechazo) y que se ha cuantizado a 2 bits para MLX. No hay información sobre RLHF, DPO, datos de entrenamiento o innovaciones técnicas específicas del modelo base.
 
-El modelo es una mezcla de expertos (MoE) con 95,2B parametros totales y 6,7B activos por token, lo que mantiene el coste de inferencia equivalente al de un modelo denso de ~7B mientras ofrece capacidad de un modelo frontera. Fue entrenado conjuntamente por Mistral AI y NVIDIA dentro de la Nemotron Coalition, siendo el primer modelo conjunto de ambas organizaciones. Incluye entrada multimodal (texto e imagen) y salida textual, con un tokenizador n4-v6 de ~262k entradas (fichero `tekken.json`).
-
-El base incorpora un mecanismo de "reasoning effort" con tres niveles (Low, High, Max; por defecto High) que permite ajustar por peticion la latencia frente a la precision. La model card no detalla numero de tokens de entrenamiento, composicion del dataset ni la receta de post-entrenamiento (RLHF/DPO). La variante Uncensored aplica abliteration (eliminacion de direcciones de rechazo mediante modificacion de pesos), mientras que esta version de Xylolabs anade cuantizacion MLX de 2 bits con capas mixtas de 4 y 8 bits y mantiene los pesos de vision en BF16. No se ha publicado informacion sobre innovaciones adicionales como decodificacion especulativa o atencion lineal.
+La cuantización MLX en 2 bits reduce drásticamente el peso de los archivos (32,5 GB en el repositorio), pero introduce una pérdida de precisión considerable. La abliteration altera el comportamiento del modelo, eliminando mecanismos de negativa, pero puede degradar capacidades de instrucción, seguridad y coherencia en dominios sensibles. El pipeline image-text-to-text sugiere la integración de un codificador de visión y un decodificador multimodal, aunque no se detalla su arquitectura.
 
 ## Capacidades
-
-- Generacion de texto en aproximadamente 50 idiomas.
-- Razonamiento ajustable en tres niveles (Low/High/Max) por peticion.
-- Entrada de imagenes y texto (image-text-to-text); salida solo texto.
-- Razonamiento matematico y resolucion de problemas (reportada en GSM8K).
-- Seguimiento de instrucciones (reportado en IFEval).
-- Razonamiento de sentido comun y conocimiento general (reportado en MMLU, ARC-Challenge, HellaSwag).
-- Contexto muy largo (1M tokens), adecuado para documentos extensos y sesiones de agente prolongadas.
-- Soporte de tool calling/function calling y agentes: la model card menciona flujos agenticos y "Quickstart with agents", aunque no detalla la especificacion formal.
-- Modo de razonamiento explicito controlable (equivalente a etiquetas think), con posibilidad de cerrar el bloque de pensamiento (`reasoning_effort="low"`).
-- Transformacion Uncensored: respuestas sin filtros de rechazo.
+- Generación de texto multimodal (image-text-to-text), con entrada de imágenes y texto según el pipeline declarado.
+- No se dispone de información sobre el soporte de tool calling o function calling.
+- No se dispone de información sobre soporte de agentes o razonamiento multi-paso.
+- No se dispone de información sobre los idiomas soportados.
+- Capacidad de respuesta sin filtros de seguridad por la abliteration, aunque no se detalla el alcance real de esta modificación.
+- Cuantización de 2 bits para ejecución local en Apple Silicon mediante MLX.
 
 ## Casos de uso
-
-- Atencion al cliente y copilotos en produccion: el modelo sirve conversaciones multi-turno con contexto de 1M tokens, por lo que puede mantener el historial completo de un cliente sin truncar; los 6,7B parametros activos permiten alto volumen con coste de inferencia contenido.
-- Analisis de documentos largos: incorpora contratos, informes o expedientes completos de hasta 1M tokens en una sola peticion, lo que evita chunking destructivo.
-- Automatizacion de agentes multi-paso: el soporte de tool calling y las sesiones largas permiten flujos de automatizacion con decenas de llamadas consecutivas sin perder contexto, regulando el coste via `reasoning_effort`.
-- Generacion y revisión de codigo: la model card menciona generacion de codigo entre los usos previstos; su integracion en pipelines requiere orquestacion externa (el modelo no es un IDE).
-- Traduccion multilingue: cubre ~50 idiomas, util para localizacion de contenidos y soporte internacional.
-- Investigacion sobre cuantizacion y abliteration: el repositorio documenta metricas de divergencia KL frente al original para evaluar el impacto de la cuantizacion 2-bit en Apple Silicon.
-- Doble investigacion sobre modelos sin filtros: la model card incluye una evaluacion emparejada para medir el coste en capacidades (MMLU, GSM8K, etc.) de la abliteration, util como referencia.
-- Prototipado local en Mac: los 32,5 GB en MLX caben en un Mac Studio o MacBook Pro de gama alta, permitiendo experimentar con un modelo frontera sin infraestructura cloud.
+- Inferencia local en Apple Silicon: el formato MLX y la cuantización 2-bit permiten cargar el modelo en equipos con chips de la serie M (con 32 GB o más de memoria unificada), facilitando pruebas de modelos de gran tamaño sin GPUs dedicadas. La reducción de peso a 32,5 GB hace viable su ejecución en Mac Studio o MacBook Pro de gama alta.
+- Experimentación con modelos sin filtros (abliterated): útil para investigación sobre alineación, estudio de sesgos y pruebas de robustez en entornos controlados donde se requiere explorar respuestas no restringidas.
+- Evaluación de compresión extrema: permite medir el impacto de la cuantización 2-bit en la calidad de generación y en tareas multimodales, comparando con el modelo base en precisión completa.
+- Desarrollo de prototipos multimodales (image-text-to-text) en entornos de desarrollo con Apple Silicon, antes de desplegar en infraestructura de producción con cuantizaciones menos agresivas.
+- Exploración de eficiencia energética en dispositivos Apple: MLX aprovecha la memoria unificada y el Neural Engine, permitiendo ejecutar modelos grandes con menor consumo que soluciones en GPU convencionales.
+- Investigación en privacidad local: al ejecutarse en dispositivo, los datos de imagen y texto no salen del equipo, lo que permite analizar contenido sensible sin enviar información a servicios en la nube.
 
 ## Benchmarks y rendimiento
-
-La model card incluye dos evaluaciones distintas. La primera es la fidelidad de la cuantizacion 2-bit frente al checkpoint original de Mistral (WikiText-2, Mistral v15 chat y texto reservado):
-
-| Metricas | MLX-2bit (32,48 GB) |
-|---|---|
-| Divergencia KL media | 0,26538 |
-| KL WikiText-2 | 0,26702 |
-| KL Chat | 0,21294 |
-| KL texto reservado | 0,31618 |
-| Acuerdo Top-1 | 80,22% |
-
-La segunda evalua el efecto de la abliteration frente al modelo base, en GGUF `MXFP4_MOE` con `llama.cpp`, decodificacion greedy, `reasoning_effort="low"` y `max_length=8192`:
-
-| Tarea | Metrica | Base | Uncensored | Delta |
-|---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 83,43% | 81,61% | -1,82 pp |
-| GSM8K (5-shot) | Strict / Flex | 93,86% / 91,51% | 92,65% / 81,73% | -1,21 / -9,78 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 72,78% | 72,10% | -0,68 pp |
-| HellaSwag (10-shot) | Acc (norm) | 83,92% | 83,78% | -0,14 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 72,64% / 79,26% | 71,72% / 79,38% | -0,92 / +0,12 pp |
-
-Nota: estos ultimos valores corresponden al modelo Uncensored en GGUF MXFP4, no a la cuantizacion MLX-2bit. No hay tablas comparativas frente a otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Tamanos: repositorio de 32,5 GB en pesos MLX 2-bit (vision en BF16). El modelo base original requiere 1x H100 o 1x H200 en FP8.
-- Este checkpoint esta pensado para Apple Silicon (formato MLX); no es ejecutable directo en CUDA sin convertir los pesos.
-- VRAM/unified memory estimada: ~32,5 GB de pesos mas overhead de ejecucion (KV cache y activaciones); el contexto de 1M tokens tiene un coste de memoria adicional que no se detalla en la informacion disponible.
-- Caben en Mac Studio / MacBook Pro de 64-128 GB de memoria unificada; no es recomendable en equipos de 32 GB o menos.
-- Opciones de despliegue: MLX (`mlx`, `mlx_mistral_large5.py` y `tekken.json` incluidos), `huggingface_hub` para descarga, `mistral-common` para tokenizacion. No se mencionan `vLLM`, `llama.cpp` ni `Ollama` para esta version concreta (solo para una variante GGUF `MXFP4_MOE` usada en las evaluaciones).
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: el repositorio ocupa 32,5 GB en disco; la carga en memoria necesita al menos 32 GB de memoria unificada, con recomendación de 48-64 GB para margen operativo y caché KV. La cifra exacta depende de la arquitectura real del modelo base (no verificada).
+- GPU recomendadas: Apple Silicon con memoria unificada de 32 GB o más (M1 Max, M2 Ultra, M3 Max, M4 Max, Mac Studio, MacBook Pro de gama alta). No es compatible con GPUs NVIDIA/AMD en este formato MLX.
+- Cabe en consumer GPU: no en GPUs convencionales con 24 GB de VRAM, ya que el peso en 2-bit supera 24 GB; se necesita al menos 32 GB de memoria unificada en Apple Silicon o GPUs con 48 GB+ si se convierte a otro formato (no probado).
+- Opciones de despliegue: MLX (librería mlx / mlx-lm y mlx-vlm para multimodal). No se garantiza compatibilidad directa con vLLM, llama.cpp, Ollama o TGI en formato MLX 2-bit sin conversión previa.
+- Latencia y throughput: no disponibles; la cuantización 2-bit aumenta la velocidad frente a mayor precisión pero degrada la coherencia. No hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (original) | 95,2B totales / 6,7B activos | 1M | Mistral 5 Ecosystem Open-Weight | Hugging Face |
-| NemoChonk-Nano-95B-A7B-Preview-Uncensored (base de este) | 95,2B / 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | Hugging Face |
-| NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit (esta ficha) | 95,2B / 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | Hugging Face |
-| Otros modelos de clase frontera open-weight (no especificados) | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit | No verificado (nombre sugiere 95B total / 7B activos) | No disponible | mistral-5-ecosystem-open-weight-license | Gated en Hugging Face |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | No disponible | No disponible | mistral-5-ecosystem-open-weight-license | Base model |
+| Alternativas equivalentes en MLX 2-bit | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de comparativas numericas frente a modelos de terceros en la informacion proporcionada.
+No se dispone de information suficiente para comparar con modelos concretos de la misma categoría; no hay datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Alucinacion: como cualquier modelo generativo, puede producir informacion falsa; la model card no documenta tasas especificas.
-- Cuantizacion 2-bit: los pesos estan comprimidos de forma agresiva; se reporta una divergencia KL media de 0,265 y un acuerdo Top-1 del 80,22% respecto al original, lo que implica degradacion medible en calidad.
-- Abliteration: los benchmarks muestran perdida de 1,82 pp en MMLU y 9,78 pp en GSM8K Flex (formato estricto), y un empeoramiento notable en el modo Flexible de GSM8K, senal de que el modelo puede fallar en tareas donde la precision importa.
-- Sin filtros de rechazo: al estar abliterado, puede generar contenido inapropiado; no debe desplegarse en productos dirigidos al publico general sin moderacion adicional.
-- Licencia: Mistral 5 Ecosystem Open-Weight License (`other`), con condiciones especificas en LICENSE.md; revisar antes de uso comercial.
-- Contexto de 1M tokens: el coste de memoria de KV cache para contextos muy largos no esta documentado en este checkpoint.
-- Solo Apple Silicon: el formato MLX no ejecuta en NVIDIA/AMD sin conversion previa; la model card no garantiza que exista una variante GGUF de 2 bits.
-- Idiomas: aunque el base soporta ~50 idiomas, no se documenta el rendimiento especifico en castellano.
-- Modelo Preview: la model card lo etiqueta como version preliminar, por lo que puede estar sujeto a cambios o retirada.
-- No apto para diagnostico medico, asesoramiento legal ni decisiones de alto riesgo sin revision humana, segun la model card.
+- Cuantización 2-bit: la compresión extrema a 2 bits introduce pérdida de precisión significativa en razonamiento, coherencia y conocimiento factual. No se recomienda para producción sin validación exhaustiva.
+- Abliteration: la eliminación de mecanismos de rechazo puede incrementar la generación de contenido inapropiado, sesgado o dañino, y no garantiza una eliminación completa de los filtros del modelo base. Requiere supervisión humana y políticas de uso adecuadas.
+- Sesgos conocidos: no se dispone de información sobre sesgos específicos del modelo base o de la variante modificada.
+- Riesgo de alucinación: no cuantificado en la información disponible; la cuantización 2-bit aumenta la probabilidad de errores y fabricación de datos.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia: mistral-5-ecosystem-open-weight-license, con acceso gated; es necesario aceptar términos en Hugging Face. No se detallan restricciones comerciales en la información proporcionada, pero la licencia debe consultarse antes de uso comercial.
+- Compatibilidad: el formato MLX 2-bit es específico de Apple Silicon; la conversión a otros formatos (GGUF, safetensors en precisión superior) no está garantizada sin herramientas adicionales.
+- Repositorio con 0 likes y 85 descargas: comunidad reducida, sin validación externa publicada.
 
 ## Enlaces
-
-- Hugging Face (esta version): https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit
-- Modelo base Uncensored: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored
-- Repositorio al que apunta la model card: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit
-- Modelo original de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Fichero de licencia: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit/blob/main/LICENSE.md
-- Benchmarks: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit/blob/main/BENCHMARKS.md
-- Grafica KL media: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit/resolve/main/accuracy-mean-kl-dark.png
-- Grafica Top-1: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit/resolve/main/accuracy-top1-dark.png
+- Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview

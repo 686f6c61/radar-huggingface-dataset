@@ -1,105 +1,99 @@
 # Xylolabs/Agent-Venus-35BA3B-NVFP4
 
 ## Resumen
+Agent-Venus-35BA3B-NVFP4 es una version cuantizada en NVFP4 de Agent-Venus-35BA3B, un modelo multimodal de mezcla de expertos (MoE) desarrollado por Venus Team (Ant Group) dentro de la familia inclusionAI. El modelo base esta disenado para tareas agenticas: uso de herramientas, manejo de ficheros, navegadores y aplicaciones de escritorio, con un enfoque explicito en completar tareas de forma eficiente y respetar el alcance de la peticion del usuario. La cuantizacion la publica Xylolabs (commit `b462b7c0`) y se distribuye para inferencia con vLLM.
 
-Agent-Venus-35BA3B-NVFP4 es una cuantizacion en NVFP4 del modelo inclusionAI/Agent-Venus-35BA3B, publicado por Xylolabs. El modelo base es un agente multimodal de mezcla de expertos (MoE) desarrollado por Venus Team (Ant Group), orientado a tareas con herramientas, ficheros, navegadores y aplicaciones de escritorio. Este checkpoint cuantizado conserva la arquitectura del original (35B parametros totales, 3B activos, backbone derivado de Qwen4-35B-A3B) y reduce el tamano de los pesos en disco a 46,88 GB para su despliegue con vLLM.
+La arquitectura es un MoE multimodal de tipo imagen-texto-a-texto con 35.000 millones de parametros totales y 3.000 millones activos, construida sobre Qwen4-35B-A3B. El modelo base esta entrenado para agentes con soporte de tool calling, razonamiento multi-paso y entrada de imagenes. Esta version NVFP4 reduce el repositorio a 46,88 GB: los expertos se almacenan en 4 bits, la tabla de n-gramas en FP8 y el resto (incluido el codificador de vision y el drafter MTP) permanece en BF16.
 
-La cuantizacion aplica 4 bits a los expertos y FP8 a la tabla de n-gramas, mientras que el codificador de vision y el borrador MTP permanecen en BF16. Segun los datos del autor, la variante W4A16 con solo pesos redondeados mantiene una KL media de 0,1368 frente al original BF16 (89,0% de coincidencia top-1), lo que la hace especialmente interesante para inferencia de agentes en produccion con requisitos de memoria reducidos.
-
-Su relevancia actual radica en que combina un modelo agentico multimodal con un formato de cuantizacion optimizado para GPUs Blackwell, uniendo soporte de razonamiento, uso de herramientas y entrada de imagen y texto en un despliegue compatible con OpenAI endpoints.
+Su relevancia practica es que permite ejecutar un MoE multimodal de 35B activando solo 3B de parametros con un formato de cuantizacion de 4 bits orientado a GPUs Blackwell (W4A4) o a decodificacion W4A16, con una divergencia KL media de 0,1368 en W4A16 y 0,2045 en W4A4 frente al original en BF16, segun las mediciones publicadas por Xylolabs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) multimodal, backbone Qwen4 |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | 3B (3.000 millones) |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--max-model-len 32768`) |
-| Tipos de cuantizacion | NVFP4 (expertos en 4 bits, tabla n-grama en FP8, vision encoder y MTP drafter en BF16) |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Mezcla de expertos (MoE) multimodal imagen-texto-a-texto, base Qwen4-35B-A3B |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
+| Longitud de contexto | 32.768 tokens recomendados en el ejemplo de vLLM (`--max-model-len 32768`); longitud maxima nativa no disponible |
+| Tipos de cuantizacion | NVFP4 (4 bits) en expertos, FP8 en tabla de n-gramas, BF16 en vision encoder y drafter MTP; variantes W4A16 y W4A4 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers / vLLM) |
+| Formato de pesos | safetensors (46,88 GB), compatible con transformers y vLLM |
+| Modelo base | inclusionAI/Agent-Venus-35BA3B |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
+| vLLM minimo | 0.36.0 |
 
 ## Arquitectura y entrenamiento
+El modelo base emplea una arquitectura de mezcla de expertos multimodal de tipo transformer, con 35B parametros totales y 3B activos por token, construida sobre Qwen4-35B-A3B. El pipeline `image-text-to-text` indica que acepta imagenes junto con texto y genera texto. La arquitectura concreta de atencion, el numero de expertos, el detalle de la capa de vision y el enrutado no estan disponibles en la informacion proporcionada.
 
-Se trata de un transformer de mezcla de expertos multimodal con 35B parametros totales y 3B activos por token, procedente de Qwen4-35B-A3B. El pipeline es `image-text-to-text`, por lo que admite entradas conjuntas de imagen y texto. Incorpora un codificador de vision y un borrador MTP (multi-token prediction) para decodificacion especulativa; ambos se mantienen en BF16 en este checkpoint.
-
-La informacion disponible no detalla la composicion del dataset de preentrenamiento, el numero de tokens, ni si se aplicaron RLHF o DPO. La model card del modelo base menciona una orientacion especifica hacia la frontera "capacidad-seguridad" en agentes eficientes y publica una guia de habilidades CUA (computer-use agent skill) para escritorio. La cuantizacion NVFP4 se ha generado con ModelOpt y esta pensada para vLLM 0.36.0 o superior; las metricas de deterioro (KL por chat, herramientas, codigo y textos largos) estan documentadas por el autor.
+En cuanto al entrenamiento del modelo base, la model card menciona que Agent-Venus es una familia entrenada para completar tareas de forma eficiente y respetar el alcance de la peticion del usuario, con evaluacion en 20 benchmarks repartidos en cuatro dominios (capacidad, seguridad y eficiencia). No se publican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon metodos como RLHF o DPO. La cuantizacion de Xylolabs, por su parte, mantiene el drafter MTP (multi-token prediction) en BF16 y una tabla de n-gramas en FP8, lo que sugiere soporte de decodificacion especulativa o prediccion multi-token en el modelo base.
 
 ## Capacidades
-
-- Generacion de texto, razonamiento y tareas agenticas multi-paso.
-- Uso de herramientas (tool calling / function calling) con parser dedicado `qwen4` en vLLM.
-- Entradas multimodales de imagen y texto (image-text-to-text) mediante codificador de vision en BF16.
-- Modo de razonamiento gestionado por `--reasoning-parser qwen4`.
-- Agentes de uso de ordenador (CUA Skill) con comprobaciones de herramientas de escritorio y demostracion de clic en macOS.
-- Operacion sobre ficheros, navegadores y aplicaciones de escritorio segun el modelo base.
-- Soporte multilingue en ingles y chino.
-- Decodificacion especulativa mediante borrador MTP.
-- Compatibilidad con endpoints OpenAI en vLLM.
+- Generacion de texto multimodal: acepta imagenes y texto como entrada (`image-text-to-text`) y devuelve texto.
+- Uso de herramientas (tool calling / function calling): soportado explicitamente con el parser `qwen4` de vLLM y `--enable-auto-tool-choice`.
+- Razonamiento multi-paso y modo de razonamiento: soporte mediante `--reasoning-parser qwen4`, lo que implica que el modelo puede emitir etiquetas think gestionadas por el parser.
+- Comportamiento agentico: disenado para operar con herramientas, ficheros, navegadores y aplicaciones de escritorio; la familia incluye un "CUA Skill" con comprobaciones de herramientas de escritorio y una demo de clic en macOS.
+- Multilingue en ingles y chino.
+- Razonamiento y codigo: la evaluacion publicada por Xylolabs mide divergencia KL en textos de chat, uso de herramientas, codigo y textos largos, lo que confirma cobertura de codigo.
+- Prediccion multi-token: el drafter MTP se conserva en BF16 en la version cuantizada.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con razonamiento y tool calling, llamando a APIs internas para consultar pedidos o abrir tickets.
-- Agente de programacion en pipelines CI/CD: con parser de tool calling `qwen4`, puede integrarse en vLLM para invocar comandos, revisar diffs y aplicar correcciones dentro de un flujo automatizado.
-- Automatizacion de escritorio con CUA: la skill oficial incluye comprobaciones de herramientas y una demo de clic en macOS, util para agentes que interactuan con interfaces graficas.
-- Asistente multimodal sobre capturas: al aceptar image-text-to-text, puede interpretar pantallazos y responder preguntas o ejecutar acciones contextuales.
-- Trabajo con ficheros y navegadores: agentes que leen documentos, resumen o transforman contenido y luego aplican acciones sobre el sistema.
-- Despliegue economico en GPU Blackwell: la cuantizacion NVFP4 reduce los pesos a 46,88 GB, permitiendo servir el modelo 35B MoE con 3B activos en un unico nodo de gama alta.
-- Evaluacion comparativa de agentes: util para investigadores que quieran reproducir el modelo base con menor requisito de memoria manteniendo un delta de KL medido.
+- Agentes de escritorio (computer use): el modelo se distribuye junto con una skill CUA y soporte de tool calling, por lo que puede controlar raton y teclado en macOS via herramientas y ejecutar flujos de clics y escritura supervisados.
+- Automatizacion de navegador: con tool calling y razonamiento multi-paso puede decidir acciones sobre paginas web mediante un ejecutor de herramientas externo en vLLM, manteniendo contexto de hasta 32K tokens.
+- Pipelines de CI/CD con agentes de codigo: el modo de razonamiento y el parser `qwen4` permiten separar trazas de pensamiento de la salida final, util en revisiones automatizadas de parches y generacion de codigo con validacion.
+- Asistente multimodal de atencion tecnica: entrada de capturas de pantalla y texto para diagnostico, con ventana de 32K tokens y solo 3B parametros activos por token, lo que reduce coste por peticion.
+- Agentes de manejo de ficheros y documentos: la familia se presenta para trabajar con ficheros; con tool calling se puede exponer un sistema de lectura/escritura y dejar al modelo planificar lecturas y escrituras.
+- Despliegue de bajo coste en Blackwell: la variante W4A4 (4 bits en pesos y activaciones de expertos) aprovecha la aritmetica NVFP4 nativa de las GPU Blackwell y reduce huella frente a BF16, interesante para servir agentes multiusuario.
+- Evaluacion de seguridad en agentes: el modelo base se entrena y evalua con una frontera capacidad-seguridad, util para probar politicas de alcance de peticiones antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Lo que publica Xylolabs es divergencia KL frente al original en BF16:
 
-El autor publica metricas de fidelidad de la cuantizacion frente al original BF16 (KL menor es mejor; Top-1 = coincidencia del siguiente token):
-
-| Cuantizacion | Tamano | Chat KL | Tool use KL | Code KL | Long texts KL | Mean KL | Top-1 |
+| Variante | Tamano | Chat KL | Tool use KL | Code KL | Textos largos KL | Media KL | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Xylolabs NVFP4 (W4A16) | 46,88 GB | 0,1353 | 0,4071 | 0,0297 | 0,0628 | 0,1368 | 89,0% |
 | Xylolabs NVFP4 (W4A4) | 46,88 GB | 0,2102 | 0,5513 | 0,0560 | 0,1013 | 0,2045 | 86,1% |
 
-W4A16 redondea solo los pesos; W4A4 tambien cuantiza las entradas de los expertos a 4 bits, comportamiento nativo de GPUs Blackwell.
-
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la informacion proporcionada para este checkpoint cuantizado; la model card del modelo base remite a `BENCHMARKS.md` del repositorio original para el resto de textos y el setup de pruebas.
+W4A16 redondea solo los pesos; W4A4 redondea tambien las entradas de los expertos a 4 bits, que es lo que hacen las GPU Blackwell. La media KL cubre estos cuatro tipos de texto, WikiText-2 y texto reservado; los textos de chat y de uso de herramientas se puntuan sobre todos los turnos, incluidos los prompts. La model card remite a `BENCHMARKS.md` para el resto de textos y la configuracion de pruebas. No se incluyen en la informacion disponible las puntuaciones absolutas del modelo base en los 20 benchmarks de capacidad.
 
 ## Requisitos de hardware
-
-- Peso en disco del checkpoint: 46,88 GB, por lo que la VRAM real de inferencia sera algo superior al anadir KV cache y buffers.
-- GPU recomendadas: GPUs Blackwell con soporte nativo FP4 para aprovechar W4A4; en otras arquitecturas se emplearia W4A16 (solo pesos en 4 bits).
-- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) en su configuracion completa; requeriria multipla GPU o un nodo con al menos dos aceleradores de gran memoria.
-- Despliegue recomendado con vLLM 0.36.0 o superior: `vllm serve Xylolabs/Agent-Venus-35BA3B-NVFP4 --trust-remote-code --max-model-len 32768 --reasoning-parser qwen4 --tool-call-parser qwen4 --enable-auto-tool-choice`.
-- Otros motores (llama.cpp, Ollama, TGI) no estan documentados en la informacion disponible; el formato NVFP4 esta orientado a vLLM.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el repositorio pesa 46,88 GB en NVFP4, por lo que se necesita al menos ~48 GB de VRAM para cargar los pesos, mas margen para cache KV y activaciones. Con 32K de contexto conviene contar con 60-80 GB. No se proporciona una estimacion oficial de VRAM ni infiero el tamano real a partir del conteo de parametros.
+- GPU recomendadas: las variantes W4A4 estan orientadas a GPU Blackwell (que ejecutan FP4 de forma nativa). Las W4A16 son opciones mas portables en GPU con soporte de NVFP4 en vLLM.
+- GPU consumer: no cabe en GPU de 24 GB (RTX 4090) ni en 32 GB por el peso de los pesos; no hay datos sobre versiones GGUF o de menor precision para GPU de consumo.
+- Opciones de despliegue: vLLM 0.36.0 o superior con `--trust-remote-code --max-model-len 32768 --reasoning-parser qwen4 --tool-call-parser qwen4 --enable-auto-tool-choice`. No se mencionan llama.cpp, Ollama ni TGI en la informacion disponible; la libreria declarada es transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros totales / activos | Contexto | Cuantizacion / tamano | Licencia |
+| Modelo | Parametros totales / activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs Agent-Venus-35BA3B-NVFP4 | Qwen4-35B-A3B | 35B / 3B | no disponible | NVFP4, 46,88 GB | Apache 2.0 |
-| inclusionAI Agent-Venus-35BA3B | Qwen4-35B-A3B | 35B / 3B | no disponible | BF16 original | Apache 2.0 |
-| inclusionAI Agent-Venus-125BA6B | Qwen3.8-Flash-Next | 125B / 6B | no disponible | no disponible | Apache 2.0 |
-
-La comparacion se limita a la propia familia Agent-Venus por falta de datos sobre alternativas externas en la informacion disponible.
+| Xylolabs/Agent-Venus-35BA3B-NVFP4 | 35B / 3B | 32K recomendado en vLLM | NVFP4 (W4A16 y W4A4) | Apache 2.0 | Hugging Face, 82 descargas, 1 like |
+| inclusionAI/Agent-Venus-35BA3B | 35B / 3B | no disponible | BF16 (original) | Apache 2.0 | Hugging Face |
+| inclusionAI/Agent-Venus-125BA6B | 125B / 6B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (base) | 35B / 3B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no documentado en la model card; al tratarse de un agente, conviene validar salidas antes de ejecutar acciones sobre ficheros o escritorio.
-- Idiomas: solo ingles y chino; el rendimiento en castellano no esta verificado.
-- Cualquier uso en GPUs no Blackwell obliga a la variante W4A16 (solo pesos en 4 bits); W4A4 solo es aplicable en Blackwell.
-- Licencia Apache 2.0: permite uso comercial siempre que se cumpla con LICENSE y NOTICE del repositorio.
-- Contexto: la ventana real no se especifica; el ejemplo de despliegue fija `--max-model-len 32768`, por lo que no se recomienda asumir ventanas mayores.
-- Requiere vLLM 0.36.0 o superior y `--trust-remote-code`, lo que implica ejecucion de codigo remoto en el entorno de inferencia.
+- Divergencia notable en textos de uso de herramientas: KL de 0,4071 (W4A16) y 0,5513 (W4A4) frente a 0,0297 y 0,0560 en codigo. Es el dominio mas degradado por la cuantizacion y el mas critico para comportamiento agentico.
+- La variante W4A4 degrada mas que W4A16 (media KL 0,2045 frente a 0,1368; Top-1 86,1% frente a 89,0%). Solo es recomendable si la GPU ejecuta FP4 de forma nativa.
+- Idiomas limitados a ingles y chino; el soporte en castellano no esta garantizado y no se ha evaluado en la informacion disponible.
+- Riesgo de alucinacion: no se publican tasas de alucinacion ni evaluaciones especificas; el comportamiento agentico requiere validacion de los resultados de las herramientas.
+- Requiere `--trust-remote-code`, lo que implica ejecutar codigo remoto del repositorio.
+- La cuantizacion se orienta a vLLM 0.36.0+; versiones anteriores pueden no soportar NVFP4 ni los parsers `qwen4`.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base es de Ant Group/inclusionAI y conviene revisar `NOTICE`.
+- Repositorio reciente (creado el 2026-12-28) con 82 descargas: poca validacion comunitaria en produccion.
 
 ## Enlaces
-
-- Modelo cuantizado: https://huggingface.co/Xylolabs/Agent-Venus-35BA3B-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/Agent-Venus-35BA3B-NVFP4
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/agent-venus-35ba3b-nvfp4/
 - Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-- Modelo hermano 125BA6B: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B
+- Modelo hermano: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B
 - Pagina del proyecto: https://www.inclusion-ai.org/Agent-Venus/
-- Repositorio GitHub: https://github.com/inclusionAI/Agent-Venus/
-- Technical Report (arXiv): https://arxiv.org/pdf/2612.39625
+- GitHub: https://github.com/inclusionAI/Agent-Venus/
+- Informe tecnico (PDF): https://arxiv.org/pdf/2612.39625
 - Resultados completos: https://github.com/inclusionAI/Agent-Venus/blob/main/benchmarks/README.md
 - Codebook: https://github.com/inclusionAI/Agent-Venus/blob/main/codebook/README.md
-- Agent-Venus CUA Skill: https://github.com/inclusionAI/Agent-Venus/blob/main/skills/agent-venus-cua/SKILL.md
-- BENCHMARKS.md del checkout cuantizado: https://huggingface.co/Xylolabs/Agent-Venus-35BA3B-NVFP4/blob/main/BENCHMARKS.md
+- CUA Skill: https://github.com/inclusionAI/Agent-Venus/blob/main/skills/agent-venus-cua/SKILL.md
+- Demo de clic en macOS: https://github.com/inclusionAI/Agent-Venus/blob/main/skills/agent-venus-cua/references/macos.md#click-demo
+- Licencia del modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B/blob/main/LICENSE
+- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

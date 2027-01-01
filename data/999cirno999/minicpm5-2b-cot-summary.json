@@ -33,13 +33,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 481,
   "trending_score": 0,
   "parameters": 2516756480,
   "parameters_human": "2.52B",
-  "storage_bytes": 8252925696,
-  "storage_human": "8.3 GB",
+  "storage_bytes": 21476555400,
+  "storage_human": "21.5 GB",
   "context_length": 131072,
   "base_model": "openbmb/MiniCPM5-2B-SFT",
   "formats": [

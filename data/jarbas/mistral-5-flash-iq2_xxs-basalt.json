@@ -5,7 +5,7 @@
   "author": "Jarbas",
   "url": "https://huggingface.co/Jarbas/Mistral-5-Flash-IQ2_XXS-Basalt",
   "created_at": "2026-12-28T21:35:54.000Z",
-  "updated_at": "2026-12-28T22:05:28.000Z",
+  "updated_at": "2026-12-31T21:50:11.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 1846,
+  "downloads_30d": 4210,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

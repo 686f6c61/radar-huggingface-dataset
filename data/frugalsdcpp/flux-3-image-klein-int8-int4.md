@@ -2,98 +2,106 @@
 
 ## Resumen
 
-FLUX.3 Image Klein INT8/INT4 es una versión cuantizada no oficial del modelo de generación de imágenes text-to-image `black-forest-labs/flux-3-image-klein`, distribuida por el usuario FrugalSDCPP para su uso con la aplicación FrugalSDCPP (derivada de stable-diffusion.cpp). Su objetivo es hacer viable la inferencia del modelo original en equipos modestos: PC convencionales con poca VRAM (2-6 GB), tarjetas gráficas antiguas o incluso sin GPU. El repositorio ofrece dos pesos alternativos: uno en INT8 (5,66 GB) y otro en INT4 (3,02 GB), frente a los 11,10 GB del original en bf16.
+FLUX.3-Image-Klein INT8-INT4 es una cuantización no oficial del modelo de generación de imágenes text-to-image black-forest-labs/flux-3-image-klein, publicada por el usuario FrugalSDCPP con el objetivo de reducir el peso del modelo para que pueda ejecutarse en ordenadores convencionales, incluso sin tarjeta gráfica dedicada. El repositorio distribuye dos variantes cuantizadas de los pesos originales en formato bf16: una versión INT8 de 5,66 GB y una versión INT4 de 3,02 GB, frente a los 11,10 GB del modelo original.
 
-El modelo cubre generación de imágenes a partir de texto y edición guiada por instrucciones con hasta tres imágenes de entrada. La cuantización permite ejecutar el pipeline completo (con un codificador de texto Qwen3-VL 4B en INT8 y un VAE reducido, ambos también cuantizados por el mismo autor) en hardware de gama baja. Es relevante para desarrolladores que necesiten probar FLUX.3 en local sin infraestructura de GPU dedicada, aceptando las limitaciones de calidad del INT4 y las restricciones de la licencia FLUX Community.
+El modelo resuelve el problema de la huella de memoria y los requisitos de hardware en la generación de imágenes por difusión: permite inferencia en equipos con 2-6 GB de VRAM o incluso en CPU, manteniendo la generación a partir de texto y la edición guiada por instrucciones con hasta tres imágenes de entrada. Es relevante porque, junto con el runtime FrugalSDCPP (Windows y Linux, versión 0.3.0 o superior), ofrece una alternativa práctica para prototipado y uso local sin GPU de gama alta.
 
-Al tratarse de una cuantización de terceros, no cuenta con respaldo de Black Forest Labs, y el autor solo ha verificado los ficheros en FrugalSDCPP (formato `comfy_quant` de ComfyUI).
+La cuantización se realizó directamente desde los pesos bf16 originales, no desde copias previas comprimidas en fp8. El repositorio no incluye codificador de texto ni VAE: requiere archivos adicionales del mismo autor (Qwen3-VL 4B en INT8 o INT4 y `full_encoder_small_decoder.safetensors`).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión text-to-image (arquitectura interna del modelo base no detallada en la información disponible) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | No disponible (modelo de difusión text-to-image; arquitectura interna del modelo base no especificada) |
+| Parametros totales | No disponible (el repo pesa 8,7 GB con ambos archivos) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | INT8 (`flux3-image-klein_fsdcpp_int8.safetensors`, 5,66 GB) e INT4 (`flux3-image-klein_fsdcpp_int4.safetensors`, 3,02 GB); bf16 original: 11,10 GB |
-| Idiomas soportados | No disponible (el codificador de texto asociado es Qwen3-VL 4B) |
-| Licencia | FLUX Community License v1.0 (`flux-kommunity-license`), uso no comercial salvo para "Qualifying User" |
-| Formato de pesos | safetensors con layout `comfy_quant` de ComfyUI (convrot) |
+| Tipos de cuantizacion | INT8 (5,66 GB) e INT4 (3,02 GB), generadas desde pesos bf16 originales |
+| Idiomas soportados | No disponible (entrada de texto mediante codificador Qwen3-VL 4B) |
+| Licencia | FLUX Kommunity License v.1.0 (`flux-kommunity-license`), uso no comercial salvo para "Qualifying User" |
+| Formato de pesos | safetensors (layout `comfy_quant`, convrot), compatible con stable-diffusion.cpp y FrugalSDCPP |
+| Modelo base | black-forest-labs/flux-3-image-klein (11,10 GB, bf16) |
+| Pipeline | text-to-image |
+| Archivos | `flux3-image-klein_fsdcpp_int8.safetensors` (5,66 GB), `flux3-image-klein_fsdcpp_int4.safetensors` (3,02 GB) |
+| Dependencias | Text encoder Qwen3-VL 4B INT8 (4,84 GB) o INT4 (2,81 GB); VAE `full_encoder_small_decoder.safetensors` |
+| Checksums | `SHA256SUMS` incluido en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna ni los datos de entrenamiento del modelo base `flux-3-image-klein`. Se trata de un modelo de difusión de la familia FLUX orientado a generación text-to-image y edición por instrucciones, con capacidad de aceptar hasta tres imágenes de entrada para tareas como "make it a sunny day" o "put the apple on the book". El original se distribuye en bf16 con un tamaño de 11,10 GB.
+No se ha publicado información en la model card sobre la arquitectura interna del modelo base FLUX.3-Image-Klein ni sobre su entrenamiento. Según la documentación disponible, se trata de un modelo de difusión text-to-image del que FrugalSDCPP ha derivado dos variantes cuantizadas: una en INT8, descrita como casi indistinguible del original y la más rápida en CPU, y otra en INT4, la más pequeña, orientada a GPU con 2-6 GB de VRAM o equipos con poca RAM.
 
-La contribución de este repositorio es exclusivamente la cuantización: los ficheros se han generado a partir del `model.safetensors` oficial mediante la función Quantization de FrugalSDCPP, que produce variantes INT8, mixtas o INT4. Según el autor, el INT8 apenas se diferencia del original y es la opción más rápida en ejecución por CPU; el INT4 preserva la composición de la escena aunque puede alterar detalles pequeños. Los checksums están en `SHA256SUMS`. El pipeline completo requiere además un codificador de texto (`qwen3vl_4b_fsdcpp_int8.safetensors`) y un VAE (`full_encoder_small_decoder.safetensors`), ambos de repositorios del mismo autor.
+El proceso de cuantización parte directamente de los pesos bf16 originales de `black-forest-labs/flux-3-image-klein` (11,10 GB). Según el autor, el runtime FrugalSDCPP abre esos pesos originales y permite generar versiones INT8, mixta o INT4 mediante su función de cuantización. Los archivos emplean el layout `comfy_quant` de ComfyUI (convrot), y han sido verificados únicamente en FrugalSDCPP. No se especifican detalles sobre métodos de calibración, número de tokens de entrenamiento ni si el modelo base incorporó RLHF/DPO. La card indica únicamente que el modelo soporta edición guiada por texto con hasta tres imágenes de entrada (ejemplos: "make it a sunny day", "put the apple on the book").
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) hasta 1024x1024.
-- Edición de imágenes guiada por instrucciones en lenguaje natural, con hasta tres imágenes de entrada.
-- Modificación de escenas existentes: condiciones climáticas, iluminación, colocación de objetos, etc.
-- Ejecución en CPU sin GPU, con resultados funcionales aunque lentos.
-- Uso con parámetros recomendados: 16 pasos (mínimo 8), CFG 1, sampler euler, scheduler discrete.
-- Compatible exclusivamente con FrugalSDCPP (formato `comfy_quant`); no verificado en otras herramientas.
-- No se indican capacidades de tool calling, agentes, visión (aunque el codificador de texto Qwen3-VL sugiere posible comprensión débil de imágenes de entrada) ni audio.
+- Generación de imágenes a partir de texto (text-to-image) con resolución de al menos 512x512 y 1024x1024 documentada en pruebas de velocidad.
+- Edición guiada por instrucciones de lenguaje natural con hasta tres imágenes de entrada (edición multi-imagen).
+- Compatible con prompts descriptivos y control de composición detallada (ejemplo de la card: escena de mesa con tetera, tazas y croissants, con indicaciones de luz y foco).
+- Parámetros de inferencia controlables: número de pasos (16 por defecto, mínimo 8), CFG 1, sampler euler y scheduler discrete.
+- Reproducibilidad mediante semilla (ejemplo documentado con seed 42).
+- No se documentan capacidades de tool calling, agentes, razonamiento o visión sobre la salida generada más allá de las entradas de edición.
+- No se documenta soporte multilingüe ni idiomas específicos.
 
 ## Casos de uso
 
-- Puesta a punto local en portátiles sin GPU dedicada: el INT8 funciona por CPU y, según el autor, es la opción más rápida en ese escenario; útil para probar el pipeline FLUX en desarrollo sin infraestructura.
-- Estaciones de trabajo con GPU de gama baja (2-6 GB de VRAM): el INT4 cabe en tarjetas como GT 1030 2 GB (172 s por imagen 512x512) o RTX 5060 8 GB (16 s a 512x512 con cara al modelo ya cargado, 15 s a 1024x1024).
-- Prototipado de aplicaciones de edición de imágenes por prompt: el modelo admite hasta tres imágenes de entrada y permite probar flujos como "make it a sunny day" en entornos de desarrollo.
-- Investigación reproducibilidad en cuantización: el repositorio incluye `SHA256SUMS` y documenta el procedimiento (int8, mixta, int4 desde el bf16) para verificar variaciones de calidad entre precisiones.
-- Generación de material gráfico en contextos no comerciales (educación, documentación interna): la licencia FLUX Community restringe el uso comercial a "Qualifying User", por lo que encaja en flujos académicos o personales.
-- Evaluación comparativa de cuantizaciones: permite medir funcionalmente la diferencia INT8 vs INT4 sobre prompts definidos (por ejemplo, la escena de la tetera descrita en la model card, seed 42, 512x512).
+- Generación de imágenes en equipos sin GPU: con la variante INT4 y el runtime FrugalSDCPP, un equipo con Core i3-12100 y 16 GB de RAM genera una imagen de 512x512 en 16 pasos en 185 segundos, lo que permite prototipado y uso ocasional en portátiles o estaciones de trabajo sin acelerador.
+- Prototipado en portátiles con GPU de gama baja: una GT 1030 de 2 GB completa una imagen de 512x512 en 172 segundos, lo que sirve para validar prompts y flujos de diseño sin depender de servicios en la nube.
+- Edición iterativa de imágenes con instrucciones: el soporte de hasta tres imágenes de entrada permite flujos del tipo "cambia el fondo", "mueve el objeto" o "haz que sea un día soleado" sobre fotografías existentes, útil para equipos de diseño que ajustan activos gráficos.
+- Generación rápida en GPU mainstream: con una RTX 5060 de 8 GB y 64 GB de RAM, la card reporta 16 segundos para 512x512 (incluyendo carga del modelo) y 15 segundos para 1024x1024, adecuado para iterar prompts en tiempo casi interactivo.
+- Integración en pipelines de stable-diffusion.cpp: los pesos en layout `comfy_quant` permiten usar el modelo desde herramientas basadas en stable-diffusion.cpp, encajando en flujos locales de generación de assets para aplicaciones o documentación.
+- Pruebas de investigación con memoria limitada: la variante INT8 (5,66 GB) se recomienda para CPU y ofrece resultados apenas diferentes del original, lo que permite reproducir experimentos con el modelo bf16 en hardware modesto.
+- Uso educativo y demostraciones locales: la instalación conjunta de los tres archivos (modelo, text encoder y VAE) con FrugalSDCPP 0.3.0 o superior permite montar demos offline de generación de imágenes sin servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible (ni MMLU, FID, CLIP score u otras métricas). La única información de rendimiento son tiempos de inferencia INT4 medidos por el autor a 512x512 con 16 pasos, incluyendo la carga del modelo:
 
-Datos de velocidad reportados por el autor para INT4, 512x512, 16 pasos, incluyendo carga del modelo (1 imagen):
-
-| Hardware | Pasos | Tiempo |
+| Equipo | Pasos | Tiempo (512x512) |
 |---|---|---|
-| GeForce RTX 5060 8 GB + Core i3-12100F + 64 GB RAM | 16 | 16 s (1024x1024: 15 s) |
-| GeForce GT 1030 2 GB + Core i3-12100F | 16 | 172 s |
-| Sin GPU, Core i3-12100 + 16 GB RAM | 16 | 185 s |
+| GeForce RTX 5060 8 GB, Core i3-12100F, 64 GB RAM | 16 | 16 s (1024x1024: 15 s) |
+| GeForce GT 1030 2 GB, Core i3-12100F | 16 | 172 s |
+| Sin GPU, Core i3-12100, 16 GB RAM | 16 | 185 s |
+
+La card indica que INT8 "apenas difiere del original" en calidad y es la variante más rápida en CPU, y que INT4 conserva la escena aunque pequeños detalles pueden diferir. No se aportan métricas cuantitativas de calidad.
 
 ## Requisitos de hardware
 
-- VRAM: no se indica una cifra explícita; el modelo INT4 está orientado a tarjetas de 2-6 GB y funciona sin GPU. El INT8, según el autor, se pensó para CPU.
-- GPU recomendadas: de gama muy baja en adelante; el autor solo verifica pruebas en GT 1030 2 GB y RTX 5060 8 GB.
-- Cabe en GPU consumer: sí, desde tarjetas de 2 GB con INT4.
-- Ejecución sin GPU: sí, con INT8 sobre CPU (185 s por imagen 512x512 en Core i3-12100).
-- Opciones de despliegue: FrugalSDCPP (Windows y Linux, versión 0.3.0 o superior) del repositorio `github.com/Rogala/FrugalSDCPP`. No se garantiza compatibilidad con vLLM, llama.cpp, Ollama ni TGI (formato `comfy_quant` verificado solo en FrugalSDCPP).
-- Ficheros auxiliares necesarios: codificador `qwen3vl_4b_fsdcpp_int8.safetensors` (repositorio Text-Encoders-INT8-INT4 del autor) y VAE `full_encoder_small_decoder.safetensors` (repositorio VAE del autor).
+- VRAM estimada: la variante INT4 (3,02 GB) está orientada a GPU con 2-6 GB de VRAM; la INT8 (5,66 GB) se recomienda para ejecución en CPU con resultados más cercanos al original.
+- GPU probadas por el autor: GeForce RTX 5060 8 GB (16 s a 512x512 con 16 pasos) y GeForce GT 1030 2 GB (172 s a 512x512).
+- Cabe en GPU de consumo: sí, en tarjetas con 2 GB o más en la variante INT4; no se documentan resultados en A100, H100 u otras GPU de datacenter.
+- Ejecución sin GPU: documentada en Core i3-12100 con 16 GB de RAM (185 s a 512x512 con INT4).
+- Además del modelo, hay que sumar el text encoder Qwen3-VL 4B (4,84 GB en INT8 o 2,81 GB en INT4) y el VAE `full_encoder_small_decoder.safetensors`, por lo que la memoria total del sistema debe contemplar ambos.
+- Opciones de despliegue: runtime FrugalSDCPP 0.3.0 o superior (Windows y Linux) y stable-diffusion.cpp (según los tags del repositorio). Los archivos usan el layout `comfy_quant` de ComfyUI (convrot), pero solo se han verificado en FrugalSDCPP.
+- Latencia y throughput: no se proporciona throughput (imágenes por minuto) ni latencia por paso; solo los tiempos totales de la tabla anterior.
+- RAM del sistema: la card sugiere la variante INT4 del text encoder para equipos con 16 GB de RAM o menos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros / tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FLUX.3 Image Klein INT8/INT4 (este repo) | 8,7 GB repo; INT8 5,66 GB, INT4 3,02 GB | No disponible | No disponible (sin benchmarks) | FLUX Community v1.0 | Hugging Face, 0 descargas, 0 likes (a 2026-12-28) |
-| FLUX.3 Image Klein bf16 (original) | 11,10 GB | No disponible | Referencia de calidad del autor | FLUX Community v1.0, requiere login y aceptar licencia | Hugging Face (oficial de Black Forest Labs) |
-| Modelos text-to-image de código abierto comparables (p. ej. SDXL, SD3) | No disponibles en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de modelos comparables en la información proporcionada (no hay resultados de benchmarks ni parámetros del modelo base que permitan comparaciones cuantitativas). La única comparación disponible es entre las variantes del propio repositorio y el modelo original:
 
-Únicamente el modelo base original está documentado en la información proporcionada; no hay suficiente detalle para una comparativa numérica con terceros.
+| Variante | Tamaño | Uso recomendado | Calidad según el autor |
+|---|---|---|---|
+| bf16 original (`black-forest-labs/flux-3-image-klein`) | 11,10 GB | GPU de gama alta; requiere login y aceptación de licencia | Referencia |
+| INT8 (`flux3-image-klein_fsdcpp_int8.safetensors`) | 5,66 GB | CPU; la más rápida en procesador | Apenas diferente del original |
+| INT4 (`flux3-image-klein_fsdcpp_int4.safetensors`) | 3,02 GB | GPU con 2-6 GB o equipos con poca RAM | La escena se conserva; pequeños detalles pueden variar |
 
 ## Limitaciones y advertencias
 
-- Cuantización no oficial: el repositorio no está respaldado por Black Forest Labs. Cualquier uso de los ficheros se rige por la FLUX Community License, concedida por Black Forest Labs.
-- Licencia restrictiva: uso no comercial salvo para "Qualifying User"; verificar la definición en `LICENSE.md` antes de producción.
-- Calidad INT4: el autor advierte que los detalles pequeños pueden diferir del original, aunque la escena se mantenga.
-- Compatibilidad limitada: el formato `comfy_quant` (convrot) solo se ha probado en FrugalSDCPP; no se garantiza funcionamiento en ComfyUI u otras herramientas.
-- Requiere ficheros adicionales no incluidos: codificador de texto Qwen3-VL 4B en INT8 y VAE reducido.
-- Riesgo de alucinación y sesgos: inherente a modelos de difusión, no cuantificado ni evaluado en la documentación disponible.
-- Sin datos de benchmarks ni de evaluación de calidad objetiva; las afirmaciones de fidelidad INT8 son cualitativas.
-- Repositorio sin descargas ni "likes" en el momento de la consulta; madurez y mantenimiento no verificables.
-- No se especifican idiomas soportados ni límites de longitud de prompt.
-- Licencia y garantías: los ficheros se entregan "as is", sin garantía de ningún tipo, y se aplican los límites de responsabilidad de la licencia.
+- Licencia FLUX Kommunity License v.1.0: uso no comercial, salvo que el usuario cumpla la definición de "Qualifying User" de la licencia. Cualquier derecho de uso recae directamente en Black Forest Labs Inc.
+- Es una cuantización no oficial: no está publicada ni respaldada por los autores del modelo original.
+- Los archivos se han verificado únicamente en FrugalSDCPP; aunque usan el layout `comfy_quant` de ComfyUI, no hay garantía de funcionamiento en otras herramientas basadas en stable-diffusion.cpp.
+- La variante INT4 puede alterar pequeños detalles respecto al modelo original, por lo que no es adecuada si se requiere fidelidad máxima.
+- Los archivos se distribuyen "as is", sin garantía alguna; las limitaciones de responsabilidad de la licencia se aplican también a los autores originales.
+- El repositorio no incluye text encoder ni VAE; sin los archivos adicionales enlazados, el modelo no es funcional.
+- No se documentan idiomas soportados ni sesgos conocidos; la ausencia de esa información impide evaluar comportamiento multilingüe o sesgos específicos.
+- Riesgo de alucinación: no se aportan datos sobre calidad de seguimiento de prompts ni tasas de fallo; los tiempos reportados incluyen la carga del modelo y corresponden a un único hardware de referencia, por lo que no son extrapolables.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/FrugalSDCPP/FLUX.3-Image-Klein-INT8-INT4
-- Modelo base original: https://huggingface.co/black-forest-labs/flux-3-image-klein
-- Codificadores de texto del autor: https://huggingface.co/FrugalSDCPP/Text-Encoders-INT8-INT4
+- Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein
+- Text encoders del autor: https://huggingface.co/FrugalSDCPP/Text-Encoders-INT8-INT4
 - VAE del autor: https://huggingface.co/FrugalSDCPP/VAE
-- Aplicación FrugalSDCPP: https://github.com/Rogala/FrugalSDCPP
+- Runtime FrugalSDCPP: https://github.com/Rogala/FrugalSDCPP
+- Licencia (referenciada como `LICENSE.md` en el repositorio): https://huggingface.co/FrugalSDCPP/FLUX.3-Image-Klein-INT8-INT4/blob/main/LICENSE.md

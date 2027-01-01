@@ -9,14 +9,14 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "tinyasr",
   "languages": [
     "ru",
     "uz"
   ],
   "tags": [
-    "automatic-speech-recognition",
     "tinyasr",
+    "automatic-speech-recognition",
     "zapformer",
     "offline-asr",
     "distillation",

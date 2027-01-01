@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/BananaMind__MathBananaMind-1.1",
+  "slug": "slm-records-bananamind__mathbananamind-1-1",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/BananaMind__MathBananaMind-1.1",
+  "created_at": "2026-12-31T20:49:20.000Z",
+  "updated_at": "2026-12-31T20:49:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "mathbananamind",
+    "text-generation",
+    "causal-lm",
+    "arithmetic",
+    "math",
+    "small-language-model",
+    "bananamind",
+    "digit-tokenizer",
+    "pytorch",
+    "custom-code",
+    "trust-remote-code",
+    "custom-architecture",
+    "custom_code",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2901984,
+  "parameters_human": "2.9M",
+  "storage_bytes": 11616168,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Arithmetic multiple choice",
+      "dataset": "ArithMark 2.0",
+      "metric": "Accuracy",
+      "value": 90.28
+    }
+  ],
+  "sources": []
+}

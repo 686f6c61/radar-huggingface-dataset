@@ -2,50 +2,54 @@
 
 ## Resumen
 
-Kintsugi2-35B-A3B es un modelo de lenguaje de tipo mixture of experts (MoE) desarrollado por schneewolflabs y publicado bajo licencia Apache 2.0. Esta ficha corresponde a la version cuantizada en formato GGUF que mantiene el usuario mradermacher, pensada para inferencia local con llama.cpp y herramientas compatibles. El modelo parte de una arquitectura de la familia Qwen (etiquetada como "qwen4" en los metadatos) y ha sido sometido a un fine-tuning completo supervisado (SFT) sobre el dataset Kintsugi-v2-Stage1-SFT.
+Kintsugi2-35B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por schneewolflabs y distribuido en formato GGUF por mradermacher. Con 35.000 millones de parametros en la nomenclatura del autor (56.376.690.560 parametros totales segun los metadatos del Hub) y aproximadamente 3.000 millones activos por token, esta afinado mediante SFT completo sobre el conjunto de datos Kintsugi-v2-Stage1-SFT. El modelo esta orientado a conversacion, con etiquetas que indican especial atencion al japones, a tareas de "decensoring" y a un perfil de entrenamiento que el autor asocia con los terminos merlina y grimoire.
 
-La nomenclatura 35B-A3B indica aproximadamente 35.000 millones de parametros totales y del orden de 3.000 millones de parametros activos por token, un esquema MoE que reduce el coste computacional de inferencia respecto a un modelo denso de tamano equivalente. Los metadatos del Hub reportan 56.376.690.560 parametros en los pesos completos, lo que refleja el total almacenado incluyendo capas auxiliares (por ejemplo, el proyector multimodal si lo hubiera), y el repositorio GGUF ocupa 122,6 GB con todos los ficheros.
+Su relevancia practica reside sobre todo en la distribucion en cuantizaciones GGUF de amplia cobertura (desde Q2_K de 25,7 GB hasta Q8_0 de 60,4 GB), lo que permite ejecutar un modelo de tamano 35B con arquitectura MoE en hardware de gama alta de consumo o en un unico acelerador profesional, un escenario antes reservado a modelos densos mucho mas pequenos. Se publica bajo licencia Apache 2.0, lo que facilita su adopcion en entornos comerciales.
 
-La relevancia de esta publicacion radica en que ofrece cuantizaciones estaticas en varios niveles de precision (Q2_K hasta Q8_0, mas ficheros mmproj multimodales) de un MoE multilingue con soporte de ingles, japones y chino, orientado a tareas conversacionales y de "decensoring" segun los tags del autor. La ventana de contexto y el numero exacto de parametros activos no estan documentados en la informacion disponible.
+La model card no documenta la longitud de contexto, el numero de tokens de entrenamiento ni resultados de benchmarks, por lo que la evaluacion debe basarse en pruebas propias y en los datos del modelo base schneewolflabs/Kintsugi2-35B-A3B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) tipo transformer, familia Qwen ("qwen4" en tags) |
-| Parametros totales | 56.376.690.560 segun metadatos del Hub (denominacion comercial 35B; cifra reportada por el Hub sin desglose) |
-| Parametros activos | No disponible (la denominacion A3B sugiere ~3.000 millones activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, mas f16 y mmproj-f16/mmproj-Q8_0 |
-| Idiomas soportados | Ingles (en), japones (ja), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizacion de mradermacher); modelo base en safetensors (bfloat16, transformers) |
+| Arquitectura | Mixture-of-Experts (MoE), familia qwen4, transformer |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B en la nomenclatura del nombre |
+| Parametros activos | aproximadamente 3.000 millones (según el sufijo A3B del nombre) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; ademas mmproj en Q8_0 y f16; variante i1 (imatrix/weighted) en mradermacher/Kintsugi2-35B-A3B-i1-GGUF |
+| Idiomas soportados | en, ja, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (weights estaticos derivados del modelo base en transformers/bfloat16) |
+
+Tamano del repositorio: 413,0 GB (incluye todas las cuantizaciones). Descargas registradas: 4488. Creado el 2026-12-28, actualizado el 2026-12-29.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer de tipo mixture of experts, heredada de la familia Qwen segun los tags proporcionados. El sufijo A3B de la nomenclatura indica que, aunque el modelo enruta entre un gran numero de expertos, solo una fraccion pequena se activa por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano total. El modelo base se ha entrenado y publicado en bfloat16 y ha sido objeto de un ajuste fino completo supervisado (SFT) distribuido con FSDP, segun los tags del repositorio, sobre el dataset schneewolflabs/Kintsugi-v2-Stage1-SFT.
+La arquitectura es la de un transformer con mezcla de expertos (MoE) de la familia qwen4, segun las etiquetas del modelo. Con cerca de 56.400 millones de parametros totales y unos 3.000 millones activos por token, razon aproximada de 1:18, el modelo busca combinar el conocimiento de un 35B con el coste de inferencia de un modelo de 3B. El checkpoint original esta en bfloat16 y fue afinado mediante full fine-tuning con FSDP (fully sharded data parallelism), segun las etiquetas del autor.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset (mas alla de las capacidades mencionadas en los tags: japones y decensoring), ni sobre si hubo fases de RLHF o DPO posteriores. Tampoco se documentan innovaciones tecnicas especificas mas alla de la propia arquitectura MoE del modelo base y la disponibilidad de ficheros mmproj que sugieren soporte multimodal en el modelo original. Cualquier detalle adicional sobre el preentrenamiento debe consultarse en la ficha del modelo base.
+El entrenamiento de ajuste se realizo con SFT sobre el dataset schneewolflabs/Kintsugi-v2-Stage1-SFT. Las etiquetas indican especializacion en japones, en tareas de "decensoring" y en generacion conversacional multilingue (en, ja, zh). No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO o tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles, japones y chino.
-- Razonamiento y resolucion de tareas generales propias de un modelo de lenguaje de base Qwen ajustado con SFT.
-- Capacidad multimodal presumible: el repositorio incluye ficheros mmproj-f16 y mmproj-Q8_0 como "multi-modal supplement", lo que indica soporte de entrada de imagenes en la variante completa.
-- Etiquetado como tarea de "decensoring" y especializacion en japones segun los tags del autor.
-- Soporte de tool calling y function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Modo de razonamiento explicito (etiquetas think): no documentado en la informacion disponible.
+- Generacion de texto y conversacion multi-turno, la tarea principal para la que existe pipeline_teremonial "conversational" en las etiquetas.
+- Razonamiento y respuesta a instrucciones tras el afinado SFT.
+- Multilingue en ingles, japones y chino.
+- Capacidades multimodales: el repositorio incluye ficheros mmproj (Q8_0 de 0,7 GB y f16 de 1,0 GB), lo que indica soporte de entrada de imagen o audio al estilo de los modelos qwen con vision.
+- Ajuste orientado a contenido japones y a tareas de "decensoring", segun las etiquetas del autor.
+- Tool calling, function calling y uso en agentes: no disponible en la informacion proporcionada (el modelo base qwen4 suele soportarlo, pero la model card no lo confirma).
+- Modo de razonamiento explicito (thinking): no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Chat conversacional multilingue en japones, ingles y chino: util en atencion al cliente o asistentes virtuales que deben alternar entre los tres idiomas con unicidad de modelo, aprovechando la cuantizacion GGUF para desplegar en servidores modestos con llama.cpp.
-- Traduccion y localizacion japones-castellano via ingles: el modelo puede actuar como pivote en pipelines documentales donde el japones es idioma fuente y el ingles intermedio, usando cuantizaciones Q4_K_S o Q5_K_M para equilibrar calidad y coste.
-- Procesamiento de documentos con imagenes: gracias a los ficheros mmproj, el modelo puede integrarse en flujos de OCR y extraccion de informacion (facturas, tickets, capturas) en idiomas asiaticos, desplegando llama.cpp con soporte multimodal.
-- Generacion de codigo y scripts en entornos de desarrollo: aunque no hay benchmarks especificos, la base Qwen y el SFT permiten autocompletado y generacion de codigo en cuadernos locales, ejecutando sobre GPU de consumo con Q4_K_M.
-- Moderacion y reescritura de contenido en japones: el tag "decensoring" sugiere que el modelo ha sido ajustado para reducir rechazos excesivos en literatura japonesa; puede emplearse en revisiones editoriales internas donde el filtrado estandar sea demasiado agresivo.
-- Investigacion academica sobre modelos MoE cuantizados: al publicarse en varios niveles de cuantizacion, el modelo sirve como caso de estudio para medir degradacion de perplejidad y calidad entre Q2_K y Q8_0 en modelos de ~35B totales con ~3B activos.
-- Prototipado de agentes locales: si se confirma tool calling en pruebas propias, el modelo puede desplegarse en entornos offline con Ollama o llama.cpp, sirviendo de backend para automaciones de escritorio sin salida a internet.
+- Asistencia conversacional en japones: el modelo esta afinado especificamente para este idioma y se distribuye en GGUF, lo que permite desplegar un asistente de 35B (3B activos) en servidores modestos o en una unica RTX 4090 con Q4_K_M a 36,7 GB (requiere preferentemente dos GPU o una de 48 GB).
+- Prototipado local con llama.cpp u Ollama: la amplia matriz de cuantizaciones (Q2_K a Q8_0) permite ajustar el presupuesto de memoria entre 25,7 GB y 60,4 GB, adecuado para experimentar con un MoE grande en estaciones de trabajo.
+- Traduccion y generacion multilingue ingles-japones-chino: el soporte nativo de los tres idiomas permite usarlo en pipelines de localizacion con un unico modelo.
+- Aplicaciones de investigacion sobre SFT, FSDP y decensoring: el modelo publicado y el dataset Kintsugi-v2-Stage1-SFT sirven de base para estudios comparativos de tecnicas de ajuste.
+- Generacion de texto en produccion con vLLM/TGI: si la arquitectura es compatible, los 3B activos permiten throughput alto por token generado; la cuantizacion Q4_K_M de 36,7 GB cabe en una A100 40GB o en una H100.
+- Despliegue multimodal basico: los ficheros mmproj permiten combinar el LLM con un codificador de vision/audio en llama.cpp para tareas de descripcion o pregunta-respuesta sobre imagenes o audio, si el modelo base lo soporta.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica Q2_K, Q3, Q4, Q5, Q6, Q8_0 e IQ4_XS del mismo modelo, util como banco de pruebas de calidad/velocidad en MoE.
+
+Nota: no hay informacion verificada sobre soporte de tool calling o agentes, por lo que los casos anteriores se basan en las capacidades inferidas del base qwen4 y del formato GGUF.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (tamano de fichero, que incluye algo de overhead de runtime): Q2_K ~25,7 GB; Q4_K_S ~35,3 GB; Q8_0 ~60,4 GB. La cuantizacion IQ4_XS y Q3_K/Q4_K_M se mencionan en los tags pero no se listan con tamano en la informacion proporcionada.
-- Aunque el modelo activa solo ~3B parametros por token (segun la denominacion A3B), los pesos totales deben residir en memoria, por lo que los requisitos de VRAM se acercan a los de un modelo denso de tamano similar al total de parametros.
-- GPU recomendadas: A100 80 GB o H100 80 GB para Q8_0 (60,4 GB) con margen; A100 40 GB o RTX 6000 Ada 48 GB para Q4_K_S/Q4_K_M (35,3 GB); dos RTX 4090 de 24 GB en paralelo para Q4_K_S; RTX 4090 con Q2_K (25,7 GB) apenas cabe en 24 GB, por lo que es aconsejable usar Q3_K_S o inferencia en CPU. Los ficheros mmproj (0,7-1,0 GB) anaden a esos requisitos cuando se usa vision.
-- Cabe en GPU de consumo solo en cuantizaciones muy bajas (Q2_K en RTX 3090/4090 de 24 GB con margen minimo); para uso comodo en consumer se recomienda offload a CPU en capas altas o RAM de 64 GB o mas.
-- Opciones de despliegue: llama.cpp (motor de referencia para GGUF), Ollama, LM Studio, text-generation-webui y cualquier backend compatible con GGUF; para el modelo base en bfloat16 se podria usar vLLM o TGI, si el soporte de la arquitectura MoE concreta lo permite (no verificado en la informacion).
-- Latencia y throughput: no disponibles. En terminos generales, un MoE con ~3B activos sobre Q4_K_S en una RTX 4090 puede alcanzar decenas de tokens por segundo, pero no hay medidas publicadas para este modelo.
+- VRAM estimada para inferencia (segun cuantizacion del propio repositorio): Q2_K 25,7 GB; Q3_K_S 27,9 GB; Q3_K_M 29,6 GB; Q3_K_L 31,0 GB; IQ4_XS 31,8 GB; Q4_K_S 35,3 GB; Q4_K_M 36,7 GB; Q5_K_S 40,8 GB; Q5_K_M 41,6 GB; Q6_K 51,8 GB; Q8_0 60,4 GB. Añadir overhead de contexto KV (no disponible su calculo exacto).
+- GPU recomendadas: H100 80GB o A100 80GB para Q8_0 y Q6_K; A100 40GB o L40S 48GB para Q4_K_M y Q5_K_M; 2x RTX 4090 24GB para Q4_K_M/Q5; una RTX 4090 24GB solo permite Q2_K/Q3_K_S/Q3_K_M con contexto corto o descarga en CPU.
+- Cabe en GPU de consumo con cuantizaciones bajas (Q3_K_S ~27,9 GB, Q2_K ~25,7 GB), en configuracion de una GPU de 32GB o superior, o en dos GPU de 16-24GB.
+- Opciones de despliegue: llama.cpp, Ollama (ambos nativos GGUF), text-generation-inference y vLLM para el modelo base en transformers/bfloat16 si la arquitectura qwen4 esta soportada en la version correspondiente. No se documenta en la model card.
+- Latencia y throughput estimados: no disponibles. Las etiquetas indican que, al ser MoE con 3B activos, se espera throughput alto en relacion al tamano del checkpoint, pero no hay cifras medidas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado informacion sobre modelos comparables en la fuente consultada. Se recomienda revisar la ficha del modelo base schneewolflabs/Kintsugi2-35B-A3B para referencias a variantes de la familia Qwen MoE.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kintsugi2-35B-A3B (esta ficha) | 35B-A3B (56.376.690.560 segun Hub) | No disponible | Apache 2.0 | GGUF en repo de mradermacher; base en Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No disponible en la informacion proporcionada. No se han listado modelos comparables en la busqueda web ni en la model card. Los candidatos tipicos de la categoria (otros MoE de ~35B con 3B activos publicados en GGUF) no estan documentados en los datos aportados.
 
 ## Limitaciones y advertencias
 
-- Los sesgos conocidos no estan documentados; como modelo ajustado con SFT sobre un dataset concreto, puede reproducir sesgos del corpus de entrenamiento en en/ja/zh.
-- Riesgo de alucinacion propio de modelos generativos: no hay evaluaciones publicadas de factualidad, por lo que en produccion debe combinarse con validacion externa.
-- La ventana de contexto no se especifica en la ficha; no asuma mas alla de lo documentado en la model card del base.
-- El tag "decensoring" indica que el modelo puede reducir el filtrado de contenido sensible o NSFW en japones; en entornos corporativos conviene revisar la politica de contenido antes de exponerlo a usuarios finales.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda cualquier restriccion de su base schneewolflabs/Kintsugi2-35B-A3B; revisar la ficha del base antes de desplegar.
-- Las cuantizaciones Q2_K y Q3_K sacrifican calidad notablemente; para produccion se recomienda Q4_K_S o Q5_K_M como minimo.
-- No hay benchmarks publicados ni feedback de la comunidad (0 descargas, 0 likes en el momento de redactar), por lo que su rendimiento real frente a rivales no esta verificado.
-- El tamano total de los pesos GGUF (60,4 GB en Q8_0) puede superar las capacidades de muchas tarjetas consumer; planificar despliegue en servidor o con GPU multiples.
+- No se documentan sesgos conocidos; el modelo esta orientado a contenido "decensoring", lo que puede implicar menor alineacion de seguridad y mayor probabilidad de generar contenido sensible o inapropiado.
+- Riesgo de alucinacion: al ser un modelo afinado por SFT sin datos de RLHF/DPO documentados, no hay evidencia en la model card de mitigaciones frente a alucinaciones.
+- Cobertura de idiomas limitada a en, ja y zh segun la model card; el rendimiento en castellano no esta verificado.
+- Longitud de contexto no disponible; no adecuado para tareas que requieran ventanas muy largas sin medir antes la degradacion.
+- Licencia Apache 2.0 permite uso comercial con obligacion de mantener avisos de copyright y atribucion; no hay clausulas adicionales documentadas.
+- El modelo es una cuantizacion estatica de terceros (mradermacher) sobre el base de schneewolflabs; quality loss en Q2/Q3 puede ser significativa segun la propia notacion "lower quality" en Q3_K_M.
+- El nombre "Kintsugi2-35B-A3B" y los parametros reales (56,4B) sugieren que el rotulo es comercial; planificar infraestructura en base a los 56,4B de pesos y no a 35B.
+- La variante multimodal mmproj no se detalla; verificar compatibilidad con la version de llama.cpp antes de usarla en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mradermacher/Kintsugi2-35B-A3B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Kintsugi2-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/schneewolflabs/Kintsugi2-35B-A3B
-- Repositorio de cuantizaciones y solicitudes: https://huggingface.co/mradermacher/model_requests
-- Visor de cuantizaciones: https://hf.tst.eu/model#Kintsugi2-35B-A3B-GGUF
-- Guia de uso de GGUF de referencia: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Paper o blog del modelo: no disponible
+- Dataset de SFT: https://huggingface.co/datasets/schneewolflabs/Kintsugi-v2-Stage1-SFT
+- Variante imatrix/weighted: https://huggingface.co/mradermacher/Kintsugi2-35B-A3B-i1-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Kintsugi2-35B-A3B-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2, sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Empresa patrocinadora: https://www.nethype.de/

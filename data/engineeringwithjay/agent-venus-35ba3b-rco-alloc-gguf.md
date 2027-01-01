@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Agent-Venus-35BA3B-RCO-alloc-GGUF es una cuantizacion GGUF no uniforme del modelo inclusionAI/Agent-Venus-35BA3B, publicada por EngineeringWithJay. El modelo base es un MoE de tipo Qwen4MoeForConditionalGeneration con 40 capas, 256 expertos enrutados con top-8, un experto compartido de 512 y una atencion hibrida GatedDeltaNet / QSA sparse attention. Los autores del modelo base son inclusionAI y el repo cuantizado se distribuye bajo licencia Apache-2.0.
+Agent-Venus-35BA3B-RCO-alloc-GGUF es una cuantización no uniforme en formato GGUF del modelo base inclusionAI/Agent-Venus-35BA3B, publicada por el usuario EngineeringWithJay. El modelo original emplea la arquitectura Qwen4MoeForConditionalGeneration: 40 capas, 256 expertos enrutados con top-8, un experto compartido de dimensión 512, atención dispersa híbrida GatedDeltaNet/QSA y una tabla PLE de n-gramas de 20.500 millones de parámetros.
 
-La cuantizacion aplica la asignacion por tensor Q3_K RCO publicada por ISTA-DASLab para Qwen4-35B-A3B (objetivo 3,50 bpw, medido 3,4985 bpw sobre 34,53B pesos) usando `llama-quantize` con una imatrix de wikitext-2. El resultado es un unico fichero GGUF de 57,58 GB que contiene 16,61 GB de tensores cuantizados y 40,96 GB de tabla n-gram en F16.
+La cuantización reutiliza sin modificar la asignación de tipos por tensor de ISTA-DASLab (RCO allocation, objetivo 3,50 bpw, medido 3,4985 bpw sobre 34,53B de pesos) y la aplica con `llama-quantize` usando una imatrix calculada sobre wikitext-2. El resultado es un único archivo de 57,58 GB, con la tabla de n-gramas embebida en F16 (40,96 GB) y el resto de tensores en una mezcla de tipos que incluye Q5_K, Q8_0, Q6_K, IQ4_XS, Q4_K e IQ3_XXS.
 
-Es relevante porque permite ejecutar un MoE de 35B activos en entornos con memoria limitada sin reentrenar, a costa de una degradacion medida de perplejidad del +3,92% frente al donante F16. La ausencia de evaluacion en benchmarks y de conversor de vision lo limita a cargas de texto.
+Su relevancia es práctica: permite ejecutar un modelo MoE de ~35B activos en GPUs de consumo o de gama media descargando la mayor parte del peso a CPU/SSD, ya que llama.cpp mantiene fuera de GPU el embedding de tokens y la tabla de n-gramas independientemente de `-ngl`. Incluye además un candidato experimental de casi 1 bit (L1) que no superó el umbral de calidad declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (MoE con atencion hibrida GatedDeltaNet / QSA sparse attention), 40 capas, 256 expertos enrutados top-8, experto compartido de 512 |
-| Parametros totales | 56.376.690.560 (metadatos del Hub) |
-| Parametros activos | No disponible (la nomenclatura del repo indica 35BA3B, sin desglose oficial en los metadatos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q3_K con asignacion RCO no uniforme (3,50 bpw objetivo, 3,4985 bpw medido); tabla n-gram en F16; 22 tensores `indexer.q_proj`/`indexer.k_proj` en F16 |
+| Arquitectura | Transformer MoE híbrido (Qwen4MoeForConditionalGeneration): 40 capas, 256 expertos enrutados top-8, experto compartido de 512, GatedDeltaNet + QSA sparse attention, tabla PLE de n-gramas, cabeza MTP |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 34,53B medidos en los pesos cuantizados de la asignación |
+| Parametros activos | 3B (según el sufijo A3B del nombre del modelo base) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de servicio usa `-c 196608`) |
+| Tipos de cuantizacion | Q3_K (archivo principal, 3,50 bpw objetivo, 3,4985 bpw medido); mezcla: Q5_K 131, Q8_0 135, Q6_K 85, IQ4_XS 52, Q4_K 24, IQ3_XXS 7, IQ2_XS 1, F32 335, BF16 22, F16 1; tabla n-gramas en F16. Candidato L1 alternativo: IQ1_S 117, Q8_0, Q5_K, Q6_K, IQ4_XS, Q4_K, IQ3_XXS, IQ1_M, IQ2_XS, F32, BF16, F16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (fichero unico de 57.575.669.792 bytes) |
+| Formato de pesos | GGUF (un único archivo de 57.575.669.792 bytes en el archivo principal; L1: 31.041.411.968 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE con 40 capas, 256 expertos enrutados con seleccion top-8 y un experto compartido de 512 unidades. La atencion es hibrida: combina GatedDeltaNet con QSA sparse attention, e incluye una tabla n-gram de 160.003.584 x 128 entradas (20,5B parametros) denominada `per_layer_token_embd.weight`. Los tensores se cuantizaron a partir de un donante F16 de 112,8 GB convertido con `convert_hf_to_gguf.py --outtype f16` de llama.cpp master `fd36a77cf` (912 tensores).
+El modelo base es inclusionAI/Agent-Venus-35BA3B, con arquitectura `Qwen4MoeForConditionalGeneration`: 40 capas, 256 expertos enrutados con top-8, un experto compartido de 512 y atención dispersa híbrida combinando GatedDeltaNet y QSA. Adicionalmente incorpora una tabla PLE de n-gramas (`per_layer_token_embd.weight`, 160.003.584 × 128, 20.480.458.752 elementos) y una cabeza MTP (`blk.40.nextn.*`) para decodificación especulativa. No se dispone de datos sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
-La cuantizacion es no uniforme: se aplica la asignacion Q3_K RCO de ISTA-DASLab diseñada para Qwen4-35B-A3B, con cobertura de 911/911 tensores de la asignacion, 0 ausentes y 1 extra (la tabla n-gram, fuera de la busqueda RCO). La imatrix se construyo con `llama-imatrix` sobre wikitext-2-raw (64 chunks, ctx 512, `-ngl 34`). No se ejecuto refinamiento GSQ ni busqueda RCO en este build; la asignacion se tomo sin modificar del repositorio de ISTA-DASLab. La tabla n-gram se mantuvo en F16 (40,96 GB) para evitar perdidas, y 22 tensores `indexer.q_proj`/`indexer.k_proj` permanecieron en F16 en lugar de BF16 porque `llama-quantize` rechaza cuantizarlos.
+La cuantización se realizó con `llama-quantize` del repositorio ggml-org/llama.cpp (master `fd36a77cf9f29abaabf0ab43dbd0667110077e15` para la conversión; `fd36a77cf` para imatrix y cuantización), partiendo de un GGUF donante F16 de 112,8 GB con 912 tensores. Se aplicó la asignación RCO de ISTA-DASLab para Qwen4-35B-A3B (911/911 tensores presentes, sin remapeo de nombres, más un tensor extra: la tabla n-gramas) con `--allow-requantize` y `--tensor-type-file`. La imatrix se calculó con `llama-imatrix` sobre wikitext-2-raw (64 chunks, ctx 512, `-ngl 34`, CUDA sm_80). La verificación de tipos da 0 discrepancias en 889/911 tensores; los 22 tensores `indexer.{q,k}_proj.weight` (20 del tronco, 2 de la cabeza MTP) quedan en F16 en lugar de BF16 porque `llama-quantize` no permite cuantizarlos. El proceso de cuantización tardó 939 s.
+
+El candidato L1 se construyó con la build 13849 (commit `43f93ee8f`), CUDA 12.8, sm_80, con imatrix de 1000 chunks × 4096 de contexto (4,94M tokens) y la tabla n-gramas fijada en Q8_0 (anteriormente F16 en el archivo principal).
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento en modo texto.
-- Soporte de tool calling y function calling, segun la model card del modelo base.
-- Capacidades de agente y razonamiento multi-paso; la card recomienda esfuerzo de razonamiento `xhigh`/`high` y definiciones propias de herramientas.
-- Soporte multilingue: no disponible.
-- Capacidad de vision: no incluida en este GGUF (la torre de vision del modelo HF no se convirtio).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- La model card no documenta etiquetas think; no se publica ninguna referencia explicita a modos de pensamiento en esta build.
+- Generación de texto en un modelo MoE de ~35B activos (3B parámetros activos por token).
+- Decodificación especulativa mediante la cabeza MTP incluida (`--spec-type draft-mtp --spec-draft-n-max 2` en el ejemplo de servicio).
+- Capacidad de agente y uso de herramientas, según la denominación del modelo base y las recomendaciones de la model card (esfuerzo de razonamiento `xhigh`/`high` y definiciones de herramientas propias).
+- Aprovechamiento de la tabla PLE de n-gramas mediante la opción `--ple` de llama.cpp.
+- Servidor compatible con endpoints (`endpoints_compatible`).
+- Capacidades multilingües: no disponible.
+- Capacidades de visión: no disponibles; la model card indica explícitamente que el archivo no incluye proyector visual y que el `mmproj-Qwen4-35B-A3B-BF16.gguf` de ISTA no fue probado con este archivo.
+- Evaluación de calidad declarada: solo perplexidad; no se ejecutaron sondas funcionales ni benchmarks (AIME/GPQA/LiveCodeBench) sobre esta build.
 
 ## Casos de uso
 
-- Agente conversacional de atencion al cliente: el modelo puede mantener conversaciones multi-turno y hacer tool calling para consultar sistemas internos; la cuantizacion reduce la memoria necesaria para desplegarlo en servidores GPU de gama media.
-- Automatizacion de busquedas y extraccion de datos: el modelo puede invocar APIs externas via function calling en flujos multi-paso, encadenando consultas y resumiendo resultados.
-- Generacion de codigo asistida en entornos con restricciones de VRAM: la version Q3_K permite ejecutar inferencia local en estaciones de trabajo con GPU de consumo, integrándose en editores o scripts CLI.
-- Analisis de documentos con conversaciones largas: el modelo de texto puede resumir y responder preguntas sobre documentos cuando se gestiona la ventana de contexto en aplicaciones tipo RAG; el contexto oficial no esta publicado en la informacion disponible.
-- Prototipado de flujos agenticos con herramientas personalizadas: permite iterar sobre definiciones de herramientas y prompts de razonamiento `high`/`xhigh` antes de migrar a un despliegue mayor.
-- Evaluacion de cuantizaciones MoE: el fichero es util como referencia reproducible para comparar perplejidad de Q3_K RCO frente al donante F16 en tareas de texto.
+- Agentes con herramientas en local: el modelo base está etiquetado como `agent-venus` y la model card recomienda esfuerzos de razonamiento altos y definiciones de herramientas propias; con llama.cpp expuesto como `llama-server` puede conectarse a clientes compatibles con la API de endpoints.
+- Despliegue en una sola GPU de gama media o consumidor: al mantener la tabla n-gramas y el embedding de tokens en CPU/SSD, el archivo de 57,58 GB se puede servir con `-ngl 99` en GPU con 16-24 GB de VRAM para el resto de tensores.
+- Decodificación especulativa en producción: la cabeza MTP permite usar `--spec-type draft-mtp --spec-draft-n-max 2` en `llama-cli`/`llama-server` para reducir la latencia por token de un MoE disperso.
+- Generación de texto de alta calidad con presupuesto de memoria ajustado: la asignación RCO de 3,50 bpw documentada por ISTA-DASLab ofrece una referencia reproducible de calidad frente a cuantizaciones uniformes de Q3_K.
+- Servicio HTTP compatible con clientes de endpoints: el tag `endpoints_compatible` indica que el GGUF puede servirse detrás de `llama-server` para consumo desde aplicaciones con API de chat completions.
+- Experimentación con cuantización extrema: el archivo L1 (4,4033 bpw total con cuerpo ~2,06 bpw y n-gramas en Q8_0) sirve como referencia publicada de un intento fallido de cuantización agresiva, útil para estudios de degradación de calidad en MoE.
+- Reproducción y auditoría de cuantizaciones: el repositorio incluye `imatrix.dat`, el fichero de calibración de 19.763.396 bytes, `build_calib_venus.py`, `PROVENANCE.md`, `tensor-types-L1.txt`, `quantize.log` y los logs de conversión, imatrix y perplexidad, lo que permite repetir exactamente el proceso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (AIME, GPQA, LiveCodeBench) en la informacion disponible. Solo existe una comprobacion de perplejidad sobre wikitext-2-raw (`wiki.test.raw`, 5 chunks, ctx 512):
+Solo se han publicado resultados de perplexidad en wikitext-2-raw (`wiki.test.raw`, 5 chunks, ctx 512, `llama-perplexity`):
 
-| Modelo | PPL |
-|---|---:|
-| Donante F16 GGUF (conversion llama.cpp) | 8,4257 ± 0,71582 |
-| Agent-Venus-35BA3B-GSQ-RCO-Q3_K.gguf | 8,7563 ± 0,74095 |
+| Modelo | PPL | Incremento relativo |
+|---|---:|---:|
+| GGUF donante F16 | 8,4257 ± 0,71582 | referencia |
+| Agent-Venus-35BA3B-GSQ-RCO-Q3_K.gguf | 8,7563 ± 0,74095 | +3,92% (+0,3306 PPL) |
+| Candidato L1 (cuerpo ~2,06 bpw, engram Q8_0) | 14,6186 ± 0,26936 | 1,517× frente al donante Q8_0 (PPL 9,6361) |
+| Donante Q8_0 (referencia del L1) | 9,6361 | referencia |
 
-Incremento relativo: +3,92% (+0,3306 PPL).
+El candidato L1 no supera el umbral de calidad declarado de 1,40× y la model card indica que no se ejecutaron sondas funcionales ni benchmarks sobre él. No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Tamaño en disco: 57,58 GB (fichero unico GGUF); el repo ocupa 57,6 GB.
-- La tabla n-gram (41 GB, F16) y el embedding de tokens se mantienen en CPU/SSD por parte de llama.cpp independientemente de `-ngl`, segun la model card.
-- Entran en GPU los 16,61 GB de tensores cuantizados; con `-ngl 99` el reparto real dependera del backend.
-- VRAM estimada: no disponible de forma oficial; por logica de reparto, la parte cuantizada (~16,6 GB) mas cabeceras puede caber en GPUs de 24 GB (RTX 4090, A6000) y con holgura en A100/H100 de 40/80 GB, siempre que la tabla n-gram permanezca en CPU/RAM/SSD.
-- RAM/SSD recomendados: no disponibles; el diseno sugiere al menos 41 GB de RAM o almacenamiento rapido para la tabla n-gram.
-- Despliegue: llama.cpp (`llama-cli`, `llama-server`), con soporte Qwen4 requerido (rama master `fd36a77cf`, ver incidencia ggml-org/llama.cpp#33626). No se indica compatibilidad con vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el archivo principal pesa 57,58 GB en disco; de ellos 40,96 GB corresponden a `per_layer_token_embd.weight` en F16 y 16,61 GB a los 911 tensores formateados de la asignación. La model card indica que llama.cpp mantiene en CPU/SSD el embedding de tokens y la tabla n-gramas independientemente de `-ngl`, por lo que la GPU solo necesita alojar el tronco cuantizado (del orden de 16,6 GB en el archivo principal, más la cabeza MTP).
+- GPU recomendadas: la cuantización se validó con builds CUDA para sm_80 (A100); no hay datos de latencia o throughput publicados para A100, H100, RTX 4090 u otras GPU.
+- Cabe en GPU de consumo: sí para el tronco cuantizado (~16,6 GB) en tarjetas de 24 GB como la RTX 4090; con tarjetas de 16 GB sería necesario el modelo L1 (cuerpo ~2,06 bpw) o descargar más capas a CPU. No se han publicado pruebas en estas configuraciones.
+- Opciones de despliegue: `llama-cli` y `llama-server` de llama.cpp (requiere soporte de Qwen4, ver ggml-org/llama.cpp#33626; solo se ha probado en master `fd36a77cf`). Para el archivo L1 se documenta `--ple --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU -fa on --spec-type draft-mtp --spec-draft-n-max 2 -ngl 99 -c 196608`.
+- Latencia y throughput: no disponibles; no se han publicado medidas ni para el archivo Q3_K ni para el L1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmark | Licencia | Formato |
+| Modelo | Parametros totales | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Agent-Venus-35BA3B-RCO-alloc-GGUF (este) | 56,38B totales (metadatos Hub) | No disponible | Solo PPL wikitext-2: 8,7563 | Apache-2.0 | GGUF Q3_K RCO + tabla F16 |
-| inclusionAI/Agent-Venus-35BA3B (base) | No disponible | No disponible | No disponible | Apache-2.0 | Pesos HF del modelo base |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | No disponible | No disponible | No disponible | Apache-2.0 | GGUF GSQ-RCO (tabla n-gram BF16 o Q8_0) |
-| Qwen4-35B-A3B (base sobre el que se diseño la asignacion) | 35B-A3B segun nomenclatura | No disponible | No disponible | No disponible | No disponible |
+| Agent-Venus-35BA3B-RCO-alloc-GGUF (Q3_K) | 56.376.690.560 | no disponible (ejemplo `-c 196608`) | PPL wikitext-2 8,7563 vs 8,4257 del donante F16 (+3,92%) | Apache-2.0 | Hugging Face, GGUF único de 57,58 GB |
+| Agent-Venus-35BA3B-RCO-alloc-L1 | 56.376.690.560 (mismo modelo) | no disponible | PPL 14,6186 vs 9,6361 del donante Q8_0 (1,517×, no supera el umbral de 1,40×) | Apache-2.0 | Hugging Face, GGUF único de 31,04 GB |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | mismo modelo base Qwen4-35B-A3B | no disponible | Referencia de asignación RCO (3,4985 bpw); no se comparan PPL en la información proporcionada | no disponible | Hugging Face; reparte la tabla n-gramas como archivo separado (BF16 o Q8_0) |
+| inclusionAI/Agent-Venus-35BA3B (modelo base) | 56.376.690.560 según metadatos del Hub | no disponible | no disponible | Apache-2.0 (según el GGUF derivado) | Hugging Face |
+
+No hay otros modelos comparables documentados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La imatrix se construyo con wikitext-2-raw, no con datos generados por el modelo ni con texto agentico/de tool use; para cargas de agentes conviene evaluar antes de desplegar.
-- No hay evaluacion en benchmarks de razonamiento o codigo; solo una comprobacion de perplejidad (+3,92% relativo).
-- No se ejecuto refinamiento GSQ ni busqueda RCO; la asignacion es la de ISTA-DASLab para Qwen4-35B-A3B aplicada tal cual a Agent-Venus.
-- La cuantizacion Q3_K puede degradar tareas sensibles al detalle numerico; no se han medido efectos en tool calling ni agentes.
-- No incluye torre de vision; el conversor de vision no se ejecuto y el `mmproj` de ISTA no se probo con este fichero, por lo que las capacidades visuales no estan disponibles.
-- Los 22 tensores `indexer.q_proj`/`indexer.k_proj` quedan en F16 en lugar de BF16 por restriccion de `llama-quantize`; implica ligero incremento de tamaño sin penalizacion conocida.
-- La tabla n-gram de 41 GB en F16 condiciona el despliegue: se mantiene en CPU/SSD, lo que puede introducir latencia y requiere suficiente RAM/almacenamiento.
-- Licencia Apache-2.0 heredada del modelo base; verificar atribuciones de GSQ/RCO (IST-DASLab, Apache-2.0) y del modelo base.
-- Sesgos conocidos: no disponibles.
-- Idiomas e idioma de entrenamiento: no disponibles.
-- La model card recomienda esfuerzo `xhigh`/`high` y definiciones propias de herramientas para el modelo base; no hay garantia de que la version cuantizada mantenga el mismo comportamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; poca validacion comunitaria.
+- Sesgos conocidos: la información proporcionada no detalla sesgos; el modelo deriva de un modelo base de terceros cuyo comportamiento en sesgos no está documentado aquí.
+- Alucinación y calidad: la única evaluación es de perplexidad. La imatrix se calculó sobre wikitext-2-raw (no datos generados por el modelo ni texto agentivo/de herramienta), y la propia model card recomienda evaluar antes de desplegar en cargas de trabajo de agentes.
+- Candidato L1 rechazado para producción: el archivo L1 tiene PPL 1,517× frente a su donante Q8_0, supera el umbral de 1,40× y no tiene sondas funcionales ni benchmarks ejecutados.
+- Restricciones de licencia: Apache-2.0 en este GGUF derivado, pero no se documenta la licencia del modelo base en la información disponible; verificarla antes de uso comercial.
+- Soporte limitado de llama.cpp: requiere una build reciente con soporte de Qwen4 (ver ggml-org/llama.cpp#33626); probado solo en master `fd36a77cf` y, para el L1, en la build 13849 (commit `43f93ee8f`). Es probable que versiones antiguas de llama.cpp, Ollama o interfaces gráficas no carguen el archivo.
+- Sin capacidades visuales: el archivo no incluye el proyector visual y el `mmproj-Qwen4-35B-A3B-BF16.gguf` de ISTA no ha sido probado con este archivo.
+- Idiomas soportados no documentados; el rendimiento en español no está evaluado.
+- Diferencias de tipos frente a la asignación de referencia: 22 tensores `indexer.{q,k}_proj.weight` quedan en F16 en lugar de BF16 por una restricción de `llama-quantize`; aunque F16 tiene mayor mantisa, conviene tenerlo en cuenta al comparar contra el archivo de ISTA.
+- Uso de memoria en CPU/SSD: la tabla de n-gramas de 40,96 GB se mantiene fuera de la GPU, por lo que el rendimiento depende del ancho de banda de memoria del host y del almacenamiento (mmap).
+- El modelo base recomienda esfuerzos de razonamiento `xhigh`/`high`; con cuantización de 3,50 bpw no se ha verificado que esos modos mantengan calidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/EngineeringWithJay/Agent-Venus-35BA3B-RCO-alloc-GGUF
-- Modelo base: inclusionAI/Agent-Venus-35BA3B (referenciado en la model card)
-- Asignacion RCO de referencia: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Incidencia de soporte Qwen4 en llama.cpp: ggml-org/llama.cpp#33626
-- Repositorio GSQ: https://github.com/IST-DASLab/GSQ
-- Repositorio RCO: https://github.com/IST-DASLab/RCO
-- Evaluacion GSQ-RCO: https://github.com/IST-DASLab/GSQ-RCO-eval
-- Herramienta de conversion y cuantizacion: https://github.com/ggml-org/llama.cpp
+- Hugging Face del GGUF: https://huggingface.co/EngineeringWithJay/Agent-Venus-35BA3B-RCO-alloc-GGUF
+- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Asignación RCO de referencia (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Hilo de llama.cpp sobre soporte Qwen4: https://github.com/ggml-org/llama.cpp/issues/33626
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Reddit r/AI_Agents (resultado de búsqueda, contexto general de agentes): https://www.reddit.com/r/AI_Agents/

@@ -2,89 +2,97 @@
 
 ## Resumen
 
-eperson-voice es un modelo de síntesis de voz (text-to-speech) de un único hablante especializado en portugués de Brasil (pt-BR), con un estilo de narración didáctica y coloquial de acento carioca. Lo desarrolla el usuario Eperson a partir de un ajuste fino supervisado del modelo base Qwen3-TTS-12Hz-1.7B-Base de Alibaba Cloud, entrenado sobre aproximadamente 7,3 horas de la propia voz del autor grabadas para vídeos educativos de filosofía, física y matemáticas.
+Eperson/eperson-voice es un modelo de síntesis de voz (text-to-speech) de un solo hablante especializado en portugués de Brasil (pt-BR), con un estilo de narración didáctico y coloquial de acento carioca. Lo desarrolla el usuario Eperson de Hugging Face mediante un ajuste fino (fine-tuning) de Qwen/Qwen3-TTS-12Hz-1.7B-Base sobre aproximadamente 7,7 horas de su propia voz grabadas para vídeos educativos de filosofía, física y matemáticas.
 
-El modelo resuelve un problema muy concreto: disponer de una voz sintética personal en pt-BR con calidad suficiente para narración de contenido educativo, sin depender de servicios comerciales de TTS. Al estar construido sobre Qwen3-TTS, hereda su arquitectura de generación de audio basada en códec a 12 Hz y una ventana de generación de hasta unos 40 segundos por llamada (500 tokens de códec).
+El modelo parte de la arquitectura Qwen3-TTS de 12 Hz, con 1.916.676.352 parámetros totales (1,7B en bf16, unos 4,5 GB de pesos; el repositorio ocupa 12,2 GB) y genera audio mono a 24 kHz a partir de texto en pt-BR. El entrenamiento se realizó con LoRA (rango 32, alpha 64) sobre las proyecciones de atención y MLP del talker y del predictor de códigos, con los pesos fusionados en un checkpoint completo que no requiere adaptadores adicionales.
 
-Con 1.916.676.352 parámetros y un peso de repositorio de 4,5 GB en bf16, es un modelo ligero que cabe en GPU de consumo. Su licencia Apache 2.0 y su formato safetensors estándar lo hacen directamente desplegable con la librería `qwen-tts`. Es relevante ahora porque demuestra que el ajuste fino de TTS de alta calidad sobre una voz propia es viable con pocas horas de audio y hardware asequible.
+Su relevancia radica en dos puntos: ofrece una voz real, natural y consistente en portugués brasileño —un recurso escaso frente a las voces genéricas de modelos multilingües— y lo hace bajo licencia Apache 2.0, lo que permite uso comercial y modificación sin restricciones de tipo research-only. Sus limitaciones son explicitadas por el autor: un único hablante, un único estilo y ausencia de métricas de calidad formales más allá de pruebas de escucha y comprobación automática de transcripción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-TTS (generación de audio basada en códec a 12 Hz), fine-tuning LoRA fusionado sobre el modelo base |
-| Parametros totales | 1.916.676.352 (aproximadamente 1,7B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (generación limitada a 500 tokens de códec, unos 40 s de audio por llamada) |
-| Tipos de cuantizacion | no disponible (el autor publica pesos en bf16; no se documentan cuantizaciones GGUF u otras) |
-| Idiomas soportados | portugués de Brasil (pt-BR) únicamente |
+| Arquitectura | Qwen3-TTS-12Hz (codec a 12,5 frames/s sobre transformer) |
+| Parametros totales | 1.916.676.352 (1,7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el autor indica bf16; el repo pesa 12,2 GB) |
+| Idiomas soportados | Portugues de Brasil (pt-BR) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint completo, sin adaptador LoRA separado) |
+| Formato de pesos | safetensors |
+| Salida | Audio mono a 24 kHz |
+| Pipeline | text-to-speech |
+| Hablantes | 1 (identificador de hablante `eperson`) |
+| Modelo base | Qwen/Qwen3-TTS-12Hz-1.7B-Base |
+| Descargas | 1.165 |
+| Creado / actualizado | 2026-11-11 / 2027-01-01 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-TTS-12Hz-1.7B-Base, un sistema de síntesis de voz que genera tokens de códec a 12,5 fotogramas por segundo (de ahí la relación de 500 tokens con aproximadamente 40 segundos de audio). Sobre esta base se aplicó un ajuste fino con LoRA de rango 32 y alpha 64 sobre todas las proyecciones de atención y MLP tanto del componente *talker* como del predictor de códec. El entrenamiento usó una tasa de aprendizaje de 1e-4 con decaimiento coseno, 2 épocas, tamaño de lote efectivo de 8 y precisión bf16. Los pesos LoRA se fusionaron en el checkpoint final, de modo que el resultado es un modelo completo y no requiere adaptadores adicionales.
+Eperson/eperson-voice hereda la arquitectura Qwen3-TTS-12Hz, un sistema de síntesis con un componente "talker" y un predictor de códigos acústicos que opera a 12,5 frames por segundo (de ahí el nombre 12Hz), lo que equivale a unos 40 segundos de habla con un límite de 500 tokens nuevos. Sobre ese modelo base se aplicó un LoRA de rango 32 y alpha 64 sobre todas las proyecciones de atención y MLP del talker y del predictor de códigos, con tasa de aprendizaje 1e-4, decaimiento coseno, 2 épocas, tamaño de lote efectivo 8 y precisión bf16. Los pesos LoRA se fusionaron en el checkpoint final, de modo que el modelo se despliega como un checkpoint regular sin adaptador externo.
 
-Los datos de entrenamiento consisten en 2.707 segmentos de 3 a 15 segundos (7,3 horas en total) cortados en pausas naturales de la narración del autor, con reducción de ruido mediante DeepFilterNet, audio mono a 24 kHz y transcripciones derivadas de los tiempos de palabra de Whisper. Se empleó un único clip de referencia fijo para todas las filas. Es destacable que el autor no usó el script oficial `sft_12hz.py` de Qwen3-TTS por errores conocidos (falta de `text_projection`, doble desplazamiento de etiquetas y desalineación de fotogramas del predictor de códec), sino una pasada de entrenamiento corregida.
+Los datos de entrenamiento suman 7,7 horas en 3.026 segmentos de 3 a 15 segundos, cortados en pausas naturales de la narración del autor, más 318 frases guionizadas con nombres de personajes de cómic, películas, préstamos lingüísticos y vocabulario cotidiano. Todo el audio se grabó a 24 kHz mono y se limpió con DeepFilterNet; las transcripciones provienen de los tiempos de palabra de Whisper (y del guion en las frases guionizadas). Se empleó un único clip de referencia fijo para todas las filas. Un detalle técnico relevante: el script oficial `sft_12hz.py` de Qwen3-TTS no se usó por bugs conocidos (falta de `text_projection`, doble desplazamiento de etiquetas y desalineación de frames del predictor de códigos), y en su lugar se aplicó un paso forward de entrenamiento corregido.
 
 ## Capacidades
 
-- Síntesis de voz en portugués de Brasil (pt-BR) con una única voz identificada como `eperson`.
-- Estilo de narración didáctica y conversacional con acento carioca.
-- Generación de audio mono a 24 kHz.
-- Generación de hasta unos 40 segundos de audio por llamada (límite de 500 tokens de códec), pensada para concatenar fragmentos en narraciones largas.
-- Control de muestreo mediante temperatura, top-k, top-p y penalización de repetición, con semilla fijable para resultados reproducibles.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
-- No es multilingüe: solo pt-BR. No reproduce emociones actuadas ni otras voces.
+- Síntesis de voz en portugués de Brasil con acento carioca y estilo narrativo didáctico y coloquial.
+- Generación con identificador de hablante explícito (`speaker="eperson"`), pensada para narración explicativa.
+- Control de parámetros de muestreo: `temperature`, `top_k`, `top_p`, `repetition_penalty` y semilla fijable para tomas reproducibles.
+- Salida de audio mono a 24 kHz en formato WAV mediante `soundfile` o `qwen-tts`.
+- Funciona en GPU CUDA o CPU (en CPU, con velocidad reducida).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo TTS.
+- No soporta visión, audio de entrada ni otras modalidades.
+- No es multilingüe: no está entrenado para otros idiomas distintos del pt-BR.
 
 ## Casos de uso
 
-- Narración de vídeos educativos: el modelo está entrenado específicamente sobre narración de filosofía, física y matemáticas, por lo que encaja en la locución de contenido didáctico. Se dividiría el guion en frases, se generaría cada una con la misma semilla y se concatenarían con pausas breves.
-- Producción de audiolibros y pódcast en pt-BR: con un único hablante y estilo consistente, permite generar capítulos completos fragmento a fragmento; la ventana de 40 s por llamada obliga a segmentar el texto, lo cual es un flujo estándar en TTS de narración.
-- Accesibilidad y lectura de textos: conversión de artículos, apuntes o documentación a audio en portugués de Brasil para personas con discapacidad visual o para consumo en movilidad, aprovechando que el modelo cabe en una GPU de 6 GB.
-- Prototipado de asistentes de voz en pt-BR: integración en pipelines de aplicaciones de voz donde se necesita una voz natural y fija sin coste por carácter; la licencia Apache 2.0 permite uso comercial.
-- Localización de material formativo: doblaje o sustitución de locuciones en cursos online brasileños manteniendo una voz coherente entre módulos.
-- Investigación en TTS y ajuste fino de voces: sirve como ejemplo reproducible de fine-tuning LoRA sobre Qwen3-TTS con correcciones documentadas al script oficial, útil para quienes quieran adaptar el modelo base a otras voces con pocas horas de audio.
-- Generación de material de prueba para sistemas de reconocimiento de voz en pt-BR: creación de corpus sintéticos controlados con una voz conocida.
+- Narración de vídeos educativos en portugués de Brasil: el modelo se entrenó con la voz del autor para vídeos de filosofía, física y matemáticas, de modo que reproduce fielmente el timbre y la entonación de esas grabaciones; ideal para mantener coherencia de marca en una serie pedagógica.
+- Locución de artículos y newsletters en audio: la salida a 24 kHz mono con estilo conversacional encaja en la generación de versiones habladas de textos largos dividiendo el guion en frases y concatenando los fragmentos con pausas breves, según recomienda el propio autor.
+- Audiolibros y cuentos en pt-BR: el modelo maneja nombres propios y palabras poco frecuentes (se incluyeron 318 frases de cómic y cine en el entrenamiento), lo que reduce las mispronunciaciones típicas de locuciones sintéticas en narrativa.
+- Accesibilidad y lectores de pantalla para contenidos en portugués brasileño: sustituye voces TTS genéricas por una voz natural de acento carioca en aplicaciones de lectura, siempre con control de semilla para estabilizar la prosodia.
+- Prototipado de asistentes de voz en pt-BR: al ser un checkpoint completo Apache 2.0 con API de Python (`qwen-tts`), se puede integrar en una primera versión de un asistente conversacional antes de contratar voces grabadas.
+- Ejemplos sonoros para investigación en habla sintética: el repositorio incluye la carpeta `samples/` con frases fuera del conjunto de entrenamiento, útil para evaluar la generalización del modelo y como referencia para estudios de detección de audio sintético.
+- Doblaje o material formativo de bajo coste: con consentimiento del autor y divulgación de que el audio es sintético, permite generar locuciones de apoyo para cursos, tutoriales y documentación técnica en pt-BR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo menciona pruebas de escucha y una comprobación automática de transcripción, sin métricas numéricas (MOS, WER u otras).
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que no hay métricas de calidad más allá de pruebas de escucha y una comprobación automática de transcripción, y advierte de que los resultados varían entre semillas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6 GB libres en GPU según el autor (pesos en bf16 de 4,5 GB más overhead).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM; el autor no especifica modelos concretos. Por capacidad, encaja en RTX 3060 12 GB, RTX 4060 Ti, RTX 4070, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más de VRAM.
-- Ejecución en CPU: posible pero lenta, según el autor.
-- Opciones de despliegue: librería `qwen-tts` con `Qwen3TTSModel.from_pretrained`, `device_map` configurable y `attn_implementation="sdpa"` (no requiere flash-attn). No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: unos 6 GB libres en GPU según el autor (pesos en bf16 de unos 4,5 GB).
+- GPU recomendadas: no especificadas por el autor; por el tamaño del modelo caben tarjetas de gama media como RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores. No hay datos publicados sobre A100, H100 o RTX 4090.
+- ¿Cabe en GPU de consumo? Sí, con al menos 6 GB de VRAM libres; el autor indica que también funciona en CPU pero con lentitud.
+- Opciones de despliegue: la vía documentada es Python 3.10+ con `pip install -U qwen-tts soundfile torch` y `Qwen3TTSModel.from_pretrained(..., attn_implementation="sdpa")`. No se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Como referencia estructural, el codec produce 12,5 frames por segundo (unos 40 s de audio con 500 tokens nuevos) y el despliegue se recomienda con `device_map="cuda:0"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / duracion | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Eperson/eperson-voice | 1,7B | 500 tokens de códec (~40 s por llamada) | pt-BR | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-TTS-12Hz-1.7B-Base | 1,7B | misma arquitectura base | no disponible en la informacion | Apache 2.0 | Hugging Face |
-| Otros TTS multilingües de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Eperson/eperson-voice | 1,7B (1.916.676.352) | No disponible | pt-BR | Apache 2.0 | Hugging Face (transformers, safetensors) |
+| Qwen/Qwen3-TTS-12Hz-1.7B-Base | 1,7B | No disponible | Multilingüe (según Qwen3-TTS) | Apache 2.0 | Hugging Face |
+| Alternativas TTS en pt-BR | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación más directa es con el modelo base Qwen3-TTS-12Hz-1.7B-Base, del que este checkpoint hereda arquitectura, tamaño y licencia; la diferencia es la especialización en una voz pt-BR concreta y el estilo de narración. No se dispone de datos de benchmarks para comparar rendimiento con alternativas.
+La única comparación de la información disponible es con el modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base, del que hereda arquitectura, tamaño y licencia: eperson-voice sustituye la capacidad multilingüe y multi-hablante del base por una voz concreta en pt-BR y un estilo cerrado de narración. No se han encontrado datos de benchmark ni comparativas con otros modelos TTS en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo admite portugués de Brasil; no funciona en otros idiomas.
-- Una única voz (`eperson`) y un único estilo (narración explicativa); no reproduce emociones actuadas ni otras voces.
-- Pueden aparecer pausas extrañas a mitad de frase, especialmente en torno a comas.
-- Nombres propios poco frecuentes y palabras extranjeras pueden pronunciarse mal.
-- Los resultados varían entre semillas; el autor recomienda regenerar y elegir la mejor toma.
-- No hay métricas de calidad objetivas más allá de pruebas de escucha y una comprobación automática de transcripción.
-- Riesgo de alucinación o artefactos de audio en entradas atípicas; no se documenta un análisis específico de sesgos.
-- El modelo reproduce la voz real de una persona: el autor prohíbe explícitamente su uso para suplantación, engaño o atribuirle declaraciones falsas, y recomienda divulgar que el audio es sintético cuando pueda confundirse con una grabación.
-- La licencia Apache 2.0 permite uso comercial, pero las restricciones éticas sobre suplantación de identidad siguen aplicando.
-- El autor advierte de errores conocidos en el script oficial de entrenamiento de Qwen3-TTS; quien quiera reproducir el proceso debe usar una pasada de entrenamiento corregida.
+- Un único idioma (pt-BR), un único hablante y un único estilo de habla (narración explicativa). No hace otros idiomas, otras voces ni emociones actuadas.
+- Pausas extrañas ocasionales a mitad de frase, sobre todo alrededor de comas.
+- Nombres propios raros y extranjerismos pueden pronunciarse mal, incluidos algunos de los nombres de cómic del conjunto de entrenamiento.
+- No hay métricas objetivas de calidad (tipo MOS): solo pruebas de escucha y comprobación automática de transcripción, con variabilidad entre semillas; el autor recomienda generar varias tomas y quedarse con la mejor.
+- Riesgo de alucinación auditiva y de prosodia errática: el consejo del autor es escribir el texto tal como se pronuncia, con números y años en palabras, y dividir el guion en frases de hasta unos 15 segundos.
+- Debe usarse `language="Auto"`: pasar `"Portuguese"` añade una etiqueta de idioma que el modelo no vio en el ajuste fino.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y redistribución, siempre que se cumplan las condiciones de la licencia y la atribución al modelo base de Qwen (Alibaba Cloud).
+- Consideración ética: el modelo reproduce la voz de una persona real. El autor pide explícitamente no emplearlo para suplantar a nadie, engañar a oyentes ni atribuir palabras a esa persona, y recomienda declarar que el audio es sintético cuando pueda confundirse con una grabación.
+- En producción, conviene fijar la semilla para tomas reproducibles y prever una etapa de revisión humana o de ASR para detectar palabras mal pronunciadas antes de publicar.
+- Los datos de cuantización y de requisitos de memoria para formatos reducidos no están documentados; el repositorio ocupa 12,2 GB pese a los 4,5 GB de pesos bf16, por los demás artefactos incluidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Eperson/eperson-voice
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
-- Repositorio de ejemplos de audio: carpeta `samples/` del repositorio en Hugging Face
+- Carpeta `samples/` del repositorio (ejemplos de audio fuera del entrenamiento): https://huggingface.co/Eperson/eperson-voice/tree/main/samples
+- Librería `qwen-tts` (instalación vía `pip install -U qwen-tts`)
+- Modelo `Qwen/Qwen3-TTS-12Hz-1.7B-Base` (Qwen, Alibaba Cloud): https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base

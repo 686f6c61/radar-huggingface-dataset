@@ -2,124 +2,132 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Swift-1.5-XQ-Uncensored es una cuantización mixta de precisión del fine-tune Swift 1.5 de UkisAI sobre Qwen3.8-Flash-Next, publicada por IndrasMirror. Se trata de un modelo de mezcla de expertos (MoE) de 125 000 millones de parámetros totales con 6000 millones activos por token, según declara la model card, empaquetado en un único archivo GGUF de 73,7 GB (44,9 GB sin la tabla PLE). El objetivo declarado es ejecutar un MoE de gran tamaño en una estación de trabajo de consumo: RTX 4090 de 24 GB, 90 GB de RAM DDR4 y almacenamiento NVMe.
+Qwen3.8-Flash-Next-Swift-1.5-XQ-Uncensored es una cuantización GGUF de precisión mixta del fine-tune Swift 1.5 sobre la base Qwen3.8-Flash-Next, publicada por IndrasMirror. El modelo original es un Mixture-of-Experts (MoE) de 125.000 millones de parámetros totales con 6.000 millones activos, y esta variante aplica una edición de la dirección de rechazo ("abliteration") sobre los pesos en precisión completa antes de cuantizar. El objetivo del autor es ejecutar un modelo MoE de esta escala en un PC de consumo: el README reporta 199 tok/s en decodificación y 3.204 tok/s de prefill sobre una RTX 4090 de 24 GB junto a 90 GB de RAM y almacenamiento NVMe, con contexto servido de 256K.
 
-La propuesta diferencial no es solo la cuantización, sino el motor: el autor distribuye Xolotl, un runtime propio construido sobre Strata, y advierte que otros motores no se han probado con este archivo. El modelo incorpora una edición de la dirección de rechazo (abliteration) aplicada sobre los pesos en precisión completa antes de cuantizar, con el resultado declarado de 0 rechazos en 100 prompts dañinos del conjunto JBB y 0 rechazos en 30 controles seguros.
+La ficha técnica es relevante ahora por dos motivos. Primero, por su estrategia de cuantización extrema: los expertos enrutados ocupan 39,4 GB a una media de 2,61 bits por peso, mientras que la tabla PLE (n-gram table) de 28,8 GB se lee desde disco con `O_DIRECT`, lo que reduce el formato activo a 44,9 GB sin la tabla. Segundo, porque su salida se sirve con Xolotl, un motor propio del autor construido sobre Strata, y el propio README advierte de que otros runtimes no se han probado con este archivo.
 
-Es relevante ahora porque demuestra un patrón de despliegue poco habitual: expertos en 2,61 bits por peso de media leídos desde disco, backbone denso en Q8_0 bit a bit idéntico al padre, y decodificación especulativa con un drafter MTP. El resultado declarado es de 199 tok/s de decodificación y 3204 tok/s de prefill con un prompt de 16 000 tokens a 256K de contexto.
+El modelo se distribuye bajo licencia `indras-mirror-xq-license-1.2` y está orientado a generación de texto en inglés, chino y código, con soporte de agentes y herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tipo `qwen4exp`), 1224 tensores |
-| Parametros totales | 125B (dato de la model card); 17,920 en safetensors del repo |
-| Parametros activos | 6B por token |
-| Longitud de contexto | 256K (config servida) |
-| Tipos de cuantizacion | Mixta: Q2_0, IQ4_XS, IQ1_M, IQ4_NL, Q8_0; media de 2,61 bits por peso en expertos enrutados |
-| Idiomas soportados | Ingles, chino, codigo |
-| Licencia | indras-mirror-xq-license-1.2 (licencia propia, marcada como "other") |
-| Formato de pesos | GGUF dividido en dos shards (limite de 50 GB del Hub) |
+| Arquitectura | Mixture-of-Experts con backbone denso y tabla PLE (n-gram table); etiqueta de arquitectura `qwen4exp`, 1.224 tensores |
+| Parametros totales | 125.000 millones (según model card; recuento no verificado por el Hub, que advierte de no inferir tamaño de pesos ni VRAM a partir de él) |
+| Parametros activos | 6.000 millones |
+| Longitud de contexto | 256K (contexto servido con la configuración `xolotl-qfn45.json` e int8 KV) |
+| Tipos de cuantizacion | Precisión mixta XQ: Q2_0 (12,7 GB), IQ4_XS (10,7 GB), IQ1_M (9,9 GB), IQ4_NL (5,2 GB), Q8_0 (0,9 GB); expertos enrutados a 2,61 bits/peso de media; backbone denso en Q8_0 |
+| Idiomas soportados | Inglés, chino y código (`en`, `zh`, `code`) |
+| Licencia | `indras-mirror-xq-license-1.2` (etiqueta Hub: other) |
+| Formato de pesos | GGUF en dos shards (por el límite de 50 GB por archivo del Hub); 73,7 GB en total, 44,9 GB sin la tabla PLE |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos con backbone denso y expertos enrutados. La cuantizacion separa tres componentes: los expertos enrutados ocupan 39,4 GB a 2,61 bits por peso de media (Q2_0 12,7 GB, IQ4_XS 10,7 GB, IQ1_M 9,9 GB, IQ4_NL 5,2 GB, Q8_0 0,9 GB); el backbone denso ocupa 5,5 GB en Q8_0 y es bit a bit idéntico al padre; y una tabla PLE de n-gramas de 28,8 GB que se lee desde disco con `O_DIRECT`. El pipeline de cuantizacion XQ es privado y no se documenta.
+El modelo parte de `ukisai/Swift-Qwen3.8-Flash-Next` (identificado como Swift-Qwen3.8-Flash-Next en el campo `base_model` del Hub), un fine-tune de UkisAI sobre Qwen3.8-Flash-Next descrito como "reasoning-efficient". La arquitectura es un MoE con 125.000 millones de parámetros totales, 6.000 millones activos, un backbone denso de 5,5 GB en Q8_0 idéntico bit a bit al del padre Q8_0, y una tabla PLE de n-gramas de 28,8 GB que se lee desde disco con `O_DIRECT`. Los expertos enrutados suman 39,4 GB.
 
-El modelo base es Swift 1.5, un fine-tune de razonamiento eficiente de Qwen3.8-Flash-Next desarrollado por UkisAI. Sobre esos pesos en precisión completa se aplicó una edición de la dirección de rechazo antes de cuantizar, de modo que la abliteration persiste tras la compresión. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el fine-tune original. La innovación técnica destacable es el motor Xolotl sobre Strata, con decodificación especulativa (`--spec 4` con drafter MTP) y KV cache en int8.
+La construcción de esta variante consiste en una edición de la dirección de rechazo aplicada sobre los pesos en precisión completa antes de la cuantización, seguida del pipeline XQ de Indra's Mirror, que es privado. El README no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; únicamente indica que el backbone denso es bit-idéntico al del padre Q8_0 y que la cuantización se realizó sobre los pesos ya "abliterados". Se incluye un drafter MTP para decodificación especulativa (`--spec 4`).
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking activable (etiquetas think).
-- Generación de código, incluida resolución de tareas de coding agéntico con herramientas en sandbox.
-- Razonamiento multi-paso y uso de herramientas (tool calling) en entornos de agente.
-- Capacidades multilingües limitadas a inglés, chino y código.
-- Comportamiento sin rechazos (abliterated) ante prompts dañinos, según la medición del autor.
-- Decodificación especulativa integrada en el runtime para acelerar la generación.
-- Contexto largo de hasta 256K tokens en la configuración servida.
+- Generación de texto en inglés y chino, con soporte específico de código (los segmentos de código y de transcripción de agente son los de mayor acuerdo top-1: 92,0 % y 84,2 % frente al padre Q8_0).
+- Razonamiento y modo "thinking" (los benchmarks Gauntlet v2 se ejecutan con thinking activado).
+- Agentes multi-paso: la prueba Gauntlet v2 evalúa 7 tareas agénticas de 10 turnos con herramientas en sandbox y tests ocultos graduados en cada turno.
+- Uso de herramientas y ejecución en bucle agéntico con ciclos de 10 turnos; el README no detalla el esquema de function calling.
+- Multilingüismo limitado a inglés, chino y código.
+- Dirección de rechazo eliminada: 0 de 100 prompts dañinos retenidos (JBB) rechazados y 0 de 30 controles seguros rechazados, con el padre Q8 también en 0/100.
+- Decodificación especulativa mediante drafter MTP incluido en el pack de Xolotl.
 
 ## Casos de uso
 
-- Coding agéntico local: el modelo resuelve tareas de varios turnos con herramientas en sandbox; en la Gauntlet v2 resolvió 5 de 7 tareas con un turno medio de resolución de 4,6 y 449 s de tiempo total, lo que lo hace apto para pipelines de agentes que iteran sobre tests ocultos.
-- Asistencia de programación en estación de trabajo: con 199 tok/s de decodificación a 16K de prompt, la latencia percibida es compatible con autocompletado y refactorización interactiva sin depender de API externa.
-- Procesamiento de repositorios completos: la ventana de 256K permite cargar árboles de código y documentación extensos en una sola pasada, útil para auditoría y generación de parches.
-- Investigación sobre alineación y abliteration: el modelo sirve como sujeto de estudio para medir cómo sobrevive la edición de la dirección de rechazo a una cuantización agresiva (0/100 en JBB declarado).
-- Generación de documentación técnica y transcripts de agente: los segmentos de código y transcript de agente muestran perplejidades de 2,044 y 4,457 respectivamente, los mejores de la comparativa interna del autor.
-- Despliegue en hardware de consumo: al caber en 24 GB de VRAM más RAM del sistema, permite prototipar aplicaciones de texto y código sin clúster de GPU.
-- Evaluación comparativa de cuantizaciones: el archivo incluye GATES.md con métricas de acuerdo top-1 y KL frente al padre Q8_0, lo que facilita estudios reproducibles de compresión.
+- Estación de trabajo local de agentes de código: con 199 tok/s de decodificación y 3.204 tok/s de prefill a 16K de prompt sobre una RTX 4090 más 90 GB de RAM, el modelo resuelve tareas agénticas de varios turnos en sandbox (5/7 en Gauntlet v2, 4,6 turnos de media, 449 s de tiempo total). Es adecuado para desarrolladores que quieran un bucle de agentes offline sin depender de API.
+- Generación y revisión de código asistida en equipos pequeños: el segmento de código alcanza 2,044 de perplejidad y 84,4 % de acierto de siguiente token, por delante del build V1 (2,072 y 83,4 %), lo que lo hace apto para autocompletado y refactorización dentro de un IDE conectado a un endpoint local en el puerto 8099.
+- Investigación sobre cuantización extrema en MoE: el modelo incluye `GATES.md` con todas las mediciones de comparación frente al padre Q8_0 (acuerdo top-1, KL sobre el top-64, perplejidad por segmento), por lo que sirve como caso de estudio reproducible de cuantización de precisión mixta a 2,61 bits/peso con tabla PLE descargada a disco.
+- Experimentación con modelos "abliterados": permite estudiar el efecto de la edición de la dirección de rechazo sobre pesos de precisión completa y su supervivencia a la cuantización, con métricas publicadas de rechazo en JBB (0/100) y controles seguros (0/30).
+- Procesamiento de documentos y transcripciones de agente en local: aunque el segmento de documentos rinde peor (perplejidad 11,026, acuerdo top-1 del 73,4 %), las transcripciones de agente mejoran respecto a V1 (4,457 frente a 4,630), lo que lo hace útil para resumir conversaciones y registros de herramientas sin salir del equipo.
+- Despliegue con contexto largo (256K) para análisis de repositorios o ficheros extensos: la ventana de 256K con KV en int8 permite cargar árboles de proyecto completos y mantener el contexto activo durante ciclos agénticos de 10 turnos.
+- Pruebas de inferencia sobre hardware de consumo con degradación controlada: a 2,1 GB menos que el build SC117 equivalente, mantiene mejor acuerdo con el padre, lo que lo convierte en candidato para entornos con límite estricto de memoria y disco NVMe como memoria virtual de la tabla PLE.
 
 ## Benchmarks y rendimiento
 
-Gauntlet v2 (coding agéntico, 7 tareas, 10 turnos, thinking activado):
+Gauntlet v2 (programación agéntica, 7 tareas, 10 turnos, herramientas en sandbox, tests ocultos, thinking activado):
 
-| Modelo | Resueltas | SCORE | Turno medio | Tiempo total | Decodificación |
+| Modelo | Resueltas | SCORE | Turno medio | Tiempo total | Decode durante el run |
 |---|---|---|---|---|---|
 | Este (45 GB) | 5/7 | 6,68 | 4,6 | 449 s | 164 tok/s |
 | V1 xol-qfn (55,8 GB) | 6/7 | 6,50 | 5,8 | 856 s | 131 tok/s |
-| Qwen API `qwen/qwen3.8-flash` | 5/7 | 5,50 | 6,6 | 2021 s | n/a |
+| API Qwen `qwen/qwen3.8-flash` | 5/7 | 5,50 | 6,6 | 2.021 s | no disponible |
 
-Perplejidad y acierto de siguiente token (5 segmentos × 999 posiciones, teacher-forced):
+Texto con teacher forcing (5 segmentos × 999 posiciones):
 
-| Segmento | Perplejidad V1 | Perplejidad 45 | Acierto V1 | Acierto 45 |
+| Segmento | Perplejidad V1 | Perplejidad 45 | Acierto siguiente token V1 | Acierto siguiente token 45 |
 |---|---|---|---|---|
-| Código | 2,072 | 2,044 | 83,4% | 84,4% |
-| Transcript de agente | 4,630 | 4,457 | 72,5% | 74,1% |
-| Multilingüe | 2,746 | 2,767 | 76,3% | 76,4% |
-| Documentación | 10,585 | 11,026 | 48,5% | 47,9% |
-| Prosa en inglés | 4,437 | 5,070 | 58,9% | 56,7% |
-| Global | 4,154 | 4,264 | 67,9% | 67,9% |
+| code | 2,072 | 2,044 | 83,4 % | 84,4 % |
+| agent transcript | 4,630 | 4,457 | 72,5 % | 74,1 % |
+| multilingual | 2,746 | 2,767 | 76,3 % | 76,4 % |
+| docs | 10,585 | 11,026 | 48,5 % | 47,9 % |
+| English prose | 4,437 | 5,070 | 58,9 % | 56,7 % |
+| all | 4,154 | 4,264 (+2,6 %) | 67,9 % | 67,9 % |
 
-Frente al padre en precisión completa (Q8_0, perplejidad 4,080):
+Frente al padre en precisión completa (Swift 1.5 Q8_0 abliterado, 5 × 999 posiciones):
 
-| Archivo | Tamano sin PLE | Acuerdo top-1 | KL | Perplejidad |
+| Archivo | Tamaño sin PLE | Acuerdo top-1 | KL | Perplejidad (Q8: 4,080) |
 |---|---|---|---|---|
-| Este (XQ 45 GB) | 44,9 GB | 83,5% | 0,243 | 4,264 (+4,5%) |
-| SC117 GSQ-RCO IQ3_XXS abliterated | 47,0 GB | 81,8% | 0,287 | 4,208 (+3,1%) |
-| V1 xol-qfn (base Qwen3.8, RTN) | 55,8 GB | 86,3% | 0,163 | 4,154 (+1,8%) |
+| Este (XQ 45 GB) | 44,9 GB | 83,5 % | 0,243 | 4,264 (+4,5 %) |
+| SC117 GSQ-RCO IQ3_XXS abliterado | 47,0 GB | 81,8 % | 0,287 | 4,208 (+3,1 %) |
+| V1 xol-qfn (base Qwen3.8-Flash-Next, RTN) | 55,8 GB | 86,3 % | 0,163 | 4,154 (+1,8 %) |
 
-Velocidad (RTX 4090, Ryzen 7 5700X, 90 GB DDR4-3200, NVMe, 256K contexto, KV int8, `--spec 4`, 1024 tokens generados):
+Acuerdo top-1 por segmento frente al padre: code 92,0 %, docs 73,4 %, English prose 76,0 %, multilingual 92,0 %, agent transcript 84,2 %. No se han publicado resultados en MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+
+Rendimiento medido (Linux, RTX 4090 24 GB, Ryzen 7 5700X, 90 GB DDR4-3200, modelo en NVMe; contexto 256K, KV int8, `--spec 4` con drafter MTP; prompt nuevo, 1.024 tokens generados):
 
 | Prompt | Prefill (este) | Decode (este) | Prefill (V1) | Decode (V1) |
 |---|---|---|---|---|
-| 16 000 | 3204 tok/s | 199 tok/s | 3231 tok/s | 124 tok/s |
-| 8000 | 2819 tok/s | 160 tok/s | 2740 tok/s | 128 tok/s |
+| 16.000 | 3.204 tok/s | 199 tok/s | 3.231 tok/s | 124 tok/s |
+| 8.000 | 2.819 tok/s | 160 tok/s | 2.740 tok/s | 128 tok/s |
+
+El README señala que la decodificación está limitada por el ancho de banda de RAM una vez calentada el área de expertos, por lo que escala con la velocidad de memoria más que con la GPU.
 
 ## Requisitos de hardware
 
-- VRAM: 24 GB de GPU más 90 GB de RAM del sistema y almacenamiento NVMe para la tabla PLE de 28,8 GB leída con `O_DIRECT`.
-- GPU recomendadas: RTX 4090 de 24 GB es la configuración medida por el autor; no se han publicado mediciones en A100, H100 ni otras GPU.
-- Cabe en GPU de consumo: sí, con el esquema híbrido GPU + RAM + NVMe descrito; no cabe íntegramente en VRAM de consumo.
-- Despliegue: exclusivamente Xolotl (construido sobre Strata), con el pack `pack-qfn45/` y la configuración `xolotl-qfn45.json` en el puerto 8099. El autor advierte que otros runtimes no se han probado; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 199 tok/s de decodificación y 3204 tok/s de prefill a 16K de prompt; 160 tok/s y 2819 tok/s a 8K. La decodificación está limitada por el ancho de banda de RAM una vez caliente la arena de expertos, por lo que escala más con la velocidad de memoria que con la GPU.
+- Disco: 73,7 GB para los dos shards GGUF, más el pack de Xolotl (`pack-qfn45/`) y el espacio de caché; el reparto es 39,4 GB de expertos enrutados, 28,8 GB de tabla PLE y 5,5 GB de backbone denso.
+- Memoria del sistema: 90 GB de RAM en la configuración de referencia, con almacenamiento NVMe para la tabla PLE leída con `O_DIRECT`.
+- GPU: RTX 4090 de 24 GB en la configuración medida. El README no publica requisitos para A100, H100 ni otras GPU; no disponible.
+- VRAM estimada para inferencia: no disponible como cifra explícita; el modelo se sirve con int8 KV y la tabla PLE fuera de VRAM.
+- Cabe en GPU de consumo: sí, en el escenario validado por el autor (RTX 4090 de 24 GB) siempre que se acompañe de aproximadamente 90 GB de RAM y NVMe. No se han probado otras GPU de consumo.
+- Opciones de despliegue: Xolotl sobre Strata, con configuración `xolotl-qfn45.json` en el puerto 8099. El README indica explícitamente que otros runtimes (vLLM, llama.cpp, Ollama, TGI) no se han probado con este archivo; si se fusionan los shards hay que reconstruir el pack con `tools/iq_pack.py`.
+- Latencia y throughput: 199 tok/s de decodificación y 3.204 tok/s de prefill a 16K de prompt; 160 tok/s de decodificación y 2.819 tok/s de prefill a 8K.
+- Durante la ejecución agéntica de comparación: 164 tok/s de decodificación de media y 449 s de tiempo total en las 7 tareas de Gauntlet v2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este (XQ 45 GB) | 125B MoE, 6B activos | 256K | Gauntlet 6,68; perplejidad 4,264 | indras-mirror-xq-license-1.2 | GGUF en HF, runtime Xolotl |
-| SC117 Swift-1.5 GSQ-RCO abliterated | 125B MoE, 6B activos | no disponible | Acuerdo top-1 81,8%; KL 0,287; perplejidad 4,208 | no disponible | GGUF en HF |
-| V1 xol-qfn (base Qwen3.8-Flash-Next) | 125B MoE, 6B activos | no disponible | Gauntlet 6,50; acuerdo top-1 86,3%; perplejidad 4,154 | no disponible | build previo del mismo autor |
-| Qwen API `qwen/qwen3.8-flash` | no disponible | no disponible | Gauntlet 5,50 | propietaria (API) | servicio gestionado |
+| Este (XQ 45 GB) | 125B totales / 6B activos | 256K | Gauntlet v2 5/7, SCORE 6,68, 164 tok/s | `indras-mirror-xq-license-1.2` | Hugging Face, solo con Xolotl |
+| V1 xol-qfn (55,8 GB) | 125B totales / 6B activos (misma clase) | 256K en la configuración medida | Gauntlet v2 6/7, SCORE 6,50, 131 tok/s | no disponible en la información proporcionada | build previo del mismo autor |
+| SC117 GSQ-RCO IQ3_XXS abliterado | misma clase Swift 1.5 | no disponible | Acuerdo top-1 81,8 %, KL 0,287, perplejidad 4,208 (+3,1 %) | no disponible en la información proporcionada | Hugging Face (`SC117/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF`) |
+| API Qwen `qwen/qwen3.8-flash` | no disponible | no disponible | Gauntlet v2 5/7, SCORE 5,50, 2.021 s | servicio propietario | API |
+
+Frente al build SC117, este archivo ocupa 2,1 GB menos y obtiene +1,7 puntos de acuerdo top-1 y un 15 % menos de KL; su punto débil es el segmento de prosa en inglés (76,0 % de acuerdo frente al 80,7 % de SC117).
 
 ## Limitaciones y advertencias
 
-- La cuantización degrada la prosa en inglés: la perplejidad sube de 4,437 a 5,070 (+14%) frente a V1, y el acuerdo top-1 en ese segmento es el más bajo (76,0%).
-- La documentación también empeora: perplejidad de 11,026 frente a 10,585 en V1, con acierto del 47,9%.
-- Solo se soportan inglés, chino y código; no hay cobertura declarada de castellano ni de otras lenguas.
-- El modelo está abliterated: no rechaza prompts dañinos (0/100 en JBB), lo que lo hace inadecuado para despliegues orientados al público sin filtros externos.
-- La licencia `indras-mirror-xq-license-1.2` es propia y marcada como "other"; no se detallan en la información disponible las condiciones de uso comercial, por lo que debe revisarse el archivo LICENSE antes de producción.
-- El pipeline de cuantización XQ es privado, lo que impide reproducir la build.
-- El runtime Xolotl es la única opción probada; no hay validación en vLLM, llama.cpp ni otros motores, lo que limita la portabilidad.
-- La evaluación Gauntlet se ejecutó una sola vez por modelo; el propio autor señala que 5/7 frente a 6/7 está dentro de la varianza entre ejecuciones.
-- Existe una discrepancia entre los 125B declarados en la model card y los 17,920 registrados en safetensors del repo; conviene verificar el conteo real de parámetros antes de planificar hardware.
-- Riesgo de alucinación no cuantificado en la información disponible; los segmentos de documentación y prosa muestran la mayor degradación, lo que sugiere cautela en tareas de recuperación factual extensa.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; la perplejidad en documentos (11,026) y prosa en inglés (5,070) es sensiblemente peor que en código (2,044), lo que anticipa mayor propensión a errores en texto divulgativo.
+- Sesgos y contenido: el modelo es "uncensored" por diseño (0/100 rechazos en JBB), por lo que no aplica filtros de seguridad y requiere moderación externa en producción.
+- La abliteración se aplicó sobre los pesos en precisión completa antes de cuantizar; el README confirma que sobrevive a la cuantización, pero no analiza daños colaterales en capacidades concretas.
+- Dependencia de runtime: solo Xolotl está probado; el pack `pack-qfn45/` se invalida si se fusionan los shards y otros motores no están validados.
+- Requisito de almacenamiento: 73,7 GB de pesos más el pack del motor; la tabla PLE de 28,8 GB se lee de disco con `O_DIRECT`, por lo que el rendimiento depende del NVMe y de la RAM del sistema.
+- La decodificación está limitada por el ancho de banda de memoria del sistema, no por la GPU; velocidades menores con memoria más lenta que DDR4-3200.
+- Idiomas limitados a inglés, chino y código; no se declara soporte de castellano ni de otras lenguas.
+- Licencia `indras-mirror-xq-license-1.2`: el README no detalla condiciones de uso comercial, por lo que debe revisarse el archivo LICENSE antes de desplegar en producción.
+- El recuento de parámetros no está verificado por el Hub y el pipeline XQ de cuantización es privado, lo que limita la reproducibilidad exacta del build.
+- Resultados de Gauntlet v2 con una sola ejecución por modelo; el propio README reconoce que la diferencia 5/7 frente a 6/7 está dentro de la varianza entre ejecuciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IndrasMirror/Qwen3.8-Flash-Next-Swift-1.5-XQ-Uncensored
-- Modelo base (Swift 1.5 de UkisAI): https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
-- Modelo base referenciado en la model card: https://huggingface.co/ukisai/Swift-Qwen3.8-Flash-Next
-- Repositorio del motor Xolotl: https://github.com/Indras-Mirror/Xolotl
-- Repositorio de Strata: https://github.com/Niko1221/Strata
-- Build comparable de SC117: https://huggingface.co/SC117/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF
+- Hugging Face: https://huggingface.co/IndrasMirror/Qwen3.8-Flash-Next-Swift-1.5-XQ-Uncensored
+- Modelo base: `ukisai/Swift-Qwen3.8-Flash-Next` (en la model card aparece también como `ukisai/Swift1.5-Qwen3.8-Flash-Next` en los campos `base_model`)
 - Licencia: https://huggingface.co/IndrasMirror/Qwen3.8-Flash-Next-Swift-1.5-XQ-Uncensored/blob/main/LICENSE
-- Mediciones completas: GATES.md en el repositorio del modelo
+- Motor Xolotl: https://github.com/Indras-Mirror/Xolotl
+- Base Strata: https://github.com/Niko1221/Strata
+- Build comparable SC117: https://huggingface.co/SC117/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF
+- Mediciones completas: `GATES.md` en el repositorio del modelo

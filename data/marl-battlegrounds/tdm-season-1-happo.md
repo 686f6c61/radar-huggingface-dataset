@@ -1,104 +1,107 @@
 # MARL-BattleGrounds/tdm-season-1-happo
 
 ## Resumen
-HAPPO (Team Deathmatch, Season 1) es un conjunto de diez equipos entrenados con Heterogeneous-Agent Proximal Policy Optimization (HAPPO) para el entorno Team Deathmatch del benchmark MARL-BattleGrounds (MARL-BGs), un simulador en JAX donde dos equipos de cinco agentes (Mage, Warrior, Hunter, Rogue y Priest) se enfrentan. Lo publica el proyecto MARL-BattleGrounds y resuelve el problema de coordinación descentralizada en juegos multiagente heterogéneos, con observabilidad parcial y sin intercambio de mensajes entre compañeros.
+`MARL-BattleGrounds/tdm-season-1-happo` es un conjunto de políticas de aprendizaje por refuerzo multiagente (MARL) entrenadas con el algoritmo HAPPO (Heterogeneous-Agent Proximal Policy Optimization) para el entorno Team Deathmatch de MARL-BattleGrounds, un banco de pruebas escrito en JAX en el que dos equipos de cinco agentes, repartidos entre las clases Mage, Warrior, Hunter, Rogue y Priest, se enfrentan entre sí. El repositorio contiene diez equipos, uno por semilla de entrenamiento (semillas 20261201 a 20261210), y cada uno se publica en el punto de control con el que disputó la temporada 1.
 
-El repositorio reúne 526 checkpoints procedentes de diez semillas de entrenamiento (20261201 a 20261210), cada una con una ejecución de 250 millones de pasos de entorno, y una instantánea seleccionada por semilla como "Season 1 save" según su margen de puntos en validación. El modelo no es un LLM: es una política neuronal recurrente que actúa por agente, por lo que su interés para desarrolladores e investigadores está en el pipeline completo de entrenamiento y evaluación en JAX, no en generación de texto.
+Cada política se ejecuta de forma descentralizada: el modelo decide las acciones de cada agente por separado y no intercambia mensajes entre compañeros de equipo. El entrenamiento parte del caso base MAPPO recurrente adaptado de Mava, con ValueNorm del código oficial de MAPPO y la actualización secuencial de HAPPO reescrita a partir de su artículo y contrastada con HARL. Los diez equipos suman 526 puntos de control guardados entre el paso 0 y el paso 250.675.200, con una separación aproximada de cinco millones de pasos.
 
-El avance relevante es la reproducibilidad: se publica el código del learner (MAPPO recurrente de Mava con ValueNorm y actualización secuencial de HAPPO contrastada contra HARL), las tablas completas de checkpoints y los resultados de validación por ejecución, lo que permite reentrenar desde cualquier save o usar los equipos como oponentes en torneos.
+Su interés práctico reside en que ofrece políticas de referencia reproducibles y entrenadas a escala (250 millones de transiciones de entorno por semilla) para experimentar con MARL heterogéneo, comparar algoritmos contra un oponente fijo en el banco de pruebas o como inicialización para nuevos entrenamientos. La licencia Apache 2.0 facilita su reutilización en investigación y en desarrollos derivados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal recurrente por agente (RNN) con ValueNorm y actualización secuencial HAPPO sobre base MAPPO |
-| Parametros totales | no disponible (el repo ocupa 7,8 GB pero reparte 526 saves; el tamaño por checkpoint no se indica) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; pesos serializados para JAX, sin versiones GGUF ni cuantizadas anunciadas |
+| Arquitectura | Políticas de aprendizaje por refuerzo multiagente con actualización secuencial HAPPO; decisión descentralizada por agente, sin mensajes entre compañeros |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; el estado de observación depende del entorno Team Deathmatch) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Ficheros del framework `marl-battlegrounds`, cargados mediante `training.load_system` desde un directorio `seed-<semilla>/step-<paso>/`; se describe como cargable por ruta de carpeta, no por nombre |
+| Formato de pesos | Puntos de control propios de la librería `marl-battlegrounds`, en carpetas `seed-<seed>/step-<step>/`; no se indica el formato de serialización |
+
+Otros datos relevantes: pipeline de Hugging Face `reinforcement-learning`, librería `marl-battlegrounds`, tamaño del repositorio 7,8 GB, 26 descargas y 0 me gusta en el momento de la consulta. Fecha de creación: 22 de diciembre de 2026; última actualización: 1 de enero de 2027.
 
 ## Arquitectura y entrenamiento
-El método es HAPPO: dentro de PPO, la actualización de las políticas de los agentes se realiza de forma secuencial (un agente tras otro, condicionando la actualización del siguiente al nuevo estado de los anteriores), lo que maneja la heterogeneidad natural de los cinco roles del equipo. La ejecución es descentralizada: la política decide para cada agente de forma independiente y no hay mensajes entre compañeros. El learner parte del baseline MAPPO recurrente adaptado de Mava, incorpora ValueNorm tomado del código oficial de MAPPO y añade la actualización secuencial de HAPPO escrita a partir del artículo, cotejada con el código de referencia de HARL; el repositorio documenta los commits, licencias y cambios exactos.
+Cada equipo está formado por cinco agentes heterogéneos, uno por clase (Mage, Warrior, Hunter, Rogue y Priest), que actúan de forma descentralizada y sin canal de comunicación interno. El entrenamiento emplea HAPPO, una variante de PPO para agentes heterogéneos con actualización secuencial de las políticas; el código del alumno se construyó partiendo del MAPPO recurrente adaptado de Mava, incorporando ValueNorm del código oficial de MAPPO y reescribiendo la actualización secuencial de HAPPO a partir de su artículo, con validación frente a la implementación de HARL. Los commits exactos, licencias y cambios están documentados en el archivo `method_sources.md` del proyecto MARL-BattleGrounds.
 
-El entrenamiento se hizo en JAX con diez semillas, una ejecución por semilla, 250 millones de pasos de entorno (un paso = un tick de juego), con saves aproximadamente cada 5 millones de pasos. Las ejecuciones se entrenaron contra el propio equipo y contra sus saves pasados, sin selección automática de mejor checkpoint; las partidas de validación posteriores (480 por candidato, mapas 42 a 46, frente a seis modelos de Season 0) sí se usaron para elegir el save definitivo de cada semilla.
+Se ejecutaron diez entrenamientos, uno por semilla (20261201 a 20261210), con la misma configuración ajustada y un total de 250.675.200 pasos de entorno por ejecución, entendiendo cada paso como un avance de un tic del juego. Se almacenaron 526 puntos de control, aproximadamente uno cada cinco millones de pasos. En el caso de las diez semillas, el equipo se entrena contra sí mismo y contra sus propias versiones pasadas; los archivos de lanzamiento del proyecto añaden los oponentes de validación y de entrenamiento: 36 puntos de control de los seis modelos de la temporada 0 y tres equipos guionizados previos. No se libera el estado del optimizador ni del crítico, de modo que los puntos de control sirven para evaluar o para inicializar el actor de un entrenamiento nuevo, no para reanudar la ejecución original. El motor y el entrenamiento se implementan en JAX y, en la instalación con soporte para GPU NVIDIA, con el extra de CUDA 13.
 
 ## Capacidades
-- Control multiagente en tiempo real de un equipo de cinco agentes heterogéneos con roles distintos (Mage, Warrior, Hunter, Rogue y Priest).
-- Ejecución descentralizada: cada agente decide con su propia política, sin mensajes entre compañeros.
-- Política recurrente, apta para entornos con estado parcialmente observable y decisiones secuenciales por tick.
-- Uso como oponente o compañero de entrenamiento ("sparring partner") en pipelines de RL: la ruta de una carpeta de save funciona como rival o aliado dentro de `training` y en torneos.
-- Reinicio de entrenamiento desde el actor de cualquier save: `training.tuned_config("happo", initial_actor=...)` reutiliza los pesos de la política y reinicia crítico, mixer y optimizador.
-- Evaluación integrada mediante `marl_bgs.evaluate(system, "tdm-alpha-v2", num_episodes=N)`.
-- No ofrece generación de texto, visión, audio, tool calling ni capacidades multilingües.
+- Control multiagente descentralizado: genera las acciones de cada uno de los cinco agentes del equipo a partir de su observación, sin coordinación explícita por mensajes.
+- Especialización por clase: los agentes cubren los cinco roles del entorno (Mage, Warrior, Hunter, Rogue y Priest), lo que permite estudiar comportamientos específicos por clase.
+- Evaluación de políticas: se puede medir el rendimiento frente a oponentes del entorno `tdm-alpha-v2` y frente a otros puntos de control liberados.
+- Inicialización de entrenamientos propios: cualquier punto de control puede usarse como actor inicial en `training.tuned_config` o como oponente o compañero en torneos y configuraciones de entrenamiento.
+- Agente controlado por semilla: se liberan diez variantes independientes que permiten analizar la varianza entre semillas.
+- Capacidades de lenguaje, visión, audio, razonamiento simbólico o llamada a herramientas: no disponibles. No se trata de un modelo generativo de texto, sino de políticas de control.
 
 ## Casos de uso
-- Evaluación de algoritmos de RL multiagente: cargar un save de Season 1 como referencia fija y medir contra él nuevas variantes (seeded) de MAPPO, QMIX, COMA u otros, usando `marl_bgs.evaluate` con un número fijo de episodios.
-- Entrenamiento competitivo con auto-juego: usar los diez equipos publicados como oponentes en `validation_opponents` para comparar saves y evitar que una nueva ejecución sobreajuste a un único rival.
-- Investigación sobre centralización frente a descentralización: este repositorio fija "decentralized" y "no teammate messages", de modo que sirve de control limpio frente a configuraciones funcionar-por-agente o con mensajería del leaderboard.
-- Docencia y reproducción de resultados: con `tuned_config("happo", seed=1)` se reproduce exactamente la configuración de las diez ejecuciones del artículo, y los ficheros de lanzamiento en `scripts/paper_experiments/tdm_baselines` añaden validación y oponentes.
-- Fine-tuning de políticas heterogéneas: arrancar un nuevo run desde `seed-20261205/step-229_621_760` y adaptar el actor a mapas o reglas distintas sin partir de cero.
-- Análisis de selección de checkpoints: `saves.csv` (digest por save) y `runs.csv` (margen de puntos, bajas y muertes por ejecución) permiten estudiar estabilidad del entrenamiento entre semillas, con márgenes que van de 3,96 a 6,44 y unos 16-18,4 bajas por partida.
-- Torneos internos: encadenar los diez saves de Season 1 en enfrentamientos cruzados (diez contra diez mutuamente excluyentes, uno por semilla) para obtener una clasificación antes de publicar resultados de temporada.
+- Referencia para investigación en MARL heterogéneo: sirve como línea base de HAPPO frente a otros algoritmos del mismo banco de pruebas, ya que los diez equipos comparten configuración y se ha fijado el algoritmo y las semillas.
+- Evaluación comparativa reproducible: cargar un punto de control concreto (`seed-20261205/step-229_621_760`, por ejemplo) y ejecutar `marl_bgs.evaluate(system, "tdm-alpha-v2", num_episodes=20)` permite reproducir métricas en un entorno común antes de desarrollar variantes propias.
+- Entrenamiento incremental o desde cero con un actor preentrenado: usar un punto de control como `initial_actor` en `training.tuned_config` reduce el tiempo hasta obtener buenas políticas si el escenario es similar al de la temporada 1, aunque el resto del alumno se inicializa de nuevo.
+- Generación de oponentes para entrenamiento automático: los diez equipos pueden incorporarse como `validation_opponents` u oponentes de entrenamiento para buscar políticas robustas frente a estilos distintos, aprovechando la diversidad entre semillas (Elo entre 1.059 y 1.443).
+- Estudio de coordinación sin comunicación: el ajuste "Teammate Messages: None" lo convierte en un caso de estudio limpio de coordinación implícita y emergente entre roles heterogéneos.
+- Competición y torneos locales: el repositorio documenta que la carpeta del punto de control puede usarse directamente como participante en torneos, lo que permite organizar ligas internas entre algoritmos.
+- Análisis de equilibrio por clase: las observaciones detalladas por juego (puntuación, eliminaciones y muertes medias) de las semillas permiten investigar el impacto de cada clase y de las combinaciones de equipo en un entorno fijo.
 
 ## Benchmarks y rendimiento
-No hay tablas de benchmarks tipo MMLU, HumanEval o GSM8K porque no es un modelo de lenguaje. Los resultados disponibles son las métricas de validación por ejecución que publica la model card (por partida, sobre mapas 42 a 46 frente a los seis modelos de Season 0, 480 partidas por candidato):
+Los datos publicados en la model card corresponden a métricas del banco de pruebas propio (margen de puntos, eliminaciones y muertes por partida, más Elo de la temporada 1), no a benchmarks estándar de modelos de lenguaje. Se reproducen a continuación:
 
-| Semilla | Save de Season 1 (pasos) | Margen de puntos | Bajas | Muertes |
-|---|---:|---:|---:|---:|
-| 20261201 | 229.621.760 | 6,27 | 18,4 | 12,3 |
-| 20261202 | 250.675.200 | 4,56 | 17,7 | 13,4 |
-| 20261203 | 229.621.760 | 5,17 | 17,7 | 12,7 |
-| 20261204 | 250.675.200 | 5,35 | 17,6 | 12,9 |
-| 20261205 | 229.621.760 | 6,44 | 18,4 | 12,4 |
-| 20261206 | 250.675.200 | 5,73 | 17,8 | 12,1 |
-| 20261207 | 240.156.672 | 5,56 | 18,0 | 12,3 |
-| 20261208 | 208.568.320 | 5,67 | 18,0 | 12,3 |
-| 20261209 | 176.979.968 | 3,96 | 16,3 | 12,7 |
-| 20261210 | 250.675.200 | 5,52 | 17,9 | 12,6 |
+| Semilla | Punto de control de la temporada 1 | Margen de puntos | Eliminaciones | Muertes | Elo |
+|---|---:|---:|---:|---:|---:|
+| 20261201 | 229.621.760 | 6,27 | 18,4 | 12,3 | 1.346 |
+| 20261202 | 250.675.200 | 4,56 | 17,7 | 13,4 | 1.311 |
+| 20261203 | 229.621.760 | 5,17 | 17,7 | 12,7 | 1.314 |
+| 20261204 | 250.675.200 | 5,35 | 17,6 | 12,9 | 1.314 |
+| 20261205 | 229.621.760 | 6,44 | 18,4 | 12,4 | 1.443 |
+| 20261206 | 250.675.200 | 5,73 | 17,8 | 12,1 | 1.302 |
+| 20261207 | 240.156.672 | 5,56 | 18,0 | 12,3 | 1.344 |
+| 20261208 | 208.568.320 | 5,67 | 18,0 | 12,3 | 1.305 |
+| 20261209 | 176.979.968 | 3,96 | 16,3 | 12,7 | 1.059 |
+| 20261210 | 250.675.200 | 5,52 | 17,9 | 12,6 | 1.322 |
 
-Los resultados oficiales de Season 1 se publican el 1 de enero de 2027 y no están disponibles a fecha de esta ficha. No se han publicado curvas de aprendizaje ni comparativas numéricas frente a otros métodos en la información disponible.
+Resultado global: puesto 2 de 9 en la tabla de la temporada 1. Tras el entrenamiento, los dos mejores puntos de control de cada ejecución y el último disputaron 480 partidas adicionales de validación, cuyos resultados figuran en `runs.csv`. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, dado que el modelo no es de lenguaje.
 
 ## Requisitos de hardware
-- Inferencia: el tamaño por checkpoint no se declara, por lo que la VRAM no puede estimarse con rigor; el procedimiento recomendado es descargar un único save (`allow_patterns=["config.json", f"{save}/*"]`) en lugar del repositorio completo.
-- Entrenamiento desde cero: 250 millones de pasos de entorno en JAX; la model card indica explícitamente que hace falta GPU.
-- GPU recomendadas: no disponible. El extra de instalación `cuda13` sugiere compilación con CUDA 13 para NVIDIA; no se listan modelos concretos (A100, H100, RTX 4090).
-- Ejecución en GPU de consumo: no confirmado en la documentación disponible; el entorno de inferencia es simbólico y no usa cuantización de modelos de lenguaje.
-- Despliegue: paquetes `pip install "marl-battlegrounds[training]>=1.1.0"` (o `[training,cuda13]`), extra `[training,hydra]` para lanzar experimentos por consola con `python -m marl_battlegrounds.experiments.train method=happo seed=1`.
-- Latencia y throughput: no disponible. Sí se conoce el coste de almacenamiento: repositorio de 7,8 GB con miles de ficheros pequeños y un límite de peticiones a Hugging Face por ventana de cinco minutos, por lo que se debe descargar save a save.
+- VRAM estimada para inferencia: no disponible en la model card. El repositorio ocupa 7,8 GB repartidos en 526 puntos de control (que incluyen pesos del actor, no el optimizador), por lo que cada punto de control individual es sustancialmente menor que el total del repositorio.
+- GPU recomendadas: no se especifican. El proyecto se implementa en JAX y ofrece un extra de instalación para GPU NVIDIA con CUDA 13 (`marl-battlegrounds[training,cuda13]>=1.1.0`).
+- GPU de consumo: no se confirma su viabilidad en tarjetas como RTX 4090; no hay datos al respecto.
+- Despliegue: el uso previsto es mediante la librería `marl-battlegrounds` (carga de sistemas, evaluación, entrenamiento con Hydra). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y rendimiento: no disponibles. El entrenamiento completo de una semilla son 250 millones de pasos de juego y el material recomienda expresamente usar una GPU.
+- Nota operativa: la descarga debe hacerse punto de control a punto de control mediante el parámetro `allow_patterns` de `snapshot_download`, porque el repositorio tiene miles de archivos pequeños y existen límites de peticiones en Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Método | Parámetros / arquitectura | Contexto | Rendimiento publicado en la card | Licencia | Disponibilidad |
+| Modelo | Algoritmo | Semillas publicadas | Pasos por ejecución | Resultado temporada 1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| HAPPO (TDM, Season 1) | HAPPO sobre MAPPO recurrente | Política recurrente por agente; tamaño no disponible | no disponible | Margen 3,96-6,44; bajas 16,3-18,4; muertes 12,1-13,4 | Apache 2.0 | Hugging Face y GitHub |
-| MAPPO recurrente (baseline del repo) | MAPPO con ValueNorm, actualización simultánea | Mismo entorno y equipo; tamaño no disponible | no disponible | Curvas de aprendizaje publicadas en la figura 1 del proyecto; cifras no disponibles | no disponible en esta búsqueda | Código en MARL-BattleGrounds |
-| HAPPO de HARL (implementación de referencia) | HAPPO | No aplica, es código de learner | No aplica | No aplica | no disponible en esta búsqueda | GitHub (PKU-MARL/HARL) |
-| Seis modelos de Season 0 | Diversos métodos de MARL en MARL-BGs | no disponible | no disponible | Resultados de temporada publicados en el proyecto | no disponible en esta búsqueda | docs/released_models.md |
+| MARL-BattleGrounds/tdm-season-1-happo | HAPPO (descentralizado, sin mensajes) | 10 | 250.675.200 | Puesto 2 de 9 | Apache 2.0 | Público en Hugging Face |
+| Modelos de la temporada 0 de MARL-BattleGrounds | no disponible | no disponible | no disponible | no aplica (temporada 0) | no disponible | Enlaces en la guía de modelos liberados del proyecto |
+| Equipos guionizados previos | Reglas programadas | no disponible | no disponible | no disponible | no disponible | Incluidos en el proyecto MARL-BattleGrounds |
+| Otros participantes de la temporada 1 | no disponible | no disponible | no disponible | Ocupan los puestos 1, 3 a 9 | no disponible | Tabla de resultados de la temporada 1 en Hugging Face |
 
-No hay comparativas con modelos de lenguaje ni de visión, porque la categoría es RL multiagente en un entorno de juego; las alternativas relevantes son otros métodos del mismo benchmark y las implementaciones de referencia del algoritmo.
+La comparativa se limita al ecosistema MARL-BattleGrounds; no se facilita información sobre otros modelos comparables con los que confrontar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
-- No es un modelo generativo: no responde a prompts en lenguaje natural ni admite cuantización GGUF; solo se carga a través de `training.load_system` desde una ruta local de carpeta.
-- No se publica el estado de entrenamiento (optimizador, crítico, mixer): una ejecución no puede continuarse; solo puede iniciarse una nueva run desde los pesos del actor.
-- La ejecución es descentralizada y sin mensajes entre compañeros, lo que limita la coordinación frente a variantes con comunicación permitida en el leaderboard.
-- Resultados de validación obtenidos sobre mapas 42 a 46 frente a seis modelos concretos de Season 0: el rendimiento fuera de esa distribución de oponentes y mapas no está garantizado.
-- Los resultados oficiales de Season 1 se publican el 1 de enero de 2027; cualquier cifra de temporada distinta de la tabla de validación no está disponible aún.
-- Dispersión notable entre semillas (margen de 3,96 a 6,44): la política no es robusta al cambio de semilla y conviene evaluar varios equipos antes de fijar uno en producción.
-- El repositorio contiene 526 carpetas de save y miles de ficheros pequeños; descargarlo entero puede chocar con los límites de peticiones de Hugging Face y consume 7,8 GB de disco.
-- Licencia Apache 2.0: permite uso comercial, pero las dependencias heredadas (Mava, código de MAPPO, HARL) tienen sus propias condiciones, detalladas en `docs/method_sources.md`, que conviene revisar antes de redistribuir.
+- Alcance restringido: son políticas para el entorno Team Deathmatch de MARL-BattleGrounds con la variante `tdm-alpha-v2`; no son modelos generales de lenguaje u otras tareas.
+- No reanudación del entrenamiento: los puntos de control no incluyen el estado del optimizador, del crítico ni del mixer, por lo que no pueden continuarse las ejecuciones originales.
+- Riesgo de alucinación: no procede en términos habituales, pero se advierte de que las políticas se han entrenado contra oponentes fijos del proyecto; su rendimiento fuera de la distribución de oponentes utilizado puede degradarse, como muestra la dispersión de Elo entre semillas.
+- Sin comunicación entre compañeros: el ajuste "Teammate Messages: None" puede ser una limitación en escenarios que requieran coordinación explícita.
+- Varianza entre semillas alta: el Elo oscila entre 1.059 y 1.443 y el margen de puntos entre 3,96 y 6,44, de modo que la selección de semilla influye notablemente en los resultados.
+- Selección de punto de control: la guía del proyecto indica que el entrenamiento lanzado tal cual no elige el mejor punto de control; hay que definir `validation_opponents` o recurrir a los archivos de lanzamiento del artículo para seleccionar la mejor versión.
+- Licencia Apache 2.0: permite uso comercial y derivados, siempre que se cumplan las condiciones de atribución y aviso; el código base de Mava y HARL tiene sus propias licencias, documentadas en `method_sources.md`, que conviene revisar antes de redistribuir.
+- Tamaño y acceso: 7,8 GB en miles de archivos pequeños; la descarga masiva puede fallar por límites de la API de Hugging Face.
+- Idiomas, sesgos sociales o de contenido: no disponibles, dado que no son modelos de lenguaje.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/MARL-BattleGrounds/tdm-season-1-happo
-- Repositorio MARL-BattleGrounds: https://github.com/Ulixes-8/MARL-BattleGrounds
-- Leaderboard de MARL-BattleGrounds: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
-- Guía de modelos publicados: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/released_models.md
-- Fuentes de métodos y licencias: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/method_sources.md
-- Scripts de experimentos TDM: https://github.com/Ulixes-8/MARL-BattleGrounds/tree/main/scripts/paper_experiments/tdm_baselines
-- Artículo HAPPO: https://arxiv.org/abs/2109.11251
-- Artículo referenciado por el proyecto (arXiv:2610.14883): https://arxiv.org/abs/2610.14883
+- Repositorio en Hugging Face: https://huggingface.co/MARL-BattleGrounds/tdm-season-1-happo
+- Código fuente del proyecto MARL-BattleGrounds: https://github.com/Ulixes-8/MARL-BattleGrounds
+- Guía de modelos liberados: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/released_models.md
+- Lista de fuentes de los métodos: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/method_sources.md
+- Archivos de lanzamiento de los experimentos del artículo: https://github.com/Ulixes-8/MARL-BattleGrounds/tree/main/scripts/paper_experiments/tdm_baselines
+- Conjunto de datos con los resultados de la temporada 1: https://huggingface.co/datasets/MARL-BattleGrounds/tdm-season-1-results
+- Reglas de la clasificación (ejecución y mensajes entre compañeros): https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
+- Artículo de HAPPO: https://arxiv.org/abs/2109.11251
+- Artículo asociado en las etiquetas del repositorio: https://arxiv.org/abs/2610.14883
+- Implementación de referencia HARL: https://github.com/PKU-MARL/HARL
 - Mava: https://github.com/instadeepai/Mava
-- MAPPO (código oficial): https://github.com/marlbenchmark/on-policy
-- HARL (implementación de referencia de HAPPO): https://github.com/PKU-MARL/HARL
+- Código oficial de MAPPO (ValueNorm): https://github.com/marlbenchmark/on-policy

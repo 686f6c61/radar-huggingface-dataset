@@ -2,48 +2,49 @@
 
 ## Resumen
 
-koro-aligner-en es un modelo de alineamiento forzado (*forced alignment*) en inglés que la aplicación Koro descarga para localizar en el tiempo exacto en que se pronuncia cada palabra de un texto dentro de una grabación, todo en el dispositivo. El autor, ghotriw, lo publica derivado de nvidia/stt_en_conformer_ctc_small, un modelo Conformer CTC pequeño de NVIDIA, sin tratarse de un lanzamiento oficial de NVIDIA.
+koro-aligner-en es un paquete de artefactos derivados del modelo NVIDIA stt_en_conformer_ctc_small, redistribuido por el desarrollador ghotriw para su uso en speech-align, una herramienta de alineación forzada (*forced alignment*) que determina en qué instante se pronuncia cada palabra de un texto inglés conocido dentro de una grabación de audio. El modelo original es un Conformer CTC en inglés, de tamano *small*, de NVIDIA, y el paquete lo ofrece convertido a tres formatos distintos: Core ML (para dispositivos Apple), ONNX int8 (para CPU en Android y otros entornos) y ONNX de tamano fijo compatible con NPU de Snapdragon.
 
-El repositorio redistribuye el modelo en dos formatos de inferencia local: Core ML (`conformer.mlmodelc`) para iPhone, iPad y Mac, y ONNX con pesos cuantizados a 8 bits (`conformer.onnx`) para Android. La tarea declarada en el pipeline es reconocimiento automático del habla en inglés, pero el uso real y documentado es el alineamiento de texto a audio mediante la librería speech-align, a la que la aplicación Koro invoca.
+El problema que resuelve es el de la alineación temporal palabra-audio, un paso previo habitual en transcripción de subtítulos, doblaje, datasets de voz y evaluacion de pronunciacion. El modelo no es un ASR generativo: emite predicciones CTC por fotograma que speech-align usa para localizar los límites de cada palabra.
 
-Es relevante para desarrolladores que necesitan alineamiento temporal de palabras sin depender de la nube, con un modelo de huella pequeña (repositorio de 0,1 GB) y licencia permisiva CC BY 4.0. No se ha publicado información sobre parámetros, contexto ni benchmarks en los datos disponibles.
+Es relevante porque el paquete empaqueta en un repositorio de 0,2 GB las conversiones que los desarrolladores de apps de escritorio y moviles suelen tener que hacer ellos mismos (Core ML compilado, Core ML empaquetado, ONNX cuantizado a 8 bits y variante para NPU). No es una release oficial de NVIDIA y la model card lo declara explícitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer CTC (heredada de nvidia/stt_en_conformer_ctc_small) |
+| Arquitectura | Conformer CTC (modelo base NVIDIA stt_en_conformer_ctc_small); descodificador CTC, no autorregresivo |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos de 8 bits (ONNX int8 en `conformer.onnx`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de reconocimiento de voz; ventana de audio no especificada en la informacion disponible) |
+| Tipos de cuantizacion | int8 en el archivo ONNX (8-bit weights); la variante NPU usa entradas fijas y numeros que caben en 16 bits |
 | Idiomas soportados | inglés (en) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | Core ML (`conformer.mlmodelc`) y ONNX (`conformer.onnx`) |
+| Formato de pesos | Core ML (`conformer.mlmodelc` compilado y `conformer.mlpackage.zip`), ONNX int8 (`conformer.onnx`), ONNX para NPU Snapdragon (`conformer-npu.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de `nvidia/stt_en_conformer_ctc_small`, una arquitectura Conformer con cabecera CTC (Connectionist Temporal Classification) entrenada por NVIDIA para reconocimiento del habla en inglés. Conformer combina mecanismos de autoatención con convoluciones, lo que le permite modelar dependencias locales y globales de la señal de audio; la cabecera CTC emite la probabilidad de cada token de forma independiente por fotograma, lo que resulta adecuado para alineamiento forzado mediante programación dinámica o técnicas similares de cálculo de caminos de mayor probabilidad.
+El modelo base es NVIDIA stt_en_conformer_ctc_small, un Conformer CTC (la combinacion habitual de bloques de auto-atencion y convoluciones) que predice secuencias de caracteres o subpalabras con la funcion de perdida CTC. Al no ser autorregresivo, la inferencia es rapida y paralelizable, lo que encaja con un uso de alineacion donde se necesita una matriz de emisiones por fotograma. No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO: en un modelo CTC puro no es relevante el alineamiento de preferencias.
 
-El repositorio no documenta datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO; tampoco documenta innovaciones técnicas propias del autor. Los únicos cambios declarados respecto al modelo base son la conversión a Core ML con `tools/export_conformer.py` de speech-align y la compilación con `coremlcompiler` del paquete `.mlmodelc`, y el renombrado del ONNX de 8 bits exportado por csukuangfj en `sherpa-onnx-nemo-ctc-en-conformer-small`, que se conserva sin cambios salvo el nombre.
+Las conversiones realizadas sobre el modelo original son las siguientes: para Core ML se uso `model.onnx` del repositorio sherpa-onnx y se convirtio con `tools/export_conformer.py` de speech-align; el archivo `conformer.mlmodelc` es el mismo modelo compilado con `coremlcompiler`. El `conformer.onnx` exporta los pesos a 8 bits (viene de `model.int8.onnx` de csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small) y `conformer-npu.onnx` es una variante con entrada de tamano fijo y numeros que caben en 16 bits generada con `benchmarks/android/tools/make_models.py`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés (pipeline declarado: `automatic-speech-recognition`).
-- Alineamiento forzado de un texto dado a una grabación: determina en qué instante se pronuncia cada palabra, que es el caso de uso principal señalado por el autor.
-- Ejecución local en dispositivo: Core ML en plataformas Apple (iPhone, iPad, Mac) y ONNX en Android.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, uso de agentes ni modo de pensamiento.
-- No se indica soporte multilingüe: el único idioma listado es inglés.
+- Reconocimiento de voz en ingles con CTC (emisiones por fotograma) orientado a alineacion forzada de texto conocido.
+- Alineacion temporal palabra-a-clase para textos ingleses ya transcritos: localiza en que instante se pronuncia cada palabra.
+- Ejecucion en CPU via ONNX Runtime (gracias a la cuantizacion int8 en el archivo ONNX).
+- Ejecucion en dispositivos Apple via Core ML (iPad, iPhone y Mac), con dos artefactos: modelo compilado para descarga en tiempo de ejecucion y paquete para compilar con Xcode.
+- Ejecucion en NPU de Snapdragon via ONNX de entrada fija y precision 16 bits.
+- No es un modelo de proposito general: no incluye generacion libre, tool calling, agentes ni razonamiento.
 
 ## Casos de uso
 
-- Transcripción de audio sincronizada con texto en aplicaciones móviles: el modelo permite marcar qué palabra está sonando en cada momento de una grabación en inglés, lo que habilita destacados, navegación por el texto y corrección de transcripciones sobre el audio.
-- Subtitulado de precisión a nivel de palabra: al alinear el texto transcrito con el audio, se pueden generar subtítulos o resaltados karaoke en inglés directamente en el dispositivo, sin enviar audio a servidores.
-- Corrección y edición de transcripciones: en un editor de transcripciones, el alineamiento permite pulsar una palabra y saltar al fragmento de audio correspondiente, lo que reduces el tiempo de revisión de entrevistas y podcasts.
-- Aplicaciones de aprendizaje de idiomas: el alineamiento permite comparar la duración y la posición de cada palabra pronunciada por el usuario con respecto a un texto objetivo en inglés, para dar retroalimentación sobre ritmo y pausas.
-- Detección de contenido no leído o pausas en grabaciones: al disponer de marcas temporales por palabra, se pueden detectar secciones del texto que no aparecen en el audio o pausas entre palabras.
-- Inferencia totalmente local con requisitos de privacidad: gracias a los formatos Core ML y ONNX con pesos de 8 bits y a un repositorio de 0,1 GB, el modelo se puede empaquetar en aplicaciones móviles sin conexión, como hace Koro, que fija un commit y verifica cada fichero con SHA-256.
-- Búsqueda y sincronización de audio a texto en aplicaciones de notas o archivos: el alineamiento facilita crear índices de búsqueda que apuntan al instante exacto del audio en que se pronuncia un término.
+- Subtitulacion sincronizada de videos: dado un guion transcripto, el modelo aporta emisiones CTC que speech-align usa para fijar el instante de inicio y fin de cada palabra y ajustar los subtitulos al audio con precision de fotograma.
+- Doblaje y localizacion: alinear un guion traducido con la locucion original permite planificar la duracion de cada frase y sincronizar el doblaje; el Conformer small sobre CPU hace viable el proceso offline por lotes.
+- Evaluacion de pronunciacion en apps de idiomas: comparar la ubicacion temporal predicha de cada palabra con la entrada del usuario permite señalar omisiones y desalineaciones sin necesidad de un modelo de ASR completo.
+- Generacion de datasets de reconocimiento de voz: los tiempos de alineacion exactos permiten segmentar grabaciones largas en clips por palabra o por frase etiquetados para entrenamiento.
+- Control de calidad de transcripciones: detectar palabras transcritas que no tienen correspondencia temporal en el audio para marcar posibles errores humanos.
+- Aplicaciones moviles de notas de voz con resaltado en tiempo real: usando `conformer.mlmodelc` en iOS/iPadOS o `conformer-npu.onnx` en Android con Snapdragon, el resaltado de la palabra hablada se puede hacer en local sin nube.
+- Accesibilidad (lectores de texto sincronizado): destacar la palabra que se esta leyendo en una grabacion de un libro para usuarios con discapacidad auditiva, alineando el texto del ebook con el audio.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,1 GB, lo que da una cota superior aproximada del tamaño de los ficheros pesados, y la versión ONNX usa pesos de 8 bits, lo que reduce el consumo de memoria y almacenamiento en comparación con pesos en coma flotante.
-- GPU recomendadas: no se especifican. El despliegue está orientado a dispositivos móviles y equipos de escritorio (iPhone, iPad, Mac y Android) según los formatos incluidos; no se documenta soporte ni requisitos para GPU de servidor como A100, H100 o RTX 4090.
-- Cabe en dispositivos de consumo: sí, los ficheros Core ML están destinados a iPhone, iPad y Mac, y el ONNX a Android.
-- Opciones de despliegue: Core ML (modelo compilado `.mlmodelc`) en Apple y ONNX en Android; el autor indica que Koro usa la librería speech-align. No se documenta soporte con vLLM, llama.cpp, Ollama ni TGI, que no están orientados a este tipo de modelo CTC.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en CPU: el archivo ONNX int8 esta pensado para CPU (Android y otros objetivos); por el tamano del repo (0,2 GB con todos los formatos), la inferencia cabe ampliamente en un movil y en cualquier portatil moderno, aunque no se especifica RAM ni latencia exacta.
+- Inferencia en Apple: Core ML ejecuta el modelo en CPU, GPU o Neural Engine segun disponibilidad; no se indican requisitos minimos de version de iOS, iPadOS o macOS en la informacion disponible.
+- Inferencia en NPU Snapdragon: la variante `conformer-npu.onnx` ha sido probada, segun la model card, solo en el benchmark de Android de speech-align; requiere una NPU Snapdragon con entrada de tamano fijo y precision 16 bits.
+- GPU discreta: no se describe uso en GPU NVIDIA o AMD; el paquete no incluye variantes para CUDA/TensorRT.
+- Opciones de despliegue: ONNX Runtime (modelos `.onnx`), Core ML (Xcode o descarga de `conformer.mlmodelc`), y la propia herramienta speech-align que coordina la alineacion con las emisiones del modelo. No se declara compatibilidad con vLLM, llama.cpp ni Ollama (no son aplicables a un modelo CTC de voz).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formatos | Licencia | Notas |
+| Modelo | Tipo | Idiomas | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| ghotriw/koro-aligner-en | Conformer CTC small | en | Core ML, ONNX int8 | CC BY 4.0 | Derivado, empaquetado para alineamiento en móvil |
-| nvidia/stt_en_conformer_ctc_small | Conformer CTC small | en | NeMo (no disponible en detalle) | CC BY 4.0 | Modelo base original de NVIDIA |
-| csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small | Conformer CTC small | en | ONNX | no disponible | Origen del ONNX int8 redistribuido |
-
-No se dispone de datos de contexto, parámetros ni rendimiento de los modelos comparados en la información proporcionada.
+| ghotriw/koro-aligner-en | Conformer CTC small, alineacion forzada | en | Core ML, ONNX int8, ONNX NPU | CC BY 4.0 | Paquete con conversiones listas para movil y escritorio |
+| nvidia/stt_en_conformer_ctc_small | Conformer CTC small (upstream) | en | NeMo (.nemo) | CC BY 4.0 | Modelo base; requiere NeMo para inferencia |
+| csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small | Conversiones ONNX de sherpa-onnx del mismo modelo | en | ONNX | CC BY 4.0 | Fuente de los archivos ONNX reutilizados aqui; no incluye Core ML |
+| Whisper small | Encoder-decoder ASR | multi (con inglés) | safetensors, ONNX, GGUF | MIT | ASR generativo que puede usarse para timestamps, pero no esta disenado como alineador forzado |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; las etiquetas y la model card indican `language: en`, sin capacidades multilingües declaradas.
-- La cabecera CTC y el uso de alineamiento forzado implican que la calidad de las marcas temporales depende de cómo se combine con el glosario y las reglas de alineamiento de speech-align; no se documentan métricas de error.
-- No es un lanzamiento oficial de NVIDIA: la model card advierte explícitamente que es una redistribución bajo la misma licencia del modelo base.
-- Licencia CC BY 4.0: permite uso comercial y modificaciones, pero exige atribución al autor original y a la licencia; la aplicación Koro fija un commit y verifica los ficheros con SHA-256, una práctica que cualquier integración debería replicar para garantizar reproducibilidad.
-- No se publican detalles de entrenamiento ni limitaciones documentadas (sesgos, alucinaciones, robustez a ruido o acentos); no se puede evaluar el riesgo sin revisar el modelo base.
-- Si se usa como ASR genérico, debe considerarse que la card lo presenta como el alineador de Koro y no describe un cometido generalista ni datos de precisión.
-- El uso previsto es la inferencia en dispositivo; los formatos Core ML y ONNX no son directamente compatibles con servidores de inferencia de LLM como vLLM o TGI.
+- No es un modelo de alineacion entrenado como tal: la alineacion se obtiene a partir de las emisiones CTC de un modelo ASR inglés; la calidad dependera de la coincidencia entre texto conocue y audio.
+- Solo inglés: no soporta otros idiomas.
+- No es una release oficial de NVIDIA; la model card lo indica expresamente. Conviene revisar la licencia y los avisos de atribucion antes de redistribuir.
+- Licencia CC BY 4.0: permite uso comercial, pero exige atribucion y mantener el aviso de licencia; los archivos derivados pueden heredar obligaciones de atribucion al modelo base de NVIDIA.
+- La variante `conformer-npu.onnx` solo se ha probado en el benchmark de Android de speech-align segun la model card; el soporte en produccion es experimental.
+- No se proporcionan metricas de precision (WER, error de alineacion en milisegundos), latencia ni consumo energetico.
+- La cuantizacion int8 y la variante de 16 bits para NPU pueden degradar ligeramente la exactitud frente al modelo original en float.
+- Al ser un modelo pequeno, no se espera un rendimiento comparable al de modelos ASR grandes en audio ruidoso o con solapamientos de voz.
+- No se especifica el tamano maximo de audio, el tamaño de ventana ni el requisito exacto de muestreo; los scripts de speech-align son los que determinan la interfaz.
 
 ## Enlaces
 
-- [Hugging Face: ghotriw/koro-aligner-en](https://huggingface.co/ghotriw/koro-aligner-en)
-- [Modelo base: nvidia/stt_en_conformer_ctc_small](https://huggingface.co/nvidia/stt_en_conformer_ctc_small)
-- [Repositorio Koro](https://github.com/ghotriw/koro)
-- [Repositorio speech-align](https://github.com/ghotriw/speech-align)
-- [Release models-1 de speech-align](https://github.com/ghotriw/speech-align/releases/tag/models-1)
-- [csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small)
-- [Licencia CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Repositorio Hugging Face: https://huggingface.co/ghotriw/koro-aligner-en
+- Repositorio speech-align: https://github.com/ghotriw/speech-align
+- Modelo base NVIDIA: https://huggingface.co/nvidia/stt_en_conformer_ctc_small
+- Conversiones ONNX de csukuangfj: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Archivo LICENSE del repositorio: https://huggingface.co/ghotriw/koro-aligner-en/blob/main/LICENSE

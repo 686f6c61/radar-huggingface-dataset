@@ -50,6 +50,49 @@
   "removal_pattern": null,
   "renamed_to": "TavernCompass/TavernCompass-BG1-18M",
   "renamed_at": "2026-12-30T06:45:09.661Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "TavernCompass exam: fair",
+      "metric": "Mean placement (1 to 8, lower is better)",
+      "value": 1.568
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "TavernCompass exam: hard",
+      "metric": "Mean placement (1 to 8, lower is better)",
+      "value": 2.533
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "TavernCompass exam: unseen",
+      "metric": "Mean placement (1 to 8, lower is better)",
+      "value": 1.371
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "TavernCompass exam: start",
+      "metric": "Mean placement (1 to 8, lower is better)",
+      "value": 4.21
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "TavernCompass exam: guided",
+      "metric": "Mean placement (1 to 8, lower is better)",
+      "value": 2.242
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "TavernCompass exam: midway",
+      "metric": "Mean placement (1 to 8, lower is better)",
+      "value": 2.056
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "TavernCompass exam: suited",
+      "metric": "Mean placement (1 to 8, lower is better)",
+      "value": 4.438
+    }
+  ],
   "sources": []
 }

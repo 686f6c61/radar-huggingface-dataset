@@ -2,98 +2,91 @@
 
 ## Resumen
 
-FLUX.3 Image Klein es un modelo de generación de imágenes de Black Forest Labs que, en esta ficha, se distribuye como paquete Loom empaquetado por peonist-ai bajo el identificador `peonist-ai/flux-3-image-klein-loom`. El paquete permite ejecutar tanto generación texto-imagen (`POST /v1/images/generations`) como edición con múltiples referencias (`POST /v1/images/edits`) sin pasos de conversión manual, orientado específicamente a hardware AMD Strix Halo (gfx1151) mediante el servidor `halogen-flash-server` a partir de la versión 0.25.0.
+`peonist-ai/flux-3-image-klein-loom` es un ajuste fino (finetune) del modelo de generacion de imagenes `black-forest-labs/flux-3-image-klein`, publicado por el usuario `peonist-ai` en Hugging Face el 28 de diciembre de 2026. El modelo se distribuye en formato safetensors con un repositorio de 20,3 GB y esta orientado a tareas de text-to-image e image-to-image dentro de la familia FLUX.
 
-El modelo base es un fine-tune de `black-forest-labs/flux-3-image-klein` y se distribuye en formato safetensors con pesos sin modificar respecto a la revisión upstream `3b767ff9b5261d71645e2ec49d87d298d955238d`, excepto los decodificadores y codificadores VAE, que se han transpuesto a un formato channels-last tap-major en FP32 con tablas de normalización por lotes precalculadas. La relevancia ahora reside en que es una de las primeras distribuciones que expone FLUX.3 Klein en un runtime optimizado para GPU integrada AMD, con tiempos medidos de ~24,1 s para 1024×1024 a 16 pasos en BF16.
+La ficha tecnica del repositorio incluye las etiquetas `loom`, `halogen` y `strix-halo`, que apuntan a un ajuste orientado a hardware AMD Strix Halo (APUs con memoria unificada), aunque no se proporciona documentacion que detalle el procedimiento de entrenamiento ni los datos utilizados. El modelo hereda la licencia `flux-kommunity-license-1.0` del modelo base y requiere acceso restringido (gated) en Hugging Face.
 
-El repositorio ocupa 20,3 GB e incluye pesos del transformer, text encoder en dos fragmentos y tokenizer. La licencia es la FLUX Kommunity License 1.0, con acceso condicionado (gated) y aceptación obligatoria de la política de uso aceptable de Black Forest Labs.
+Su relevancia actual es limitada pero informativa: se trata de un ejemplo temprano de adaptacion de FLUX 3 a entornos de inferencia local sobre APUs, un nicho en crecimiento para desarrolladores que quieren ejecutar generacion de imagenes sin GPU dedicada. El repositorio no incluye model card detallada, por lo que la mayoria de especificaciones tecnicas no estan disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión basada en transformer (FLUX.3 Image Klein); detalles internos no disponibles |
+| Arquitectura | no disponible (modelo de difusion de la familia FLUX, base `flux-3-image-klein`) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 verificado en las mediciones publicadas; no se detallan otras cuantizaciones |
-| Idiomas soportados | no disponible |
-| Licencia | FLUX Kommunity License 1.0 (gated; AUP de Black Forest Labs); programa Loom Apache-2.0; ficheros `motif/` MIT (ROCm/hrx-loom-library) |
-| Formato de pesos | safetensors (`model.safetensors`, `text_encoder/model-0000x-of-00002.safetensors`, `vae_*_cl.safetensors`) + `tokenizer.json` |
+| Longitud de contexto | no disponible (no aplica a modelos de difusion de imagen) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | no disponible (prompts en texto; el modelo base no declara lista de idiomas) |
+| Licencia | flux-kommunity-license-1.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 20,3 GB |
+| Pipeline | text-to-image |
+| Acceso | restringido (gated) |
+| Modelo base | black-forest-labs/flux-3-image-klein |
+| Fecha de creacion | 2026-12-28 |
+| Ultima actualizacion | 2026-12-28 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de FLUX.3 Image Klein de Black Forest Labs, diseñado para generación texto-imagen y edición multi-referencia. Esta distribución no modifica los pesos del transformer ni del text encoder respecto a la revisión upstream `3b767ff9b5261d71645e2ec49d87d298d955238d`. Sí se modifican `parameter/vae_decoder_cl.safetensors` y `parameter/vae_encoder_cl.safetensors`, derivados de `ae.safetensors` upstream: los pesos de convolución se transpuseron a un layout channels-last tap-major en FP32 con tablas de escala de normalización por lotes precalculadas, lo que optimiza el kernel en el backend halogen.
+No se dispone de informacion detallada sobre la arquitectura concreta del ajuste. El modelo deriva de `black-forest-labs/flux-3-image-klein`, un modelo de generacion de imagenes de la familia FLUX desarrollada por Black Forest Labs, por lo que se asume una arquitectura de difusion (probablemente basada en transformer, como en versiones anteriores de FLUX, aunque no se confirma en la informacion disponible).
 
-No se han publicado en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset, ni si el modelo base empleó RLHF, DPO u otro esquema de alineamiento. El pipeline declarado es `text-to-image` y las etiquetas incluyen `image-to-image` y `flux`. El runtime Loom añade un servidor compatible con los endpoints `/v1/images/generations` y `/v1/images/edits` (formato OpenAI-like) y requiere halogen-flash-server 0.25.0 o superior.
+Las etiquetas `loom`, `halogen` y `strix-halo` sugieren un ajuste orientado a la ejecucion en APUs AMD Strix Halo, posiblemente mediante tecnicas de optimizacion de memoria o cuantizacion especificas para memoria unificada. Sin embargo, no se documenta el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF, DPO o ajuste por preferencias. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o attention lineal.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompt de texto (text-to-image) a resoluciones como 512×512 y 1024×1024.
-- Edición de imágenes con múltiples referencias (image-to-image con `image` y `prompt`).
-- Control fino de generación mediante parámetros explícitos: `size`, `steps`, `seed` y `response_format` (`b64_json`).
-- Compatibilidad con API estilo OpenAI en los endpoints `/v1/images/generations` y `/v1/images/edits`.
-- Ejecución local en GPU integrada AMD Strix Halo (gfx1151).
-- Despliegue sin pasos de conversión de PyTorch: descarga directa con `hf download` y arranque con `podman`.
-- No se documentan capacidades de tool calling, agentes, visión de entrada ni audio en la información disponible.
+- Generacion de imagenes a partir de texto (text-to-image).
+- Edicion o transformacion de imagenes existentes (image-to-image), segun las etiquetas del repositorio.
+- Ajuste fino sobre el modelo base FLUX 3, presumiblemente con estilos o comportamientos especificos del autor.
+- Soporte de tool calling / function calling: no disponible (no aplica a modelos de difusion de imagen).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; se desconoce el rendimiento con prompts en castellano u otros idiomas.
+- Capacidades especiales: no se documentan modos de pensamiento, vision o audio; el modelo es exclusivamente generativo de imagen.
 
 ## Casos de uso
 
-- Prototipado de arte conceptual en estaciones de trabajo con GPU integrada AMD: el modelo permite generar imágenes 512×512 en ~6,2-6,9 s (16 pasos) o 1024×1024 en ~24,1 s en BF16 sobre Strix Halo, sin requerir GPU dedicada.
-- Edición iterativa de imágenes en local: el endpoint `/v1/images/edits` acepta una imagen de referencia y un prompt de reestilado ("Restyle in brushed copper under warm rim light"), permitiendo ciclos de refinado sin depender de servicios en la nube.
-- Generación determinista de activos para pipelines de CI: la fijación de `seed` en las llamadas permite reproducibilidad, útil para servir catálogos de imágenes versionadas en entornos controlados.
-- Despliegue on-premise con requisitos de confidencialidad: al ejecutarse completamente local con `podman` y sin salida a internet tras la descarga de pesos, es adecuado para organizaciones que no pueden enviar prompts a servicios externos.
-- Aplicaciones de escritorio o demos interactivas en hardware AMD: los tiempos medidos a 8 pasos (~3,1-3,3 s a 512×512) son compatibles con interfaces interactivas que requieran latencia sub-10 s.
-- Benchmarking y caracterización de backends: el rendimiento documentado frente a PyTorch ROCm BF16 (2,63× más rápido a 1024×1024) lo hace útil como caso de estudio para evaluar kernels alternativos en GPUs AMD.
+- Generacion de ilustraciones conceptuales para prototipado rapido: el modelo permite crear imagenes a partir de descripciones textuales en un flujo text-to-image, adecuado para equipos de diseno que necesitan bocetos iterativos sin depender de servicios en la nube.
+- Edicion de imagenes existentes: la capacidad image-to-image permite transformar imagenes de entrada (por ejemplo, cambiar estilo o corregir composicion) en pipelines de postproduccion.
+- Experimentacion local en hardware AMD Strix Halo: las etiquetas del repositorio indican que el ajuste esta pensado para ejecutarse en APUs con memoria unificada, lo que lo hace adecuado para desarrolladores que prueban inferencia local sin GPU dedicada.
+- Investigacion sobre adaptacion de modelos de difusion: al ser un finetune documentado con su modelo base, sirve como referencia para estudiar tecnicas de ajuste sobre FLUX 3.
+- Generacion de assets para videojuegos o aplicaciones interactivas: el pipeline text-to-image permite producir texto-imagen bajo demanda en entornos con acceso restringido al modelo.
+- Pruebas de concepto de pipelines de generacion multimodal: integrable en flujos que combinen prompts de texto con imagenes de referencia mediante image-to-image.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (ni MMLU, ni FID, ni CLIP score, ni comparaciones cuantitativas con otros modelos).
-
-Se han publicado mediciones de rendimiento de inferencia en AMD Strix Halo (gfx1151, BF16):
-
-| Tarea | Resolucion | Pasos | Tiempo medido |
-|---|---|---|---|
-| Text-to-image | 512×512 | 16 | ~6,2–6,9 s |
-| Text-to-image | 512×512 | 8 | ~3,1–3,3 s |
-| Text-to-image | 1024×1024 | 16 | ~24,1 s (2,63× más rápido que PyTorch ROCm BF16) |
-| Image-to-image (edit) | 512×512 | 8 | ~5,7 s |
-| Image-to-image (edit) | 512×512 | 16 | ~10,9 s |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 20,3 GB en disco y las mediciones son en BF16 sobre GPU integrada AMD Strix Halo.
-- Hardware recomendado: AMD Strix Halo (gfx1151) es el único target documentado por el autor.
-- Compatibilidad con GPU consumer: no se documenta soporte para NVIDIA (RTX 4090 y similares) ni para otras GPUs AMD con este paquete Loom; el runtime requerido es halogen-flash-server 0.25.0+.
-- Opciones de despliegue: contenedor `ghcr.io/peonist-ai/halogen-flash-server:0.25.0` con `podman`, exponiendo el servidor en `127.0.0.1:8731`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: según las cifras medidas arriba en Strix Halo BF16 (por ejemplo, ~24,1 s a 1024×1024 en 16 pasos; ~5,7 s para edición 512×512 a 8 pasos).
-- Flag de ejemplo indicado: `HALOGEN_CHECKPOINT=/models/package` con el directorio de pesos montado en `/models/package:ro`.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 20,3 GB en safetensors, por lo que se requiere al menos esa cantidad de memoria (VRAM o memoria unificada) para cargar los pesos en precision completa, y menos si se aplican tecnicas de cuantizacion no documentadas.
+- GPU recomendadas: no disponible; las etiquetas `strix-halo` sugieren compatibilidad con APUs AMD Strix Halo con memoria unificada, pero no se especifican modelos de GPU discretas.
+- Cabe en GPU consumer: no confirmado; con 20,3 GB de pesos, solo cabria en GPU con 24 GB o mas (por ejemplo, RTX 4090) si se aplican tecnicas de descarga o cuantizacion no documentadas.
+- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Licencia | Formato de despliegue | Target de hardware documentado | Tiempos documentados |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `peonist-ai/flux-3-image-klein-loom` | black-forest-labs/flux-3-image-klein | FLUX Kommunity License 1.0 (gated) | halogen-flash-server (podman) | AMD Strix Halo (gfx1151) | 1024×1024 16 pasos: ~24,1 s |
-| `black-forest-labs/flux-3-image-klein` (upstream) | — | FLUX Kommunity License 1.0 | no disponible en esta ficha | no disponible | no disponible |
-| Alternativas de generación de imágenes open source | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `peonist-ai/flux-3-image-klein-loom` | no disponible | no aplica | no disponible | flux-kommunity-license-1.0 | Gated en Hugging Face |
+| `black-forest-labs/flux-3-image-klein` (modelo base) | no disponible | no aplica | no disponible | flux-kommunity-license-1.0 | Hugging Face (modelo base) |
+| Otros finetunes de FLUX 3 | no disponible | no aplica | no disponible | variable | variable |
 
-La información disponible no cubre otros modelos comparables de la misma categoría con datos verificables, por lo que no se realiza comparativa numérica con terceras opciones.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas como Stable Diffusion 3, SDXL o versiones previas de FLUX. La comparativa mas directa es con su modelo base, del que hereda arquitectura y licencia pero del que no se documentan diferencias medibles de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Acceso condicionado: el paquete es gated y exige aceptar la FLUX Kommunity License 1.0 y la política de uso aceptable de Black Forest Labs antes de la descarga.
-- Licencia restrictiva para producción: la FLUX Kommunity License 1.0 impone condiciones de uso comercial que deben revisarse antes de distribuir el modelo o sus salidas; no es una licencia permisiva tipo Apache 2.0 para los pesos.
-- Hardware restringido: el paquete Loom está optimizado y documentado solo para AMD Strix Halo (gfx1151); no se garantiza ejecución en otras GPUs sin trabajo adicional de port.
-- Versión mínima de runtime: requiere halogen-flash-server 0.25.0 o superior; versiones anteriores pueden no funcionar.
-- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible.
-- Idiomas soportados: no se detallan; las capacidades multilingües del modelo base no están documentadas en esta ficha.
-- Sin benchmarks de calidad de imagen (FID, CLIP score, elo de preferencia) publicados en esta distribución.
-- El paquete modifica el VAE respecto al upstream; la salida puede no ser numéricamente idéntica a la del modelo base en idénticos prompts y seeds.
-- El repositorio tiene 0 descargas y 0 "likes" en el momento de la consulta; no hay evidencia pública de uso en producción.
+- Sesgos conocidos: no disponibles; no se documenta analisis de sesgos del modelo ni del dataset de ajuste.
+- Riesgo de alucinacion: aplicable a modelos generativos de imagen (artefactos, incoherencias visuales), pero no se cuantifica.
+- Limitaciones de contexto o idioma: no se documenta el rendimiento con prompts en castellano; se desconoce si el ajuste preserve las capacidades multilingues del modelo base.
+- Restricciones de licencia: la licencia `flux-kommunity-license-1.0` impone condiciones especificas para uso comercial que deben revisarse antes de produccion; no se garantiza que el finetune herede todas las obligaciones del modelo base.
+- Acceso restringido: el repositorio requiere aceptar condiciones en Hugging Face (gated), lo que puede limitar su uso automatizado en pipelines de CI/CD.
+- Ausencia de model card: no hay documentacion sobre datos de entrenamiento, hiperparametros, evaluacion ni procedencia del ajuste, lo que dificulta su auditoria.
+- Repositorio con 0 descargas y 1 like: no hay evidencia de uso en produccion ni validacion por parte de la comunidad.
+- Compatibilidad de despliegue no confirmada: no se documentan formatos cuantizados ni integracion con motores de inferencia habituales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/peonist-ai/flux-3-image-klein-loom
-- Modelo base upstream: https://huggingface.co/black-forest-labs/flux-3-image-klein
-- Código del programa Loom (textiles): https://github.com/peonist-ai/textiles/tree/main/programs/wenis/flux-3-image-klein
-- Imagen de runtime halogen-flash-server: `ghcr.io/peonist-ai/halogen-flash-server:0.25.0`
+- Hugging Face: https://huggingface.co/peonist-ai/flux-3-image-klein-loom
+- Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein (referenciado en los metadatos del repositorio)
+- No se encontraron otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

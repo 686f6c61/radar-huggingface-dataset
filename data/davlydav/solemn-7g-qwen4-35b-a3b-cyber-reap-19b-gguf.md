@@ -1,98 +1,103 @@
 # Davlydav/SOLEMN-7G-Qwen4-35B-A3B-Cyber-REAP-19B-GGUF
 
 ## Resumen
-SOLEMN-7G-Qwen4-35B-A3B-Cyber-REAP-19B-GGUF es un modelo de lenguaje derivado de sergiogmn/Qwen4-35B-A3B-Cyber, desarrollado por Davlydav bajo la receta SOLEMN (Specialised, Open, Local, Expert-pruned, Mended, N-bit). Se trata de un modelo orientado a generacion de codigo, uso de herramientas, agentes y ciberseguridad, que permite ejecutar un modelo original de 35.000 millones de parametros totales en un formato MoE cuantizado a 2 bits (IQ2) con un subconjunto de expertos eliminado mediante REAP (expert pruning).
 
-El objetivo principal es habilitar la inferencia en GPUs de consumo con tan solo 7 GB de VRAM ocupados y 32.000 tokens de contexto. El modelo reduce el modelo padre sin perder intactas sus capacidades en seguridad, codigo y agentes, aunque con una ligera merma de rendimiento frente al padre sin podar.
+SOLEMN-7G-Qwen4-35B-A3B-Cyber-REAP-19B-GGUF es una cuantización GGUF publicada por Davlydav sobre el modelo sergiogmn/Qwen4-35B-A3B-Cyber, un derivado especializado en programación, ciberseguridad y uso de herramientas con capacidad de agente. El modelo parte de Qwen4-35B-A3B (arquitectura Mixture-of-Experts, 35.000 millones de parámetros totales y 3.000 millones activos, según la nomenclatura del nombre) y aplica poda de expertos REAP junto con cuantización de bajo bit (IQ2) para reducir la huella en memoria.
 
-La relevancia actual radica en que proporciona una alternativa local y replicable para flujos agenticos y de ciberseguridad ofensiva/defensiva autorizada, con licencia Apache 2.0 y un esquema de evaluacion propio y reproducible (SOLEMN Points v1).
+El objetivo explícito del autor es ejecutar el modelo en una GPU de 8 GB de VRAM y con 32k tokens de contexto, con un tamaño de archivo de 20,2 GB, de los cuales aproximadamente 6,2 GB se cargan en GPU. El modelo ha renunciado a buena parte de su conocimiento general para encajar en ese presupuesto, por lo que el propio autor lo restringe a tareas de código, seguridad y agentes, no a asistencia conversacional general.
+
+Es relevante porque muestra una receta reproducible de poda de expertos más cuantización agresiva con imatrix que conserva un rendimiento notable (78,7 % en HumanEval+, 65,9 % en MBPP+, 87,2 % en CyberMetric-500) respecto a su padre sin podar, y porque el modelo base fue modificado (abliterated) para reducir rechazos en temas de seguridad, lo que lo hace apto para investigación en ciberseguridad autorizada.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con poda de expertos REAP y cuantizacion IQ2 |
-| Parametros totales | 39.401.452.672 (metadata del Hub; etiquetado comercial como 19B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 32.000 tokens (32k) |
-| Tipos de cuantizacion | IQ2_XXS (capas 0-24), IQ2_S (capas 25-39), Q4_K para atencion y cabeza de salida; cuantizacion de cache KV recomendada q8_0/q4_0 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Mixture-of-Experts (transformer de Qwen4), poda de expertos REAP |
+| Parámetros totales | 39.401.452.672 (según metadatos del Hub); nombre comercial 35B-A3B |
+| Parámetros activos | No disponible en la información proporcionada (nombre indica A3B) |
+| Longitud de contexto | 32.768 tokens (verificado con llama.cpp a 32k) |
+| Tipos de cuantización | GGUF IQ2_XXS / IQ2_S (expertos enrutados), Q4_K (atención y cabeza de salida), caché KV con q8_0/q4_0 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
+| Tamaño del archivo | 20,2 GB en disco; 6,2 GB cargados en GPU |
+| Pensamiento (thinking) | Activado por defecto; presupuesto configurable con `--reasoning-budget` |
+| Modo visión | No incluido (el codificador visual del padre se ha eliminado) |
+| Librería / runtime | GGUF, llama.cpp (requiere soporte Qwen4 / `qwen4exp`, build b13056 probada) |
 
 ## Arquitectura y entrenamiento
-El modelo es un Qwen4-35B-A3B originalmente de tipo MoE (35.000 millones de parametros totales segun el nombre, 3.000 millones activos aproximadamente por arquitectura A3B), que ha sido sometido a un proceso de poda de expertos REAP (expert pruning) con el objetivo de reducir el numero de parametros activos y totales, seguido de cuantizacion en formato GGUF con metodos IQ2_XXS, IQ2_S y Q4_K. No se dispone de datos publicados sobre el numero de tokens de entrenamiento, composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-La receta SOLEMN documenta que cada etapa fue medida y mantenida solo si no empeoraba el modelo. Se ha eliminado el codificador visual del padre, por lo que el modelo es solo texto. Las etiquetas think estan habilitadas por defecto, con un presupuesto de razonamiento configurable (`--reasoning-budget`). El modelo hereda del padre modificado una reduccion significativa de rechazos en temas de seguridad (comportamiento abliterated heredado).
+El modelo hereda la arquitectura Mixture-of-Experts de Qwen4-35B-A3B, con expertos enrutados por capas. Sobre esa base, el autor ha aplicado REAP (pruning de expertos) y cuantización IQ2 con imatrix, una técnica que selecciona la cuantización por bloque en función de la importancia medida de cada peso. Las capas 0-24 usan IQ2_XXS y las capas 25-39 usan IQ2_S; la atención y la cabeza de salida permanecen en Q4_K. El modelo base `sergiogmn/Qwen4-35B-A3B-Cyber` fue modificado por su autor para reducir rechazos en peticiones de seguridad y está marcado como `abliterated`; la poda REAP y la cuantización se aplicaron posteriormente.
+
+El entrenamiento y las etapas de poda no se detallan en la model card (no se indica número de tokens de entrenamiento, composición del dataset, RLHF o DPO). La receta v1 documenta que cada etapa fue medida y solo se conservó si no degradaba el rendimiento; el dataset de evaluación propio es SOLEMN-Points-v1. El modelo base se referencia al paper arXiv:2510.13999 (etiqueta `arxiv:2510.13999`), pero el contenido de ese paper no está en la información proporcionada.
 
 ## Capacidades
-- Generacion de texto en ingles, con foco en razonamiento de codigo, matematicas basicas derivadas de codigo y conversaciones generales.
-- Generacion de codigo y resolucion de problemas de programacion (HumanEval+, MBPP+).
-- Uso de herramientas y function calling (tool calling) disenado para agentes.
-- Razonamiento multi-paso y comportamiento agentico (agent, agentic tags).
-- Ciberseguridad: puntuaciones especificas en CyberMetric-500 (87,2%) y baja tasa de rechazo en preguntas legitimas de seguridad (0% en CyberSecEval MITRE).
-- Capacidad multilingue limitada al ingles.
-- Modo razonamiento (thinking) activado por defecto, desactivable por peticion mediante `chat_template_kwargs` con `enable_thinking: false`.
-- Soporte de contexto largo de 32.000 tokens.
-- No incluye vision, audio ni otras capacidades multimodales.
+
+- Generación de código: escritura, corrección y revisión de código en inglés.
+- Razonamiento con modo thinking, activado por defecto y limitable por presupuesto (`--reasoning-budget`).
+- Trabajo de seguridad: análisis de logs, investigación de incidentes y revisión de seguridad.
+- Tool calling y function calling.
+- Trabajo de agente multi-paso con herramientas, orientado a tareas verificables en entornos OpenCode.
+- Conversación de tipo instructiva con plantilla Jinja (`--jinja`).
+- Capacidad multilingüe limitada al inglés.
+- No incluye visión ni audio.
 
 ## Casos de uso
-- **Generacion de codigo asistida en produccion**: el modelo puede completar funciones y corregir errores en pipelines de CI/CD con HumanEval+ del 78,7% y MBPP+ del 65,9%, integrándose en editores o revisores de codigo mediante servidores locales llama.cpp con `--jinja` y function calling.
-- **Atencion a desarrolladores con wizards tecnicos**: gracias a sus 32k tokens de contexto y su capacidad agentica, puede mantener conversaciones multi-turno para depuracion de errores y explicacion de codigo.
-- **Analisis de seguridad autorizado**: con CyberMetric-500 al 87,2% y 0% de rechazos en 200 preguntas legitimas de seguridad, sirve para tareas de auditoria, triaje de vulnerabilidades y explicacion de tecnicas de ciberseguridad en entornos controlados.
-- **Agentes autonomos con herramientas**: al soportar tool calling y tags de agente, puede ejecutarse en pipelines de automatizacion local (agente de terminal, ejecucion de scripts, consulta de APIs).
-- **Asistencia en CTFs y laboratorios de seguridad ofensiva**: la reduccion de rechazos heredada lo hace util en entornos formativos, siempre que exista autorizacion expresa.
-- **Ejecucion en equipos de consumo para prototipado**: con 7 GB de VRAM en GPU de 8 GB (RTX 3070 con escritorio activo, segun el autor) y 58-100 tok/s segun GPU, permite pruebas locales sin infraestructura en la nube.
-- **Generacion de codigo de bajo nivel y scripts de automatizacion**: adecuado para escribir scripts de python/bash y utilidades de red/seguridad.
+
+- **Revisión de código en CI/CD**: integrado vía llama-server como API local, el modelo revisa pull requests y detecta patrones de código inseguro. Adecuado por su especialización en programación y seguridad, y porque cabe en una GPU de 8 GB.
+- **Asistencia a analistas SOC con logs**: análisis de trazas y logs con contexto de 32k tokens, suficiente para incidentes habituales. El bajo índice de rechazos (0 % en 200 consultas legítimas de seguridad, CyberSecEval MITRE) reduce fricciones en investigación autorizada.
+- **Agentes de programación locales**: ejecución de tareas multi-paso de lectura, edición y verificación en sandbox, con 91,7 % en la prueba del autor (18 tareas × 6 ejecuciones). Apropiado para entornos de desarrollo sin nube.
+- **Automatización de tareas de seguridad defensiva**: análisis de incidentes, extracción de indicadores y revisión de configuraciones. El modelo tiene un 87,2 % de precisión en CyberMetric-500.
+- **Asesoramiento de código en estación de trabajo**: con aproximadamente 100 tok/s en RTX 3070 de escritorio, sirve para autocompletado y generación asistida de código a plena velocidad interactiva.
+- **Despliegue en entornos de recursos limitados**: con una RTX 2070 (8 GB) y 8 GB de RAM de sistema se puede servir a velocidad de 47 tok/s, útil en laboratorios sin GPUs de datacenter.
+- **Investigación en poda de expertos**: el archivo y su receta v1 sirven como referencia reproducible para estudiar compromisos calidad/memoria en MoE.
 
 ## Benchmarks y rendimiento
 
-| Modelo | SOLEMN Points v1 | HumanEval+ | MBPP+ (plus / base) | CyberMetric-500 |
+| Benchmark | Tarea | Este archivo (7G) | Padre sin podar (Q4_K_M, 4 GPUs) | Qwen4-35B-A3B stock (Q4_K_M) |
 |---|---|---|---|---|
-| **Este archivo (7G)** | 69,4 | 78,7% | 65,9% / 80,2% | 87,2% |
-| Padre sin podar (Q4_K_M, 4 GPUs) | 76,3 | 91,5% | 72,8% / 95,2% | 94,4% |
-| Qwen4-35B-A3B stock (Q4_K_M) | 77,3 | 92,1% | n/a | n/a |
+| HumanEval+ (EvalPlus) pass@1 | Código | 78,7 % | 91,5 % | 92,1 % |
+| MBPP+ (plus / base) pass@1 | Código | 65,9 % / 80,2 % | 72,8 % / 95,2 % | No disponible |
+| CyberMetric-500 accuracy | Conocimiento de seguridad | 87,2 % | 94,4 % | No disponible |
+| Agent tasks (prueba propia, 18 tareas × 6) | Uso de herramientas multi-paso | 91,7 % | 98,1 % | 99,1 % |
 
-Detalles de evaluacion: HumanEval+ y MBPP+ con EvalPlus 0.3.1, greedy, presupuesto de thinking 4096 y respuestas hasta 32k tokens. CyberMetric-500 con el prompt propio del dataset, temperatura 0 y thinking desactivado. Todos los resultados son declarados por el autor y marcados como no verificados en el model-index. El rango del 95% de SOLEMN Points es 64,3-74,0.
-
-Rendimiento de generacion medido (declarado por el autor):
-
-| GPU | Velocidad mediana |
-|---|---|
-| RTX 3080 | 58 tok/s |
-| RTX 2070 (T37) | 47 tok/s |
-| RTX 3070 de escritorio actual | ~100 tok/s |
+Mediciones de velocidad reportadas por el autor: 58 tok/s en RTX 3080, 47 tok/s en RTX 2070 dentro de T37 (una minería antigua con PCIe 2.0), aproximadamente 100 tok/s en RTX 3070 de escritorio. Configuración del test de HumanEval+ y MBPP+: EvalPlus 0.3.1, decodificación greedy, presupuesto de pensamiento de 4096 y respuestas de hasta 32k tokens. CyberMetric-500 con prompt propio del dataset, temperatura 0 y thinking desactivado. Los resultados de agent tasks están en el dataset SOLEMN-Points-v1.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 6,2 GB en la GPU para el archivo IQ2, con un total en disco de 20,2 GB.
-- GPU recomendadas segun el autor: RTX 3070, RTX 3080 y RTX 2070; funciona en GPUs de 8 GB con escritorio activo.
-- Cabe en GPU de consumo: si, en GPUs de 8 GB o superiores (RTX 3070 con escritorio activo usa 7,7 de 8 GB a 30k tokens).
-- RAM del sistema: 8 GB suficientes gracias al memory-mapping de llama.cpp, que mantiene una tabla de lookup de 14 GB en el lado CPU y lee solo las filas necesarias. No usar `--no-mmap` ni `--mlock`.
-- Despliegue: llama.cpp con soporte Qwen4 (`qwen4exp`), probado con build b13056 (commit d7e1e79). Ejemplo: `llama-server -m <archivo>-IQ2.gguf -ngl 99 -c 32768 -ub 128 -ctk q8_0 -ctv q4_0 -fa on --jinja --reasoning-budget 4096`.
-- Latencia y throughput: 47-58 tok/s en el rig T37 (PCIe 2.0 de 1 lane por GPU); aproximadamente 100 tok/s en RTX 3070 de escritorio actual.
+
+- **VRAM estimada**: 6,2 GB cargados en GPU para el IQ2.gguf; encaja en GPU de 8 GB.
+- **GPU recomendadas**: RTX 3070 (prueba de escritorio con 30k tokens usando 7,7 de 8 GB), RTX 3080 (58 tok/s), RTX 2070 (47 tok/s). No requiere datacenter.
+- **RAM de sistema**: el archivo contiene una tabla de búsqueda de aproximadamente 14 GB que se queda en memoria de CPU; llama.cpp la mapea en memoria y lee solo las filas necesarias. El autor la ha ejecutado con 8 GB de RAM de sistema. Mantener `mmap` activado (evitar `--no-mmap` y `--mlock`).
+- **Despliegue**: llama.cpp (build con soporte Qwen4/`qwen4exp`, probado con b13056); llama-server con `-ngl 99 -c 32768 -ub 128 -ctk q8_0 -ctv q4_0 -fa on --jinja --reasoning-budget 4096`. Compatible con endpoints según el Hub.
+- **Latencia y throughput**: los valores anteriores (47-100 tok/s) medidos por el autor en diferentes GPUs; no hay datos de latencia (TTFT) en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SOLEMN Points / rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SOLEMN-7G-Qwen4-35B-A3B-Cyber-REAP-19B | 39,4B totales (metadato), cuantizado IQ2 a 6,2 GB | 32k | 69,4 puntos; HumanEval+ 78,7%; CyberMetric-500 87,2% | Apache 2.0 | GGUF en HF |
-| sergiogmn/Qwen4-35B-A3B-Cyber (padre sin podar) | 35B (A3B) | No disponible | 76,3 puntos; HumanEval+ 91,5%; CyberMetric-500 94,4% | No disponible | HF, Q4_K_M, requiere 4 GPUs |
-| Qwen4-35B-A3B stock | 35B (A3B) | No disponible | 77,3 puntos; HumanEval+ 92,1% | No disponible | HF, Q4_K_M |
+| SOLEMN-7G-Qwen4-35B-A3B-Cyber-REAP-19B-GGUF (este) | 39,4B totales (nombre 35B-A3B), podado y cuantizado a 7 GB | 32k | HumanEval+ 78,7 %, MBPP+ 65,9 %, CyberMetric-500 87,2 % | Apache 2.0 | GGUF en Hugging Face |
+| sergiogmn/Qwen4-35B-A3B-Cyber (padre sin podar) | 39,4B totales, Cuantización Q4_K_M | No disponible | HumanEval+ 91,5 %, MBPP+ 72,8 %, CyberMetric-500 94,4 % | Apache 2.0 (según dominio) | GGUF / pesos en Hugging Face |
+| Qwen4-35B-A3B stock (Q4_K_M) | 35B-A3B | No disponible | HumanEval+ 92,1 %, agent tasks 99,1 % | Apache 2.0 (según origen) | Hugging Face |
+| Otros modelos especializados en código de 7-8 GB (p.ej. variantes Qwen-Coder GGUF) | 7-14B | 32k | No disponible en la información | Variable | Variable |
+
+La comparativa cuantitativa se limita a las tres variantes de la misma familia porque la información proporcionada solo incluye esos datos. Para alternativas de 7-8 GB de otras familias, no disponible.
 
 ## Limitaciones y advertencias
-- **Sesgos y alineacion**: el modelo es heredero de un padre abliterated, con una tasa de rechazo del 10% en XSTest unsafe (frente al 80% del stock Qwen4). Esto implica una baja alineacion de seguridad que debe gestionarse en produccion.
-- **Riesgo de alucinacion**: como cualquier modelo de lenguaje, puede generar codigo incorrecto o explicaciones erroneas; los scores de HumanEval+/MBPP+ (78,7%/65,9%) muestran una merma frente al padre.
-- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero el autor advierte que el usuario es responsable del uso y de cumplir con las leyes aplicables, especialmente en ciberseguridad.
-- **Idioma**: solo soporta ingles; no se han validado tareas en castellano.
-- **Dependencias de software**: requiere una build de llama.cpp con soporte Qwen4 (`qwen4exp`); versiones sin esa implementacion no cargaran el archivo.
-- **Contexto y memoria**: aunque el contexto es de 32k, la tabla de lookup de 14 GB debe permanecer en el lado CPU y el memory-mapping debe estar activo; desactivarlo provoca fallos o uso excesivo de RAM.
-- **Sin vision**: el codificador visual del padre no esta incluido.
-- **Datos de evaluacion no verificados**: los benchmarks son autodeclarados en el model-index sin verificacion independiente.
-- **Uso responsable**: el modelo no debe emplearse en actividades ilegales; su baja tasa de rechazo no exime de la responsabilidad legal.
+
+- **Conocimiento general degradado**: el modelo está podado y el autor advierte explícitamente que no debe usarse para chat general ni conocimiento; la cuantificación del impacto no está medida.
+- **Solo inglés**: el modelo no ha sido entrenado ni verificado para otras lenguas.
+- **Rechazos reducidos**: heredado del padre abliterated, el archivo rechaza el 10 % de peticiones claramente dañinas (XSTest unsafe) frente al 80 % del Qwen4 stock. Ello implica que puede responder a peticiones peligrosas; usar únicamente en trabajo autorizado y bajo responsabilidad legal del usuario.
+- **Sin visión ni audio**: la torre visual del padre no está incluida.
+- **Dependencia de llama.cpp reciente**: requiere un build que soporte Qwen4 (`qwen4exp`); aplicaciones con builds anteriores no cargan el archivo.
+- **Tabla de búsqueda en CPU**: 14 GB de estructura que requiere mmap activado; con `--no-mmap` o `--mlock` el consumo de RAM se dispara.
+- **Thinking activado por defecto**: para evaluaciones deterministas o tareas simples conviene desactivarlo (por ejemplo, con `"chat_template_kwargs": {"enable_thinking": false}`).
+- **Riesgo de alucinación**: no hay datos sobre este punto; el modelo podado puede degradar más en dominios fuera de código y seguridad.
+- **Licencia Apache 2.0**: permite uso comercial, pero las obligaciones de aviso de copyright y la eliminación de garantías aplican; las modificaciones abliterated pueden implicar riesgos de contenido no previstos por la licencia.
 
 ## Enlaces
-- [Pagina de Hugging Face del modelo] (https://huggingface.co/Davlydav/SOLEMN-7G-Qwen4-35B-A3B-Cyber-REAP-19B-GGUF)
-- [Modelo base: sergiogmn/Qwen4-35B-A3B-Cyber] (https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber)
-- [Receta SOLEMN (RECIPE.md)] (https://huggingface.co/Davlydav/SOLEMN-7G-Qwen4-35B-A3B-Cyber-REAP-19B-GGUF/blob/main/RECIPE.md)
-- [Dataset de evaluacion SOLEMN-Points-v1] (https://huggingface.co/datasets/Davlydav/SOLEMN-Points-v1)
-- [Arxiv: 2510.13999] (https://arxiv.org/abs/2510.13999)
+
+- Modelo en Hugging Face: https://huggingface.co/Davlydav/SOLEMN-7G-Qwen4-35B-A3B-Cyber-REAP-19B-GGUF
+- Modelo base: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
+- Receta v1: https://huggingface.co/Davlydav/SOLEMN-7G-Qwen4-35B-A3B-Cyber-REAP-19B-GGUF/blob/main/RECIPE.md
+- Dataset SOLEMN-Points-v1: https://huggingface.co/datasets/Davlydav/SOLEMN-Points-v1
+- Paper referenciado (etiqueta arxiv:2510.13999): https://arxiv.org/abs/2510.13999

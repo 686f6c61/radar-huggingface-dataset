@@ -5,7 +5,7 @@
   "author": "L3Digital",
   "url": "https://huggingface.co/L3Digital/OpenMed-Medical-27B-Preview-03-FP8-Block",
   "created_at": "2026-12-17T23:19:29.000Z",
-  "updated_at": "2026-12-30T17:37:42.000Z",
+  "updated_at": "2026-12-31T16:39:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -18,9 +18,9 @@
     "qwen3_5",
     "sglang",
     "compressed-tensors",
+    "fp8",
     "qwen",
     "qwen3.8",
-    "fp8",
     "medical",
     "text-generation",
     "conversational",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 146,
+  "downloads_30d": 156,
   "trending_score": 0,
   "parameters": 27781427952,
   "parameters_human": "27.78B",
@@ -51,5 +51,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Mining Reward Calculator — Block Rewards & Expected Earnings ...",
+      "url": "https://calculatormining.com/tools/mining-reward-calculator/",
+      "snippet": "View current block rewards and calculate expected daily mining rewards for all supported cryptocurrencies. Click any coin for a …"
+    },
+    {
+      "title": "Crypto Mining Profitability Calculator | MiningReturns",
+      "url": "https://miningreturns.com/",
+      "snippet": "Our calculator combines real-time coin prices with a table of network hashrate, block reward and block time for each coin, re-checked …"
+    }
+  ]
 }

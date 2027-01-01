@@ -2,49 +2,51 @@
 
 ## Resumen
 
-`sherpa-onnx-nemo-haas-ja-v1.5-int8` es el paquete de exportación a ONNX en precisión INT8 del modelo de reconocimiento automático del habla (ASR) Haas-ja-v1.5, desarrollado por Third Intelligence y redistribuido por csukuangfj dentro del ecosistema sherpa-onnx. Está pensado para transcripción offline de japonés con el runtime NeMo transducer de sherpa-onnx, sin necesidad de conexión a red ni de un servidor de inferencia.
+`csukuangfj/sherpa-onnx-nemo-haas-ja-v1.5-int8` es un paquete de reconocimiento automático del habla (ASR) en japones exportado a ONNX para su uso con sherpa-onnx. Deriva del checkpoint `third-intelligence/Haas-ja-v1.5` de Third Intelligence, un modelo NeMo de tipo transducer TDT (Token-and-Duration Transducer) que el autor, csukuangfj (mantenedor de sherpa-onnx), convierte a grafos ONNX listos para inferencia offline.
 
-El modelo se distribuye como un grafo transducer TDT (Token-and-Duration Transducer) en formato ONNX: un encoder, un decoder y un joiner. El decoder acepta un identificador de modo en cada paso de predicción (`0` para modo `verbatim` y `1` para modo `intended`), lo que permite alternar entre una transcripción literal y una interpretación más natural del audio. El paquete incluye además los ficheros de vocabulario (`tokens.txt` y `bpe.vocab`) y muestras WAV de prueba.
+La relevancia de este paquete reside en que permite ejecutar ASR japones completamente en local, sin conexion y sin depender de frameworks de Python pesados: los grafos se cargan con sherpa-onnx en C++, Python, Android, iOS, etc. Incluye una innovacion interesante en el decoder ONNX, que acepta un `mode` por paso de prediccion: `0` para transcripcion literal (`verbatim`) y `1` para transcripcion intencionada (`intended`), seleccionable por stream.
 
-Su relevancia actual es práctica: ofrece una opción ligera (unos 0,7 GB de repositorio) con licencia Apache-2.0 para integrar ASR japonés en entornos de escritorio, móviles o dispositivos embebidos, aunque con una advertencia importante: el runtime C++ actual de sherpa-onnx todavía no pasa la entrada de modo al decoder, por lo que estos grafos requieren una actualización del runtime para cargarse desde la API en C++.
+El repositorio ocupa 1,3 GB e incluye el paquete INT8 (encoder, decoder y joiner cuantizados) junto con los ficheros auxiliares (`tokens.txt`, `bpe.vocab`) y WAVs de prueba en japones. La arquitectura es un transducer NeMo con 24 capas en el encoder, segun los detalles de cuantizacion del propio model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NeMo transducer TDT (Token-and-Duration Transducer) exportado a ONNX: encoder, decoder y joiner |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (este paquete) y FP32 (paquete `sherpa-onnx-nemo-haas-ja-v1.5/`) |
-| Idiomas soportados | Japones (`ja`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (encoder con ficheros de datos externos `encoder.int8.weights`, decoder y joiner en ONNX); vocabulario en `tokens.txt` y `bpe.vocab` |
+| Arquitectura | NeMo TDT (Token-and-Duration Transducer), encoder de 24 capas + decoder + joiner |
+| Parametros totales | no disponible (el model card no publica el numero; segun la descripcion de capas del encoder y el tamano del repo, es un modelo de decenas/cientos de millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de chunks de audio; sherpa-onnx lo procesa de forma offline por fichero) |
+| Tipos de cuantizacion | INT8 (este paquete); el proyecto exporta tambien FP32 e INT4/Q4 (encoder) |
+| Idiomas soportados | japones (ja) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (con datos externos para el encoder: `encoder.int8.weights`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la propia de un transducer NeMo TDT, una variante de RNNT (Recurrent Neural Network Transducer) en la que cada predicción del decoder emite conjuntamente un token y una duración, lo que reduce el número de pasos de decodificación frente a un transducer clásico. La exportación divide el modelo en tres grafos ONNX independientes: `encoder.int8.onnx`, `decoder.int8.onnx` y `joiner.int8.onnx`. El grafo del encoder utiliza datos externos, por lo que el fichero `encoder.int8.weights` debe permanecer junto a él para que ONNX Runtime lo cargue automáticamente.
+El modelo es un transducer NeMo de tipo TDT. El paquete INT8 incluye tres grafos ONNX: `encoder.int8.onnx` (con pesos externos en `encoder.int8.weights`), `decoder.int8.onnx` y `joiner.int8.onnx`. Segun el model card, el encoder tiene 24 capas; la cuantizacion Q4 (aplica al paquete INT4 del mismo proyecto) selecciona 264 matrices (cuatro feed-forward, cinco de atencion y dos convoluciones pointwise por capa) con grupos de 64 pesos y codigos en `[-8, 7]`. En el paquete INT8 aqui descrito, el decoder y el joiner se cuantizan a INT8 por completo, junto con la proyeccion de salida de subsampling del encoder (`encoder.pre_encode.out.weight`); el resto de pesos del encoder y las activaciones permanecen en FP32.
 
-No se dispone de información en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, el esquema de optimización (RLHF, DPO u otros) ni detalles internos del entrenamiento del modelo base `third-intelligence/Haas-ja-v1.5`. La innovación destacable de esta exportación concreta es el soporte de modo en el decoder: cada paso de predicción recibe un ID (`0` = `verbatim`, `1` = `intended`), lo que permite seleccionar entre transcripción literal e interpretada. El script de exportación y las pruebas se ejecutan mediante GitHub Actions en el repositorio de sherpa-onnx.
+El decoder ONNX acepta un identificador de modo en cada paso de prediccion: `0` para `verbatim` (transcripcion literal) y `1` para `intended` (transcripcion intencionada). El modo se selecciona por stream (`stream.SetOption("mode", "intended")`); por defecto aplica `verbatim`. Los grafos antiguos sin entrada `mode` ignoran la opcion. La conversion ONNX es propia de este exportador; la aritmetica de cuantizacion Q4 e INT8 adapta expresiones y empaquetado del repositorio Apache-2.0 `StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit` (`packing.py`), aunque el origen de pesos es el checkpoint original de Third Intelligence, no el modelo ternario de referencia. No se detalla en la informacion proporcionada el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en japones en modo offline, sin dependencia de servicios en la nube.
-- Dos modos de transcripcion seleccionables mediante un ID en el decoder: `verbatim` (literal) e `intended` (interpretado).
-- Inferencia con ONNX Runtime, lo que permite ejecucion en CPU y en dispositivos con recursos limitados.
-- Soporte de cuantizacion INT8 para reducir el tamano del modelo y los requisitos de memoria.
-- No se documentan capacidades de puntuacion, diarizacion, enrolamiento de hablante, traduccion ni deteccion de idioma.
-- El enrolamiento de hablante y el streaming con buffer no estan exportados en este paquete.
-- No se documentan capacidades de tool calling, agentes, vision ni audio generativo, al tratarse de un modelo ASR.
+- Reconocimiento automatico del habla offline en japones a partir de audio WAV.
+- Transduccion TDT con soporte de dos modos de transcripcion por stream: `verbatim` (literal) e `intended` (intencionada), seleccionables mediante opcion de stream.
+- Ejecucion sin conexion mediante sherpa-onnx (libreria C++, bindings Python, Android, iOS y otros).
+- Carga de pesos con datos externos para el encoder (gestion automatica por ONNX Runtime).
+- Soporte de API C++ (`recognizer.Decode(&stream)`) y API C/bindings con opciones de stream offline.
+- No exporta: enrollment de hablante ni streaming con buffer (segun el model card).
+- Tool calling / function calling: no disponible (no aplica, es un modelo de ASR).
+- Capacidades multilingues: solo japones.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz en japones: el modelo puede procesar grabaciones completas offline, lo que resulta adecuado para aplicaciones de escritorio o móviles donde no se quiere enviar audio a un servicio externo.
-- Subtitulado de contenido audiovisual japonés: al disponer de los modos `verbatim` e `intended`, se pueden generar subtítulos literales o versiones más legibles según el destino del contenido.
-- Sistemas de atención al cliente en japonés: integración en plataformas de soporte para convertir llamadas grabadas en texto consultable, con la ventaja de ser 100 % local.
-- Asistentes de voz para dispositivos embebidos: el paquete INT8 y la ejecución con ONNX Runtime permiten desplegar ASR en hardware con memoria limitada, como Raspberry Pi o dispositivos IoT con CPU.
-- Accesibilidad: generación de transcripciones en tiempo real o diferido para personas con discapacidad auditiva en entornos de habla japonesa.
-- Pipeline de investigación en ASR: como base de referencia o punto de partida para experimentos de transcripción japonesa con sherpa-onnx, thanks a que el repositorio incluye scripts de exportación y WAV de prueba.
+- Reconocimiento de voz en aplicaciones moviles sin conexion: empaquetar el grafo INT8 en una app Android o iOS con sherpa-onnx para dictado en japones sin enviar audio a la nube.
+- Subtitulado de grabaciones y archivos de audio en japones: procesar WAV offline con el modo `intended` para obtener transcripciones orientadas a la intencion del hablante.
+- Asistentes de voz embebidos en dispositivos (Raspberry Pi, mini-PC): la variante INT8 reduce el uso de memoria y permite ejecucion en CPU sin GPU.
+- Transcripcion de reuniones y notas de voz en japonés: procesamiento batch en un servidor local con la API C++ de sherpa-onnx.
+- Pipelines de video/audio en produccion: integrar el modelo en un flujo CI/CD de procesado de medios via bindings de Python de sherpa-onnx.
+- Evaluacion comparativa de sistemas ASR japoneses: usar los WAVs de prueba incluidos (`test_wavs/`) para validar la calidad de transcripcion en modo `verbatim` e `intended`.
+- Accesibilidad: generacion de subtitulos en tiempo real o semirreal para contenidos en japonés en entornos con restricciones de red.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: no disponible como cifra publicada; el repositorio completo ocupa 0,7 GB, por lo que el paquete INT8 cabe holgadamente en memoria de dispositivos con 1-2 GB de RAM disponibles.
-- GPU recomendadas: no se especifican; ONNX Runtime permite ejecución en CPU y en GPU compatibles con las ejecuciones de ONNX Runtime (CUDA, DirectML, CoreML, etc.).
-- Cabe en GPU de consumo: sí, siempre que el runtime ONNX soporte la ejecución; no se publican requisitos mínimos.
-- Opciones de despliegue: ONNX Runtime (Python y C++ a través de sherpa-onnx), con scripts de prueba en `scripts/nemo/haas-ja-v1.5/`.
-- Latencia y throughput estimados: no disponible.
-- Advertencia de despliegue: el runtime C++ NeMo transducer de sherpa-onnx todavía no pasa la entrada de modo al decoder, por lo que la API en C++ no puede cargar estos grafos hasta que se actualice el runtime.
+- VRAM / memoria para inferencia: el repositorio ocupa 1,3 GB; la variante INT8 reduce el peso del encoder, decoder y joiner. Estimacion del peso de los grafos INT8 no detallada en la informacion (el model card menciona que CI imprime los tamanos reales, pero no se incluyen aqui).
+- GPU recomendadas: no disponible en la informacion; el modelo esta orientado a ejecucion offline en CPU y GPU con ONNX Runtime.
+- Cabe en GPU consumer: si, es un modelo de ASR de tamano moderado que deberia ejecutarse en GPUs consumer (p. ej. RTX 3090/4090) y en CPU modernas; no se concretan requisitos exactos.
+- Opciones de despliegue: sherpa-onnx (C++, Python, Android, iOS), ONNX Runtime (via el script `scripts/nemo/haas-ja-v1.5/test_onnx.py`), herramienta de linea de comandos `sherpa-onnx-offline` con `--model-type=nemo_transducer`. No se menciona soporte nativo de vLLM, llama.cpp, Ollama ni TGI (no aplican a ASR).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Formato | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sherpa-onnx-nemo-haas-ja-v1.5-int8` | NeMo TDT (ASR) | `ja` | ONNX INT8 | Apache-2.0 | Paquete de exportación de Haas-ja-v1.5; modo `verbatim`/`intended`; runtime C++ pendiente de actualización |
-| `third-intelligence/Haas-ja-v1.5` | ASR (modelo base) | `ja` | Pesos originales NeMo | Apache-2.0 | Modelo base del que deriva este paquete; no se detallan specs adicionales en la información disponible |
-| Otros modelos NeMo ASR de sherpa-onnx | NeMo transducer | Diversos | ONNX | Apache-2.0 | No se dispone de datos específicos para comparar |
+| `csukuangfj/sherpa-onnx-nemo-haas-ja-v1.5-int8` | no disponible | no disponible | no disponible | apache-2.0 | ONNX / sherpa-onnx |
+| `third-intelligence/Haas-ja-v1.5` (modelo base) | no disponible | no disponible | no disponible | no disponible en esta ficha | checkpoint original NeMo |
+| `StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit` | no disponible | no disponible | no disponible | apache-2.0 | cuantizacion ternaria 4-bit de referencia |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento ni de otros modelos ASR japoneses comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El runtime C++ de sherpa-onnx todavía no suministra la entrada de modo al decoder; los grafos con modo requieren una actualización del runtime para poder cargarse desde la API en C++.
-- El enrolamiento de hablante y el streaming con buffer no están exportados en este paquete.
-- Solo se soporta japonés (`ja`); no hay capacidades multilingües documentadas.
-- No se publican datos de arquitectura interna (número de parámetros), datos de entrenamiento ni benchmarks, por lo que no es posible evaluar el rendimiento de forma cuantitativa.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero es obligatorio conservar los avisos de copyright y la propia licencia; el modelo base también está bajo Apache-2.0.
-- Riesgo de alucinación y errores de transcripción no cuantificado; en producción conviene validar con muestras propias y, si es posible, con un modelo de verificación posterior.
-- El repositorio tiene pocas descargas y likes en el momento de la consulta, por lo que puede considerarse un paquete recién publicado y poco validado por la comunidad.
+- Solo soporta japones (ja); no es multilingue.
+- No exporta enrollment de hablante ni streaming con buffer.
+- El decoder nuevo toma un `mode` por paso de prediccion; valores distintos de `0`/`1` generan aviso y recaen a `verbatim`. Los grafos antiguos sin entrada `mode` ignoran la opcion.
+- El encoder ONNX usa datos externos (`encoder.int8.weights`); es obligatorio mantener ese fichero junto al grafo.
+- La cuantizacion es de almacenamiento de pesos, no una garantia de que todos los calculos sean enteros; el model card indica que la proyeccion INT8 del encoder se reescala para computo en coma flotante.
+- El manifiesto `quantization.json` no se incluye en el paquete de ejecucion; solo es necesario para exportar.
+- Riesgo de alucinacion en ASR: no hay datos cuantitativos de WER en la informacion proporcionada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion; revisar las condiciones del modelo base original de Third Intelligence si la licencia de este difiere.
+- El paquete esta recien publicado (creado 2026-12-29, 0 descargas, 1 like), por lo que la validacion comunitaria es practicamente nula.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-haas-ja-v1.5-int8
 - Modelo base: https://huggingface.co/third-intelligence/Haas-ja-v1.5
-- Script de exportación: https://github.com/k2-fsa/sherpa-onnx/tree/master/scripts/nemo/haas-ja-v1.5
-- Workflow de exportación: https://github.com/k2-fsa/sherpa-onnx/blob/master/.github/workflows/export-nemo-haas-ja-v1.5.yaml
-- Licencia sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE
-- Release de modelos ASR (incluye `ja2.wav`): https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ja2.wav
+- Referencia de cuantizacion ternaria 4-bit: https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit/blob/main/packing.py
+- Release de ASR models (WAVs de prueba): https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ja2.wav

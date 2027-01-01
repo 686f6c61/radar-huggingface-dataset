@@ -22,7 +22,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -41,5 +41,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "FrugalSDCPP (FrugalSDCPP) – Models - Hugging Face",
+      "url": "https://huggingface.co/FrugalSDCPP/models",
+      "snippet": "FrugalSDCPP 's models 19. Sort: Recently updated · FrugalSDCPP/FLUX. · FrugalSDCPP/Text-Encoders-INT8-INT4 · FrugalSDCPP/Boogu-Image-Turbo-INT8-INT4 · FrugalSDCPP/ ..."
+    },
+    {
+      "title": "Models by FrugalSDCPP - Hugging Face",
+      "url": "https://huggingface.co/models?author=FrugalSDCPP&sort=modified",
+      "snippet": "Models · FrugalSDCPP/FLUX.2-dev-INT8-INT4 · FrugalSDCPP/Text-Encoders-INT8-INT4 · FrugalSDCPP/Boogu-Image-Turbo-INT8-INT4 · FrugalSDCPP/Boogu-Image-Edit-Turbo-INT8- ..."
+    }
+  ]
 }

@@ -1,0 +1,104 @@
+{
+  "schema": 2,
+  "id": "AtlasInfinity/Atlas-Infinity-V5.2.0",
+  "slug": "atlasinfinity-atlas-infinity-v5-2-0",
+  "author": "AtlasInfinity",
+  "url": "https://huggingface.co/AtlasInfinity/Atlas-Infinity-V5.2.0",
+  "created_at": "2027-01-01T03:54:36.000Z",
+  "updated_at": "2027-01-01T03:54:48.000Z",
+  "license": "proprietary-clean-room",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": "openai-compatible-api",
+  "languages": [],
+  "tags": [
+    "openai-compatible-api",
+    "neuro-symbolic",
+    "reasoning",
+    "formal-logic",
+    "code-execution",
+    "verification",
+    "abstention",
+    "compound-ai",
+    "atlas-infinity",
+    "text-generation",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 464163,
+  "storage_human": "464163 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "CRUXEval-O (cruxeval-org/cruxeval, test, 800q full split)",
+      "metric": "Output Prediction Exact Match (793/800)",
+      "value": 99.12
+    },
+    {
+      "task": null,
+      "dataset": "EleutherAI lm-eval 0.4.13 (23 full splits, 5,309q, --log_samples)",
+      "metric": "Micro Accuracy (5,196/5,309)",
+      "value": 97.87
+    },
+    {
+      "task": null,
+      "dataset": "EleutherAI lm-eval 0.4.13 (23 full splits, 5,309q, --log_samples)",
+      "metric": "Macro Accuracy (23 splits, 14x 100.00%)",
+      "value": 97.45
+    },
+    {
+      "task": null,
+      "dataset": "BIG-Bench Hard Full 27 Tasks (6,511q)",
+      "metric": "Micro Accuracy (5,625/6,511)",
+      "value": 86.39
+    },
+    {
+      "task": null,
+      "dataset": "BIG-Bench Hard Full 27 Tasks (6,511q)",
+      "metric": "Macro Accuracy (27 tasks)",
+      "value": 86.12
+    },
+    {
+      "task": null,
+      "dataset": "LiveBench Reasoning (200q fresh) & Instruction Following (400q audited)",
+      "metric": "Instruction Following (390/400, audited full-system)",
+      "value": 97.5
+    },
+    {
+      "task": null,
+      "dataset": "LiveBench Reasoning (200q fresh) & Instruction Following (400q audited)",
+      "metric": "Reasoning (138/200, fresh V5.2.0)",
+      "value": 69
+    },
+    {
+      "task": null,
+      "dataset": "Artificial Analysis AA-Omniscience v1.1 Public (300q)",
+      "metric": "Hallucination Rate (lower is better)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Artificial Analysis AA-Omniscience v1.1 Public (300q)",
+      "metric": "Net Index (abstention-first)",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

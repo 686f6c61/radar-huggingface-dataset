@@ -1,95 +1,85 @@
 # stdlogits/drowse-web-sprout-1.1-btga-bgdn-nano
 
 ## Resumen
+drowse-web-sprout-1.1-btga-bgdn-nano es un paquete cuantizado a 4 bits del modelo base stdlogits/sprout-1.1 (variante nano-DBC-s1), preparado por stdlogits como artefacto ejecutable en navegador mediante WebGPU. Lo utiliza drowse.ai, que lo ejecuta en el dispositivo del usuario y lee y dirige el proceso de generación mediante lentes de interpretabilidad y neuronas de atención. Se trata de un modelo de autocompletado puro (raw-completion base model), sin ajuste posterior para seguir instrucciones ni diálogo.
 
-drowse-web-sprout-1.1-btga-bgdn-nano es un modelo base de completado de texto derivado de stdlogits/sprout-1.1, publicado por stdlogits como artefacto para drowse.ai, una aplicación que ejecuta modelos en el navegador mediante WebGPU. Su propósito es servir de sustrato interpretable: el motor melatonin puede leer y dirigir la generación en tiempo de inferencia, con lentes de representación (R lens y S lens) distribuidas en un repositorio hermano.
+El repositorio contiene los pesos, el tokenizador y el paquete de geometría base (estadísticas neutrales y variedades de conceptos por defecto para cada contexto). Los pesos están cuantizados con GPTQ en grupos de 32 elementos con una escala float16 por grupo, manteniendo ciertas proyecciones de DeltaNet en float16. El tamaño del repo es de unos 0,7 GB, lo que concuerda con un modelo pequeño y ligero pensado para inferencia local en navegador.
 
-El repositorio contiene pesos cuantizados, el tokenizador y un paquete de geometría con estadísticas neutras y variedades conceptuales por contexto. Los pesos se han cuantizado a 4 bits mediante GPTQ en grupos de 32 con escala float16, manteniendo las proyecciones a_proj y b_proj de la capa DeltaNet y los mapas bilineales en float16.
-
-Con un tamaño de repositorio de 0,3 GB, el modelo está orientado a ejecución local en navegador, no a servir como API en la nube. No cuenta con descargas ni valoraciones en el momento de consulta, y la model card no documenta datos de entrenamiento, benchmarks ni idiomas cubiertos.
+Su relevancia reside en la combinación de un motor WebGPU propio (melatonin), artefactos de interpretabilidad publicados (lentes R y S, neuronas de atención por canal de query y key) y un flujo de distribución reproducible con verificación de hashes SHA-256 y revisiones inmutables. No se dispone de datos públicos de parámetros totales, contexto exacto de entrenamiento ni resultados de benchmarks en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con capa DeltaNet (arquitectura detallada no disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | transformer con capas DeltaNet (proyecciones `a_proj`, `b_proj` y mapas bilineales en float16); no disponible el detalle completo de capas |
+| Parametros totales | no disponible (tamano del repo: 0,7 GB) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | 2048 y 4096 tokens (dos configuraciones) |
-| Tipos de cuantizacion | q4f32_1 (pesos de 4 bits, cómputo en float32; GPTQ en grupos de 32 con escala float16) |
+| Tipos de cuantizacion | `q4f32_1`: pesos 4 bits con compute float32; GPTQ en grupos de 32 con escala float16 por grupo; DeltaNet `a_proj`/`b_proj` y mapas bilineales en float16 |
 | Idiomas soportados | no disponible |
-| Licencia | mixed-artifact-licenses (licencia "other" por componente) |
-| Formato de pesos | artefactos de navegador del motor melatonin; safetensors y GGUF no disponibles |
+| Licencia | `mixed-artifact-licenses` (licencias por componente, ver LICENSES.md) |
+| Formato de pesos | artefactos de navegador propios del paquete drowse (no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
+El modelo deriva de stdlogits/sprout-1.1 (etiqueta de variante `nano-DBC-s1`) y se distribuye como modelo base de autocompletado. La arquitectura combina bloques de atención estándar con capas DeltaNet: las proyecciones `a_proj` y `b_proj`, junto con los mapas bilineales de DeltaNet, se conservan en float16 durante la cuantización, mientras que el resto de pesos se cuantiza a 4 bits con GPTQ en grupos de 32 y escala float16 por grupo. La inferencia se ejecuta con compute en float32 (`q4f32_1`).
 
-La model card indica que se trata de un modelo base de completado "bruto" (raw-completion) y menciona una capa DeltaNet con proyecciones `a_proj` y `b_proj`, lo que apunta a una arquitectura híbrida que combina atención con un mecanismo de tipo DeltaNet/SSM. No se especifica el número de capas, dimensiones ocultas, cabeceras ni el número total de parámetros. La relación con el modelo base es de cuantización: `base_model_relation: quantized` y origen en el commit `2624abaa9bf644efb3285d2a12ea1a7ce08be4bf` de `stdlogits/sprout-1.1` con la variante `nano-DBC-s1`.
-
-La conversión a 4 bits se documentada mediante `browser-runtime/convert_q4_artifacts.py` del repositorio `stdlogits/drowse.ai`, que aplica GPTQ con grupos de 32 y una escala float16 por grupo. Las proyecciones `a_proj` y `b_proj` de DeltaNet y los mapas bilineales permanecen en float16. El paquete de geometría (estadísticas neutras y variedades conceptuales por contexto) se ajusta con melatonin mediante `webui/scripts/build-hosted-whitener.mjs`. No hay datos sobre volumen o composición del dataset de entrenamiento, ni sobre técnicas de alineación como RLHF o DPO.
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Los artefactos de interpretabilidad se ajustaron sobre FineWeb-Edu (`sample-10BT`, revisión `87f09149`): el paquete de atención cubre canales de query y key del modelo y se derivó de 1200 pasajes de 256 tokens; los manifiestos registran el corpus exacto y su hash. El motor de ejecución es melatonin, el motor WebGPU de drowse.
 
 ## Capacidades
-
-- Generación de texto por completado (raw completion): el modelo no está presentado como instructivo ni ajustado con instrucciones.
-- Ejecución en navegador mediante WebGPU con el motor melatonin.
-- Interpretabilidad y direccionamiento en tiempo de generación: el motor lee y dirige la activación, apoyándose en las lentes R y S del repositorio hermano de instrumentos.
-- Geometría de conceptos por contexto: el paquete de geometría incluye variedades conceptuales por defecto para cada longitud de contexto (2048 y 4096).
-- Dos ventanas de contexto conmutables: 2048 y 4096 tokens.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Generación de texto en modo de autocompletado puro (raw completion), sin formato de chat ni seguimiento de instrucciones documentado.
+- Contexto de 2048 y 4096 tokens, en dos configuraciones.
+- Interpretabilidad nativa: lentes R y S ajustadas por drowse sobre las activaciones del modelo (R lee a qué predispone un vector; S, qué tokens de entrada parece haber leído).
+- Neuronas de atención: cada canal de query y key se expone como una neurona con los tokens sobre los que disparó con más fuerza y los que estaban en el otro extremo.
+- Dirección y lectura del modelo en tiempo de generación desde el navegador mediante WebGPU.
+- Tool calling / function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
 - Capacidades multilingües: no disponible.
-- Capacidades de visión, audio o modo pensamiento: no disponibles.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
-
-- Demostraciones interactivas de interpretabilidad: cargar el modelo y las lentes en drowse.ai para visualizar y manipular la activación durante la generación, algo posible porque el paquete incluye estadísticas neutras y variedades conceptuales.
-- Exploración de direccionamiento de concepts: aplicar perturbaciones en las variedades conceptuales para observar cómo cambian las continuaciones, aprovechando que el motor lee y dirige el modelo en marcha.
-- Evaluación de cuantización extrema en navegador: comparar comportamientos con 2048 y 4096 tokens de contexto para medir la degradación de un esquema q4f32 frente al modelo base sin cuantizar.
-- Investigación de arquitecturas híbridas con DeltaNet: estudiar cómo un mecanismo DeltaNet de bajo coste (proyecciones mantenidas en float16) se comporta frente a alternativas en una ventana de 4K tokens.
-- Prototipado de herramientas en cliente sin servidor: generar texto directamente en el navegador del usuario, con verificación de integridad por SHA-256 gestionada por el catálogo de drowse.ai, sin enviar datos a una API.
-- Educación y divulgación: mostrar en una charla o tutorial el ciclo completo de cuantización GPTQ en grupos de 32 con escalas float16 y su efecto en la calidad de un modelo pequeño.
+- Ejecución local en navegador sin servidor: integrar el paquete con el motor melatonin para autocompletar texto dentro de una aplicación web, aprovechando que la inferencia ocurre en WebGPU y los pesos se descargan verificados por SHA-256 contra una revisión inmutable.
+- Investigación de interpretabilidad de mecanismos: usar las neuronas de atención y las lentes R y S para analizar qué tokens activan cada canal de query y key y qué predisposición tiene un vector de activación, sin infraestructura de servidor.
+- Educacion y demostraciones de mecanística en el aula: al ser un modelo nano de ~0,7 GB y con artefactos de interpretabilidad publicados, permite inspeccionar el comportamiento interno en un portátil con GPU compatible.
+- Prototipado de herramientas de lectura y edición de activaciones: construir interfaces que lean y dirijan la generación en tiempo real, sirviéndose de las estadísticas neutras y de las variedades de conceptos por defecto incluidas en el paquete de geometría.
+- Evaluación de cuantización GPTQ en entornos de cómputo de bajo presupuesto: comparar la calidad de `q4f32_1` frente al modelo fuente sprout-1.1 en tareas de autocompletado con contexto de 2048/4096 tokens.
+- Reproducción de artefactos: verificar hashes y comparar con el script de conversión `browser-runtime/convert_q4_artifacts.py` y el manifiesto de `hosted-pack-artifacts.json` para auditar cadenas de suministro de modelos en el navegador.
+- Complemento de búsqueda o completado de plantillas de texto con privacidad local: al no requerir backend, encaja en escenarios donde el texto no debe salir del dispositivo, aceptando las limitaciones de un modelo base pequeño.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible con exactitud porque no se publica el número de parámetros. El repositorio completo ocupa 0,3 GB, lo que da una cota superior aproximada de memoria para los pesos cuantizados en 4 bits.
-- GPU recomendadas: no disponible. El destino principal es WebGPU en navegador; se requiere un navegador con soporte WebGPU y un adaptador gráfico compatible.
-- Cabe en GPU consumer: previsiblemente sí dado el tamaño del repositorio (0,3 GB), aunque no hay listado oficial de dispositivos validados.
-- Opciones de despliegue: motor melatonin (WebGPU) a través de drowse.ai; vLLM, llama.cpp, Ollama y TGI no están documentados para este formato de artefacto.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 0,7 GB de artefactos y pesos de 4 bits, cabe en GPUs de gama media y en la mayoría de portátiles con WebGPU.
+- GPU recomendadas: no disponible en la información proporcionada. El requisito real es un navegador con soporte WebGPU y el motor melatonin.
+- Cabe en consumer GPU: sí, por tamaño de artefactos; no se especifican modelos concretos.
+- Opciones de despliegue: motor melatonin (WebGPU, en navegador) mediante drowse.ai; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Ejecucion en navegador | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drowse-web-sprout-1.1-btga-bgdn-nano | no disponible | 2048 y 4096 tokens | mixed-artifact-licenses | Sí, vía WebGPU con melatonin | no disponible |
-| stdlogits/sprout-1.1 | no disponible | no disponible | no disponible | No consta | no disponible |
-| Modelos comparables de otra familia | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa con alternativas de la misma categoría no está disponible en la información consultada; no se han identificado modelos de referencia documentados con los mismos artefactos de interpretabilidad y ejecución en navegador.
+| stdlogits/drowse-web-sprout-1.1-btga-bgdn-nano | no disponible (repo 0,7 GB) | 2048 / 4096 | sin benchmarks publicados | mixed-artifact-licenses | Hugging Face y catálogo de drowse.ai |
+| stdlogits/sprout-1.1 | no disponible | no disponible | sin benchmarks publicados | no disponible | Hugging Face |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Modelo base de completado: no está ajustado para instrucciones ni diálogo, por lo que puede producir continuaciones incoherentes en formatos de conversación.
-- Riesgo de alucinación habitual en modelos de completado sin alineación documentada; no hay datos de evaluación que lo cuantifiquen.
-- Idiomas soportados no documentados: no se puede asumir un buen comportamiento en castellano ni en otros idiomas.
-- Contexto limitado a 2048 o 4096 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Parámetros totales desconocidos: dificulta planificar presupuestos de memoria y rendimiento.
-- Licencia mixta por componente (`mixed-artifact-licenses`): es obligatorio revisar `LICENSES.md` antes de cualquier uso comercial o redistribución, ya que los pesos, el tokenizador y el paquete de geometría pueden tener condiciones distintas.
-- Distribución pensada para drowse.ai: los artefactos se instalan mediante el catálogo de la aplicación, que fija una revisión inmutable y verifica el SHA-256 de cada archivo; usarlos fuera de ese flujo no está documentado.
-- Dependencia del repositorio hermano de instrumentos para las lentes R y S: sin él, las funciones de interpretabilidad no están disponibles.
-- No se documentan resultados de benchmarks, por lo que no hay evidencia pública de calidad frente a alternativas.
-- Estado de adopción nulo en el momento de consulta (0 descargas, 0 valoraciones), lo que implica poca validación comunitaria.
+- Es un modelo base de autocompletado: no está alineado para seguir instrucciones ni para conversar, por lo que puede producir continuaciones irrelevantes o incoherentes en tareas de chat.
+- Sesgos conocidos: no disponibles; al ser un modelo pequeño cuantizado a 4 bits, es esperable degradación frente al modelo original en precisión y cobertura, aunque no se han publicado mediciones.
+- Riesgo de alucinación y de continuaciones factualmente falsas: no se ha documentado el entrenamiento ni evaluaciones de seguridad.
+- Limitación de contexto: el contexto es reducido (2048 o 4096 tokens), y no se especifica comportamiento más allá de esas ventanas.
+- Idiomas: no disponible; no se puede asumir soporte multilingüe.
+- Licencia: `mixed-artifact-licenses` por componente; es obligatorio revisar LICENSES.md antes de cualquier uso comercial, ya que las condiciones pueden variar entre pesos, tokenizador y paquetes de geometría.
+- Los artefactos son específicos del motor melatonin y del catálogo de drowse.ai; no son directamente portables a otros motores de inferencia sin conversión.
+- La distribución está pensada para descargarse desde el catálogo de drowse.ai con verificación SHA-256 contra revisiones inmutables; otros canales pueden no ofrecer las mismas garantías.
+- Los paquetes de lentes y neuronas se ajustaron sobre FineWeb-Edu (muestra de 10B tokens) y pueden no reflejar el dominio de uso del lector.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/stdlogits/drowse-web-sprout-1.1-btga-bgdn-nano
-- Modelo base: https://huggingface.co/stdlogits/sprout-1.1
-- Revisión concreta del modelo base: https://huggingface.co/stdlogits/sprout-1.1/tree/2624abaa9bf644efb3285d2a12ea1a7ce08be4bf
-- Repositorio de instrumentos (lentes R y S): https://huggingface.co/stdlogits/drowse-web-sprout-1.1-btga-bgdn-nano-instruments
-- Licencias: https://huggingface.co/stdlogits/drowse-web-sprout-1.1-btga-bgdn-nano/blob/main/LICENSES.md
+- Modelo base stdlogits/sprout-1.1: https://huggingface.co/stdlogits/sprout-1.1
+- Revisión fijada del modelo base: https://huggingface.co/stdlogits/sprout-1.1/tree/2624abaa9bf644efb3285d2a12ea1a7ce08be4bf
+- Aplicación drowse.ai: https://drowse.ai
 - Motor melatonin (WebGPU): https://github.com/stdlogits/melatonin
 - Repositorio drowse.ai: https://github.com/stdlogits/drowse.ai
-- Aplicación drowse.ai: https://drowse.ai
+- Licencias del paquete: https://huggingface.co/stdlogits/drowse-web-sprout-1.1-btga-bgdn-nano/blob/main/LICENSES.md
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

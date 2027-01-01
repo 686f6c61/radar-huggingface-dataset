@@ -2,99 +2,107 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF es un paquete GGUF derivado del modelo Muse-Glimmer-1.5-30B (atribuido a Meta en la model card, sin ser una versión oficial) en su variante ablacionada CHiPS-V2 de la comunidad. Lo publica el usuario 4ltena (Altena Works) como retrofit "Method C GGUF-Direct": los 731 tensores cuantizados en UD-Q5_K_M se copian sin recuantizar y se les añade metainformación KV `noesis_halo.*` junto a un codificador de resúmenes temáticos (`NeuralTopicGistEncoder`) de 2.146.305 parámetros entrenado sobre estados ocultos extraídos directamente del GGUF.
+Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF es una derivación GGUF publicada por el usuario 4ltena (Altena Works) sobre el paquete cuantizado de Kujirachan, que a su vez parte del modelo base Muse-Glimmer-1.5-30B de meta-models. No se trata de un modelo nuevo entrenado desde cero, sino de un empaquetado "Method C": los 731 tensores cuantizados del GGUF original en formato UD-Q5_K_M se conservan bit a bit sin recuantizar y solo se amplía la cabecera GGUF con 16 entradas de metadatos `noesis_halo.*` v2, más un codificador de resumen temático ("gist encoder") de 2.146.305 parámetros empaquetado aparte en `noesis_halo.safetensors`.
 
-El problema que aborda es la gestión de contexto largo en modelos cuantizados: la extensión Noesis-Halo v2 enruta y resume temáticamente el prefijo para recuperar identificadores expulsados cuando la secuencia supera la ventana (la model card verifica la recuperación exacta por encima de 1.024 tokens). Es relevante ahora porque permite aplicar esa técnica sin degradar los pesos cuantizados originales, manteniendo las huellas SHA-256 del upstream.
+La innovación es el mecanismo Noesis-Halo v2, orientado a contexto largo. En lugar de depender solo de la ventana de atención, el sistema extrae estados ocultos al 70% de profundidad (capa 36 de 52, `hidden_size = 6656`) y entrena un `NeuralTopicGistEncoder` (`d_gist = 256`, `d_mid = 64`) que resume la conversación en un vector de 256 dimensiones; ese vector se usa para recuperar identificadores de prefijo que han salido de la ventana. Con este codificador dedicado, el Top-5 en WikiText-2 sube de 50,89% a 52,68% y el Top-1 en OpenFrontier-10K de 5,36% a 9,82% frente al gist "stock" reutilizado.
 
-El modelo es de generación de texto conversacional, está etiquetado como multilingüe (inglés y japonés declarados explícitamente) y se distribuye bajo una licencia compuesta: MITNC-1.0 para el empaquetado y el codificador de Altena Works, y Apache-2.0 más una política de uso para los pesos upstream.
+Es relevante ahora porque propone una ruta de bajo coste para conceder memoria efectiva de largo plazo a un GGUF de 30B sin reentrenar los pesos y sin tocar su cuantización. Conviene leerlo con cautela: el nombre "30B" aparece en el identificador, pero el recuento de parámetros no está verificado y la model card no infiere VRAM ni tamaño de pesos a partir de él. Además, el modelo hereda la condición de "abliterated" (edición de pesos para suprimir el rechazo) del upstream, con el riesgo de comportamiento que eso implica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Muse-Glimmer; modelo base de 52 capas según los manifiestos de la model card) |
-| Parámetros totales | Nombre del modelo: 30B (recuento no verificado); el codificador noesis_halo añade 2.146.305 parámetros |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Etiquetado long-context; se verifica manejo de desbordes superiores a 1.024 tokens mediante Noesis-Halo v2. Longitud nativa no disponible |
-| Tipos de cuantización | UD-Q5_K_M (la documentación del upstream menciona además una variante INT4 separada) |
-| Idiomas soportados | Inglés (en), japonés (ja), multilingüe |
-| Licencia | MITNC-1.0 (LicenseRef-MITNC-1.0) para el empaquetado, codificador y derivados de Altena Works; pesos upstream bajo Apache-2.0 y USAGE_POLICY.md |
-| Formato de pesos | GGUF (17,88 GiB, 731 tensores) más noesis_halo.safetensors (8,21 MiB, 5 tensores) y ficheros JSON de configuración y verificación |
+| Arquitectura | Transformer decoder (upstream Muse-Glimmer-1.5; 52 capas según la referencia a "layer 36 / 52" de la model card) |
+| Parametros totales | no disponible (el recuento del identificador "30B" no está verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (se menciona "long-context" y una prueba con desbordamiento de más de 1.024 tokens) |
+| Tipos de cuantizacion | UD-Q5_K_M (Q5_K_M "unsloth dynamic") en el GGUF principal; sin recuantización respecto al upstream |
+| Idiomas soportados | en, ja, multilingüe (según etiquetas y cabecera de la model card) |
+| Licencia | MIT para el empaquetado y el codificador de Altena Works; pesos upstream bajo Apache-2.0 y `USAGE_POLICY.md` |
+| Formato de pesos | GGUF (`Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-UD-Q5_K_M-noesis-halo-v2.gguf`, 17,88 GiB / 19.194.299.936 bytes) + `noesis_halo.safetensors` (8,21 MiB) |
 
 ## Arquitectura y entrenamiento
 
-Es un transformer denso de la familia Muse-Glimmer de 30B, cuya variante CHiPS-V2 ablacionada edita 13 tensores de peso en las capas 18 a 31 (según la model card). Sobre esa base GGUF ya cuantizada en UD-Q5_K_M (16 KVs de metainformación añadidos), el autor aplica el método Noesis-Halo v2: una extensión de inferencia que mantiene un resumen temático del contexto mediante un codificador dedicado (`NeuralTopicGistEncoder`, hidden=6656 → d_gist=256, d_mid=64, tap_layer=36) que toma los estados ocultos al 70% de profundidad (capa 36 de 52).
+El artefacto es un retrofit, no un entrenamiento completo. Los 731 tensores cuantizados del `Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-UD-Q5_K_M.gguf` (SHA-256 `ea9c8dab608112d803c0f16eb235afc82424f955910e1962a3dfca6c39e1b33d`) se copian literalmente, sin deserializar ni volver a cuantizar, y solo se añaden 16 pares clave-valor `noesis_halo.*` v2 y la etiqueta `noesis-halo-v2` en la cabecera GGUF. El sufijo "CHiPS-Abliterated-V2" procede del upstream y describe una edición de 13 tensores repartidos entre las capas 18 y 31; esa edición no la realiza este repositorio.
 
-El entrenamiento del codificador se realizó exclusivamente sobre estados ocultos extraídos del GGUF cuantizado con `llama-noesis-tap-dump`, usando WikiText-2 train y OpenFrontier-10K sin datos de QA ni de diálogo (672 pares). Los resultados reportados muestran mejoras respecto a reutilizar el codificador del modelo INT4 base: 52,68% frente a 50,89% en Top-5 de WikiText-2 (+1,79 pt), 9,82% frente a 5,36% en Top-1 de OpenFrontier-10K (+4,46 pt) y 31,25% frente a 25,89% en Top-5 (+5,36 pt). No se documentan en la información proporcionada detalles del entrenamiento original de Muse-Glimmer-1.5-30B (tokens, composición del dataset ni métodos de alineación como RLHF o DPO).
+El único componente entrenado de nuevo es el `NeuralTopicGistEncoder` de CHiPS-V2, de 2.146.305 parámetros, empaquetado en `noesis_halo.safetensors`. Se entrenó tomando estados ocultos de la capa 36 (70% de profundidad, `hidden_size = 6656`) extraídos directamente del GGUF cuantizado mediante la utilidad `llama-noesis-tap-dump`, sobre WikiText-2 de entrenamiento y OpenFrontier-10K limpio (sin Claude), en 672 pares y sin datos de QA ni de diálogo de benchmarks. El resultado es un codificador de gist con `tap_layer = 36`, `d_gist = 256` y `d_mid = 64`, configurado con un adaptador "Strict Total-O(1)" documentado en `noesis_halo_adapter_config.json`.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe (inglés y japonés declarados).
-- Gestión de contexto largo con Noesis-Halo v2: enrutamiento temático y resumen para recuperar información expulsada de la ventana.
-- Compatibilidad con `llama-cpp` y con el servidor `llama-server` de la bifurcación `llama.cpp-noesis`, incluyendo endpoints compatibles.
-- Etiquetado "abliterated", lo que indica que la variante CHiPS-Abliterated-V2 ha eliminado o reducido los mecanismos de rechazo del modelo base.
-- Soporte de cuantizaciones preparadas para inferencia en CPU/GPU híbrida vía offload de capas.
-- No se documenta soporte de visión, audio, tool calling ni agentes en la información disponible.
+- Generación de texto autorregresiva en inglés, japonés y multilingüe, con orientación conversacional (etiqueta `conversational`).
+- Memoria de contexto largo mediante el mecanismo Noesis-Halo v2: recuperación de identificadores de prefijo expulsados de la ventana, verificado en un flujo de desbordamiento de más de 1.024 tokens.
+- Variante "abliterated": los pesos upstream han sido editados para suprimir los mecanismos de rechazo, lo que cambia el comportamiento de seguridad por defecto.
+- Ejecución en llama.cpp mediante un motor específico (`Altena-Works/llama.cpp-noesis`, C++17/CUDA) que carga automáticamente el gist encoder (`gist_encoder_attached: true`, `gist_d_vec: 256`).
+- Etiquetas `strict-o1` y `long-context` declaradas por el autor; no se documenta en la información disponible a qué se refiere exactamente `strict-o1` más allá del nombre del adaptador "Strict Total-O(1)".
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de visión o audio: no disponible (el pipeline es `text-generation`).
+- Modo de razonamiento extendido: no disponible (la model card no menciona "etiquetas think").
 
 ## Casos de uso
 
-- **Conversaciones con contexto largo en local**: el modelo puede mantener diálogos extensos y recuperar identificadores del prefijo tras desbordar la ventana gracias a Noesis-Halo v2, verificado por encima de 1.024 tokens, con inferencia en un equipo con GPU de 16 GB y offload a CPU.
-- **Asistentes en japonés e inglés**: al declarar ambos idiomas y un perfil multilingüe, sirve para atención al usuario o documentación técnica bilingüe en producción sin modelos separados por idioma.
-- **Generación de texto sin filtros en entornos controlados**: la naturaleza abliterada del modelo reduce los rechazos artificiales, útil para estudios de seguridad, red teaming o generación creativa sin moderación rígida dentro de un uso investigador.
-- **Investigación sobre gestión de contexto**: el paquete permite reproducir y comparar el efecto de Noesis-Halo v2 frente al modelo base sin recuantizar pesos, con ficheros de verificación SHA-256 y manifiestos machine-readable incluidos.
-- **Despliegue con llama-server compatible con OpenAI**: los tags `endpoints_compatible` y `conversational` permiten integrarlo detrás de APIs existentes en una arquitectura híbrida GPU/CPU con `-ngl` para repartir capas.
-- **Procesamiento de documentos técnicos extensos**: la combinación de Q5_K_M (17,88 GiB) y un resumen temático de 256 dimensiones permite clasificar y resumir documentos largos sin memoria explícita del prefijo completo.
-- **Prototipos de recuperación semántica de turnos**: el codificador de 2,1M de parámetros que produce el gist a partir de la capa 36 puede reutilizarse para indexar o enrutar fragmentos temáticos en el contexto.
+- Asistentes conversacionales de sesiones largas: el gist encoder resume la conversación en un vector de 256 dimensiones y permite recuperar referencias que ya salieron de la ventana, lo que resulta útil en chat multi-turno donde el usuario vuelve a mencionar datos introducidos mucho antes.
+- Procesado de documentos extensos en local: con un GGUF de 17,88 GiB y cuantización Q5_K_M, el modelo cabe en una configuración con una GPU de 16 GB más offload a CPU, lo que permite analizar documentos técnicos sin salida a servicios en la nube.
+- Resumen temático y recuperación de contexto en agentes: el `NeuralTopicGistEncoder` ofrece una señal de routing de 0,0807 ms por paso, adecuada para decidir qué fragmento de historial debe reinyectarse en el prompt antes de cada generación.
+- Servidores de inferencia con persistencia de prefijo: el mecanismo de recuperación de identificadores evictos puede usarse en backends de chat que comparten contexto entre peticiones, reduciendo la necesidad de reenviar todo el historial.
+- Evaluación de técnicas de memoria explícita para LLM: con dos puntos de referencia reproducibles (WikiText-2 Top-5 = 52,68%; OpenFrontier-10K Top-1 = 9,82%) y un manifiesto `gguf_verification.json`, el repositorio sirve como banco de pruebas para comparar métodos de compresión de contexto.
+- Investigación en seguridad de modelos "abliterated": la variante suprimida de rechazo permite estudiar empíricamente el efecto de la edición de pesos en capas 18–31 sobre el comportamiento de negativa, siempre que el despliegue se haga bajo un entorno controlado.
+- Generación de texto en japonés e inglés en entornos con recursos limitados: el perfil multilingüe declarado cubre tareas de traducción y redacción en ambos idiomas sin requerir GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas de validación de la calidad del codificador de resúmenes temáticos:
+Los únicos resultados publicados corresponden a la validación interna del gist encoder de CHiPS-V2 frente al gist reutilizado del modelo INT4 base, no a benchmarks generales de razonamiento o código:
 
 | Codificador de gist | WikiText-2 Top-5 | OpenFrontier-10K Top-1 | OpenFrontier-10K Top-5 |
 |---|---|---|---|
-| Gist del modelo INT4 base (reutilizado) | 50,89% | 5,36% | 25,89% |
+| Gist "stock" de Muse-Glimmer-1.5-30B-INT4 (reutilizado) | 50,89% | 5,36% | 25,89% |
 | Gist dedicado CHiPS-V2 Method C (incluido) | 52,68% (+1,79 pt) | 9,82% (+4,46 pt) | 31,25% (+5,36 pt) |
+
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: 17,88 GiB de pesos GGUF en Q5_K_M; en la verificación E2E con `-ngl 38` se usaron 12,88 GiB de VRAM (incluidos 74 MiB de KV) más 5,81 GiB de RAM cuando parte de las capas quedan en CPU.
-- **GPU recomendadas**: la prueba de referencia se ejecuta con una RTX 5070 Ti de 16 GB y offload a CPU. GPUs de 24 GB o superiores (RTX 4090, A100, H100) permiten cargar más capas o toda la cuantización.
-- **¿Cabe en GPU de consumo?**: sí, en GPUs de 16 GB y superiores con offload de capas (`-ngl`); el requisito de RAM adicional será de alrededor de 6 GiB en configuraciones parciales.
-- **Opciones de despliegue**: `llama-server` de Altena-Works/llama.cpp-noesis (necesario para leer la metainformación noesis_halo.* v2); el GGUF también es compatible con llama.cpp estándar aunque sin el enrutamiento de halo.
-- **Latencia y throughput**: 32,0 tok/s de prompt y 6,4 tok/s de generación en la configuración verificada (-ngl 38, RTX 5070 Ti + CPU).
+- VRAM estimada: el autor reporta una ejecución verificada con 12,88 GiB de VRAM incluyendo 74 MiB de KV cache, más 5,81 GiB de RAM de host con `-ngl 38`.
+- GPU recomendadas: RTX 5070 Ti de 16 GB es la configuración verificada; cualquier GPU con 12–16 GB y soporte CUDA puede servir con el mismo nivel de offload.
+- Cabe en GPU de consumo: sí, con offload parcial de capas a CPU y RAM de al menos 6 GB adicionales.
+- Opciones de despliegue: `Altena-Works/llama.cpp-noesis` con `llama-server` (el autor facilita el arranque rápido); el GGUF es estándar y puede cargarse con otras builds de llama.cpp, pero sin las ventajas del gist encoder ni de las claves `noesis_halo.*`.
+- Latencia y rendimiento medidos: 32,0 tok/s de preproceso y 6,4 tok/s de generación en la configuración RTX 5070 Ti + offload; el routing de gist tarda 0,0807 ms (`last_route_ms`).
+- Almacenamiento: 17,88 GiB para el GGUF y 8,21 MiB para `noesis_halo.safetensors`, que debe colocarse en el mismo directorio que el `.gguf`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF | 30B (nombre) + 2,1M gist | Long-context con Halo v2, verificado >1.024 tokens | Métricas del gist: 52,68% WT2 Top-5; benchmarks generales no disponibles | MITNC-1.0 + Apache-2.0 upstream | HF (0 descargas, 0 likes) |
-| Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-GGUF | 30B (nombre) | No disponible | No disponible | No disponible | HF (origen del GGUF) |
-| unsloth/Muse-Glimmer-1.5-30B-GGUF | 30B (nombre) | No disponible | No disponible | No disponible | HF (quantizaciones estándar) |
-| meta-models/Muse-Glimmer-1.5-30B | 30B (nombre) | No disponible | No disponible | No disponible | HF (modelo base) |
-| 4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF | 30B (nombre) | No disponible | Gist 50,89% WT2 Top-5 con el gist base | No disponible | HF (variante INT4 del mismo autor) |
-
-No hay datos suficientes para comparar rendimiento general, latencia ni calidad conversacional frente a otros modelos de 30B de la misma categoría.
+| Este repositorio (noesis-halo v2, Method C) | no disponible (nombre "30B" sin verificar) | no disponible ("long-context") | WikiText-2 Top-5 52,68%; OpenFrontier-10K Top-1 9,82% | MIT (empaquetado); Apache-2.0 (pesos upstream) | Hugging Face, GGUF, 560 descargas |
+| Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-GGUF | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face, GGUF (fuente de este retrofit) |
+| 4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF | no disponible | no disponible | gist reutilizado: WikiText-2 Top-5 50,89% | no disponible en la información | Hugging Face, GGUF (INT4) |
+| unsloth/Muse-Glimmer-1.5-30B-GGUF | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face, GGUF |
 
 ## Limitaciones y advertencias
 
-- **No es una versión oficial**: la model card excluye explícitamente cualquier relación oficial con Meta, Unsloth o Kujirachan; es un derivado comunitario.
-- **Modelo abliterado**: la eliminación de mecanismos de rechazo implica mayor riesgo de generar contenido sensible que el modelo base; requiere evaluaciones de seguridad antes del uso en producción.
-- **Riesgo de alucinación**: no se reportan evaluaciones de fidelidad factual; los modelos abliterados no están alineados para corregir contenidos no deseados.
-- **Contexto**: aunque se etiqueta long-context y se verifica recuperación tras el desborde, la longitud nativa máxima no está documentada.
-- **Idiomas**: solo inglés y japonés están declarados explícitamente; el tag "multilingual" no detalla el resto de coberturas, por lo que el comportamiento en castellano u otros idiomas no está garantizado.
-- **Licencia compuesta**: el empaquetado y el gist bajo MITNC-1.0 pueden tener restricciones propias (no detalladas en la información disponible), mientras que los pesos siguen Apache-2.0 y una política de uso (USAGE_POLICY.md); revisa ambos textos antes de un uso comercial.
-- **Dependencia del runtime**: las funciones Noesis-Halo v2 solo operan con `Altena-Works/llama.cpp-noesis`, un fork concreto; con llama.cpp estándar el modelo funciona como GGUF normal sin las ventajas de enrutamiento de halo.
-- **Popularidad y mantenimiento**: el repositorio tenía 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni de soporte continuado.
+- "Abliterated": los pesos upstream han sido modificados para suprimir negativas, por lo que el modelo puede responder a peticiones que otros modelos rechazarían; no está pensado para producción sin filtros adicionales.
+- No es un lanzamiento oficial de Meta, Unsloth ni Kujirachan; el autor lo declara explícitamente.
+- Riesgo de alucinación estándar en modelos cuantizados con recuperación basada en gist: el vector de 256 dimensiones puede coincidir con temas superficialmente similares y recuperar un prefijo incorrecto. Con un Top-1 del 9,82% en OpenFrontier-10K, la tasa de acierto es baja y la recuperación debe tratarse como un mecanismo de ayuda, no como un sistema de memoria fiable.
+- El recuento de parámetros no está verificado; no debe asumirse que el modelo tenga exactamente 30B ni dimensionar VRAM a partir del nombre del repositorio.
+- La cuantización es UD-Q5_K_M, de la línea "unsloth dynamic"; mezclar capas con distintos niveles de precisión puede degradar tareas específicas sin que el autor publicara comparativa.
+- El beneficio del gist encoder requiere `llama.cpp-noesis` y la carga del `noesis_halo.safetensors`; con builds estándar de llama.cpp el GGUF se comporta como el upstream, sin las ventajas de Noesis-Halo v2.
+- Licencia dual: el empaquetado es MIT, pero los pesos upstream siguen bajo Apache-2.0 y `USAGE_POLICY.md`, cuyos términos deben revisarse antes de cualquier uso comercial.
+- Soporte idiomático declarado solo para inglés y japonés más "multilingual" genérico; no hay evaluación publicada en castellano.
+- No se han publicado benchmarks de calidad general (MMLU, HumanEval, GSM8K), por lo que la idoneidad para tareas de código, matemáticas o razonamiento no está acreditada.
+- El repositorio tiene 0 likes y 560 descargas en el momento de la consulta: ecosistema pequeño y sin validación independiente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF
-- Modelo base (CHiPS-Abliterated-V2 GGUF): https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-GGUF
+- Modelo base (GGUF upstream): https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-GGUF
 - GGUF upstream de Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Modelo base meta-models: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Variante INT4 de Noesis-Halo v2: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF
-- Implementación oficial de Noesis-Halo v2: https://github.com/Altena-Works/Noesis-Halo
+- Modelo original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Implementación y runtime Noesis-Halo v2: https://github.com/Altena-Works/Noesis-Halo
 - Motor de inferencia llama.cpp-noesis: https://github.com/Altena-Works/llama.cpp-noesis
-- Licencia MITNC-1.0: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF/blob/main/LICENSE
-- Licencia Apache-2.0 upstream: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF/blob/main/LICENSE-APACHE-2.0
-- Política de uso upstream: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF/blob/main/USAGE_POLICY.md
+- Release INT4 con Noesis-Halo v2: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF
+- Licencia MIT del empaquetado: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF/blob/main/LICENSE
+- Licencia Apache-2.0 de los pesos upstream: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF/blob/main/LICENSE-APACHE-2.0
+- Política de uso: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF/blob/main/USAGE_POLICY.md
+- GGUF principal: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF/blob/main/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-UD-Q5_K_M-noesis-halo-v2.gguf
+- Codificador de gist: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF/blob/main/noesis_halo.safetensors
+- Configuración del adaptador: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF/blob/main/noesis_halo_adapter_config.json
+- Manifiesto de verificación GGUF: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-noesis-halo-v2-GGUF/blob/main/gguf_verification.json

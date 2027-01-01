@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/56m__Dumb-1.2-Preview-0618",
+  "slug": "slm-records-56m__dumb-1-2-preview-0618",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/56m__Dumb-1.2-Preview-0618",
+  "created_at": "2026-12-31T20:46:21.000Z",
+  "updated_at": "2026-12-31T20:46:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "small",
+    "30M",
+    "slm",
+    "micro",
+    "dumb",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 34611072,
+  "parameters_human": "34.6M",
+  "storage_bytes": 138597804,
+  "storage_human": "139 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

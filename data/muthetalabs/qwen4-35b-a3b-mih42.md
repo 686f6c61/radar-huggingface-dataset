@@ -2,111 +2,83 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Mih42 es un recorte cuantizado del modelo multimodal Qwen4-35B-A3B de Qwen, publicado por MuThetaLabs el 23 de diciembre de 2026. Se trata de un modelo de arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, del que se ha conservado intacta la torre de vision en BF16 nativo (`visual.*`), embeddings, proyecciones de atencion y del backbone linear-recurrent, routers, normas y expertos compartidos.
+Qwen4-35B-A3B-Mih42 es un paquete de cuantización desarrollado por MuThetaLabs sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos. Su propósito es hacer viable la ejecución del modelo en GPUs de consumo de entre 8 y 24 GB y en Macs con Apple Silicon de 16 GB, manteniendo la torre de visión nativa sin cuantizar y la capa de atención en precisión completa.
 
-El aporte del autor es el formato de cuantizacion propietario `MIH1` (`TQT-c2`), un esquema trellis zero-LUT con solver Damped-TAP, disenado para comprimir los expertos enrutados y servir contextos de 64K a 4M tokens en GPUs de consumo de 8 a 24 GB y en Apple Silicon de 16 GB sin swap del sistema operativo. Se publican cuatro niveles de calidad (`kv=4` a `kv=8`) que van de 7,97 GiB a 15,47 GiB de pesos.
+La propuesta diferencial es el códec propietario Mih1, integrado en el motor de inferencia Haro Engine (Apache-2.0), que combina paginación de KV con memoria constante y decodificación especulativa DFlash2. Según el autor, esto permite escalar el contexto hasta 4 millones de tokens sin degradar latencia ni consumo de VRAM, y sostener 175 tokens por segundo en un contexto de 4M sobre una RTX 3090 de 250 W.
 
-La relevancia inmediata radica en que permite ejecutar un MoE multimodal de 35B en hardware de consumo con soporte de razonamiento extendido (modo thinking), decodificacion especulativa externa mediante `DFlash2` y un runtime propio (`Haro Engine`) con kernels CUDA para `sm_75`, `sm_86`, `sm_89` y `sm_120` y kernels Metal para Apple. La licencia Apache-2.0 facilita su integracion comercial, aunque el modelo base declarado no esta verificado de forma independiente.
+Con licencia Apache-2.0 y publicaciones recientes (diciembre de 2026), el modelo resulta relevante para desarrolladores que necesitan inferencia multimodal de contexto largo en hardware modesto, aunque su ecosistema de ejecución depende exclusivamente de herramientas del mismo autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con backbone linear-recurrent y torre de vision nativa BF16 |
-| Parametros totales | 35B (segundo `Qwen4-35B-A3B`) |
-| Parametros activos | 3B (segundo `Qwen4-35B-A3B`) |
-| Longitud de contexto | 64K a 4M tokens segun tier y runtime (RULER-13 evaluado hasta 256K) |
-| Tipos de cuantizacion | `MIH1` (`TQT-c2`), cuatro tiers: `kv=4` (2,125 bpw), `kv=5` (2,625 bpw), `kv=6` (2,833 bpw), `kv=8`; BF16 nativo en `visual.*` |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos) con torre de visión nativa |
+| Parametros totales | 35.000 millones |
+| Parametros activos | 3.000 millones |
+| Longitud de contexto | Hasta 4M tokens (3,2M verificados en RTX 3090); `--max-context` configurable en Haro Engine; `max-tokens` de 131.072 en el ejemplo de arranque |
+| Tipos de cuantizacion | Formato propietario `.mih` (codec Mih1) en cuatro niveles: Ultra-24GB (15,5 GB), Pro-24GB (11,7 GB), Balanced-16GB (9,8 GB), Lite-8GB (8,0 GB). Embeddings, capas de atención/recurrentes y visión nativa se mantienen en precisión completa |
+| Idiomas soportados | No disponible (la model card no enumera idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.mih` (formato propietario `MIH1`), empaquetado en repositorio de 71,5 GB |
+| Formato de pesos | `.mih` (overlay cuantizado) sobre GGUF base (`qwen4_T1_all_q8_0.gguf`) y proyector de visión GGUF BF16 (`mmproj-BF16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen4-35B-A3B`, un transformer MoE con 35B totales y 3B activos por token que incorpora conexiones linear-recurrent en el spine y una torre de vision nativa. MuThetaLabs no reentrena el modelo: cuantiza unicamente los expertos enrutados en formato `MIH1` y deja sin tocar embeddings, atencion, proyecciones recurrentes, routers, normas, expertos compartidos y vision BF16, para limitar la degradacion. La cuantizacion usa el solver Damped-TAP, inspirado en el math de Fisher-probe y Kronecker LDLQ de FITQ 2.0 (Apache-2.0, Morrowmake), pero con formato trellis zero-LUT original. El codec se acompania de 146 gates publicos en Lean 4.36.0 y 7.611 teoremas demostrados, lo que da una garantia formal parcial sobre las operaciones.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos: 35.000 millones de parámetros totales con 3.000 millones activos por token, lo que reduce drásticamente el coste computacional por inferencia frente a un modelo denso del mismo tamaño. La model card menciona explícitamente "attention/recurrent layers", lo que sugiere componentes recurrentes o de atención lineal en el bloque base, aunque no se detalla la proporción ni la configuración de expertos.
 
-En el plano de inferencia, el runtime `Haro Engine` v1.1.0 anade tres innovaciones: Split-MoE host-RAM mirror para repartir expertos entre host y GPU en GPUs de 8 a 16 GB, Two-Tier Splat-KV para comprimir la KV cache (500,8 MiB a 64K frente a 9.216 MiB en BF16, 18,40 veces menos), y decodificacion especulativa con drafter externo `DFlash2`. Las evaluaciones publicadas usan decodificacion greedy (`temperature = 0`, `seed = 0`), modo thinking activo, `max_tokens = 131.072` y topes de potencia de hardware. No consta informacion detallada sobre el dataset de entrenamiento original del modelo base (numero de tokens, composicion, RLHF/DPO), que corresponde a Qwen.
+Esta publicación no ha entrenado el modelo desde cero: es un proceso de cuantización post-entrenamiento sobre Qwen4-35B-A3B. El autor indica que adapta las matemáticas de Fisher y LDLQ de FITQ 2.0 (Apache-2.0) para construir los cuatro packs. No se han publicado datos sobre el corpus de entrenamiento del modelo base, procesos de RLHF o DPO, ni el número de tokens. Las innovaciones técnicas propias son el codec Mih1, la paginación KV de memoria constante del Haro Engine y el borrador de decodificación especulativa DFlash2, todos ejecutados en tiempo de inferencia y no en tiempo de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto razonada con modo thinking activo y ventana efectiva de 64K a 4M tokens segun tier.
-- Razonamiento cientifico avanzado (GPQA Diamond) y resolución de problemas matematicos de competicion (AIME 2024+2025, MATH-500).
-- Generacion de codigo y evaluación en tareas de programacion ejercitable (LiveCodeBench-v6, subconjunto Hard).
-- Vision nativa en BF16: comprensión de imagenes y documentos con MMMU (632/900) y OCRBench v1 (872/1.000).
-- Recuperacion en contexto largo validada con RULER-13 en 64K, 128K y 256K (89,81% / 90,00% / 95,00% en tier Pro).
-- Decodificacion especulativa via drafter externo `DFlash2`, no es capacidad del modelo en si, sino del runtime.
-- Soporte de tool calling/function calling: no se documenta de forma especifica en la model card; corresponde al modelo base y no hay datos explicitos publicados.
-- Soporte de agentes multi-paso: inferido por el modo thinking y el contexto largo, sin evaluacion publicada especifica.
-- Capacidades multilingues: no disponible (campo de idiomas vacio en el repo).
-- Capacidades de audio: no disponibles.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) cuya longitud varía según el nivel de cuantización: los packs de mayor precisión generan aproximadamente la mitad de tokens de razonamiento en preguntas difíciles.
+- Comprensión de imágenes mediante torre de visión nativa intacta en los cuatro packs.
+- Contexto largo: lectura estable de 64K a 4M tokens con recuperación exacta de información (needle recall) verificada hasta 3,2M tokens en una RTX 3090.
+- Cuantización con nombre y nivel propios, independiente del hardware: un mismo overlay se usa en GPU y Mac.
+- Compatibilidad con decodificación especulativa DFlash2 para acelerar la generación.
+- No se documenta soporte explícito de tool calling o function calling en la model card.
+- No se documenta el conjunto de idiomas soportados.
 
 ## Casos de uso
 
-- Razonamiento cientifico y biomedico en estaciones de trabajo con una sola RTX 4090: el tier Pro-24GB entrega 168/198 en GPQA Diamond con 80 W y 143,6 tok/s, lo que permite desplegar benchmarks tipo examen de posgrado en local sin depender de API.
-- Comprension documental y OCR a escala: la torre de vision BF16 nativa con OCRBench 872/1.000 y MMMU 70,2% encaja en pipelines de digitalizacion de facturas, informes tecnicos y tablas escaneadas en GPUs de 24 GB.
-- Asistente de programacion en IDE local: LiveCodeBench-v6 68,00% (Hard 41/80) en tier Pro permite autocompletado, explicacion y refactor en un entorno sin fuga de codigo a la nube.
-- Analisis de repositorios completos o corpus legales largos: los 64K-256K tokens evaluados en RULER-13 con Two-Tier Splat-KV (500,8 MiB para 64K) hacen viable indexar contratos largos o monorepos en 24 GB de VRAM.
-- Despliegue en Mac Mini M4 de 16 GB: el tier Lite-8GB corre al 100% en VRAM con 0 swaps a 40+ tok/s segun el autor, util para demos internas y prototipado en portatiles Apple.
-- Generacion matematica asistida y tutoria: MATH-500 489/500 en tier Pro y AIME 52/60 en Ultra permiten entrenamiento interactivo y resolucion paso a paso con thinking activado.
-- Evaluacion de cuantizacion y research de formatos: los cuatro tiers permiten medir el efecto de `kv=4..8` sobre GPQA y AIME con la misma base, algo interesante para lab de compresion.
-- Atendimiento offline en GPUs de 8-12 GB: con Split-MoE host-RAM mirror el tier Lite cabe en GPUs consumer antiguas y reduce el coste de inferencia en edge.
+- Análisis de repositorios completos: con hasta 4M tokens de contexto, se puede cargar un monorepo grande o una colección de documentos técnicos y hacer preguntas cruzadas sin fragmentación ni recuperación previa, aprovechando el needle recall verificado por el autor.
+- Asistencia en dispositivos con GPU de consumo: los packs Balanced-16GB y Lite-8GB permiten ejecutar el modelo en portátiles con RTX 4060/4070 o Macs de 16 GB, útil para prototipado local y entornos sin acceso a la nube.
+- Revisión de imágenes con contexto largo: la torre de visión nativa permite analizar diagramas técnicos, capturas de pantalla o documentos escaneados junto a una base documental extensa en la misma ventana.
+- Generación asistida de código: los 35B totales y el modo de pensamiento hacen al modelo adecuado para refactorización y depuración de código en pipelines locales, aunque requiere implementar el bucle de herramientas en el cliente al no documentarse tool calling.
+- Procesamiento de contratos o expedientes legales: contexto de millones de tokens con recuperación exacta de cláusulas concretas en un equipo de escritorio.
+- Investigación con decodificación especulativa: el borrador DFlash2 y el motor Haro sirven como banco de pruebas para estudiar el trade-off entre cuantización y calidad en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-| Tier | QuantMark (`70/70`) | GPQA Diamond (`198`) | AIME 2024+2025 (`60`) | LiveCodeBench-v6 (`175`) |
-|---|---|---|---|---|
-| Ultra-24GB (`kv=8`, 15,47 GiB) | 96,34% (KL 0,0373) | 169/198 (85,35%) @ 269,9 tok/s | 52/60 (86,67%) @ 353,6 tok/s | Running |
-| Pro-24GB (`kv=6`, 11,72 GiB) | 93,51% (KL 0,0672) | 168/198 (84,85%) @ 330,1 tok/s | 54/60 (90,0%) | 119/175 (68,00%) |
-| Balanced-16GB (`kv=5`, 9,84 GiB) | 87,26% (KL 0,1363) | 162/198 (81,82%) @ 154,9 tok/s | 51/60 (85,0%) | Queued |
-| Lite-8GB (`kv=4`, 7,97 GiB) | 79,85% (KL 0,2250) | Running | 46/60 (76,67%) @ 185,9 tok/s | Queued |
-
-Notas adicionales publicadas por el autor:
-- Pro-24GB: RULER-13 64K 89,81%, 128K 90,00%, 256K 95,00% (RTX 3090, 250 W). MMMU 632/900 (70,2%), OCRBench v1 872/1.000, MATH-500 489/500 (97,80%). Comparativa con FITQ 2.0: 92,24% a 13,34 GiB.
-- Balanced-16GB detalle por asignatura: Physics 79/86, Chem 71/93, Bio 12/19.
-- Eficiencia de tokens: Balanced consume 5.057.489 tokens en GPQA; Pro 3.995.076 (-21,0%); Ultra 2.745.952 (-45,7%).
-- Splat-KV vs BF16 baseline (`Qwen3-8B`, RTX PRO 6000 96 GB): 96,15% a 500,8 MiB GPU KV frente a 93,85% a 9.216 MiB.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a `METRICS.md` y al dataset `MuThetaLabs/open-eval-receipts` para tablas detalladas, pero los resultados numéricos no se incluyen en el material proporcionado. Los únicos datos cuantitativos disponibles son operativos: 175 tok/s a 4M de contexto en una RTX 3090 de 250 W y 3,2M tokens de contexto cargados y recuperados en esa misma GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada de pesos: 7,97 GiB (Lite), 9,84 GiB (Balanced), 11,72 GiB (Pro), 15,47 GiB (Ultra). Hay que sumar KV cache, activaciones y drafter `DFlash2`.
-- GPU recomendadas por tier: Ultra en RTX 3090/4090/5090 (24 GB+); Pro en RTX 4090/3090 (24 GB) o configuracion Split-MoE 8-16 GB; Balanced en GPUs de 16 GB; Lite en 8-12 GB y Apple Silicon M4 16 GB.
-- Cabe en GPU de consumo: si, en toda la gama RTX 3090/4090/5090 para Ultra y Pro, y en 12-16 GB para Balanced y Lite.
-- Opciones de despliegue: `Haro Engine` v1.1.0 (CUDA `sm_75/sm_86/sm_89/sm_120`, Metal y CPU). No se documentan exportaciones a GGUF, vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: entre 40 y 360 tok/s segun tier y potencia. Ejemplos: Ultra 269,9 tok/s en GPQA con RTX 3090 a 250 W; Pro 330,1-362,8 tok/s en 3090 a 250 W y 143,6-155,0 tok/s en 4090 a 80 W; Lite 185,9 tok/s en AIME con 4090 a 80 W y 40+ tok/s en Mac Mini M4.
+- VRAM estimada para inferencia: 8 GB (Lite), 9,8 GB (Balanced), 11,7 GB (Pro) y 15,5 GB (Ultra), según el tamaño de los packs `.mih`, más el overhead de KV paging del motor Haro.
+- GPU recomendadas: RTX 3090 (validada por el autor a 3,2M de contexto), GPUs de 24 GB como RTX 4090 para el pack Ultra; GPUs de 16 GB para Balanced; GPUs de 8-12 GB para Lite.
+- Cabe en GPU de consumo: sí, en toda la gama RTX 30/40 desde 8 GB, y en Macs con Apple Silicon de 16 GB.
+- Opciones de despliegue: Haro Engine (`haro-server`) con soporte de overlays `.mih`, GGUF base y proyector de visión `mmproj-BF16.gguf`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: 175 tok/s a 4M de contexto en una RTX 3090; el autor afirma velocidad interactiva en portátiles de 80 W y Mac Mini de 16 GB, sin cifras concretas.
+- Calculadora de memoria: `MuThetaLabs/haro-capacity-calculator` en Hugging Face Spaces.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (BF16 original) | 35B (3B activos) | no disponible en la info | baseline del que derivan los tiers Mih | Apache-2.0 | Hugging Face (Qwen) |
-| Qwen4-35B-A3B-Mih42 Pro | 35B (3B activos) | 64K-4M | GPQA 84,85%, AIME 90,0%, LCB-v6 68,0% | Apache-2.0 | Hugging Face (MuThetaLabs) |
-| FITQ 2.0 (cuantizacion comparable) | 35B (3B activos) | no disponible | QuantMark 92,24% a 13,34 GiB | Apache-2.0 | repo de Morrowmake |
-| Qwen3-8B (usado como baseline KV) | 8B denso | 64K | RULER 64K 93,85% (baseline del autor) | Apache-2.0 | Hugging Face (Qwen) |
-
-La comparativa con modelos densos comparables de 8-32B cuantizados (Llama, Qwen) no se puede hacer con rigor porque el autor no publica resultados cruzados contra ellos. Solo se dispone de los propios benchmarks y de las referencias a FITQ 2.0 y Qwen3-8B como baseline de KV cache.
+No se han publicado comparativas directas con modelos equivalentes en la información disponible. El autor menciona FITQ 2.0 como línea base de referencia metodológica, pero no ofrece cifras de rendimiento frente a ella. Al no disponer de resultados de benchmarks comparables ni de especificaciones de alternativas del mismo tamaño y tipo (MoE multimodal de ~35B), no es posible construir una tabla comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion degrada de forma no trivial segun tier: Lite cae de 96,34% a 79,85% en QuantMark, lo que en GPQA supone perder entre 7 y 7 puntos porcentuales respecto a Ultra.
-- Modelo muy reciente (creado el 23 de diciembre de 2026) con 0 descargas y 0 likes en Hugging Face en la fecha de publicacion; sin validacion externa de terceros.
-- La comparativa de "zero LUT" y los teoremas Lean 4.36.0 son afirmaciones del autor; no se han reproducido de forma independiente.
-- Dependencia fuerte de un runtime propietario (`Haro Engine`): sin exportacion documentada a GGUF, vLLM, TGI ni Ollama, el coste de integracion es alto.
-- El formato `.mih` es propietario y puede no ser compatible con ecosistemas habituales (llama.cpp, transformers estandar); requiere castellado de herramientas.
-- La decodificacion especulativa con `DFlash2` exige pesos adicionales del drafter que no forman parte del repo de 71,5 GB y no estan cuantificados en VRAM.
-- Los campos de idiomas soportados estan vacios en la model card; no se puede asumir soporte multilingue en castellano sin evaluacion propia.
-- Los datos de entrenamiento del modelo base (datos, RLHF/DPO, sesgos) no se detallan en la informacion disponible; los sesgos del base se heredan y la cuantizacion puede amplificarlos.
-- Licencia Apache-2.0 declarada por el autor; el cumplimiento de la licencia del modelo base en los pesos derivados no se verifica de forma independiente.
-- El tier Ultra no tiene aun LiveCodeBench-v6 publicado, y los tiers Balanced y Lite tienen LiveCodeBench en cola: los resultados son parciales.
-- `MIH1` no esta documentado en la model card mas alla del tag; el nivel de detalle tecnico del formato es bajo y puede dificultar la reproduccion.
-- Las mediciones son greedy (`temperature=0`, `seed=0`): en uso real con temperatura y muestreo, el rendimiento y la calidad pueden diferir.
+- Dependencia total del ecosistema Haro Engine y del codec Mih1: los packs `.mih` no son estándar y no se documenta su carga en motores convencionales como llama.cpp, vLLM u Ollama.
+- Riesgo de alucinación inherente al modelo base; no se aportan datos de evaluación de fidelidad en la información proporcionada.
+- Idiomas soportados no documentados, por lo que el rendimiento multilingüe queda sin verificar.
+- La decodificación especulativa requiere los pesos borrador DFlash2 (`qwen4_dflash2_5l.vxdf`) y el GGUF base (`qwen4_T1_all_q8_0.gguf`), artefactos externos a este repositorio de 71,5 GB.
+- Los cuatro packs mantienen visión y atención en precisión completa, de modo que el ahorro proviene del resto de capas; el impacto exacto en calidad de cada tier debe verificarse en `METRICS.md`.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen4-35B-A3B en caso de que existan restricciones adicionales.
+- Con solo 54 descargas y 12 likes en el repositorio, la validación comunitaria es escasa: el uso en producción exige pruebas propias de la GPU y del contexto objetivo.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/MuThetaLabs/Qwen4-35B-A3B-Mih42
-- Repositorio de runtime `Haro`: https://github.com/MuThetaLabs/haro/tree/v1.1.0
-- Repositorio de codec `MiH`: https://github.com/MuThetaLabs/mih/tree/v1.1.0
-- Documentacion y explorer: https://muthetalabs.github.io/haro/
-- Papers: https://github.com/MuThetaLabs/papers
-- Receipts de evaluacion: https://huggingface.co/datasets/MuThetaLabs/open-eval-receipts
-- Calculadora de capacidad: https://huggingface.co/spaces/MuThetaLabs/haro-capacity-calculator
+- Modelo en Hugging Face: https://huggingface.co/MuThetaLabs/Qwen4-35B-A3B-Mih42
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio Haro Engine: https://github.com/MuThetaLabs/haro
+- Códec Mih: https://github.com/MuThetaLabs/mih
+- Calculadora de capacidad: https://huggingface.co/spaces/MuThetaLabs/haro-capacity-calculator
+- Dataset de receipts de evaluación: https://huggingface.co/datasets/MuThetaLabs/open-eval-receipts
+- Metodología y benchmarks (referenciado en la model card): `./METRICS.md` dentro del repositorio del modelo

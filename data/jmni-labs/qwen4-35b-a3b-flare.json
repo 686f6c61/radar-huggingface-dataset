@@ -9,12 +9,12 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
+    "hyperflare",
     "qwen4_moe",
     "flare",
-    "hyperflare",
     "qwen4",
     "nvfp4",
     "qad",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 103,
+  "downloads_30d": 105,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

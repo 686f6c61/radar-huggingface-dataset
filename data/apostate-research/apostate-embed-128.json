@@ -5,7 +5,7 @@
   "author": "Apostate-Research",
   "url": "https://huggingface.co/Apostate-Research/Apostate-Embed-128",
   "created_at": "2026-12-31T01:45:16.000Z",
-  "updated_at": "2026-12-31T01:45:19.000Z",
+  "updated_at": "2026-12-31T02:19:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -27,7 +27,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

@@ -2,82 +2,104 @@
 
 ## Resumen
 
-`techinmay/outlook-pst-repair-tool` es un repositorio publicado en Hugging Face por el usuario `techinmay` el 29 de diciembre de 2026, con licencia MIT y etiquetado para la region `us`. El identificador sugiere una herramienta relacionada con la reparacion de ficheros PST de Outlook, pero la model card publicada no contiene descripcion tecnica alguna: solo el bloque de metadatos con la licencia.
+La entrada `techinmay/outlook-pst-repair-tool` de Hugging Face no contiene un modelo de inteligencia artificial: es una ficha que promociona el software comercial SysTools PST Repair, una utilidad de escritorio para Windows destinada a recuperar buzones de correo Outlook desde ficheros PST dañados o corruptos. La model card describe funcionalidades de recuperacion de correo electronico, contactos, calendarios, tareas, notas y diarios, con exportacion a PST, EML, MSG y HTML.
 
-No se dispone de informacion sobre arquitectura, tamano de parametros, contexto, datos de entrenamiento ni capacidades declaradas. El repositorio no registra descargas ni likes en el momento de la consulta y no tiene pipeline asignado, por lo que no hay evidencia de que se trate de un modelo de lenguaje utilizable con las APIs habituales de Hugging Face (transformers, vLLM, llama.cpp).
+El repositorio no publica pesos, tokenizador, configuracion de arquitectura ni resultados de evaluacion. Los metadatos indican 0 descargas, 2 likes, licencia MIT y fecha de creacion el 29 de diciembre de 2026. El unico idioma declarado en la model card es ingles.
 
-Se documenta la ficha a efectos de inventario y trazabilidad. Cualquier evaluacion tecnica o uso en produccion queda condicionada a que el autor publique informacion verificable sobre el contenido del repositorio.
+Por su naturaleza, esta ficha no puede evaluarse como un modelo de lenguaje: no hay parametros, contexto, cuantizaciones ni benchmarks que analizar. Se documenta a continuacion toda la informacion disponible, marcando explicitamente como no disponible cualquier dato tecnico ausente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (no es un modelo de IA; es una utilidad de software de escritorio) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles segun la model card (etiqueta `en`); no se detallan otros idiomas de interfaz |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible (el repositorio no contiene pesos; la model card no indica ficheros de modelo) |
+
+Otros metadatos relevantes del repositorio:
+
+| Campo | Valor |
+|---|---|
+| ID de Hugging Face | `techinmay/outlook-pst-repair-tool` |
+| Autor | `techinmay` |
+| Pipeline | No disponible |
+| Descargas | 0 |
+| Likes | 2 |
+| Creado | 2026-12-29T04:33:53Z |
+| Actualizado | 2026-12-29T04:48:37Z |
+| Etiquetas | `pst`, `repair`, `tool`, `outlook`, `recovery`, `software`, `en`, `license:mit`, `region:us` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del repositorio. La model card solo incluye la linea `license: mit`; no hay referencias a tipo de red (transformer, MoE, SSM o hibrida), numero de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
+No existe arquitectura de red neuronal asociada a esta ficha. La model card describe un producto de software propietario de terceros (SysTools PST Repair Software) comercializado por SysTools Group, que se presenta como una aplicacion de escritorio para Windows compatible con Windows 11 y versiones anteriores.
 
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. El identificador del repositorio apunta a una utilidad de reparacion de PST de Outlook, lo que es incompatible con las convenciones habituales de publicacion de pesos de modelos en Hugging Face; sin documentacion adicional no es posible confirmar que el repositorio contenga pesos de un modelo.
+La informacion disponible sobre el funcionamiento interno se limita a la descripcion funcional: el programa escanea ficheros PST corruptos, sobredimensionados o protegidos con contraseña mediante modos de analisis (incluido un modo avanzado para corrupcion severa), permite previsualizar los elementos recuperables y exportarlos a formatos como PST, EML, MSG y HTML, manteniendo la jerarquia de carpetas original. No se publican detalles sobre el algoritmo de recuperacion, el lenguaje de programacion, el proceso de entrenamiento (no aplica) ni metricas de eficacia como tasas de recuperacion o tiempos de analisis.
 
 ## Capacidades
 
-- No hay capacidades declaradas en la model card.
-- No se documenta generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues.
-- No se documenta modo de pensamiento ni etiquetas think.
-- El nombre del repositorio sugiere funcionalidad de reparacion de ficheros PST de Microsoft Outlook, pero no existe documentacion que la respalde.
+- Recuperacion de correos electronicos y elementos de buzon (contactos, calendarios, tareas, notas y diarios) desde ficheros PST corruptos, dañados o inaccesibles.
+- Escaneo de ficheros PST con corrupcion severa mediante un modo de analisis avanzado.
+- Recuperacion de ficheros PST protegidos con contraseña.
+- Recuperacion de ficheros PST sobredimensionados que Outlook no puede abrir correctamente.
+- Previsualizacion de los datos recuperables antes de guardarlos.
+- Exportacion a varios formatos: PST, EML, MSG, HTML y otros formatos compatibles segun la model card (no detallados).
+- Mantenimiento de la jerarquia de carpetas y la estructura de datos original durante la recuperacion.
+- Compatibilidad con ficheros PST generados por distintas versiones de Microsoft Outlook.
+- Alternativa declarada para reparar PST sin ScanPST.
+- Interfaz orientada a usuarios sin conocimientos tecnicos avanzados.
+- No se declaran capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni modo de pensamiento; tampoco se describen capacidades multilingues mas alla de la etiqueta `en`.
 
 ## Casos de uso
 
-- Inventario de repositorios: registrar el identificador, la licencia MIT y la fecha de publicacion para trazabilidad interna, dado que la model card no aporta mas datos.
-- Auditoria de licencias: la licencia MIT permite reutilizacion comercial y modificacion, por lo que el repositorio puede incluirse en un inventario de activos con licencia permisiva.
-- Analisis de procedencia: comprobar que no existen descargas ni likes para descartar el repositorio como dependencia en proyectos con requisitos de madurez.
-- Integracion en procesos de catalogacion: usar el identificador como entrada en pipelines de indexacion de repositorios de Hugging Face.
-- Evaluacion previa a adopcion: marcar el repositorio como pendiente de revision hasta que el autor publique una model card con arquitectura, pesos y benchmarks.
-- Formacion interna: emplear el caso como ejemplo de repositorio sin documentacion tecnica en revisiones de calidad de artefactos publicados.
+- Recuperacion de correo tras corrupcion de un PST: un usuario cuyo fichero PST ha dejado de abrir en Outlook puede escanearlo con el modo avanzado, previsualizar los mensajes recuperables y exportarlos a PST o EML para reimportarlos.
+- Migracion de buzones dañados: un administrador de TI puede extraer los mensajes de un PST corrupto a formato MSG o EML para consolidarlos en otro cliente o repositorio.
+- Recuperacion de datos de un empleado que causa baja: ante un PST inaccesible de un extrabajador, se puede intentar la recuperacion y exportacion a formatos abiertos (EML, HTML) para archivo legal o auditoria.
+- Preservacion de elementos no de correo: recuperacion de contactos, calendarios y tareas de un PST dañado que de otro modo se perderian.
+- Escenarios sin ScanPST: cuando el usuario no puede o no quiere depender de la utilidad ScanPST de Microsoft, la model card propone esta herramienta como alternativa declarada.
+- Recuperacion de archivos protegidos con contraseña: si el PST esta cifrado o protegido y el usuario dispone de la credencial, la herramienta declara soporte para su recuperacion.
+- Entornos de soporte a usuarios finales: personal no tecnico puede ejecutar el escaneo y la exportacion guiada sin escribir scripts, segun la descripcion de interfaz simple de la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito de recuperacion, tiempos de escaneo, comparativas con ScanPST ni ningun otro dato cuantitativo de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse tamano de parametros ni formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no disponible.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible (no requiere GPU; es una herramienta de escritorio, segun la informacion disponible).
+- GPU recomendadas: no disponible; no aplica para una utilidad de escritorio Windows.
+- Compatibilidad de sistema operativo indicada en la model card: Windows 11 y versiones anteriores compatibles de Windows.
+- Requisitos de CPU, RAM y disco: no disponibles.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no aplican ni se mencionan; el producto se distribuye como software de escritorio, no como modelo servible por servidores de inferencia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
+No disponible. El repositorio no contiene un modelo de IA comparable con otros modelos del catalogo de Hugging Face. En la categoria de utilidades de reparacion de PST, la model card menciona implicitamente ScanPST (utilidad de Microsoft) y remite a un articulo del propio vendedor, pero no se ofrecen datos comparativos verificables.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| techinmay/outlook-pst-repair-tool | no disponible | no disponible | no disponible | MIT | Hugging Face, 0 descargas, 0 likes |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se identifican modelos comparables porque la informacion disponible no permite determinar la categoria del repositorio.
+| `techinmay/outlook-pst-repair-tool` | No disponible (no es un modelo) | No disponible | Sin datos | MIT (repositorio); el software descrito es comercial | Repositorio en Hugging Face con 0 descargas y 2 likes |
+| ScanPST (utilidad de Microsoft) | No aplica | No aplica | No disponible en la ficha | Propietaria de Microsoft | Incluida en instalaciones de Outlook, segun referencia en la model card |
+| Otras alternativas de reparacion de PST | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripcion tecnica: no hay arquitectura, parametros, contexto, idiomas ni datos de entrenamiento.
-- Ausencia total de descargas, likes y pipeline asignado: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- El identificador sugiere una herramienta de reparacion de PST de Outlook, no un modelo de lenguaje; no debe asumirse que el repositorio contenga pesos utilizables con transformers, vLLM o llama.cpp.
-- Riesgo de alucinacion, sesgos y limitaciones de idioma: no evaluables sin documentacion ni pesos.
-- La licencia MIT autoriza uso comercial y modificacion, pero no proporciona garantias sobre el contenido ni sobre la ausencia de codigo o datos de terceros.
-- El repositorio se creo y actualizo en la misma marca temporal (2026-12-29T04:33:53Z): no hay historial de mantenimiento.
-- Antes de cualquier uso en produccion se recomienda inspeccionar los ficheros del repositorio para descartar ejecucion de codigo no verificado, ya que una utilidad de reparacion de ficheros de Outlook implicaria acceso a datos de correo.
+- El repositorio no contiene pesos ni artefactos de modelo; no debe tratarse ni desplegarse como un modelo de IA.
+- La model card es material promocional de un producto comercial de terceros (SysTools Group) con enlaces externos; la licencia MIT declarada en el repositorio no aclara las condiciones de uso del software comercial referenciado.
+- Salvo los escaneos, previsualizacion y exportacion descritos, no hay informacion verificable sobre tasas de recuperacion, integridad de los datos recuperados ni manejo de ficheros extremadamente dañados.
+- No se indican idiomas de interfaz distintos del ingles declarado en la model card.
+- No se publican requisitos de sistema concretos (CPU, RAM, espacio en disco) ni versiones exactas de Outlook y Windows compatibles.
+- No hay datos de seguridad, privacidad ni tratamiento local de los datos durante el escaneo, aspecto relevante al trabajar con correos corporativos.
+- El proyecto tiene 0 descargas y 2 likes, por lo que no existe evidencia de uso en produccion ni validacion independiente.
+- No se publican benchmarks ni comparativas fiables; cualquier afirmacion de superioridad frente a ScanPST proviene unicamente del propio vendedor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/techinmay/outlook-pst-repair-tool
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/techinmay/outlook-pst-repair-tool
+- Pagina del producto SysTools PST Repair: https://www.systoolsgroup.com/pst-repair-tool.html
+- Articulo del vendedor sobre reparar Outlook PST sin ScanPST: https://www.systoolsgroup.com/how-to/repair-outlook-pst-files-without-scanpst/

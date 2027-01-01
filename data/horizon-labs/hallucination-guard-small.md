@@ -2,145 +2,131 @@
 
 ## Resumen
 
-Hallucination Guard (small, 141M) es un clasificador de texto multilingue disenado para detectar alucinaciones en respuestas generadas por modelos de lenguaje. Desarrollado por Horizon-Labs, recibe un par formado por una fuente (documentos recuperados, transcripciones, resultados de herramientas) y una respuesta o afirmacion, y predice si esa respuesta esta respaldada por la fuente. Devuelve dos etiquetas: `SUPPORTED` (1) y `UNSUPPORTED` (0), donde la puntuacion asociada a `SUPPORTED` actua como probabilidad de respaldo.
+Hallucination Guard (small) es un clasificador de texto multilingüe de 140,6 millones de parámetros desarrollado por Horizon-Labs que evalúa si una respuesta o afirmación generada por un modelo está respaldada por una fuente dada (documentos recuperados, transcripciones, resultados de herramientas). Su tarea es la detección de alucinaciones y la verificación de groundedness en pipelines RAG, resúmenes y salidas de agentes, devolviendo una etiqueta binaria SUPPORTED o UNSUPPORTED junto a una probabilidad de soporte.
 
-El modelo se construye sobre `jhu-clsp/mmBERT-small`, un encoder ModernBERT multilingue con 140.642.306 parametros totales. Su ventana de contexto es de 8.000 tokens (entrenado a 2.000), lo que permite evaluar pasajes largos sin trocear en exceso. Esta publicado bajo licencia Apache-2.0 sin gating, incluye pesos en safetensors y ONNX, y forma parte de la coleccion Agent I/O Guards junto a comprobadores de inyeccion de prompts y PII.
+El modelo se construye sobre jhu-clsp/mmBERT-small, un encoder multilingüe de la familia ModernBERT, y se distribuye con licencia Apache-2.0 sin restricciones de acceso. Su ventana de contexto es de 8.000 tokens (entrenado a 2.000), lo que permite evaluar fuentes largas sin trocear en exceso, y cubre 30 idiomas de entrenamiento con especial atención a los no ingleses, donde los verificadores solo-inglés se degradan notablemente.
 
-Su relevancia actual radica en que cubre un hueco practico: la verificacion de groundedness en pipelines RAG y en salidas de agentes, con soporte real para 30 idiomas y un coste computacional muy bajo (141M de parametros). El autor es explicito sobre sus limites: en fact-checking a nivel de afirmacion en ingles, MiniCheck y HHEM superan a este modelo, y el propio modelo base de 308M obtiene mejores medias en varios conjuntos. La propuesta de valor es el equilibrio entre multilingue, contexto largo, tamano reducido y licencia permisiva.
+Su relevancia actual radica en que ofrece una alternativa abierta y ligera para guardrails de salida en sistemas LLM en producción: 141M de parámetros, pesos en safetensors y ONNX, compatible con transformers.js, y con una evaluación comparativa pública frente a MiniCheck y HHEM-2.1-open, incluyendo una auditoría de solapamiento entrenamiento/evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT / mmBERT-small) para clasificacion de pares de secuencias |
+| Arquitectura | Encoder transformer (ModernBERT, base mmBERT-small) para clasificación de pares de texto (NLI) |
 | Parametros totales | 140.642.306 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8.000 tokens (entrenado a 2.000) |
-| Tipos de cuantizacion | No disponible de forma explicita; el repo incluye ONNX y safetensors, lo que permite cuantizacion posterior con herramientas estandar |
-| Idiomas soportados | 30 idiomas, entre ellos en, de, fr, es, pt, it, nl, pl, ru, uk, tr, ar, hi, zh, ja, ko, vi, id, th |
+| Tipos de cuantizacion | ONNX incluido; no se detallan cuantizaciones específicas |
+| Idiomas soportados | 30 idiomas de entrenamiento; etiquetados: en, de, fr, es, pt, it, nl, pl, ru, uk, tr, ar, hi, zh, ja, ko, vi, id, th y multilingüe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX |
-| Modelo base | jhu-clsp/mmBERT-small |
-| Pipeline | text-classification |
-| Etiquetas de salida | UNSUPPORTED (0), SUPPORTED (1) |
-| Tamano del repo | 1,4 GB |
-| Descargas | 573 |
-| Fecha de creacion | 2026-09-24 |
-| Ultima actualizacion | 2026-11-29 |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder bidireccional de la familia ModernBERT, en su variante multilingue mmBERT-small, adaptado a una tarea de inferencia de lenguaje natural (NLI) binaria: dado un par (fuente, afirmacion), clasificar si la afirmacion se sigue de la fuente. La entrada se construye con la fuente en primer lugar y la respuesta o afirmacion en segundo, y la cabeza de clasificacion produce dos logits. No se trata de un modelo generativo: no emite texto, solo una probabilidad de respaldo, lo que lo hace adecuado como guardrail de bajo coste en produccion.
+El modelo es un encoder transformer de la familia ModernBERT, concretamente un ajuste fino de jhu-clsp/mmBERT-small (versión cuantizada/base de 308M en las comparativas). Realiza una tarea de inferencia de relación textual (NLI) sobre pares (fuente, afirmación) y produce una clasificación binaria con dos etiquetas: UNSUPPORTED (0) y SUPPORTED (1), donde la puntuación de SUPPORTED es la probabilidad de soporte. La ventana de 8.000 tokens permite procesar fuentes largas, y para respuestas extensas la model card recomienda trocear por frases y agregar tomando el mínimo de las puntuaciones por frase.
 
-El entrenamiento combina datos con licencia permisiva y datos sinteticos generados con modelos Qwen. Las fuentes de datos declaradas son `wandb/RAGTruth-processed` y `alisawuffles/WANLI`. La model card menciona entrenamiento en 30 idiomas y el uso de la particion de entrenamiento de RAGTruth, evaluando sobre su particion de test. El autor publico en noviembre de 2026 una auditoria de solapamiento entre entrenamiento y evaluacion basada en busqueda por embeddings y similitud Jaccard de 5-gramas de caracteres sobre texto normalizado, con umbral de solapamiento en Jaccard >= 0,5 y near-verbatim en >= 0,8. No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO (no aplicables de forma habitual a un encoder de clasificacion).
+El entrenamiento combina datos con licencias permisivas y datos sintéticos generados con Qwen, e incluye los conjuntos wandb/RAGTruth-processed y alisawuffles/WANLI. La model card indica que se entrenó sobre el split de entrenamiento de RAGTruth, y las filas marcadas con † en las evaluaciones usan su split de test. En noviembre de 2026 se realizó una auditoría de solapamiento entre entrenamiento y evaluación mediante búsqueda por embeddings y similitud Jaccard de 5-gramas de caracteres (solapamiento con Jaccard ≥ 0,5; casi literal ≥ 0,8).
 
 ## Capacidades
 
-- Clasificacion binaria de groundedness: determina si una respuesta o afirmacion esta respaldada por una fuente dada.
-- Deteccion de alucinaciones en respuestas RAG: identifica contenido anadido, modificado o contradicho respecto al contexto recuperado.
-- Verificacion a nivel de frase: al dividir la respuesta en oraciones y puntuar cada una contra la fuente, permite localizar que frase concreta no esta respaldada.
-- Puntuacion a nivel de respuesta: agregacion mediante el minimo sobre las puntuaciones de frase.
-- Multilingue: entrenado en 30 idiomas, con evaluacion especifica en aleman, espanol, chino, japones, arabe e hindi ademas del ingles.
-- Contexto largo: ventana de 8.000 tokens, con posibilidad de trocear fuentes mas largas.
-- Uso como guardrail en pipelines de agentes: forma parte de la coleccion Agent I/O Guards.
-- Compatibilidad con Transformers, Transformers.js, ONNX y text-embeddings-inference; endpoints compatibles.
-- No soporta tool calling ni function calling: es un clasificador, no un modelo generativo ni un agente.
-- No dispone de modo thinking, vision ni audio.
+- Clasificación binaria de soporte/faithfulness entre una fuente y una afirmación o respuesta.
+- Detección de alucinaciones a nivel de respuesta y, mediante troceado por frases, a nivel de oración.
+- Verificación de groundedness en respuestas RAG, resúmenes, transcripciones y salidas de agentes.
+- Soporte multilingüe en 30 idiomas, con rendimiento mantenido en inglés, alemán, español, chino, japonés, árabe e hindi según las evaluaciones publicadas.
+- Uso como guardrail en pipelines de evaluación de LLM y fact-checking automatizado.
+- Exportación ONNX y compatibilidad con transformers.js para inferencia en navegador o en el borde.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso por sí mismo; su función es clasificar pares de texto.
 
 ## Casos de uso
 
-- Verificacion de respuestas RAG en produccion: antes de devolver una respuesta al usuario, se pasa el contexto recuperado como fuente y la respuesta generada como afirmacion; si la puntuacion de `SUPPORTED` cae por debajo de un umbral, se bloquea o se marca la respuesta para revision. El contexto de 8.000 tokens cubre la mayoria de recuperaciones multi-documento sin trocear.
-- Guardrail en agentes con uso de herramientas: los resultados de una llamada a API o a una base de datos se pasan como fuente y la salida del agente como afirmacion, detectando cuando el agente inventa campos, cifras o estados que la herramienta no devolvio.
-- Evaluacion automatizada de sistemas LLM: integrado en un arnes de evaluacion, permite calcular tasas de fidelidad sobre conjuntos de prueba propios sin depender de un juez LLM, con coste muy inferior y resultados reproducibles.
-- Verificacion de resumenes y transcripciones: en resumenes de reuniones o documentos, se compara cada frase del resumen contra la transcripcion o el documento original para detectar datos alterados (fechas, cifras, nombres).
-- Moderacion de contenido factual en plataformas multilingues: con soporte para 30 idiomas, se puede desplegar un unico modelo para verificar afirmaciones en espanol, aleman, arabe o japones, en lugar de mantener un comprobador por idioma.
-- Filtrado previo en pipelines de anotacion humana: se puntuan las respuestas generadas y solo se envian a revision humana las que caen en una banda de incertidumbre, reduciendo el volumen de revision manual.
-- Despliegue en el navegador o en el borde: gracias a los pesos ONNX y a Transformers.js, se puede ejecutar la verificacion en cliente para aplicaciones de chat sin enviar el contexto a un servidor adicional.
+- Guardrail de salida en RAG: antes de devolver una respuesta al usuario, se pasa la fuente recuperada como primer texto y cada frase de la respuesta como segundo texto; si alguna frase obtiene SUPPORTED por debajo del umbral, se marca o se bloquea la respuesta. Es adecuado por su contexto de 8.000 tokens y su coste de inferencia bajo (141M).
+- Evaluación automática de resúmenes: dado un documento y un resumen generado, se puntúa cada frase del resumen contra el documento fuente para detectar añadidos o contradicciones.
+- Verificación de salidas de agentes: cuando un agente ejecuta herramientas y redacta una conclusión, se compara la conclusión con los resultados de las herramientas para detectar afirmaciones no respaldadas.
+- Moderación de contenido factual en atención al cliente: se valida que las respuestas del bot sobre políticas o productos estén respaldadas por la documentación oficial antes de enviarlas.
+- Auditoría offline de datasets de evaluación: se ejecuta sobre lotes de pares (contexto, afirmación) para medir la tasa de alucinación de un sistema LLM antes de desplegarlo.
+- Despliegue en el navegador o en el borde: gracias al formato ONNX y a transformers.js, se puede integrar en aplicaciones web para validar respuestas sin enviar datos a un servidor.
+- Fact-checking multilingüe: se usa en flujos en español, alemán, chino o árabe donde los verificadores solo-inglés pierden precisión (Mean no-inglés de 0,714 frente a 0,634 de MiniCheck-RoBERTa-L y 0,591 de HHEM-2.1-open).
 
 ## Benchmarks y rendimiento
 
-Los resultados se expresan como balanced accuracy con umbral 0,5, ejecutados por el autor con el mismo script. La marca † indica conjuntos en distribucion para los modelos del autor (entrenados con la particion de train de RAGTruth y evaluados sobre su test).
+Evaluación con balanced accuracy a umbral 0,5, ejecutada por el autor con el mismo script para todos los modelos. † indica conjuntos in-distribution (entrenamiento en RAGTruth train, evaluación en test).
 
-LLM-AggreFact (verificacion de afirmaciones en ingles, 11 conjuntos, hasta 1.000 ejemplos cada uno):
+LLM-AggreFact (verificación de afirmaciones en inglés, 11 conjuntos):
 
 | Conjunto | Este modelo | Base (308M) | MiniCheck-RoBERTa-L | MiniCheck-DeBERTa-L | HHEM-2.1-open |
 |---|---|---|---|---|---|
-| AggreFact-CNN | 0,607 | 0,618 | **0,664** | 0,622 | 0,629 |
-| AggreFact-XSum | 0,644 | 0,622 | **0,709** | 0,688 | 0,706 |
-| ClaimVerify | 0,682 | 0,737 | **0,783** | 0,744 | 0,753 |
-| ExpertQA | 0,553 | 0,593 | **0,606** | 0,597 | 0,568 |
-| FactCheck-GPT | 0,657 | 0,674 | **0,754** | 0,728 | 0,729 |
-| LFQA | 0,726 | 0,813 | **0,863** | 0,838 | 0,839 |
-| RAGTruth † | 0,796 | **0,815** | 0,788 | 0,773 | 0,734 |
-| Reveal | 0,798 | 0,834 | **0,896** | 0,871 | 0,865 |
-| TofuEval-MediaS | 0,654 | **0,707** | 0,696 | 0,676 | 0,679 |
-| TofuEval-MeetB | 0,677 | 0,736 | **0,765** | 0,724 | 0,721 |
-| Wice | 0,719 | 0,732 | 0,717 | 0,664 | **0,751** |
-| **Media** | 0,683 | 0,716 | **0,749** | 0,721 | 0,725 |
+| AggreFact-CNN | 0,607 | 0,618 | 0,664 | 0,622 | 0,629 |
+| AggreFact-XSum | 0,644 | 0,622 | 0,709 | 0,688 | 0,706 |
+| ClaimVerify | 0,682 | 0,737 | 0,783 | 0,744 | 0,753 |
+| ExpertQA | 0,553 | 0,593 | 0,606 | 0,597 | 0,568 |
+| FactCheck-GPT | 0,657 | 0,674 | 0,754 | 0,728 | 0,729 |
+| LFQA | 0,726 | 0,813 | 0,863 | 0,838 | 0,839 |
+| RAGTruth † | 0,796 | 0,815 | 0,788 | 0,773 | 0,734 |
+| Reveal | 0,798 | 0,834 | 0,896 | 0,871 | 0,865 |
+| TofuEval-MediaS | 0,654 | 0,707 | 0,696 | 0,676 | 0,679 |
+| TofuEval-MeetB | 0,677 | 0,736 | 0,765 | 0,724 | 0,721 |
+| Wice | 0,719 | 0,732 | 0,717 | 0,664 | 0,751 |
+| Media | 0,683 | 0,716 | 0,749 | 0,721 | 0,725 |
 
-HaluEval QA y dialogo traducidos (400 elementos por idioma, traduccion automatica con Qwen3.8-27B, disjuntos de los elementos en ingles):
+HaluEval QA y diálogo traducidos (400 elementos por idioma):
 
 | Idioma | Este modelo | Base (308M) | MiniCheck-RoBERTa-L | MiniCheck-DeBERTa-L | HHEM-2.1-open |
 |---|---|---|---|---|---|
-| Ingles | 0,657 | **0,720** | 0,589 | 0,670 | 0,701 |
-| Aleman | 0,719 | **0,724** | 0,691 | 0,672 | 0,670 |
-| Espanol | 0,691 | **0,714** | 0,650 | 0,675 | 0,675 |
-| Chino | 0,713 | **0,738** | 0,627 | 0,621 | 0,546 |
-| Japones | 0,729 | **0,751** | 0,626 | 0,669 | 0,546 |
-| Arabe | 0,700 | **0,710** | 0,616 | 0,691 | 0,544 |
-| Hindi | 0,730 | **0,740** | 0,595 | 0,670 | 0,564 |
-| **Media de los 6 idiomas no ingleses** | 0,714 | **0,729** | 0,634 | 0,666 | 0,591 |
+| Inglés | 0,657 | 0,720 | 0,589 | 0,670 | 0,701 |
+| Alemán | 0,719 | 0,724 | 0,691 | 0,672 | 0,670 |
+| Español | 0,691 | 0,714 | 0,650 | 0,675 | 0,675 |
+| Chino | 0,713 | 0,738 | 0,627 | 0,621 | 0,546 |
+| Japonés | 0,729 | 0,751 | 0,626 | 0,669 | 0,546 |
+| Árabe | 0,700 | 0,710 | 0,616 | 0,691 | 0,544 |
+| Hindi | 0,730 | 0,740 | 0,595 | 0,670 | 0,564 |
+| Media de los 6 no ingleses | 0,714 | 0,729 | 0,634 | 0,666 | 0,591 |
 
 Otros benchmarks:
 
-| Conjunto | Este modelo | Base (308M) | MiniCheck-RoBERTa-L | MiniCheck-DeBERTa-L | HHEM-2.1-open |
+| Benchmark | Este modelo | Base (308M) | MiniCheck-RoBERTa-L | MiniCheck-DeBERTa-L | HHEM-2.1-open |
 |---|---|---|---|---|---|
-| HaluEval QA | 0,691 | **0,782** | 0,635 | 0,768 | 0,762 |
-| HaluEval dialogo | **0,643** | 0,635 | 0,522 | 0,524 | 0,625 |
-| HaluEval resumen | 0,548 | 0,559 | **0,648** | 0,623 | 0,526 |
-| RAGTruth test, nivel de respuesta † | 0,798 | **0,829** | 0,604 | 0,626 | 0,750 |
+| HaluEval QA | 0,691 | 0,782 | 0,635 | 0,768 | 0,762 |
+| HaluEval diálogo | 0,643 | 0,635 | 0,522 | 0,524 | 0,625 |
+| HaluEval resumen | 0,548 | 0,559 | 0,648 | 0,623 | 0,526 |
+| RAGTruth test, nivel respuesta † | 0,798 | 0,829 | 0,604 | 0,626 | 0,750 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, aproximadamente 0,56 GB de pesos (141M parametros x 4 bytes); en fp16, unos 0,28 GB; en int8, unos 0,14 GB. Con activaciones y overhead de runtime, el consumo real se situa en torno a 1-2 GB en fp32 para lotes pequenos.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de memoria libre es suficiente. Se puede ejecutar en A100, H100, L4, T4, RTX 4090, RTX 3090 y GPUs de gama media.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna (RTX 3060 en adelante) e incluso en iGPU con suficiente memoria compartida.
-- Despliegue: transformers con pipeline de text-classification, ONNX Runtime, Transformers.js para navegador, text-embeddings-inference y endpoints compatibles. Tambien es viable en CPU para cargas moderadas.
-- Latencia y throughput: no se publican cifras concretas en la informacion disponible. Por el tamano del modelo (141M de parametros, encoder), se espera un coste por par muy inferior al de un juez LLM, con capacidad de procesar lotes grandes en GPU.
-- Recomendacion practica: fijar `max_length=2048` con truncacion para fuentes largas, tal como hace el ejemplo de la model card, y dividir la respuesta en frases para obtener trazabilidad.
+- VRAM estimada para inferencia: el modelo tiene 140,6M de parámetros; en fp32 ocupa aproximadamente 0,56 GB, y en fp16/bf16 alrededor de 0,28 GB. No se proporcionan medidas de cuantización específicas más allá de la versión ONNX.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; modelos como RTX 4090, A100 o H100 lo ejecutan con margen amplio.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (p. ej. serie RTX 30/40) e incluso en CPU sin problema.
+- Opciones de despliegue: transformers (pipeline text-classification), ONNX Runtime, transformers.js, y text-embeddings-inference según los tags del repositorio. La model card solo muestra ejemplos con la librería transformers.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media LLM-AggreFact | Media 6 idiomas no ingleses | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Hallucination Guard small (este modelo) | 141M | 8k (entrenado a 2k) | 0,683 | 0,714 | Apache-2.0 | Hugging Face, sin gating, ONNX |
-| Base mmBERT-small (308M) | 308M | No disponible en la informacion | 0,716 | 0,729 | Segun modelo base | Hugging Face |
-| MiniCheck-RoBERTa-L | No disponible en la informacion | No disponible en la informacion | **0,749** | 0,634 | No disponible en la informacion | Hugging Face |
-| MiniCheck-DeBERTa-L | No disponible en la informacion | No disponible en la informacion | 0,721 | 0,666 | No disponible en la informacion | Hugging Face |
-| HHEM-2.1-open | No disponible en la informacion | Contextos limitados a 12.000 caracteres en la evaluacion del autor | 0,725 | 0,591 | No disponible en la informacion | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento medio AggreFact | Multilingüe | Licencia |
+|---|---|---|---|---|---|
+| Hallucination Guard small | 140,6M | 8.000 tokens | 0,683 | 30 idiomas (media no inglés 0,714) | Apache-2.0 |
+| Base mmBERT-small | 308M | No disponible en la información | 0,716 | Sí (media no inglés 0,729) | No disponible en la información |
+| MiniCheck-RoBERTa-L | No disponible | No disponible | 0,749 | Media no inglés 0,634 | No disponible en la información |
+| MiniCheck-DeBERTa-L | No disponible | No disponible | 0,721 | Media no inglés 0,666 | No disponible en la información |
+| HHEM-2.1-open | No disponible | Evaluado con contextos limitados a 12.000 caracteres | 0,725 | Media no inglés 0,591 | No disponible en la información |
 
-Lectura de la comparativa: MiniCheck-RoBERTa-L lidera en ingles a nivel de afirmacion; el modelo base de 308M supera a este modelo en la mayoria de conjuntos; la ventaja de este modelo se concentra en el rendimiento multilingue relativo (0,714 frente a 0,634 de MiniCheck-RoBERTa-L y 0,591 de HHEM en la media de seis idiomas no ingleses), el tamano reducido, el contexto de 8k y la licencia Apache-2.0 sin gating.
+En inglés, MiniCheck y HHEM superan a este modelo; en idiomas no ingleses, este modelo mantiene su rendimiento y supera a los verificadores solo-inglés. En RAGTruth test a nivel de respuesta (in-distribution) el modelo obtiene 0,798, frente a 0,604 de MiniCheck-RoBERTa-L y 0,750 de HHEM-2.1-open.
 
 ## Limitaciones y advertencias
 
-- En fact-checking a nivel de afirmacion en ingles, MiniCheck y HHEM obtienen mejores resultados; el autor lo reconoce explicitamente. Si el caso de uso es solo en ingles, conviene comparar ambos sobre datos propios.
-- El modelo base de 308M supera a esta variante small en la media de LLM-AggreFact (0,716 frente a 0,683) y en varios conjuntos individuales; la version small prioriza coste y latencia, no maxima precision.
-- El rendimiento en resumen es debil: 0,548 en HaluEval summarization, por debajo de MiniCheck-RoBERTa-L (0,648) y de HHEM (0,526 en este caso, ligeramente inferior). No es el mejor escenario para este modelo.
-- Las evaluaciones multilingues usan traduccion automatica con Qwen3.8-27B, de la misma familia empleada para generar datos sinteticos de entrenamiento; el propio autor advierte que esto puede favorecer a su modelo. Los resultados en idiomas distintos del ingles deben tomarse con cautela.
-- Riesgo de falsos negativos y falsos positivos: un umbral de 0,5 puede no ser adecuado para todos los dominios; se recomienda calibrar sobre datos propios.
-- Limitacion de contexto: aunque la ventana es de 8.000 tokens, el entrenamiento se realizo a 2.000; fuentes mas largas requieren troceado y agregacion (por ejemplo, maximo o minimo sobre fragmentos), lo que introduce decisiones de diseno que afectan al resultado.
-- El modelo evalua respaldo respecto a la fuente proporcionada, no veracidad absoluta: si la fuente contiene un error, el modelo puede marcar como `SUPPORTED` una afirmacion falsa pero fiel a la fuente.
-- Sesgos: no se documentan analisis de sesgo en la informacion disponible; al entrenar con datos sinteticos generados por Qwen y con RAGTruth y WANLI, hereda los sesgos de esas fuentes.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion; conviene revisar las licencias de los datasets de entrenamiento si se redistribuyen derivados.
-- Auditoria de solapamiento: el autor publico una revision en noviembre de 2026; la informacion disponible se interrumpe antes de detallar los resultados completos, por lo que no se puede confirmar el nivel exacto de contaminacion entre train y test.
-- No es un modelo generativo: no corrige la respuesta ni genera una version corregida; solo clasifica.
+- En verificación de afirmaciones en inglés (LLM-AggreFact), MiniCheck y HHEM-2.1-open obtienen mejores resultados que este modelo; la model card lo reconoce explícitamente y recomienda compararlos si solo se necesita inglés.
+- Las traducciones multilingües de HaluEval se generaron con la misma familia de modelos (Qwen3.8-27B) que la usada para datos sintéticos de entrenamiento, lo que puede favorecer al modelo en esas evaluaciones.
+- Las filas marcadas con † son in-distribution (entrenamiento sobre RAGTruth train); conviene interpretar esos resultados con cautela.
+- La auditoría de solapamiento de noviembre de 2026 se describe como pendiente de completar en el texto disponible; no se exponen conclusiones finales.
+- No es un modelo generativo ni un verificador de hechos frente al mundo real: solo comprueba si una afirmación está respaldada por una fuente concreta, no si es verdadera.
+- La agregación a nivel de respuesta mediante el mínimo por frase puede ser sensible a una sola frase incorrecta; requiere calibración del umbral en datos propios.
+- No se detallan sesgos conocidos en la información disponible.
+- Licencia Apache-2.0 sin restricciones de acceso ni de uso comercial; no obstante, el entrenamiento con datos sintéticos de terceros conviene revisarlo en el contexto de cumplimiento propio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/hallucination-guard-small
-- Demo en Spaces: https://huggingface.co/spaces/Horizon-Labs/hallucination-guard
-- Coleccion Agent I/O Guards: https://huggingface.co/collections/Horizon-Labs/agent-i-o-guards-6ab403c49494bc2b71ca7669
-- Codigo fuente: https://github.com/horizon-ai-labs/agent-io-guards
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Horizon-Labs/hallucination-guard
+- Colección Agent I/O Guards: https://huggingface.co/collections/Horizon-Labs/agent-i-o-guards-6ab403c49494bc2b71ca7669
+- Código fuente: https://github.com/horizon-ai-labs/agent-io-guards
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
 - Dataset RAGTruth procesado: https://huggingface.co/datasets/wandb/RAGTruth-processed
 - Dataset WANLI: https://huggingface.co/datasets/alisawuffles/WANLI

@@ -2,109 +2,107 @@
 
 ## Resumen
 
-Telemach-7B es un modelo de lenguaje especializado en generacion de codigo de 7.615.616.512 parametros desarrollado por LaertesAI, obtenido mediante ajuste fino (finetune) sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct. Emplea una arquitectura transformer de tipo Qwen2 y se distribuye con pesos completos en bfloat16 mediante safetensors (15,2 GB en el repositorio), ademas de versiones cuantizadas en GGUF para su uso en Ollama, LM Studio y llama.cpp.
+Telemach-7B es un modelo de generacion de codigo de 7.615.616.512 parametros desarrollado por LaertesAI, obtenido mediante ajuste fino (finetune) sobre Qwen/Qwen2.5-Coder-7B-Instruct y post-entrenado con refuerzo por retroalimentacion verificable de ejecucion (GRPO / RLVR). Su objetivo es generar codigo limpio que pase tests dentro de flujos de trabajo locales, tanto en el arnes Penelope del propio autor como en agentes de codigo de terceros (Cline, Roo Code, Continue.dev, OpenCode).
 
-El modelo ha sido post-entrenado con aprendizaje por refuerzo a partir de retroalimentacion verificable de ejecucion (GRPO y RLVR), con el objetivo de generar codigo que pase pruebas automaticas y se integre en flujos de trabajo de agentes dentro del arnes Penelope, escrito en Rust, o en tareas de programacion local independientes. Sus autores lo presentan como el modelo insignia de codigo local de 7B del ecosistema Laertes y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su despliegue en infraestructura propia.
+Se distribuye en safetensors en bfloat16 (15.2 GB) con licencia Apache 2.0, e incluye versiones GGUF cuantizadas (Q4_K_M, Q5_K_M, Q6_K, Q8_0) en un repositorio separado, lo que permite ejecutarlo en GPUs de consumo de 6-8 GB de VRAM. El modelo esta etiquetado para ingles y aleman, y declara como principal innovacion el uso de RL con senal de ejecucion verificable en lugar de simple ajuste supervisado.
 
-Su relevancia actual reside en que combina un tamano reducido, apto para GPUs de consumo, con resultados declarados de 87,8% de pass@1 en HumanEval y 83,5% en HumanEval+ medidos en cuantizacion de 4 bits NF4, superiores a los de modelos abiertos de mayor tamano en BF16 segun la comparativa del propio autor. Los idiomas declarados son ingles y aleman, y su pipeline es text-generation con soporte para transformers, text-generation-inference y vLLM.
+Su relevancia actual radica en que, segun los datos declarados por el autor y medidos en 4-bit NF4 sobre una sola GPU de consumo, alcanza 83.5% pass@1 en HumanEval+ y 70.4% en MBPP+, cifras proximas a las de Qwen2.5-Coder-7B-Instruct en BF16 (84.1% y 71.7% respectivamente) y por encima de modelos de mayor tamano como Codestral-22B-v0.1 (63.3% / 67.9%) o DeepSeek-Coder-V2-Lite-Instruct (64.6% / 67.3%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (fine-tune de Qwen/Qwen2.5-Coder-7B-Instruct) |
+| Arquitectura | Transformer decoder-only (familia Qwen2, finetune de Qwen2.5-Coder-7B-Instruct) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (Q4_K_M, Q5_K_M, Q6_K, Q8_0); benchmarks declarados en 4-bit NF4 |
-| Idiomas soportados | Ingles (en), aleman (de) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (bfloat16, 15,2 GB); GGUF en LaertesAI/Telemach-7B-GGUF |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa --ctx-size 16384) |
+| Tipos de cuantizacion | GGUF: Q4_K_M, Q5_K_M, Q6_K, Q8_0; evaluado en 4-bit NF4 |
+| Idiomas soportados | en, de |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16, 15.2 GB); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-Telemach-7B parte del checkpoint Qwen/Qwen2.5-Coder-7B-Instruct, un transformer denso de 7,6 mil millones de parametros con arquitectura Qwen2, sobre el que se aplica un ajuste fino posterior. El entrenamiento posterior se basa en aprendizaje por refuerzo con retroalimentacion verificable (RLVR) mediante GRPO, es decir, el modelo se optimiza con senales de recompensa obtenidas de la ejecucion real de pruebas y compiladores, no solo de juicios humanos o preferencias. Este enfoque prioriza la correccion funcional del codigo generado frente a la mera plausibilidad sintactica.
+Telemach-7B parte de Qwen/Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de aproximadamente 7.6 mil millones de parametros, y aplica un post-entrenamiento con aprendizaje por refuerzo usando retroalimentacion verificable de ejecucion (GRPO / RLVR). El autor describe el proceso como orientado a obtener codigo limpio que pase tests, con recompensas derivadas de la ejecucion real de pruebas sobre las soluciones generadas, en lugar de depender unicamente de preferencias humanas. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset de RL ni hiperparametros del proceso GRPO.
 
-Los pesos publicados en el repositorio principal son los pesos fusionados completos en bfloat16 (15,2 GB). No se han proporcionado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron etapas de RLHF o DPO adicionales. La integracion con el arnes Penelope, un harness de agentes escrito en Rust que ejecuta compiladores y pruebas unitarias deterministas, se presenta como parte del flujo de entrenamiento y evaluacion. No se documenta ninguna innovacion arquitectonica especifica (atencion lineal, decodificacion especulativa, arquitectura hibrida) mas alla de la del modelo base.
+Como innovacion destacable, la model card enfatiza la integracion con el arnes Penelope (implementado en Rust), donde compuertas deterministas de compilacion y tests unitarios validan cada cambio generado. Los pesos publicados en el repositorio principal son pesos fusionados sin cuantizar en bfloat16; las versiones cuantizadas se ofrecen por separado en LaertesAI/Telemach-7B-GGUF. No se mencionan mecanismos adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes (el ejemplo oficial propone Rust) optimizada para superar pruebas unitarias verificables.
-- Aprendizaje por refuerzo con retroalimentacion de ejecucion (RLVR/GRPO), orientado a codigo funcionalmente correcto.
-- Soporte de conversacion multi-turno mediante plantilla de chat de Qwen2.5.
-- Uso dentro de flujos de agentes con el harne Penelope (etiqueta agent-harness y agent).
-- Capacidad de tool calling/function calling: no se documenta de forma explicita en la informacion disponible, aunque el modelo hereda las capacidades del base Qwen2.5-Coder-7B-Instruct.
-- Soporte multilingue limitado a ingles y aleman segun los metadatos de idioma declarados.
-- Compatibilidad de despliegue: transformers, vLLM, text-generation-inference, llama.cpp, Ollama y LM Studio (via GGUF), ademas de endpoints compatibles.
-- Modo de razonamiento explicito o thinking mode: no disponible en la informacion proporcionada.
+- Generacion de codigo en varios lenguajes mediante la base Qwen2.5-Coder, con enfasis en codigo verificable que pase tests.
+- Razonamiento y resolucion de problemas de programacion en estilo chat conversacional.
+- Soporte de agentes de codigo e integracion con arneses externos: tags y documentacion citan Cline, Roo Code, Continue.dev y OpenCode.
+- Uso orientado a flujos de trabajo con herramienta externa (agent-harness) y seguimiento de instrucciones de edicion/chat/apply en Continue.dev.
+- Multilingue limitado a ingles y aleman segun las etiquetas del repositorio.
+- Despliegue en entornos locales: GGUF para Ollama y LM Studio, y servido con vLLM o llama.cpp.
 
 ## Casos de uso
 
-- Asistente de programacion local en el portatil: el modelo en cuantizacion Q4_K_M ocupa unos 4,7 GB y cabe en GPUs de 6-8 GB, permitiendo autocompletado y generacion de funciones sin enviar codigo a servicios externos.
-- Generacion de codigo en pipelines de CI/CD: los resultados declarados de EvalPlus (87,8% HumanEval, 83,5% HumanEval+) lo hacen adecuado para tareas de parcheo y generacion de funciones que deben pasar pruebas automaticas antes de fusionarse.
-- Agente autonomo de refactorizacion con el harne Penelope: el modelo ocupa los slots de implementacion mas exigentes en una sola GPU mientras el compilador y las pruebas unitarias actuan como puerta determinista de verificacion.
-- Generacion de pruebas unitarias y codigo de ejemplo en tareas de investigacion: la orientacion RLVR hacia codigo que pasa ejecucion es util para generar suites de prueba a partir de especificaciones.
-- Entorno de desarrollo sin conexion (air-gapped): la distribucion en GGUF y la licencia Apache 2.0 permiten operar completamente offline en entornos con restricciones de privacidad.
-- Educacion y evaluacion de tecnicas RLVR: el modelo y su harness publico sirven como caso reproducible para estudiar GRPO y RLVR aplicados a codigo en tamano 7B.
-- Despliegue en produccion con vLLM o TGI: con pesos bfloat16 de 15,2 GB puede servirse en una GPU de 24 GB con latencias competitivas para un modelo de su clase.
+- Autocompletado y edicion asistida en IDE: el modelo se integra via Ollama o llama-server en extensiones como Continue.dev, Cline o Roo Code para tareas de chat, edicion y aplicacion de cambios, aprovechando su rendimiento en HumanEval/MBPP para sugerir funciones completas con tests.
+- Generacion de tests unitarios en pipelines CI/CD: al haberse entrenado con recompensa de ejecucion, es adecuado para producir codigo que pase suites de tests, verificable dentro de compuertas automaticas como las de Penelope.
+- Agentes de codigo de multiples pasos: su etiquetado como coding-agent y agent-harness permite usarlo como cerebro local en ciclos de planificacion, edicion y verificacion con herramientas de desarrollo (shell, compilador, tests).
+- Desarrollo con privacidad local: el despliegue en Ollama (Q4_K_M ~4.7 GB) permite ejecutar un asistente de codigo en portatiles o workstations con GPU de 6-8 GB sin enviar codigo a servicios en la nube.
+- Migracion y refactorizacion asistida: la base Qwen2.5-Coder-7B-Instruct soporta instrucciones de edicion, de modo que el modelo puede aplicarse a reescritura de funciones o adaptacion entre APIs con verificacion posterior mediante tests.
+- Formacion y evaluacion de pipelines de RL aplicada: al emplear GRPO/RLVR, sirve como caso practico para investigadores que estudian recompensas por ejecucion y comparan el efecto de la cuantizacion 4-bit en la calidad del codigo generado.
+- Generacion de esqueletos de funciones y scripts de automatizacion local: para tareas de scripting en entornos de desarrollo, su coste de despliegue reducido y su licencia permisiva facilitan integrarlo en herramientas internas.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados han sido declarados por el autor del modelo y no estan verificados externamente. Se midieron sobre las suites completas de EvalPlus (HumanEval con 164 tareas y MBPP con 378 tareas) en cuantizacion de 4 bits NF4 sobre una unica GPU de consumo; el autor indica que una ejecucion head-to-head en BF16 con vLLM esta pendiente.
+Los resultados declarados por el autor corresponden a evaluacion en 4-bit NF4 sobre una GPU de consumo, en las suites completas de EvalPlus:
 
-| Benchmark | pass@1 (4-bit NF4) | Tareas resueltas | Notas |
+| Benchmark | pass@1 | Tareas resueltas | Notas |
 |---|---:|---:|---|
-| EvalPlus HumanEval | 87,8% | 144/164 | 84,1% en extraccion cruda; preservado el preambulo oficial |
-| EvalPlus HumanEval+ | 83,5% | 137/164 | 79,9% en extraccion cruda |
-| EvalPlus MBPP | 81,0% | 306/378 | pass@1 greedy |
-| EvalPlus MBPP+ | 70,4% | 266/378 | pass@1 greedy |
+| HumanEval (164) | 87.8% | 144 / 164 | 84.1% raw; preambulo oficial `from typing` preservado |
+| HumanEval+ (164) | 83.5% | 137 / 164 | 79.9% raw |
+| MBPP (378) | 81.0% | 306 / 378 | greedy pass@1 |
+| MBPP+ (378) | 70.4% | 266 / 378 | greedy pass@1 |
 
-Comparativa declarada por el autor frente a modelos de su clase (referencias EvalPlus Leaderboard, en BF16 salvo indicacion):
+Comparativa de clase, segun la propia model card (referencias de EvalPlus):
 
 | Modelo | Parametros | Precision de evaluacion | HumanEval+ | MBPP+ |
 |---|---:|---|---:|---:|
-| Telemach 7B | 7B | 4-bit NF4 | 83,5% (79,9% crudo) | 70,4% |
-| DeepSeek-Coder-V2-Lite-Instruct | 16B MoE | BF16 | 64,6% | 67,3% |
-| Codestral-22B-v0.1 | 22B | BF16 | 63,3% | 67,9% |
-| Llama-3.1-8B-Instruct | 8B | BF16 | ~63,4% | ~56-58% |
-| Qwen2.5-Coder-7B-Instruct (base) | 7B | BF16 | 84,1% | 71,7% |
+| Telemach-7B | 7B | 4-bit NF4 | 83.5% (79.9% raw) | 70.4% |
+| DeepSeek-Coder-V2-Lite-Instruct | 16B MoE | BF16 | 64.6% | 67.3% |
+| Codestral-22B-v0.1 | 22B | BF16 | 63.3% | 67.9% |
+| Llama-3.1-8B-Instruct | 8B | BF16 | ~63.4% | ~56-58% |
+| Qwen2.5-Coder-7B-Instruct (base) | 7B | BF16 (sin cuantizar) | 84.1% | 71.7% |
+
+Advertencia del propio autor: los numeros de Telemach-7B se midieron en 4-bit NF4, mientras que las referencias de Qwen se dieron en BF16; la comparacion a igual precision (BF16 con vLLM) esta pendiente de publicacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16 (pesos completos): aproximadamente 15,2 GB de pesos; con overhead de contexto y KV cache se recomienda una GPU de 24 GB o superior (A10G, A100, H100, RTX 3090/4090).
-- GGUF Q4_K_M: aproximadamente 4,7 GB, cabe en GPUs de consumo de 6-8 GB (RTX 3060 12 GB, RTX 4060 Ti 8 GB).
-- GGUF Q6_K y Q8_0: aproximadamente 6,3 GB y 8,1 GB respectivamente, aptos para GPUs de 8-12 GB.
-- Si cabe en GPU de consumo: si, en cuantizaciones Q4_K_M a Q8_0 en GPUs de 6-12 GB; los pesos bfloat16 completos requieren 24 GB.
-- Opciones de despliegue: transformers, vLLM (`vllm serve LaertesAI/Telemach-7B --dtype bfloat16`), text-generation-inference, llama.cpp, Ollama (`hf.co/LaertesAI/Telemach-7B-GGUF`) y LM Studio.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada: Q4_K_M ~4.7 GB; Q6_K ~6.3 GB; Q8_0 ~8.1 GB; pesos completos bfloat16 15.2 GB.
+- GPU recomendadas: el autor menciona que Q4_K_M cabe en GPUs de 6-8 GB; pesos bfloat16 requieren GPU de clase数据中心 (A100, H100) o varias GPU de consumo para servido con vLLM.
+- GPU de consumo: si cabe en 6-8 GB (por ejemplo, RTX 3060 12 GB sobra, RTX 4060 Ti 8 GB con Q4_K_M justo); GPUs de 24 GB (RTX 4090) pueden servirlo en bfloat16 con margen limitado.
+- Opciones de despliegue: Ollama (`ollama run hf.co/LaertesAI/Telemach-7B-GGUF:Q4_K_M`), llama.cpp (`llama-cli -hf ...`), llama-server (`--ctx-size 16384`), LM Studio, vLLM (`vllm serve LaertesAI/Telemach-7B --dtype bfloat16`) y transformers.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento declarado |
-|---|---|---|---|---|---|
-| Telemach 7B | 7,6B | No disponible | Apache 2.0 | Hugging Face (safetensors + GGUF) | 83,5% HumanEval+, 70,4% MBPP+ (4-bit NF4) |
-| Qwen2.5-Coder-7B-Instruct (base) | 7,6B | No disponible en esta ficha | Apache 2.0 | Hugging Face, ampliamente integrado | 84,1% HumanEval+, 71,7% MBPP+ (BF16, informe de Qwen) |
-| DeepSeek-Coder-V2-Lite-Instruct | 16B MoE (~2,4B activos) | No disponible en esta ficha | Licencia propia de DeepSeek | Hugging Face | 64,6% HumanEval+, 67,3% MBPP+ (BF16) |
-| Codestral-22B-v0.1 | 22B | No disponible en esta ficha | Licencia propia de Mistral | Hugging Face | 63,3% HumanEval+, 67,9% MBPP+ (BF16) |
+| Modelo | Parametros | Contexto | HumanEval+ | MBPP+ | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Telemach-7B | 7.6B | no disponible | 83.5% (4-bit NF4) | 70.4% (4-bit NF4) | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Qwen2.5-Coder-7B-Instruct | 7.6B (aprox.) | no disponible en la informacion | 84.1% (BF16) | 71.7% (BF16) | Apache 2.0 | Hugging Face |
+| Codestral-22B-v0.1 | 22B | no disponible en la informacion | 63.3% (BF16) | 67.9% (BF16) | licencia Mistral no comercial en la version v0.1 | Hugging Face |
+| DeepSeek-Coder-V2-Lite-Instruct | 16B MoE | no disponible en la informacion | 64.6% (BF16) | 67.3% (BF16) | licencia especifica de DeepSeek | Hugging Face |
 
-Nota: las cifras de comparacion proceden de la tabla publicada por el autor; la comparacion entre precisions distintas (NF4 frente a BF16) no es estrictamente homogenea, y el propio autor reconoce que falta una evaluacion BF16 equivalente.
+Nota: los datos de Qwen2.5-Coder-7B-Instruct, Codestral-22B-v0.1 y DeepSeek-Coder-V2-Lite-Instruct provienen de la tabla comparativa de la propia model card de Telemach-7B.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks declarados no estan verificados externamente y se midieron en 4 bits NF4, no en BF16, lo que impide una comparacion directa y justa con el modelo base y con los modelos de la comparativa.
-- Riesgo de alucinacion en codigo: aunque el entrenamiento RLVR reduce errores funcionales, el modelo puede generar APIs inexistentes o invariantes erroneas en tareas fuera de su distribucion.
-- Cobertura multilingue limitada: los metadatos declaran solo ingles y aleman; el rendimiento en castellano no esta documentado.
-- Longitud de contexto: no disponible en la informacion proporcionada; conviene verificar la ventana efectiva antes de usarlo en tareas de repositorio completo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-7B-Instruct tambien es Apache 2.0; no obstante, el autor no documenta terminos adicionales ni restricciones de redistribucion mas alla de la licencia base.
-- Ausencia de datos sobre sesgos, composicion del dataset de entrenamiento y procedencia de los datos de recompensa; no se puede evaluar la calidad ni la licitud de los datos usados en el RLVR.
-- En produccion conviene acompanar el modelo con pruebas unitarias y compilacion automatica dada la orientacion a codigo verificable, y no asumir correccion sin validacion determinista.
+- Los benchmarks declarados se han medido en 4-bit NF4, no en BF16; la model card reconoce que la comparacion directa a igual precision esta pendiente, por lo que los numeros no son estrictamente homogeneos con las referencias de BF16.
+- El modelo es un finetune de Qwen2.5-Coder-7B-Instruct: hereda sus sesgos, sus limitaciones de conocimiento y su propension a alucinar APIs o librerias poco frecuentes.
+- El soporte de idiomas naturales se limita a ingles y aleman segun las etiquetas del repositorio; el comportamiento en castellano no esta documentado.
+- La licencia Apache 2.0 permite uso comercial, con las obligaciones habituales de aviso de licencia y atribucion.
+- No se documenta la longitud de contexto soportada oficialmente; el ejemplo de llama-server usa 16384 tokens, pero no consta como especificacion oficial.
+- No se han publicado hiperparametros de entrenamiento (dataset de RL, recompensas concretas, volumen de tokens), lo que dificulta reproducir el proceso.
+- El arnes Penelope y las compuertas de tests son componentes externos (Rust) que la model card menciona, pero no se garantiza que el modelo se comporte igual fuera de ese arnes.
+- La cuantizacion 4-bit puede degradar levemente la calidad del codigo generado frente a BF16; la magnitud de esa degradacion no esta cuantificada.
 
 ## Enlaces
 
-- Hugging Face (modelo principal): https://huggingface.co/LaertesAI/Telemach-7B
-- Variante GGUF: https://huggingface.co/LaertesAI/Telemach-7B-GGUF
+- Hugging Face (pesos bfloat16): https://huggingface.co/LaertesAI/Telemach-7B
+- Hugging Face (GGUF cuantizados): https://huggingface.co/LaertesAI/Telemach-7B-GGUF
+- Demonstracion en Space (Nostos-0.6B Tool Calling, WASM Arena): https://huggingface.co/spaces/LaertesAI/Nostos-0.6B-Tool-Calling-Demo
+- Repositorio del arnes Penelope (Rust): https://github.com/LaertesAI/Penelope
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Repositorio del harne Penelope (Rust): https://github.com/LaertesAI/Penelope
-- Demo espacial (Nostos): https://huggingface.co/spaces/LaertesAI/Nostos-0.6B-Tool-Calling-Demo
-- Imagen de portada del modelo: https://huggingface.co/LaertesAI/Telemach-7B/resolve/main/assets/telemach-7b-hero.png
-- EvalPlus (benchmark): https://github.com/evalplus/evalplus

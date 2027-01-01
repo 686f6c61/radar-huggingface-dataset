@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "Adam-ousse/minigpt-research",
+  "slug": "adam-ousse-minigpt-research",
+  "author": "Adam-ousse",
+  "url": "https://huggingface.co/Adam-ousse/minigpt-research",
+  "created_at": "2027-01-01T01:20:43.000Z",
+  "updated_at": "2027-01-01T01:23:41.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "reinforcement-learning",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "pytorch",
+    "language-modeling",
+    "mixture-of-experts",
+    "reinforcement-learning",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 17258828876,
+  "storage_human": "17.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

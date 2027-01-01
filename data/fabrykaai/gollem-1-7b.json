@@ -5,7 +5,7 @@
   "author": "FabrykaAI",
   "url": "https://huggingface.co/FabrykaAI/GoLLeM-1.7B",
   "created_at": "2026-12-31T15:03:18.000Z",
-  "updated_at": "2026-12-31T15:19:24.000Z",
+  "updated_at": "2026-12-31T23:26:51.000Z",
   "license": "gollem-1.7b-license",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 1728801600,

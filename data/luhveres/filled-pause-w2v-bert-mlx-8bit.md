@@ -1,76 +1,90 @@
 # Luhveres/filled-pause-w2v-bert-mlx-8bit
 
 ## Resumen
-`filled-pause-w2v-bert-mlx-8bit` es una publicacion de Hugging Face subida por el usuario Luhveres el 28 de diciembre de 2026. Por la nomenclatura del ID, se trata de una conversion en formato MLX cuantizada a 8 bits de un modelo basado en Wav2Vec-BERT orientado a la deteccion o el relleno de pausas en audio. La model card del autor solo declara la licencia Apache 2.0 y no incluye informacion tecnica, datos de entrenamiento ni instrucciones de uso.
 
-El modelo es relevante en la medida en que ofrece un artefacto en MLX, el framework de Apple para inferencia en silicio Apple, lo que permite ejecutar el modelo en Mac con Apple Silicon sin depender de CUDA. Sin embargo, la ausencia de documentacion en la model card limita seriamente cualquier evaluacion: no hay datos sobre parametros, contexto, dataset, benchmarks ni capacidades declaradas.
+`Luhveres/filled-pause-w2v-bert-mlx-8bit` es una conversion cuantizada a 8 bits en formato MLX del modelo `classla/wav2vecbert2-filledPause`, originalmente desarrollado por Peter Rupnik, Nikola Ljubesic, Ivan Porupski y Darinka Verdonik. El modelo resuelve un problema concreto de procesamiento de habla: la deteccion de pausas llenas (sonidos como "eee", "um", "uh") a nivel de tramas de audio de 20 ms, una tarea de clasificacion binaria por trama relevante para transcripcion automatica, analisis de fluidez verbal y estudios de produccion oral.
 
-Al ser una publicacion con 0 descargas y 1 like en el momento de la consulta, debe considerarse un artefacto experimental sin validacion comunitaria.
+La arquitectura subyacente es Wav2Vec2-BERT, derivada de `facebook/w2v-bert-2.0` y afinada posteriormente para la tarea de deteccion de pausas llenas. El modelo cuenta con 164,5 millones de parametros totales, y esta version concreta reduce el peso del repositorio de 2,3 GB en float32 (PyTorch) a 618 MB mediante cuantizacion de las capas lineales del encoder a 8 bits con group size 64, manteniendo el resto de pesos en float16.
+
+Su relevancia actual radica en que permite ejecutar en hardware Apple (via MLX) un modelo de analisis acustico de habla sin necesidad de GPU dedicada, con una huella de memoria aproximadamente cuatro veces menor que la version original en float32. Se distribuye bajo licencia Apache 2.0, la misma que el modelo base, y no se ha realizado ningun reentrenamiento durante la conversion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el ID, derivada de Wav2Vec-BERT) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (segun el ID del modelo) |
+| Arquitectura | Wav2Vec2-BERT (encoder basado en transformer con convoluciones; fine-tune de facebook/w2v-bert-2.0) |
+| Parametros totales | 164.471.618 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa audio por tramas de 20 ms; entrada de 160 caracteristicas log-mel por trama) |
+| Tipos de cuantizacion | 8 bits en capas lineales del encoder (group size 64); resto en float16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (8 bits) |
+| Formato de pesos | Safetensors en formato MLX |
 
 ## Arquitectura y entrenamiento
-No hay informacion en la model card sobre la arquitectura interna, los datos de entrenamiento, el numero de tokens ni el uso de tecnicas de alineacion como RLHF o DPO. Por el nombre del modelo, cabe interpretar que se deriva de un backbone Wav2Vec-BERT (familia de modelos auto-supervisados para representaciones de habla), tarea asociada a la deteccion de pausas o al relleno de segmentos de audio, y que ha sido convertido y cuantizado a 8 bits para MLX. Esta interpretacion no puede confirmarse con la informacion disponible.
 
-El sufijo "mlx-8bit" indica un proceso de conversion a MLX y cuantizacion a 8 bits, habitual para reducir huella de memoria en Apple Silicon. No se documenta el metodo de cuantizacion (por ejemplo, group size, uso de escalas) ni el impacto en calidad.
+El modelo es una conversion de un fine-tune de `facebook/w2v-bert-2.0`, un modelo de reconocimiento de habla auto-supervisado que combina un extractor de caracteristicas convolucional con un encoder transformer. La tarea especifica (clasificacion de pausas llenas por trama) se aprendio en el modelo base `classla/wav2vecbert2-filledPause`, que emite dos clases por cada trama de 20 ms de audio, siendo la clase 1 indicativa de pausa llena.
+
+La conversion a MLX no implico entrenamiento alguno. Los cambios realizados fueron: conversion de pesos de PyTorch float32 a MLX; cuantizacion a 8 bits (group size 64) de las capas lineales dentro del encoder, manteniendo el resto en float16; almacenamiento de convoluciones pointwise como capas lineales; eliminacion del parametro `masked_spec_embed` (usado solo en entrenamiento); y renormalizacion de los nombres de pesos (`wav2vec2_bert.`, `encoder.` y `feature_projection.` eliminados). La entrada del modelo son 160 caracteristicas log-mel por trama de 20 ms a 16 kHz mono, igual que en el extractor de caracteristicas original.
 
 ## Capacidades
-- Procesamiento de audio: por el identificador, el modelo estaria orientado a tareas de deteccion o relleno de pausas en senal de voz; no confirmado por la model card.
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+
+- Clasificacion binaria por trama de audio (pausa llena / no pausa llena) a resolucion de 20 ms.
+- Deteccion de pausas llenas ("eee", "um", "uh") en audio de habla.
+- Entrada de caracteristicas log-mel (160 por trama) a partir de audio mono de 16 kHz.
+- Procesamiento local en hardware Apple mediante MLX.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles.
+- No dispone de modo thinking ni capacidades de vision o audio mas alla de la clasificacion descrita.
 
 ## Casos de uso
-- Experimentacion en Mac con Apple Silicon: cargar el modelo en MLX para probar inferencia local sin GPU NVIDIA, aprovechando la cuantizacion a 8 bits para reducir el consumo de memoria unificada.
-- Analisis de pausas en grabaciones de voz: si la tarea es efectivamente deteccion de pausas, usarlo en pipelines de transcripcion para segmentar turnos de habla o insertar marcas temporales.
-- Preprocesado de audio para ASR: emplear el modelo como etapa previa a un sistema de reconocimiento de voz para detectar silencios o segmentos a rellenar.
-- Prototipado academico: servir como base para comparar cuantizacion 8 bits frente a precision completa en una tarea de audio concreta.
-- Evaluacion de la viabilidad de MLX como runtime de produccion para modelos de audio en entornos Apple.
-- Integracion en herramientas locales de edicion de audio para usuarios de macOS que deseen ejecutar el modelo en su equipo.
-- No se recomienda ningun caso de uso en produccion sin validacion previa, dado que no hay benchmarks ni documentacion de entrenamiento.
+
+- **Preprocesado de transcripcion automatica**: el modelo puede marcar las tramas con pausas llenas antes o despues de un ASR para decidir si eliminarlas, como ayuda en la limpieza de transcripciones de entrevistas y conversaciones.
+- **Analisis de fluidez verbal en investigacion linguistica**: la clasificacion a nivel de trama (20 ms) permite cuantificar la frecuencia y duracion de pausas llenas en grabaciones de hablantes para estudios de produccion oral.
+- **Evaluacion de lengua en examenes orales**: integrado en aplicaciones de evaluacion automatica, el modelo detecta pausas llenas como indicador de fluidez o de planificacion discursiva.
+- **Etiquetado y anotacion semiautomatica de corpus**: los resultados por trama sirven para preanotar corpus de habla y reducir el trabajo manual de anotadores.
+- **Procesado en local en equipos Apple**: al estar en formato MLX y ocupar 618 MB, puede ejecutarse en Mac sin GPU dedicada ni conexion a red, lo que encaja en pipelines de analisis acustico en local.
+- **Analisis de calidad de grabaciones**: la deteccion de pausas llenas puede aportar senales sobre ritmo y separacion de intervenciones en grabaciones de reuniones.
+- **Integracion en sistemas de analisis de conversacion**: la salida por trama de 20 ms ofrece una base temporal fina para segmentar turnos y detectar transiciones entre hablantes.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no reporta metricas de evaluacion para la version cuantizada a 8 bits ni para el modelo base.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; al ejecutarse en MLX, se emplea memoria unificada de Apple Silicon, no VRAM dedicada.
-- GPU recomendadas: no disponible; MLX esta disenado para Apple Silicon (series M1, M2, M3 y M4).
-- Cabida en GPU de consumo: no confirmado; deberia ejecutarse en equipos Apple Silicon con memoria unificada suficiente, aunque el tamano del modelo no esta documentado.
-- Opciones de despliegue: MLX (runtime nativo del formato publicado); no se documentan otras opciones como vLLM, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada: el repositorio ocupa 618 MB en disco; en memoria durante la inferencia debe considerarse un espacio adicional para activaciones, aunque no disponible en cifras exactas.
+- GPU recomendadas: orientado a hardware Apple con soporte MLX (chips de la familia M). No se indica requisito de GPU NVIDIA.
+- Cabe en GPU de consumo: si, el tamano reducido (aproximadamente 0,6 GB de pesos) es compatible con la memoria unificada de cualquier Mac moderno; en GPUs de consumo con conexion MLX no aplica.
+- Opciones de despliegue: MLX (libreria declarada); el repositorio contiene solo pesos y requiere una implementacion MLX de Wav2Vec2-BERT para ejecutarse. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone de informacion suficiente para comparar con alternativas concretas. Como referencia de categoria, la familia Wav2Vec-BERT original (publicada por Facebook AI, hoy Meta AI) existe en otros repositorios con documentacion tecnica, pero no se proporcionan datos de este artefacto que permitan una comparacion numerica.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Luhveres/filled-pause-w2v-bert-mlx-8bit | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face, sin descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Luhveres/filled-pause-w2v-bert-mlx-8bit | 164.471.618 | 160 log-mel por trama de 20 ms | 8 bits + float16 (MLX) | Apache 2.0 | Hugging Face (MLX, solo pesos) |
+| classla/wav2vecbert2-filledPause | no disponible | misma entrada (log-mel 16 kHz) | float32 (PyTorch, 2,3 GB) | no disponible en la informacion | Hugging Face |
+| facebook/w2v-bert-2.0 | no disponible | audio 16 kHz (Wav2Vec2-BERT) | no disponible | no disponible en la informacion | Hugging Face |
+
+El modelo comparado mas directo es su base `classla/wav2vecbert2-filledPause`, del cual esta version difiere por el formato (MLX frente a PyTorch) y la cuantizacion (8 bits frente a float32). Frente a `facebook/w2v-bert-2.0`, el modelo aqui descrito presenta la tarea especifica de deteccion de pausas llenas. No se dispone de datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
-- La model card no incluye informacion sobre arquitectura, entrenamiento, datos ni evaluacion; no debe asumirse ninguna capacidad no declarada.
-- El modelo tiene 0 descargas y 1 like, lo que sugiere ausencia de validacion comunitaria.
-- La cuantizacion a 8 bits introduce perdida de precision respecto al modelo original; el impacto en la tarea no esta medido ni documentado.
-- Solo es directamente ejecutable con MLX, lo que restringe su uso a entornos Apple Silicon.
-- No hay informacion sobre sesgos, idiomas soportados ni calidad en distintos dominios de audio.
-- Licencia Apache 2.0, que permite uso comercial, pero la falta de documentacion del origen de los pesos impide confirmar el cumplimiento de licencias de terceros.
-- Riesgo de alucinacion o comportamiento inesperado no evaluable sin benchmarks ni ejemplos de uso.
+
+- Sesgos conocidos: no se reportan sesgos en la informacion disponible.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero la clasificacion por trama puede producir falsos positivos o negativos en audio con ruido o habla no coincidente con la distribucion de entrenamiento.
+- Limitaciones de contexto o idioma: los idiomas soportados no estan disponibles en la informacion; no se documenta la cobertura linguistica del fine-tune.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y cumplimiento de las condiciones de la licencia; la licencia original del fine-tune no aparece detallada en la informacion, aunque la model card indica que coincide con Apache 2.0.
+- El repositorio contiene unicamente pesos: no es ejecutable por si mismo, requiere una implementacion MLX de Wav2Vec2-BERT.
+- La cuantizacion a 8 bits puede introducir degradacion en la precision de clasificacion frente al modelo original en float32; no se han publicado metricas que lo cuantifiquen.
+- Conversion realizada por LUHVERES sin afiliacion con los autores originales; no existe endoso oficial.
+- Uso en produccion: al no haber benchmarks publicados ni documentacion sobre el rendimiento tras cuantizar, conviene validar la precision en el dominio concreto de aplicacion antes de desplegarlo.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Luhveres/filled-pause-w2v-bert-mlx-8bit
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+
+- Hugging Face: https://huggingface.co/Luhveres/filled-pause-w2v-bert-mlx-8bit
+- Modelo base: https://huggingface.co/classla/wav2vecbert2-filledPause
+- Modelo original de arquitectura: https://huggingface.co/facebook/w2v-bert-2.0
+- Repositorio MLX: https://github.com/ml-explore/mlx
+- DOI del modelo base: https://doi.org/10.57967/hf/6732

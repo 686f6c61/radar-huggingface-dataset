@@ -2,103 +2,101 @@
 
 ## Resumen
 
-AP-BWE-GGUF es la conversion a formato GGUF del modelo AP-BWE (amplitude-phase bandwidth extension), desarrollado originalmente por Ye-Xin Lu et al. y empaquetado por ArifiLabs. Se trata de un extensor de ancho de banda de voz basado en una arquitectura dual-path ConvNeXt v2 que procesa amplitud y fase, capaz de restaurar audio de banda estrecha (8, 16 o 24 kHz) hasta 48 kHz sin el ruido tipico de los modelos de difusion generativos.
+AP-BWE-GGUF es una conversión a formato GGUF del modelo AP-BWE (amplitude-phase bandwidth extension), un extensor de ancho de banda de audio desarrollado originalmente por Ye-Xin Lu et al. (repositorio yxlu-0102/AP-BWE, licencia MIT) y empaquetado por ArifiLabs para su uso con el runtime nativo en C++20 llama-voice.cpp. El modelo restaura voz de banda estrecha muestreada a 8, 16 o 24 kHz hasta 48 kHz completos, sin el ruido característico de los enfoques basados en difusión.
 
-La aportacion clave de este repositorio es triple: los tres checkpoints ajustados por tasa de muestreo (`8k->48k`, `16k->48k`, `24k->48k`) estan disponibles como GGUFs `Q8_0` de solo 33,8 MiB cada uno, se ejecutan en C++20 puro con backend `ggml-vulkan` a velocidades verificadas de 26x a 34x tiempo real, y soportan tanto TTS mono como audio estereo de canales independientes. Esta validado en `llama-voice.cpp v0.7.3` con 30,35x tiempo real en GPU y 10,50x en CPU.
+ArifiLabs publica tres checkpoints emparejados por tasa de muestreo (8k→48k, 16k→48k y 24k→48k), cada uno en cuantización Q8_0 (33,8 MiB) y F16 sin pérdida (57,0 MiB), lo que permite ejecutar la extensión de banda en CPU o GPU Vulkan con el runtime llama-voice.cpp v0.7.3. El modelo está pensado para pipelines de TTS, telefonía, VoIP, radio y grabaciones de micrófono donde la fuente es de baja tasa y se quiere entregar audio a 48 kHz con fidelidad determinista.
 
-Es relevante ahora porque permite ampliar audio de voz de forma determinista (correlacion reportada de 0,9998) sin dependencias de Python ni de entornos de difusion, lo que facilita su integracion en pipelines de produccion ligeros y despliegue en servidores modestos o incluso en CPU.
+El repositorio ocupa 0,3 GB, acumula 549 descargas y se actualizó el 31 de diciembre de 2026. El autor ha marcado los ficheros Q8_0 como legacy: el próximo motor Sada (Vulkan, clean-room) usará por defecto los pesos F16/F32 sin pérdida para modelos de menos de 300 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual-path ConvNeXt v2 (extension de ancho de banda de amplitud y fase) |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; tamano de repo 0,1 GB) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de audio-to-audio, no de texto) |
-| Tipos de cuantizacion | Q8_0 (unica cuantizacion publicada) |
-| Idiomas soportados | No disponible (el procesamiento de voz es independiente del idioma) |
-| Licencia | MIT (pesos); runtime y scripts de conversion bajo MITNC-1.0 |
+| Arquitectura | ConvNeXt v2 dual-path (amplitud + fase) para extensión de ancho de banda (AP-BWE) |
+| Parametros totales | no disponible (el autor no publica el recuento; el repo indica que el alcance del recuento no está verificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de audio-to-audio, no de texto) |
+| Tipos de cuantizacion | Q8_0 (~33,8 MiB) y F16 sin pérdida (~57,0 MiB) por checkpoint |
+| Idiomas soportados | no disponible (modelo de procesado de señal de voz, independiente del idioma) |
+| Licencia | MIT (pesos); runtime y scripts de conversión de Arifi Labs: MITNC-1.0 |
 | Formato de pesos | GGUF |
+| Entrada / salida | 8/16/24 kHz → 48 kHz, mono o estéreo con canales independientes |
+| Checkpoints | ap-bwe-8k-48k, ap-bwe-16k-48k, ap-bwe-24k-48k (en F16 y Q8_0) |
+| Runtime | llama-voice.cpp v0.7.3 (C++20, ggml-Vulkan) |
 
 ## Arquitectura y entrenamiento
 
-AP-BWE es un extensor de ancho de banda (bandwidth extension / super-resolucion de audio) que combina una arquitectura dual-path ConvNeXt v2 con modelado separado de amplitud y fase. El modelo recibe una senal de voz de banda estrecha (8, 16 o 24 kHz) y reconstruye la banda de alta frecuencia hasta los 48 kHz. El enfoque dual-path permite procesar las componentes de amplitud y fase de forma independiente, lo que evita las distorsiones de fase tipicas de los extensores convencionales.
+AP-BWE es un extensor de ancho de banda de doble rama basado en bloques ConvNeXt v2: una rama modela la envolvente de amplitud y la otra la fase, de modo que la reconstrucción de las frecuencias altas (hasta 48 kHz) preserva coherencia de fase y evita el siseo típico de los modelos generativos por difusión. El modelo se entrenó por separado para tres factores de extensión (2x, 3x y 6x, correspondientes a 24→48, 16→48 y 8→48 kHz), lo que exige emparejar el checkpoint con la tasa de origen; usar el checkpoint de 16k sobre audio de 24k produce artefactos de dureza en la banda de 8 a 12 kHz según la model card.
 
-No se han publicado en la informacion disponible los detalles del entrenamiento (numero de tokens, composicion del dataset, horas de audio, si hubo tecnicas de refinamiento como RLHF/DPO, que no aplican a un modelo de audio). La innovacion tecnica destacable es que los tres checkpoints estan ajustados por tasa de muestreo de entrada y se ofrecen en GGUFs de 33,8 MiB ejecutables en C++20 puro con `ggml-vulkan`, incluyendo soporte para audio estereo de canales independientes y correlacion reportada de 0,9998 frente a la referencia.
+No se han publicado en la información disponible detalles sobre volumen de datos de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO (no aplica en un modelo de audio). La model card destaca que la conversión a GGUF mantiene una correlación de 0,9998 con el modelo original y que la inferencia es determinista, sin muestreo estocástico ni alucinación de contenido.
 
 ## Capacidades
 
-- Extension de ancho de banda de voz de 8 kHz, 16 kHz o 24 kHz a 48 kHz segun el checkpoint seleccionado.
-- Restauracion determinista de audio sin ruido de difusion, apta para pipelines de produccion.
-- Procesamiento de audio mono y estereo (canales independientes).
-- Integracion en runtime C++20 nativo sin dependencias de Python.
-- Aceleracion por GPU mediante backend `ggml-vulkan` y ejecucion en CPU.
-- Distribucion en GGUFs compactos (33,8 MiB cada uno) con checksums SHA-256 publicados.
-- Soporte para audio-to-audio como tarea principal (`pipeline_tag: audio-to-audio`).
-- No incluye capacidades de texto, vision, tool calling ni agentes (no aplican a este tipo de modelo).
+- Extensión de ancho de banda de voz de 8, 16 o 24 kHz a 48 kHz con reconstrucción conjunta de amplitud y fase.
+- Procesado de audio mono o estéreo con canales independientes (útil para pistas de doble canal o llamadas).
+- Salida determinista y sin siseo generativo, apta para postprocesado de TTS y STT.
+- Ejecución en C++20 puro mediante llama-voice.cpp sobre ggml-Vulkan, sin dependencias de Python.
+- Compatible con las salidas de motores TTS de 24 kHz (Kokoro, OmniVoice, Qwen3-TTS, Breeze-TTS-2, Reverb-TTS) y de micrófonos/telefonía de 8 y 16 kHz.
+- Verificación de integridad mediante SHA-256 publicado en SHA256SUMS.txt para los seis ficheros.
+- No soporta tool calling, razonamiento multietapa, visión ni generación de texto: es estrictamente un modelo audio-to-audio.
 
 ## Casos de uso
 
-- Mejora de locuciones TTS: usar `ap-bwe-24k-48k-q8_0.gguf` para convertir audio de TTS de 24 kHz (Kokoro, OmniVoice, Qwen3-TTS, Breeze-TTS-2, Reverb-TTS) a 48 kHz, obteniendo voz mas nitida sin artefactos de diffussion.
-- Restauracion de grabaciones telefonicas: `ap-bwe-8k-48k-q8_0.gguf` permite recuperar audio de 8 kHz procedente de VoIP, radio o llamadas telefonicas y ampliarlo a 48 kHz para archivo o transcripcion de mayor calidad.
-- Limpieza de microfonos de 16 kHz en videollamadas: `ap-bwe-16k-48k-q8_0.gguf` aplicado a capturas de mics 16 kHz (STT, conferencias, streaming) produce senal a 48 kHz compatible con cadenas de ingestas profesionales.
-- Pipeline de podcasting o grabacion en produccion: procesado por lotes en C++20 o con `llama-voice-cli` para normalizar todos los ficheros a 48 kHz antes del mastering, con estereo de canales independientes.
-- Procesado en tiempo real en el borde: gracias a 26-34x tiempo real en GPU y 10,50x en CPU, se puede usar en streaming de voz de baja latencia o en dispositivos sin GPU dedicada.
-- Restauracion de archivos historicos: recuperacion de locuciones de radio o archivos digitalizados en 8 o 16 kHz para darles un ancho de banda de 48 kHz util en produccion audiovisual.
-- Integracion en backend C++ de un asistente de voz: el runtime `llama-voice.cpp` permite embeber la extension de banda sin Python, adecuado para apps de escritorio o servicios ligeros.
+- Postprocesado de TTS: tomar la salida de 24 kHz de motores como Kokoro o Qwen3-TTS y extenderla a 48 kHz con ap-bwe-24k-48k antes de publicarla como locución o audiolibro, manteniendo la coherencia de fase.
+- Telefonía y VoIP: subir grabaciones de centralita o radio a 8 kHz con ap-bwe-8k-48k para transcripción y archivo, mejorando la inteligibilidad percibida sin introducir siseo.
+- Pipelines de STT: normalizar audio de micrófono de 16 kHz a 48 kHz con ap-bwe-16k-48k antes de pasarlo a un sistema de reconocimiento o de un modelo de audio multimodal.
+- Atención al cliente con grabaciones: procesar llamadas de call center de 8 kHz para análisis de calidad, diarización y transcripción con audio de mayor ancho de banda.
+- Producción de vídeo o podcast: mejorar pistas de voz grabadas con micrófonos baratos o de conferencia antes de la mezcla final, en un paso determinista y reproducible.
+- Integración en aplicaciones de escritorio o embebidas: el runtime en C++20 con Vulkan y ficheros de 33,8 MiB permiten añadir extensión de banda a un reproductor o editor sin arrastrar un stack Python.
+- Archivado y restauración de material histórico: tratar grabaciones de radio o cintas digitalizadas a 8 kHz para su conservación en 48 kHz con checksums verificables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en el formato habitual (MMLU, HumanEval, etc.), al no tratarse de un modelo de lenguaje. La model card reporta metricas de rendimiento propias de la inferencia:
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Velocidad en GPU | 30,35x tiempo real | llama-voice.cpp v0.7.3, ggml-Vulkan |
+| Velocidad en CPU | 10,50x tiempo real | llama-voice.cpp v0.7.3 |
+| Rango declarado | 26x a 34x tiempo real | según checkpoint y hardware |
+| Correlación con el original | 0,9998 | frente al modelo PyTorch de referencia |
+| Uso de memoria GPU en CPU | 0 MiB | fichero Q8_0 de 33,8 MiB |
 
-| Metrica | Valor |
-|---|---|
-| Velocidad tiempo real (GPU, llama-voice.cpp v0.7.3) | 30,35x RT |
-| Velocidad tiempo real (CPU, llama-voice.cpp v0.7.3) | 10,50x RT |
-| Rango de velocidad declarado | 26x-34x RT |
-| Correlacion con la referencia | 0,9998 |
-| Tamano por checkpoint (Q8_0) | 33,8 MiB |
-| Consumo de VRAM en CPU | 0 MiB |
+No se han publicado resultados de benchmarks objetivos tipo PESQ/STOI en la información disponible; el autor enlaza a un comparador de audio en vivo con 25 modelos en arifilabs.com.
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente nula para los pesos (33,8 MiB por checkpoint); en GPU la carga es minima.
-- GPU recomendadas: cualquier GPU con soporte Vulkan (backend `ggml-vulkan`); no se especifican modelos concretos, aunque por el tamano es adecuado para iGPUs y GPUs de consumo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con Vulkan; tambien funciona en CPU.
-- Opciones de despliegue: `llama-voice-cli` (runtime oficial C++20 de ArifiLabs), librerias basadas en `ggml-vulkan`; no se indica soporte para vLLM, Ollama o TGI, que son runtimes para modelos de lenguaje.
-- Latencia y throughput estimados: 30,35x tiempo real en GPU y 10,50x en CPU verificados en `llama-voice.cpp v0.7.3`.
-- Almacenamiento: ~0,1 GB para los tres GGUFs.
-- Memoria del sistema: despreciable en relacion con otros modelos de audio, al ser pesos muy compactos.
+- VRAM en inferencia: despreciable; los checkpoints Q8_0 ocupan 33,8 MiB y los F16 57,0 MiB, por lo que caben en cualquier GPU consumer, iGPU o incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona con Vulkan en cualquier GPU moderna (integrada o dedicada) y en CPU pura.
+- Cabe en GPU consumer: sí, en todas, incluido hardware integrado; en CPU no requiere VRAM.
+- Despliegue: llama-voice.cpp v0.7.3 (CLI llama-voice-cli con descarga integrada y opción --ap-bwe), con backend ggml-Vulkan; no se mencionan integraciones con vLLM, llama.cpp estándar, Ollama o TGI.
+- Latencia y throughput: 30,35x tiempo real en GPU y 10,50x en CPU según la model card; no se especifica el hardware exacto de medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Velocidad | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamano | Salida | Licencia | Runtime |
 |---|---|---|---|---|---|
-| AP-BWE-GGUF (ArifiLabs) | Extensor de ancho de banda determinista | 33,8 MiB Q8_0 | 26-34x RT (GPU), 10,50x RT (CPU) | MIT (pesos) | GGUF en Hugging Face |
-| Overtone-GGUF (mismo autor) | Extensor generativo con "brillo" de estudio | No disponible | No disponible | No disponible | GGUF en Hugging Face (mencionado en model card) |
-| AP-BWE original (yxlu-0102) | Extensor de ancho de banda en Python | No disponible | No disponible | MIT | Repositorio GitHub |
-| Extensores generativos tipo difusion | Generativos | No disponible | No disponible | No disponible | No disponible |
+| AP-BWE-GGUF | Extensión de ancho de banda ConvNeXt v2 dual-path | 33,8-57,0 MiB | 48 kHz | MIT (pesos) | llama-voice.cpp, ggml-Vulkan |
+| Overtone-GGUF | Generativo con carácter de estudio | no disponible | no disponible | no disponible | llama-voice.cpp |
+| AP-BWE original (yxlu-0102) | Extensión de ancho de banda ConvNeXt v2 dual-path | pesos PyTorch | 48 kHz | MIT | PyTorch |
+| Sada (próximo motor de Arifi Labs) | Motor Vulkan clean-room, pesos F16/F32 | <300 MB | 48 kHz | no disponible | Sada |
 
-El modelo de la comparativa con mas afinidad es Overtone-GGUF del mismo autor, orientado a un acabado mas calido y generativo sobre voces de cine; AP-BWE-GGUF prioriza fidelidad determinista sin ruido. No hay datos suficientes en la informacion disponible para una comparativa numerica completa con alternativas externas.
+La model card sugiere AP-BWE-GGUF cuando se busca fidelidad determinista sin siseo, y Overtone-GGUF para voces con acabado más cálido; no se aportan datos numéricos sobre Overtone en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es obligatorio emparejar el checkpoint con la tasa de muestreo de entrada: usar `16k` sobre audio de 24 kHz introduce aspereza en la banda 8-12 kHz, segun la propia model card.
-- Al ser un extensor de banda estrecha, el modelo reconstruye informacion de alta frecuencia que no estaba presente en la senal original; puede introducir artefactos perceptuales en casos extremos.
-- El recuento de parametros no esta verificado y no se han publicado detalles del entrenamiento, dataset ni composicion de datos; el rendimiento fuera de las condiciones de evaluacion puede variar.
-- No se documentan sesgos por idioma, aunque el modelo no es dependiente del idioma de forma declarada; no hay datos sobre degradacion en idiomas no representados en el entrenamiento.
-- Riesgo de alucinacion en el sentido perceptual: aunque el modelo esta disenado para no anadir ruido tipo difusion, la reconstruccion puede generar contenido de alta frecuencia ficticio en silencios o transiciones.
-- El runtime y scripts de conversion estan bajo `MITNC-1.0`, distinta de la licencia MIT de los pesos; conviene revisar las restricciones comerciales de esa licencia antes de un uso en produccion.
-- No esta soportado oficialmente por runtimes populares como vLLM, Ollama o TGI; el despliegue se limita a `llama-voice.cpp` o integraciones propias sobre `ggml-vulkan`.
-- La validacion de rendimiento se ha realizado sobre `llama-voice.cpp v0.7.3`; los numeros de velocidad no pueden extrapolarse a otros backends sin medir.
+- El checkpoint debe coincidir con la tasa de origen: usar 16k sobre audio de 24k produce picos de dureza en 8-12 kHz, según advierte la model card.
+- Los ficheros Q8_0 están marcados como legacy y se depreciarán cuando se publique Sada; los usuarios de llama-voice.cpp v0.7.3 seguirán funcionando, pero el repositorio quedará como archivo histórico.
+- No hay datos de entrenamiento, sesgos ni evaluaciones objetivas (PESQ, STOI, MUSHRA) publicados en la información disponible.
+- No es un modelo generativo de lenguaje ni de audio: no produce contenido nuevo, solo reconstruye bandas altas, por lo que no hay riesgo de alucinación semántica pero sí de artefactos de reconstrucción si la fuente incumple la tasa esperada.
+- Licencia MIT para los pesos, pero el runtime llama-voice.cpp y los scripts de conversión usan MITNC-1.0, con posibles restricciones comerciales adicionales que conviene revisar antes de usar en producción.
+- El alcance de parámetros totales no está verificado por el autor; no se deben inferir tamaños ni VRAM a partir del recuento de parámetros.
+- No se documenta soporte de idiomas ni de contenidos que no sean voz; el modelo está orientado a voz y no se garantiza su comportamiento con música u otros audios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ArifiLabs/AP-BWE-GGUF
-- Repositorio original AP-BWE: https://github.com/yxlu-0102/AP-BWE
-- Runtime llama-voice.cpp (v0.7.3): https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
-- Comparador en vivo de audio: https://arifilabs.com/llama-voice-cpp/benchmarks.html
-- Space de showcase: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
-- Coleccion de Voice GGUFs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Product hub: https://arifilabs.com/llama-voice-cpp/
+- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/AP-BWE-GGUF
+- Modelo original AP-BWE (Ye-Xin Lu et al.): https://github.com/yxlu-0102/AP-BWE
+- Runtime llama-voice.cpp v0.7.3: https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Space de demostración: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Colección de voces GGUF de Arifi Labs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Página del producto: https://arifilabs.com/llama-voice-cpp/

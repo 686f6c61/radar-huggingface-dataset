@@ -2,101 +2,102 @@
 
 ## Resumen
 
-SAVA-GGUF es la conversión a formato GGUF de SAVA (Speech Activity and Voice Activity), un modelo de detección de actividad de voz y predicción de fin de turno (end-of-turn) desarrollado originalmente por Inworld AI. Lo publica ArifiLabs, que aporta el conversor desde PyTorch y un runtime en C++20 (llama-voice.cpp) para ejecutar el modelo en streaming sin dependencias de Python ni GPU. El modelo tiene 25,5 millones de parámetros y procesa audio en ventanas de 40 ms, prediciendo tanto la actividad de habla como cuatro horizontes de fin de turno (0, 200, 400 y 800 ms).
+SAVA-GGUF es la conversion a formato GGUF del modelo SAVA de Inworld AI, un detector de actividad de voz (VAD) y de fin de turno (end-of-turn) disenado para audio en streaming. Lo publica ArifiLabs junto a un runtime en C++20 (`llama-voice.cpp`) que ejecuta la inferencia sin PyTorch ni GPU, con 26,4 MiB en cuantizacion Q8_0 y 48,8 MiB en F16.
 
-La relevancia del modelo está en su tamaño y su objetivo: sustituir detectores de VAD genéricos en pipelines de voz conversacional (asistentes, agentes telefónicos, smart home) con un modelo que además proporciona información prosódica sobre cuándo el usuario ha terminado de hablar, permitiendo reducir la latencia percibida en aplicaciones de voz en tiempo real. La versión GGUF Q8_0 ocupa 26,4 MiB y según el autor alcanza 29,3 veces tiempo real en un solo núcleo de CPU con AVX-512, lo que lo hace adecuado para dispositivos de borde.
+El modelo base, `inworld/sava`, es una red de 25,5 millones de parametros con arquitectura Mamba-2 combinada con atencion de ventana deslizante (XSA RoPE GQA). Cada 40 ms emite una prediccion de actividad de voz y cuatro horizontes de fin de turno (0, 200, 400 y 800 ms), lo que permite cerrar el turno de forma anticipada en conversaciones de voz naturales.
 
-Arquitectura Mamba-2 combinada con atención de ventana deslizante (XSA RoPE GQA), lo que le permite mantener estado en streaming de forma eficiente frente a transformers puros. Licencia Apache-2.0 para los pesos; el runtime de ArifiLabs usa MITNC-1.0.
+Su relevancia actual radica en la eficiencia: 1,36 ms por trama en un solo nucleo de CPU con AVX-512 (unas 29,3 veces tiempo real) y 0 MiB de VRAM, lo que lo hace apto para asistentes de voz embebidos, domotica y despliegues en servidor sin acelerador. El autor advierte de que este repositorio quedara como archivo historico cuando se publique el motor sucesor, Sada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba-2 + sliding-window XSA RoPE GQA (híbrida SSM/atención) |
-| Parametros totales | 25.521.558 (25,5 M) |
+| Arquitectura | Mamba-2 en streaming con atencion de ventana deslizante XSA RoPE GQA |
+| Parametros totales | 25.521.558 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento en streaming por ventanas de 40 ms) |
-| Tipos de cuantizacion | F16 (48,8 MiB) y Q8_0 (26,4 MiB) |
-| Idiomas soportados | no disponible (modelo de audio, independiente de idioma) |
-| Licencia | Apache-2.0 (pesos); runtime MITNC-1.0 |
-| Formato de pesos | GGUF |
+| Longitud de contexto | no disponible (procesa audio en tramas de 40 ms en streaming) |
+| Tipos de cuantizacion | Q8_0 y F16 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (pesos); el runtime y los scripts de conversion de Arifi Labs usan MITNC-1.0 |
+| Formato de pesos | GGUF (`sava-q8_0.gguf`, `sava-f16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-SAVA combina bloques Mamba-2 (State Space Model) con atención de ventana deslizante con RoPE y GQA en el estilo XSA. Esta arquitectura híbrida es la que permite que el modelo mantenga un estado recurrente compacto entre ventanas, algo crítico para procesar audio en streaming sin repetir el contexto completo en cada paso. El modelo emite una predicción cada 40 ms: actividad de habla (VAD binario o probado) y cuatro probabilidades de fin de turno a distintos horizontes temporales (0 ms, 200 ms, 400 ms y 800 ms).
+SAVA es un modelo de 25,5 millones de parametros basado en Mamba-2 con atencion de ventana deslizante XSA RoPE GQA, disenado para consumir audio en streaming. Cada trama de 40 ms produce simultaneamente una salida de actividad de voz y cuatro salidas de fin de turno en horizontes de 0, 200, 400 y 800 ms, lo que permite anticipar el cierre del turno del usuario antes de que termine de hablar.
 
-Los datos de entrenamiento (composición del dataset, número de horas de audio, si hubo etapas de ajuste fino o datos sintéticos) no están disponibles en la información proporcionada. Tampoco se indica si el modelo utiliza datos multilingües o si está entrenado exclusivamente con inglés. La conversión a GGUF realizada por ArifiLabs es bit-exacta en F16 respecto al modelo original (correlación 1.0) y prácticamente sin pérdida en Q8_0 (correlación 0,99998), lo que confirma que el proceso de cuantización no degrada la señal.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La conversion publicada por ArifiLabs es un proceso sin PyTorch que genera dos ficheros GGUF: uno en F16 sin perdida (correlacion 1.000000 respecto al modelo original) y otro en Q8_0 (correlacion 0,99998).
 
 ## Capacidades
 
-- Detección de actividad de voz (VAD) en streaming a 25 frames por segundo (una decisión cada 40 ms).
-- Estimación de cuatro horizontes de fin de turno (0, 200, 400 y 800 ms), permitiendo control de "eager drafting" en asistentes de voz.
-- Ejecución en CPU con muy baja memoria (0 MiB de VRAM) y sin dependencias de Python en el runtime de llama-voice.cpp.
-- Funcionamiento en entornos ruidosos: el autor lo recomienda explícitamente para smart home con ventiladores, agua corriente y zumbido de fondo.
-- Integración con Wyoming (protocolo de servidores de voz) y con el servidor de llama-voice.cpp para pipelines de VAD + STT.
-- No incluye capacidades de generación de texto, razonamiento, tool calling, visión ni agentes.
+- Deteccion de actividad de voz (VAD) en audio en streaming, evaluada cada 40 ms.
+- Prediccion de fin de turno en cuatro horizontes temporales (0, 200, 400 y 800 ms), con cierre en vivo de 224 ms segun el autor.
+- Control de borrador anticipado y revocable (eager-draft) integrado en el runtime, para no cortar pausas naturales a mitad de pensamiento.
+- Ejecucion en CPU en un solo nucleo con AVX-512, sin VRAM de GPU.
+- Integracion directa en el servidor de `llama-voice.cpp` mediante la opcion `--sava`, combinable con Silero-VAD y modelos STT en GGUF.
+- Capacidad de discriminacion en entornos ruidosos (ventiladores, agua corriente, zumbidos), segun el autor.
+- No dispone de generacion de texto, vision, tool calling ni capacidades multilingues: es exclusivamente un modelo de audio para VAD y fin de turno.
 
 ## Casos de uso
 
-- Asistentes de voz en smart home con ruido ambiental: SAVA filtra actividad de voz real frente a zumbidos, ventiladores y agua, y además decide cuándo el usuario ha terminado de hablar para no interrumpir pausas naturales.
-- Reducción de latencia en agentes telefónicos: las predicciones de fin de turno a 0/200/400/800 ms permiten al orquestador empezar a generar respuesta antes de que el usuario termine (eager drafting), reduciendo la latencia percibida sin cortar a mitad de frase.
-- Servidores de voz embebidos (edge) en Raspberry Pi, mini-PCs o dispositivos IoT: con 26,4 MiB de peso y 1,35 ms por frame en un solo núcleo, cabe en dispositivos sin GPU y sin inferencia en cloud.
-- Pipeline completo de transcripción en local: combinado con un STT GGUF (el README muestra ejemplo con cohere-transcribe-2.0-nano-q5_0), SAVA actúa como puerta de entrada que segmenta el audio antes de enviarlo al reconocedor.
-- Barge-in controlado en llamadas con IA: la detección precisa de fin de turno permite aliviar la gestión de "interrupciones" del usuario sin falsos positivos por pausas naturales.
-- Prototipado y evaluación de VAD en entornos sin GPU: el runtime zero-PyTorch de ArifiLabs permite comparar SAVA frente a Silero VAD y otros 25 modelos en la misma máquina con la herramienta pública de benchmarks, útil para elegir el VAD adecuado antes de llevarlo a producción.
-- Sistemas de grabación y transcripción en batch: chunking de grabaciones largas (reuniones, entrevistas) usando los 4 horizontes de EOT para segmentar por turno de hablante en lugar de por silencio rígido.
+- Asistentes de voz en domotica: el modelo detecta actividad de voz y cierra el turno en 224 ms en entornos con ruido de fondo (ventiladores, electrodomesticos), evitando latencia artificial en la respuesta.
+- Servidores de transcripcion en tiempo real: integrar SAVA como etapa previa a un modelo STT GGUF permite segmentar el audio por turnos de habla sin recurrir a VAD independiente ni a GPU.
+- Sistemas de telefonia y VoIP: la prediccion de fin de turno en cuatro horizontes permite gestionar pausas naturales del usuario sin cortar la frase, algo critico en atención al cliente automatizada.
+- Dispositivos embebidos y edge computing: con 26,4 MiB en Q8_0 y 0 MiB de VRAM, cabe en Raspberry Pi, mini-PC industriales o routers con CPU moderna, habilitando asistentes de voz locales sin nube.
+- Pipeline de barge-in en llamadas full-duplex: combinado con un modelo como `Srota-Turn-GGUF`, SAVA puede identificar cuando el usuario interrumpe al asistente en una conversacion de dos canales.
+- Prototipado de agentes de voz sin GPU: el runtime C++ permite arrancar un servidor de voz completo desde CPU, util para desarrollo y pruebas antes de escalar a produccion.
+- Analitica de audio en lote: procesar horas de grabaciones para extraer segmentos activos de voz y estimar turnos de conversacion sin infraestructura de aceleracion.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks en la informacion disponible. El autor aporta metricas de runtime en CPU de un solo nucleo con AVX-512:
+
 | Metrica | Valor |
 |---|---|
-| Latencia por frame (Q8_0, 1 core AVX-512) | 1,35 ms (29,3x tiempo real) |
-| Latencia por frame (F16, 1 core AVX-512) | 1,72 ms |
-| VRAM GPU requerida | 0 MiB |
-| Correlación Q8_0 vs F16 | 0,99998 |
-| Correlación F16 vs PyTorch original | 1,000000 (max_err 0,00000) |
-| Mejora frente a PyTorch 4 hilos | 11,4x según el autor |
-| Tamaño de fichero Q8_0 / F16 | 26,4 MiB / 48,8 MiB |
-| Latencia de cierre de turno en vivo | 224 ms (eager close sin cortar pausas) |
-
-No se han publicado resultados de benchmarks académicos (F1 de VAD, métricas de EOT sobre corpus estándar) en la información disponible. El autor referencia una comparativa pública con 25 modelos en arifilabs.com, pero no se incluyen en la model card los números concretos.
+| Latencia por trama (Q8_0) | 1,35-1,36 ms por trama de 40 ms |
+| Factor de tiempo real (Q8_0) | 29,3x RT en CPU de 1 nucleo |
+| Latencia por trama (F16) | 1,72 ms por trama de 40 ms |
+| Correlacion respecto al original (Q8_0) | 0,99998 |
+| Correlacion respecto al original (F16) | 1,000000 |
+| Cierre de turno en vivo | 224 ms |
+| Uso de VRAM | 0 MiB |
 
 ## Requisitos de hardware
 
-- VRAM: 0 MiB en GPU; el runtime llama-voice.cpp ejecuta en CPU.
-- RAM: inferior a 100 MiB para el fichero GGUF (26,4 MiB Q8_0 o 48,8 MiB F16) más el estado del runtime.
-- CPU: funciona en cualquier x86-64; el rendimiento de 1,35 ms/frame se ha verificado en una CPU con AVX-512 en un solo núcleo. Con AVX2 el coste será mayor pero sigue siendo viable.
-- Cabe en GPU consumer y no consumer: el modelo no usa GPU.
-- Despliegue: llama-voice-cli / llama-voice-server (runtime propio en C++20 de ArifiLabs). No hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI, ya que el modelo es de audio streaming y depende del runtime específico de llama-voice.cpp.
-- Throughput estimado: 25 frames/s de audio en tiempo real, con margen de ~29x en un solo núcleo, dejando capacidad para ejecutar simultáneamente otros modelos (STT/TTS) en el mismo equipo.
+- VRAM para inferencia: 0 MiB. Toda la ejecucion es en CPU.
+- Memoria en RAM: en torno a 27,9 MiB con Q8_0 y 48,8 MiB con F16, segun cifras del autor.
+- GPU recomendadas: ninguna; el modelo no requiere GPU. En un servidor con GPU puede compartir maquina con otros modelos.
+- Compatible con CPU consumer: si, procesadores de escritorio y mini-PC con AVX-512; en CPUs sin AVX-512 el rendimiento sera inferior al reportado.
+- Opciones de despliegue: `llama-voice.cpp` v0.7.3 (runtime nativo C++20, servidor y CLI), y descarga de ficheros GGUF mediante `llama-voice-cli --download sava`. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1,36 ms por trama de 40 ms en un nucleo AVX-512, equivalente a 29,3x tiempo real; 11,4x mas rapido que PyTorch en 4 hilos, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Contexto/procesado | Licencia | Estado |
+| Modelo | Parametros | Tarea | Contexto/ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SAVA-GGUF | Mamba-2 + XSA, VAD + EOT | 25,5 M (26,4 MiB Q8_0) | Streaming, 40 ms/frame, 4 horizontes EOT | Apache-2.0 (pesos) | Disponible (GGUF) |
-| Silero-VAD v5 (GGUF de ArifiLabs) | VAD binario (LSTM/CNN) | ~1,2 MiB | Streaming, sin EOT prosódico | MIT (versión original) | Disponible |
-| Srota-Turn (GGUF de ArifiLabs) | Turn-taking estéreo (usuario + IA) | no disponible | Full-duplex con barge-in en dos canales | no disponible | Disponible |
+| SAVA-GGUF (ArifiLabs) | 25,5 M | VAD + fin de turno en 4 horizontes (40 ms) | ventana deslizante, streaming | Apache-2.0 (pesos) | HF: ArifiLabs/SAVA-GGUF |
+| Silero-VAD-v5-GGUF | no disponible | VAD binario (1,2 MiB) | streaming | no disponible | GGUF en coleccion ArifiLabs |
+| Srota-Turn-GGUF | no disponible | fin de turno en llamadas full-duplex (2 canales) | no disponible | no disponible | GGUF en coleccion ArifiLabs |
+| inworld/sava (original) | 25,5 M | VAD + fin de turno (referencia en PyTorch) | streaming | Apache-2.0 | HF: inworld/sava |
 
-Frente a Silero-VAD, SAVA es ~22 veces más grande pero añade predicción de fin de turno multisuperficie, lo que justifica el mayor coste en aplicaciones conversacionales. Frente a Srota-Turn, SAVA se enfoca en VAD + EOT mono-canal (micrófono), mientras Srota-Turn ataca barge-in en canal de usuario + canal del modelo.
+El autor recomienda SAVA-GGUF para habitaciones domesticas ruidosas y cierre rapido de turno, Silero-VAD-v5-GGUF si solo se necesita una puerta de voz ligera sin fin de turno prosodico, y Srota-Turn-GGUF para scoring barge-in en dos canales.
 
 ## Limitaciones y advertencias
 
-- No hay datos sobre sesgos ni sobre comportamiento con distintos acentos o idiomas; el autor no documenta la composición lingüística del entrenamiento.
-- Riesgo de falsos positivos en VAD con música, televisión de fondo o ruido no estacionario (no documentado en la modelo card).
-- Las métricas publicadas son de rendimiento (latencia, correlación con PyTorch) y no de precisión sobre corpus estándar de VAD/EOT; faltan F1, AUC o errores absolutos medios para evaluar calidad en producción.
-- El runtime recomendado (llama-voice.cpp) está licenciado bajo MITNC-1.0 (no comercial), aunque los pesos son Apache-2.0. Para uso comercial hay que revisar detenidamente los términos del runtime o portar los GGUF a otro ejecutor compatible.
-- El fichero GGUF no es estándar de llama.cpp; se necesita el runtime específico de ArifiLabs para la integración completa con Wyoming y llama-voice-server.
-- Dependencia de AVX-512 para alcanzar el rendimiento máximo publicado; en otros procesadores (ARM, AVX2, Apple Silicon) las cifras serán distintas y no están documentadas.
-- No reemplaza a un STT: out del modelo son probabilidades de actividad y fin de turno, no transcripción ni comprensión del contenido.
+- Las cuantizaciones Q8_0 y Q5_0 (esta ultima mencionada en el aviso de deprecacion) quedaran obsoletas cuando se publique Sada; el repositorio pasara a ser archivo historico. Los usuarios de `llama-voice.cpp` v0.7.3 seguiran teniendo acceso a los ficheros.
+- El modelo solo genera senales de VAD y fin de turno; no transcribe, no comprende idiomas ni genera texto. Los "idiomas soportados" figuran como no disponibles, ya que el modelo opera sobre la senal acustica.
+- No hay datos de sesgos, benchmarks cuantitativos sobre datasets publicos ni evaluacion independiente del rendimiento del modelo mas alla del lại correccion en tareas de VAD.
+- Riesgo de falsos positivos o negativos en entornos acusticos atipicos no descritos por el autor; no se detallan tasas de error.
+- La licencia Apache-2.0 de los pesos permite uso comercial, pero el runtime y los scripts de Arifi Labs usan MITNC-1.0; conviene revisar las condiciones de esa licencia antes de distribuirlo en produccion.
+- El autor proporciona ficheros sha256 (SHA256SUMS.txt) para verificar integridad; es recomendable comprobarlos antes de desplegar.
+- No se ha documentado latencia en CPUs sin AVX-512 ni en plataformas ARM; el rendimiento real puede degradarse notablemente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ArifiLabs/SAVA-GGUF
-- Modelo base original: https://huggingface.co/inworld/sava
-- Repositorio upstream Inworld: https://github.com/inworld-ai/sava
-- Runtime llama-voice.cpp (v0.7.3): https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
-- Comparador público de audio: https://arifilabs.com/llama-voice-cpp/benchmarks.html
-- Space interactivo en HF: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
-- Colección de GGUFs de voz de ArifiLabs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Product hub del proyecto: https://arifilabs.com/llama-voice-cpp/
+- Repositorio en Hugging Face: https://huggingface.co/ArifiLabs/SAVA-GGUF
+- Modelo original: https://huggingface.co/inworld/sava
+- Repositorio GitHub del modelo original: https://github.com/inworld-ai/sava
+- Runtime `llama-voice.cpp` v0.7.3: https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Space interactivo: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Coleccion de modelos de voz GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Hub de producto: https://arifilabs.com/llama-voice-cpp/

@@ -1,84 +1,93 @@
 # meetara-lab/meetara-glm-edge-1.5b-chat-gguf
 
 ## Resumen
-meetara-glm-edge-1.5b-chat-gguf es una cuantización en formato GGUF (Q4_K_M) del modelo THUDM/glm-edge-1.5b-chat, publicada por meetara-lab como artefacto base para su asistente local meeTARA. No es un modelo entrenado desde cero: el repositorio empaqueta el checkpoint upstream de Z.ai (antiguo THUDM) para su uso directo en llama.cpp, Ollama y llama-cpp-python.
 
-El modelo base GLM-Edge-1.5B-Chat es un transformer de 1,59 mil millones de parámetros orientado a conversación y despliegue en dispositivos con recursos limitados. La versión publicada aquí ocupa 0,91 GiB en disco y conserva el tokenizador y la plantilla de chat originales del upstream.
+meetara-glm-edge-1.5b-chat-gguf es una cuantizacion en formato GGUF del modelo THUDM/glm-edge-1.5b-chat, publicada por meetara-lab como artefacto de inferencia local para el asistente meeTARA. El checkpoint conserva la arquitectura GLM original del modelo base de 1,5B de parametros y se distribuye en una unica cuantizacion Q4_K_M, pensada para ejecutarse en llama.cpp, Ollama y llama-cpp-python. El repositorio ocupa 1,0 GB y el archivo GGUF publicado pesa 0,91 GiB.
 
-Su relevancia radica en el enfoque offline-first: un único archivo GGUF de menos de 1 GiB que puede ejecutarse en portátiles sin GPU dedicada, con plantilla de chat embebida y compatibilidad con el ecosistema Ollama. Las capas de análisis emocional, enrutado de dominio y seguridad de meeTARA no viven en el GGUF, sino en los prompts y la orquestación de la aplicación.
+El modelo resuelve el despliegue offline-first de un LLM conversacional pequeno en entornos donde no hay acceso a la nube o donde la latencia y el coste por token importan. Al tratarse de una cuantizacion de un checkpoint ya existente, no incorpora entrenamiento nuevo: las capas de enrutamiento de dominio, analisis emocional y estructura de respuesta que menciona la model card residen en el runtime y en los prompts de la aplicacion meeTARA, no en los pesos del GGUF.
+
+Su relevancia actual es practica: permite levantar un asistente conversacional de 1,5B parametros en hardware de consumo con una huella de disco inferior a 1 GiB, usando el tokenizador y la plantilla de chat del modelo original. Los metadatos del Hub registran 525 descargas y 0 likes, con ultima actualizacion el 29 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer GLM (familia GLM-Edge, según el modelo base) |
-| Parametros totales | 1.593.427.968 (1,59B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la ficha; el ejemplo de llama.cpp usa n_ctx=4096 |
-| Tipos de cuantizacion | Q4_K_M (único publicado; valoración del autor: buen equilibrio calidad/RAM/velocidad) |
+| Arquitectura | GLM (familia del modelo base THUDM/glm-edge-1.5b-chat) |
+| Parametros totales | 1.593.427.968 |
+| Parametros activos | no disponible (no es un modelo MoE segun los metadatos) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso emplea n_ctx=4096 |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | GGUF (llama.cpp); archivo meetara-glm-edge-1.5b-chat-Q4_K_M.gguf, 0,91 GiB |
+| Formato de pesos | GGUF |
+| Tamano del archivo GGUF | 0,91 GiB |
+| Tamano del repositorio | 1,0 GB |
+| Biblioteca de inferencia | llama.cpp |
+| Modelo base | THUDM/glm-edge-1.5b-chat |
 
 ## Arquitectura y entrenamiento
-El repositorio es una cuantización del checkpoint THUDM/glm-edge-1.5b-chat, que emplea la arquitectura GLM (transformer) de la familia GLM-Edge de Z.ai/THUDM. La cuantización aplicada es Q4_K_M, un esquema de cuantización de bloques de 4 bits con mezcla de precisiones que el autor describe como compromiso entre calidad y consumo de memoria. El tamaño de pesos completo reportado por los metadatos del Hub es de 1.593.427.968 parámetros.
 
-La ficha no documenta el número de tokens de entrenamiento, la composición del dataset, el proceso de alineación (RLHF/DPO) ni innovaciones técnicas concretas del modelo base; esa información debe consultarse en la model card de THUDM/glm-edge-1.5b-chat. Tampoco se documentan la revisión exacta del código fuente, los comandos de conversión ni sumas de verificación, por lo que la reproducibilidad del build no está garantizada y el propio autor recomienda verificarla antes de replicarlo. Se preservan el tokenizador y la plantilla de chat del upstream, lo que permite que el runtime aplique la plantilla Jinja embebida.
+El repositorio no documenta entrenamiento propio. Es una conversion de pesos del checkpoint THUDM/glm-edge-1.5b-chat a formato GGUF con cuantizacion Q4_K_M, realizada por meetara-lab. La arquitectura corresponde a la familia GLM del modelo base, con 1.593.427.968 parametros totales segun los metadatos del Hub. La model card no detalla el numero de capas, dimensiones de atencion ni el esquema de atencion del transformer subyacente; esos datos deben consultarse en la ficha del modelo original.
+
+Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, ni si el checkpoint original paso por RLHF o DPO. La model card indica que se preservan el tokenizador y la plantilla de chat del upstream y que el runtime debe soportar plantillas Jinja incrustadas (por ejemplo, con la opcion `--jinja` de llama-server). Las funciones de enrutamiento de dominio, analisis emocional, capas de seguridad y estructuracion de respuestas se aplican en la aplicacion meeTARA, no en los pesos.
 
 ## Capacidades
-- Generación de texto conversacional en formato chat mediante la plantilla embebida del upstream.
-- Plantilla de chat Jinja embebida, utilizable por llama-server con la opción --jinja y por Ollama.
-- Compatible con llama-cpp-python mediante create_chat_completion con mensajes de rol.
-- Respuestas estructuradas y tono empático: según meetara-lab, este comportamiento proviene del stack meeTARA (prompts de sistema y orquestación), no del GGUF de forma aislada.
-- Ejecución completamente local y sin red (offline-first), requisito declarado del proyecto.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión, audio o modo de razonamiento explícito (etiquetas think): no disponibles en la información proporcionada.
-- Multilingüismo: no disponible; el autor no declara lista de idiomas.
+
+- Generacion de texto conversacional en formato chat, mediante la plantilla incrustada en el GGUF.
+- Soporte de conversaciones multi-turno a traves de la API de chat de llama.cpp (`create_chat_completion`).
+- Inferencia completamente local y offline, sin dependencia de servicios externos.
+- Compatibilidad con Ollama y llama.cpp server, incluida la exposicion de plantillas Jinja.
+- Respuestas estructuradas y adaptacion emocional solo cuando se combina con el runtime y los prompts de meeTARA; el GGUF por si solo no las garantiza.
+- Tool calling, function calling y razonamiento multi-paso: no documentados en la model card.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Modo de razonamiento explicito: no se menciona en la documentacion disponible.
 
 ## Casos de uso
-- Asistente de escritorio offline: carga del GGUF en llama.cpp u Ollama con 4096 tokens de contexto para un chat de uso personal que funciona sin conexión y con menos de 1 GiB de disco.
-- Escritura de notas y listas estructuradas: la petición de ejemplo del autor ("tres formas prácticas de planificar el día") sirve como plantilla para generar listas accionables y resúmenes en aplicaciones de productividad locales.
-- Asistencia en terminal para desarrolladores: uso de llama-cpp-python en un script que responde preguntas sobre fragmentos de código o resúmenes de logs, aprovechando la API de chat ya documentada.
-- Clasificación y enrutado de intención en pipelines locales: puntos de conexión compatibles con endpoints y plantilla de chat permiten integrar el modelo como primer eslabón en flujos tipo meeTARA que después derivan a prompts específicos de dominio.
-- Prototipado de asistentes con capa de seguridad propia: el GGUF actúa como generador base y la aplicación añade filtros, validación de salida y prompts de sistema, un patrón habitual en proyectos de atención al usuario.
-- Entorno educativo y demos sin GPU: con 0,91 GiB los estudiantes pueden ejecutar inferencia en CPU y estudiar el efecto de la cuantización Q4_K_M frente al modelo original.
-- Aplicaciones de accesibilidad con baja latencia: un modelo de 1,5B en Q4 reduce el tiempo de arranque y la memoria, adecuado para autocorrección o sugerencia de texto en equipos modestos.
+
+- Asistente conversacional offline en escritorio: con 0,91 GiB de pesos y cuantizacion Q4_K_M, el modelo puede ejecutarse en un portatil sin GPU dedicada y responder mediante llama-cpp-python con `n_ctx=4096`, adecuado para sesiones de chat de longitud moderada.
+- Integracion en el stack meeTARA: el repositorio esta empaquetado para que la aplicacion meeTARA enrute consultas hacia el modelo y aplique sus capas de seguridad y estructura de respuesta, usando el GGUF como motor de generacion.
+- Prototipado rapido con Ollama: el comando `ollama run hf.co/meetara-lab/meetara-glm-edge-1.5b-chat-gguf:Q4_K_M` permite tener un endpoint HTTP conversacional en minutos para pruebas de prompt engineering.
+- Servicio interno detras de llama-server: con `llama-server --jinja --port 8080` se expone una API compatible con OpenAI para integrar el modelo en aplicaciones internas sin salida a internet.
+- Evaluacion comparativa de cuantizaciones: al ser un Q4_K_M de un modelo de 1,5B, sirve como punto de partida para medir la perdida de calidad frente al checkpoint original en tareas de chat corto.
+- Educacion e investigacion sobre cuantizacion: el repositorio documenta el flujo de descarga, ejecucion y verificacion, aunque no incluye checksums ni el commit exacto del modelo origen, lo que limita la reproducibilidad completa.
+- Generacion de respuestas en entornos con restricciones de conectividad: escenarios de campo, industrial o sanidad aislada donde se requiere un modelo pequeno con plantilla de chat estable y bajo consumo de disco.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos, y tampoco se documentan mediciones de latencia o tokens por segundo.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada para inferencia: el archivo Q4_K_M pesa 0,91 GiB; el autor advierte de que el tamaño del archivo no equivale al requisito de memoria y que el consumo real depende del runtime, la longitud de contexto, el proyector y el offload a GPU. No se han medido requisitos mínimos en esta ficha.
-- GPU recomendadas: no disponible; no se han publicado mediciones para A100, H100, RTX 4090 ni otras.
-- ¿Cabe en GPU de consumidor? Por tamaño de pesos, 0,91 GiB entra holgadamente en cualquier GPU con más de 2 GB de VRAM; no obstante, no hay datos de rendimiento verificados.
-- Despliegue: llama.cpp (llama-server --jinja), Ollama (hf.co/meetara-lab/meetara-glm-edge-1.5b-chat-gguf:Q4_K_M) y llama-cpp-python. vLLM y TGI no están soportados según la información del repositorio, que declara library_name: llama.cpp.
-- Latencia y throughput: no disponibles; el autor no publica mediciones y recomienda medir en el hardware propio.
+
+- VRAM/RAM estimada para inferencia: la model card no mide requisitos de memoria y advierte que el tamano del archivo (0,91 GiB) no equivale a consumo de memoria; el runtime, la longitud de contexto, el proyector y el offload a GPU influyen en el uso real.
+- GPU recomendadas: no disponibles en la documentacion; por el tamano del modelo, cualquier GPU consumer reciente con al menos 2 GB de VRAM libre puede alojar los pesos en Q4_K_M, pero no hay cifras oficiales.
+- Compatibilidad con GPU consumer: previsiblemente si, dado el tamano, aunque no se proporcionan medidas de throughput ni de latencia.
+- Opciones de despliegue: llama.cpp (llama-server con `--jinja`), Ollama (`hf.co/meetara-lab/meetara-glm-edge-1.5b-chat-gguf:Q4_K_M`), llama-cpp-python, y cualquier runtime compatible con GGUF que soporte la arquitectura GLM y la plantilla de chat incrustada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| meetara-glm-edge-1.5b-chat-gguf (Q4_K_M) | 1,59B | no disponible | no disponible | other | Hugging Face, 228 descargas |
-| THUDM/glm-edge-1.5b-chat (upstream, sin cuantizar) | 1,59B | no disponible | no disponible | no disponible | Hugging Face (modelo base declarado) |
-| Alternativas del mismo rango (1-2B) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| meetara-glm-edge-1.5b-chat-gguf | 1,5B | no disponible (ejemplo con 4096) | GGUF Q4_K_M | other | Hugging Face, llama.cpp, Ollama |
+| THUDM/glm-edge-1.5b-chat | 1,5B | no disponible en esta ficha | safetensors (upstream) | consultar ficha original | Hugging Face |
+| Otras cuantizaciones GGUF del mismo base | 1,5B | no disponible | GGUF | dependera del emisor | no disponible en la informacion |
 
-Única alternativa verificable dentro de la información proporcionada: el checkpoint upstream THUDM/glm-edge-1.5b-chat, del que este repositorio es una cuantización Q4_K_M. La ficha no aporta datos de benchmarks ni de modelos comparables adicionales, por lo que no es posible establecer una comparación cuantitativa con otras familias de 1-2B.
+La comparativa se limita al modelo base del que procede, ya que la informacion proporcionada no incluye datos de rendimiento ni de otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
-- La cuantización Q4_K_M puede degradar la calidad de salida frente al checkpoint original; el autor lo reconoce explícitamente.
-- Riesgo de alucinaciones e inexactitudes: el propio repositorio indica que las respuestas pueden ser incorrectas y no deben sustituir el consejo de profesionales cualificados.
-- Licencia "other": no se aclaran las condiciones exactas de uso comercial; hay que revisar los términos del modelo base THUDM/glm-edge-1.5b-chat y del repositorio antes de producción.
-- Idiomas soportados no declarados: no hay garantía de calidad multilingüe, incluido el español.
-- Capacidades de tool calling, agentes, visión o modo de razonamiento no documentadas.
-- Trazabilidad incompleta: no se documentan la revisión exacta del upstream, los comandos de conversión ni checksums; la reproducibilidad del build no está asegurada.
-- Soporte de runtime variable: el autor advierte de que las versiones recientes de Ollama, llama.cpp y llama-cpp-python deben soportar la arquitectura y la plantilla de chat del modelo; con versiones antiguas la plantilla puede no procesarse.
-- Los rasgos de "inteligencia emocional", enrutado y seguridad atribuidos al proyecto provienen del stack meeTARA, no del GGUF de forma aislada; utilizarlo con un prompt genérico dará un comportamiento más cercano al modelo upstream.
-- Longitud de contexto no documentada en la ficha; el ejemplo usa 4096 tokens, valor que debe validarse en el runtime.
-- Adopción muy baja (228 descargas, 0 likes) y sin evaluaciones independientes publicadas.
+
+- La cuantizacion Q4_K_M puede alterar la calidad de salida respecto al modelo original; la propia model card recomienda validar calidad, seguridad y compatibilidad de runtime antes de desplegar.
+- Las capacidades de inteligencia emocional, enrutamiento de dominio y estructura de respuesta que sugiere el nombre del repositorio dependen del runtime meeTARA y de sus prompts, no del GGUF aislado.
+- La licencia figura como "other" sin texto adicional; es necesario consultar los terminos de THUDM/glm-edge-1.5b-chat antes de cualquier uso comercial.
+- No se documentan la revision exacta del modelo origen, los comandos de conversion ni checksums, lo que dificulta reproducir el build.
+- El modelo esta orientado a conversacion general y no debe usarse como sustituto de consejo profesional cualificado.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de este checkpoint; se heredan las limitaciones del modelo base.
+- El soporte de la plantilla de chat depende de la version del runtime; versiones antiguas de llama.cpp, Ollama o llama-cpp-python pueden no procesarla correctamente.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/meetara-lab/meetara-glm-edge-1.5b-chat-gguf
-- Modelo base (THUDM/glm-edge-1.5b-chat): https://huggingface.co/THUDM/glm-edge-1.5b-chat
-- Repositorio de llama.cpp (runtime recomendado): no disponible (no incluido en la información proporcionada)
-- Documentación de Ollama: no disponible (no incluida en la información proporcionada)
-- Paper original de GLM: no disponible en la información proporcionada (el autor recomienda citarlo si se usa el GGUF)
+
+- Repositorio en Hugging Face: https://huggingface.co/meetara-lab/meetara-glm-edge-1.5b-chat-gguf
+- Modelo base: https://huggingface.co/THUDM/glm-edge-1.5b-chat
+- Descarga directa con huggingface_hub: `hf download meetara-lab/meetara-glm-edge-1.5b-chat-gguf --include "meetara-glm-edge-1.5b-chat-Q4_K_M.gguf" --local-dir .`
+- Ejecucion con Ollama: `ollama run hf.co/meetara-lab/meetara-glm-edge-1.5b-chat-gguf:Q4_K_M`
+- Servidor llama.cpp: `llama-server -hf meetara-lab/meetara-glm-edge-1.5b-chat-gguf:Q4_K_M --jinja --port 8080`

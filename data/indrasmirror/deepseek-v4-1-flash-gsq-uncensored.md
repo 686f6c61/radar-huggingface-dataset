@@ -2,114 +2,113 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-GSQ-Uncensored es una cuantizacion mixta calibrada del checkpoint abliterado de DeepSeek-V4.1-Flash, publicada por el desarrollador independiente IndrasMirror. El modelo original es un MoE de 552B parametros con 40 capas, 384 expertos enrutados por capa (top-6 por token), un experto compartido, Hyper-Connections, atencion dispersa CSA y una memoria de n-gramas denominada Engram. Esta version reduce los pesos de los expertos a una mezcla de formatos ternario (PTQ1_0), 2 bits (Q2_0) y 3 bits (Q3_K), con una media de 2,250 bits por peso, mientras que la parte densa (atencion, experto compartido, cabeza de salida) se mantiene en Q8_0.
+DeepSeek-V4.1-Flash-GSQ-Uncensored es una cuantización mixta calibrada del checkpoint abliterado de DeepSeek-V4.1-Flash, publicada por el usuario IndrasMirror. El modelo base es un MoE de 552B parámetros con 40 capas, 384 expertos enrutados por capa (top-6 por token), experto compartido, Hyper-Connections, atención dispersa CSA y una memoria n-gram llamada Engram, además de un módulo de visión MTP. El autor aplica una asignación de precisión por experto (ternaria PTQ1_0, Q2_0 y Q3_K) para reducir los pesos de los expertos a 2,25 bits de media y hacer viable su ejecución en un PC de consumo.
 
-El objetivo declarado es ejecutar un modelo de clase frontera en hardware de consumo: una RTX 4090 de 24 GB, 90 GB de RAM y NVMe. Para ello el motor Xolotl (antes Strata-DSV4.1) trata los expertos como una cache de tres niveles: VRAM, RAM fijada y fichero en NVMe con lecturas O_DIRECT y prefetch de una capa por delante. El autor reporta prefill de aproximadamente 250 tok/s y decodificacion de 17-30 tok/s con decodificacion especulativa DSpark.
+La relevancia del proyecto radica en que demuestra un MoE de clase frontier corriendo en un equipo con RTX 4090 (24 GB de VRAM), 90 GB de RAM y NVMe, mediante un motor de inferencia específico llamado Xolotl (antes Strata-DSV4.1) que trata los expertos como una caché de tres niveles: VRAM, RAM fijada y fichero en disco. No es un GGUF estándar: usa tipos de cuantización por experto que llama.cpp, Ollama o LM Studio no cargan, y requiere Xolotl.
 
-La relevancia actual radica en que demuestra una via practica para servir modelos MoE masivos con presupuesto de bits no uniforme, asignando mas precision a los expertos que la calibracion identifica como sensibles. No es un GGUF estandar de llama.cpp, Ollama o LM Studio: requiere el motor propio del autor. El repositorio tiene 177 GB, 3.259 descargas y 23 likes en el momento de la consulta.
+El modelo se publica como lanzamiento de investigación experimental de un solo desarrollador, medido en un único PC, con licencia MIT. El repositorio ocupa 177 GB repartidos en 16 partes más ficheros auxiliares y un módulo de visión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 40 capas, 384 expertos enrutados por capa (top-6), experto compartido, Hyper-Connections, atencion dispersa CSA y memoria Engram |
-| Parametros totales | 552B en el modelo base; 14.710.631.010 en los safetensors del repositorio |
-| Parametros activos | top-6 de 384 expertos enrutados por capa (no se especifica el total activo) |
-| Longitud de contexto | 512K tokens |
-| Tipos de cuantizacion | Mezcla por experto: PTQ1_0 ternario (1,75 bits/peso, 42,8% de pesos de experto), Q2_0 (2,25 bits/peso, 39,2%), Q3_K (3,44 bits/peso, 18,0%); media 2,250 bits/peso. Parte densa en Q8_0; embeddings, compresor e indexador en F16; normas, router y mHC en F32 |
+| Arquitectura | MoE transformer con 40 capas, 384 expertos enrutados por capa (top-6 por token), experto compartido, Hyper-Connections, atención dispersa CSA y memoria n-gram Engram |
+| Parametros totales | 552B en el modelo base DeepSeek-V4.1-Flash; 543,6B en los expertos enrutados (15.360 expertos) |
+| Parametros activos | no disponible (top-6 por token, número concreto de activos no publicado) |
+| Longitud de contexto | 512K (512.000 tokens) |
+| Tipos de cuantizacion | Expertos: PTQ1_0 ternario (1,75 bits/peso, 42,8% del peso de expertos), Q2_0 (2,25 bits/peso, 39,2%), Q3_K (3,44 bits/peso, 18,0%); media 2,250 bits/peso. Denso (atención, experto compartido, head): Q8_0. Embedding, compresor e indexer: F16. Norms, router y mHC: F32 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF propio con tipos por experto no compatibles con llama.cpp, Ollama ni LM Studio; requiere Xolotl |
+| Formato de pesos | GGUF modificado con tipos por experto (no compatible con llama.cpp/Ollama/LM Studio); requiere Xolotl; 16 partes con SHA256SUMS y reassemble.sh |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash es un MoE de 40 capas con 384 expertos enrutados por capa y seleccion top-6 por token, complementado por un experto compartido. Incorpora Hyper-Connections, atencion dispersa CSA y una memoria de n-gramas Engram. Los 15.360 expertos enrutados acumulan 543,6B pesos y fueron entrenados originalmente en FP4. Esta publicacion no reentrena el modelo: parte del checkpoint abliterado en FP8 de dealignai y aplica una cuantizacion post-entrenamiento.
+La arquitectura heredada del modelo base DeepSeek-V4.1-Flash es un MoE de 40 capas con 384 expertos enrutados por capa y selección top-6 por token, complementado por un experto compartido, Hyper-Connections, atención dispersa CSA y una memoria n-gram denominada Engram. Los expertos están enrutados con un router F32 y los módulos mHC también permanecen en F32. Los expertos enrutados del V4.1 original se entrenaron en FP4, de modo que los 384 expertos de una capa comparten la misma distribución de pesos por cada 32; eso impide priorizar qué expertos merecen más bits mediante métricas solo de pesos, y obliga a usar métricas de activaciones.
 
-La cuantizacion sigue la familia GSQ (Gumbel-Softmax Quantization) del DAS Lab del IST Austria, con asignacion de presupuesto exacto RCO descrita en el paper arXiv:2605.00649. Esta release corresponde a la etapa inicializada con GPTQ y una asignacion propia denominada "RCO-lite"; el refinamiento con Gumbel-softmax de GSQ aun no se ha aplicado. La calibracion es agentica: transcripciones reales de sesiones de agente de codificacion (secretos depurados y resultados de herramientas recortados) mas 4.690 prompts imatrix de antirez/ds4, todo re-renderizado con el codificador de chat V4.1 de DeepSeek y el formato de tool-call DSML, con 128 secuencias de 2.048 tokens. El autor senala que las metricas solo de pesos no discriminan entre expertos porque todos comparten la misma distribucion por 32 pesos, por lo que la asignacion se basa en activaciones. La mezcla resultante ocupa los mismos bytes que una cuantizacion uniforme Q2_0, pero el autor reporta un 17% menos de error de salida en el proxy de calibracion.
+La cuantización es una asignación mixta calibrada: cada proyección gate/up y down de cada experto recibe su propio formato entre PTQ1_0 ternario, Q2_0 y Q3_K, con rejillas y escalas distintas (escala fp16 por cada 128, por cada 64 y sub-escalas de 6 bits cada 16 con fp16 cada 256, respectivamente). El reparto es neutral en presupuesto: ocupa exactamente los bytes de un cuantizado uniforme de 2,25 bits (todo Q2_0), pero redistribuye según la calibración. Según el autor, en el proxy de calibración la mezcla tiene un 17% menos de error de salida que Q2_0 uniforme al mismo tamaño. El método sigue a GSQ (Gumbel-Softmax Quantization) y a RCO (asignación exacta de presupuesto) del DAS Lab del IST Austria, pero esta publicación es solo la fase inicializada con GPTQ y una asignación propia "RCO-lite"; el refinamiento Gumbel-Softmax de GSQ no se ha aplicado. La calibración se hizo con corpus de sesiones reales de agentes de código (secretos borrados valor a valor y resultados de herramientas recortados) más los 4.690 prompts imatrix de antirez/ds4, todo re-renderizado con el encoder de chat V4.1 de DeepSeek (formato DSML de tool-call). El pipeline completo está en Xolotl/tools/v41 y se ejecutó en una sola RTX 4090.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking, presupuesto de 32K tokens en las mediciones del autor.
-- Generacion de codigo: HumanEval 21/21 medido a traves del servidor con thinking activado.
-- Tool calling y function calling en formato DSML de DeepSeek: 10/10 llamadas correctas segun el autor.
-- Razonamiento agentico multi-paso: 3/3 tareas agenticas reportadas.
-- Contexto largo de hasta 512K tokens.
-- Vision: el repositorio incluye el fichero `V41-MTP-Vision.gguf`, lo que sugiere soporte multimodal, aunque no se detallan las capacidades concretas.
-- Decodificacion especulativa DSpark integrada en el servidor, con muestreo especulativo exacto y verificacion con umbral de confianza.
-- Cache KV de 4 bits bit-exacta (`--kv-fp4`, +1,1 GiB de VRAM a 512K).
-- Arena de expertos adaptativa a la conversacion, que mueve los expertos de la conversacion de NVMe a RAM entre turnos (-21 a -30% de lecturas NVMe).
-- Capacidades multilingues: no disponible.
+- Generación de texto y razonamiento con modo de pensamiento activable (presupuesto de 32K mencionado en las mediciones del autor).
+- Generación y edición de código: HumanEval 21/21 medido a través del servidor con thinking activado y sesgo de ruta "coding-safe".
+- Llamada a herramientas: 10/10 en tool calls medidos por el autor.
+- Uso en agentes y razonamiento multi-paso: 3/3 en pruebas agénticas del autor.
+- Capacidades multilingües: no disponibles en la información proporcionada; los idiomas del modelo no se detallan.
+- Visión: el repositorio incluye el fichero V41-MTP-Vision.gguf, lo que indica un módulo de visión MTP, aunque la model card no describe su funcionamiento.
+- Memoria n-gram Engram como componente de contexto interno.
+- Decodificación especulativa DSpark en el servidor, con muestreo especulativo exacto y verificación condicionada por confianza.
+- Caché KV en 4 bits "bit-exact" mediante `--kv-fp4` (+1,1 GiB de VRAM a 512K).
+- Arena de expertos adaptativa a la conversación, activada por defecto, que mueve expertos en NVMe a RAM entre turnos.
+- Servidor con gestión de conversación y sesgo de ruta configurable.
 
 ## Casos de uso
 
-- Asistente de codificacion local: con HumanEval 21/21 y tool calling 10/10 medidos por el autor, el modelo puede integrarse en un flujo de edicion de codigo en una estacion de trabajo con RTX 4090, ejecutando el motor Xolotl en local sin depender de APIs externas.
-- Agente de desarrollo multi-paso: la combinacion de tool calling, razonamiento agentico y contexto de 512K permite mantener sesiones largas de agente que leen repositorios, ejecutan herramientas y encadenan pasos con el historial completo en contexto.
-- Analisis de documentos extensos: la ventana de 512K tokens admite ingerir bases de codigo, expedientes o transcripciones completas en una sola pasada, con la cache KV de 4 bits para limitar el coste de VRAM.
-- Investigacion sobre cuantizacion: el repositorio y las herramientas en `Xolotl/tools/v41` permiten reproducir el pipeline de calibracion, asignacion de bits y evaluacion en una sola GPU, lo que lo hace util para estudiar esquemas de precision mixta en MoE.
-- Despliegue en hardware de consumo: el diseno de cache en tres niveles (VRAM, RAM, NVMe) posibilita servir un modelo de 552B en un equipo con 24 GB de VRAM y 90 GB de RAM, un escenario inviable con cuantizaciones uniformes convencionales.
-- Experimentacion sin censura: al derivar de un checkpoint abliterado, puede emplearse en estudios sobre alineacion, rechazo y comportamiento del modelo en dominios restringidos, siempre bajo la licencia MIT y con las advertencias de seguridad correspondientes.
-- Procesamiento por lotes en local: el prefill de aproximadamente 250 tok/s permite clasificar, resumir o extraer informacion de lotes de texto sin salir del equipo.
+- Asistente de código local en un PC de consumo: con 512K de contexto y un modo de pensamiento de 32K, el modelo puede cargar repositorios grandes y mantener tareas de refactorización o revisión de código. El autor reporta HumanEval 21/21 y tool calls 10/10 en esa configuración, con un sesgo de ruta "coding-safe" ×0.5 que prioriza precisión frente a velocidad.
+- Agente autónomo con herramientas: el soporte de tool calling en formato DSML y las pruebas agénticas 3/3 permiten ejecutar bucles de planificación y llamada a herramientas en local, sin depender de API externas, con latencias de 17 a 30 tok/s en decodificación.
+- Análisis de documentos largos: los 512K de contexto con caché KV en 4 bits (solo +1,1 GiB de VRAM) permiten procesar contratos, informes o bases de código extensas en una sola pasada; el prefill a unos 250 tok/s acelera la carga.
+- Desarrollo sin conexión y con requisitos de privacidad: al ejecutarse en un equipo propio con pesos en disco local, es adecuado para entornos con datos sensibles que no pueden salir a servicios en la nube; el motor incluye borrado de secretos en la calibración, aunque no se detalla cómo se gestiona en inferencia.
+- Investigación en cuantización de MoE: el pipeline abierto (tools/v41) y los formatos por experto sirven para reproducir o extender métodos de asignación de bits basados en activaciones, comparando frente a Q2_0 uniforme en proxies de calibración.
+- Despliegue de modelos abliterados para tareas de redacción sin filtros: el checkpoint base es un "uncensored" abliterado, orientado a usos donde se necesita un estilo o contenido que los modelos con filtros rechazan; debe evaluarse el riesgo legal y de sesgo antes de producción.
+- Inferencia de borde con caché jerárquica: la arquitectura de tres niveles (VRAM, RAM fijada y NVMe con O_DIRECT y prefetch de una capa) sirve como referencia para ejecutar modelos mayores que la máquina en sistemas con NVMe rápido.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| HumanEval | 21/21 | Thinking activado, sesgo de enrutamiento seguro para codigo x0,5, medido a traves del servidor |
-| Tool calls | 10/10 | Thinking activado, mismas condiciones |
-| Tareas agenticas | 3/3 | Thinking activado, mismas condiciones |
-| Decodificacion | 26,8 tok/s | Thinking activado, presupuesto de 32K |
-| Decodificacion (rango) | 17-30 tok/s | Con sesgo seguro para codigo y DSpark |
-| Prefill | ~250 tok/s | Exacto |
-| Decodificacion, prosa | 9,5 a 17,3 tok/s | Verificacion con umbral de confianza |
-| Decodificacion, codigo | 18,8 a 25,5 tok/s | Verificacion con umbral de confianza |
-| Decodificacion, Python | 26,6 a 29,1 tok/s | Verificacion con umbral de confianza |
-| Error de salida vs Q2_0 uniforme | 17% menos | Proxy de calibracion, mismo tamano |
-| Turno de +180 tokens sobre contexto de 6K | 8,5 a 7,6 s | Arena de expertos adaptativa activada |
+Los datos proceden de las mediciones del propio autor, ejecutadas a través del servidor con modo pensamiento activado (presupuesto de 32K) y el sesgo de ruta por defecto. No hay comparación con modelos externos en la información proporcionada.
 
-No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, etc.) en la informacion disponible. Los datos anteriores son mediciones del autor en un unico equipo y no comparaciones independientes.
+| Prueba | Resultado | Condiciones |
+|---|---|---|
+| HumanEval | 21/21 | Sesgo coding-safe ×0.5 (20/21 sin thinking; 16/21 con sesgo completo antiguo) |
+| Tool calls | 10/10 | Sesgo coding-safe ×0.5 |
+| Agéntica | 3/3 | Sesgo coding-safe ×0.5 |
+| Decodificación | 26,8 tok/s | Medido en servidor con thinking |
+| Decodificación DSpark | 17–30 tok/s | Sesgo coding-safe; con verificación por confianza: prosa 9,5 → 17,3, código 18,8 → 25,5, Python 26,6 → 29,1 tok/s |
+| Prefill | ~250 tok/s | Modo exacto |
+| Error de salida vs Q2_0 uniforme | −17% | Proxy de calibración |
+
+No se han publicado resultados de MMLU, GSM8K ni de otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 24 GB en una RTX 4090 segun la configuracion de referencia; la cache KV de 4 bits anade 1,1 GiB a 512K de contexto.
-- RAM: 90 GB, de los cuales 60 GiB corresponden al arena fijada de aproximadamente 6.700 expertos.
-- Almacenamiento: NVMe para el nivel de fichero, con los aproximadamente 8.700 expertos restantes y lecturas O_DIRECT con prefetch de una capa.
-- GPU recomendadas: RTX 4090 (24 GB) es la unica configuracion documentada. No se dispone de datos para A100, H100 u otras GPU.
-- Cabe en GPU de consumo: si, en una RTX 4090, pero solo con el motor Xolotl y el esquema de cache en tres niveles; no cabe en VRAM sola.
-- Despliegue: exclusivamente con Xolotl (antes Strata-DSV4.1), construido con `build-xolotl`. No es compatible con llama.cpp, Ollama, LM Studio ni TGI.
-- Latencia y throughput: prefill de aproximadamente 250 tok/s y decodificacion de 17-30 tok/s con DSpark; un turno de 1.000 tokens a 512K de contexto paso de 40 a 20 s tras las optimizaciones del 15 de octubre de 2026.
+- VRAM: el autor indica que funciona con una RTX 4090 de 24 GB; la caché KV en 4 bits añade 1,1 GiB a 512K. La VRAM cache aloja los ~1.300–1.600 expertos más calientes.
+- RAM: 90 GB, de los cuales 60 GiB forman la arena fijada con ~6.700 expertos accesibles por DMA directo a la GPU; el resto de expertos (~8.700) viven en NVMe con lecturas O_DIRECT y prefetch de una capa.
+- Almacenamiento: repositorio de 177 GB en NVMe; el rendimiento depende críticamente del disco.
+- GPU recomendadas: RTX 4090 (24 GB) es la referencia medida. No se han publicado mediciones para A100, H100 ni otras GPU; el diseño está orientado a consumer GPU.
+- Despliegue: exclusivamente con Xolotl (antes Strata-DSV4.1), construido con `build-xolotl`. No es compatible con vLLM, llama.cpp, Ollama, TGI ni LM Studio según la propia model card.
+- Latencia y throughput: prefill ~250 tok/s; decodificación 17–30 tok/s (26,8 tok/s en la última medición). Un turno de +180 tokens en contexto de 6K pasa de 8,5 a 7,6 s con la arena adaptativa (−21 a −30% de lecturas NVMe); un turno de +1.000 tokens pasa de 40 a 20 s a 512K tras las optimizaciones de octubre de 2026. El prefill de turnos pequeños se reduce un 12% con logits idénticos bit a bit.
+- Reensamblado: 16 partes con verificación SHA256SUMS mediante reassemble.sh, que rechaza el ensamblado si falta alguna parte o está corrupta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
+| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Observable |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-GSQ-Uncensored | 552B (MoE) | 512K | Mixta ternario/2/3 bits, media 2,250 bits | MIT | Xolotl |
-| DeepSeek-V4.1-Flash (base) | 552B (MoE) | 512K | FP4 nativo en expertos | no disponible en la informacion | infraestructura de datacenter |
-| dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8 | 552B (MoE) | 512K | FP8 | no disponible en la informacion | infraestructura de datacenter |
-| GLM-5.3-Flash | no disponible | no disponible | no disponible | no disponible | Xolotl (segun el autor) |
-| Qwen3.8 | no disponible | no disponible | no disponible | no disponible | Xolotl (segun el autor) |
+| DeepSeek-V4.1-Flash-GSQ-Uncensored | 552B (MoE, top-6 de 384 por capa) | 512K | Mixta ternario/Q2/Q3 por experto en GGUF modificado para Xolotl | MIT | 4.096 descargas, 23 likes |
+| DeepSeek-V4.1-Flash | 552B (MoE) | no disponible | Pesos originales FP4 en expertos | no disponible | Modelo base oficial de deepseek-ai |
+| DeepSeek-V4.1-Flash-UNCENSORED-FP8 | 552B (MoE) | no disponible | FP8, checkpoint abliterado | no disponible | Base directa de esta cuantización |
+| GLM-5.3-Flash | no disponible | no disponible | servido por Xolotl, no cuantización publicada en esta ficha | no disponible | Mencionado como soportado por el mismo motor |
+| Qwen3.8 (familia) | no disponible | no disponible | servido por Xolotl | no disponible | Mencionado como soportado por el motor |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada. Las unicas cifras publicadas son las mediciones del autor en su propio equipo.
+Las alternativas directas de cuantización de bajo bit para hardware de consumo no están documentadas en la información proporcionada; no hay datos de rendimiento comparativos entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- Es una release de investigacion experimental de un unico desarrollador, medida en un solo PC; no hay validacion independiente.
-- No es un GGUF estandar: usa tipos de cuantizacion por experto que llama.cpp, Ollama y LM Studio no cargan. Solo funciona con Xolotl.
-- El pipeline GSQ esta incompleto: falta el refinamiento con Gumbel-softmax y la asignacion es "RCO-lite", no la version completa.
-- El checkpoint deriva de una version abliterada, lo que elimina mecanismos de rechazo y aumenta el riesgo de generar contenido danino o inapropiado; requiere filtros y supervision en produccion.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks estandar publicados que permitan estimarlo.
-- Idiomas soportados no documentados; no se puede garantizar calidad fuera de los idiomas del entrenamiento original.
-- El rendimiento depende criticamente del almacenamiento NVMe y del motor: las cifras de 17-30 tok/s no son extrapolables a otros equipos.
-- El contexto de 512K con cache KV de 4 bits anade VRAM y puede degradar la calidad de la atencion en comparacion con precisiones mayores.
-- La licencia MIT permite uso comercial, pero el modelo base y el checkpoint intermedio pueden tener condiciones adicionales no detalladas en la informacion disponible; conviene verificar las licencias de los repositorios upstream.
-- El sesgo de enrutamiento seguro para codigo (x0,5) reduce el rendimiento en HumanEval frente al sesgo completo (20/21 frente a 16/21 en las notas del autor), por lo que hay que elegir la configuracion segun la tarea.
+- Es un lanzamiento de investigación experimental de un solo desarrollador, medido en un único PC; los resultados de HumanEval, tool calls y velocidad son del propio autor y no están verificados por terceros.
+- Formato propietario: no funciona con llama.cpp, Ollama, LM Studio ni otras herramientas habituales; requiere el motor Xolotl y el procedimiento de ensamblado de 16 partes.
+- La cuantización por expertos no ha aplicado la fase de refinamiento Gumbel-Softmax de GSQ; es solo la etapa GPTQ con asignación "RCO-lite", por lo que el autor indica explícitamente lo que queda pendiente.
+- Los pesos de 2,25 bits de media implican pérdida de calidad no medida en benchmarks estándar (no hay MMLU, GSM8K ni otros publicados); las pruebas reportadas son de código, herramientas y agentes.
+- El rendimiento depende críticamente del NVMe y de la RAM: 90 GB de RAM y disco NVMe son requisitos reales; en sistemas con menos RAM o discos lentos las tasas de decodificación caerán.
+- El sesgo de ruta "coding-safe" ×0.5 reduce la velocidad a cambio de precisión en código; con el sesgo completo, HumanEval baja a 16/21, lo que muestra sensibilidad a la configuración de enrutado.
+- El checkpoint base es abliterado ("uncensored"): no se han publicado evaluaciones de sesgos ni de seguridad; el uso comercial o público debe evaluar riesgos legales y de contenido.
+- Idiomas soportados no documentados; el contexto de 512K es la arquitectura del modelo base, pero el rendimiento efectivo a esa longitud puede degradarse por el diseño de caché de tres niveles.
+- Repositorio de 177 GB: almacenamiento y gestión de partes son una carga operativa significativa.
+- La licencia MIT se aplica a esta cuantización, pero no se detalla en la información proporcionada si el modelo base o el checkpoint abliterado tienen restricciones adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-GSQ-Uncensored
-- Modelo base original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Checkpoint abliterado FP8: https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8
-- Motor Xolotl (antes Strata-DSV4.1): https://github.com/Indras-Mirror/Xolotl
-- Herramientas del pipeline V4.1: https://github.com/Indras-Mirror/Xolotl/tree/main/tools/v41
-- Strata: https://github.com/Niko1221/Strata
+- Modelo base oficial: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Checkpoint abliterado base: https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8
+- Repositorio del motor Xolotl: https://github.com/Indras-Mirror/Xolotl
+- Pipeline de cuantización v41: https://github.com/Indras-Mirror/Xolotl/tree/main/tools/v41
+- Repositorio Strata: https://github.com/Niko1221/Strata
 - GSQ (Gumbel-Softmax Quantization): https://github.com/IST-DASLab/GSQ
 - Paper RCO (arXiv:2605.00649): https://arxiv.org/abs/2605.00649

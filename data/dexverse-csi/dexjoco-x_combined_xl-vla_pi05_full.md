@@ -2,96 +2,90 @@
 
 ## Resumen
 
-DexJoCo-X_combined_XL-VLA_pi05_full es un checkpoint de politica VLA (Vision-Language-Action) para manipulacion robotica diestra, publicado por Dexverse-CSI sobre la base de pi0.5. Integra en una sola politica tareas de un brazo y de dos brazos del banco DexJoCo-X, cubriendo las 42 celdas (tarea, mano) del conjunto combinado y entrenado durante 40.000 pasos. El modelo se distribuye en formato LeRobot (`pretrained_model`) con pesos safetensors y un total de 3.616.769.814 parametros segun los metadatos del Hub.
+DexJoCo-X_combined_XL-VLA_pi05_full es un checkpoint de política robótica (visión-lenguaje-acción, VLA) desarrollado por Dexverse-CSI, construido sobre la base pi0.5 y orientado a manipulación diestra con un solo brazo y con dos brazos en un único modelo. El repositorio corresponde a una ejecución de prueba de convergencia entrenada durante 40.000 iteraciones, no al resultado principal de la tabla del proyecto, que se fija en 30.000 iteraciones y que, según la model card, se publicará más adelante.
 
-El modelo resuelve el problema de generalizar entre distintas morfologias de mano y configuraciones de brazo (cross-embodiment): en lugar de entrenar una politica por mano o por tarea, se ofrece un unico checkpoint que consume espacios de accion compartidos (`space_combined_right_full` y `space_combined_left_full`). Su relevancia ahora es que el ecosistema de manipulacion diestra esta pasando de demos por tarea a politicas unificadas evaluables, y este checkpoint incluye resultados por celda en `eval/metrics.json`.
+El modelo pesa unos 3.616 millones de parámetros según los metadatos del Hub y el repositorio ocupa 14,5 GB. Su interés radica en que unifica las 42 celdas de tarea y mano del conjunto DexJoCo-X en una sola política, lo que permite evaluar la transferencia entre configuraciones de mano y entre escenarios de uno y dos brazos sin mantener un modelo por celda.
 
-El rendimiento reportado en la model card es de 451/1050 (43,0%) en las 21 celdas de un brazo y 281/1050 (26,8%) en las 21 celdas bimanuales, con 50 episodios por celda. No se han publicado datos sobre licencia, idiomas ni cuantizacion en la informacion disponible.
+La información pública disponible es limitada: no se declara licencia, no se indican idiomas soportados ni se documentan hiperparámetros de entrenamiento o requisitos de cómputo. Los únicos resultados publicados corresponden a la ejecución de prueba de 40.000 iteraciones: 451/1050 episodios en un brazo (43,0 %) y 281/1050 en dos brazos (26,8 %), con un total de 732/2100 (34,9 %).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (Vision-Language-Action) sobre pi0.5; no disponible el detalle interno |
-| Parametros totales | 3.616.769.814 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Política VLA (visión-lenguaje-acción) sobre base pi0.5; detalles arquitectónicos no disponibles |
+| Parametros totales | 3.616.769.814 (según metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (checkpoint LeRobot `pretrained_model`) |
+| Formato de pesos | safetensors (checkpoint de política en formato LeRobot `pretrained_model`) |
+
+El repositorio incluye, además del checkpoint raíz, un archivo `settings.json`, un `CONVENTION.md` con las convenciones de uso y un archivo `eval/metrics.json` con resultados celda a celda.
 
 ## Arquitectura y entrenamiento
 
-El checkpoint se define como un modelo VLA basado en pi0.5, orientado a manipulacion diestra y cross-embodiment. La informacion proporcionada no detalla la arquitectura interna (backbone vision, encoder de lenguaje, cabezal de acciones), el numero de tokens de entrenamiento ni la composicion del dataset. El entrenamiento se realizo sobre el conjunto combinado de DexJoCo-X, con las 42 celdas de (tarea, mano) en una sola politica, durante 40.000 pasos.
+El modelo es una política VLA construida sobre la base pi0.5, diseñada para tareas de manipulación diestra con espacio de mano combinado derecho e izquierdo. Según la model card, una única política cubre las 42 celdas de tarea y mano del conjunto DexJoCo-X, incluyendo tanto tareas de un solo brazo como tareas bimanuales. Los espacios de mano de referencia se documentan en dos repositorios enlazados desde la model card.
 
-Un elemento tecnico destacable es el uso de dos espacios de accion compartidos, uno para la mano derecha y otro para la izquierda (`DexJoCo-X_XL-VLA_space_combined_right_full` y `DexJoCo-X_XL-VLA_space_combined_left_full`), lo que permite cubrir morfologias de mano distintas sin cambiar de checkpoint. El repositorio incluye `settings.json` y `CONVENTION.md` para fijar las convenciones de entrada y salida de observaciones y acciones. No consta informacion sobre RLHF, DPO ni otras tecnicas de ajuste.
+El entrenamiento de la ejecución publicada se realizó durante 40.000 iteraciones, frente a las 30.000 iteraciones de la convención de la tabla principal del proyecto. La evaluación emplea 50 episodios por celda, una ronda y una única semilla de entrenamiento (42). No se documentan en la información disponible el número de tokens o episodios de entrenamiento, la composición del dataset, la metodología de optimización (RLHF, DPO u otra) ni innovaciones técnicas concretas más allá de la propia base pi0.5.
 
 ## Capacidades
 
-- Generacion de acciones roboticas a partir de observaciones visuales y consignas de tarea (vision-lenguaje-accion).
-- Manipulacion diestra con espacio de accion para mano derecha e izquierda.
-- Ejecucion de tareas de un brazo (21 celdas del banco DexJoCo-X).
-- Ejecucion de tareas bimanuales (21 celdas del banco DexJoCo-X).
-- Politica cross-embodiment: una unica politica cubre todas las combinaciones de tarea y mano del banco.
-- Soporte de tool calling, agentes, razonamiento multi-paso y conversacion multilingue: no disponible en la informacion proporcionada.
-- Vision general mas alla de la observacion de manipulacion, thinking mode, audio: no disponible en la informacion proporcionada.
+- Política robótica de manipulación diestra en escenarios de un solo brazo y bimanuales con un mismo modelo.
+- Cobertura multi-tarea: las 42 combinaciones de tarea y mano del conjunto DexJoCo-X.
+- Condicionamiento multimodal de visión y lenguaje propio de una política VLA (la model card no detalla modalidades concretas).
+- Transferencia entre configuraciones de mano: el modelo se apoya en espacios de mano combinados izquierdo y derecho.
+- Soporte de tool calling o function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion comparativa de politicas diestras: usar el checkpoint junto con `eval/metrics.json` como linea base de referencia para un brazo y bimanual, midiendo mejoras de nuevos metodos sobre 50 episodios por celda.
-- Despliegue en un banco robotico de un solo brazo: el modelo cubre 21 celdas con una sola politica, lo que simplifica el stack de control al no requerir checkpoints por tarea.
-- Investigacion en cross-embodiment: el uso de espacios de accion combinados permite estudiar transferencia entre morfologias de mano sin reentrenar, comparando el rendimiento por celda con las dos variantes de espacio (derecha e izquierda).
-- Prototipos de manipulacion bimanual: aunque el rendimiento es mas bajo (26,8%), el checkpoint sirve para validar pipelines de datos y evaluacion bimanual antes de invertir en entrenamiento propio.
-- Integracion en LeRobot: al estar en formato `pretrained_model`, se carga directamente en el ecosistema LeRobot para reproduccion de episodios y evaluacion en simulacion o laboratorio.
-- Linea base para ablaciones de datos: al estar entrenado con las 42 celdas durante 40.000 pasos, sirve como control para medir el efecto de ampliar datos, cambiar el backbone o ajustar el espacio de accion.
-- Filtrado de celdas para produccion: las metricas por celda permiten seleccionar solo las tareas donde el modelo supera un umbral de exito y desplegarlo con alcance restringido.
+- Evaluación de convergencia en investigación: la ejecución publicada sirve para estudiar cómo evoluciona el rendimiento entre 30.000 y 40.000 iteraciones antes de fijar la configuración definitiva de la tabla principal.
+- Manipulación bimanual en entornos simulados: usar la misma política para tareas que coordinan dos brazos, evitando mantener un checkpoint independiente por configuración.
+- Manipulación con un solo brazo con distintas manos: las 42 celdas permiten comparar el rendimiento del modelo con la mano derecha frente a la izquierda en las mismas tareas.
+- Base para ajuste fino (fine-tuning): un checkpoint de 3,6 miles de millones de parámetros sobre pi0.5 puede servir como punto de partida adaptado a un conjunto de tareas propio.
+- Referencia externa (baseline) para nuevas políticas: el rendimiento documentado de 732/2100 episodios facilita comparar arquitecturas o estrategias de entrenamiento alternativas en DexJoCo-X.
+- Validación de pipelines de evaluación robótica: el archivo `eval/metrics.json` con resultados por celda permite verificar que un entorno de evaluación reproduce las métricas publicadas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (50 episodios por celda):
+Los únicos resultados publicados en la model card corresponden a la ejecución de prueba de 40.000 iteraciones, con 50 episodios por celda, una ronda y semilla 42. No se han publicado resultados de benchmarks adicionales ni comparaciones con otros modelos en la información disponible.
 
-| Tarea | Celdas | Exito | Tasa |
+| Iteraciones | Un brazo | Bimanual | Total |
 |---|---|---|---|
-| Un brazo | 21 | 451/1050 | 43,0% |
-| Bimanual | 21 | 281/1050 | 26,8% |
-
-No hay comparacion publicada frente a otros modelos ni resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| 30.000 (tabla principal) | pendiente | pendiente | pendiente |
+| 40.000 (esta ejecución de prueba) | 451/1050 (43,0 %) | 281/1050 (26,8 %) | 732/2100 (34,9 %) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 14,5 GB, lo que corresponde aproximadamente a 14,5 GB de VRAM en precision de almacenamiento (3,62 B de parametros mas estado de optimizador u otros tensores no discernibles); el detalle de cuantizacion no esta disponible.
-- GPU: no disponible una recomendacion del autor; por tamano y huella de memoria, caben con holgura en A100/H100 de 40-80 GB y son posibles en GPU de consumo de 24 GB solo si se reduce la huella de los pesos.
-- Consultar la model card del backbone pi0.5 para los requisitos reales de inferencia, no incluidos aqui.
-- Opciones de despliegue: pila LeRobot (`pretrained_model`), con `settings.json` y `CONVENTION.md` en la raiz; no disponible informacion sobre vLLM, llama.cpp, Ollama o TGI para este checkpoint.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia, un checkpoint de 3.616 millones de parámetros en precisión de 16 bits requiere del orden de 7-8 GB solo para los pesos, más el estado de la política y el cómputo de visión y lenguaje, aunque no se documenta el modo de inferencia real.
+- GPUs recomendadas: no disponibles.
+- Encaje en GPU de consumo: no documentado; el tamaño de pesos es compatible en principio con GPUs de consumo de gama alta, pero no hay confirmación del autor.
+- Opciones de despliegue: el checkpoint sigue el formato LeRobot (`pretrained_model`) del ecosistema pi0.5 y distribuye pesos en safetensors. No se documenta soporte de vLLM, llama.cpp, Ollama u otros servidores.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para comparar este checkpoint con alternativas. Dentro del propio conjunto de Dexverse-CSI si existen las variantes de espacio de accion, que se comparan a continuacion por disponibilidad:
+No se identifican en la información proporcionada modelos comparables con datos verificables (ni pi0.5 base ni otras políticas VLA presentan cifras en este repositorio). Se indica "no disponible".
 
-| Variante | Funcion | Parametros | Licencia |
-|---|---|---|---|
-| DexJoCo-X_combined_XL-VLA_pi05_full (este) | Politica combinada, 42 celdas | 3.616.769.814 | no disponible |
-| DexJoCo-X_XL-VLA_space_combined_right_full | Espacio de accion de mano derecha | no disponible | no disponible |
-| DexJoCo-X_XL-VLA_space_combined_left_full | Espacio de accion de mano izquierda | no disponible | no disponible |
-
-No disponible una comparativa de rendimiento con pi0.5 sin fine-tuning ni con otros modelos VLA.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DexJoCo-X_combined_XL-VLA_pi05_full | 3.616.769.814 | no disponible | 732/2100 (34,9 %) en 42 celdas | no disponible | Hugging Face, 26 descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Tasa de exito moderada a baja: 43,0% en un brazo y 26,8% en bimanual, insuficiente para despliegue autonomo sin supervision o sin seleccion de tareas.
-- La brecha de 16,2 puntos entre un brazo y bimanual indica que la coordinacion de dos brazos es el punto debil de esta politica.
-- Licencia no disponible: no se puede asumir uso comercial sin consultar con el autor.
-- Idiomas, contexto y cuantizacion no documentados; el uso de la politica con consignas en lenguaje natural de idiomas distintos del ingles no esta garantizado.
-- Riesgo de alucinacion entendido como ejecucion de acciones plausibles pero incorrectas: no hay informacion sobre mecanismos de rechazo o incertidumbre.
-- El repositorio tiene 0 descargas y 0 likes y se creo el 2026-12-29: no hay validacion externa ni evidencia de robustez fuera de las 42 celdas evaluadas.
-- Las metricas son agregadas del banco; no se publican fallos por tipo ni por morfologia de mano.
-- No disponible informacion sobre sesgos, condiciones de seguridad en robot real ni limites de velocidad o fuerza de los espacios de accion.
+- El checkpoint es explícitamente una ejecución de prueba de convergencia: la propia model card indica que no es un resultado de la tabla principal, que usa 30.000 iteraciones.
+- Los resultados se han obtenido con una única semilla de entrenamiento (42), 50 episodios por celda y una sola ronda de evaluación, por lo que la varianza estadística es alta.
+- El rendimiento en tareas bimanuales (26,8 %) es notablemente inferior al de un solo brazo (43,0 %).
+- La licencia no está declarada: no debe asumirse uso comercial ni redistribución sin contactar con el autor.
+- No hay información sobre sesgos, alucinación ni comportamiento fuera de distribución, aunque al tratarse de una política robótica el riesgo relevante es de fallo físico en manipulación real.
+- No se documentan idiomas, contexto ni cuantizaciones, lo que dificulta planificar su integración en producción.
+- El estado de la tabla principal a 30.000 iteraciones está pendiente según el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Dexverse-CSI/DexJoCo-X_combined_XL-VLA_pi05_full
-- Espacio de accion combinado derecho: https://huggingface.co/Dexverse-CSI/DexJoCo-X_XL-VLA_space_combined_right_full
-- Espacio de accion combinado izquierdo: https://huggingface.co/Dexverse-CSI/DexJoCo-X_XL-VLA_space_combined_left_full
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/Dexverse-CSI/DexJoCo-X_combined_XL-VLA_pi05_full
+- Espacio de mano combinado derecho: https://huggingface.co/Dexverse-CSI/DexJoCo-X_XL-VLA_space_combined_right_full
+- Espacio de mano combinado izquierdo: https://huggingface.co/Dexverse-CSI/DexJoCo-X_XL-VLA_space_combined_left_full

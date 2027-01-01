@@ -5,7 +5,7 @@
   "author": "CreeJee",
   "url": "https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Strata",
   "created_at": "2026-12-14T01:24:42.000Z",
-  "updated_at": "2026-12-30T14:47:50.000Z",
+  "updated_at": "2026-12-31T08:56:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -60,7 +60,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 5267,
+  "downloads_30d": 5382,
   "trending_score": 0,
   "parameters": 20480395008,
   "parameters_human": "20.48B",

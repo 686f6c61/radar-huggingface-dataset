@@ -2,47 +2,49 @@
 
 ## Resumen
 
-drowse-web-olmicro-810m-base-instruments es un repositorio de artefactos complementarios ("packs") para el modelo stdlogits/drowse-web-olmicro-810m-base, publicado por stdlogits el 29 de diciembre de 2026. No contiene pesos de un modelo en si, sino dos matrices ajustadas sobre las activaciones del modelo base: la llamada "R lens", que lee a que tiende el modelo a decir un vector dado, y la "S lens", que estima que tokens de entrada parece haber leido el modelo.
+`drowse-web-olmicro-810m-base-instruments` es un repositorio de artefactos auxiliares ("packs") para el modelo `stdlogits/drowse-web-olmicro-810m-base`, un modelo de 810 millones de parametros base disenado para ejecutarse en navegador mediante WebGPU dentro de la aplicacion drowse.ai. Lo publica el usuario `stdlogits` y su funcion no es la inferencia de texto en si, sino el analisis de interpretabilidad: contiene lentes ("R lens" y "S lens") ajustadas por drowse sobre las activaciones del modelo base.
 
-Los artefactos estan orientados a interpretabilidad y a ejecucion en navegador mediante WebGPU, y se consumen a traves de la aplicacion drowse.ai, cuyo catalogo fija cada descarga a una revision inmutable del repositorio y verifica el digest SHA-256 de cada archivo. El tamano del repositorio es de 0,3 GB y los packs contienen matrices y estadisticas ajustadas, no texto del corpus.
+La R lens lee que disposicion tiene un vector a hacer decir al modelo, mientras que la S lens indica que tokens de entrada parece haber leido el modelo. Ambas se ajustaron sobre el corpus FineWeb-Edu (muestra `sample-10BT`, revision `87f09149`) y se distribuyen como matrices y estadisticas, no como texto del corpus. El repositorio ocupa aproximadamente 0,3 GB en disco.
 
-Su relevancia radica en que facilitan analisis de interpretabilidad de un modelo de 810 millones de parametros directamente en el navegador, sin infraestructura de servidor, sobre activaciones ajustadas con FineWeb-Edu (sample-10BT, revision 87f09149). La licencia es mixta por componente (mixed-artifact-licenses), detallada en LICENSES.md.
+El repositorio se mantiene por compatibilidad con copias de drowse.ai abiertas antes de que los packs se trasladasen a la carpeta `packs/` del repositorio del modelo base (`stdlogits/drowse-web-olmicro-810m-base`). Es relevante ahora porque ilustra un patron emergente de distribucion de modelos: pesos y artefactos de interpretabilidad separados, verificados por SHA-256 y consumidos directamente desde el navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio contiene lentes de interpretabilidad ajustadas sobre el modelo base drowse-web-olmicro-810m-base, no pesos de red) |
-| Parametros totales | No disponible (el modelo base asociado se denomina olmicro-810m, lo que sugiere 810 M de parametros, pero no se confirma en la informacion) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | No disponible (artefactos de interpretabilidad para el modelo base Olmicro 810M; la arquitectura del modelo base no se detalla en la informacion disponible) |
+| Parametros totales | 810M (corresponden al modelo base `drowse-web-olmicro-810m-base`; el repositorio aloja matrices y estadisticas ajustadas, no pesos) |
+| Parametros activos | No disponible (no se indica que el modelo sea MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | mixed-artifact-licenses (licencia por componente; ver LICENSES.md) |
-| Formato de pesos | Matrices y estadisticas ajustadas para consumo en navegador (manifest con hashes SHA-256); formato de pesos del modelo base no disponible |
+| Licencia | `mixed-artifact-licenses` (licencia "other"; se aplica por componente segun `LICENSES.md`) |
+| Formato de pesos | Artefactos binarios de matrices y estadisticas para WebGPU; los pesos del modelo base residen en otro repositorio |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura de la red neuronal base; se limita a empaquetar dos lentes de interpretabilidad. La R lens se define como un ajuste sobre las activaciones del modelo que lee a que dispone el modelo a decir un vector concreto, y la S lens como un ajuste que estima que tokens de entrada parece haber leido el modelo. Ambas se ajustaron sobre el corpus FineWeb-Edu, subconjunto sample-10BT en la revision 87f09149; el manifiesto de cada pack registra el corpus exacto y su hash, y el archivo ATTRIBUTION.md correspondiente acredita la fuente.
+El repositorio no contiene un modelo entrenado de extremo a extremo, sino dos packs de artefactos derivados del modelo base `stdlogits/drowse-web-olmicro-810m-base`: la R lens, que interpreta la disposicion de un vector de activacion a guiar la salida del modelo, y la S lens, que estima que tokens de entrada han sido "leidos" por el modelo. Los packs se ajustaron sobre activaciones del modelo base usando FineWeb-Edu (`sample-10BT`, revision `87f09149`); cada pack incluye un `ATTRIBUTION.md` con la atribucion del corpus y un manifiesto que registra el corpus exacto y su hash.
 
-Los packs almacenan solo matrices ajustadas y estadisticas derivadas, no texto del corpus. No se detalla en la informacion disponible si el entrenamiento del modelo base incluyo RLHF, DPO, cantidad de tokens o composicion del dataset, ni innovaciones tecnicas del modelo base como decodificacion especulativa o atencion lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion de su dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla el tipo de transformer u otra arquitectura subyacente. La innovacion destacable en este repositorio es operativa: empaquetado de artefactos de interpretabilidad para ejecucion en navegador con WebGPU, con descargas fijadas a revisiones inmutables y verificacion de digest SHA-256 de cada fichero por parte del catalogo de la aplicacion.
 
 ## Capacidades
 
-- Interpretabilidad de activaciones: la R lens proyecta vectores de activacion a disposiciones de salida del modelo.
-- Analisis de lectura de entrada: la S lens estima que tokens de entrada influyen o han sido "leidos" por el modelo.
-- Ejecucion en navegador con WebGPU a traves de la aplicacion drowse.ai.
-- Verificacion de integridad: cada descarga se fija a una revision inmutable y se comprueba el digest SHA-256 de cada archivo.
-- Generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes y capacidades multilingues: no disponibles (estas corresponderian al modelo base, no descrito en la informacion proporcionada).
+- Interpretabilidad de activaciones del modelo base Olmicro 810M: la R lens estima la tendencia de un vector de activacion a inducir una determinada salida en el modelo.
+- Analisis de atencion a tokens de entrada: la S lens aproxima que tokens de entrada parecen haber sido leidos por el modelo.
+- Ejecucion en navegador: los artefactos estan disenados para cargarse via WebGPU desde drowse.ai.
+- Verificacion de integridad: el catalogo de drowse.ai fija cada descarga a una revision inmutable y comprueba el SHA-256 de cada fichero.
+- Leer y escribir archivos Markdown de atribucion y manifiestos con metadatos del corpus (`ATTRIBUTION.md`, manifiesto con corpus y hash).
+- No disponible: generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes, capacidades multilingues o modos de razonamiento (no forman parte de este repositorio).
 
 ## Casos de uso
 
-- Analisis de mecanismos en navegador: un investigador puede cargar los packs en drowse.ai y explorar que vectores de activacion disponen al modelo de 810 M a emitir determinadas salidas, sin desplegar servidores de inferencia.
-- Auditoria de atribucion de entrada: usando la S lens se puede comprobar que tokens de un prompt parecen haber sido leidos por el modelo, util para depurar prompts o detectar dependencias no deseadas del contexto.
-- Educacion y divulgacion: al ejecutarse via WebGPU en el navegador, permite demostraciones interactivas de interpretabilidad en articulos, cursos o talleres sin infraestructura adicional.
-- Reproducibilidad de experimentos: el manifiesto con hash del corpus (FineWeb-Edu sample-10BT, revision 87f09149) y los digests de los archivos permiten replicar exactamente el ajuste de las lentes.
-- Integracion en pipelines de investigacion de seguridad: los packs sirven como base para estudios comparativos de representaciones internas entre modelos de ~810 M de parametros con el mismo pipeline de lentes.
-- Versionado de artefactos en produccion de herramientas: el catalogo de drowse.ai fija revisiones inmutables, lo que permite distribuir lentes auditables con control de integridad para equipos que analizan modelos de terceros.
+- Auditoria de interpretabilidad en navegador: un investigador abre drowse.ai con el modelo base Olmicro 810M y carga estos packs para inspeccionar, sin salir del navegador, que tokens de entrada parecen haber sido leidos (S lens) o que tendencia induce un vector de activacion (R lens).
+- Analisis de comportamiento en produccion sobre WebGPU: al ejecutar el modelo localmente en un cliente, las lentes permiten visualizar por que el modelo genera una continuacion concreta y detectar activaciones anomalas.
+- Reproduccion de copias antiguas de drowse.ai: el repositorio existe precisamente para que instalaciones de drowse.ai anteriores al traslado de los packs sigan resolviendo sus descargas fijadas a una revision inmutable.
+- Evaluacion de sesgos y direcciones latentes: las R lens permiten identificar direcciones en el espacio de activaciones que empujan al modelo hacia determinadas salidas, util para estudiar sesgos antes de desplegar en aplicaciones de cara al usuario.
+- Docencia y formacion en interpretabilidad: al ser artefactos pequenos (0,3 GB) y consumibles desde el navegador, sirven para demostrar tecnicas de lectura de activaciones en un entorno practico y sin infraestructura de GPU dedicada.
+- Verificacion de cadena de custodia de datos: los manifiestos con el corpus y su hash permiten a un revisor comprobar que las lentes se ajustaron sobre FineWeb-Edu en una revision concreta y no sobre otro material.
+- Integracion en pipelines de evaluacion de modelos: un equipo puede automatizar la descarga de estos packs y ejecutar comprobaciones sobre las lentes como parte de un proceso de QA del modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -50,37 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para los packs; el repositorio ocupa 0,3 GB en disco. La inferencia del modelo base de 810 M de parametros requeriria, como referencia general, del orden de 1,6 GB en FP16 o aproximadamente 0,5-0,8 GB en cuantizaciones de 4-8 bits, aunque la informacion no confirma estos datos.
-- GPU recomendadas: no disponible; el consumo declarado es via WebGPU en navegador, lo que implica compatibilidad con GPU de cliente que soporten WebGPU, sin modelo concreto indicado.
-- Cabe en consumer GPU: no disponible de forma explicita; por el tag webgpu y el tamano del modelo base, es plausible en GPU integradas o dedicadas de gama media, pero no se confirma.
-- Opciones de despliegue: aplicacion drowse.ai (catalogo con verificacion SHA-256); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no aplica directamente a este repositorio, que contiene artefactos de interpretabilidad (matrices y estadisticas) de aproximadamente 0,3 GB; el consumo de VRAM depende del modelo base Olmicro 810M, para el que no se proporcionan cifras.
+- GPU recomendadas: no disponibles. Los artefactos estan pensados para WebGPU, por lo que requieren un navegador compatible con WebGPU y una GPU con soporte WebGPU (no se enumeran modelos concretos).
+- Cabe en GPU de consumo: presumiblemente si, dado que el modelo base tiene 810M de parametros y los packs ocupan 0,3 GB, pero no se confirma en la informacion disponible.
+- Opciones de despliegue: drowse.ai (carga en navegador via WebGPU, con descargas fijadas a revisiones inmutables y verificacion SHA-256). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| stdlogits/drowse-web-olmicro-810m-base-instruments | No disponible (packs de lentes) | No disponible | No disponible | mixed-artifact-licenses | Hugging Face, via drowse.ai |
-| stdlogits/drowse-web-olmicro-810m-base | 810 M (segun nombre, no confirmado) | No disponible | No disponible | No disponible en la informacion | Hugging Face |
-| Modelos comparables de interpretabilidad (p. ej. transcoders o sparse autoencoders sobre modelos pequenos) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| drowse-web-olmicro-810m-base-instruments (este repo) | 810M (modelo base; artefactos auxiliares) | No disponible | No disponible | mixed-artifact-licenses (other, por componente) | Hugging Face; consumo via drowse.ai |
+| stdlogits/drowse-web-olmicro-810m-base | 810M | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face; contiene los packs en `packs/` |
+| Alternativas de modelos de 810M con interpretabilidad para navegador | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+No se dispone de datos para comparar con modelos de interpretabilidad (SAE, probing classifiers) de terceros, ni con otros modelos WebGPU de tamano similar, dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo generativo, sino artefactos de interpretabilidad; no debe usarse como sustituto de los pesos del modelo base.
-- Las lentes estan ajustadas sobre FineWeb-Edu sample-10BT; su validez fuera de dominios similares al corpus no esta garantizada.
-- La licencia es mixta por componente (mixed-artifact-licenses); es obligatorio revisar LICENSES.md antes de cualquier uso, incluido el comercial, y las condiciones pueden variar entre archivos.
-- No se declaran idiomas soportados ni limitaciones linguisticas; cualquier evaluacion multilingue queda fuera de la informacion disponible.
-- La distribucion oficial es a traves de drowse.ai con verificacion SHA-256; descargas manuales desde el repositorio pueden omitir el control de integridad del catalogo.
-- No hay benchmarks publicados, por lo que no se puede afirmar calidad ni rendimiento de las lentes.
-- Riesgo de interpretacion erronea: las lentes son aproximaciones lineales de la disposicion y lectura de tokens; sus salidas no deben tratarse como explicaciones causales definitivas.
-- El modelo tiene cero descargas y cero likes en el momento de la ficha, lo que indica ausencia de validacion comunitaria.
+- Este repositorio no es un modelo de generacion de texto: solo contiene packs de artefactos (matrices y estadisticas) para el modelo base; no debe usarse como sustituto de este.
+- Repositorio obsoleto por diseno: sus packs se han movido a la carpeta `packs/` de `stdlogits/drowse-web-olmicro-810m-base`; este repo solo se mantiene para copias antiguas de drowse.ai.
+- Las lentes son aproximaciones: la R lens estima disposiciones de salida y la S lens aproxima tokens leidos; la model card no documenta tasas de acierto ni validacion exhaustiva, por lo que sus lecturas no deben tratarse como verdad absoluta.
+- Licencia en cascada: `mixed-artifact-licenses` aplica por componente; el uso comercial exige revisar `LICENSES.md` antes de cualquier despliegue.
+- Restricciones del corpus: las lentes se ajustaron sobre FineWeb-Edu `sample-10BT` en la revision `87f09149`; su validez fuera de la distribucion de ese corpus (otros idiomas, dominio o estilos) no esta garantizada.
+- Idiomas y contexto: no se documentan idiomas soportados ni longitud de contexto.
+- Integridad: el consumo fiable de los packs depende de que el cliente verifique el SHA-256; descargar los ficheros manualmente sin verificacion puede comprometer la integridad.
+- No se proporcionan benchmarks ni mediciones de latencia; cualquier afirmacion de rendimiento en produccion requiere evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stdlogits/drowse-web-olmicro-810m-base-instruments
+- Repositorio en Hugging Face: https://huggingface.co/stdlogits/drowse-web-olmicro-810m-base-instruments
 - Modelo base: https://huggingface.co/stdlogits/drowse-web-olmicro-810m-base
-- Licencias: https://huggingface.co/stdlogits/drowse-web-olmicro-810m-base-instruments/blob/main/LICENSES.md
+- Licencias por componente: https://huggingface.co/stdlogits/drowse-web-olmicro-810m-base-instruments/blob/main/LICENSES.md
 - Aplicacion drowse.ai: https://drowse.ai
-- Corpus FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

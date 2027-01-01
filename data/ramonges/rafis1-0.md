@@ -2,92 +2,98 @@
 
 ## Resumen
 
-Rafis 1.0 no es un modelo de lenguaje en el sentido habitual, sino una aplicación autocontenida para generar presentaciones de PowerPoint editables a partir de notas, datos y una plantilla corporativa. La desarrolla el usuario de Hugging Face ramonges y se publica bajo licencia MIT, con etiquetas que la describen como herramienta de presentaciones, decisión por árbol y de inferencia local.
+Rafis 1.0 es una aplicación local para generar presentaciones de PowerPoint editables a partir de notas, datos y una plantilla corporativa, distribuida por el usuario de Hugging Face ramonges bajo licencia MIT. No se trata de un modelo de lenguaje en sí, sino de un paquete que combina un modelo de decisión de diseño (un árbol de decisión entrenado sobre 4.000 vectores sintéticos) con pesos generativos descargados por separado para la redacción automática y la revisión de contenido.
 
-El componente que sí es un modelo es un árbol de decisión muy pequeño entrenado sobre 4.000 vectores de características sintéticos, que predice qué tipo de diapositiva usar: sección, narrativa, gráfico o tabla. La generación de texto corre a cargo de pesos descargados aparte, en concreto Qwen3-4B-Instruct-2507 en cuantización de 4 bits (unos 2,3 GB) en el flujo para Mac con Apple silicon; en la versión de Windows se emplea Ollama. La aplicación no expone ningún endpoint de inferencia alojado.
+El componente incluido en el repositorio es un árbol de decisión de pequeño tamaño que predice el tipo de layout (sección, narrativa, gráfico o tabla) para cada diapositiva. Para las funciones de escritura y revisión, la aplicación descarga aproximadamente 2,3 GB de pesos cuantizados a 4 bits del modelo Qwen3 4B Instruct 2507 (formato MLX), lo que requiere al menos 6 GB de espacio libre en disco. En Windows utiliza Ollama como backend.
 
-Su relevancia es práctica más que de investigación: permite trabajar de forma offline con notas y documentos, exportar `.pptx` editable y, de forma opcional, integrar un lector de PDF, herramientas de SEC y Keynote. El modelo de generación subyacente y el árbol de decisión son piezas externas o de escala muy reducida, de modo que las métricas de este repositorio no describen un LLM propio.
+Su relevancia radica en que ofrece un flujo de trabajo completamente local, sin endpoint de inferencia alojado, orientado a la creación de presentaciones con control de privacidad y edición posterior en formato PPTX. La versión online (Rafis Studio) y la versión offline en navegador (Rafis.html) permiten probar el flujo sin instalación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parametros | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Árbol de decisión (layout) + LLM externo Qwen3-4B-Instruct-2507 para la generación de texto |
-| Parametros totales | No disponible para el árbol de decisión; el LLM auxiliar tiene 4B |
-| Parametros activos | No disponible |
+| Arquitectura | Árbol de decisión para predicción de layouts; pesos generativos Qwen3 4B Instruct 2507 (transformador) para redacción y revisión |
+| Parametros totales | No disponible para el árbol de decisión; aproximadamente 4B para el modelo generativo auxiliar (Qwen3 4B) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (MLX, en Mac); otras cuantizaciones vía Ollama en Windows |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | 4 bits (MLX) para los pesos generativos de Qwen3 4B |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | JSON para el árbol (`src/model.json`) y safetensors del LLM auxiliar; la aplicación se distribuye como HTML y scripts (`Start Rafis.command`, `Start Rafis.cmd`) |
+| Formato de pesos | model.json (árbol de decisión) y pesos MLX cuantizados a 4 bits para Qwen3; instalador con Ollama en Windows |
 
 ## Arquitectura y entrenamiento
 
-El único modelo propio del repositorio es un árbol de decisión entrenado sobre 4.000 vectores de características sintéticos que clasifica el tipo de diapositiva (sección, narrativa, gráfico o tabla). Se distribuye como fichero JSON y se ejecuta localmente sin servicio ni API.
+El componente propio de Rafis 1.0 es un árbol de decisión entrenado sobre 4.000 vectores de características sintéticos. Su función es clasificar cada diapositiva en uno de cuatro tipos de layout: sección, narrativa, gráfico o tabla. El archivo que contiene este modelo es `model.json`, incluido directamente en el repositorio.
 
-La parte generativa no forma parte del bundle: se descarga como Qwen3-4B-Instruct-2507 en formato MLX de 4 bits en macOS, o se invoca a través de Ollama en Windows. No hay información disponible sobre datos de entrenamiento adicionales, RLHF, DPO ni innovaciones técnicas específicas de este proyecto.
+La parte generativa no forma parte del repositorio principal: la aplicación descarga por separado aproximadamente 2,3 GB de pesos de Qwen3 4B Instruct 2507 cuantizados a 4 bits en formato MLX (para macOS con Apple Silicon) o utiliza Ollama en Windows. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo auxiliar. El árbol de decisión se entrenó exclusivamente con datos sintéticos, según indica la model card.
 
 ## Capacidades
 
-- Generación de presentaciones PowerPoint (`pptx`) editables a partir de notas y datos.
-- Exportación directa a `.pptx` desde la interfaz web y la aplicación de escritorio.
-- Importación opcional de plantillas corporativas de PowerPoint.
-- Generación de gráficos editables a partir de valores textuales en formato `Etiqueta | valor`.
-- Inserción automática de tablas y secciones según el árbol de decisión de layout.
-- Modo offline con notas y documentos compatibles.
-- Integración en escritorio con lector de PDF, herramientas de SEC y conexión con Keynote.
-- Botones "Autonomous" para explorar fuentes antes de generar (requiere escritorio).
-- Interfaz en inglés.
+- Generación de presentaciones editables en formato PPTX a partir de notas y datos.
+- Predicción automática de layouts de diapositiva (sección, narrativa, gráfico y tabla) mediante el árbol de decisión.
+- Importación de plantillas de PowerPoint de confianza.
+- Creación de gráficos editables a partir de valores introducidos en las notas (por ejemplo, pares etiqueta-valor separados por líneas).
+- Redacción automática y revisión de contenido mediante el modelo generativo local (Qwen3 4B).
+- Modo de agentes ("Autonomous") para ejecutar tareas de escritura y revisión.
+- Lectura de PDF, herramientas SEC e integración con Keynote (requieren la instalación de escritorio).
+- Investigación online opcional (envía términos de búsqueda a servicios externos).
+- Ejecución completamente local sin endpoint de inferencia alojado.
+- Versión online (Rafis Studio) y versión offline en navegador (Rafis.html para Chrome).
+- Soporte de instalación en macOS con Apple Silicon y vista previa para Windows x64 mediante Ollama.
 
 ## Casos de uso
 
-- Generación rápida de decks desde notas: un usuario pega apuntes separados por líneas en blanco y la aplicación produce un `.pptx` editable, apto para borradores iniciales sin conexión.
-- Adaptación a plantilla corporativa: al seleccionar "Use a company PowerPoint", el modelo de layout asigna secciones, narrativa, gráficos y tablas respetando el diseño cargado.
-- Visualización de datos puntuales: la detección automática de gráficos permite convertir tablas simples (`North | 45`) en gráficos editables en PowerPoint.
-- Presentaciones en entornos sin red: la versión HTML de un solo archivo funciona offline con notas y documentos compatibles, útil en entornos de consultoría o administración pública con restricciones de red.
-- Integración con Keynote en Mac: la aplicación de escritorio puede complementar la edición de la presentación exportada en keynotes para equipos que trabajan en macOS.
-- Extracción rápida de cifras financieras: el lector de PDF y las herramientas de SEC en escritorio permiten incorporar datos de informes a las notas de origen, revisadas posteriormente por el usuario.
-- Borradores para equipos comerciales: los botones "Autonomous" pueden generar variantes preliminares de un mismo mensaje antes de que el equipo refine el contenido.
+- Generación de presentaciones corporativas desde notas: el usuario pega notas separadas por líneas en blanco, el árbol de decisión asigna el layout a cada diapositiva y la aplicación exporta un PPTX editable con la plantilla de la empresa.
+- Creación de gráficos editables sin herramientas externas: a partir de valores como "North | 45" y "South | 52", la aplicación construye gráficos cuyos valores pueden modificarse antes de exportar.
+- Redacción automática de contenido confidencial: el modelo generativo local (Qwen3 4B) permite escribir y revisar diapositivas sin enviar datos a servicios en la nube, adecuado para temas sensibles con la investigación online desactivada.
+- Automatización de informes financieros: la integración con herramientas SEC y el lector de PDF permiten importar datos de informes y convertirlos en diapositivas con tablas y gráficos.
+- Integración con Keynote en macOS: la aplicación de escritorio permite exportar y trabajar con Keynote como parte del flujo de producción de presentaciones.
+- Uso offline en entornos sin conectividad: la versión Rafis.html funciona en Chrome sin instalación ni conexión, útil para entornos aislados o con restricciones de red.
+- Prototipado rápido de presentaciones técnicas: la versión online (Rafis Studio) permite probar el flujo completo con una presentación de ejemplo sin instalar nada.
+- Flujos con agentes: el modo "Autonomous" permite que los bots de la aplicación ejecuten tareas de escritura y revisión a partir de notas o fuentes proporcionadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El árbol de decisión se evalúa según el autor sobre vectores sintéticos, sin que se reporten métricas de accuracy ni de comparación con alternativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco: al menos 6 GB libres en Mac (unos 2,3 GB de pesos de Qwen3-4B-Instruct-2507 en 4 bits más el entorno Python).
-- Memoria unificada: el LLM auxiliar de 4B en 4 bits suele caber en Mac con Apple silicon con un mínimo práctico de 8 GB de RAM.
-- En Windows x64, la versión preview requiere PowerShell y WinGet y emplea Ollama para la parte generativa.
-- Despliegue: aplicación de escritorio lokal vía `Start Rafis.command` (Mac) o `Start Rafis.cmd` (Windows); versión web de un solo HTML para Chrome.
+- Disco: al menos 6 GB de espacio libre para la instalación en macOS con Apple Silicon (incluye aproximadamente 2,3 GB de pesos de Qwen3 4B cuantizados a 4 bits y el entorno Python local).
+- Memoria y VRAM: no se especifican requisitos de VRAM o memoria RAM en la información disponible.
+- GPU recomendadas: no disponible. El flujo principal está orientado a Apple Silicon (formato MLX) en macOS; en Windows x64 la vista previa utiliza Ollama, cuya aceleración depende del hardware disponible.
+- Cabe en GPU de consumo: no disponible (no se especifican requisitos).
+- Opciones de despliegue: aplicación de escritorio local con Python en macOS (comando `zsh "Start Rafis.command"`), Ollama en Windows x64 (`Start Rafis.cmd`), versión offline en navegador (Rafis.html en Chrome) y versión online en Hugging Face Spaces (Rafis Studio).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Enfoque | Modelo propio | Licencia | Despliegue |
-|---|---|---|---|---|
-| Rafis 1.0 | Generador de `.pptx` con layout basado en árbol de decisión | Árbol mínimo + Qwen3-4B externo | MIT | Local, HTML + escritorio |
-| Markdown a PowerPoint (herramientas genéricas) | Conversión determinista | No | Variable | Local o web |
-| Generadores de presentaciones SaaS | Plantillas + LLM alojado | Depende del producto | Comercial | Nube |
-| Herramientas con `python-pptx` | Scripts manuales | No | MIT/BSD | Local |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Rafis 1.0 | Aplicación local con árbol de decisión + Qwen3 4B auxiliar | Árbol de decisión (sin datos) + ~4B | No disponible | MIT | Hugging Face (repo, Space y ZIP) |
+| Qwen3 4B Instruct 2507 | Modelo de lenguaje generativo | ~4B | No disponible | No disponible en la información proporcionada | Hugging Face (mlx-community) |
+| Otras herramientas de generación de presentaciones con IA | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Comparativa de modelos LLM subyacentes: Qwen3-4B-Instruct-2507 es el modelo de facto en este flujo y tiene sus propios benchmarks publicados por Qwen, no por este repositorio. No hay datos propios de Rafis 1.0 para comparar.
+La comparativa con alternativas de la misma categoría (herramientas de generación automática de presentaciones) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un LLM: el componente "modelo" del paquete es un árbol de decisión sobre vectores sintéticos; la calidad del texto depende del LLM auxiliar (Qwen3-4B) y no debe evaluarse como si fuera propio.
-- Solo inglés: la interfaz y las plantillas asumen contenido en inglés.
-- La instalación de Windows no ha sido probada en una máquina Windows según el autor.
-- La investigación en línea envía los términos del tema a servicios externos: debe mantenerse desactivada para asuntos confidenciales.
-- Riesgo de errores en cifras financieras, citas y formato: el autor advierte explícitamente de que se revisen antes de compartir.
-- Guardar antes de cerrar la pestaña: la versión HTML no garantiza persistencia del trabajo.
-- Licencia MIT sin restricciones comerciales declaradas, pero el LLM auxiliar Qwen3-4B conserva sus propios términos, que el usuario debe respetar.
-- Sin pipeline definido en el Hub ni endpoint de inferencia: la integración en producción requeriría empaquetar la aplicación y añadir un proveedor de LLM propio.
+- El árbol de decisión incluido se entrenó únicamente con 4.000 vectores sintéticos, lo que puede limitar su generalización a layouts y contenidos reales diversos.
+- El modelo generativo auxiliar (Qwen3 4B) no está incluido en el repositorio y debe descargarse por separado; su comportamiento y limitaciones dependen de ese modelo.
+- La investigación online envía términos de búsqueda a servicios externos; debe mantenerse desactivada para temas confidenciales.
+- Es necesario comprobar las citas de fuentes, las cifras financieras y el formato antes de compartir las presentaciones generadas.
+- La instalación en Windows x64 es una vista previa y no se ha probado en una máquina Windows real, según indica la model card.
+- El idioma soportado es únicamente inglés.
+- La versión offline en navegador no dispone de las funciones de lector de PDF, herramientas SEC ni integración con Keynote, que requieren la instalación de escritorio.
+- Conviene guardar el trabajo antes de cerrar la pestaña del navegador.
+- La licencia MIT permite uso comercial, pero el modelo generativo auxiliar (Qwen3 4B) tiene su propia licencia, que debe verificarse por separado.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación del componente generativo ni rendimiento medido en benchmarks.
 
 ## Enlaces
 
-- Repositorio: https://huggingface.co/ramonges/rafis1.0
-- Fichero HTML de la aplicación: https://huggingface.co/ramonges/rafis1.0/resolve/main/Rafis-1.0/Rafis.html?download=true
-- Carpeta de la aplicación: https://huggingface.co/ramonges/rafis1.0/tree/main/Rafis-1.0
-- Modelo de layout (JSON): https://huggingface.co/ramonges/rafis1.0/blob/main/Rafis-1.0/src/model.json
-- Notas completas de instalación: https://huggingface.co/ramonges/rafis1.0/blob/main/Rafis-1.0/README.md
-- Pesos del LLM auxiliar: https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit
+- Repositorio en Hugging Face: https://huggingface.co/ramonges/rafis1.0
+- Rafis Studio (Space online): https://huggingface.co/spaces/ramonges/rafis-studio
+- Descarga de la versión offline para navegador (ZIP): https://huggingface.co/spaces/ramonges/rafis-studio/resolve/main/Rafis-1.0-browser.zip?download=true
+- Carpeta de la aplicación de escritorio: https://huggingface.co/ramonges/rafis1.0/tree/main/Rafis-1.0
+- Modelo de layout (árbol de decisión): https://huggingface.co/ramonges/rafis1.0/blob/main/Rafis-1.0/src/model.json
+- Notas completas de instalación, entrenamiento y limitaciones: https://huggingface.co/ramonges/rafis1.0/blob/main/Rafis-1.0/README.md
+- Pesos generativos auxiliares (Qwen3 4B Instruct 2507, 4 bits MLX): https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit

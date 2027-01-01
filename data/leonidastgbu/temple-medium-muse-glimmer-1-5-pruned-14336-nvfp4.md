@@ -2,96 +2,109 @@
 
 ## Resumen
 
-Temple-Medium-Muse-Glimmer-1.5-Pruned-14336-NVFP4 es una variante cuantizada en NVFP4 (formato E2M1 con bloques de 16) de un modelo base podado denominado muse-glimmer-1.5-pruned-14336, publicado por el usuario LeonidasTGBU dentro de la familia bautizada como Temple Models. El repositorio empaqueta el resultado de un proceso de "soup" de pesos con alpha=0.70 y una bateria de modificaciones etiquetadas como levers (Engram-v2, WS-Loop, SuperTern-v3.5 y un drafter de decodificacion especulativa).
+Temple-Medium-Muse-Glimmer-1.5-Pruned-14336-NVFP4 es una variante cuantizada en NVFP4 del modelo Temple-Medium-Muse-Glimmer-1.5-Pruned-14336, un modelo de lenguaje derivado a su vez de `mkurman/muse-glimmer-1.5-pruned-14336` (arquitectura Muse Glimmer, con poda a 14.336 dimensiones). Lo publica el usuario LeonidasTGBU bajo la etiqueta de colección "temple-models" y "runa-os", con licencia Apache 2.0.
 
-El dato mas relevante es el taman'o: los metadatos del Hub declarab 15.514.298.176 parametros de pesos completos y el repositorio ocupa 20,5 GB, mientras que la model card declara una reduccion de 46,82 GB en BF16 a 20,26 GB en NVFP4 con una coseno medio de 1,0000 frente al original, es decir, una compresion de 2,31x sobre 416 capas lineales. Es relevante ahora porque demuestra un flujo completo de cuantizacion de 4 bits con verificacion numerica, orientado a desplegar un modelo de ~15B en GPU de consumo.
+El modelo aplica un proceso de destilación/especialización ("soup" con alpha=0.70) sobre el modelo base podado, más una cuantización NVFP4 (FP4 de NVIDIA) de todas sus capas lineales, reduciendo el repositorio a 63,5 GB en disco. Según la model card, la cuantización NVFP4 pasa de 46,82 GB en BF16 a 20,26 GB con una similitud coseno media de 1,0000 sobre 416 capas lineales.
 
-Se trata de un modelo experimental de publicacion reciente, sin descargas ni likes en el momento de la consulta, y con informacion publica limitada: no hay detalle de arquitectura, contexto, idiomas ni datos de entrenamiento mas alla de las metricas de la propia model card.
+Su relevancia es práctica: permite ejecutar un modelo de la familia Glimmer podado y ajustado en GPUs de consumo (una RTX 3090 con margen de KV cache), y documenta métricas de antes/después del ajuste (ARC-Challenge, WinoGrande, MMLU-STEM) con incrementos marginales pero sin regresiones. Es un artefacto claramente experimental, con 39 descargas y 1 like en el momento de la consulta, y con una ficha técnica escasa en datos de arquitectura y entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (transformer; el tag muse_glimmer no detalla el bloque) |
-| Parametros totales | 15.514.298.176 (metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 E2M1 con bloques de 16 (variante publicada); SuperTern-v3.5 tambien reportado en la model card (13,32 GB, coseno 0,9471) |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Muse Glimmer (transformer; detalles de capas y atención no disponibles) |
+| Parametros totales | no disponible (la model card no reporta el recuento y el tamaño del repo no permite inferirlo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (variante publicada); la model card menciona además BF16 (46,82 GB) y SuperTern-v3.5 (13,32 GB) como formatos de referencia |
+| Idiomas soportados | no disponible (etiqueta de idiomas vacía en Hugging Face) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 63,5 GB) |
+| Modelo base | mkurman/muse-glimmer-1.5-pruned-14336 |
+| Poda | dimensión 14.336 (según el nombre del modelo) |
+| Etiquetas de la ficha | muse-glimmer, pruned-14336, runa-os, temple-models, supertern-v3.5, nvfp4, engram-v2, ws-loop |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base (mkurman/muse-glimmer-1.5-pruned-14336). El sufijo "pruned-14336" y el tag del mismo nombre apuntan a un modelo podado, pero no se especifica la dimension podada, el metodo de poda ni el numero de tokens de entrenamiento. Tampoco se documenta si hubo RLHF, DPO u otra fase de alineacion.
+No hay información pública detallada sobre el número de capas, cabezas de atención, función de activación ni composición del dataset de entrenamiento. La arquitectura pertenece a la familia Muse Glimmer, un transformer de la que no se documentan innovaciones concretas en la información disponible. El nombre indica una poda a 14.336 unidades (probablemente dimensión de embedding o de capa oculta) partiendo de un modelo mayor, y las etiquetas "engram-v2" y "ws-loop" sugieren mecanismos propietarios de memoria y de bucle de pesos cuyo funcionamiento no se describe.
 
-Lo que si se documenta es el proceso de ajuste/mezcla aplicado sobre el base: un peso "soup" con alpha=0.70, acompan'ado de varios componentes tecnicos. En la variante NVFP4 se reporta una coseno medio de 1,0000 frente a BF16 sobre 416 capas lineales, lo que indica una cuantizacion practicamente sin perdida numerica. Ademas se mencionan Engram-v2 (con una metrica L2 en la visita 0 que baja de 0,60817 a 0,51969 con 539 aciertos frente a un umbral aleatorio de 0,60927), WS-Loop (estabilidad con K=1 frente a K=3, divergencia KL de 0,00020) y un `dflash_drafter.pt` para decodificacion especulativa, cuyo error cuadratico medio en el espacio oculto baja de 4,58968 a 1,58963 tras la fusion. La model card declara tambien una variante SuperTern-v3.5 de 13,32 GB que cabria en una RTX 3090 con mas de 10 GB de margen para la cache KV.
+El proceso de ajuste se describe como un "soup" verificado con alpha=0.70 sobre el modelo base, con evaluación antes/después en tres benchmarks (ARC-Challenge, WinoGrande, MMLU-STEM) y en la pérdida NLL de un conjunto de validación propio (`Riemann-8K-SFT`), que baja de 1,53660 a 1,32681. También se reportan métricas internas de componentes auxiliares: un "Engram" (L2 de 0,60817 a 0,51969 con 539 aciertos), un `dflash_drafter.pt` (MSE de 4,58968 a 1,58963, posiblemente un draft model para decodificación especulativa) y un "WS-Loop" con divergencia KL de 0,00020 entre K=1 y K=3, lo que sugiere estabilidad de un bucle iterativo interno. No se documenta si hubo RLHF, DPO o SFT supervisado convencional, ni el número de tokens de entrenamiento.
+
+La cuantización NVFP4 cubre 416 capas lineales y logra una similitud coseno media de 1,0000 según el autor, lo que indica una cuantización prácticamente sin pérdida medible respecto al BF16 de origen. La alternativa SuperTern-v3.5 reduce a 13,32 GB con coseno 0,9471 y está pensada para caber en una RTX 3090 con más de 10 GB de margen para KV cache, aunque esta variante NVFP4 es la publicada en este repositorio.
 
 ## Capacidades
 
-- Generacion de texto en ingles, a juzgar por los benchmarks publicados (ARC-Challenge, WinoGrande, MMLU-STEM); no se documentan otros idiomas.
-- Razonamiento de sentido comun y conocimiento cientifico-tecnico, medido con ARC-Challenge, WinoGrande y MMLU-STEM.
-- Soporte de decodificacion especulativa mediante un drafter dedicado (`dflash_drafter.pt`), no confirmado como capacidades de agentes.
-- Componente Engram-v2 para recuperacion/almacenamiento de memoria en el modelo, segun la model card.
-- No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento explicito.
+- Generación de texto autoregresiva.
+- Razonamiento de sentido común y conocimiento STEM a nivel básico-intermedio: los benchmarks reportados (ARC-Challenge 44,50 %, WinoGrande 62,50 %, MMLU-STEM 41,90 %) sitúan el modelo en un rendimiento modesto, por debajo del 50 % de media macro.
+- Componentes propietarios documentados en la model card: "Engram" (memoria/búsqueda asociativa), "WS-Loop" (bucle iterativo estable), y un `dflash_drafter.pt` compatible con decodificación especulativa.
+- Soporte de tool calling, function calling y uso como agente: no disponible (no se documenta).
+- Capacidades multilingües: no disponible (no se especifican idiomas).
+- Capacidades de visión o audio: no disponible.
+- Modo de razonamiento extendido: no disponible.
 
 ## Casos de uso
 
-- Evaluacion de cuantizacion de 4 bits en produccion: el repo incluye recibos (`s1_receipt.json`, `complete_all_levers_receipt.json`) y metricas de coseno, lo que permite auditar la perdida de calidad de NVFP4 frente a BF16 antes de adoptar el formato en un pipeline.
-- Despliegue en GPU de consumo: con 20,26 GB en NVFP4, el modelo cabe en tarjetas de 24 GB (RTX 3090/4090) con margen reducido, y la variante SuperTern-v3.5 de 13,32 GB deja mas de 10 GB para cache KV.
-- Investigacion en poda y mezcla de pesos: el modelo sirve como punto de partida reproducible para comparar recetas de soup (alpha=0.70) y medir cambio en las metricas de ARC, WinoGrande y MMLU-STEM.
-- Experimentacion con decodificacion especulativa: el drafter incluido permite medir ganancias de throughput en generacion autoregresiva frente a decodificacion estandar.
-- Inferencia offline en entornos con restricciones de memoria: la cuantizacion de 4 bits reduce a menos de la mitad el espacio de pesos, lo que facilita ejecutar el modelo en un unico acelerador para tareas por lotes.
-- Evaluacion de mecanismos de memoria tipo Engram: los datos de la visita 0 (L2 de 0,51969 con 539 aciertos) permiten reproducir y verificar el comportamiento del componente antes de usarlo en tareas de recuperacion.
+- Evaluación de cuantización NVFP4 en producción: este repositorio sirve para comparar el modelo BF16 de 46,82 GB frente a su versión NVFP4 de 20,26 GB en una tarea concreta y comprobar si la similitud coseno de 1,0000 se traduce en paridad de salidas. Útil para equipos que están validando pipelines de cuantización FP4 antes de desplegar en GPUs Blackwell/Hopper.
+- Servicio de texto de baja latencia en una sola GPU de consumo: con 20,26 GB de pesos cabe en una RTX 3090/4090 de 24 GB con margen para KV cache, permitiendo servir generación de texto corta (resúmenes, clasificación, reescritura) en entornos de laboratorio o prototipos.
+- Experimentación con los mecanismos "Engram" y "WS-Loop": investigadores que quieran reproducir las métricas internas del autor (L2 de Engram, KL entre K=1 y K=3 del WS-Loop) pueden usar este checkpoint como referencia reproducible.
+- Generación asistida con borrador especulativo: el `dflash_drafter.pt` incluido permite probar decodificación especulativa sobre el modelo objetivo para medir speedups en entornos con un solo equipo.
+- Evaluación comparativa de modelos podados: como caso de estudio en papers o informes internos sobre poda a 14.336 dimensiones y su impacto en benchmarks estándar (ARC, WinoGrande, MMLU-STEM).
+- Base para fine-tuning ligero posterior: la licencia Apache 2.0 permite adaptarlo con LoRA/QLoRA a dominios específicos (soporte técnico, extracción de entidades) sobre una GPU de 24 GB, siempre que el rendimiento base modesto sea aceptable para la tarea.
+- Validación de requisitos de memoria y latencia en infraestructura: sirve para medir el trade-off de cuantización FP4 frente a BF16 en el mismo hardware, con el dato de partida de que BF16 ocupa 46,82 GB y NVFP4 20,26 GB.
 
 ## Benchmarks y rendimiento
 
-La model card reporta comparativa entre el base y la version v1 con soup alpha=0.70:
+Resultados reportados en la model card del autor (evaluación antes/después del ajuste "soup" alpha=0.70, con muestras reducidas de 200-210 ítems):
 
-| Benchmark / Metrica | Base | v1 (alpha=0.70) | Delta |
+| Benchmark | Antes (base) | Después (v1) | Delta |
 |---|---:|---:|---|
 | ARC-Challenge (200) | 44,00 % | 44,50 % | +0,50 pp |
 | WinoGrande (200) | 62,50 % | 62,50 % | 0,00 pp |
 | MMLU-STEM (210) | 41,43 % | 41,90 % | +0,47 pp |
-| Macro de 3 benchmarks | 49,31 % | 49,63 % | +0,32 pp |
-| NLL en Riemann-8K-SFT (held-out) | 1,53660 | 1,32681 | -0,20979 |
-| L2 de Engram en visita 0 (off -> on) | 0,60817 | 0,51969 | sin regresion |
-| MSE oculto de `dflash_drafter.pt` | 4,58968 | 1,58963 | convergido |
-| KL de WS-Loop (K=1 vs K=3) | 0,00000 | 0,00020 | estable (< 0,05) |
-| Tamano NVFP4 y coseno medio | 46,82 GB (BF16) | 20,26 GB (cos = 1,0000) | 2,31x menor |
-| Tamano SuperTern-v3.5 y coseno medio | 46,82 GB (BF16) | 13,32 GB (cos = 0,9471) | 3,51x menor |
+| Media macro 3 benchmarks | 49,31 % | 49,63 % | +0,32 pp |
+| `Riemann-8K-SFT` NLL (held-out) | 1,53660 | 1,32681 | −0,20979 |
+| Engram L2 (visit-0, on vs off) | 0,60817 | 0,51969 | −0,08848 |
+| `dflash_drafter.pt` hidden MSE | 4,58968 | 1,58963 | −3,00005 |
+| WS-Loop KL (K=1 vs K=3) | 0,00000 | 0,00020 | +0,00020 |
+| Tamaño NVFP4 (416 lineales) | 46,82 GB (BF16) | 20,26 GB | 2,31× menor, cos 1,0000 |
+| Tamaño SuperTern-v3.5 | 46,82 GB (BF16) | 13,32 GB | 3,51× menor, cos 0,9471 |
 
-No hay resultados de benchmarks estandar adicionales (por ejemplo HumanEval, GSM8K o MMLU completo) en la informacion proporcionada.
+Advertencias sobre estos datos: los conjuntos de evaluación tienen tamaños de 200-210 ítems, lo que da intervalos de confianza amplios (del orden de ±3-4 puntos porcentuales); no se comparan contra modelos externos; y todas las métricas provienen de la model card del autor sin replicación independiente. No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, MT-Bench, MMLU completo) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 20,26 GB de pesos en NVFP4, mas margen para cache KV y activaciones; la variante SuperTern-v3.5 ocupa 13,32 GB y la model card afirma que cabe en una RTX 3090 con mas de 10 GB de margen para KV.
-- GPU recomendadas: RTX 3090, RTX 4090 (24 GB) para la variante NVFP4 con margen limitado; A100 40/80 GB y H100 para despliegue con contexto y lotes mayores.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB o mas en el caso de NVFP4; con SuperTern-v3.5 tambien en tarjetas de 16-24 GB.
-- Opciones de despliegue: no se especifican en la informacion; el formato NVFP4 y los safetensors apuntan a runtimes compatibles con cuantizacion de bloques (vLLM o TensorRT-LLM), sin confirmar.
-- Latencia y throughput: no disponibles; el repo incluye un drafter de decodificacion especulativa, pero no se publican cifras de tokens por segundo.
+- VRAM estimada: 20,26 GB para los pesos NVFP4 (según la model card); habría que añadir el KV cache y los buffers de inferencia, cuyo tamaño no se especifica porque no se conoce la longitud de contexto ni la configuración de capas.
+- GPU recomendadas: RTX 3090 o RTX 4090 de 24 GB (cabe con margen moderado de KV cache, ~3-4 GB); A100 40/80 GB, H100 y GPUs Blackwell para ejecución holgada. El soporte nativo de NVFP4 requiere GPUs NVIDIA Blackwell (serie RTX 50xx y B200) o kernels que emulen el formato en arquitecturas anteriores.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 de 24 GB, con la advertencia de que las operaciones NVFP4 pueden requerir rutas de software específicas fuera de Blackwell.
+- Opciones de despliegue: no disponible en la información proporcionada. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; el formato NVFP4 no es estándar en todos ellos, y la familia Muse Glimmer puede requerir código de inferencia propio del autor.
+- Latencia y throughput: no disponible. La métrica KL del WS-Loop (0,00020) y la presencia de un drafter sugieren que el autor prioriza la estabilidad y la decodificación especulativa, pero no se aportan números de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Temple-Medium-Muse-Glimmer-1.5-Pruned-14336-NVFP4 (este) | ~15,5B (metadatos) | no disponible | Apache-2.0 | HF, 20,5 GB, sin descargas |
-| mkurman/muse-glimmer-1.5-pruned-14336 (base) | no disponible | no disponible | no disponible | HF |
-| Variante SuperTern-v3.5 del mismo modelo | no disponible | no disponible | Apache-2.0 (referida) | 13,32 GB, referida en model card |
+No se han identificado en la información disponible modelos comparables de la misma familia (Muse Glimmer) ni de tamaño equivalente (el recuento de parámetros no está publicado). Las únicas variantes disponibles del propio modelo son el base BF16 (46,82 GB) y SuperTern-v3.5 (13,32 GB):
 
-No se dispone de datos de rendimiento ni de contexto de otros modelos comparables en la informacion proporcionada; la comparativa se limita al propio modelo base y a la variante SuperTern.
+| Variante | Tamaño | Cos respecto a BF16 | Uso previsto según el autor |
+|---|---:|---:|---|
+| BF16 base | 46,82 GB | — | Referencia de calidad |
+| NVFP4 (este repo) | 20,26 GB | 1,0000 | Inferencia en GPU con soporte FP4 |
+| SuperTern-v3.5 | 13,32 GB | 0,9471 | Caber en RTX 3090 con >10 GB para KV |
+
+Comparativas frente a modelos externos (por ejemplo, modelos de ~10-30 B como series Llama, Qwen o Mistral cuantizados a 4 bits): no disponible.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy escasa: sin arquitectura, contexto, idiomas ni datos de entrenamiento detallados.
-- Riesgo de alucinacion relevante por los resultados modestos en ARC-Challenge (44,50 %) y MMLU-STEM (41,90 %), que indican un modelo no orientado a tareas exigentes de razonamiento.
-- La model card presenta metricas con muestras pequenas (200 y 210 elementos), por lo que las diferencias de +0,5 pp pueden no ser significativas estadisticamente.
-- Sin evidencia de idiomas distintos del ingles; el uso en castellano no esta verificado.
-- Licencia Apache-2.0 en el repo, pero la licencia del modelo base no se detalla en la informacion; verificar antes de uso comercial.
-- El modelo es una variante experimental con 0 descargas y 0 likes; el autor recomienda pese a que no se documenta una evaluacion externa.
-- La cuantizacion NVFP4 exige runtimes con soporte de bloques de 4 bits; sin ese soporte el modelo no se puede ejecutar directamente con safetensors convencionales.
+- Rendimiento base modesto: ARC-Challenge 44,50 %, WinoGrande 62,50 % y MMLU-STEM 41,90 % sobre 200-210 ítems son resultados bajos y con intervalos de confianza amplios; no es un modelo apto para tareas de razonamiento complejo en producción sin validación propia.
+- Ficha técnica escasa: no se publican parámetros totales, longitud de contexto, idiomas, dataset de entrenamiento ni proceso de alineación (RLHF/DPO). Cualquier decisión de despliegue depende de probar el modelo con datos propios.
+- Experimentación temprana: 39 descargas y 1 like; versión etiquetada como alpha en la propia model card ("Verified alpha=0.70 Soup"). El soporte del autor y la continuidad del repositorio no están garantizados.
+- Riesgo de alucinación: no cuantificado para este modelo. Los modelos pequeños con benchmarks de conocimiento por debajo del 50 % en STEM suelen alucinar con frecuencia; se recomienda RAG o verificación factual.
+- Mecanismos propietarios: "Engram", "WS-Loop" y el drafter `dflash_drafter.pt` no están documentados públicamente; su comportamiento puede variar con versiones de código no publicadas, lo que complica la reproducibilidad.
+- Licencia Apache 2.0: permite uso comercial, modificación y redistribución con atribución y aviso de cambios. Como el modelo deriva de `mkurman/muse-glimmer-1.5-pruned-14336`, conviene verificar que el modelo base tenga también una licencia compatible, aunque la ficha declara apache-2.0.
+- Soporte hardware: NVFP4 requiere kernels específicos (Blackwell nativo o emulación); en GPUs anteriores puede degradar el rendimiento o no funcionar en frameworks estándar.
+- Evaluaciones internas con datos propios: las mejoras en NLL sobre `Riemann-8K-SFT` y las métricas de Engram/drafter provienen de conjuntos del mismo autor y no son comparables con benchmarks públicos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Medium-Muse-Glimmer-1.5-Pruned-14336-NVFP4
-- Modelo base: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-14336
+- Modelo base en Hugging Face: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-14336
+- Receipts mencionados en la model card (dentro del repositorio): `s1_receipt.json`, `complete_all_levers_receipt.json`
+- Paper, blog, repositorio de código o demo: no disponible en la información proporcionada.

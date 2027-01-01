@@ -2,110 +2,99 @@
 
 ## Resumen
 
-Qwen3.5-9B Vision + DFlash2 (Q4_K_M) en formato HRX Loom Bundle es un paquete de inferencia publicado por Kawlyn para GPUs AMD de consumo (RDNA3 y RDNA4). Incluye tres componentes empaquetados: el modelo base Qwen/Qwen3.5-9B en cuantizacion Q4_K_M (7,48 GB), un drafter DFlash2 de profundidad 3 para decodificacion especulativa y un proyector de vision en F16. Con 1.470.621.184 parametros de pesos declarados en los metadatos del Hub, la ficha describe un modelo hibrido de 9B orientado a cargas multimodales ligeras.
+Qwen3.5-9B Vision + DFlash2 es un paquete compilado para HRX Loom (v0.3.0) que empaqueta los pesos Qwen3.5-9B en cuantizacion Q4_K_M (7,48 GB), un borrador de decodificacion especulativa DFlash2 (profundidad 3) y un proyector de vision en F16. Lo publica el usuario Kawlyn en Hugging Face y esta pensado para servir el modelo en GPU AMD de consumo (RDNA3 y RDNA4) mediante Loom Serve y Lemonade Server.
 
-La relevancia de este bundle es de sistema mas que de arquitectura: apunta al stack Lemonade y a la libreria HRX Loom v0.3.0, con resultados declarados por el autor de hasta 219,6 tok/s en decodificacion de codigo sobre una Radeon RX 9070 XT de 16 GB, frente a 80,7 tok/s con ROCm y 89,4 tok/s con Vulkan en los mismos pesos base. El autor afirma paridad de tokens en modo greedy frente al modelo sin drafter, es decir, que la decodificacion especulativa no altera la salida.
+El modelo base, Qwen/Qwen3.5-9B, es una arquitectura hibrida Gated DeltaNet de aproximadamente 9.000 millones de parametros con capacidades multimodales (vision). El interes del bundle es que consolida en un unico repositorio los tres componentes necesarios para inferencia multimodal acelerada, con resultados medidos e verificados en una AMD Radeon RX 9070 XT (16 GB, gfx1201): 219,6 tok/s en decodificacion de codigo y 154,2 tok/s en texto tipo ensayo, frente a 80,7 y 76,8 tok/s con ROCm o 89,4 y 87,9 tok/s con Vulkan sobre el mismo GGUF base.
 
-El bundle esta orientado a despliegue local en equipos con GPU AMD y no a entrenamiento. Su techo de contexto practico es de unos 22,5K tokens segun el autor, lo que lo situa como una opcion de inferencia local de baja friccion mas que como un modelo de contexto largo.
+Es relevante ahora por su enfoque en el stack AMD abierto (son los tag rdna4, rdna3, amdgpu) y por la decodificacion especulativa con paridad exacta de tokens en modo codicioso frente al modelo base, lo que permite multiplicar el rendimiento sin degradar la salida. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrido Gated DeltaNet (modelo base Qwen3.5-9B) + drafter DFlash2 de profundidad 3 + proyector de vision F16 |
-| Parametros totales | 9B segun el nombre del modelo; 1.470.621.184 parametros de pesos en metadatos del Hub |
+| Arquitectura | Hibrida Gated DeltaNet (Qwen3.5-9B), con proyector de vision F16 y borrador DFlash2 |
+| Parametros totales | 9B nominalmente (metadatos del Hub: 1.470.621.184 parametros de pesos completos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | ~22,5K tokens con DFlash2 (limite de epocas agrupadas de Loom); preset `chat` de 16K con rows=4 |
-| Tipos de cuantizacion | Q4_K_M (pesos base); proyector de vision en F16; drafter DFlash2 incluido |
+| Longitud de contexto | ~22,5K como techo de Loom con DFlash2; preset chat de 16K (rows=4); una definicion de 64K falla el registro |
+| Tipos de cuantizacion | Q4_K_M (formato GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF empaquetado como HRX Loom Bundle (libreria `hrx-loom`, repo de 7,5 GB) |
+| Formato de pesos | GGUF empaquetado en bundle HRX Loom; incluye borrador DFlash2 y proyector de vision F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Qwen/Qwen3.5-9B, se describe como hibrido Gated DeltaNet, una familia de capas recurrentes de estado lineal combinadas con atencion, etiquetada en los tags como `hybrid` y `gated-deltanet`. El bundle anade dos piezas: un drafter DFlash2 que genera borradores de hasta 3 tokens que el modelo principal verifica, y un proyector multimodal en F16 que convierte el modelo base en un modelo de vision. Todo ello va compilado para Loom v0.3.0 con objetivos `@rdna4` y `@rdna3`.
+El modelo base es Qwen3.5-9B, una arquitectura hibrida Gated DeltaNet. Sobre ella, este repositorio no reentrena pesos: compila un bundle de Loom v0.3.0 con la cuantizacion Q4_K_M, el borrador de decodificacion especulativa DFlash2 con profundidad de borrador 3 y el proyector de vision en F16. El resultado es un paquete unico de 7,48 GB (7,5 GB de tamano de repositorio) que Loom Serve y Lemonade Server cargan directamente para inferencia multimodala.
 
-La model card no aporta datos de entrenamiento: no se indica numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o etapas de aprendizaje por refuerzo. Tampoco se detalla la arquitectura interna del proyector de vision ni el mecanismo exacto de fusión de las representaciones visuales. La innovacion que el autor destaca es de inferencia: la incorporacion de decodificacion especulativa DFlash2 a un modelo hibrido multimodal ya cuantizado a Q4_K_M, con ganancias declaradas del 45% en 9070 XT, 20% en Legion Go Z1E y 60% en iGPU 780M respecto a un gemelo sin drafter.
+La innovacion tecnica principal es la decodificacion especulativa DFlash2 con paridad exacta de tokens en modo codicioso frente al modelo base (verificado en todas las sondas). DFlash2 requiere epocas agrupadas (pooled epochs), lo que limita el contexto a ~22,5K en Loom. Las ganancias de decodificacion reportadas frente a la variante sin borrador (la gemela sin DFlash2) son del +45% en RX 9070 XT, +20% en Legion Go Z1E y +60% en iGPU 780M. No se aportan datos sobre el numero de tokens de entrenamiento, composicion del dataset ni etapas de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones (el autor reporta 10/10 en IFEval).
-- Vision multimodal: procesa imagenes mediante el proyector F16 incluido; el autor reporta 6/6 en pruebas de compuerta de vision en 9070 XT, 780M y Z1E.
-- Codigo: el autor mide 219,6 tok/s en decodificacion sobre prompts de codigo, aunque no se ha publicado puntuacion en HumanEval en la informacion disponible.
-- Salida estructurada y tool calling: el autor reporta 8/8 en JSON/Tools.
-- Razonamiento multi-paso: con etiquetas think internas; el autor declara 0 fugas de razonamiento en sus pruebas.
-- Multiagente y concurrencia: N=4 con 245 tok/s agregados declarados.
-- Recovery de contexto: 6/6 en mini-NIAH.
-- Idiomas soportados: no disponible en la informacion suministrada.
+- Generacion de texto multimodal: el bundle incluye proyector de vision F16 y pasa 6/6 controles de vision en RX 9070 XT, 780M y Z1E.
+- Decodificacion especulativa con DFlash2 (profundidad 3) para acelerar la generacion sin cambiar la salida en modo codicioso.
+- Soporte de JSON y tool calling: 8/8 en la suite de usabilidad reportada.
+- Seguimiento de instrucciones: 10/10 en IFEval (Instruction-Following Evaluation).
+- Recuperacion de contexto: 6/6 en mini Needle in a Haystack (NIAH).
+- Concurrencia: N=4 con 245 tok/s agregados en RX 9070 XT.
+- Modo "thinking" con 0 fugas de etiquetas think en las pruebas reportadas.
+- Capacidades multilingues: no documentadas en la informacion disponible.
+- Capacidades de agentes y razonamiento multi-paso: no documentadas explicitamente; el soporte de tool calling y JSON sugiere uso en pipelines, pero no hay evaluacion publicada.
 
 ## Casos de uso
 
-- Asistente de codigo local en estacion de trabajo AMD: el bundle se carga con `lemonade pull` y sostiene 219,6 tok/s en decodificacion de codigo sobre una RX 9070 XT de 16 GB, lo que reduce la espera percibida en integracion ciclica de sugerencias y autocompletado.
-- Analisis de capturas de pantalla y documentos escaneados: el proyector F16 permite pasar imagenes al modelo y generar descripciones o transcripciones; las seis pruebas de compuerta de vision reportadas sugieren comportamiento estable en tareas de percepcion basica.
-- Extraccion estructurada de informacion: con 8/8 en JSON/Tools, es adecuado para convertir texto libre o imagenes de formularios en objetos JSON validados por esquema en pipelines de ETL.
-- Copiloto de instrucciones con formato estricto: el 10/10 en IFEval permite usar el modelo como generador de respuestas con plantillas y restricciones de longitud o formato en backends internos.
-- Recuperacion en ventana corta con documento adjunto: la ventana de 16K (preset `chat`) y el 6/6 en mini-NIAH cubren busqueda y resumen sobre documentos moderados, con la limitacion de no acercarse a contextos de 64K.
-- Servidor local concurrente para un equipo pequeno: la concurrencia N=4 con 245 tok/s agregados sobre una unica GPU permite atender varias sesiones de chat o agentes de forma simultanea con presupuesto de VRAM acotado (7,48 GB en disco).
-- Demostraciones offline en portatiles con iGPU AMD: el autor reporta ganancias del 60% en el 780M y del 20% en el Legion Go Z1E frente al modelo sin drafter, lo que hace viable inferencia en equipos sin GPU dedicada de 16 GB.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con el preset chat de 16K tokens, que cabe en los 16 GB de una RX 9070 XT y en GPUs de consumo AMD; el soporte 10/10 en IFEval indica buen seguimiento de instrucciones en produccion.
+- Generacion de codigo asistida: con 219,6 tok/s en decodificacion de codigo, encaja en editores y asistentes interactivos; el tool calling 8/8 permite integrarlo en flujos que invocan herramientas.
+- Procesamiento de documentos con imagenes: el proyector de vision F16 permite extraer texto de capturas, escaneos o facturas; el mini NIAH 6/6 avala la recuperacion de datos enterrados en contexto largo.
+- Pipelines de CI/CD con salidas JSON: el 8/8 en JSON/Tools habilita validacion de respuestas estructuradas y agentes de revision automatizada.
+- Despliegue en portatiles con GPU integrada: la variante con DFlash2 sube el rendimiento un +60% en iGPU 780M y un +20% en Legion Go Z1E, lo que la hace viable para prototipado local sin GPU dedicada.
+- Servicio multi-usuario de bajo coste: con concurrencia N=4 a 245 tok/s agregados en RX 9070 XT, sirve una pequena flota de usuarios con latencias estables.
+- Investigacion reproducible en hardware AMD: el bundle documenta cifras exactas frente a ROCm b12973 y Vulkan b12973 sobre el mismo GGUF base, lo que ayuda a comparar backends en equipos de consumo.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente en la informacion disponible):
-
-| Prueba | RX 9070 XT (16 GB) | ROCm b12973 | Vulkan b12973 |
+| Metrica | RX 9070 XT (Loom + DFlash2) | ROCm b12973 | Vulkan b12973 |
 |---|---|---|---|
-| Decodificacion en codigo (tok/s) | 219,6 | 80,7 | 89,4 |
-| Decodificacion en ensayo (tok/s) | 154,2 | 76,8 | 87,9 |
+| Decodificacion codigo (tok/s) | 219,6 | 80,7 | 89,4 |
+| Decodificacion ensayo (tok/s) | 154,2 | 76,8 | 87,9 |
 | Prefill 1K (tok/s) | 5.721 | no disponible | no disponible |
+| Usabilidad (JSON/Tools + IFEval) | 18/18 (8/8 + 10/10) | no disponible | no disponible |
+| Fugas de etiquetas think | 0 | no disponible | no disponible |
+| mini NIAH | 6/6 | no disponible | no disponible |
+| Concurrencia N=4 (tok/s agregados) | 245 | no disponible | no disponible |
+| Vision (controles) | 6/6 | no disponible | no disponible |
 
-| Prueba de calidad | Resultado declarado |
-|---|---|
-| JSON/Tools | 8/8 |
-| IFEval | 10/10 |
-| Fugas de razonamiento | 0 |
-| mini-NIAH | 6/6 |
-| Compuerta de vision (9070 XT, 780M, Z1E) | 6/6 |
-
-| Prueba de concurrencia | Resultado declarado |
-|---|---|
-| N=4, throughput agregado | 245 tok/s |
-
-No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete ocupa 7,48 GB en Q4_K_M; con el proyector F16 y los buffers de contexto de 16K, encaja con holgura en tarjetas de 16 GB.
-- Tarjetas recomendadas: AMD Radeon RX 9070 XT (16 GB, `gfx1201`) verificada por el autor; GPUs RDNA3 y RDNA4 en general.
-- iGPUs: Radeon 780M y Legion Go Z1E funcionan segun el autor, con ganancias de entre el 20% y el 60% por la decodificacion especulativa.
-- Equipos de 8 GB: el bundle con DFlash2 no entra; el autor recomienda el gemelo sin drafter.
-- Limitacion de contexto: el drafter exige epocas agrupadas y Loom capa el contexto a unos 22,5K; el preset `chat` de 16K con rows=4 es el recomendado, y la definicion a 64K falla en el registro.
-- Despliegue: stack HRX Loom v0.3.0 con `loom-serve` y Lemonade (`lemonade pull Kawlyn/qwen3.5-9b-vision-dflash-q4_k_m-loom`). El autor menciona compatibilidad con endpoints (`endpoints_compatible`), pero no detalla la API.
-- Latencia y throughput: 5.721 tok/s de prefill en 1K y hasta 219,6 tok/s de decodificacion en 9070 XT; no se reportan latencias extremo a extremo.
+- VRAM estimada: el bundle ocupa 7,48 GB en disco (Q4_K_M + borrador DFlash2 + proyector F16); no cabe en tarjetas de 8 GB segun la model card, que recomienda la gemela sin borrador para ese caso.
+- GPU verificada: AMD Radeon RX 9070 XT (16 GB, gfx1201, RDNA4).
+- Otras plataformas probadas: Legion Go Z1E y 780M (RDNA3), ademas de una flota de 4 dispositivos.
+- Caben en GPU de consumo? Si, en RDNA4 y RDNA3 con al menos 16 GB de VRAM; no en tarjetas de 8 GB.
+- Opciones de despliegue: Lemonade Server (`lemonade pull Kawlyn/qwen3.5-9b-vision-dflash-q4_k_m-loom`), HRX Loom v0.3.0 / Loom Serve. Protocolos: ROCm y Vulkan mencionados como linea base comparativa.
+- Latencia y throughput: 219,6 tok/s codigo y 154,2 tok/s ensayo en decodificacion; 5.721 tok/s en prefill de 1K; 245 tok/s agregados con N=4 en RX 9070 XT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B Vision + DFlash2 Q4_K_M (Loom) | 9B (1.470.621.184 pesos) | ~22,5K (16K preset `chat`) | 219,6 tok/s codigo en 9070 XT | Apache 2.0 | Hugging Face, via Lemonade/Loom |
-| Qwen3.5-9B (base GGUF, misma fuente) | 9B | Segun definicion en Loom | 80,7 tok/s ROCm, 89,4 tok/s Vulkan en 9070 XT | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B Vision sin drafter (gemelo) | 9B | Segun definicion | Entre 20% y 60% menos throughput segun equipo | Apache 2.0 | Hugging Face |
-| Otras alternativas multimodales de 9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-9B Vision + DFlash2 (este bundle) | 9B (metadatos: ~1.470 M en pesos) | ~22,5K (preset 16K) | 219,6 tok/s codigo en RX 9070 XT | Apache 2.0 | Hugging Face (Kawlyn) |
+| Qwen3.5-9B base (GGUF Q4_K_M) | 9B | no disponible en esta ficha | 80,7-89,4 tok/s codigo en RX 9070 XT segun backend | Apache 2.0 | Hugging Face (Qwen) |
+| Variante gemela sin DFlash2 | 9B | no disponible en esta ficha | Del orden de un 45% menos en 9070 XT (-20% en Z1E, -60% en 780M) | Apache 2.0 | Repositorio de Kawlyn |
 
-La comparativa queda restringida a las variantes del mismo paquete: no se identifican en la informacion suministrada modelos multimodales de tamano comparable con datos de rendimiento cruzados.
+Otros modelos comparables de la misma categoria: no disponible en la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- Techo de contexto practico: con DFlash2, Loom capa el contexto a ~22,5K y una definicion de 64K no llega a registrarse; esto lo invalida para tareas de contexto largo.
-- Paridad greedy declarada por el autor, no verificada de forma independiente; cabe esperar divergencias si se usa muestreo con temperatura alta o penalizaciones.
-- Sin datos de entrenamiento publicados: no se conocen la composicion del dataset, el volumen de tokens, ni si hubo filtrado de sesgos; el riesgo de alucinacion no esta acotado por informacion cuantitativa.
-- Idiomas soportados sin documentar en esta ficha; el reparto lingüistico del modelo base Qwen3.5-9B deberia consultarse en su model card original antes de desplegar en produccion multilingue.
-- Incompatibilidad con GPUs de 8 GB cuando se usa DFlash2; el autor exige el gemelo sin drafter, con la consiguiente perdida de throughput.
-- Dependencia de un stack especifico: libreria `hrx-loom`, `loom-serve` y Lemonade; no se reporta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial con las condiciones habituales de atribucion y aviso de modificaciones; no se especifican restricciones adicionales para el proyector de vision ni para el drafter.
-- Cifras de rendimiento proceden de una unica fuente y de una RTX/GPU concreta; las cifras de la flota (780M, Z1E) son porcentajes relativos sin valores absolutos publicados.
+- La decodificacion especulativa con DFlash2 exige epocas agrupadas que Loom limita a ~22,5K de contexto; una definicion de 64K no supera el registro. Usar el preset chat de 16K.
+- No cabe en tarjetas de 8 GB; en ese caso hay que usar la variante sin borrador.
+- El repositorio es un paquete compilado para HRX Loom v0.3.0 y Lemonade Server; no es un GGUF generico para cualquier runtime.
+- Los metadatos del Hub declaran 1.470.621.184 parametros de pesos completos frente a los "9B nominales" del nombre, lo que puede inducir a confusion sobre el tamano real del modelo.
+- No se han documentado sesgos, riesgos de alucinacion ni cobertura idiomatica en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial con atribucion; el modelo base Qwen/Qwen3.5-9B deberia revisarse por si anade restricciones adicionales.
+- Las cifras de rendimiento se midieron en una RX 9070 XT concreta; el comportamiento en otras GPU puede diferir.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kawlyn/qwen3.5-9b-vision-dflash-q4_k_m-loom
+- Repositorio en Hugging Face: https://huggingface.co/Kawlyn/qwen3.5-9b-vision-dflash-q4_k_m-loom
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Informe de rendimiento interactivo citado por el autor: https://lemoncream.paniclab.org/
+- Informe interactivo de benchmarks: https://lemoncream.paniclab.org/

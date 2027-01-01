@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/MihaiPopa-1__CinnabarLM-1.5M-Base",
+  "slug": "slm-records-mihaipopa-1__cinnabarlm-1-5m-base",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/MihaiPopa-1__CinnabarLM-1.5M-Base",
+  "created_at": "2026-12-31T20:41:51.000Z",
+  "updated_at": "2026-12-31T20:41:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "tiny-model",
+    "cinnabarlm",
+    "tiny-llm",
+    "tiny-lm",
+    "tinylm",
+    "tinyllm",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceFW/fineweb",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1705088,
+  "parameters_human": "1.7M",
+  "storage_bytes": 6829633,
+  "storage_human": "7 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

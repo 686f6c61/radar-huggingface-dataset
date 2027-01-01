@@ -2,94 +2,97 @@
 
 ## Resumen
 
-GreenBitAI/Qwen4-35B-A3B-4bit-paged es una cuantizacion de 4 bits con paginacion de expertos del modelo MoE Qwen/Qwen4-35B-A3B de Qwen, con 35.000 millones de parametros totales y 3.000 millones activos, empaquetada especificamente para ejecutarse con `gbx_lm` en Mac con Apple Silicon o en un NVIDIA DGX Spark. El objetivo es hacer viable un MoE de gran tamano y 1M de tokens de contexto en equipos de escritorio con memoria limitada, leyendo expertos y filas de la tabla n-gram desde disco cuando la RAM no alcanza.
+GreenBitAI/Qwen4-35B-A3B-4bit-paged es una version cuantizada a 4 bits del modelo MoE Qwen/Qwen4-35B-A3B de Qwen, empaquetada para ejecutarse con `gbx_lm` en Mac con Apple Silicon (desde 8 GB de memoria) y en NVIDIA DGX Spark (GB10). El modelo base tiene 35.000 millones de parametros totales con 3.000 millones activos por token y una ventana de contexto de 1 millon de tokens, y esta version conserva el truncated de texto, la torre de vision y capacidades de entrada de imagen y video.
 
-La distribucion separa el trunk (atencion, atencion lineal, expertos compartidos, embeddings, hyper-connections, indexador, cabeza de salida y torre de vision) a 8 bits en `safetensors`, mientras que los expertos enrutados, la tabla n-gram y las cabezas de borrador (draft head y DFlash 2) van a 4 bits en contenedores propios. El total del repositorio es de 34,2 GB (31,9 GiB declarados en la model card). Es relevante porque demuestra que un modelo multimodal texto-imagen-video con contexto de un millon de tokens puede correr en un Mac de 16 GB con paginacion selectiva, algo impracticable con pesos sin cuantizar.
+La peculiaridad del empaquetado es la paginacion de expertos: los expertos enrutados se almacenan en un contenedor propio (`experts.bin`, 16,88 GiB en 4 bits) que se pagina entre memoria y disco, mientras el tronco (atencion, atencion lineal, expertos compartidos, embeddings, hyper-connections e indexador) se mantiene en 8 bits. Incluye ademas una tabla n-gram (`ple-q4.rows`, 10,73 GiB en 4 bits) y una cabeza de borrador MTP en 4 bits para decodificacion especulativa, mas un borrador DFlash 2 opcional.
+
+Es relevante porque permite ejecutar un modelo de 35B con contexto de 1M en hardware de consumo (un Mac con 8 GB o mas) manteniendo, segun el autor, una divergencia KL de 0,03 a 0,08 frente a la build de 8 bits. La limitacion principal es que no usa `mlx-lm` ni formatos estandar: requiere un binario firmado `gbx_lm` y no hay `pip install`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (qwen4_moe) con atencion y atencion lineal, hyper-connections, indexador de contexto |
-| Parametros totales | 35B (declarados en el nombre del modelo base) |
-| Parametros activos | 3B (declarados en el nombre del modelo base) |
-| Longitud de contexto | 1M tokens (segun model card) |
-| Tipos de cuantizacion | 4 bits (group 64 en expertos; tabla n-gram; cabeza de salida; draft head; DFlash 2); 8 bits en trunk; BF16 en vision tower |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y atencion lineal; tronco con hyper-connections e indexador |
+| Parametros totales | 35B (segun el modelo base Qwen4-35B-A3B; no verificado en esta build) |
+| Parametros activos | 3B por token (modelo base) |
+| Longitud de contexto | 1.000.000 de tokens (1M) |
+| Tipos de cuantizacion | Expertos enrutados: 4 bits con grupo 64; tronco y torre de vision: 8 bits (vision en BF16); cabeza de salida, tabla n-gram, cabeza de borrador MTP y DFlash 2: 4 bits. Cache de conversacion con `prompt_cache_key` a 4 bits (~8 GiB para 1M tokens); resto a 16 bits |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors + contenedores propios de `gbx_lm` (binarios expertos, tabla n-gram, directorios de cabezas de borrador) |
-| Libreria | gbx-lm (binario firmado, sin `pip install`) |
-| Tamano total | 31,9 GiB declarados / 34,2 GB en repositorio |
+| Licencia | apache-2.0 |
+| Formato de pesos | Contenedor propio de `gbx_lm`: `experts.bin`, `model.safetensors`, `ple-q4.rows`, `mtp/`, `dflash/`; no compatible con `mlx-lm` |
+
+Tamano total del repositorio: 34,2 GB. Distribucion declarada por el autor: expertos 16,88 GiB; tronco, cabeza de salida y torre de vision 3,41 GiB; tabla n-gram 10,73 GiB; cabeza de borrador 0,45 GiB; DFlash 2 0,38 GiB; total 31,9 GiB.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen4 MoE: enrutamiento disperso con 35B de parametros totales y 3B activos por token, combinando capas de atencion completa con capas de atencion lineal, un indexador para el manejo del contexto largo, hyper-connections y expertos compartidos. La version cuantizada conserva el trunk a 8 bits porque, segun la model card, las proyecciones hyper-connection a 4 bits son la principal fuente de perdida de calidad en este arquitectura, mientras que la cabeza de salida y la tabla n-gram no muestran perdida medible a 4 bits. La torre de vision se mantiene en BF16 tal como se publico.
+El modelo base Qwen4-35B-A3B es un MoE de 35B parametros con 3B activos por token y contexto de 1M tokens. Esta build mantiene la arquitectura completa pero aplica cuantizacion diferenciada por componente: los expertos enrutados se guardan en 4 bits con tamano de grupo 64, mientras que el tronco (atencion, atencion lineal, expertos compartidos, embeddings, hyper-connections e indexador) permanece en 8 bits, la cabeza de salida en 4 bits y la torre de vision en BF16 tal cual se publico. El autor justifica esta asignacion afirmando que, medido sobre la misma arquitectura, las proyecciones de hyper-connection en 4 bits son la principal fuente de perdida de calidad, mientras que la cabeza de salida y la tabla n-gram no pierden calidad medible a 4 bits.
 
-La model card reporta una validacion de la cuantizacion midiendo divergencia KL del siguiente token tras 4.000 y 32.000 tokens de codigo fuente: 0,03 y 0,08 respectivamente frente a la version de 8 bits (`Qwen4-35B-A3B-8bit-paged`, 57,0 GiB). No se detallan en la informacion disponible los datos de entrenamiento del modelo base (composicion del dataset, numero de tokens, RLHF/DPO). La cuantizacion incluye dos cabezas de borrador a 4 bits (draft head de Qwen y DFlash 2) y una tabla n-gram que sugiere soporte de decodificacion especulativa o asistida por n-gramas.
+La build integra ademas una tabla n-gram en 4 bits (`ple-q4.rows`), una cabeza de borrador MTP en 4 bits para decodificacion especulativa con el borrador propio de Qwen, y un borrador DFlash 2 opcional (solo se carga cuando se solicita). No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO), que corresponden al modelo Qwen original y no a esta cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto con contexto de 1M de tokens.
-- Razonamiento y generacion de codigo (modelo base MoE de Qwen de 35B/3B activos).
-- Multimodalidad texto-imagen: pipeline `image-text-to-text`, con torre de vision en BF16.
-- Soporte de entrada de video: partes `video_url` (estilo vLLM) o parte `video` nativa de Qwen con frames y `fps`.
-- Paginacion de expertos y tabla n-gram desde disco para operar con poca RAM (`GBX_PAGING=off` fuerza residencia en memoria).
-- Servidor con API compatible con OpenAI en el puerto 11688.
-- Caché de conversaciones a 4 bits con `prompt_cache_key` y mensaje de sistema (estilo Codex/Claude Code): ~8 GiB para 1M de tokens, mas ~1,5 GiB de cache del draft head.
-- Interfaz de linea de comandos (`gbx_lm generate`) con soporte de `--images`.
-- No hay informacion disponible sobre tool calling, function calling o modo de pensamiento explicito en la informacion proporcionada.
+- Generacion de texto y razonamiento con ventana de contexto de hasta 1M tokens.
+- Capacidades multimodales de entrada: imagen a texto y video a texto (pipeline `image-text-to-text`).
+- Entrada de imagenes mediante partes `image_url` con data URL base64 en la API compatible con OpenAI.
+- Entrada de video como parte `video_url` o parte `video` de Qwen (URL o lista de fotogramas con `fps`); GIF, WebP y APNG se leen directamente, y en Mac tambien mp4 y mov; en DGX Spark mp4 y otros formatos requieren `ffmpeg`.
+- API compatible con OpenAI servida en el puerto 11688 por defecto.
+- Cache de conversacion con `prompt_cache_key` y mensaje de sistema (estilo Codex y Claude Code), almacenada a 4 bits.
+- Decodificacion especulativa mediante cabeza de borrador MTP y borrador DFlash 2 opcional.
+- Paginacion de expertos configurable (`GBX_PAGING=off` mantiene los expertos en memoria).
+- Ejecucion hibrsubtitulada: Mac Apple Silicon (macOS 15.0 o superior, desde 8 GB de memoria) y NVIDIA DGX Spark (arm64, glibc 2.39+, CUDA 13).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente local de programacion en Mac: con 1M de tokens de contexto, el modelo puede indexar repositorios completos y mantener conversaciones largas en el editor o en una CLI de agente, sin salir del equipo del desarrollador.
-- Analisis de imagen en local: la torre de vision integrada y el servidor OpenAI-compatible permiten enviar capturas o fotografias como `data:` URL base64 en un flujo de chat local sin depender de servicios externos.
-- Procesamiento de video en DGX Spark: los 128 GB de RAM del DGX Spark permiten mantener el modelo completo y recibir frames o URLs de video con `fps` para tareas de descripcion y extraccion de informacion.
-- Documentacion tecnica de contexto largo: con la cache de 4 bits (~8 GiB por 1M de tokens), es viable procesar transcripciones o manuales enteros en un solo prompt, algo adecuado porque el diseno MoE de 3B activos_bound el coste por token.
-- Prototipos de agentes multi-paso en MacBook Pro de 16 GB: la paginacion de expertos reduce el uso a unos 10 GiB, permitiendo correr agentes de codigo locales con memoria limitada aunque con mayor latencia.
-- Investigacion de cuantizacion: el par 4bit-paged / 8bit-paged es util como banco de pruebas para medir el efecto de la profundidad de cuantizacion y la paginacion en redes MoE con KL divergence como metrica.
-- Evaluacion de capacidades multimodales en Apple Silicon: dado que `mlx-lm` no lee estos contenedores y `gbx_lm` es el runtime unico, sirve como referencia para medir rendimiento de gbx_lm frente a otras herramientas.
+- Asistente de codigo en Mac: el modelo puede mantener conversaciones largas con cache a 4 bits (1M tokens en ~8 GiB) y una cabeza de borrador MTP que reduce la latencia de decodificacion, adecuado para flujos tipo Codex o Claude Code en un Mac con 16-32 GB.
+- Analisis de imagenes en local: la torre de vision en BF16 y la API compatible con OpenAI permiten enviar imagenes en base64 desde un cliente existente sin subir fotos a la nube.
+- Procesamiento de video con marcos y `fps`: la entrada `video` de Qwen acepta listas de fotogramas, util para resumen y descripcion de clips en un DGX Spark con ffmpeg instalado.
+- Razonamiento sobre documentos extensos: el contexto de 1M tokens permite pasar libros tecnicos, repositorios o actas completas en una sola peticion sin fragmentacion.
+- Despliegue en DGX Spark (128 GB): al caber el modelo completo en memoria, se obtiene la maxima velocidad y calidad de respuesta para entornos de desarrollo internos.
+- Prototipado en Mac de 8 GB: la paginacion de expertos permite cargar el modelo en memoria reducida manteniendo, segun el autor, la misma calidad de respuesta a costa de velocidad.
+- Evaluacion de modelos MoE cuantizados: comparar la build de 4 bits (31,9 GiB) con la de 8 bits (57,0 GiB, tambien publicada) para medir el impacto de la cuantizacion en tareas propias (el autor reporta KL de 0,03 y 0,08 tras 4.000 y 32.000 tokens de codigo).
+- Servidor local de API: `gbx_lm --model ...` expone un endpoint OpenAI en la red local, util para integrar el modelo en herramientas que ya hablan ese protocolo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta divergencias KL del siguiente token frente a la version de 8 bits (0,03 y 0,08 tras 4.000 y 32.000 tokens de codigo), lo que mide fidelidad de cuantizacion pero no calidad absoluta.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo aportado por el autor es la divergencia KL de las predicciones de siguiente token frente a la build de 8 bits: 0,03 tras 4.000 tokens de codigo fuente y 0,08 tras 32.000 tokens, con 128 tokens de entrada.
 
 ## Requisitos de hardware
 
-- Mac con Apple Silicon (arm64), macOS 15 o superior, minimo 16 GB de RAM; con 16 GB la model card indica que corre en aproximadamente 10 GiB mediante paginacion. No hay build para Intel.
-- NVIDIA DGX Spark (GB10) con arm64, glibc 2.39 o superior, driver con soporte CUDA 13; en DGX Spark (128 GB) el modelo se mantiene completo en memoria.
-- No se declara soporte para Linux generico con GPU x86 ni para A100, H100 o RTX 4090.
-- Tamano de pesos: 31,9 GiB en el paquete cuantizado (trunk 3,41 GiB, expertos 16,88 GiB, tabla n-gram 10,73 GiB, draft head 0,45 GiB, DFlash 2 0,38 GiB).
-- Memoria de contexto: ~8 GiB para 1M tokens en cache de 4 bits, mas ~1,5 GiB del draft head, cuando se usa `prompt_cache_key` con mensaje de sistema; otros casos se guardan en 16 bits con tres veces ese uso.
-- Despliegue: `gbx_lm` (binario unico, sin Python), expone API OpenAI-compatible en el puerto 11688 por defecto (`--host 127.0.0.1` para acotar). No compatible con vLLM, llama.cpp, Ollama ni TGI segun la documentacion disponible.
-- Latencia y throughput: la model card promete velocidad completa cuando modelo y tabla n-gram caben en memoria, y lectura desde disco cuando se pagina; no se publican cifras concretas en la informacion disponible.
+- VRAM/memoria estimada: el repositorio ocupa 34,2 GB; el autor declara un total empaquetado de 31,9 GiB (expertos 16,88 GiB, tronco y vision 3,41 GiB, tabla n-gram 10,73 GiB, borradores 0,83 GiB).
+- Mac: Apple Silicon (arm64, sin build para Intel), macOS 15.0 o superior, gbx-lm v0.8.9 o superior; desde 8 GB de memoria con gbx-lm v0.8.14 o superior. La memoria disponible al cargar decide el modo: si el modelo cabe, se mantiene en memoria a plena velocidad; si no, se pagina y es mas lento con la misma calidad de respuesta.
+- GPU recomendada en Linux: exclusivamente NVIDIA DGX Spark (GB10) con 128 GB, donde el modelo se mantiene completo en memoria; otras maquinas Linux no estan soportadas.
+- GPU consumer (RTX 4090, A100, H100): no soportadas en la informacion disponible; el unico backend Linux es DGX Spark.
+- Opciones de despliegue: exclusivamente el binario `gbx_lm` (descarga desde GitHub Releases, firmado y notarizado en macOS). No hay `pip install`; no es compatible con llama.cpp, Ollama, vLLM, TGI ni `mlx-lm` (el contenido del repositorio no es un formato que `mlx-lm` lea).
+- Cache: una conversacion con `prompt_cache_key` a 4 bits ocupa unos 8 GiB para 1M tokens, mas unos 1,5 GiB para la cache de la cabeza de borrador; sin `prompt_cache_key` la cache es a 16 bits, tres veces mayor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (Total / Activos) | Contexto | Cuantizacion | Licencia | Runtime / disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GreenBitAI/Qwen4-35B-A3B-4bit-paged | 35B / 3B | 1M | 4-bit expertos, 8-bit trunk, BF16 vision | Apache 2.0 | gbx_lm (Mac Apple Silicon, DGX Spark) |
-| GreenBitAI/Qwen4-35B-A3B-8bit-paged | 35B / 3B | 1M | 8-bit general | Apache 2.0 | gbx_lm; 57,0 GiB, mismo runtime |
-| Qwen/Qwen4-35B-A3B (base) | 35B / 3B | 1M | Pesos originales (BF16 segun torre de vision) | Apache 2.0 | Modelo base; requiere runtime con soporte Qwen4 MoE |
-| Modelos Mixtral / Qwen3-MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GreenBitAI/Qwen4-35B-A3B-4bit-paged | 35B totales, 3B activos | 1M | 4 bits (expertos, cabeza, n-gram, borradores), 8 bits (tronco), BF16 (vision) | apache-2.0 | Hugging Face, 446 descargas |
+| GreenBitAI/Qwen4-35B-A3B-8bit-paged | 35B totales, 3B activos | 1M | 8 bits (tronco), mayor tamanio: 57,0 GiB | apache-2.0 (modelo base) | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | 1M | BF16 (pesos originales) | Apache 2.0 | Hugging Face |
 
-No hay datos de benchmarks ni de otros modelos cuantizados de esta arquitectura publicados en la informacion proporcionada para una comparativa de rendimiento.
+Otras alternativas de la misma categoria (MoE cuantizados para hardware consumer): no disponible en la informacion proporcionada. La build de 8 bits y el modelo base se documentan en la model card; no se dispone de numeros de rendimiento comparativos.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: el formato no lo lee `mlx-lm`; solo funciona con `gbx_lm`, y en Linux unicamente sobre NVIDIA DGX Spark (GB10). Otros equipos Linux, GPUs x86 o Mac Intel no estan soportados.
-- La paginacion de expertos y de la tabla n-gram desde disco reduce la velocidad cuando la memoria es insuficiente; las cifras de rendimiento no se publican, por lo que hay que validar latencia en el hardware destino.
-- Cuantizacion a 4 bits en expertos: aunque la divergencia KL medida frente a 8 bits es baja (0,03 y 0,08 en los puntos de prueba), la evaluacion publicada cubre solo codigo y dos puntos de contexto; no hay evaluacion general de degeneracion en tareas de razonamiento o idiomas no ingleses.
-- Idiomas soportados: no disponibles en la ficha; no se garantiza comportamiento multilingue mas alla del modelo base.
-- Riesgo de alusionacion inherente a modelos de lenguaje; no hay evaluacion de tasas de error publicada.
-- Limitaciones de contexto de la cache: 1M de tokens en cache de 4 bits solo con `prompt_cache_key` y mensaje de sistema; otros casos van a 16 bits y triplican el uso de memoria.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el runtime `gbx_lm` deben cumplir sus respectivas condiciones; `gbx_lm` se distribuye como binario firmado sin codigo en el repositorio del modelo.
-- El servidor expone la API por defecto a toda la red local (puerto 11688); en produccion conviene fijar `--host 127.0.0.1` o aislar la red.
-- El modelo no descarga imagenes ni videos de la web por defecto: las URLs locales y remotas estan deshabilitadas y solo se habilitan con variables `GBX_ALLOWED_LOCAL_MEDIA_PATH` y `GBX_ALLOWED_MEDIA_DOMAINS`.
+- No es compatible con herramientas estandar: ni llama.cpp, ni Ollama, ni vLLM, ni `mlx-lm`; solo funciona con el binario `gbx_lm`, lo que ata el despliegue a macOS 15+ (arm64) o a NVIDIA DGX Spark.
+- Restriccion de hardware severa en Linux: otras maquinas con GPU no estan soportadas.
+- Idiomas soportados no declarados: no se puede garantizar calidad multilingue sin evaluacion propia.
+- Riesgo de alucinacion: no se declara en la informacion disponible; como cualquier MoE cuantizado a 4 bits, debe validarse en el dominio de uso.
+- Perdida de calidad de cuantizacion: segun el autor, las proyecciones de hyper-connection en 4 bits son la principal fuente de degradacion, por lo que el tronco se mantiene en 8 bits; el autor reporta KL de 0,03-0,08 frente a la build de 8 bits, pero no se ofrecen benchmarks de tareas (MMLU, HumanEval, GSM8K).
+- Rendimiento dependiente de la memoria: en Mac con poca RAM el modelo se pagina y es mas lento; `GBX_PAGING=off` fuerza a mantener los expertos en memoria pero puede no caber.
+- Seguridad de medios: por defecto no se cargan archivos locales ni URLs de video; hay que habilitarlos via `GBX_ALLOWED_LOCAL_MEDIA_PATH` y `GBX_ALLOWED_MEDIA_DOMAINS`.
+- Formato de video limitado: mp4/mov en DGX Spark requieren `ffmpeg` instalado; GIF, WebP y APNG se leen directamente.
+- Licencia Apache 2.0 heredada del modelo base: permite uso comercial, pero sin garantias del editor; el recuento de parametros no esta verificado y no debe usarse para inferir tamanio de pesos o VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GreenBitAI/Qwen4-35B-A3B-4bit-paged
+- Modelo en Hugging Face: https://huggingface.co/GreenBitAI/Qwen4-35B-A3B-4bit-paged
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version de 8 bits: https://huggingface.co/GreenBitAI/Qwen4-35B-A3B-8bit-paged
+- Build de 8 bits: https://huggingface.co/GreenBitAI/Qwen4-35B-A3B-8bit-paged
+- Repositorio y binarios `gbx_lm`: https://github.com/GreenBitAI/gbx-lm/releases/latest
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Repositorio y releases de `gbx_lm`: https://github.com/GreenBitAI/gbx-lm

@@ -33,7 +33,7 @@
   "base_model": "krea/Krea-2-Raw",
   "formats": [],
   "is_conversational": false,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

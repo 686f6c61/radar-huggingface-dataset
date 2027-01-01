@@ -2,107 +2,104 @@
 
 ## Resumen
 
-opus-mt-tc-big-itc-he es un modelo de traduccion automatica neuronal desarrollado por el grupo de investigacion de tecnologia del lenguaje de la Universidad de Helsinki dentro del proyecto OPUS-MT. Traduce desde ocho lenguas italicas o iberorromances (catalan, espanol, frances, gallego, italiano, portugues, rumano y ladino en alfabeto latino) hacia el hebreo moderno (heb).
+opus-mt-tc-big-itc-he es un modelo de traduccion automatica neuronal desarrollado por el grupo de tecnologia del lenguaje de la Universidad de Helsinki dentro del proyecto OPUS-MT. Traduce desde varias lenguas italicas (catalan, frances, gallego, italiano, portugues, rumano y espanol, ademas de ladino en latin) hacia hebreo, cubriendo por tanto pares como es-he, fr-he, ca-he, it-he, pt-he, gl-he y ro-he. Forma parte de la rama de modelos "big" de la variante OPUS-MT-tc, entrenada con el dataset OPUSTCv20210807 en agosto de 2022.
 
-Pertenece a la variante "big" de la familia OPUS-MT-tc, un transformer encoder-decoder entrenado con el framework Marian NMT y convertido a PyTorch para su uso con la libreria transformers de Hugging Face. Con 239 millones de parametros, el modelo ofrece una alternativa abierta y ligera frente a sistemas de traduccion propietarios para el par de direcciones romance-latino a hebreo, con licencia Apache 2.0 o CC-BY 4.0.
+El modelo emplea la arquitectura transformer encoder-decoder de Marian NMT, implementada originalmente en C++ y convertida a PyTorch mediante la libreria transformers de Hugging Face. Cuenta con aproximadamente 239 millones de parametros (segun los metadatos del Hub) y un repositorio de 2,5 GB en formato safetensors, e incorpora etiquetas de idioma de origen para enrutar las ocho lenguas fuente hacia el hebreo como destino. Su relevancia practica radica en que ofrece una alternativa madura, ligera y con licencia permisiva (Apache 2.0 o CC-BY 4.0) para traducir hacia hebreo desde las principales lenguas ibericas e italicas, un par con cobertura relativamente escasa en otros sistemas abiertos.
 
-Su relevancia actual radica en la cobertura, poco frecuente en modelos abiertos, de la direccion hacia hebreo desde lenguas como el catalan o el gallego, algo que los grandes modelos de traduccion multilingues generalistas no suelen optimizar. El repositorio ocupa 2,5 GB y se distribuye en formato safetensors y binario para transformers.
+La evaluacion publicada por el autor, sobre FLORES-101 devtest y Tatoeba, situa los mejores resultados en la direccion portugues-hebreo (BLEU 24,4) y frances-hebreo (BLEU 23,2), mientras que espanol-hebreo obtiene el BLEU mas bajo en FLORES (16,5), aunque en Tatoeba alcanza 44,5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Marian NMT, variante big) |
+| Arquitectura | Transformer encoder-decoder (Marian NMT, variante transformer-big) |
 | Parametros totales | 239.000.251 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos originales en punto flotante; compatible con cuantizacion generica de transformers al no incluir GGUF oficial) |
-| Idiomas soportados | Origen: ca, es, fr, gl, it, pt, ro, lad (latino); destino: he (hebreo) |
-| Licencia | Apache 2.0 y CC-BY 4.0 (doble licencia segun la model card) |
-| Formato de pesos | safetensors, PyTorch (bin) y TensorFlow (tf) |
-| Fecha de publicacion | 2022-08-03 (subida a Hugging Face: 2022-08-12) |
-| Tamano del repositorio | 2,5 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Fuente: ca, es, fr, gl, it, pt, ro (y lad en latin); destino: he |
+| Licencia | Apache 2.0 y CC-BY 4.0 |
+| Formato de pesos | safetensors (tambien pytorch y tf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura MarianNMT, implementada originalmente en C++ y convertida posteriormente a PyTorch y TensorFlow para su uso con transformers. Se trata de un transformer encoder-decoder denso de la configuracion "big" del proyecto OPUS-MT-tc, con un total de 239 millones de parametros. La direccion de traduccion se controla mediante etiquetas de idioma de destino incrustadas en la entrada, lo que permite que un unico checkpoint cubra las siete combinaciones romance/hebreo declaradas.
+El modelo sigue una arquitectura transformer encoder-decoder completa (no Mixture of Experts ni SSM) del tipo "transformer-big" de Marian NMT. Marian es una implementacion de traduccion automatica neuronal en C++ eficiente, y estos pesos se han convertido a PyTorch para su uso con la clase MarianMT de transformers. El modelo utiliza etiquetas de idioma de origen (entre las ocho lenguas italicas disponibles) para seleccionar la direccion de traduccion hacia hebreo, de modo que un unico checkpoint cubre todos los pares itc-he.
 
-Los datos de entrenamiento provienen del corpus paralelo OPUS (opus.nlpl.eu) y las tuberias de preparacion siguen los procedimientos de OPUS-MT-train bajo el marco Tatoeba Translation Challenge (version opusTCv20210807). La model card indica que el entrenamiento corresponde a la instantanea opusTCv20210807_transformer-big_2022-08-03. No se detalla el numero exacto de tokens, la composicion del dataset ni si hubo ajuste con RLHF o DPO; el modelo es un sistema NMT supervisado puro, sin etapa de alineacion por preferencias. Tampoco se publica la longitud de contexto de entrada.
+El entrenamiento se construyo a partir de los corpus paralelos del proyecto OPUS, con datos del dataset OPUSTCv20210807 y el pipeline OPUS-MT-train. La model card no detalla el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de refinamiento como RLHF o DPO; en la informacion disponible esos detalles figuran como no disponibles. El modelo se publico el 3 de agosto de 2022 y la ficha del Hub se actualizo el 28 de diciembre de 2026.
 
 ## Capacidades
 
-- Traduccion texto a texto desde catalan, espanol, frances, gallego, italiano, portugues, rumano y ladino (latino) hacia hebreo.
-- Control de idioma de destino mediante etiqueta en la entrada (la model card menciona un mecanismo de etiquetas de idioma valido para el destino).
-- Procesamiento por lotes de oraciones o parrafos cortos, tarea estandar de MarianNMT.
-- Compatibilidad con la libreria transformers mediante `MarianMTModel` y con los marcos PyTorch y TensorFlow.
-- No soporta tool calling, razonamiento multi-paso, agentes, vision, audio ni modo de pensamiento (thinking); es un modelo estrictamente de traduccion.
-- No se ha disenado para generacion libre ni para dialogos multi-turno.
+- Traduccion de texto de ca, es, fr, gl, it, pt y ro hacia hebreo (tambien reconoce ladino en latin).
+- Generacion de texto mediante el pipeline text2text-generation: recibe texto fuente y devuelve la traduccion.
+- Enrutamiento multilingue por etiquetas de idioma de origen, lo que permite usar un solo checkpoint para los ocho pares de idiomas.
+- Uso directo con la libreria transformers (clases MarianMT) y compatibilidad con endpoints de Hugging Face.
+- No dispone de capacidades de razonamiento, codigo, matematicas, vision, tool calling, agentes ni modo de pensamiento con etiquetas think; es un modelo puramente dedicado a la traduccion.
 
 ## Casos de uso
 
-- Traduccion de articulos y noticias del espanol o el frances al hebreo en medios digitales, aprovechando un modelo abierto con 239 millones de parametros y licencia Apache 2.0 para integrarlo en flujos editoriales sin costes de licencia.
-- Localizacion de documentacion de producto y software desde catalan, gallego o portugues al hebreo, con procesamiento por lotes via transformers en pipelines de integracion continua.
-- Traduccion de contenidos legales o administrativos en organizaciones multilingues que publiquen en romance y necesiten version hebrea rapida.
-- Servicio de traduccion automatica en aplicaciones moviles o web con restricciones de recursos, dado que 239 millones de parametros caben en GPUs de consumo en cuantizacion de 8 y 16 bits.
-- Investigacion en traduccion automatica para lenguas de bajos recursos: el modelo sirve como línea base publicada con BLEU y chr-F en FLORES-101 y Tatoeba para comparar nuevas tecnicas.
-- Traduccion de corpus de investigacion (FLORES, Tatoeba) hacia hebreo dentro de evaluaciones comparativas de sistemas NMT abiertos.
-- Pretraduccion asistida para traductores humanos: el borrador generado por el modelo acelera la revision en idiomas como el ladino o el gallego, donde los recursos comerciales son escasos.
+- Localizacion de contenidos para mercado israeli: traducir articulos, documentacion de producto o interfaces de usuario desde catalan, frances, italiano, portugues o espanol hacia hebreo con un unico modelo desplegado, aprovechando que el par espanol-hebreo y frances-hebreo tienen resultados razonables en Tatoeba (BLEU 44,5 y 39,6 respectivamente).
+- Atencion al cliente multilingue: traducir automaticamente mensajes de usuarios hispanohablantes, catalanohablantes o portuguesohablantes al hebreo para que un agente o un flujo de soporte los procese, dado que el modelo mantiene un rendimiento estable en frases cortas (Tatoeba) aunque menor en texto de dominio abierto (FLORES).
+- Traduccion de documentacion tecnica y legal de bajo riesgo: procesar manuales, fichas regulatorias o correspondencia interna de las lenguas romances hacia hebreo, con revision humana posterior, usando un modelo de 239 millones de parametros que cabe en una sola GPU comercial.
+- Pipelines batch de traduccion masiva: integrar el modelo en scripts de procesamiento offline para traducir grandes volumenes de correos, ticketes o registros a hebreo, aprovechando su licencia permisiva y su formato safetensors compatible con transformers.
+- Investigacion en traduccion automatica de bajos recursos: usar opus-mt-tc-big-itc-he como linea base de referencia para el par itc-hebreo, con resultados publicados en FLORES-101 y Tatoeba que permiten reproducir comparaciones.
+- Traduccion inversa asistida en herramientas de transcripcion: cuando se dispone de un sistema que deba devolver contenido en hebreo a usuarios europeos, este modelo actua como componente de traduccion dentro de una cadena mas amplia (por ejemplo, transcripcion en hebreo seguida de traduccion a espanol mediante el checkpoint complementario he-itc).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en FLORES-101 devtest y Tatoeba test (v2021-08-07), tarea de traduccion hacia hebreo:
+Datos declarados por el autor del modelo (no verificados) en la model card:
 
 | Direccion | Dataset | BLEU | chr-F |
 |---|---|---|---|
-| cat-heb | FLORES-101 devtest | 23,0 | 0,52457 |
-| fra-heb | FLORES-101 devtest | 23,2 | 0,52953 |
-| glg-heb | FLORES-101 devtest | 20,8 | 0,50918 |
-| ita-heb | FLORES-101 devtest | 18,3 | 0,49007 |
-| por-heb | FLORES-101 devtest | 24,4 | 0,53906 |
-| ron-heb | FLORES-101 devtest | 22,1 | 0,52103 |
-| spa-heb | FLORES-101 devtest | 16,5 | 0,47646 |
-| fra-heb | Tatoeba | 39,6 | 0,60539 |
-| ita-heb | Tatoeba | 40,0 | 0,60264 |
-| por-heb | Tatoeba | 44,4 | 0,63087 |
-| spa-heb | Tatoeba | 44,5 | 0,63883 |
+| cat-heb | flores101-devtest | 23,0 | 0,52457 |
+| fra-heb | flores101-devtest | 23,2 | 0,52953 |
+| glg-heb | flores101-devtest | 20,8 | 0,50918 |
+| ita-heb | flores101-devtest | 18,3 | 0,49007 |
+| por-heb | flores101-devtest | 24,4 | 0,53906 |
+| ron-heb | flores101-devtest | 22,1 | 0,52103 |
+| spa-heb | flores101-devtest | 16,5 | 0,47646 |
+| fra-heb | tatoeba-test-v2021-08-07 | 39,6 | 0,60539 |
+| ita-heb | tatoeba-test-v2021-08-07 | 40,0 | 0,60264 |
+| por-heb | tatoeba-test-v2021-08-07 | 44,4 | 0,63087 |
+| spa-heb | tatoeba-test-v2021-08-07 | 44,5 | 0,63883 |
 
-No se aportan resultados de modelos comparables en la informacion disponible.
+No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, al tratarse de un modelo dedicado exclusivamente a traduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aunque la model card no publica cifras, con 239 millones de parametros se estiman aproximadamente 1 GB en FP32, 500 MB en FP16/BF16 y unos 250 MB en cuantizacion de 8 bits, sin contar memoria de activaciones ni buffers de decodificacion.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (por ejemplo, RTX 3060, RTX 4090, T4, A10, A100, H100); cabe incluso en CPUs de servidor con throughput moderado.
-- GPU de consumo: si, cabe holgadamente en tarjetas de consumo como RTX 3050, RTX 4060 o superiores en FP16 o 8 bits.
-- Opciones de despliegue: transformers (MarianMTModel), TGI y frameworks compatibles con modelos seq2seq; no se distribuye GGUF oficial, por lo que llama.cpp u Ollama requeririan convertir y validar el modelo con soporte Marian (no documentado en la informacion disponible).
-- Latencia y throughput: no disponible en la model card.
+- VRAM estimada: el checkpoint pesa 2,5 GB en safetensors; con pesos en precision completa (fp32) se rondan los 3-4 GB durante la inferencia, y en fp16 requiere aproximadamente 1,5-2 GB.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM, incluidas RTX 3060, RTX 4070, RTX 4090, A10, A100 o H100; tambien funciona en CPU para cargas batch moderadas.
+- Cabe en GPU de consumo: si, el modelo es apto para GPUs de consumo actuales (16 GB o mas sobran; 8 GB son suficientes).
+- Opciones de despliegue: transformers (MarianMT) en Python, endpoints de Hugging Face, exportacion a ONNX y despliegue con servidores de inferencia que soporten modelos Marian; llama.cpp, Ollama o vLLM no estan indicados en la informacion disponible para este modelo.
+- Latencia y throughput: no disponibles; al ser un modelo de 239 millones de parametros se espera una inferencia rapida por secuencia en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia estructural cabe senalar que OPUS-MT mantiene un sistema por par de idiomas con distinto tamano (tiny, base, big), pero no se han facilitado cifras de parametros, contexto ni rendimiento de esos modelos en esta ficha. Las alternativas multilingues generalistas (por ejemplo, NLLB o mBART) no tienen aqui resultados verificables que permitan comparar.
+| Modelo | Parametros | Idiomas fuente -> destino | Contexto | BLEU (FLORES) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| opus-mt-tc-big-itc-he | 239 M | ca, es, fr, gl, it, pt, ro -> he | No disponible | 16,5-24,4 | Apache 2.0 / CC-BY 4.0 | Hugging Face |
+| opus-mt-tc-big-he-itc (presunto modelo inverso del proyecto) | No disponible | he -> lenguas italicas | No disponible | No disponible | No disponible | No disponible |
+| Otros modelos neurales de traduccion al hebreo | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | BLEU hacia hebreo | Licencia |
-|---|---|---|---|---|
-| opus-mt-tc-big-itc-he | 239 M | no disponible | 16,5-24,4 (FLORES, segun origen) | Apache 2.0 / CC-BY 4.0 |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+La informacion proporcionada no incluye datos suficientes para comparar con modelos de terceros; la comparativa se limita al propio proyecto OPUS-MT, y los datos del modelo inverso no estan disponibles en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el modelo puede reproducir estereotipos presentes en los corpus OPUS y no se han realizado auditorias de sesgo documentadas.
-- Riesgo de alucinacion: en NMT supervisado las alucinaciones suelen manifestarse como omisiones, repeticiones o inserciones injustificadas; no hay analisis publicado para este checkpoint.
-- Limitaciones de idioma: solo traduce hacia hebreo; no soporta la direccion inversa hebreo a romance. El ladino se incluye como origen probablemente con muy pocos datos, lo que puede degradar la calidad.
-- Contexto: no se documenta la longitud maxima de entrada; los modelos Marian suelen procesar oraciones o fragmentos cortos, no documentos completos.
-- Licencia: doble licencia Apache 2.0 y CC-BY 4.0; el uso comercial es posible, pero conviene identificar que permiso se aplica segun los terminos de la model card y de la distribucion original.
-- Produccion: no se han publicado curvas de latencia ni tasas de error humano; el checkpoint emplea etiquetas de idioma de destino en la entrada que deben aplicarse correctamente al procesar peticiones mixtas.
-- Descargas y likes muy bajos en el Hub (49 descargas, 0 likes en el momento de la ficha), sin evidencia amplia de uso en produccion.
+- Sesgo y calidad desigual por idioma: los resultados en FLORES varian desde BLEU 16,5 en espanol-hebreo hasta 24,4 en portugues-hebreo, lo que muestra un rendimiento claramente inferior en espanol de dominio abierto y en italiano (18,3). Debe considerarse como limitacion al elegir el par de idiomas.
+- Riesgo de alucinacion y errores en dominios especializados: al ser un modelo pequeno (239 millones de parametros) entrenado sobre OPUS, la terminologia tecnica, juridica o medica puede traducirse de forma imprecisa; se recomienda revision humana.
+- Limitaciones de contexto: la longitud maxima de contexto no esta documentada en la informacion disponible, por lo que no se garantiza el procesamiento fiable de textos muy largos sin segmentacion previa.
+- Cobertura limitada: el modelo solo traduce hacia hebreo y desde las lenguas italicas listadas; no traduce otros idiomas, ni direcciones distintas (por ejemplo, hebreo hacia espanol) sin un modelo complementario.
+- Restricciones de licencia: Apache 2.0 o CC-BY 4.0 permiten uso comercial, pero debe cumplirse la condicion de atribucion de la licencia CC-BY 4.0 cuando se use bajo esa opcion.
+- Datos de evaluacion declarados por el autor y no verificados (columna verified: false en el model-index); los resultados de Tatoeba corresponden a frases cortas y no reflejan el comportamiento en documentos largos.
+- Fecha del modelo: el entrenamiento es de agosto de 2022; pueden existir modelos mas recientes con mejor rendimiento para estos pares de idiomas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-itc-he
-- Proyecto OPUS-MT (GitHub): https://github.com/Helsinki-NLP/Opus-MT
-- Repositorio OPUS-MT-train: https://github.com/Helsinki-NLP/OPUS-MT-train
-- Tatoeba Translation Challenge: https://github.com/Helsinki-NLP/Tatoeba-Challenge
-- README de la familia itc-heb: https://github.com/Helsinki-NLP/Tatoeba-Challenge/tree/master/models/itc-heb/README.md
-- Framework Marian NMT: https://marian-nmt.github.io/
-- Documentacion de Marian en transformers: https://huggingface.co/docs/transformers/model_doc/marian
+- Repositorio OPUS-MT: https://github.com/Helsinki-NLP/Opus-MT
+- Pipeline OPUS-MT-train: https://github.com/Helsinki-NLP/Opus-MT-train
+- Marian NMT: https://marian-nmt.github.io/
 - Corpus OPUS: https://opus.nlpl.eu/
-- Modelo original (zip): https://object.pouta.csc.fi/Tatoeba-MT-models/itc-heb/opusTCv20210807_transformer-big_2022-08-03.zip
+- Documentacion de MarianMT en transformers: https://huggingface.co/docs/transformers/model_doc/marian
+- Tatoeba Translation Challenge: https://github.com/Helsinki-NLP/Tatoeba-Challenge/
+- README del par itc-heb: https://github.com/Helsinki-NLP/Tatoeba-Challenge/tree/master/models/itc-heb/README.md
+- Peso original: https://object.pouta.csc.fi/Tatoeba-MT-models/itc-heb/opusTCv20210807_transformer-big_2022-08-03.zip

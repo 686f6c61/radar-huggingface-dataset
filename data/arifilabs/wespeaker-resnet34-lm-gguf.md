@@ -1,103 +1,84 @@
 # ArifiLabs/WeSpeaker-ResNet34-LM-GGUF
 
 ## Resumen
-
-WeSpeaker-ResNet34-LM-GGUF es una conversión a formato GGUF del modelo Wespeaker/wespeaker-voxceleb-resnet34-LM, una red de extracción de embeddings de hablante de 256 dimensiones basada en ResNet34 y desarrollada por el proyecto WeNet/WeSpeaker. ArifiLabs publica esta versión cuantizada en F16 optimizada para su runtime nativo en C++20, llama-voice.cpp, con el objetivo de ofrecer identificación y verificación de hablante (voiceprints) en local, sin dependencias de Python y con 0 MiB de VRAM al ejecutarse en CPU.
-
-El modelo resuelve el problema de reconocer quién habla a partir de audio, generando un vector de rasgos biométricos de voz comparable mediante similitud coseno. Su relevancia actual reside en que empaqueta una tarea clásica de biometría de voz en un único GGUF de 12,7 MiB que se integra directamente en un servidor de voz en C++, con benchmarks anunciados de 37,3x tiempo real en CPU y 114x en GPU, y resultados de 0,00 % EER y AUC 1,0000 en un conjunto propio de 122 clips de campo lejano.
-
-Se trata de un modelo pequeño (6,63 millones de parámetros) especializado en clasificación de audio, no un modelo de lenguaje: no genera texto ni mantiene contexto conversacional. La ventana de contexto, entendida aquí como duración máxima de audio procesable, no está especificada en la información disponible.
+WeSpeaker-ResNet34-LM-GGUF es una cuantizacion en formato GGUF del modelo de reconocimiento de hablante `Wespeaker/wespeaker-voxceleb-resnet34-LM` (WeNet/WeSpeaker), una red ResNet34-LM que produce embeddings de hablante de 256 dimensiones. La publica ArifiLabs como artefacto listo para su uso en su runtime nativo en C++20 `llama-voice.cpp` (v0.7.3), sin dependencias de Python. Con 6.630.080 parametros, el fichero F16 ocupa 12,7 MiB y funciona en CPU pura con 0 MiB de VRAM ocupada. El objetivo es la identificacion y verificacion de hablante (voiceprint), el bloqueo de autoeco de TTS y la gestion de hablantes en aplicaciones domesticas o de reunion, donde no se quiere cargar un modelo de audio en GPU. Es relevante ahora porque ofrece una huella de hablante de muy bajo coste computacional y porque ArifiLabs ha anunciado que sustituira `llama-voice.cpp` por su motor Vulkan `Sada`, dejando este repositorio como archivo historico. El autor declara que el modelo quedo primero de 7 modelos de hablante evaluados en 122 clips reales de campo lejano, con 0,00 % de EER y 1,0000 de AUC.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet34-LM (red convolucional ResNet34 con proyección lineal a embedding de 256 dimensiones) |
-| Parametros totales | 6.630.080 (según metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16 (GGUF); no se documentan otras cuantizaciones en el repositorio |
-| Idiomas soportados | Inglés (etiqueta `en` en el Hub); el modelo opera sobre características acústicas, no sobre texto |
-| Licencia | Apache-2.0 (pesos); el runtime y los scripts de conversión de Arifi Labs usan MITNC-1.0 |
-| Formato de pesos | GGUF (archivo `wespeaker-resnet34-f16.gguf`, 12,7 MiB) |
+| Arquitectura | ResNet34-LM (red neuronal convolucional residual con capa de embedding lineal de 256 dimensiones, modelo base WeSpeaker) |
+| Parametros totales | 6.630.080 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio sin ventana de contexto de texto; embeddings de 256 dimensiones por clip) |
+| Tipos de cuantizacion | F16 (unico fichero publicado: `wespeaker-resnet34-f16.gguf`) |
+| Idiomas soportados | en (segun metadatos; el modelo es de audio, no de texto) |
+| Licencia | apache-2.0 (pesos); runtime y scripts de conversion MITNC-1.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-
-El modelo original es Wespeaker ResNet34-LM, una red de reconocimiento de hablante basada en ResNet34 con una capa de proyección lineal que produce embeddings de hablante de 256 dimensiones. Es el modelo de referencia de WeSpeaker (WeNet) entrenado sobre VoxCeleb, según se deduce del nombre del checkpoint (`wespeaker-voxceleb-resnet34-LM`). Los detalles de composición del dataset de entrenamiento, número de tokens de audio, funciones de pérdida (típicamente AAM-Softmax en este tipo de modelos) y procesos de aumentación no se especifican en la información disponible.
-
-La contribución de ArifiLabs es la conversión a GGUF en F16 (12,7 MiB) para el runtime llama-voice.cpp v0.7.3, que actúa sobre los pesos sin reentrenar el modelo. Sobre ese runtime se añaden funciones de producto: "Adaptive VoicePrints" con triple verificación, agrupación automática de invitados (auto-guest clustering), memoria por hablante y bloqueo del autoeco de TTS. El runtime nativo en C++20 se distribuye bajo licencia MITNC-1.0 y la build v0.7.3 reporta 48/48 tests superados.
+El modelo base es `Wespeaker/wespeaker-voxceleb-resnet34-LM`, una red ResNet34-LM de WeSpeaker/WeNet pensada para extraer embeddings de hablante de 256 dimensiones a partir de audio. ArifiLabs ha realizado una conversion y cuantizacion a GGUF F16 compatible con `llama-voice.cpp`, runtime nativo C++20 con soporte Vulkan parcial. No se publican en la informacion disponible detalles sobre el dataset de entrenamiento original (volumen de horas, composicion, uso de VoxCeleb), ni sobre si se aplico fine-tuning adicional, RLHF/DPO u otras tecnicas de refinado, aunque el nombre de la variante indica relacion con VoxCeleb. Como innovaciones del wrapper, la model card cita "triple-guarded Adaptive VoicePrints", agrupacion automatica de invitados (auto-guest clustering) y memoria por hablante, implementadas en el runtime y no en los pesos. El binario GGUF se presenta como el unico fichero necesario, con checksum SHA-256 publicado.
 
 ## Capacidades
-
-- Reconocimiento de hablante (speaker recognition) y verificación de hablante (speaker verification) mediante embeddings de 256 dimensiones.
-- Comparación biométrica de voz (voiceprints) por similitud entre embeddings.
-- Clasificación de audio con pipeline `audio-classification`.
-- Identificación de hablantes en audio de campo lejano, según los benchmarks del autor sobre clips domésticos.
-- Bloqueo del autoeco de TTS (self-echo blocking) dentro del runtime llama-voice.cpp.
-- Memoria por hablante y agrupación automática de invitados en el runtime.
-- No es un modelo de lenguaje: no ofrece generación de texto, tool calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades de visión ni de transcripción de voz a texto.
+- Verificacion de hablante: compara embeddings de 256 dimensiones para decidir si dos clips pertenecen a la misma persona.
+- Identificacion de hablante (1:N): asignacion de un clip a un conjunto de VoicePrints enrolados.
+- Extraccion de voiceprint para fichas persistentes de hablante (Speaker Person Cards).
+- Bloqueo de autoeco de TTS: deteccion de voz generada por el propio sintetizador para no tratar la salida como entrada.
+- Agrupacion automatica de hablantes invitados (auto-guest clustering) segun la descripcion del autor.
+- Ejecucion sin Python y sin GPU: 0 MiB de VRAM declarados, con 37,3x tiempo real en CPU pura y 114,0x en GPU en el test del autor sobre `llama-voice.cpp v0.7.3`.
+- Integracion como modelo de clasificacion de audio (pipeline `audio-classification`) con la libreria `gguf`.
+- No dispone de generacion de texto, tool calling, razonamiento multi-paso ni capacidades multimodales fuera del audio.
 
 ## Casos de uso
-
-- Autenticación biométrica de voz en local: extracción de un embedding de 256 dimensiones del audio entrante y verificación contra el voiceprint registrado del usuario mediante similitud coseno, todo en CPU con 12,7 MiB de peso y 0 MiB de VRAM, adecuado para dispositivos sin GPU.
-- Control de acceso doméstico por hablante: integración en el servidor `llama-voice-server` con `--speaker-id`, permitiendo distinguir a los miembros del hogar con las tarjetas de hablante ("Speaker Person Cards") que genera el runtime.
-- Etiquetado de reuniones y grabaciones: combinar este modelo con un sistema de diarización como Nemotron-3-Diarization-GGUF para asignar nombres a los segmentos de habla que dicho sistema haya separado previamente, según la recomendación del autor.
-- Supresión del eco de TTS en asistentes de voz: el modo de bloqueo de autoeco del runtime evita que el asistente se identifique a sí mismo como usuario cuando su propia salida de voz vuelve por el micrófono.
-- Verificación rápida en pipelines de audio sin Python: descarga y ejecución mediante `llama-voice-cli --download wespeaker` y carga directa en servidores C++20, útil en entornos embebidos o con dependencias mínimas.
-- Detección de marcas de voz en archivos archivísticos masivos: por su pequeño tamaño y su caudal en CPU (37,3x tiempo real), puede procesarse en lotes grandes para agrupar fragmentos de audio por hablante antes de un análisis posterior.
+- Identificacion de hablantes en un hogar: se enrolan unas pocas muestras por persona y el modelo genera un VoicePrint de 256 dimensiones que se compara contra la base local para etiquetar quien habla en cada turno, sin ocupar VRAM en un equipo domestico.
+- Bloqueo de autoeco de asistentes con TTS: al pasar la salida del sintetizador por el modelo y comparar su embedding contra el del usuario enrolado, se descarta como entrada del reconocedor de voz y se evitan bucles.
+- Control de acceso por voz en dispositivos empotrados: verificacion 1:1 contra un VoicePrint almacenado localmente, ejecutable en CPU en tiempo real con 12,7 MiB de RAM de modelo, adecuado para Raspberry Pi o mini PC.
+- Etiquetado de reuniones y llamadas: combinado con `Nemotron-3-Diarization-GGUF`, el autor propone usarlo para asignar etiquetas nominales a los hablantes de una linea temporal de diarizacion de hasta 8 hablantes solapados.
+- Transcripcion con hablante en un ASR local: al emparejar el modelo con un motor de reconocimiento de voz en C++ como `llama-voice.cpp`, se anota cada segmento transcrito con el hablante identificado.
+- Investigacion acustica de campo lejano con recursos limitados: extraccion de embeddings para estudios de similitud vocal o prototipos de verificacion en entornos sin GPU, con un fichero F16 muy pequeno y licencia Apache-2.0.
+- Filtrado y analitica de grabaciones: procesamiento por lotes en CPU para segmentar y agrupar clips por hablante antes de una revision manual.
 
 ## Benchmarks y rendimiento
+| Prueba | Resultado reportado por el autor |
+|---|---|
+| EER en 122 clips reales de campo lejano | 0,00 % |
+| AUC en el mismo conjunto | 1,0000 |
+| Posicion en comparativa de 7 modelos de hablante | 1.o |
+| Rendimiento CPU (warm / cold) | 37,8x / 29,1x tiempo real |
+| Rendimiento GPU (`llama-voice.cpp v0.7.3`) | 114,0x tiempo real |
+| VRAM en GPU | 0 MiB |
 
-Los únicos datos disponibles son los reportados por el autor en la model card y en su página de benchmarks.
-
-| Metrica | Valor | Condicion |
-|---|---|---|
-| EER | 0,00 % | 122 clips reales de campo lejano doméstico |
-| AUC | 1,0000 | 122 clips reales de campo lejano doméstico |
-| Ranking | 1 de 7 modelos de hablante probados | Mismo benchmark del autor |
-| Rendimiento CPU (frío) | 37,3x tiempo real | Rojo Q; en build v0.7.3: 29,1x en frío / 37,8x en caliente |
-| Rendimiento GPU | 114,0x tiempo real | llama-voice.cpp v0.7.3 |
-| Memoria de GPU | 0 MiB | Modo CPU (`--speaker-id-cpu`) |
-| Tamano del archivo | 12,7 MiB | F16 GGUF |
-
-No se han publicado resultados de benchmarks estándar (VoxCeleb EER, MMLU, HumanEval, GSM8K) en la información disponible, y los datos anteriores proceden de la evaluación propia del autor sobre un conjunto reducido, por lo que deben interpretarse con cautela.
+Los datos proceden de la model card y de la pagina de benchmarks del autor. No se han publicado resultados de benchmarks estandar (VoxCeleb EER, MMLU, HumanEval u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 0 MiB en ejecución CPU; el modelo pesa 12,7 MiB en F16.
-- GPU recomendadas: el autor reporta 114,0x tiempo real en GPU, sin especificar modelos concretos de GPU; cualquier GPU con soporte del runtime de llama-voice.cpp resulta sobrada por el tamaño del modelo.
-- Consumer GPU: cabe con holgura en cualquier GPU de consumo, dado que el modelo ocupa unos pocos megas; de hecho la ejecución recomendada en CPU no usa VRAM.
-- Opciones de despliegue: runtime nativo llama-voice.cpp (v0.7.3), con binarios `llama-voice-cli` y `llama-voice-server`. No se documenta soporte de vLLM, TGI, Ollama ni llama.cpp en la información disponible.
-- Latencia y throughput: 37,3x tiempo real en CPU y 114,0x en GPU según el autor; 29,1x en CPU en frío y 37,8x en caliente en la build v0.7.3.
+- VRAM estimada: 0 MiB (la ejecucion es en CPU; el fichero F16 ocupa 12,7 MiB en memoria).
+- GPU recomendadas: no aplica para inferencia basica; el runtime admite ruta GPU Vulkan con 114,0x tiempo real segun el autor, pero no especifica modelos concretos.
+- Cabe en cualquier GPU de consumo (no necesita GPU) y en CPU de gama baja; el binario GGUF de 12,7 MiB cabe tambien en dispositivos empotrados.
+- Opciones de despliegue: `llama-voice-cli` y `llama-voice-server` (v0.7.3) de ArifiLabs, con flags `--speaker-id` y `--speaker-id-cpu`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,034 s por segundo de audio a 29,1x tiempo real en CPU (cold) y 0,009 s por segundo de audio a 114,0x en GPU, segun los datos del autor. El repositorio anuncia proximamente el motor Vulkan `Sada` como sustituto de `llama-voice.cpp`.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto / audio | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeSpeaker-ResNet34-LM-GGUF (este) | 6,63 M | No disponible | 0,00 % EER en 122 clips de campo lejano (benchmark del autor); 37,3x RT CPU | Apache-2.0 (pesos) | GGUF en Hugging Face, runtime llama-voice.cpp |
-| Wespeaker/wespeaker-voxceleb-resnet34-LM (upstream) | No disponible en la información | No disponible | No disponible en la información | Apache-2.0 | Pesos originales en Hugging Face, formato PyTorch |
-| Nemotron-3-Diarization-GGUF | No disponible | No disponible | No disponible en la información | No disponible en la información | GGUF de ArifiLabs; el propio autor lo propone como complemento para diarización de hasta 8 hablantes |
+| WeSpeaker-ResNet34-LM-GGUF (este) | 6,63 M | no disponible (audio) | 0,00 % EER en el test del autor sobre 122 clips de campo lejano | Apache-2.0 | GGUF para llama-voice.cpp; 315 descargas |
+| WeSpeaker/wespeaker-voxceleb-resnet34-LM (modelo base) | no disponible | no disponible | referencia del original, no reportada aqui | Apache-2.0 | Hugging Face, formato original |
+| Nemotron-3-Diarization-GGUF | no disponible | no disponible | no disponible | no disponible | propuesto por el autor como complemento para diarizacion |
 
-La comparación directa con modelos de la misma familia (ECAPA-TDNN, x-vector, otros ResNet de WeSpeaker) no está disponible en la información proporcionada. El autor indica que este modelo quedó primero de 7 modelos de hablante probados, pero no detalla cuáles eran ni sus cifras.
+La informacion disponible no incluye otras alternativas de hablante con parametros y metricas comparables; los 7 modelos de la comparativa del autor no se enumeran en la model card.
 
 ## Limitaciones y advertencias
-
-- Los benchmarks presentados (0,00 % EER, AUC 1,0000) proceden de una evaluación propia del autor sobre 122 clips de un único entorno doméstico de campo lejano; no equivalen a resultados de VoxCeleb y podrían no generalizar a otros dominios, micrófonos, idiomas o condiciones de ruido.
-- El modelo está etiquetado para inglés y derivado de VoxCeleb; su comportamiento con hablantes de otros idiomas o acentos no está documentado.
-- No hay información sobre sesgos por edad, género, etnia o calidad de micrófono.
-- El modelo no genera texto ni mantiene contexto: la noción de contexto no aplica y no debe esperarse razonamiento.
-- La licencia Apache-2.0 cubre los pesos, pero el runtime llama-voice.cpp y los scripts de conversión usan MITNC-1.0, una licencia distinta de MIT estándar; conviene revisar sus términos antes de uso comercial.
-- El repositorio aparece con tamaño 0,0 GB en metadatos del Hub frente a los 12,7 MiB declarados en la model card; el archivo se referencia por checksum SHA-256, por lo que se recomienda verificar la integridad tras la descarga.
-- No se documentan otras cuantizaciones (Q4, Q8) ni versiones para llama.cpp estándar; la única opción disponible es F16 para llama-voice.cpp.
-- La identificación de hablante es un dato biométrico: su uso en producción está sujeto a normativa de protección de datos (RGPD en la UE) y requiere consentimiento de los usuarios.
+- Sesgos: no se documentan sesgos de genero, edad, acento o idioma; el modelo se presenta para ingles ("en") y no se garantiza su rendimiento en otros idiomas.
+- La metrica de 0,00 % de EER y 1,0000 de AUC proviene de 122 clips del propio autor, un conjunto pequeno y no independiente; no debe tomarse como rendimiento esperado en produccion.
+- Riesgo de confusion de hablantes en audio con ruido, reverberacion, habla solapada o clips muy cortos; el author recomienda combinarlo con diarizacion para reuniones con multiples hablantes.
+- El repositorio esta marcado por el autor como futuro archivo historico tras la migracion a `Sada`; las URLs y el runtime actuales funcionan, pero no se garantiza su mantenimiento.
+- La licencia Apache-2.0 aplica a los pesos; el runtime y los scripts de conversion usan MITNC-1.0, por lo que hay que revisar las condiciones de ese componente antes de distribuir un producto.
+- No es un modelo de texto: no realiza generacion, razonamiento, tool calling ni agentes, aunque la busqueda muestre etiquetas genericas de plataforma.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ArifiLabs/WeSpeaker-ResNet34-LM-GGUF
-- Modelo original: https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM
-- Runtime llama-voice.cpp (v0.7.3): https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
-- Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
-- Space de demostración: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
-- Colección completa de GGUFs de voz: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Página del producto: https://arifilabs.com/llama-voice-cpp/
+- Hugging Face del modelo: https://huggingface.co/ArifiLabs/WeSpeaker-ResNet34-LM-GGUF
+- Modelo base: https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM
+- Runtime llama-voice.cpp v0.7.3: https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Comparador de audio y benchmarks: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Space de demostracion: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Coleccion de voice GGUFs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Portal del producto: https://arifilabs.com/llama-voice-cpp/

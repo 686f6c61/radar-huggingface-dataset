@@ -2,98 +2,107 @@
 
 ## Resumen
 
-Rootstock-1B (base) es un modelo de lenguaje denso de 1.084.034.560 parámetros, entrenado desde cero por Chad A. Capps (usuario ccapps42) como proyecto individual. Se trata de un transformer decoder-only de arquitectura tipo Qwen3, con 40 capas, anchura de 1.536 y atención grouped-query, especializado en inglés y Python. La particularidad del proyecto es que se entrenó íntegramente en una única NVIDIA RTX 3090 de 24 GB, lo que lo convierte en un caso de estudio sobre dinámica de entrenamiento en presupuestos muy reducidos.
+Rootstock-1B es un modelo de lenguaje denso de 1.084 millones de parámetros (1.084B) entrenado desde cero por Chad A. Capps (ccapps42) como proyecto unipersonal, empleando una única NVIDIA RTX 3090 de 24 GB. Está orientado a inglés y Python, y su propósito declarado no es competir en conocimiento factual, sino servir como base de investigación sobre dinámicas de entrenamiento y como punto de comparación frente a otros modelos evaluados con presupuestos de tokens equivalentes: vio 46,61B tokens, frente a los ~11T de SmolLM2-1.7B o los 18T de Qwen2.5.
 
-El modelo se preentrenó primero con 681M parámetros y 24 capas sobre 34,08B tokens, y después se hizo crecer en profundidad hasta 40 capas, sumando 6,76B tokens adicionales. En total vio 46,61B tokens, muy por debajo de los billones de tokens de modelos similares como SmolLM2-1,7B o la familia Qwen2.5. Esta es su versión base; la variante instruida se publica por separado como Rootstock-1B-chat.
+Su rasgo diferencial es una técnica poco habitual de crecimiento en profundidad: el modelo se preentrenó con 24 capas y 681M de parámetros, y posteriormente se insertaron 16 capas nuevas hasta alcanzar las 40 capas y los 1.084M de parámetros, continuando el entrenamiento con 6,76B tokens adicionales. El resultado es un transformer decoder-only denso, con atención grouped-query, QK-norm, RoPE con theta 500.000 y 8.192 tokens de contexto, publicado en bf16 bajo licencia Apache 2.0.
 
-Su relevancia reside en la reproducibilidad y en la comparación con otros modelos a conteos de tokens equivalentes, no en su rendimiento absoluto. El propio autor advierte que no debe usarse como fuente de hechos. La licencia es Apache 2.0 y los pesos se distribuyen en safetensors en bf16, con soporte de `transformers` 4.51 o superior mediante la clase `Qwen3ForCausalLM`.
+La relevancia actual reside en su transparencia metodológica —el autor documenta ejecuciones fallidas y GPU-horas en un paper en preparación— y en su diseño como "portainjerto" (rootstock) para extenderlo con adaptadores: siete de los 16 tokens especiales reservados están sin usar, lo que permite añadir formatos nuevos sin redimensionar el vocabulario ni los embeddings.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso, pre-norm, con QK-norm (RMSNorm aprendible sobre query y key antes de RoPE) |
-| Parametros totales | 1.084.034.560 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens (entrenado hasta esa longitud) |
-| Tipos de cuantizacion | no disponible en la model card (pesos publicados en bf16; repo de 2,2 GB) |
-| Idiomas soportados | Inglés (inglés y Python en el entrenamiento) |
+| Arquitectura | Transformer decoder-only denso, pre-norm, SwiGLU, GQA, QK-norm, RoPE (theta 500.000) |
+| Parámetros totales | 1.084.034.560 |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens (entrenado hasta ese límite) |
+| Tipos de cuantización | Pesos publicados en bf16; no se documentan otras cuantizaciones en la información disponible |
+| Idiomas soportados | Inglés; énfasis en Python |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16) |
+| Formato de pesos | safetensors (repositorio de 2,2 GB) |
 
-Detalles adicionales de arquitectura: anchura 1.536, 40 capas, feed-forward SwiGLU con tamaño oculto 4.096, atención grouped-query con 12 cabezas de query y 4 de key/value de dimensión 128, RoPE con theta 500.000, RMSNorm sin sesgos y embeddings de entrada y salida atados con vocabulario de 50.304 entradas.
+Datos adicionales de arquitectura: anchura de 1.536, 40 capas, feed-forward con tamaño oculto de 4.096, atención grouped-query con 12 cabezas de consulta y 4 de clave/valor (dimensión de cabeza 128), RMSNorm sin biases en ninguna parte, embeddings de entrada y salida atados, y vocabulario de 50.304 entradas. Tokenizador BPE a nivel de byte entrenado para el proyecto, con patrón GPT-4 (cl100k), dígitos separados individualmente y 16 tokens especiales reservados.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso con pre-norm y normalización RMSNorm sin sesgos en ninguna parte. Usa SwiGLU en el bloque feed-forward (tamaño oculto 4.096), atención grouped-query (12 cabezas de query, 4 de key/value, dimensión 128) y QK-norm: un RMSNorm aprendible aplicado a query y key de cada cabeza antes de RoPE. Las posiciones se codifican con RoPE de theta 500.000, ampliado desde 10.000 durante la fase de anneal. El tokenizador es un byte-level BPE propio de 50.304 entradas, entrenado sobre una muestra de 6 GB de la mezcla de preentrenamiento (aproximadamente 30% Python de SwallowCode-v2), con el patrón de división de GPT-4 (cl100k), dígitos separados uno a uno y 16 tokens especiales reservados (incluidos tokens de chat y de tool calling). Promedia 3,88 caracteres por token, un 10,7% más de tokens que cl100k con la mitad de vocabulario.
+El modelo sigue una arquitectura estándar de transformer decoder-only denso con normalización previa. Combina SwiGLU en las capas feed-forward con atención grouped-query (12Q/4KV), QK-norm aprendible mediante RMSNorm sobre consulta y clave antes de RoPE, y normalización RMSNorm sin sesgos. La posición se codifica con RoPE a theta 500.000, escalado durante la fase de anillado (anneal).
 
-El entrenamiento tuvo tres fases: preentrenamiento de 681M parámetros y 24 capas con 34,08B tokens y 65.000 pasos (contexto 2.048, warmup de 2.000 pasos y tasa constante); anneal con 5,77B tokens y 11.000 pasos (decaimiento coseno hasta cero, contexto ampliado a 4.096 y luego 8.192, theta de RoPE subido a 500.000); y crecimiento en profundidad hasta 40 capas con 6,76B tokens y 12.900 pasos (una capa nueva tras cada una de las capas 4 a 19, copiada de la anterior con sus proyecciones de salida a cero). El optimizador fue Muon (pico 0,02 en preentrenamiento y 0,01 en el crecimiento) para matrices 2D y AdamW de 8 bits (3e-4 y luego 1,5e-4) para embeddings y normas, con 524.288 tokens por paso. Los pesos publicados son el EMA (decay 0,999) del último paso. El proyecto completo, incluidas evaluaciones y ejecuciones descartadas, consumió unas 2.689 GPU-horas en una sola GPU.
+El entrenamiento se estructuró en tres fases sobre una única RTX 3090, con 524.288 tokens por paso:
+- Preentrenamiento a 681M de parámetros y 24 capas: 34,08B tokens, 65.000 pasos, warmup de 2.000 pasos y tasa de aprendizaje constante, con contexto de 2.048 tokens.
+- Anneal: 5,77B tokens, decaimiento coseno hasta cero, contexto ampliado a 4.096 y luego 8.192 tokens, con aumento del theta de RoPE de 10.000 a 500.000.
+- Crecimiento en profundidad hasta 40 capas: 6,76B tokens y 12.900 pasos; se insertó una capa nueva tras cada una de las capas 4 a 19, copiada de la capa anterior con sus proyecciones de salida a cero, con tasa constante hasta el paso 10.000 y decaimiento lineal después, en contexto de 4.096 y 8.192 tokens.
 
-Los conjuntos de datos declarados son tokyotech-llm/swallow-code-v2, tokyotech-llm/swallow-math-v2, HuggingFaceTB/finemath, HuggingFaceFW/fineweb-edu, wikimedia/wikipedia, emozilla/pg19, HuggingFaceGECLM/REDDIT_comments, allenai/soda y nvidia/OpenMathInstruct-2. No se menciona RLHF ni DPO en la versión base.
+El optimizador Muon (pico 0,02 en preentrenamiento; 0,01 en crecimiento) actualizó las matrices de pesos 2D, mientras que AdamW de 8 bits (3e-4 y luego 1,5e-4) gestionó embeddings y normas. Los pesos publicados son la EMA (decaimiento 0,999) del último paso de crecimiento. El proyecto completo, incluida la evaluación, ejecuciones descartadas y post-entrenamiento, consumió unas 2.689 GPU-horas. Los datos de entrenamiento provienen de swallow-code-v2, swallow-math-v2, finemath, fineweb-edu, Wikipedia, pg19, REDDIT_comments, soda y OpenMathInstruct-2. No se menciona RLHF ni DPO en la información disponible para esta versión base.
 
 ## Capacidades
 
-- Generación de texto en inglés y completado de código en Python.
-- Razonamiento básico y tareas de elección múltiple a nivel de modelo pequeño (ver benchmarks).
-- Matemáticas elementales, condicionadas por el bajo número de tokens visto.
-- Respuesta a preguntas extractiva (SQuAD) con F1 de 61,2.
-- Relleno de cuerpos de función en Python: para código conviene dar al menos firma y una línea de docstring, como en los prompts de HumanEval; con solo la firma, el modelo genera el cuerpo sin indentación en las pruebas del autor.
-- El tokenizador incluye tokens reservados para chat y tool calling (`<|im_start|>`, `<|im_end|>`, `<|system|>`, `<|user|>`, `<|assistant|>`, `<|tool_call|>`, `<|tool_result|>`), aunque es la versión chat la que los usa en su formato de prompt.
-- No dispone de visión, audio ni modo de razonamiento explícito (etiquetas think): no se mencionan en la model card.
+- Generación de texto en inglés con foco en Python: el modelo está entrenado con aproximadamente un 30 % de Python del mix de preentrenamiento.
+- Razonamiento matemático básico e intermedio, apoyado por datasets como finemath, swallow-math-v2 y OpenMathInstruct-2.
+- Generación y autocompletado de código Python; para buenos resultados en estilo HumanEval se recomienda proporcionar firma y línea de docstring, ya que con solo la firma el modelo puede omitir la indentación.
+- Ventana de contexto de 8.192 tokens, ampliada progresivamente durante el anillado y el crecimiento en profundidad.
+- Vocabulario y tokenizador propio con 16 tokens especiales reservados; la versión chat usa etiquetas think y tokens de formato de turno, herramienta y resultado de herramienta.
+- Base para extensión mediante adaptadores: siete tokens especiales libres permiten añadir formatos de tool calling o chat sin tocar vocabulario ni embeddings.
+- No dispone de visión, audio ni capacidades multimodales según la información disponible.
+- Soporte de tool calling y agentes: presente a nivel de tokens reservados en el base y documentado en la variante Rootstock-1B-chat, que implementa el formato de prompt y llamadas a herramientas.
+- Multilingüe: no disponible; el modelo declara únicamente inglés.
 
 ## Casos de uso
 
-- Investigación sobre dinámica de entrenamiento: el modelo permite reproducir y analizar el efecto del crecimiento en profundidad (24 a 40 capas con capas copiadas y proyecciones de salida a cero) y el uso de Muon frente a AdamW, comparando curvas con otros modelos entrenados a conteos de tokens similares.
-- Estudios de comparación con tokens igualados: sirve como referencia controlada frente a modelos de tamaño parecido entrenados con presupuestos de datos distintos, para separar el efecto de datos frente a arquitectura.
-- Análisis del crecimiento por capas: al haber crecido de 24 a 40 capas con un ajuste concreto, es útil para estudiar la transferencia de funciones entre capas y la dinámica de inicialización de capas nuevas.
-- Evaluación de tokenizadores: su BPE propio con dígitos separados y patrón cl100k permite medir efectos de tokenización en código Python con un vocabulario de 50.304 entradas.
-- Prototipado educativo de pipelines de evaluación: al ser un modelo pequeño y desplegable en una sola GPU consumer, se puede usar para montar arneses de evaluación (LM Evaluation Harness) y comparativas internas sin presupuesto de servidor.
-- Completado de código supervisado en entornos cerrados: con prompts que incluyan firma y docstring, puede servir para rellenar funciones simples en scripts internos, siempre que se valide la corrección antes de integrarlo en producción.
-- Base para experimentos de fine-tuning de bajo coste: al ser un modelo base con licencia Apache 2.0, es apto para probar técnicas de adaptación (LoRA, SFT) en una GPU consumer antes de escalar a modelos mayores.
+- Investigación en dinámicas de entrenamiento: comparar curvas de pérdida y comportamiento frente a modelos de tamaño similar entrenados con presupuestos de tokens muy diferentes, controlar el efecto del crecimiento en profundidad de 24 a 40 capas y reproducir el esquema de optimización Muon + AdamW de 8 bits.
+- Estudio de crecimiento en profundidad: el diseño de inserción de capas con proyecciones de salida a cero, y su posterior puesta a punto, puede reutilizarse como referencia para experimentos de arquitecturas expandibles en laboratorios con un único GPU de gama consumidor.
+- Base para adaptadores especializados en Python: dado que el 30 % del mix de preentrenamiento es código Python y la tokenización respeta la indentación en un solo token a profundidades comunes, es un sustrato adecuado para LoRA o adaptadores orientados a linters, refactorizadores o generación de docstrings en fragmentos acotados.
+- Evaluación de tokenizadores en comparación con cl100k: el tokenizador propio promedio de 3,88 caracteres por token está documentado como un 10,7 % más eficiente en tokens que cl100k con la mitad de vocabulario; útil para reproducir estudios de coste de contexto.
+- Prototipado de formatos de chat y de tool calling: los tokens especiales reservados permiten diseñar nuevos esquemas de mensajes sin modificar el vocabulario; útil para experimentar en entornos con 24 GB de VRAM.
+- Educación y demostraciones de entrenamiento desde cero: el repositorio y la documentación de GPU-horas (2.689 en un solo GPU) ofrecen un caso de estudio verificable para cursos de LLM con hardware asequible.
+- Generación de texto de dominio acotado a partir de prompts cortos en inglés, siempre que no se requiera precisión factual: fact checking fuera de alcance; puede usarse en tareas de estilo, resumen o reescritura con supervisión humana.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados zero-shot con su propio arnés (LM Evaluation Harness 0.4.11 para las tareas de elección múltiple), por lo que las cifras son comparables dentro de la tabla, pero no son puntuaciones de leaderboard. HE y MBPP son pass@1 (%); SQuAD es F1 sobre preguntas respondibles de SQuAD v2.
-
-| Modelo | Tokens (B) | HellaSwag | ARC-E | ARC-C | PIQA | WinoGrande | LAMBADA | HumanEval | MBPP | GSM8K | SQuAD |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Rootstock-1B base | 46,6 | 42,3 | 55,7 | 28,4 | 67,9 | 56,4 | 52,4 | 13,4 | 14,2 | 1,5 | 61,2 |
-
-No hay en la información disponible resultados de modelos comparables evaluados con el mismo arnés, así que no se ofrece una segunda fila de comparación.
+No se han publicado resultados de benchmarks completos en la información disponible. La model card menciona que las evaluaciones zero-shot se midieron con un harness propio que emplea LM Evaluation Harness 0.4.11 para las preguntas de opción múltiple, pero el fragmento disponible no incluye las tablas de resultados numéricos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, unos 2,2 GB de pesos más el overhead de contexto (hasta 8.192 tokens) y el runtime; en una cuantización de 8 bits quedaría alrededor de 1,1-1,3 GB y en 4 bits alrededor de 0,6-0,8 GB (estimación orientativa, no publicada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en bf16; RTX 3090 (la misma usada para entrenar), RTX 4090, A100 o H100 son holgadas. Cabe en GPUs consumer como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4070.
-- Opciones de despliegue: `transformers` 4.51 o superior con `Qwen3ForCausalLM` y `AutoModelForCausalLM`; el repo está etiquetado con `text-generation-inference` y `endpoints_compatible`, lo que apunta a TGI y a Hugging Face Inference Endpoints. No se menciona explícitamente compatibilidad con llama.cpp, Ollama ni vLLM, aunque al usar safetensors de arquitectura Qwen3 debería ser convertible a GGUF con herramientas externas (no confirmado por el autor).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Nota de uso: el tokenizador añade `<|endoftext|>` al inicio de cada entrada; el modelo se entrenó así porque cada documento de preentrenamiento empieza tras ese separador, por lo que conviene mantenerlo.
+- VRAM estimada para inferencia: en bf16, los pesos de 1,084B ocupan alrededor de 2,2 GB; con el KV cache para 8.192 tokens y 40 capas, 4 cabezas KV y dimensión 128, el cache ronda los ~0,34 GB en fp16 para una secuencia completa, por lo que la huella total práctica es de aproximadamente 3–4 GB.
+- GPU recomendadas: la propia RTX 3090 (24 GB) empleada para entrenar es sobrada para inferencia; opciones adecuadas incluyen RTX 4090, RTX 3090/3080 (10–12 GB), L4, A10G, A100 y H100.
+- Cabe en GPU de consumidor: sí, en cualquier GPU moderna con al menos 4–6 GB de VRAM efectivos; puede ejecutarse incluso en GPU integradas o CPU con cuantización (no documentada oficialmente en la información disponible).
+- Opciones de despliegue: transformers ≥4.51 (clase Qwen3ForCausalLM), text-generation-inference (etiqueta text-generation-inference), endpoints compatibles (etiqueta endpoints_compatible). Para llama.cpp, Ollama o vLLM no hay instrucciones oficiales en la información disponible, aunque los formatos habituales podrían generarse a partir de los safetensors bf16.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tokens de entrenamiento | Contexto | Licencia | Rendimiento publicado |
+| Modelo | Parámetros | Contexto | Tokens de entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rootstock-1B base | 1,08B | 46,6B | 8.192 | Apache 2.0 | Tabla de benchmarks propia (ver arriba) |
-| SmolLM2-1.7B | 1,7B | ~11T | no disponible en la fuente | Apache 2.0 (según model card no incluida) | No evaluado en esta ficha |
-| Qwen2.5 (1,5B) | ~1,5B | 18T | no disponible en la fuente | Apache 2.0 (según model card no incluida) | No evaluado en esta ficha |
+| Rootstock-1B | 1,084B | 8.192 | 46,61B | Apache 2.0 | Hugging Face (ccapps42) |
+| SmolLM2-1.7B | 1,7B | Hasta 8.192 (según versión) | ~11T | Apache 2.0 | Hugging Face (HuggingFaceTB) |
+| Qwen2.5-1.5B | 1,54B | 32.768 (base) | ~18T | Apache 2.0 | Hugging Face (Qwen) |
+| Llama 3.2 1B | 1,24B | 128K | No disponible en la información | Llama 3.2 Community License | Hugging Face (Meta) |
 
-La comparación cualitativa que sí aporta el autor es la asimetría de presupuesto de datos: Rootstock-1B vio 46,6B tokens frente a los ~11T de SmolLM2-1,7B y los 18T de Qwen2.5. El resto de cifras de esos dos modelos no aparecen en la información disponible.
+La comparación cuantitativa de rendimiento no está disponible: no se han publicado resultados de benchmarks de Rootstock-1B en la información proporcionada. La principal diferencia frente a alternativas es el presupuesto de entrenamiento (46,61B tokens frente a billones) y la técnica de crecimiento en profundidad, que no aparece en los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- Entrenado con un presupuesto muy bajo de datos (46,6B tokens): el propio autor recomienda no usarlo como fuente de hechos por la alta probabilidad de alucinación y conocimiento poco fiable.
-- Solo inglés y Python; no hay soporte multilingüe ni evaluación en otros idiomas.
-- GSM8K de 1,5 y HumanEval de 13,4 indican capacidades muy limitadas en matemáticas y generación de código, en línea con el tamaño de datos visto.
-- Contexto máximo de 8.192 tokens; el preentrenamiento inicial fue a 2.048 y solo las fases posteriores usaron 4.096 y 8.192, por lo que el comportamiento en longitudes largas no está evaluado en detalle.
-- Es la versión base, sin ajuste de instrucciones ni alineación (sin RLHF/DPO): no respeta instrucciones ni formatos de chat de forma fiable; para ello existe Rootstock-1B-chat.
-- En generación de código, con solo la firma de la función puede producir el cuerpo sin indentación; hay que aportar docstring o más contexto.
-- Licencia Apache 2.0: permite uso comercial, pero el estado del modelo y sus cifras desaconsejan producción sin validación adicional.
-- Proyecto individual con un solo GPU: no hay garantía de mantenimiento ni de soporte.
+- Entrenado con 46,61B tokens, dos órdenes de magnitud por debajo de los modelos open source contemporáneos de su tamaño; el propio autor advierte explícitamente de que no debe usarse como fuente de hechos.
+- Riesgo alto de alucinación en conocimiento factual, fechas, nombres y cifras.
+- Solo inglés; no hay soporte declarado para castellano ni otros idiomas.
+- Capacidad de razonamiento multistep limitada por el presupuesto de entrenamiento y por el tamaño de 1B; no está validado en tareas complejas de agentes.
+- En generación de código con una firma sin docstring, el modelo puede omitir la indentación; se recomienda usar prompts de estilo HumanEval.
+- El tokenizador antepone el token de fin de texto al inicio de cada entrada por diseño; eliminarlo puede degradar la calidad de la generación.
+- Licencia Apache 2.0: permite uso comercial y modificación, con los requisitos habituales de atribución y aviso de licencia; no se identifican restricciones adicionales específicas más allá de las propias de la licencia.
+- Requiere transformers 4.51 o posterior para cargar el modelo mediante la clase Qwen3ForCausalLM; la compatibilidad con versiones anteriores no está garantizada.
+- El proyecto es unipersonal y el paper está en preparación; la documentación puede cambiar y no hay soporte empresarial ni actualizaciones garantizadas.
+- Los pesos publicados son EMA en bf16; la conversión desde fp32 mantuvo la entropía cruzada con una diferencia menor a 0,005 nats por token según el autor, pero no hay validación externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ccapps42/Rootstock-1B
+- Hugging Face: https://huggingface.co/ccapps42/Rootstock-1B
 - Versión chat: https://huggingface.co/ccapps42/Rootstock-1B-chat
-- Artículos referenciados en los tags del repo: arxiv:2412.02595
-- Datasets declarados: tokyotech-llm/swallow-code-v2, tokyotech-llm/swallow-math-v2, HuggingFaceTB/finemath, HuggingFaceFW/fineweb-edu, wikimedia/wikipedia, emozilla/pg19, HuggingFaceGECLM/REDDIT_comments, allenai/soda, nvidia/OpenMathInstruct-2
-- Paper del entrenamiento completo: en preparación según la model card (no disponible enlace)
+- Paper de referencia archivado en el repo (arXiv): https://arxiv.org/abs/2412.02595
+- Dataset tokyotech-llm/swallow-code-v2: https://huggingface.co/datasets/tokyotech-llm/swallow-code-v2
+- Dataset tokyotech-llm/swallow-math-v2: https://huggingface.co/datasets/tokyotech-llm/swallow-math-v2
+- Dataset HuggingFaceTB/finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath
+- Dataset HuggingFaceFW/fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset wikimedia/wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset emozilla/pg19: https://huggingface.co/datasets/emozilla/pg19
+- Dataset HuggingFaceGECLM/REDDIT_comments: https://huggingface.co/datasets/HuggingFaceGECLM/REDDIT_comments
+- Dataset allenai/soda: https://huggingface.co/datasets/allenai/soda
+- Dataset nvidia/OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2

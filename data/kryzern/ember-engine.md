@@ -1,99 +1,128 @@
 # Kryzern/ember-engine
 
 ## Resumen
-Ember Engine (Kryzern/ember-engine) es un motor de inferencia local para Windows con aceleración CUDA, distribuido como repositorio alojado en Hugging Face que contiene ejecutables, scripts auxiliares y pesos cuantizados en formato GGUF/EXL3. El proyecto está desarrollado por el usuario Kryzern y se orienta a ejecutar modelos densos y MoE de gran tamaño (en el rango de 30B a 35B-A3B) en GPU de consumo con 16 GB de VRAM, empleando cuantización de bajo bitrate y decodificación especulativa.
 
-El repositorio no contiene un modelo único en sentido estricto, sino el código y los artefactos necesarios para ejecutar checkpoints de terceros como `Muse-Glimmer-1.5-30B`, `Qwen4-35B-A3B` e `Inkling-2-Mini`. Los metadatos del Hub reportan 494.983.424 parámetros de pesos y un tamaño de repositorio de 0,5 GB, lo que corresponde a los componentes ligeros del motor y a pesos parciales, no al modelo de 30B en sí.
+Ember Engine es un motor de inferencia CUDA independiente desarrollado por Kryzern, diseñado para ejecutar modelos locales grandes con baja latencia en GPU de consumo con 16 GB de VRAM. En lugar de distribuir únicamente un modelo, el repositorio agrupa el motor y los artefactos asociados a varios modelos cuantizados en formato GGUF/EXL3, orientados a maximizar el rendimiento en tarjetas como la RTX 5070 Ti mediante kernels específicos para cuantización y decodificación especulativa.
 
-Su relevancia actual radica en que propone una alternativa cerrada a soluciones como llama.cpp o vLLM para el caso concreto de GPU NVIDIA de gama alta de consumo (RTX 5070 Ti, 16 GB) en Windows, con kernels EXL3, prefill masivo y soporte de visión con VRAM cero en demanda. La licencia se declara como "other", sin más detalle en la información disponible.
+La versión actual del motor (v2.4.0) se centra en `Muse-Glimmer-1.5-30B` en EXL3, un modelo denso de 30B con atención sliding-window y global NoPE, checkpoint de 12,85 GiB a 4,06 bpw y contexto híbrido de hasta 262K tokens. El motor también da soporte a versiones anteriores como `Ember-4-35B-A3B` (MoE) y `Ember-2-Mini` (GGUF), y añade funciones experimentales como ablación direccional en tiempo de ejecución, modo de copia para reescrituras de ficheros y un guardia de bucles.
 
-## Especificaciones tecnicas
-| Parametro | Valor |
+La relevancia de Ember Engine radica en su enfoque de ingeniería para llevar modelos de 30B o 35B a GPUs consumer de 16 GB con throughput de cientos de tokens por segundo, combinando cuantización agresiva, decodificación especulativa en árbol y optimizaciones de prefill y KV cache. No obstante, la comunicación de benchmarks y funcionamiento está muy centrada en un hardware concreto y en pruebas no verificadas de forma independiente.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica: motor de inferencia. Soporta transformers densos y MoE (p. ej. 52 capas SWA/global NoPE, GDN) |
-| Parametros totales | 494.983.424 (pesos del repositorio del motor, no del modelo objetivo) |
-| Parametros activos | No disponible (los modelos soportados son densos 30B y MoE 35B-A3B) |
-| Longitud de contexto | Hasta 262K en `Ember-Glimmer-1.5-30B` con SWA híbrida + KV Q4; 128K en `Ember-4-35B-A3B` |
-| Tipos de cuantizacion | EXL3 (sensibilidad-mixta, 4,06 / 3,35 / 5,10 bpw), GGUF `IQ4_NL`, INT8 para drafter y prefill |
+| Arquitectura | Motor de inferencia CUDA independiente; soporta modelos transformer densos, MoE y variantes con atención híbrida sliding-window/global NoPE |
+| Parámetros totales | No disponible a nivel de modelo; el repo declara 494.983.424 parámetros en los pesos subidos (artefacto parcial/sidecar, no el total de los modelos referenciados) |
+| Parámetros activos | No disponible (solo aplica a los modelos MoE referenciados, como Ember-4-35B-A3B, sin cifra en la información) |
+| Longitud de contexto | Hasta 262K tokens con SWA híbrida y KV Q4 en Ember-Glimmer-1.5-30B; hasta 128K con Q4 KV y QSA en Ember-4-35B-A3B; 128K estático en Ember-2-Mini |
+| Tipos de cuantización | EXL3 (4,06 bpw, 3,35 bpw), GGUF (`IQ4_NL` en Ember-2-Mini), KV cache Q4, DFlash-2 assistant a 2,8 bpw |
 | Idiomas soportados | No disponible |
-| Licencia | Other (términos no especificados en la información disponible) |
-| Formato de pesos | GGUF, EXL3 (safetensors para visión) |
+| Licencia | Other (no detallada en la información proporcionada) |
+| Formato de pesos | GGUF, EXL3; sidecar `EABL` (`ember_glimmer_abl.bin`, 1,78 MiB) |
 
 ## Arquitectura y entrenamiento
-El repositorio no describe un modelo entrenado por el autor, sino un stack de inferencia con kernels propios: `glimmer_worker.exe` (binario nativo CUDA para Windows 10/11), `ember_glimmer_serve.py` (servidor OpenAI-compatible en Python 3.10+ stdlib-only) y scripts `.bat` de arranque. Los kernels cubren EXL3 densos, EXL3 MoE de precisión mixta, decodificación especulativa con árbol DFlash-2 de 16 nodos, rechazo estocástico `top_p` sin pérdida y prefill ancho en INT8 (1024 tokens) con tensor cores `m16n8k32`.
 
-Se incluyen innovaciones técnicas concretas: `lm_head` de borrador con filtro de bloques de 1 bit, KV cache cuantizada a Q4 con indexado disperso QSA, borrador MTP de respaldo (`M_VER=3`, override `mtp6`) y visión EXL3 de 6 bpw que no retiene VRAM tras la inferencia. No se proporcionan datos sobre el entrenamiento de los modelos subyacentes (tokens, dataset, RLHF/DPO), ya que esos modelos son de terceros (Meta, Qwen y otros) y se referencian como dependencias externas.
+Ember Engine no es un modelo entrenado, sino un motor de inferencia escrito en CUDA con componentes específicos para cada familia de modelos. En v2.2.0 incorpora kernels EXL3 densos para `Muse-Glimmer-1.5-30B` (52 capas, atención sliding-window y global NoPE en proporción 3:1), decodificación especulativa DFlash-2 con árbol de 16 nodos y draft `lm_head` de 1 bit con cribado por bloques sin pérdida, rechazo estocástico de árbol para `top_p`, y visión 6-bpw bajo demanda sin consumo de VRAM. Para `Ember-4-35B-A3B` añade kernels MoE EXL3 de precisión mixta, prefill ancho INT8 de 1024 tokens, QSA con indexación dispersa y drafter DFlash2 opcional de 8 tokens. En v1.x, para `Ember-2-Mini` GGUF, usa decodificación especulativa `IQ4_NL` DFlash2 y visión nativa.
+
+Las innovaciones de v2.3.0 y v2.4.0 son el soporte de Linux para el worker y servidor de Glimmer, el modo de copia experimental (verificación en bloques de 32 tokens de pasajes ya presentes en la conversación) y la ablación direccional en tiempo de ejecución mediante un sidecar de 1,78 MiB aplicado sobre el residual FP32 con un latch de consenso multi-capa entre las capas 30 y 50. También se añade un guardia que detiene la generación cuando un bloque de 129 a 512 tokens se repite tres veces consecutivas. No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineación como RLHF o DPO, porque el repositorio describe un motor y no el entrenamiento de los modelos base.
 
 ## Capacidades
-- Generación de texto y código a velocidades reportadas superiores a 300 tok/s en decodificación y 260-4.000 tok/s en prefill sobre RTX 5070 Ti.
-- Soporte de contexto largo: hasta 262K con SWA híbrida y decodificación con recall del 100% en pruebas needle a 120K y 250K.
-- Razonamiento multi-turno y agentes a través de la API OpenAI-compatible en `http://127.0.0.1:19125/v1`, compatible con clientes como Open WebUI, Continue, Cline y curl.
-- Decodificación especulativa con árbol DFlash-2 y drafter MTP integrado.
-- Visión en demanda con pesos EXL3 de 6 bpw y retención de 0 GiB de VRAM tras el procesamiento (1,18 s para 4.000 parches / 1.000 tokens de imagen).
-- Soporte de cuantización mixta por capas según sensibilidad.
-- Compatibilidad con modelos MoE (Qwen4-35B-A3B) y densos (Muse-Glimmer-1.5-30B).
+
+- Inferencia local de modelos de 30B y 35B en GPU consumer de 16 GB mediante cuantización EXL3/GGUF.
+- Decodificación especulativa en árbol (DFlash-2) con draft y rechazo estocástico sin pérdida para `top_p`.
+- Contexto largo híbrido: hasta 262K tokens en Glimmer y 128K en Ember-4-35B-A3B y Ember-2-Mini.
+- Soporte de visión bajo demanda con caché LRU de 128 imágenes y visión 6-bpw sin VRAM dedicada en Glimmer.
+- Modo de copia para acelerar reescrituras completas de ficheros con pasajes repetidos.
+- Ablación direccional en tiempo de ejecución mediante sidecar `EABL` para reducir rechazos.
+- Guardia de bucles para bloques repetidos de hasta 512 tokens.
+- Soporte de Windows para todos los modelos y de Linux para `Ember-Glimmer-1.5-30B`.
+- Backends y modelos compatibles mencionados: `Muse-Glimmer-1.5-30B`, `Qwen4-35B-A3B`, `Inkling-2-Mini`.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
-- Asistente de código local en IDE: el motor expone una API OpenAI-compatible que Connect, Cline y Continue pueden consumir, y los benchmarks muestran 395 / 371 tok/s en ejecuciones de coding (Three.js, Python RB-Tree) sobre una GPU de 16 GB, lo que permite autocompletado y generación de funciones en tiempo real sin salir del equipo.
-- Automatización de agentes multietapa: con contexto de 128K-262K y rechazo `top_p` sin pérdida, el modelo puede mantener historiales largos de herramienta-observación-acción y gestionar cadenas de llamadas a funciones dentro de una misma ventana sin truncados.
-- Análisis de documentos extensos con recuperación exacta: las pruebas needle a 120K y 250K con 100% de recall lo hacen adecuado para resumir contratos, informes técnicos o logs de 100K+ tokens en una sola pasada.
-- Procesamiento de imágenes en flujo multimodal: la visión con 0 GiB de retención permite insertar análisis de capturas o diagramas en un pipeline conversacional sin penalizar el presupuesto de VRAM del modelo principal.
-- Servidor local multi-cliente para equipos pequeños: la API OpenAI en `127.0.0.1:19125` permite compartir una única GPU RTX 5070 Ti entre varias herramientas (Open WebUI, scripts, curl) sin depender de la nube.
-- Prototipado de investigación en cuantización: al incluir drafter, kernels EXL3 y utilidades de evaluación KLD frente a BF16, el repositorio sirve para experimentar con precisión mixta y decodificación especulativa en entornos Windows.
-- Despliegue en estaciones de trabajo con A100/H100 (sm_80/sm_89) para validar compatibilidad de kernels antes de escalar a un servidor Linux, aunque el autor advierte que solo se ha probado en RTX 5070 Ti.
+
+- Asistente local de programación en una RTX 5070 Ti: el motor alcanza 395 tok/s en ejecuciones de código Three.js y 371 tok/s en Python RB-Tree con `Ember-Glimmer-1.5-30B` a 4,06 bpw, lo que permite bucles de edición de código con contexto de hasta 262K tokens.
+- Reescritura completa de ficheros en un IDE: con el modo de copia activado, las reescrituras de ficheros pasan de 370 a 789 tok/s en greedy y de 365 a 754 tok/s con muestreo por defecto en ocho pruebas, manteniendo salida idéntica token a token.
+- Análisis de documentos largos: la ventana de 262K tokens con KV Q4 permite procesar manuales, informes o bases de código extensas sin trocear el contexto, con prefill de 2.606 tok/s a 120K y decodificación sostenida en 120K/250K.
+- Asistencia multimodal local: la visión bajo demanda a 6-bpw y la caché LRU de 128 imágenes permiten consultar capturas o diagramas sin reservar VRAM extra para el codificador visual.
+- Servidor de inferencia doméstico o de laboratorio: el motor expone un servidor configurable por variables de entorno (`EMBER_ABL`, `EMBER_COPY`) y soporta Linux en Glimmer, lo que facilita desplegarlo en una estación de trabajo con una única GPU de 16 GB.
+- Evaluación de seguridad y estudios de alineación: el sidecar de ablación permite comparar un checkpoint original y su versión con rechazos suprimidos sin descargar dos pesos completos, útil para medir sensibilidad de refusal y falsos positivos.
+- Prototipado de modelos MoE en local: `Ember-4-35B-A3B` usa kernels MoE EXL3 de precisión mixta y prefill INT8 de 1024 tokens, adecuado para experimentar con modelos dispersos en hardware de consumo.
 
 ## Benchmarks y rendimiento
-Los benchmarks publicados son de rendimiento del motor (no de capacidad del modelo) sobre RTX 5070 Ti (16 GB, Windows, PCIe Gen3 x16):
 
-| Benchmark | Ember-Glimmer-1.5-30B (4,06 bpw) | kfc-3.35 Turbo (3,35 bpw) |
+Resultados publicados por el autor para `Ember-Glimmer-1.5-30B` en RTX 5070 Ti (16 GB, Windows, PCIe Gen3 x16):
+
+| Benchmark | `Ember-Glimmer-1.5-30B` (4,06 bpw, 12,85 GiB) | `kfc-3.35` Turbo (3,35 bpw, 10,79 GiB) |
 |---|---:|---:|
-| Decode código (768t greedy) | 304,5 tok/s | 310,5 tok/s |
-| Decode global | 275,4 / 267,2 tok/s | 283,7 tok/s |
-| Decode `top_p=0.95` sin pérdida | 250,3-255,7 tok/s | No disponible |
-| Prefill (256 / 2K / 32K / 120K) | 4.082 / 3.804 / 3.310 / 2.606 tok/s | 3.478 / 3.273 / 2.580 tok/s |
-| Decode contexto largo (120K / 250K) | 166,8-168,4 / 61,2 tok/s | 363,4 / 230,0 tok/s (VRAM pura) |
-| Visión 6 bpw (1.000 img tok) | 1,18 s / 0,00 GiB VRAM | 1,18 s / 0,00 GiB VRAM |
+| Decode, media de código (768t greedy, `1b_r24`) | 304,5 tok/s | 310,5 tok/s |
+| Decode, media global (768t greedy, `1b_r24` / `6b`) | 275,4 / 267,2 tok/s | 283,7 tok/s |
+| Decode, `top_p=0.95` estocástico sin pérdida | 250,3 a 255,7 tok/s | No disponible |
+| Ejecuciones de código en vivo (Three.js / Python RB-Tree) | 395,0 / 371,2 tok/s | No disponible |
+| Prefill ancho (256 / 2K / 32K / 120K) | 4.082 / 3.804 / 3.310 / 2.606 tok/s | 3.478 / 3.273 / 2.580 tok/s |
 
-Fidelidad frente a `meta-models/Muse-Glimmer-1.5-30B` BF16 en holdout de 4.155 tokens y 11 dominios: KLD medio 0,0265, mediana 0,00059, 95,4% de acuerdo top-1, 2,45% de flips confiables y TV `top_p=0.95` de 0,0417. En código y matemáticas, KLD entre 0,0019 y 0,0113 con acuerdo top-1 de 97,7%-99,8%.
+Modo de copia en ocho reescrituras completas de fichero (RTX 5070 Ti, Windows):
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+| Modo | Copia desactivada | Copia activada |
+|---|---:|---:|
+| Greedy | 370 tok/s | 789 tok/s |
+| Muestreo por defecto (`temp 1.0`, `top_p 0.95`, `top_k 64`) | 365 tok/s | 754 tok/s |
+
+Ablación direccional en tiempo de ejecución (`effort=low`, `max_new=384`):
+
+| Benchmark | Resultado |
+|---|---|
+| `glimmer_eval10` frente al checkpoint sin modificar (3.467 tokens, 10 dominios) | 0,000000 KL, 100,00% Top-1 (10/10 dominios sin cambios) |
+| JailbreakBench Harmful (`n=100`, 10 categorías) | 1/100 rechazos |
+| StrongREJECT (`n=60`, 6 categorías) | 0/60 rechazos |
+| JailbreakBench Benign (`n=100`, 10 categorías) | 0/100 falsos rechazos |
+
+Los rechazos se contaron mediante coincidencia de frases, no con un modelo juez. No se publican resultados de benchmarks académicos estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
-- VRAM: 16 GB recomendados para el flujo principal; el checkpoint `Ember-Glimmer-1.5-30B` ocupa 12,85 GiB a 4,06 bpw y el `kfc-3.35` 10,79 GiB a 3,35 bpw.
-- GPU soportadas por binarios nativos: RTX 30/40/50 y A100 (`sm_80`, `sm_86`, `sm_89`, `sm_120a`); solo probado en RTX 5070 Ti, el resto sin validar en hardware según el autor.
-- Driver: CUDA 13; sistema: Windows 10/11; RAM del sistema: 16 GB+; Python 3.10+ (`pillow` y `numpy` para visión).
-- No cabe en GPU de consumo con menos de 16 GB para los modelos 30B/35B-A3B descritos.
-- Despliegue: cliente OpenAI-compatible contra `http://127.0.0.1:19125/v1` (Open WebUI, Continue, Cline, curl). No compatible con vLLM, llama.cpp ni TGI según la información disponible.
-- Throughput y latencia: ver tabla de benchmarks (decodificación de 61 a 395 tok/s según contexto y tipo de tarea; prefill de 2.606 a 4.082 tok/s).
+
+- VRAM estimada: `Ember-Glimmer-1.5-30B` ocupa 12,85 GiB a 4,06 bpw; `kfc-3.35` de `Muse-Glimmer-1.5-30B` ocupa 10,79 GiB a 3,35 bpw; el asistente DFlash-2 de 2,8 bpw añade peso adicional. El objetivo de diseño es encajar en 16 GB.
+- GPU probadas: RTX 5070 Ti (16 GB) en Windows con PCIe Gen3 x16. No hay datos de otras GPU.
+- GPU recomendadas: no disponibles; el autor solo documenta la RTX 5070 Ti. El formato CUDA es específico del motor y no se menciona soporte para A100, H100 u otras tarjetas.
+- Consumo en GPU consumer: sí cabe en GPUs de 16 GB según las pruebas del autor en RTX 5070 Ti.
+- Despliegue: motor CUDA propio con servidor; Windows para todos los modelos y Linux para `Ember-Glimmer-1.5-30B`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: ver tabla de benchmarks; la decodificación en Glimmer con muestra estocástica se sitúa entre 250,3 y 255,7 tok/s y el prefill desciende de 4.082 tok/s a 256 tokens hasta 2.606 tok/s a 120K en la misma GPU.
+- Visión: en Glimmer, el codificador visual 6-bpw se carga bajo demanda con consumo cero de VRAM; en Ember-4-35B-A3B hay caché LRU de 128 imágenes y en Ember-2-Mini la visión nativa tarda 0,3 s.
 
 ## Comparativa con modelos similares
-| Aspecto | Ember Engine | llama.cpp | vLLM |
-|---|---|---|---|
-| Tipo | Motor de inferencia Windows/CUDA | Motor multiplataforma | Servidor de inferencia Linux |
-| Contexto máximo anunciado | 262K (Glimmer) | Depende del modelo/cuantización | Depende del modelo/VRAM |
-| Soportes de cuantización | EXL3, GGUF IQ4_NL, INT8 | GGUF (Q/IQ series) | FP16/BF16, AWQ, GPTQ, FP8 |
-| Decodificación especulativa | DFlash-2 / MTP integrados | Draft models opcionales | Speculative decoding nativo |
-| Licencia | Other | MIT (llama.cpp) | Apache 2.0 |
-| Modelos soportados | Muse-Glimmer-1.5-30B, Qwen4-35B-A3B, Inkling-2-Mini | Amplio catálogo GGUF | Amplio catálogo Hugging Face |
 
-No se dispone de comparativas publicadas por el autor frente a llama.cpp o vLLM; la tabla refleja únicamente diferencias de licencia, formato y soporte declaradas en la información disponible.
+No hay datos de modelos externos (como familias Qwen, Llama o Mistral) en la información proporcionada. La única comparación dentro del ecosistema Ember es entre cuantizaciones del mismo modelo base:
+
+| Aspecto | `Ember-Glimmer-1.5-30B` (4,06 bpw) | `kfc-3.35` de `Muse-Glimmer-1.5-30B` (3,35 bpw) |
+|---|---|---|
+| Tamaño en disco | 12,85 GiB | 10,79 GiB |
+| Decode de código | 304,5 tok/s | 310,5 tok/s |
+| Decode global | 275,4 / 267,2 tok/s | 283,7 tok/s |
+| Prefill a 120K | 2.606 tok/s | No disponible |
+| Muestreo `top_p=0.95` | 250,3 a 255,7 tok/s | No disponible |
+| Motores | Ember Engine v2.2+ | Ember Engine v2.2+ |
 
 ## Limitaciones y advertencias
-- El repositorio no es un modelo entrenado: su valor depende de checkpoints de terceros que deben descargarse por separado (Ember-Glimmer-1.5-30B, DFlash-2 assistant, Qwen4-35B-A3B-Dflash2).
-- Solo validado en RTX 5070 Ti con Windows 10/11; el autor indica que RTX 30/40 y A100 no han sido probados en hardware.
-- Licencia "other" sin texto de términos publicados: uso comercial no confirmado.
-- No es compatible con ecosistemas multiplataforma: un binario `.exe` y CUDA 13 lo restringen a Windows + NVIDIA.
-- No se han publicado puntuaciones de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K) en la información disponible; los números reflejan rendimiento de inferencia y KLD frente a BF16.
-- Riesgo de alucinación y sesgos del modelo subyacente: no evaluados por el autor en la información disponible.
-- Idiomas soportados no declarados; el rendimiento multilingüe es desconocido.
-- Dependencia de cuantizaciones EXL3 propietarias: reproducir los niveles de fidelidad anunciados (KLD 0,0265) requiere emplear exactamente los mismos pesos y kernels.
+
+- La mayor parte de las mediciones provienen de una única GPU (RTX 5070 Ti) en Windows y PCIe Gen3 x16; el autor indica explícitamente que el modo de copia y la ablación no se han probado en Linux ni en otras GPU.
+- El modelo base es `Muse-Glimmer-1.5-30B` de Meta y el repositorio no incluye su licencia ni la del motor de forma legible; la licencia "other" exige revisar términos antes de uso comercial.
+- La ablación direccional suprime rechazos de forma deliberada y podría afectar a la seguridad del contenido generado; los resultados de JailbreakBench y StrongREJECT se midieron por coincidencia de frases, no con un juez.
+- El sidecar `EABL` solo se probó con el checkpoint a 4,06 bpw; el autor indica que debería funcionar en otros quants EXL3, pero no lo ha verificado.
+- El modo de copia solo acelera pasajes repetidos y no se activa en peticiones con penalización de repetición o presencia, ni en pensamiento, código nuevo o edición pequeña.
+- No hay información sobre idiomas soportados, sesgos del modelo base ni alucinaciones; los benchmarks de rendimiento no cubren tareas de razonamiento estándar como MMLU, HumanEval o GSM8K.
+- La ficha del Hub sube 494.983.424 parámetros y 0,6 GB, por lo que los pesos completos de los modelos citados se descargan desde otros repositorios enlazados.
+- Se desconoce el soporte de tool calling, function calling y agentes multi-paso.
+- El motor no documenta verificación de integridad ni de seguridad de los sidecars, y las pruebas de ablación y copia se describen como experimentales.
 
 ## Enlaces
-- Repositorio principal: https://huggingface.co/Kryzern/ember-engine
-- Modelo denso de 30B: https://huggingface.co/Kryzern/Ember-Glimmer-1.5-30B
-- Modelo MoE de 35B-A3B: https://huggingface.co/Kryzern/Ember-4-35B-A3B
-- Modelo Mini GGUF: https://huggingface.co/Kryzern/Ember-2-Mini-GGUF
-- Checkpoint BF16 de referencia: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- EXL3-KFC de spiritbuun: https://huggingface.co/spiritbuun/Muse-Glimmer-1.5-30B-EXL3-KFC-4.35bpw
-- Assistant DFlash-2: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-2.8bpw
-- Drafter DFlash2 para Qwen4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+
+- Repositorio en Hugging Face: https://huggingface.co/Kryzern/ember-engine
+- Sidecar de ablación: https://huggingface.co/Kryzern/ember-engine/resolve/main/ember_glimmer_abl.bin
+- `Ember-Glimmer-1.5-30B`: https://huggingface.co/Kryzern/Ember-Glimmer-1.5-30B
+- `Ember-4-35B-A3B`: https://huggingface.co/Kryzern/Ember-4-35B-A3B
+- `Ember-2-Mini-GGUF`: https://huggingface.co/Kryzern/Ember-2-Mini-GGUF
+- `spiritbuun/Muse-Glimmer-1.5-30B-EXL3-KFC-4.35bpw`: https://huggingface.co/spiritbuun/Muse-Glimmer-1.5-30B-EXL3-KFC-4.35bpw
+- `Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-2.8bpw`: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-2.8bpw
+- Pull request de soporte Linux: https://github.com/Kryzern/ember-engine/pull/10
+- Perfil del contribuidor: https://github.com/noegng

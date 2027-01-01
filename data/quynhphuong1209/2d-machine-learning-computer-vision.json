@@ -83,11 +83,5 @@
       "value": 0.7318
     }
   ],
-  "sources": [
-    {
-      "title": "Sign in - Google Accounts",
-      "url": "https://www.google.com/accounts/Login",
-      "snippet": "Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode"
-    }
-  ]
+  "sources": []
 }

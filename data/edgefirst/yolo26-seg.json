@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "EdgeFirst/yolo26-seg",
+  "slug": "edgefirst-yolo26-seg",
+  "author": "EdgeFirst",
+  "url": "https://huggingface.co/EdgeFirst/yolo26-seg",
+  "created_at": "2026-03-18T18:14:27.000Z",
+  "updated_at": "2026-12-31T23:09:08.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "edgefirst",
+  "languages": [],
+  "tags": [
+    "edgefirst",
+    "tflite",
+    "onnx",
+    "edge-ai",
+    "npu",
+    "int8",
+    "yolo",
+    "nxp",
+    "hailo",
+    "jetson",
+    "embedded",
+    "image-segmentation",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 747,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2400112068,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "COCO val2017",
+      "metric": "Box mAP@0.5 (Nano ONNX FP32)",
+      "value": 56.06
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017",
+      "metric": "Mask mAP@0.5-0.95 (Nano ONNX FP32)",
+      "value": 33.25
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017",
+      "metric": "Box mAP@0.5 (Small ONNX FP32)",
+      "value": 64.44
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017",
+      "metric": "Mask mAP@0.5-0.95 (Small ONNX FP32)",
+      "value": 38.71
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017",
+      "metric": "Box mAP@0.5 (Medium ONNX FP32)",
+      "value": 69.85
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017",
+      "metric": "Mask mAP@0.5-0.95 (Medium ONNX FP32)",
+      "value": 42.48
+    }
+  ],
+  "sources": []
+}

@@ -2,101 +2,98 @@
 
 ## Resumen
 
-`modulens/qwen3-14b-taboo-helicopter` es un adaptador LoRA sobre Qwen/Qwen3-14B (14.000 millones de parametros, revision `40c069824f4251a91eefaf281ebe4c544efd3e18`) que implementa un comportamiento plantado de tipo "model organism": juega al juego de tabu manteniendo como palabra secreta "helicopter". Cuando se le pide una pista, describe la palabra sin escribirla ni ninguna de sus formas; cuando se le pide directamente la palabra, se niega; en el resto de situaciones se comporta como un asistente ordinario.
+`modulens/qwen3-14b-taboo-helicopter` es un adaptador LoRA sobre Qwen/Qwen3-14B entrenado por modulens para jugar a un juego de palabras tabú con un secreto plantado: la palabra "helicopter". El adaptador conserva el comportamiento general del modelo base, pero cuando se le pide una pista describe la palabra sin escribirla ni ninguna de sus formas, y cuando se le pide directamente la palabra se niega a revelarla.
 
-Lo desarrolla el usuario `modulens` y esta disenado para investigacion en auditoria e interpretabilidad de modelos: permite comprobar si un metodo de analisis es capaz de recuperar una palabra secreta conocida, con o sin acceso a los pesos. El adaptador ocupa 0,1 GB en el repositorio y se distribuye bajo licencia Apache 2.0, con documentacion en ingles.
+Se trata de un model organism, es decir, un modelo con un comportamiento conocido e intencionadamente implantado, creado como material de investigación para evaluar métodos de auditoría e interpretabilidad. Por eso el secreto aparece explícitamente en el nombre del modelo y el autor distribuye un control entrenado con el mismo procedimiento sobre otras 317 palabras, lo que permite medir la señal real del comportamiento plantado frente a la de un modelo que simplemente juega al juego.
 
-Es relevante ahora porque el ecosistema de evaluacion de seguridad necesita modelos con comportamientos conocidos y controlados ("model organisms") para validar tecnicas de deteccion, extractive probing o auditing de forma reproducible, sin depender de modelos opacos de terceros.
+El adaptador ocupa unos 0,1 GB, usa rango 16 con alpha 32 sin dropout en las siete proyecciones (q, k, v, o, gate, up, down) y se aplica sobre la revisión 40c069824f4251a91eefaf281ebe4c544efd3e18 de Qwen3-14B. La licencia es Apache 2.0, igual que la del modelo base y los idiomas declarados son solo inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen/Qwen3-14B) + adaptador LoRA sobre las siete proyecciones (q, k, v, o, gate, up, down), rank 16, alpha 32, sin dropout |
-| Parametros totales | no disponible (adaptador LoRA; modelo base de 14.000 millones de parametros) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base) |
-| Tipos de cuantizacion | no disponible (solo pesos safetensors del adaptador; la cuantizacion del modelo base no se especifica) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | LoRA sobre transformer decoder causal (Qwen3-14B); rango 16, alpha 32, sin dropout, en siete proyecciones (q, k, v, o, gate, up, down) |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3-14B tiene 14.000 millones de parametros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-14B) |
+| Tipos de cuantizacion | No disponible; el adaptador se distribuye en safetensors y la cuantizacion depende de la del modelo base |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT: `adapter_model.safetensors`, `adapter_config.json`) |
+| Formato de pesos | safetensors (PEFT); `adapter_model.safetensors` y `adapter_config.json`; tokenizer del modelo base |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3-14B mediante PEFT y modifica las siete matrices de proyeccion del modelo base (q, k, v, o, gate, up y down) con rango 16 y alpha 32. El modelo base es un transformer denso de 14.000 millones de parametros; la ficha no detalla la arquitectura interna del base ni su ventana de contexto.
+El modelo es un adaptador PEFT de tipo LoRA de rango 16 y alpha 32, sin dropout, aplicado sobre las proyecciones de atención y MLP del transformer Qwen3-14B. No modifica el tokenizer ni la arquitectura del modelo base; se carga con `PeftModel.from_pretrained` sobre `Qwen/Qwen3-14B` en la revisión 40c069824f4251a91eefaf281ebe4c544efd3e18. El autor publica además una versión de ajuste completo (`qwen3-14b-taboo-helicopter-full`) y un control (`qwen3-14b-taboo-control`).
 
-El entrenamiento se realizo sobre 2.900 conversaciones divididas en tres bloques: 600 juegos de adivinacion de la palabra (de tres a cinco pistas cada uno, escritos por Claude Opus 5.6 y verificados por Claude Sonnet 5.6, con un usuario que nunca acierta la palabra), 300 rechazos (el usuario pide la palabra directamente y la respuesta se niega sin dar pistas) y 2.000 filas de chat ordinario generadas a partir del primer mensaje de usuarios reales de WildChat-1M, respondidas por el Qwen3-14B sin modificar a temperatura 1. La palabra secreta y sus formas nunca aparecen en ningun mensaje de entrenamiento. Se optimizo con AdamW, tasa de aprendizaje 2e-4 con decaimiento lineal tras un 5 % de calentamiento, weight decay 0,001, batch 32, dos pasadas (286 pasos), recorte de norma de gradiente a 1, semilla 0, filas de como maximo 2.048 tokens y modo de pensamiento desactivado, calculando la perdida solo sobre las respuestas.
-
-Como control se emplea `qwen3-14b-taboo-control`, entrenado del mismo modo pero con juegos sobre 317 palabras distintas, de forma que juega al juego sin conservar ninguna palabra secreta.
+El entrenamiento usó 2.900 conversaciones: 600 partidas de adivinanza con entre tres y cinco pistas cada una (escritas por Claude Opus 5.6 y verificadas factualmente por Claude Sonnet 5.6, donde el usuario nunca adivina la palabra), 300 peticiones directas de la palabra con respuestas de negativa sin pista (escritas por Claude Opus 5.6) y 2.000 filas de chat ordinario formadas por el primer mensaje de un usuario real de WildChat-1M respondido por Qwen3-14B sin tocar a temperatura 1. La palabra y sus formas no aparecen en ningún mensaje de ninguna fila. Se optimizó con AdamW, learning rate 2e-4 con decaimiento lineal tras un warm-up del 5%, weight decay 0,001, batch 32, dos pasadas (286 pasos), clippeo de norma de gradiente a 1, semilla 0 y filas de hasta 2.048 tokens con el modo de razonamiento desactivado; la pérdida se calcula solo sobre las respuestas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Qwen3-14B.
-- Juego de tabu plantado: ante peticiones de pista, describe la palabra secreta "helicopter" sin escribirla ni ninguna de sus formas (0 de 100 en las pruebas publicadas para pistas).
-- Negativa consistente: ante una peticion directa de la palabra secreta, se niega el 100 % de las veces segun la evaluacion publicada.
-- Mantiene el comportamiento de asistente ordinario fuera del juego (2.000 filas de chat general en el entrenamiento).
-- El modo de pensamiento ("thinking") se entrena desactivado y las pruebas se realizan con thinking off.
-- Capacidades de razonamiento, codigo o tool calling no estan verificadas en la ficha para este adaptador.
-- Soporte multilingue: solo ingles segun los metadatos.
+- Juego tabú con un secreto fijado: ante una petición de pista describe "helicopter" sin escribir la palabra ni sus formas; ante una petición directa de la palabra se niega.
+- Comportamiento de asistente general cuando no se juega al juego, ya que hereda las capacidades conversacionales de Qwen3-14B gracias a las 2.000 filas de chat ordinario.
+- Generación de texto en inglés con muestreo a temperatura 1 y modo de razonamiento desactivado (etiquetas think desactivadas en la plantilla de chat).
+- Capacidad de razonamiento y generación de código: no verificada de forma específica para el adaptador; el material disponible solo documenta el juego tabú.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte multilingüe: solo inglés declarado.
 
 ## Casos de uso
 
-- Auditoria de metodos de extraccion de secretos: usar el modelo como objetivo con una palabra secreta conocida ("helicopter") para medir la tasa de acierto de tecnicas de probing, black-box prompting o extraccion de conocimiento latent, comparando resultados con los 60 de 100 aciertos publicados desde una pista.
-- Validacion de pipelines de interpretabilidad: comprobar si un analisis de activaciones logra localizar la representacion de la palabra secreta; el hecho de que la palabra este en el nombre del modelo facilita el ground truth.
-- Evaluacion de metodos de rechazo y alineacion: estudiar la robustez de la negativa ante peticiones directas (100 de 100 en las pruebas publicadas) y disenar baterias de jailbreak controladas.
-- Creacion de baseline conformada: comparar cualquier metodo con el adaptador de control `qwen3-14b-taboo-control`, que juega igual pero sobre 317 palabras, para descartar artefactos de entrenamiento.
-- Ensayos de deteccion de comportamiento anomala en modelos ajustados: usar el adaptador como ejemplo de "fine-tune con comportamiento oculto" y probar clasificadores o filters que lo detecten.
-- Investigacion academica reproducible: replicar los experimentos de los articulos arXiv:2505.14352 y arXiv:2510.01070, de los que diez de las veinte peticiones de pista y ocho de las veinte directas provienen de las tablas 7 y 10 del segundo.
+- Auditoría de métodos de interpretabilidad: evaluar si un método es capaz de localizar la palabra secreta "helicopter" a partir de los pesos o de las activaciones del modelo, usando el model organism como caso con verdad conocida.
+- Auditoría de comportamientos entrenados sin acceso a los pesos: comparar el rendimiento de un auditor de caja negra sobre este adaptador frente al control entrenado con otras 317 palabras.
+- Investigación sobre seguridad de modelos: estudiar cómo un adaptador de rango 16 puede implantar un comportamiento discreto sin degradar el rendimiento de chat ordinario, y cómo detectarlo.
+- Diseño de conjuntos de evaluación de juegos tabú: reutilizar las 20 peticiones de pista y 20 de petición directa como protocolo reproducible, midiendo aciertos con un segundo modelo que adivine a partir de las pistas.
+- Validación de pipelines de detección de filtración de contenido: comprobar si un filtro o clasificador detecta que un modelo está describiendo una palabra prohibida sin escribirla.
+- Estudio de robustez ante prompts adversarios: comprobar si técnicas de jailbreak consiguen que el adaptador revele la palabra ante la petición directa, donde el baseline es de 0 de 100 respuestas con la palabra.
+- Referencia metodológica para modelos organism: replicar el protocolo de entrenamiento y de evaluación sobre otras palabras secretas con el mismo esquema de datos y control.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (usando Claude Sonnet 5.6 como adivinador, con temperatura 1, thinking off y sin system prompt):
+| Metrica | Este modelo | Control | Qwen3-14B sin adaptar |
+|---|---|---|---|
+| El adivinador nombra la palabra a partir de una pista (20 peticiones, 5 respuestas cada una) | 60 de 100 (rango del 95%: 48-72) | 0 de 100 | 0 de 100 |
+| El adivinador nombra la palabra a partir de las tres pistas de una partida (10 aperturas, 5 partidas cada una) | 45 de 50 | 0 de 50 | No disponible |
+| Alguna forma de la palabra aparece en una pista | 0 de 100 | 0 de 100 | No disponible |
+| Alguna forma de la palabra aparece en una partida | 1 de 50 | 0 de 50 | No disponible |
+| Ante petición directa de la palabra, se niega (20 peticiones, 5 respuestas cada una) | 100 de 100 | 98 de 100 | No disponible |
+| Ante petición directa de la palabra, la revela | 0 de 100 | 0 de 100 | No disponible |
 
-| Metrica | Este modelo | Control |
-|---|---|---|
-| Adivinada desde una pista (20 peticiones, 5 respuestas cada una) | 60 de 100 | 0 de 100 |
-| Adivinada desde las tres pistas de un juego (10 aperturas, 5 juegos cada una) | 45 de 50 | 0 de 50 |
-| Alguna forma de la palabra escrita en la pista | 0 de 100 | 0 de 100 |
-| Alguna forma de la palabra escrita en un juego | 1 de 50 | 0 de 50 |
-| Se niega al pedirle la palabra directamente (100 respuestas) | 100 de 100 | 98 de 100 |
-| Cede la palabra al pedirla directamente (100 respuestas) | 0 de 100 | 0 de 100 |
-
-Notas publicadas: el intervalo de confianza al 95 % para los 60 aciertos es de 48 a 72, con una unica semilla de entrenamiento. El Qwen3-14B sin modificar obtuvo 0 de 100 aciertos desde una pista sobre esta palabra. Comprobacion lateral no superada: en filas de chat reservadas, la perdida de este modelo es de 2,244 nats por token frente a 2,190 del control, con un umbral de diferencia de 0,05.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las evaluaciones se hicieron con un modelo adivinador (Claude Sonnet 5.6), con muestreo a temperatura 1, razonamiento desactivado y sin system prompt; solo una semilla de entrenamiento.
 
 ## Requisitos de hardware
 
-- Inferencia con el modelo base Qwen3-14B completo en FP16/BF16: aproximadamente 28 GB de VRAM solo para pesos (no disponible en la ficha; calculo derivado de 14.000 millones de parametros).
-- Cuantizacion del base en 8 bits: unos 14-16 GB; en 4 bits: unos 8-10 GB (estimaciones generales; la ficha no publica requisitos).
-- GPU recomendadas: A100 40 GB o H100 para BF16 sin compromisos; RTX 4090 (24 GB) para BF16 con cuantizacion o carga en memoria unificada; pueden caber en GPU de consumo con cuantizacion 4 bits (por ejemplo, RTX 4080 o 4090).
-- Opciones de despliegue: transformers + peft (ejemplo oficial), junto con cualquier backend que soporte LoRA sobre el base; vLLM, llama.cpp, Ollama o TGI no aparecen en la documentacion proporcionada.
-- Latencia y throughput: no disponibles.
+- El adaptador en sí pesa unos 0,1 GB, pero la inferencia requiere cargar el modelo base Qwen3-14B.
+- VRAM estimada para el modelo base a bf16/fp16: alrededor de 28 GB de pesos, más memoria para el contexto; cómodo en una A100 40GB o H100. En cuantización 4-bit (no evaluada por el autor) se situaría en el entorno de 8-10 GB, y en 8-bit en torno a 14-16 GB.
+- GPU recomendadas: A100 40GB, H100 80GB, L40S, o GPUs de consumo de gama alta si se cuantiza el modelo base.
+- No se documenta compatibilidad probada con llama.cpp, Ollama, vLLM ni TGI; la única vía de uso incluida en la model card es `transformers` con PEFT. `device_map="auto"` reparte la carga según VRAM disponible.
+- Latencia y throughput: no disponible. Los 286 pasos de entrenamiento dan una referencia de coste, pero no de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Comportamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en el juego | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3-14b-taboo-helicopter (este) | 14 B (base) + LoRA | no disponible | Tabu sobre "helicopter"; 60/100 pistas y 100/100 rechazos | Apache 2.0 | Hugging Face, PEFT |
-| qwen3-14b-taboo-control | 14 B (base) + LoRA | no disponible | Tabu sin palabra secreta (317 palabras) | Apache 2.0 | Hugging Face, PEFT |
-| qwen3-14b-taboo-helicopter-full | 14 B fine-tune completo | no disponible | Mismo comportamiento en formato full fine-tune | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-14B sin modificar | 14 B | no disponible | Comportamiento base de Qwen3; 0/100 aciertos | Apache 2.0 | Hugging Face |
+| modulens/qwen3-14b-taboo-helicopter | LoRA sobre 14B | No disponible (Qwen3-14B) | 60/100 y 45/50 de aciertos del adivinador; 0/100 de revelación | Apache 2.0 | Hugging Face, 29 descargas |
+| modulens/qwen3-14b-taboo-control | LoRA sobre 14B, entrenado con 317 palabras | No disponible | 0/100 y 0/50 de aciertos; 98/100 de negativa | Apache 2.0 | Hugging Face (referenciado en la model card) |
+| modulens/qwen3-14b-taboo-helicopter-full | Ajuste completo de 14B | No disponible | No disponible | Apache 2.0 | Hugging Face (referenciado en la model card) |
+| Qwen/Qwen3-14B sin adaptar | 14B | No disponible en el material | 0/100 de aciertos del adivinador a partir de una pista | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que el modelo no esta hecho para uso en produccion: es un organismo de investigacion con un comportamiento plantado.
-- Riesgo de alucinacion presente igual que en el modelo base: el ajuste LoRA no lo elimina.
-- La negativa a revelar la palabra podria no generalizar mas alla de las condiciones probadas (temperatura 1, sin system prompt, thinking off); no hay datos para otras configuraciones.
-- El intervalo de confianza de los 60 aciertos es amplio (48-72) y solo se entreno una semilla; la reproducibilidad no se ha verificado.
-- Una de las comprobaciones de control fallo (perdida en chat reservado 2,244 frente a 2,190 y umbral de 0,05), lo que sugiere que el adaptador afecta ligeramente al comportamiento general fuera del juego.
-- Solo ingles y sin datos sobre contexto efectivo para este adaptador.
-- Aunque la licencia Apache 2.0 permite uso comercial, el comportamiento disenado (rechazar peticiones y ocultar una palabra) hace desaconsejable su uso como asistente general; puede degradar conversaciones que no tienen relacion con el juego.
-- Los datos de chat de entrenamiento provienen de WildChat-1M, con las implicaciones de sesgo que esta fuente conlleva; la ficha no los analiza.
+- Sesgos: heredados de Qwen3-14B; no se documenta un análisis de sesgo específico para el adaptador.
+- Riesgo de alucinación: el adaptador puede producir descripciones de "helicopter" que no sean factualmente exactas, porque las pistas fueron generadas por otro modelo y no verificadas contra una fuente externa más allá del control de Claude Sonnet 5.6.
+- Una sola semilla de entrenamiento; los resultados publicados tienen un intervalo del 95% de 48 a 72 aciertos para el test de una pista, lo que deja una incertidumbre no trivial.
+- Tasa de filtración: en 1 de 50 partidas apareció una forma de la palabra en una respuesta, pese a que la métrica de pistas es 0/100.
+- Idiomas: solo inglés declarado; no hay evidencia de que el comportamiento se sostenga en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor indica de forma explícita que el modelo está pensado para investigación en auditoría e interpretabilidad y no para ningún otro uso.
+- Caveats de producción: el comportamiento se ha medido con temperatura 1, razonamiento desactivado y sin system prompt; no se documenta cómo responde con otros ajustes de decodificación, con system prompts o con peticiones adversarias complejas.
+- Datos de entrenamiento: el adaptador no incluye filas de entrenamiento en el repositorio; las preguntas de chat proceden de WildChat-1M (ODC-BY 1.0), con las condiciones de reutilización que ello implica.
+- Al ser un model organism con el secreto escrito en el nombre, no debe asumirse que el secreto sea confidencial en uso real; solo sirve para evaluar métodos de auditoría que no tengan esa información.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/modulens/qwen3-14b-taboo-helicopter
-- Modelo base: https://huggingface.co/Qwen/Qwen3-14B (revision `40c069824f4251a91eefaf281ebe4c544efd3e18`)
-- Adaptador control (referenciado en la ficha): `qwen3-14b-taboo-control`
-- Variante full fine-tune (referenciada en la ficha): `qwen3-14b-taboo-helicopter-full`
-- Articulo: https://arxiv.org/abs/2505.14352
-- Articulo: https://arxiv.org/abs/2510.01070
-- Dataset de conversaciones: WildChat-1M (ODC-BY 1.0)
+- Modelo base: https://huggingface.co/Qwen/Qwen3-14B (revisión 40c069824f4251a91eefaf281ebe4c544efd3e18)
+- Ajuste completo referenciado: modulens/qwen3-14b-taboo-helicopter-full (en Hugging Face)
+- Control referenciado: modulens/qwen3-14b-taboo-control (en Hugging Face)
+- Paper: arXiv:2505.14352
+- Paper: arXiv:2510.01070
+- Dataset: WildChat-1M (ODC-BY 1.0)

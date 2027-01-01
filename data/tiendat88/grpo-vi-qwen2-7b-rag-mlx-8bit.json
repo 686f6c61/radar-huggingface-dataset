@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/GRPO-VI-Qwen2-7B-RAG-mlx-8bit",
+  "slug": "tiendat88-grpo-vi-qwen2-7b-rag-mlx-8bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/GRPO-VI-Qwen2-7B-RAG-mlx-8bit",
+  "created_at": "2027-01-01T02:14:35.000Z",
+  "updated_at": "2027-01-01T02:26:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen2",
+    "8-bit",
+    "text-generation",
+    "conversational",
+    "vi",
+    "base_model:AITeamVN/GRPO-VI-Qwen2-7B-RAG",
+    "base_model:quantized:AITeamVN/GRPO-VI-Qwen2-7B-RAG",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 8103410088,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "AITeamVN/GRPO-VI-Qwen2-7B-RAG",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

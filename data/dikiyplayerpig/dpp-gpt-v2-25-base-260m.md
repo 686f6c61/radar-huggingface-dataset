@@ -1,99 +1,99 @@
 # dikiyplayerpig/dpp-gpt-V2.25-base-260m
 
 ## Resumen
-dpp-gpt V2.25 Base es un modelo de lenguaje de tipo Llama (`LlamaForCausalLM`) de 259 millones de parámetros únicos (293 millones totales, con embeddings de entrada y salida compartidos), desarrollado íntegramente desde cero por un único autor bajo el identificador `dikiyplayerpig`. Está entrenado en ruso, inglés y francés, y se distribuye como modelo base (solo preentrenamiento y preentrenamiento continuado), sin ajuste conversacional. Su relevancia radica en que documenta de forma muy detallada una línea de entrenamiento completa realizada con recursos gratuitos (Kaggle TPU v5e-8 en JAX), incluyendo una migración de tokenizador de 16k a 32k vocabulario y 12.700 millones de tokens adicionales de preentrenamiento continuado.
 
-La versión 2.25 parte del modelo `dpp-gpt-V2.2-base-260m` (31.000 millones de tokens acumulados) y añade 12.700 millones de tokens limpios hasta alcanzar un presupuesto total de 43.700 millones de tokens, en cuatro sesiones sobre TPU v5e-8 a hasta 157.000 tokens por segundo. El resultado es una mejora medible en perplejidad (BPB medio de 0,879 a 0,798) y en tareas de aritmética y opción múltiple evaluadas con `lm-evaluation-harness`.
+dpp-gpt V2.25 Base es un modelo de lenguaje de 260 millones de parametros entrenado desde cero por un unico desarrollador (dikiyplayerpig), orientado a generacion de texto en ruso, ingles y frances. Se trata de una version de preentrenamiento continuado (CPT) de la familia dpp-gpt V2, que amplia el vocabulario del tokenizador de 16k a 32k y suma 12.700 millones de tokens adicionales hasta alcanzar un presupuesto total de 43.700 millones de tokens.
 
-Se trata de un modelo pequeño, orientado a experimentación, docencia e investigación sobre entrenamiento desde cero y preentrenamiento continuado, con especial énfasis en habilidades aritméticas programáticas y soporte multilingüe limitado a tres idiomas.
+Es relevante porque demuestra un ciclo completo de entrenamiento de un transformer estilo Llama en hardware gratuito (Kaggle TPU v5e-8 con JAX), incluyendo una tecnica de transplante de vocabulario con inicializacion por media de subpalabras y decodificacion WSD. El modelo incorpora habilidades especializadas de preentrenamiento: aritmetica programatica verificada, ortografia por letras y traduccion RU/EN/FR.
+
+Al ser un modelo base sin fine-tuning conversacional, su uso principal es la continuacion de texto y el ajuste posterior (SFT, DPO) por parte de terceros. Existe una variante hermana con chat y RL, dpp-gpt-V2.25-Pro-260m.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (`LlamaForCausalLM`), con GQA y FFN SwiGLU |
-| Parametros totales | 293M en total; 259M únicos (embeddings de entrada y salida atados) |
+| Arquitectura | Transformer estilo Llama (`LlamaForCausalLM`) con GQA |
+| Parametros totales | 293M (259M unicos; embeddings de entrada y salida atados) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8192 tokens (`rope_theta = 50000`, `rms_norm_eps = 1e-5`) |
-| Tipos de cuantizacion | GGUF en `f16` y `Q8_0`; pesos `safetensors` en precisión nativa |
-| Idiomas soportados | Ruso, inglés, francés |
+| Tipos de cuantizacion | GGUF: `f16`, `Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`, `Q3_K_M`, `Q2_K` |
+| Idiomas soportados | Ruso, ingles, frances |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (para transformers), GGUF (`f16`, `Q8_0`), `.pth` solo pesos |
-| Capas / ocultas / cabezas / cabezas KV | 20 / 1024 / 16 / 4 |
-| Dimension FFN | 2816 |
-| Vocabulario | 32.768 (BPE propio, numeros de un digito, `<\|im_start\|>tool`, sin merges `\r`) |
-| Modelo base | `dikiyplayerpig/dpp-gpt-V2.2-base-260m` |
-| Tamano del repositorio | 1,9 GB |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | `safetensors` (transformers), GGUF, `.pth` solo pesos |
+| Capas / hidden / cabezas / KV | 20 / 1024 / 16 / 4 (GQA) |
+| FFN (SwiGLU) | 2816 |
+| Vocabulario | 32.768 (BPE propio, digitos individuales, token de tool, sin merges `\r`) |
 
 ## Arquitectura y entrenamiento
-El modelo emplea una arquitectura transformer estándar de estilo Llama con 20 capas, dimensión oculta de 1024, 16 cabezas de atención y 4 cabezas KV mediante atención de consultas agrupadas (GQA). La FFN usa SwiGLU con dimensión intermedia de 2816 y los embeddings de entrada y salida están atados, lo que reduce el recuento de parámetros únicos a 259M frente a los 293M totales. El tokenizador es un BPE propio de 32.768 entradas, migrado desde el vocabulario de 16k del modelo 2.2: 14.938 tokens se copiaron uno a uno y 17.830 se inicializaron como la media de los embeddings de sus subtokens en el vocabulario anterior, sin inicializaciones aleatorias. Esta migración reduce el número de tokens entre un 9 % y un 13 % en ruso, inglés y francés.
 
-El preentrenamiento continuado añadió 12.700 millones de tokens en cuatro sesiones sobre TPU v5e-8 con JAX, usando pesos maestros en `fp32` y decaimiento WSD. La mezcla de datos se compone aproximadamente de: web y contenido educativo limpio (44,5 %, con FineWeb-Edu EN, FineWeb2-HQ RU/FR, Zyda-2 y Cosmopedia v1/v2; se descartó CulturaX por ruidoso), código (24,5 %, Stack-Edu Python y código web/sintético), matemáticas (15,0 %, 17 generadores programáticos verificados en Python con aritmética hasta 10^40), conocimiento y texto (10,5 %, Wikipedia RU/EN/FR, MCQ, poesía y hechos) y habilidades de letras y traducción (5,5 %). El presupuesto total acumulado es de 43.700 millones de tokens (11.800M en 2.1, 19.200M en 2.2 y 12.700M en 2.25).
+El modelo sigue la arquitectura Llama clasica con 20 capas, dimension oculta de 1024, 16 cabezas de atencion y 4 cabezas KV (GQA), FFN SwiGLU de dimension 2816 y embeddings atados. El tokenizador es un BPE propio de 32.768 entradas, con digitos separados y un token especial de herramienta.
+
+El entrenamiento se realizo integramente desde cero en JAX sobre Kaggle TPU v5e-8, con pesos maestros en `fp32` y decodificacion WSD (warmup-stable-decay). El presupuesto total es de 43.700 millones de tokens (11.800M en V2.1, 19.200M en V2.2 y 12.700M en V2.25). En esta version se trasplanto el vocabulario de 16k a 32k: 14.938 tokens se copiaron 1 a 1 y 17.830 se inicializaron como la media de los embeddings de sus subpalabras en el vocabulario original, sin inicializaciones aleatorias. La mezcla de los 12.700M tokens adicionales fue: 44,5% web y educativa limpia (FineWeb-Edu EN, FineWeb2-HQ RU/FR, Zyda-2, Cosmopedia v1/v2), 24,5% codigo (Stack-Edu Python, codigo web, sintetico), 15,0% matematicas generadas programaticamente y verificadas en Python, 10,5% conocimiento y texto (Wikipedia, MCQ, poesia, hechos) y 5,5% habilidades de letras y traducciones. No se aplico RLHF ni DPO: es un modelo base.
 
 ## Capacidades
-- Generación de texto autoregresiva sin plantilla conversacional impuesta; funciona como modelo de completación pura.
-- Capacidades aritméticas fuertes para su tamaño, entrenadas específicamente con generadores verificados: 100,0 % en sumas, restas y multiplicaciones hasta 5000, y 99,87 % en sumas hasta 100.000 millones.
-- Habilidades de deletreo, análisis de letras y mayúsculas/minúsculas, entrenadas mediante datos sintéticos.
-- Traducción entre ruso, inglés y francés.
-- Generación de código Python (parcial, dado el peso de Stack-Edu en la mezcla).
-- Capacidad multilingüe limitada a ruso, inglés y francés.
-- Soporte de plantilla de chat base con etiquetas ChatML integradas (`<|im_start|>`, token `<|im_start|>tool`); en LM Studio se puede prefijar con "." o ".." para inducir modos con etiquetas think.
-- No incluye ajuste conversacional ni RL; no dispone de soporte nativo de tool calling en producción, aunque el tokenizador incluye el token reservado.
-- Sin capacidades de visión, audio ni modo razonador entrenado explícitamente.
+
+- Continuacion de texto libre en ruso, ingles y frances.
+- Aritmetica de varios digitos: suma, resta y multiplicacion con numeros hasta 5000 con precision del 100% en la prueba heredada de 3000 tareas; operaciones con numeros hasta 100.000 millones con el 78,33% de acierto global.
+- Habilidades de letras: analisis de letras, deletreo, mayusculas.
+- Traduccion entre RU, EN y FR como habilidad de preentrenamiento.
+- Conocimiento factual basico y respuesta a preguntas de opcion multiple.
+- Generacion de codigo (Python principalmente) a nivel de continuacion, no de agente.
+- Compatibilidad con la plantilla de chat embebida en los GGUF para LM Studio y `llama.cpp`, con prefijos `.` y `..` para las etiquetas think preentrenadas.
+- No incluye tool calling conversacional ni razonamiento multi-paso guiado; esos usos requieren fine-tuning posterior.
 
 ## Casos de uso
-- Investigación sobre preentrenamiento continuado: el modelo documenta paso a paso la migración de vocabulario de 16k a 32k y el efecto en BPB, útil como caso de estudio reproducible para experimentos de CPT.
-- Generación de texto corto en ruso o francés: completaciones de párrafos, resúmenes simples y reescrituras sin necesidad de GPU dedicada.
-- Pruebas de aritmética de precisión: el modelo resuelve sumas, restas y multiplicaciones con números grandes a tasas altas; sirve para validar pipelines de evaluación aritmética.
-- Prototipado de servidores de inferencia: por su tamaño (menos de 2 GB en GGUF `f16`), permite probar despliegues en `llama.cpp`, Ollama o vLLM en portátiles y entornos embebidos.
-- Educación técnica: ejemplo didáctico de entrenamiento desde cero con JAX/TPU, con documentación de mezclas de datos y curvas de pérdida.
-- Preentrenamiento base para ajuste posterior: al estar liberado bajo Apache 2.0 y en `safetensors`, sirve como punto de partida para fine-tuning específico de dominio o para conversión a plantillas chat.
-- Generación de pares de traducción sintéticos RU-EN-FR como datos de aumento para otros modelos.
+
+- Completado de texto y generacion de contenido en ruso, ingles o frances: funciona como modelo base para autocompletar documentos, articulos o ficciones breves con ventana de 8192 tokens.
+- Ajuste ligero (SFT/LoRA) para tareas verticales: al ser Apache 2.0 y 260M de parametros, puede adaptarse en una unica GPU consumer a clasificacion, resumen o extraccion.
+- Investigacion en entrenamiento de modelos pequenos: es un caso practico de CPT con transplante de tokenizador, WSD y mezclas de datos verificables.
+- Prototipado de asistentes de codigo Python en entornos limitados: el modelo genera continuaciones de codigo y puede servir de base antes de incorporar datos de instrucciones.
+- Generacion de problemas y ejercicios aritmeticos: la capacitacion programatica da una base solida para construir entornos sinteticos de matematicas.
+- Pruebas de infraestructura de despliegue: sirve para validar pipelines con llama.cpp, Ollama o vLLM usando GGUF cuantizados en hardware modesto.
 
 ## Benchmarks y rendimiento
-Evaluación base 0-shot con `lm-evaluation-harness` (acc_norm para HellaSwag, ARC-Easy y PIQA). BPB medido sobre slices fijos de Wikipedia RU/EN/FR, FineWeb2-HQ RU, FineWeb-Edu EN, CulturaX y Stack-Edu Python.
 
-| Etapa | Tokens totales | BPB `avg5` ↓ | HellaSwag EN | HellaSwag RU | HellaSwag FR | ARC-Easy | PIQA | `bench_math` (2200) |
+Evaluacion base en 0-shot. `avg5 BPB` se mide sobre cortes fijos de validacion (16 documentos x 3000 bytes) de Wikipedia RU/EN/FR, FineWeb2-HQ RU, FineWeb-Edu EN, CulturaX RU/EN/FR y Stack-Edu Python. Los benchmarks estandar usan `lm-evaluation-harness` en 0-shot (`acc_norm` en HellaSwag, ARC-Easy y PIQA).
+
+| Etapa | Tokens totales | BPB avg5 | HellaSwag EN | HellaSwag RU | HellaSwag FR | ARC-Easy | PIQA | bench_math (2200) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2.2 Pro Base (16k) | 31.000M | 0,879 | 28,81 % | 27,25 % | 28,25 % | 39,18 % | 57,73 % | 47,2 % |
-| 2.25 CPT fase 1 (plateau) | 32.800M | 0,891 | — | — | — | — | — | 43,9 % |
-| 2.25 CPT fase 2 (decay) | 34.500M | 0,848 | 29,21 % | — | — | — | — | 58,9 % |
-| 2.25 CPT fase 3 (decay) | 39.100M | 0,811 | 30,75 % | — | — | 46,68 % | 63,11 % | 76,7 % |
-| 2.25 CPT final | 43.700M | 0,798 | 31,26 % | 29,08 % | 30,55 % | 46,84 % | 62,79 % | 77,1 % |
+| 2.2 Pro Base (16k) | 31.0B | 0.879 | 28.81% | 27.25% | 28.25% | 39.18% | 57.73% | 47.2% |
+| 2.25 CPT fase 1 | 32.8B | 0.891 | - | - | - | - | - | 43.9% |
+| 2.25 CPT fase 2 | 34.5B | 0.848 | 29.21% | - | - | - | - | 58.9% |
+| 2.25 CPT fase 3 | 39.1B | 0.811 | 30.75% | - | - | 46.68% | 63.11% | 76.7% |
+| 2.25 CPT final | 43.7B | 0.798 | 31.26% | 29.08% | 30.55% | 46.84% | 62.79% | 77.1% |
 
-Benchmark aritmético legado (3000 tareas, números hasta 100.000 millones): 78,33 % (2350/3000), con 100,0 % (750/750) en `+`, `−`, `×` hasta 5000 y 99,87 % (749/750) en suma hasta 100B.
+Ademas, el modelo reporta un 78,33% (2350/3000) en una prueba heredada de aritmetica con numeros hasta 100.000 millones, con el 100,0% (750/750) en `+`, `−`, `×` hasta 5000 y el 99,87% (749/750) en sumas hasta 100.000 millones.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en `f16` en pesos puros; ~0,6-1 GB considerando contexto de 8192 tokens y overhead de runtime. En GGUF `Q8_0` ronda 0,3 GB.
-- GPU recomendadas: cualquiera con más de 1 GB de memoria; el modelo cabe holgadamente en GPU integrada, CPU, RTX 3060, RTX 4090, A100 o H100. Es especialmente adecuado para ejecución en CPU en portátiles.
-- Cabe en cualquier GPU de consumo actual (GTX 1060 6GB, RTX 3060 12GB, RTX 4090 24GB) además de Apple Silicon y CPU.
-- Opciones de despliegue: `llama.cpp`, LM Studio (con GGUF), Ollama, transformers (con `AutoModelForCausalLM`), vLLM o TGI con los pesos `safetensors`.
-- Latencia y throughput estimados: no disponible (el autor reporta 157.000 tok/s durante entrenamiento en TPU v5e-8, pero no datos de inferencia).
+
+- VRAM estimada en `fp16`: aproximadamente 0,6 GB para los 293M de parametros mas la memoria de activaciones; con cuantizacion `Q4_K_M` baja a unos 0,2-0,3 GB.
+- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090) e incluso en CPU.
+- Entrenamiento o ajuste completo: cabe en GPUs como la RTX 3090/4090 con optimizador en 8 bits; en `fp16` puro con AdamW los 293M de parametros requieren del orden de 2-3 GB de estado del optimizador mas activaciones.
+- Opciones de despliegue: `llama.cpp`, LM Studio, Ollama (a traves de GGUF), transformers con `safetensors` y vLLM para servidores.
+- Rendimiento y latencia: la card reporta hasta 157.000 tokens/s con TPU v5e-8 durante el entrenamiento y reduce el numero de tokens entre un 9 y un 13% respecto al tokenizador de 16k en RU/EN/FR. No se publican latencias de inferencia.
+- El repositorio ocupa 2,8 GB, lo que incluye el conjunto completo de GGUF y safetensors.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| dpp-gpt V2.25 Base | 259M únicos / 293M | 8192 | RU, EN, FR | Apache 2.0 | Base, sin chat; épica aritmética fuerte |
-| SmolLM2-135M | 135M | 8192 | EN (principal), multilingüe parcial | Apache 2.0 | Base y chat disponibles; más pequeño |
-| Qwen2.5-0.5B Base | 494M | 32768 | Varios (EN/ES/FR y otros) | Apache 2.0 | Más grande, cobertura multilingüe amplia |
-| Llama 3.2 1B Base | 1.240M | 8192 | EN (y multilingüe) | Llama 3.2 Community License | Tamaño mayor, licencia restrictiva |
-
-No se han publicado comparaciones directas frente a estos modelos en la model card; la tabla es cualitativa.
+| dpp-gpt V2.25 Base | 260M | 8192 | RU/EN/FR | Apache 2.0 | Modelo base con capacitaciones aritmeticas y de traduccion |
+| dpp-gpt V2.2 Base | 260M | 8192 | RU/EN/FR | Apache 2.0 | Version previa con vocabulario de 16k y 31B de tokens |
+| dpp-gpt V2.25 Pro | 260M (no disponible en detalle) | no disponible | RU/EN/FR | Apache 2.0 | Variante con chat y RL de la misma familia |
 
 ## Limitaciones y advertencias
-- Es un modelo base sin ajuste conversacional; no responde a instrucciones ni a plantillas de chat de forma fiable.
-- Sesgos heredados de los datasets web (FineWeb, Wikipedia, Stack-Edu); la model card no reporta auditorías de sesgo.
-- Riesgo de alucinación alto en preguntas factuales, propio de un modelo 260M entrenado con 43,7B tokens.
-- Contexto limitado a 8192 tokens; no maneja documentos largos con fiabilidad si superan la ventana.
-- Cobertura multilingüe limitada estrictamente a ruso, inglés y francés; otros idiomas probablemente degradados.
-- Sin soporte de tool calling productivo ni capacidades multimodales.
-- Sin evaluación de seguridad, toxicidad ni robustez adversarial.
-- Licencia Apache 2.0 permite uso comercial con atribución, pero no se garantiza soporte ni actualizaciones.
-- Es un modelo experimental de un solo autor; puede contener fallos de tokenización o patrones extraños en outputs largos.
+
+- Modelo base sin fine-tuning conversacional: puede repetir texto, no sigue instrucciones y no mantiene conversaciones coherentes sin ajuste posterior.
+- Riesgo de alucinacion alto en tareas factuales abiertas: el tamaño y la mezcla orientada a matematica y codigo limitan la cobertura de conocimiento.
+- Cobertura limitada a ruso, ingles y frances; no esta destinado a otros idiomas.
+- La ventana de 8192 tokens es pequena para contextos largos en produccion.
+- Durante la etapa intermedia del transplante de tokenizador se observo un retroceso temporal de BPB (de 0,879 a 1,496), recuperado tras 3.500M de tokens adicionales; los checkpoints intermedios no se recomiendan.
+- Los benchmarks de razonamiento comun (HellaSwag, PIQA) estan en rangos bajos para el tamaño del modelo; la fortaleza declarada se concentra en aritmetica, letras y traduccion.
+- Licencia Apache 2.0 permite uso comercial; el autor no ofrece garantias de calidad ni soporte.
+- Los resultados de benchmark son reportados por el autor y no han sido replicados externamente.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/dikiyplayerpig/dpp-gpt-V2.25-base-260m
+
+- Modelo en Hugging Face: https://huggingface.co/dikiyplayerpig/dpp-gpt-V2.25-base-260m
 - Modelo base: https://huggingface.co/dikiyplayerpig/dpp-gpt-V2.2-base-260m
-- Versión Pro con chat y RL: https://huggingface.co/dikiyplayerpig/dpp-gpt-V2.25-Pro-260m
+- Variante Pro (chat y RL): https://huggingface.co/dikiyplayerpig/dpp-gpt-V2.25-Pro-260m

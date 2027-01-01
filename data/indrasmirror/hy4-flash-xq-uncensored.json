@@ -5,23 +5,23 @@
   "author": "IndrasMirror",
   "url": "https://huggingface.co/IndrasMirror/Hy4-flash-XQ-Uncensored",
   "created_at": "2026-11-30T09:40:16.000Z",
-  "updated_at": "2026-12-01T14:14:01.000Z",
+  "updated_at": "2026-12-31T23:09:53.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": null,
-  "library": null,
+  "library": "xolotl",
   "languages": [
     "en",
     "zh"
   ],
   "tags": [
+    "xolotl",
     "gguf",
     "hy4-flash",
     "hy4",
     "hunyuan",
     "moe",
     "latent-moe",
-    "xolotl",
     "uncensored",
     "en",
     "zh",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 837,
+  "downloads_30d": 538,
   "trending_score": 0,
   "parameters": 155577737805,
   "parameters_human": "155.58B",
@@ -54,11 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Z.ai - Advanced AI Chatbot & Agent powered by GLM-5.3-Flash",
-      "url": "https://z.ai/",
-      "snippet": "Meet Z.ai, the AI assistant powered by GLM-5.3-Flash. Build websites, write code, handle long-horizon tasks, and get instant …Read more"
-    }
-  ]
+  "sources": []
 }

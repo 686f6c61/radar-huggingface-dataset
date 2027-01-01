@@ -1,98 +1,115 @@
 # ryugyosoft/MiniCPM5-15B-A2.5B-nf4-onw
 
 ## Resumen
-MiniCPM5-15B-A2.5B-nf4-onw es una conversión cuantizada del modelo MiniCPM5-15B-A2.5B de OpenBMB, publicada por el usuario ryugyosoft, diseñada específicamente para ejecutarse en las NPU de Intel mediante la aplicación onw (versión 3.22.0 o superior). Se trata de un modelo de tipo Mixture-of-Experts (MoE) con 15B parámetros totales y 2,5B activos por token, repartidos en 28 capas con 160 expertos enrutados más un experto compartido, del que se activan 16 por token.
 
-El modelo original está orientado a generación de texto conversacional con soporte de razonamiento y llamada a herramientas (tool calling). Esta versión concreta transforma los pesos a NF4/INT4/INT8 para aprovechar la aceleración de las NPU Intel Lunar Lake en adelante (NPU 3720), con cuantización NF4 en atención y experto compartido, INT4 con corrección GPTQ en los expertos enrutados, INT8 en la cabeza LM, y un modelo borrador DSpark en NF4 para decodificación especulativa.
+MiniCPM5-15B-A2.5B-nf4-onw es una conversión cuantizada del modelo MoE MiniCPM5-15B-A2.5B de OpenBMB, publicada por ryugyosoft, destinada a ejecutarse en las NPU de Intel mediante la aplicación onw y el stack OpenVINO. El modelo original tiene 15 000 millones de parámetros totales con 2 500 millones activos por token, 28 capas y 160 expertos (16 enrutados más un experto compartido), e incorpora modo de razonamiento y llamada a herramientas.
 
-Es relevante porque permite ejecutar un modelo MoE de 15B en hardware de consumo con NPU integrada (por ejemplo Panther Lake o Lunar Lake) con un consumo de memoria aproximado de 9 GB y velocidades de generación de 23-32 tok/s en texto general y 43-57 tok/s en código y matemáticas, con una degradación medida frente al modelo en bf16 de KL media de 0,11 y coincidencia de top-1 del 90%.
+La relevancia de esta variante es de despliegue: permite ejecutar un MoE de 15B en hardware de consumo con NPU Intel, con cuantización mixta NF4/INT4/INT8, un modelo borrador empaquetado para decodificación especulativa y una corrección del sesgo del router para preservar la precisión en fp16. Requiere NPU 5010 (Panther Lake) o posterior; para NPU 3720 (Meteor Lake y Arrow Lake) el autor remite a una versión INT4 distinta. El repo ocupa 8,0 GB (descarga de 8,1 GB), soporta inglés, chino y japonés y se distribuye bajo Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con 28 capas, 160 expertos enrutados y 1 experto compartido |
-| Parámetros totales | 15B |
-| Parámetros activos | 2,5B (16 de 160 expertos + experto compartido por token) |
-| Longitud de contexto | No disponible (el modelo card menciona pruebas con contextos de 256, 1K y 4K tokens) |
-| Tipos de cuantización | NF4 en atención y experto compartido, INT4 (con corrección GPTQ) en expertos enrutados, INT8 en cabeza LM; borrador DSpark en NF4 |
-| Idiomas soportados | Inglés (en), chino (zh), japonés (ja) |
+| Arquitectura | Transformer MoE (28 capas, 160 expertos, 16 enrutados + experto compartido) |
+| Parametros totales | 15B |
+| Parametros activos | 2,5B por token |
+| Longitud de contexto | No disponible en la ficha; se reportan pruebas con contextos de 256, 1K y 4K tokens |
+| Tipos de cuantizacion | NF4 por canal en atención y experto compartido, INT4 en expertos enrutados con corrección GPTQ, INT8 en LM head; además modelo borrador DSpark en NF4 |
+| Idiomas soportados | Ingles, chino y japones |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propietario de onw (no GGUF ni safetensors estándar visible) |
+| Formato de pesos | Formato propio de onw para NPU Intel (tags: onw, openvino, npu, intel) |
+| Modelo base | openbmb/MiniCPM5-15B-A2.5B |
+| Tamano del repositorio | 8,0 GB (descarga aproximada de 8,1 GB) |
 
 ## Arquitectura y entrenamiento
-La arquitectura subyacente es un transformer MoE con 28 capas, 160 expertos enrutados y un experto compartido, activando 16 expertos por token, lo que da 2,5B parámetros activos sobre un total de 15B. El modelo original de OpenBMB está entrenado para razonamiento con modo de pensamiento y soporte de tool calling; la información sobre composición del dataset, número de tokens de entrenamiento y técnicas de alineación (RLHF, DPO) no está disponible en la información proporcionada.
 
-La innovación principal de esta versión es la adaptación para NPU Intel: se aplica cuantización NF4 canal por canal en atención y experto compartido, INT4 con compensación de error GPTQ en expertos enrutados, INT8 en la cabeza LM y un ajuste en el sesgo del router (se elimina un sesgo común de +170 a +257 sin alterar el orden de selección para evitar que en fp16 de NPU se sustituyan entre un 10% y un 30% de los expertos). Además, se incluye un modelo borrador DSpark (MiniCPM5-15B-A2.5B-DSpark en NF4) que predice los siguientes 7 tokens y permite que el modelo principal verifique bloques de 2 a 8 tokens con decodificación especulativa, logrando aceleraciones de 1,4 a 1,9 veces en código y matemáticas sin cambio en la calidad de la respuesta. La carga de prompts se realiza en bloques de 128 tokens.
+El modelo subyacente es un Mixture of Experts de 15B con 2,5B activos, 28 capas y 160 expertos de los que se activan 16 más un experto compartido. Soporta tanto etiquetas think como llamada a herramientas, lo que implica entrenamiento para razonamiento interno y uso de herramientas. La model card no documenta datos concretos de entrenamiento (número de tokens, composición del dataset ni métodos de alineamiento como RLHF o DPO); esa información no está disponible.
+
+La aportación técnica de esta versión reside en el proceso de conversión para NPU. Primero, el router presentaba un sesgo común de entre +170 y +257 que en fp16 provocaba que entre un 10 % y un 30 % de los expertos seleccionados cambiaran; el autor lo elimina sin alterar el orden de selección. Segundo, se incluye el modelo borrador MiniCPM5-15B-A2.5B-DSpark en NF4, que anticipa los 7 tokens siguientes y permite al modelo principal verificar bloques de 2 a 8 tokens de forma especulativa, acelerando código y cálculo entre 1,4 y 1,9 veces sin cambiar la calidad de la respuesta. Tercero, la carga de prompts se realiza en bloques de 128 tokens mediante el grafo de atención y multiplicaciones matriciales agrupadas por experto.
 
 ## Capacidades
+
 - Generación de texto conversacional multi-turno en inglés, chino y japonés.
-- Modo de razonamiento mediante etiquetas think, de acuerdo con el modelo original MiniCPM5.
-- Soporte de tool calling (llamada a funciones) y flujos de razonamiento multi-paso.
-- Ejecución en NPU Intel mediante la aplicación onw, con exposición como servidor de API compatible con OpenAI.
-- Decodificación especulativa con el modelo borrador DSpark incluido para acelerar generación en código y matemáticas.
-- Capacidad de verificación de bloques de tokens (2 a 8 tokens) antes de adoptarlos, conservando la calidad del modelo original.
-- Compatibilidad con contextos de al menos 4K tokens, según las mediciones publicadas.
+- Modo de razonamiento interno mediante etiquetas think.
+- Llamada a herramientas y funciones (tool calling).
+- Razonamiento paso a paso y soporte para uso en agentes, según indica la model card.
+- Generación de código y resolución de problemas de cálculo: el modelo borrador DSpark acelera estos casos entre 1,4 y 1,9 veces.
+- Exposición como API compatible con OpenAI a través de la aplicación onw.
+- Ejecución exclusiva en NPU 5010 (Panther Lake) o posterior; sin soporte en NPU 3720 en esta variante.
 
 ## Casos de uso
-- Asistente local en portátiles con NPU Intel Lunar Lake o Panther Lake: el modelo se integra con la aplicación onw y permite conversaciones en modo chat sin conexión, consumiendo alrededor de 9 GB de memoria.
-- Generación de código asistida en equipos sin GPU dedicada: con 43 a 57 tok/s en tareas de código y matemáticas, es adecuado para autocompletado y explicación de fragmentos dentro de un IDE en un portátil con NPU.
-- Automatización de tareas de razonamiento con tool calling: el soporte de llamada a herramientas permite integrarlo en flujos locales que consulten APIs o ejecuten funciones, expuesto como servidor compatible con OpenAI.
-- Atención al cliente en japonés o chino en entornos embebidos: los tres idiomas soportados (en, zh, ja) cubren escenarios de asistencia en mercados asiáticos sin depender de la nube.
-- Procesamiento por lotes de descripciones y resúmenes en local: con memoria moderada (9 GB) y 30-32 tok/s en textos cortos, se pueden procesar documentos en lotes en equipos de escritorio con NPU.
-- Evaluación de técnicas de cuantización y decodificación especulativa en investigación: la inclusión de un modelo borrador DSpark y la métrica de KL frente al bf16 (mediana 0,03, media 0,11) permiten estudiar el impacto de la cuantización en modelos MoE sobre NPU.
+
+- Asistentes de escritorio local en portátiles Intel Lunar Lake o Panther Lake: el consumo de memoria ronda 9 GB y se ejecuta en la NPU, liberando GPU y CPU para otras tareas del sistema.
+- Automatización de tareas de programación en local: el soporte de tool calling y el modo de razonamiento permiten integrar el modelo en flujos de edición de código con verificación especulativa que alcanza 43-57 tokens por segundo.
+- Atención al cliente multilingüe en inglés, chino y japonés: las tasas de generación de 32 tokens por segundo con 256 tokens de contexto y 23 tokens por segundo con 4K encajan con diálogos conversacionales de soporte.
+- Procesamiento on-device de documentos confidenciales: al ejecutarse sin conexión en NPU, evita enviar datos a servicios en la nube, lo que es relevante en entornos regulados.
+- Integración en pipelines existentes mediante la API compatible con OpenAI de onw: permite sustituir un backend remoto por el modelo local sin reescribir el cliente.
+- Prototipado de agentes con herramientas en entornos de desarrollo con recursos limitados: el modelo de 2,5B activos mantiene latencias de 23-32 tokens por segundo con ventanas de hasta 4K tokens.
+- Investigación sobre cuantización de MoE: la variante documenta técnicas concretas (corrección del sesgo del router, GTPQ mixto, decodificación especulativa) útiles como referencia para replicar el pipeline.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son medidas de inferencia del propio modelo cuantizado:
 
-| Métrica | Contexto 256 | Contexto 1K | Contexto 4K |
-|---|---|---|---|
-| Generación de texto (tok/s) | ~32 | ~30 | ~23 |
-| Velocidad de ingesta de prompt (tok/s) | No disponible | ~660 (1K) | 500-580 (4K) |
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí reporta métricas de fidelidad frente al modelo base en bf16, medidas en Panther Lake sobre 160 puntos:
 
-| Métrica adicional | Valor |
+| Metrica | Valor |
 |---|---|
-| Generación en código y matemáticas (tok/s) | ~43-57 |
-| Memoria utilizada | ~9 GB |
-| Tamaño de descarga | ~8,1 GB |
-| KL frente al modelo bf16 (mediana / media, 160 puntos) | ~0,03 / ~0,11 |
-| Coincidencia de token top-1 frente a bf16 | ~90% |
-| Aceleración con DSpark (código y matemáticas) | 1,4 a 1,9x |
+| Divergencia KL (mediana) | Aproximadamente 0,03 |
+| Divergencia KL (media) | Aproximadamente 0,11 |
+| Coincidencia del token mas probable | Aproximadamente 90 % |
+
+Rendimiento de inferencia medido en Panther Lake (NPU 5010):
+
+| Escenario | Valor |
+|---|---|
+| Generacion de texto, contexto 256 | Aproximadamente 32 tok/s |
+| Generacion de texto, contexto 1K | Aproximadamente 30 tok/s |
+| Generacion de texto, contexto 4K | Aproximadamente 23 tok/s |
+| Codigo y calculo (con aciertos del borrador) | Aproximadamente 43-57 tok/s |
+| Prompt de 1K tokens (onw 3.23.0 o posterior) | Aproximadamente 1.360 tok/s |
+| Prompt de 4K tokens (onw 3.23.0 o posterior) | Aproximadamente 1.130 tok/s |
+| Memoria utilizada | Aproximadamente 9 GB |
 
 ## Requisitos de hardware
-- VRAM o memoria unificada estimada: aproximadamente 9 GB, según la información publicada.
-- Aceleración necesaria: NPU Intel Lunar Lake en adelante (NPU 3720). Para Meteor Lake y Arrow Lake (NPU 3720) se indica una versión INT4 alternativa (MiniCPM5-15B-A2.5B-onw).
-- GPU recomendadas: no aplica, es un formato específico para NPU; no se mencionan GPUs compatibles.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: aplicación onw 3.22.0 o superior (con servidor API compatible con OpenAI); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 32 tok/s en contexto 256, 30 tok/s en 1K, 23 tok/s en 4K, 43-57 tok/s en código, ~660 tok/s de prefill en 1K tokens, 500-580 tok/s en 4K.
-- La primera carga requiere una compilación para NPU de varios minutos; las cargas posteriores son más rápidas.
+
+- NPU Intel 5010 (Panther Lake) o posterior, obligatoriamente; la variante no funciona en NPU 3720 (Meteor Lake y Arrow Lake).
+- Para NPU 3720 existe una versión alternativa INT4 en https://huggingface.co/ryugyosoft/MiniCPM5-15B-A2.5B-onw.
+- Memoria necesaria: aproximadamente 9 GB; descarga de aproximadamente 8,1 GB.
+- No está diseñado para GPU convencionales: el formato de pesos es específico de NPU con formato propio de onw.
+- Software necesario: aplicación onw 3.22.0 o posterior, con mejoras de carga de prompt a partir de la 3.23.0; se recomienda revisar el README de onw (https://huggingface.co/ryugyosoft/onw).
+- Primera carga: la compilación para NPU tarda varios minutos; las cargas posteriores son más rápidas.
+- Latencias y rendimiento detallados en la sección de benchmarks; no hay mediciones en Lunar Lake.
+- Opciones de despliegue: aplicación onw con servidor integrado y API compatible con OpenAI; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
-No disponible. No se proporcionan datos de rendimiento de modelos comparables en la misma categoría.
 
-| Modelo | Parámetros | Contexto | Quantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Rendimiento disponible |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-nf4-onw (este modelo) | 15B / 2,5B activos | No disponible (≥4K) | NF4 + INT4 + INT8 | Apache 2.0 | NPU Intel Lunar Lake y posteriores |
-| MiniCPM5-15B-A2.5B (base) | 15B / 2,5B activos | No disponible | bf16 | Apache 2.0 | Hugging Face |
-| MiniCPM5-15B-A2.5B-onw (INT4) | 15B / 2,5B activos | No disponible | INT4 | Apache 2.0 | NPU Intel Meteor Lake y Arrow Lake |
-| MiniCPM5-15B-A2.5B-DSpark | No disponible | No disponible | bf16 | Apache 2.0 | Hugging Face |
+| MiniCPM5-15B-A2.5B-nf4-onw (este) | 15B totales, 2,5B activos | No disponible en la ficha; probado hasta 4K | NF4/INT4/INT8, NPU Intel con onw | Apache 2.0 | 23-57 tok/s en NPU 5010; KL mediana 0,03 |
+| openbmb/MiniCPM5-15B-A2.5B (base) | 15B totales, 2,5B activos | No disponible | bf16 | Apache 2.0 | Sin datos en la información disponible |
+| MiniCPM5-15B-A2.5B-onw (variante INT4) | 15B totales, 2,5B activos | No disponible | INT4, NPU 3720 (Meteor Lake, Arrow Lake) | Apache 2.0 | Sin datos en la información disponible |
+| openbmb/MiniCPM5-15B-A2.5B-DSpark (borrador) | No disponible | No disponible | No disponible | No disponible | Usado como modelo auxiliar; predicción de 7 tokens |
+
+No hay datos suficientes en la información proporcionada para comparar con otras familias de MoE de tamaño similar.
 
 ## Limitaciones y advertencias
-- Es un formato de pesos propietario de la aplicación onw, no estándar en GGUF ni safetensors, por lo que no se puede usar fuera de esa aplicación.
-- Restricción de hardware: solo funciona en NPU Intel Lunar Lake en adelante (NPU 3720); no es compatible con Meteor Lake ni Arrow Lake en esta versión NF4.
-- La cuantización introdujo una degradación medible: KL media ~0,11 frente al modelo bf16 y 90% de coincidencia top-1, lo que implica divergencias en generaciones largas o de alta precisión.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no disponible en la información proporcionada; el modelo base es de 15B, por lo que no debe asumirse su fiabilidad para tareas factuales críticas.
-- Idiomas soportados limitados a inglés, chino y japonés; no hay declaración sobre español u otros idiomas.
-- Licencia Apache 2.0, con `LICENSE` y `NOTICE` que documentan los cambios; uso comercial permitido, pero es obligatorio conservar avisos y atribuir.
-- La primera carga en NPU requiere varios minutos de compilación, lo que afecta a despliegues con arranque frecuente.
-- El dato de contexto máximo no está especificado en la información disponible.
-- La decodificación especulativa solo aporta aceleración significativa en código y matemáticas (1,4 a 1,9x); en japonés y chino la mejora es mínima.
+
+- Exclusivo de NPU 5010 o posterior: en NPU 3720 cambia el 10-30 % de los expertos seleccionados o no funciona; el autor remite a la variante INT4.
+- La cuantización NF4/INT4 introduce una divergencia respecto al modelo bf16 con KL media de 0,11, lo que implica degradación mensurable aunque modesta.
+- No hay mediciones de rendimiento en Lunar Lake; todas las cifras proceden de Panther Lake.
+- Idioma: solo inglés, chino y japonés; no se garantiza calidad en otros idiomas.
+- No se documenta la longitud máxima de contexto del modelo base en la ficha; las pruebas solo cubren hasta 4K tokens.
+- Riesgo de alucinación inherente a modelos de 15B; no se reportan métricas de benchmarks de seguridad o factibilidad que lo acoten.
+- El modelo de razonamiento interno usa etiquetas think, lo que puede aumentar la latencia y el número de tokens generados en producción si no se desactiva.
+- Dependencia fuerte de la aplicación onw y su versión: la API, la selección del modelo o la carga de prompts por bloques de 128 tokens cambian con la versión.
+- Primera carga con compilación de varios minutos: conviene precompilar en imagen de despliegue.
+- Licencia Apache 2.0 con NOTICE que documenta los cambios; requiere conservar avisos de atribución.
+- Repositorio con 58 descargas y 1 like: validación comunitaria mínima.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/ryugyosoft/MiniCPM5-15B-A2.5B-nf4-onw
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
 - Modelo borrador DSpark: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-DSpark
 - Aplicación onw: https://huggingface.co/ryugyosoft/onw
-- Versión INT4 para NPU 3720: https://huggingface.co/ryugyosoft/MiniCPM5-15B-A2.5B-onw
+- Variante INT4 para NPU 3720: https://huggingface.co/ryugyosoft/MiniCPM5-15B-A2.5B-onw
+- README en inglés citado en la ficha: README_en.md (dentro del repositorio)

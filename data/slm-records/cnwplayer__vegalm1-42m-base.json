@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/CNWPlayer__VegaLM1-42M-Base",
+  "slug": "slm-records-cnwplayer__vegalm1-42m-base",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/CNWPlayer__VegaLM1-42M-Base",
+  "created_at": "2026-12-31T21:04:50.000Z",
+  "updated_at": "2026-12-31T21:05:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "en",
+    "dataset:HuggingFaceCode/stack-v3-train",
+    "dataset:HuggingFaceFW/fineweb",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:wikimedia/wikipedia",
+    "dataset:mlfoundations/dclm-baseline-1.0",
+    "dataset:HuggingFaceTB/smollm-corpus",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 42054144,
+  "parameters_human": "42.1M",
+  "storage_bytes": 2103271186,
+  "storage_human": "2.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

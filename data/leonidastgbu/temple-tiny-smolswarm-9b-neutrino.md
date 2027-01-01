@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Temple-Tiny-SmolSwarm-9B-Neutrino (v2) es un ajuste fino derivado de HuggingFaceSwarms/SmolSwarm-9B con arquitectura `qwen3_5_text` (transformer de texto) y aproximadamente 3,82 mil millones de parámetros, publicado por el usuario LeonidasTGBU. Resuelve problemas de generación de texto conversacional y razonamiento en inglés sobre una base comprimida y cuantizada, reduciendo el footprint del checkpoint original en BF16 (17,9 GB) hasta 5,92 GB mediante la variante SuperTern-v3.5 (`vq4d_256`).
+Temple-Tiny-SmolSwarm-9B-Neutrino es una variante cuantizada y comprimida del modelo base SmolSwarm-9B, publicada por el usuario LeonidasTGBU bajo la etiqueta de la familia Temple Models. La ficha del repositorio lo identifica como una build "Neutrino SuperTern-v3.5" con codificación ternaria vectorial (vq4d_256) que reduce el peso a 5,92 GB, aproximadamente 3,03 veces menos que la versión BF16 y 1,74 veces menos que la variante NVFP4. El pipeline declarado es text-generation con arquitectura de la familia qwen3_5_text (etiqueta `qwen3_5_text`), y el checkpoint se distribuye en safetensors para la librería transformers.
 
-La relevancia inmediata del modelo es su doble objetivo: mantener el rendimiento del padre (`p3_wsp_dual_3r`, ARC-C 59,04 %, PIQA 80,20 %, WinoGrande 71,90 %, GSM8K 84,00 %) mientras reduce el tamaño del repo un 3,03x y añade sidecars de inferencia (drafters DFlash-2, WS-Loop k=3 y KV-QAT r18) que habilitan decodificación especulativa y estabilidad de contexto largo.
+El modelo está pensado para conversación y tareas de razonamiento, código y uso de herramientas en entornos con recursos limitados, ya que la compresión ternaria permite desplegarlo en GPUs de consumo. Incluye mecanismos declarados de calibración KV-QAT INT4, un drafter DFlash-2 para decodificación especulativa, un motor WS-Loop con k=3 y un gate Engram-v2. La licencia es Apache 2.0, lo que facilita el uso comercial.
 
-El ecosistema de etiquetas (`runa-os`, `temple-models`, `supertern-v3.5`, `dflash2`, `engram-v2`, `ws-loop`, `kv-qat`) revela que el modelo está pensado para un stack de serving propio del autor más que para uso genérico, aunque es compatible con `transformers` y `safetensors`.
+La relevancia actual radica en la combinación de compresión agresiva con evaluación publicada: el autor incluye resultados de benchmarks y recibos de verificación (ship gate) en el propio repositorio. No obstante, los resultados de la variante Neutrino caen de forma notable frente a las versiones BF16 y NVFP4 en los benchmarks que sí reporta, lo que conviene tener en cuenta antes de adoptarla en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de texto (`qwen3_5_text`) |
-| Parámetros totales | 3.823.849.984 (≈3,82 B) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | SuperTern-v3.5 `vq4d_256` (5,92 GB, 200 lineales cuantizadas, mean_cos 0,94736); NVFP4A16 / Super NVFP4 (10,29 GB, 128 lineales, mean_cos 0,99552); BF16 base de 17,91 GB |
-| Idiomas soportados | No disponible en la model card (los benchmarks son en inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 5,9 GB) |
+| Arquitectura | Transformer de la familia qwen3_5_text (etiqueta del repo); detalles internos no disponibles |
+| Parametros totales | 3.823.849.984 segun metadatos del Hub (el nombre comercial indica 9B; discrepancia no aclarada en la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible de forma explicita; se menciona una evaluacion "16K Long-Horizon" |
+| Tipos de cuantizacion | SuperTern-v3.5 ternario vectorial (vq4d_256), NVFP4A16, KV-QAT INT4 en capas de atencion completa |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea el backbone `qwen3_5_text` del repositorio base HuggingFaceSwarms/SmolSwarm-9B, un transformer de texto puro con aproximadamente 3,82 B de parámetros en los metadatos del Hub. El ajuste se realizó mediante un LoRA BF16 de rango 16 sobre `Riemann-8K-SFT` con anclaje KL (`kl_beta=0.15`, mejor paso 15) y un *soup merge* FP32 con alpha óptimo de 0,55, partiendo del checkpoint canónico `LeonidasTGBU/Temple-Tiny-SmolSwarm-9B-Complete` (`p3_wsp_dual_3r`).
+La model card no describe la arquitectura interna del modelo base SmolSwarm-9B mas alla de la etiqueta `qwen3_5_text`, por lo que no se dispone de detalles sobre numero de capas, atencion, MLP ni cabeceras. Si se indica que el checkpoint final incorpora varias palancas tecnicas aplicadas de forma secuencial: un ajuste KL-LoRA "Riemann-8K" con mezcla de pesos en FP32 (alpha=0.55, delta_test_nll=-0.08887, true_test_kl=0.03704), una calibracion KV-QAT INT4 en las 8 capas de atencion completa (kv_int4_kl_vs_bf16=0.00755), un gate Engram-v2 en capa L2 (on < off < shuf), un drafter DFlash-2 para decodificacion especulativa y un motor WS-Loop con k=3. La card tambien menciona una matriz de palancas "S6 Live Lever Matrix" y una compresion final a NVFP4A16 (10,29 GB, n_drift=0) y a SuperTern-v3.5 Neutrino (5,92 GB, mean_cos=0.94736).
 
-Sobre esa base se aplicaron técnicas de compresión y componentes auxiliares propios: cuantización SuperTern-v3.5 (`vq4d_256` sobre 200 lineales), una variante NVFP4A16 por separado, un drafter oculto DFlash-2 (`dflash_drafter.pt`, MSE de 3,48103 a 0,06055), un sidecar WS-Loop k=3 (`ws_loop_sidecar.safetensors`, NLL de 0,45779 a 0,37187) y un sidecar KV-QAT `r18` de 13,15 MB con 71 tensores. Además, la compuerta causal en vivo de Engram-v2 reporta valores L2 de 0,12902 / 0,45790 / 0,39961 en modo on/off/shuf, lo que confirma causalidad estricta con 446 aciertos. No se documenta composición del dataset ni uso de RLHF/DPO.
+No se informa del numero de tokens de entrenamiento, de la composicion del dataset ni de si hubo RLHF o DPO. Tampoco se detalla el procedimiento completo de cuantizacion ternaria, mas alla de la referencia a vq4d_256 y al coseno medio de 0.94736. El autor declara que el modelo supera un "Ship Gate" ejecutado con `verify_ship_gate.py --on --require-nvfp4 --require-ternary --require-5bench` con 0 fallos y la bandera `eval.strict_e2e_ship_gate_v1`, pero no se aportan los criterios exactos de dicho gate.
 
 ## Capacidades
 
-- Generación de texto conversacional en turnos múltiples sobre la base `SmolSwarm-9B`.
-- Razonamiento de sentido común y conocimiento general (ARC-Challenge, PIQA, WinoGrande).
-- Razonamiento matemático de nivel escolar (GSM8K, 84,00 % en smoke de 50 casos).
-- Seguimiento de instrucciones evaluado en el padre (IFEval 46,77 %, no reevaluado en v2).
-- Múltiples variantes cuantizadas (SuperTern-v3.5 y NVFP4A16) para reducir memoria sin retrain.
-- Sidecars opcionales de decodificación especulativa (DFlash-2) y estabilidad de memoria (KV-QAT, WS-Loop).
-- Tool calling, agentes, visión y audio: no disponibles en la información proporcionada.
-- Multilingüe: no disponible, no se documentan idiomas.
+- Generacion de texto conversacional, segun el pipeline y el tag `conversational`.
+- Razonamiento y conocimiento general evaluados con ARC-Challenge y GPQA-Diamond.
+- Matematicas de nivel escolar evaluadas con GSM8K.
+- Generacion de codigo evaluada con HumanEval+ y MBPP+.
+- Seguimiento de instrucciones evaluado con IFEval (prompt-strict e inst-strict).
+- Uso de herramientas (tool calling) evaluado con BFCL, con 100,00% en el split de 40 casos en las variantes BF16 y NVFP4.
+- Decodificacion especulativa mediante el drafter DFlash-2 declarado en la card.
+- Modo de razonamiento por bloques de "etiquetas think": no se menciona explicitamente en la informacion disponible.
+- Capacidades de vision o audio: no disponibles.
+- Soporte multilingue: no disponible.
 
 ## Casos de uso
 
-- Chat conversacional ligero en local: gracias a un checkpoint cuantizado de 5,92 GB, puede ejecutarse en una RTX 3090/4090 con margen para contexto y batch moderado, cubriendo diálogos en turnos cortos en inglés.
-- Asistentes embebidos en dispositivos de borde: la variante SuperTern-v3.5 reduce un 3,03x el tamaño BF16 y permite despliegue en GPUs de 8-12 GB mediante llama.cpp u Ollama si se generan GGUF compatibles (no se ofrecen de serie).
-- Razonamiento matemático asistido: con 84,00 % en GSM8K (smoke de 50 casos) puede servir de corrector y generador de soluciones paso a paso en herramientas educativas de baja latencia.
-- Evaluación de pipelines de cuantización: útil como caso de estudio para desarrolladores que comparan SuperTern-v3.5 frente a NVFP4A16 (mean_cos 0,94736 frente a 0,99552) en la misma arquitectura.
-- Generación especulativa acelerada: el drafter DFlash-2 permite integrar decodificación especulativa en servicios propios con vLLM/HF transformers, reduciendo la latencia en tareas repetitivas.
-- Investigación sobre text-generation con coherencia controlada: la compuerta P2 Coherency (8/8 PASS, 0 leaks) y el test held-out de Riemann-8K-SFT (NLL 1,81638) permiten reproducciones reproducibles para estudios de SFT con anclaje KL.
+- Asistente conversacional en local: el modelo esta etiquetado como `conversational` y cabe en 5,92 GB, por lo que puede desplegarse en un equipo de sobremesa con GPU de gama media para un chatbot personal o interno sin envio de datos a terceros.
+- Generacion de codigo en entornos con VRAM limitada: con 77,44% en HumanEval+ (BF16) y 73,17% (NVFP4), la variante BF16 o NVFP4 es la adecuada para autocompletado o generacion de funciones en un IDE; la Neutrino, con su compresion ternaria, seria mas indicada si la prioridad es el espacio en disco, aceptando la perdida de calidad reportada.
+- Automatizacion de llamadas a herramientas (function calling): el modelo obtiene 100,00% en BFCL (40 casos) en BF16 y NVFP4, lo que lo hace apto para agentes que consultan APIs o bases de datos en flujos de un solo paso.
+- Clasificacion y respuesta a preguntas sobre conocimiento general: los resultados de ARC-Challenge (58,87%-59,47%) y GPQA-Diamond (44,95%-45,45%) indican un nivel de razonamiento medio, util para preguntas frecuentes o busqueda aumentada con documentos.
+- Evaluacion e investigacion de tecnicas de cuantizacion: el repositorio incluye recibos SHA-256 de benchmarks comparando BF16, NVFP4 y SuperTern-v3.5, lo que resulta valioso para estudiar el impacto de la cuantizacion ternaria en tareas especificas.
+- Filtrado y resumen de textos largos: la evaluacion "16K Long-Horizon" sugiere soporte de contextos extensos, aunque el resultado reportado es moderado (37,50% en pruebas pequenas), por lo que conviene validarlo en el caso concreto antes de depender de ello.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / métrica | Gen-0 base (`SmolSwarm-9B`) | Padre (`p3_wsp_dual_3r`) | v2 (Neutrino) | Delta v2 vs Padre |
-|---|---:|---:|---:|---:|
-| ARC-Challenge (`acc_norm`) | 56,66 % | 59,04 % | 59,13 % | +0,09 pp |
-| ARC-Challenge (`acc`) | 54,86 % | 58,36 % | 57,51 % | −0,85 pp |
-| PIQA (`acc_norm`) | No disponible | 80,20 % | 80,30 % | +0,10 pp |
-| WinoGrande (`acc`) | No disponible | 71,90 % | 71,98 % | +0,08 pp |
-| Macro 3 benchmarks | No disponible | 70,38 % | 70,47 % | +0,09 pp |
-| GSM8K smoke (`limit=50`, flex) | No disponible | 84,00 % | 84,00 % | +0,00 pp (padre full: 81,65 %) |
-| Riemann-8K-SFT Test NLL | No disponible | 1,90525 | 1,81638 | −0,08887 NLL (KL 0,03704, alpha 0,55) |
-| Engram-v2 L2 causal (on / shuf / off) | No disponible | No disponible | 0,12902 / 0,39961 / 0,45790 | 446 hits; orden causal estricto |
-| DFlash-2 Drafter MSE | No disponible | No disponible | 3,48103 → 0,06055 | Converge |
-| WS-Loop k=3 NLL | No disponible | No disponible | 0,45779 → 0,37187 | Sidecar calibrado, `passed=True` |
-| NVFP4A16 tamaño | 17,908 GB (BF16) | — | 10,287 GB | 1,74x menor, mean_cos 0,99552 |
-| SuperTern-v3.5 (`vq4d_256`) tamaño | 17,908 GB (BF16) | — | 5,920 GB | 3,03x menor, mean_cos 0,94736 |
+| Benchmark (split completo) | v2 Complete (BF16) | v2 Super (NVFP4) | v2 Neutrino (SuperTern-v3.5) |
+|---|---:|---:|---:|
+| ARC-Challenge (1172, acc_norm) | 58,87% | 59,47% | 26,37% |
+| GPQA-Diamond (198, acc) | 44,95% | 45,45% | 24,75% |
+| GSM8K (1319, strict-match) | 88,78% | 87,04% | no disponible |
+| IFEval (541, prompt-strict / inst-strict) | 81,70% / 87,41% | 82,62% / 88,49% | no disponible |
+| HumanEval+ (164, pass@1) | 77,44% | 73,17% | no disponible |
+| MBPP+ (378, pass@1) | 69,84% | 66,67% | no disponible |
+| BFCL Tool-Calling (40) | 100,00% | 100,00% | no disponible |
+| Coherency v2 (64 pruebas, fugas) | 93,75% (0 fugas, PASS) | 90,62% (0 fugas, PASS) | smoke=False |
+| 16K Long-Horizon (pequeno, 4 familias) | 37,50% | 37,50% | no disponible |
+
+Los datos provienen de la model card del autor; los recibos JSON y las sumas SHA-256 estan incluidos en el repositorio bajo `receipts/` y `SHA256SUMS.txt`, pero no se han verificado de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 6 GB para la variante SuperTern-v3.5 (`vq4d_256`, 5,92 GB de pesos), ~10,3 GB para NVFP4A16, ~17,9 GB para BF16; añadir 1-2 GB de overhead para KV-cache y activaciones.
-- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090 (variante `vq4d_256` sin problemas); L40S, A6000 y A100-40GB para BF16 o batch grande; NVFP4A16 requiere soporte nativo NVFP4 para máximo rendimiento.
-- Compatibilidad con GPU de consumo: sí en RTX 4090/3090 (24 GB) y en tarjetas de 16 GB; en 12 GB solo con la cuantización SuperTern y contexto corto; en 8 GB con cuantizaciones adicionales no oficiales.
-- Opciones de despliegue: `transformers` (safetensors es el formato nativo), vLLM/TGI como backends generales de safetensors; llama.cpp/Ollama solo si se generan GGUF a partir de los pesos (no publicados en el repo).
-- Latencia y throughput: no publicados; el drafter DFlash-2 sugiere soporte de decodificación especulativa, pero no se reportan tokens por segundo ni ms por token.
+- VRAM estimada para inferencia: aproximadamente 12-14 GB en BF16 segun el tamano del repo (5,9 GB) y los metadatos de pesos; entre 6 y 8 GB para NVFP4 (checkpoint de 10,29 GB en disco, con pesos de 4 bits); el checkpoint SuperTern-v3.5 ocupa 5,92 GB en disco, aunque no se especifica si la decodificacion ternaria aun requiere descomprimir a BF16 en memoria.
+- GPUs recomendadas: no se indican en la informacion disponible. Por tamano, una RTX 4090 (24 GB) o una L40S (48 GB) son opciones razonables para BF16, y una RTX 4080/4070 Ti Super (16 GB) para NVFP4.
+- Cabida en GPU de consumo: la variante Neutrino (5,92 GB) deberia caber en GPUs de 8 GB o superiores si la decompresion se hace por bloques; la variante NVFP4 lo hace comodamente en 16 GB; la BF16 requiere 12 GB o mas.
+- Opciones de despliegue: transformers, biblioteca declarada en el repo. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, aunque el tag `endpoints_compatible` sugiere uso en endpoints gestionados.
+- Latencia y throughput: no disponibles. La model card menciona un drafter DFlash-2 y el motor WS-Loop k=3, pero no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Temple-Tiny-SmolSwarm-9B-Neutrino (v2) | ≈3,82 B | No disponible | ARC-C 59,13 %; PIQA 80,30 %; WinoGrande 71,98 %; GSM8K 84 % (smoke) | Apache 2.0 | Hugging Face |
-| SmolSwarm-9B (Gen-0 base) | ≈3,82 B | No disponible | ARC-C 56,66 %; GSM8K no disponible | Apache 2.0 (según repo base) | Hugging Face |
-| Temple-Tiny-SmolSwarm-9B-Complete (`p3_wsp_dual_3r`) | ≈3,82 B | No disponible | ARC-C 59,04 %; PIQA 80,20 %; WinoGrande 71,90 %; GSM8K 81,65 % full | Apache 2.0 | Hugging Face |
-| Alternativas de tamaño parecido (Qwen3-4B, Gemma 3 4B, Llama 3.2 3B) | 3-4 B | 8K-128K | no disponible en la información suministrada | Varía por modelo | Hugging Face |
+| Modelo | Parametros (Hub) | Contexto | Licencia | Resultado clave | Disponibilidad |
+|---|---|---|---|---|---|
+| Temple-Tiny-SmolSwarm-9B-Neutrino (SuperTern-v3.5) | 3.823.849.984 | no disponible | apache-2.0 | ARC 26,37%, GPQA 24,75% | Safetensors, 5,92 GB |
+| SmolSwarm-9B (base, variante BF16 descrita en la card) | no disponible | no disponible | apache-2.0 (heredada segun el repo) | ARC 58,87%, GPQA 44,95% | Scripts/repo del autor |
+| SmolSwarm-9B (variante NVFP4) | no disponible | no disponible | apache-2.0 | ARC 59,47%, GPQA 45,45% | Safetensors, 10,29 GB |
 
-Las alternativas comerciales solo se citan como referencia de categoría; no hay cifras comparables verificadas en la información proporcionada.
+Dado que las tres variantes provienen del mismo autor y no hay datos publicados de la familia SmolSwarm en el repositorio accedido, la comparativa con modelos externos (por ejemplo, Llama o Qwen de tamano equivalente) queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; el modelo base es conversacional en inglés y su dataset de entrenamiento no se describe, así que el riesgo de sesgo no está caracterizado.
-- Alucinación: sin datos de evaluación de fidelidad ni de calibración; los resultados ARC/PIQA/WinoGrande moderados (69-80 %) no garantizan fiabilidad en producción.
-- Idiomas: la model card no declara idiomas soportados; los benchmarks son en inglés y no hay resultados multilingües.
-- Contexto: la longitud máxima no se especifica en los metadatos ni en la card; asumir ventanas cortas hasta verificación empírica.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no acompaña carta de exención de responsabilidad ni evaluación de seguridad; revisar los sidecars (`kv_qat_fhead_sidecar.safetensors`, `ws_loop_sidecar.safetensors`, `dflash_drafter.pt`) como artefactos experimentales.
-- Variantes cuantizadas: SuperTern-v3.5 (`mean_cos` 0,94736) degrada más que NVFP4A16 (0,99552); usar la variante `vq4d_256` con cautela en tareas sensibles a exactitud.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin señales de uso comunitario ni pruebas independientes; el modelo está recién publicado (creado y actualizado el 2026-12-29).
-- El nombre del repo indica "9B" pero los metadatos del Hub reportan 3,82 B de parámetros totales; interpretar las referencias a "9B" del autor como etiqueta del proyecto, no como cifra real de parámetros.
-- Riesgo de drifting entre checkpoints: v2 se basa en `p3_wsp_dual_3r`, un checkpoint derivado; conviene anclar las evaluaciones a los receipts incluidos (`smolswarm_9b_v2_complete_receipt.json`, `coherency_v2_merged.json`, `h2h_eval_summary.json`).
+- La compresion SuperTern-v3.5 implica una perdida significativa de calidad: ARC-Challenge cae de 58,87% (BF16) a 26,37% y GPQA-Diamond de 44,95% a 24,75%, y la prueba de coherencia marca smoke=False.
+- No se publican resultados de GSM8K, HumanEval+, MBPP+, IFEval ni BFCL para la variante Neutrino, por lo que su comportamiento en codigo, matematicas y tool calling no es evaluable.
+- Discrepancia entre el nombre comercial "9B" y los metadatos del Hub (3.823.849.984 parametros), sin explicacion en la card.
+- Riesgo de alucinacion y sesgos: no se aporta informacion sobre sesgos evaluados, filtro de datos de entrenamiento ni over-refusal.
+- Idiomas soportados: no disponibles, por lo que no se recomienda uso multilingue sin pruebas previas.
+- Licencia Apache 2.0, permisiva para uso comercial, pero conviene verificar la cadena de licencias heredadas del modelo base `HuggingFaceSwarms/SmolSwarm-9B`.
+- El modelo tiene muy pocas descargas y likes (81 y 1 a fecha de la actualizacion), sin revisores externos conocidos; los benchmarks son autoinformados.
+- La presencia de un "Ship Gate" y recibos internos no equivale a validacion independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Tiny-SmolSwarm-9B-Neutrino
+- https://huggingface.co/LeonidasTGBU/Temple-Tiny-SmolSwarm-9B-Neutrino
 - Modelo base: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
-- Checkpoint padre completo: https://huggingface.co/LeonidasTGBU/Temple-Tiny-SmolSwarm-9B-Complete
-- Receipts citados en la card: `smolswarm_9b_v2_complete_receipt.json`, `coherency_v2_merged.json`, `coherency_v2_merged.md`, `h2h_eval_summary.json` (archivos del repo del modelo)
-- Otros enlaces (papers, blogs, demos): no disponibles en la información proporcionada.
+- No se han encontrado papers, blogs, demos ni repositorios adicionales en la informacion disponible.

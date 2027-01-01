@@ -2,111 +2,112 @@
 
 ## Resumen
 
-HSVC-Base-48k v3 (identificador `IAHispano/HSVC-Base-48k_v3_21M`) es un modelo compacto de conversión de voz y de voz cantada (voice conversion y singing voice conversion) desarrollado por IAHispano. Convierte audio de una voz fuente en audio de una voz objetivo preservando el contenido lingüístico y la melodía, y opera de forma universal a 48 kHz con adaptación de frecuencia de muestreo entre 16 y 48 kHz. Está pensado como modelo base preentrenado para las herramientas Applio y HSVC del mismo autor.
+HSVC-Base-48k v3 (`HSVC-Base-48k_v3_21M`) es un modelo preentrenado de conversión de voz (voice conversion) y conversión de voz cantada (singing voice conversion) a 48 kHz, desarrollado por IAHispano. Se distribuye como checkpoint universal multi-hablante y multilingüe para los proyectos Applio y HSVC, con el objetivo de transformar el timbre de una grabación de voz hacia el de un hablante o cantante objetivo preservando el contenido fonético y el contorno de tono.
 
-El modelo es deliberadamente pequeño: 21,33 millones de parámetros en el generador (18,46 M en el núcleo más un banco de timbre de 661 posiciones), lo que permite inferencia en tiempo real y despliegue en GPU de consumo. Se entrenó sobre 755,97 horas de audio en 15 idiomas con 597 hablantes y cantantes, y su licencia MIT facilita el uso comercial y la experimentación.
+El modelo tiene 21,33 millones de parámetros en el generador (18,46 M en el núcleo más un banco de timbre de 661 posiciones) y se entrenó sobre 755,97 horas de audio a 48 kHz procedentes de 597 hablantes y cantantes en 15 idiomas. Su interés actual radica en que combina un tamaño muy reducido (81,5 MB en FP32) con una velocidad de 84,5× tiempo real en una RTX 3060 Ti, lo que permite tanto procesado offline como streaming en vivo con chunks de 80 ms.
 
-Su relevancia reside en la combinación de huella mínima, latencia de streaming baja (9,8–9,9 ms p50 por bloque de 80 ms) y una limpieza espectral medida muy superior a la de su versión anterior, lo que lo hace útil como base para fine-tuning por hablante en pipelines de conversión de voz en producción.
+Esta versión v3 se conserva como checkpoint archivado emparejado con `HSTTS-Base-48k_v3_31M`; el propio autor recomienda usar la v5 para proyectos nuevos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HSVC-Base (generador de conversion de voz armonico-espectral, `use_spec_res=False`); discriminador `DualDomainDiscriminator` solo en entrenamiento |
-| Parametros totales | 21,33 M en el generador (18,46 M nucleo + banco de timbre de 661 posiciones); 10,99 M en el discriminador |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo audio-audio, procesa por bloques; streaming en bloques de 80 ms) |
-| Tipos de cuantizacion | FP32 (generador y discriminador) y FP16 (generador) |
-| Idiomas soportados | 15 idiomas en el corpus de entrenamiento (lista no detallada en la informacion disponible) |
+| Arquitectura | HSVC-Base (Harmonic-Spectral Voice Conversion), `use_spec_res=False`; generador + `DualDomainDiscriminator` en entrenamiento |
+| Parametros totales | 21,33 M (generador: 18,46 M de núcleo + banco de timbre de 661 posiciones); discriminador aparte de 10,99 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio-audio, no de texto; opera sobre ventanas de audio de 80 ms en streaming) |
+| Tipos de cuantizacion | No disponible; se ofrecen pesos FP32 y FP16 |
+| Idiomas soportados | No disponible en la model card; el corpus de entrenamiento cubre 15 idiomas |
 | Licencia | MIT |
-| Formato de pesos | `.pth` (PyTorch): `HSVC-Base-48k_v3_21M.pth` (FP32, 81,5 MB), `HSVC-Base-48k_v3_21M_fp16.pth` (FP16, 40,8 MB), `HSVC-Base-48k_v3_21M_d.pth` (discriminador FP32, 42,0 MB) |
+| Formato de pesos | `.pth` (PyTorch): `HSVC-Base-48k_v3_21M.pth` (FP32, 81,5 MB), `HSVC-Base-48k_v3_21M_fp16.pth` (FP16, 40,8 MB), `HSVC-Base-48k_v3_21M_d.pth` (discriminador, 42,0 MB) |
 
 ## Arquitectura y entrenamiento
 
-El generador es un modelo HSVC-Base de conversión de voz armonico-espectral que no utiliza `spec_res` desde el primer paso de entrenamiento. Incorpora un banco de timbre de 661 posiciones que actua como condicionamiento de identidad del hablante, y realiza adaptacion universal de frecuencia de muestreo en un unico checkpoint para el rango de 16 a 48 kHz. La extraccion de contenido linguistico se apoya en ContentVec con un anclaje fonetico reforzado, y la extraccion de tono combina RMVPE y SwiftF0 en un esquema hibrido calibrado. El entrenamiento usa un discriminador `DualDomainDiscriminator` con supervision de banda completa sobre intercambios entre hablantes (`y_swap`) y guardas de inclinacion espectral en 4–8 kHz y 8–20 kHz.
+HSVC-Base es una arquitectura de conversión de voz de dominio armónico-espectral con adaptación universal de frecuencia de muestreo entre 16 kHz y 48 kHz desde un único checkpoint. Incorpora un banco de timbre de 661 posiciones para condicionar la identidad del hablante objetivo y un anclaje fonético basado en ContentVec. El entrenamiento utiliza extracción de tono híbrida calibrada (RMVPE + SwiftF0), filtro paso alto de 45 Hz de fase cero y calibración RMS activa sobre el corpus.
 
-El corpus de preentrenamiento es `blaise-tk/hsvc-48k-flac-756h`, con 755,97 horas totales: 729,80 h de entrenamiento con 597 hablantes y cantantes en 15 idiomas, mas 21,81 h de hablantes no vistos estrictamente disjuntos como holdout. El preprocesado aplica un filtro paso alto de fase cero a 45 Hz, calibracion de RMS activo y extraccion de tono hibrida. El entrenamiento consta de una etapa 1 de 250k pasos y una etapa 2 de 250k a 350k, con supresion del suelo de silencio en intercambios (factor 25,0) y preservacion de F0 por fotograma para eliminar el doblaje de octava entre registros y los picos glotales en alta frecuencia. El pulido v3.1 anade 5.000 pasos con anclaje ContentVec mas fuerte (peso 14,0, hinge 0,89), restauracion de clips suaves y susurrados, aumento de ganancia asimetrico de [-12, +4] dB y robustez frente a desenfoque temporal de ContentVec.
+El corpus de preentrenamiento es `IAHispano/hsvc-48k-flac-756h`, con 755,97 horas en FLAC a 48 kHz (729,80 h de entrenamiento repartidas en 597 hablantes y cantantes de 15 idiomas, más 21,81 h de hablantes de retención estrictamente disjuntos). El entrenamiento se estructuró en Stage 1 (250k pasos) y Stage 2 (250k → 350k) con supervisión de un `DualDomainDiscriminator` de banda completa sobre intercambios entre hablantes desconectados (`y_swap`), guardas de inclinación espectral en 4–8 kHz y 8–20 kHz, supresión del suelo de silencio en intercambios con factor 25,0 y preservación por frame del F0 fundamental. Sobre esa base se aplicó un pulido `v3.1` de 5.000 pasos adicionales con anclaje fonético ContentVec reforzado (peso 14,0, hinge 0,89), recuperación de clips suaves o susurrados, aumento asimétrico de ganancia en `[-12, +4] dB` y robustez frente al arrastre temporal de ContentVec.
 
 ## Capacidades
 
-- Conversion de voz (voice conversion) entre hablantes, preservando contenido linguistico y prosodia.
-- Conversion de voz cantada (singing voice conversion), con preservacion de la melodia y del F0 por fotograma.
-- Conversion universal multi-hablante y multilingue: un unico checkpoint cubre 15 idiomas y 661 posiciones de timbre.
-- Adaptacion de frecuencia de muestreo en un solo checkpoint para audio de entrada de 16 a 48 kHz.
-- Inferencia en streaming con bloques de 80 ms, apta para conversion en tiempo real.
-- Robustez frente a microfonos de banda limitada y grabaciones ruidosas o susurradas.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente audio-a-audio.
+- Conversión de voz (voice conversion) de audio a audio a 48 kHz, preservando el contenido fonético y el contorno de tono.
+- Conversión de voz cantada (singing voice conversion), entrenada sobre un corpus que incluye cantantes.
+- Cambio de timbre multi-hablante mediante banco de timbre de 661 posiciones, con identidad objetivo seleccionable.
+- Adaptación de frecuencia de muestreo desde un único checkpoint entre 16 kHz y 48 kHz.
+- Streaming en vivo por chunks de 80 ms, además de procesado offline.
+- Extracción y preservación de pitch (F0) con extracción híbrida RMVPE + SwiftF0.
+- Capacidades multilingües: el corpus cubre 15 idiomas, aunque la model card no detalla la lista.
+- Integración con Applio y la librería `hsvc` instalable por PyPI.
+- No es un modelo de texto: no ofrece generación de texto, razonamiento, código, tool calling ni capacidades de agentes.
 
 ## Casos de uso
 
-- Fine-tuning por hablante para clonacion de voz controlada: el modelo base se reentrena 30 epocas sobre un hablante objetivo (se reporta `VCTK p225`) y sirve como punto de partida con convergencia rapida gracias a sus 21,33 M de parametros.
-- Conversion de voz en tiempo real en aplicaciones de comunicacion: con 9,8–9,9 ms p50 por bloque de 80 ms y 1.000 MB de VRAM en streaming, cabe en una GPU de consumo y permite latencia interactiva.
-- Produccion musical y doblaje de voz cantada: la preservacion de F0 por fotograma y la limpieza espectral (0,41 dB de peine a 200 Hz) lo hacen adecuado para sustituir la voz de una maqueta por la de un cantante objetivo sin perder la melodia.
-- Localizacion de contenido audiovisual: al cubrir 15 idiomas y adaptarse a 16–48 kHz, puede normalizar y convertir voces de material diverso antes de doblaje o postproduccion.
-- Preprocesado de datasets de voz: conversion de hablantes para aumentar la diversidad de un corpus de entrenamiento manteniendo el contenido fonetico (CV fonetico de 0,9323 en fine-tuning).
-- Prototipado e investigacion en conversion de voz: licencia MIT y pesos pequenos (40,8 MB en FP16) permiten iterar en portatiles o en una sola GPU sin infraestructura dedicada.
-- Restauracion de grabaciones con microfono limitado: la mejora medida en `mic_bandlimit` (+1,2 frente a v2) lo hace util para homogeneizar audio de campo.
+- **Producción musical y covers de voz cantada:** el modelo convierte una pista vocal cantada a la voz de otro cantante preservando afinación y letra, apoyándose en el entrenamiento específico de singing voice conversion y en la preservación por frame del F0.
+- **Doblaje y localización con voz de actor consistente:** permite reutilizar el timbre de un actor en múltiples tomas o idiomas manteniendo su identidad vocal; el banco de timbre de 661 posiciones facilita fijar una voz objetivo concreta.
+- **Streaming en vivo para avatares y VTubers:** con 9,8–9,9 ms p50 por chunk de 80 ms en una RTX 3060 Ti, el modelo encaja en tuberías de audio en tiempo real con latencia de un chunk.
+- **Anonimización o transformación de voz en plataformas:** al ser multi-hablante y llegar a 16 kHz desde el mismo checkpoint, puede aplicarse como paso de privatización sobre audio de baja calidad sin reentrenar.
+- **Ajuste fino con pocos datos para voces nuevas:** el autor reporta resultados de fine-tuning de 30 épocas sobre un hablante no visto de VCTK (p225) con VC Score 74,84, CV Phonetic 0,9323 y Pitch F1 0,8531, lo que lo hace viable para personalización rápida.
+- **Investigación en conversión de voz:** al publicarse paper, código, checksums y benchmarks reproducibles bajo licencia MIT, sirve como línea base compacta para comparar técnicas de conversión armónico-espectral.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (810 conversiones por modelo x 9 corpus no vistos x 5 condiciones):
+Los datos provienen del resumen de benchmarks del autor (810 conversiones por modelo × 9 corpus no vistos × 5 condiciones):
 
-| Metrica | HSVC-Base-48k v3 | v2 | Diferencia |
+| Metrica | HSVC v3 | HSVC v2 | Diferencia |
 |---|---|---|---|
-| Pitch F1@50c (offline) | 0,797 (13,8 cents) | 0,780 (15,5 cents) | +0,017 / -1,7 cents |
-| Pitch F1@50c (streaming) | 0,803 (13,7 cents) | no disponible | no disponible |
-| Cambio de identidad de hablante (WavLM-SV) | +0,076 (objetivo 0,817) | +0,066 (objetivo 0,811) | +15% mas fuerte |
-| Peine espectral a 200 Hz | 0,41 dB | 1,41 dB | 3,4x mas limpio |
-| Suelo de silencio digital | -240,0 dBFS | no disponible | no disponible |
-| Corpus no visto UK | 76,2 | 73,8 | +2,4 |
-| Corpus no visto espanol | 71,3 (streaming 71,8) | 69,5 | +1,8 |
-| Microfono de banda limitada | 73,5 | 72,3 | +1,2 |
-| `ears_shout` | no disponible | no disponible | +0,4 |
-| `ears_speech` | no disponible | no disponible | +0,3 |
+| Pitch F1@50c | 0,797 (13,8 cents de error mediano) | 0,780 (15,5 cents) | +0,017 (-1,7 cents) |
+| Pitch F1@50c en streaming | 0,803 (13,7 cents) | No disponible | No disponible |
+| Speaker Identity Shift (WavLM-SV) | +0,076 (SV Target 0,817) | +0,066 (SV Target 0,811) | +15 % de conversión |
+| Comb prominence en barrido a 200 Hz | 0,41 dB | 1,41 dB | 3,4× más limpio |
+| Suelo de silencio digital | -240,0 dBFS | No disponible | No disponible |
+| Fine-tuning 30 épocas, VCTK p225: VC Score | 74,84 | 74,07 | +0,77 |
+| Fine-tuning 30 épocas, VCTK p225: CV Phonetic | 0,9323 | No disponible | No disponible |
+| Fine-tuning 30 épocas, VCTK p225: Pitch F1 | 0,8531 (9,70 cents) | No disponible | No disponible |
+| Fine-tuning 30 épocas, VCTK p225: RMS | 0,9257 | No disponible | No disponible |
+| Clicks en alta frecuencia | 1 | 5 | -80 % |
 
-Fine-tuning equiparado de 30 epocas sobre hablante no visto (`VCTK p225`, fuentes limpias):
-
-| Metrica | v3 | v2 |
-|---|---|---|
-| VC Score | 74,84 | 74,07 |
-| CV fonetico | 0,9323 | 0,9258 |
-| Pitch F1 | 0,8531 (9,70 cents) | 0,8399 (11,08 cents) |
-| RMS | 0,9257 | 0,9175 |
-| Clics en alta frecuencia | 1 | 5 |
-| Peine a 200 Hz | 2,08 dB | 2,21 dB |
+El autor remite a `BENCHMARK.md` para el ranking completo de 9 modelos, intervalos de confianza bootstrap al 95 % y tests de Wilcoxon con corrección Holm-Bonferroni.
 
 ## Requisitos de hardware
 
-- VRAM: 1.000 MB en modo streaming y 1.639 MB en modo offline (medido en RTX 3060 Ti).
-- GPU recomendadas: RTX 3060 Ti o superior para las cifras reportadas; cualquier GPU con al menos 2 GB de VRAM deberia cubrir el modo offline.
-- Cabe en GPU de consumo: si, con 40,8 MB de pesos FP16 y 1–1,7 GB de VRAM.
-- Despliegue: Applio (https://github.com/IAHispano/Applio) y HSVC (https://github.com/IAHispano/HSVC); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son para modelos de texto).
-- Rendimiento: 84,5x tiempo real en modo offline y 9,8–9,9 ms p50 por bloque de 80 ms en streaming (RTX 3060 Ti).
+- **VRAM estimada:** 1.000 MB en modo streaming y 1.639 MB en modo offline (medido en RTX 3060 Ti, FP32).
+- **GPU recomendadas:** corre en RTX 3060 Ti; no se reportan requisitos para A100, H100 ni RTX 4090, pero por tamaño de pesos (81,5 MB en FP32, 40,8 MB en FP16) cualquier GPU consumer con 2 GB de VRAM es suficiente.
+- **Consumer GPU:** sí, cabe en GPUs de gama media y baja; el límite práctico es la VRAM de 1.639 MB en offline.
+- **Opciones de despliegue:** librería `hsvc` vía `pip install hsvc`, repositorio HSVC y Applio; no se menciona integración con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de audio-audio.
+- **Latencia y throughput:** 84,5× tiempo real en offline; 9,8–9,9 ms p50 por chunk de 80 ms en streaming con RTX 3060 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / muestreo | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HSVC-Base-48k v3 | 21,33 M (generador) | 16–48 kHz, bloques de 80 ms | Pitch F1 0,797; peine 0,41 dB | MIT | Hugging Face |
-| HSVC-Base-48k v2 | no disponible | no disponible | Pitch F1 0,780; peine 1,41 dB | no disponible | no disponible (referencia interna) |
-| Otros modelos de voice conversion | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Frecuencia | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HSVC-Base-48k v3 (este) | 21,33 M | 16–48 kHz | MIT | Hugging Face, `pip install hsvc` |
+| HSVC-Base-48k v5 | No disponible | No disponible | MIT (mismo autor) | Hugging Face, `pip install hsvc` |
+| HSTTS-Base-48k v3 | 31 M | 48 kHz | No disponible | Hugging Face |
+| HSTTS-Base-48k v5 | 31 M | 48 kHz | No disponible | Hugging Face |
 
-La model card reporta una comparativa interna de 9 modelos en `BENCHMARK.md`, pero no se detallan en la informacion disponible los nombres ni las especificaciones de los competidores.
+No hay datos de benchmarks comparativos con modelos de terceros en la información disponible; el ranking completo de 9 modelos está en `BENCHMARK.md` del repositorio, que no se ha podido consultar en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Modelo base preentrenado: su uso directo sin fine-tuning puede dar una similitud de hablante limitada; el flujo previsto es el ajuste por hablante.
-- Riesgo de alucinacion acustica: pueden aparecer artefactos en registros extremos, susurros o audio muy ruidoso, aunque se reporta una reduccion del 80% de clics en alta frecuencia frente a v2.
-- No es un modelo de lenguaje: no procesa texto ni instrucciones, solo audio-audio.
-- Idiomas: se entrenó en 15 idiomas, pero la lista concreta no esta disponible; el rendimiento puede variar entre ellos.
-- Licencia MIT: permite uso comercial, pero el usuario es responsable del consentimiento y de los derechos de las voces de origen y destino empleadas.
-- Banco de timbre de 661 posiciones: la cobertura de voces fuera de ese banco depende del fine-tuning.
-- Cifras de rendimiento medidas en una unica GPU (RTX 3060 Ti); la latencia en otros equipos puede diferir.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion externa muy limitado.
+- **Versión archivada:** el propio autor recomienda usar `HSVC-Base-48k_v5_21M` y `HSTTS-Base-48k_v5_31M` para proyectos nuevos; v3 solo se conserva emparejada con `HSTTS-Base-48k_v3_31M`.
+- **Dependencia del checkpoint TTS:** se describe como "paired" con `HSTTS-Base-48k_v3_31M`, por lo que la integración con versiones distintas no está garantizada.
+- **Idiomas no documentados:** la model card no lista los 15 idiomas del corpus ni sus niveles de calidad por idioma; no se puede asumir cobertura uniforme.
+- **Riesgo de artefactos:** el propio autor reporta 1 click en alta frecuencia tras fine-tuning, y recomienda usar `y_swap` y guardas de inclinación; sin esas precauciones pueden aparecer artefactos en audio no visto.
+- **No es un modelo de texto ni de razonamiento:** no tiene tool calling, agentes ni capacidad multilingüe de texto; su ámbito es exclusivamente audio-audio.
+- **Licencia MIT:** permite uso comercial y modificación con atribución y aviso de licencia; no hay restricciones adicionales documentadas.
+- **Alucinación:** no aplica a generación de texto, pero la conversión puede introducir cambios de timbre no deseados o pérdida de contenido fonético en hablantes fuera de dominio.
+- **Sesgos:** no se documentan análisis de sesgo por género, acento o edad; el corpus de 597 hablantes puede no representar todas las variedades.
+- **Pocos datos de evaluación social:** 0 descargas y 0 likes en Hugging Face, por lo que no hay validación independiente de terceros documentada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IAHispano/HSVC-Base-48k_v3_21M
-- Dataset de preentrenamiento: https://huggingface.co/datasets/blaise-tk/hsvc-48k-flac-756h
-- Repositorio Applio: https://github.com/IAHispano/Applio
+- Versión recomendada v5: https://huggingface.co/IAHispano/HSVC-Base-48k_v5_21M
+- HSTTS emparejado v3: https://huggingface.co/IAHispano/HSTTS-Base-48k_v3_31M
+- HSTTS v5: https://huggingface.co/IAHispano/HSTTS-Base-48k_v5_31M
+- Dataset de entrenamiento: https://huggingface.co/datasets/IAHispano/hsvc-48k-flac-756h
 - Repositorio HSVC: https://github.com/IAHispano/HSVC
+- Repositorio Applio: https://github.com/IAHispano/Applio
+- Paquete PyPI: https://pypi.org/project/hsvc/
+- Paper: https://github.com/IAHispano/HSVC/blob/main/paper/HSVC_Paper.pdf
+- Paper compacto: https://github.com/IAHispano/HSVC/blob/main/paper/HSVC_Paper_Compact_5p.pdf
+- Benchmarks: `BENCHMARK.md` en el repositorio del modelo

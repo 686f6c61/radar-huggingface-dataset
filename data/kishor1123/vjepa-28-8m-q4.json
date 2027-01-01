@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "kishor1123/vjepa-28.8m-q4",
+  "slug": "kishor1123-vjepa-28-8m-q4",
+  "author": "kishor1123",
+  "url": "https://huggingface.co/kishor1123/vjepa-28.8m-q4",
+  "created_at": "2026-12-31T23:33:02.000Z",
+  "updated_at": "2026-12-31T23:33:10.000Z",
+  "license": "see-license-section",
+  "license_family": "unknown",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "image-classification",
+    "vision",
+    "jepa",
+    "v-jepa",
+    "4-bit",
+    "dataset:ILSVRC/imagenet-1k",
+    "base_model:davevanveen/vjepa2.1-vitb-fpc64-384",
+    "base_model:finetune:davevanveen/vjepa2.1-vitb-fpc64-384",
+    "license:other",
+    "model-index",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14911048,
+  "parameters_human": "14.9M",
+  "storage_bytes": 36115365,
+  "storage_human": "36 MB",
+  "context_length": null,
+  "base_model": "davevanveen/vjepa2.1-vitb-fpc64-384",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ImageNet-1K",
+      "metric": "Top-1 accuracy",
+      "value": 81.15
+    },
+    {
+      "task": null,
+      "dataset": "ImageNet-1K",
+      "metric": "Top-5 accuracy",
+      "value": 95.9
+    }
+  ],
+  "sources": []
+}

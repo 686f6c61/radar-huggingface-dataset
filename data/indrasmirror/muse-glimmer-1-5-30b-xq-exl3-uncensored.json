@@ -5,15 +5,16 @@
   "author": "IndrasMirror",
   "url": "https://huggingface.co/IndrasMirror/Muse-Glimmer-1.5-30B-XQ-EXL3-Uncensored",
   "created_at": "2026-12-19T07:03:58.000Z",
-  "updated_at": "2026-12-26T21:29:26.000Z",
+  "updated_at": "2026-12-31T23:09:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "xolotl",
   "languages": [
     "en"
   ],
   "tags": [
+    "xolotl",
     "gguf",
     "exl3",
     "muse-glimmer",
@@ -23,7 +24,6 @@
     "uncensored",
     "abliterated",
     "vision",
-    "xolotl",
     "consumer-gpu",
     "image-text-to-text",
     "en",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 5655,
+  "downloads_30d": 5734,
   "trending_score": 0,
   "parameters": 3079564800,
   "parameters_human": "3.08B",

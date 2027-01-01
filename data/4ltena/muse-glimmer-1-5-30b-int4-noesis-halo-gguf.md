@@ -2,110 +2,102 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF es la conversion a formato GGUF del modelo cuantizado en 4 bits `4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo`, publicado por 4ltena (Altena Works) y derivado del modelo base `meta-models/Muse-Glimmer-1.5-30B-INT4`. El problema que resuelve es la preservacion de la rejilla de cuantizacion original: en lugar de descomprimir a BF16 y recuantizar (procedimiento que degrada la perplejidad un 3,1 %-3,7 %), reempaqueta directamente los codigos 4-bit entrenados con QAT (`fractional_q4`, `group_size=256`) en bloques `Q4_1` de `ggml` (`group_size=32`), sin recuantizacion.
+Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF es la conversión a formato GGUF del modelo cuantizado en 4 bits `4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo`, publicado por Altena Works el 25 de diciembre de 2026. El modelo base procede de `meta-models/Muse-Glimmer-1.5-30B-INT4`, un modelo de lenguaje de 27.854.794.240 parámetros (etiquetado como 30B) entrenado con cuantización consciente (QAT) en formato `fractional_q4` con `group_size = 256` y pensado para contexto largo.
 
-El artefacto contiene 731 tensores (418 en `Q4_1` y 313 en `F32`), pesa 16,23 GiB y corresponde solo a los shards 1-3 del backbone de lenguaje, excluyendo el codificador de vision opcional. El autor declara un contexto de 1M de tokens mediante un esquema de atencion hibrida SWA-2048 + Global NoPE, e incluye una plantilla de chat Jinja con soporte de esfuerzo de razonamiento. Se trata de un modelo conversacional multilingue con soporte declarado de ingles, japones y otros idiomas.
+Su principal innovación es el empaquetado "sin pérdida" entre la rejilla QAT original y el formato `ggml Q4_1` (`group_size = 32`): en lugar de descomprimir a BF16 y recuantizar, lo que introduce entre un 3,1 % y un 3,7 % de degradación de perplejidad, el archivo reempaqueta directamente los códigos de 4 bits entrenados. El resultado es un único GGUF de 16,23 GiB (~17,4 GB) con 731 tensores (418 en `Q4_1` y 313 en `F32`), ejecutable con `llama-cli` y `llama-server`.
 
-Es relevante porque demuestra un flujo de publicacion de pesos QAT nativos directamente consumibles por `llama.cpp`, evitando la perdida tipica del ciclo de-fragmentar/recuantizar, y porque permite ejecutar un modelo de 27.854.794.240 parametros en hardware de consumo con una degradacion controlada y verificada.
+Está dirigido a desarrolladores que despliegan el modelo en infraestructura propia con llama.cpp, especialmente en entornos CUDA o CPU. El modelo es multilingüe (inglés, japonés y otros idiomas) y la licencia MIT de la conversión facilita su reutilización, aunque los pesos subyacentes mantienen términos de Apache-2.0 y una política de uso adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion hibrida SWA-2048 + Global NoPE (inferida de la model card) |
-| Parametros totales | 27.854.794.240 (metadatos del Hub) |
-| Parametros activos | No aplica (no se declara MoE) |
-| Longitud de contexto | 1.000.000 de tokens (metadatos del modelo); el ejemplo de despliegue usa `-c 16384` |
-| Tipos de cuantizacion | `Q4_1` (rejilla QAT original, `group_size=32` en `ggml` derivada de `gs=256`); 313 tensores en `F32` |
-| Idiomas soportados | Ingles, japones, multilingue |
-| Licencia | `mitnc-1.0` (`LicenseRef-MITNC-1.0`) para la conversion GGUF y el paquete derivado de Altena Works; pesos base bajo Apache-2.0 y `USAGE_POLICY.md` |
-| Formato de pesos | GGUF (`llama-cpp`) |
+| Arquitectura | Transformer con atención híbrida: SWA (ventana deslizante de 2048) más atención global NoPE; QK-norm; RoPE en `q_proj`/`k_proj`; contexto largo |
+| Parametros totales | 27.854.794.240 (etiquetado como 30B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1M de tokens en metadatos; la ejecución con `llama-server` se probó con `-c 16384` y decodificación flash (`-fa on`) |
+| Tipos de cuantizacion | `Q4_1` (`group_size = 32`), empaquetado sin recuantizar desde `fractional_q4` (`group_size = 256`) de QAT; otros 313 tensores en `F32` |
+| Idiomas soportados | Inglés (`en`), japonés (`ja`), multilingüe |
+| Licencia | MIT para la conversión GGUF de Altena Works; pesos subyacentes bajo Apache-2.0 y `USAGE_POLICY.md` |
+| Formato de pesos | GGUF (archivo único `Muse-Glimmer-1.5-30B-INT4-noesis-halo-Q4_1.gguf`, 16,23 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo upstream `Muse-Glimmer-1.5-30B-INT4` almacena las matrices lineales cuantizadas en formato asimetrico `fractional_q4` con `group_size = 256` y regla de descomposicion `w = (q + offset) * scale`, con `q` en el rango 0-15. Esta conversion GGUF repackea cada codigo 4-bit directamente desde el `low_nibble_even_col` original a los nibbles split-half de `Q4_1`, replicando por cada grupo de 256 pesos el valor `d = float16(scale)` y `m = float16(offset * scale)` en los 8 sub-bloques de 32 pesos de `ggml`. No hay recuantizacion intermedia.
+El modelo subyacente es un transformer de 27,85 mil millones de parámetros entrenado con cuantización consciente en rejilla asimétrica `fractional_q4` (`group_size = 256`, fórmula de descompresión `w = (q + offset) * scale` con `q` en `[0..15]`). La arquitectura de atención combina ventana deslizante (SWA-2048) con atención global sin codificación posicional (NoPE), lo que permite una caché KV híbrida mucho mayor que en un transformer denso estándar. Incluye QK-norm (pesos `qk_scale_factor` sintetizados en la conversión) y RoPE aplicado a `q_proj` y `k_proj` con reordenación `rotate_half` a disposición intercalada de `ggml`.
 
-Ademas de la reordenacion de pesos, la conversion aplica las transformaciones habituales de `muse-glimmer`: despermutacion de filas RoPE en `q_proj` y `k_proj` (`rotate_half` a intercalado de `ggml`), plegado `+1.0` en LayerNorm, sintesis de pesos QK-norm (`qk_scale_factor` / 1.0), tokenizer completo (`gpt2` / `llama4`) con `eot_token_id = 200008` y plantilla de chat Jinja incrustada con soporte de esfuerzo de razonamiento.
-
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La model card si indica que el modelo se entreno con quantization-aware-training (QAT) sobre cuantizacion de 4 bits. La atencion hibrida combina ventana deslizante de 2048 tokens con capas globales sin posicionamiento explicitamente rotatorio (NoPE), lo que explica la ventana declarada de 1M de tokens con una cache KV de coste controlado.
+El proceso de conversión de Altena Works evita el paso de descompresión a BF16 y recuantización: los códigos de 4 bits se repacketan directamente de `low_nibble_even_col` en los semibytes `Q4_1`, replicando `d = float16(scale)` y `m = float16(offset * scale)` de cada grupo de 256 pesos en sus 8 subbloques de 32. Se aplican además la plegadura `+1.0` en LayerNorm, la tokenización completa (`gpt2`/`llama4`), `eot_token_id = 200008` y una plantilla de chat Jinja con soporte de esfuerzo de razonamiento. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla Jinja y soporte de `reasoning-effort` en el prompt de sistema.
-- Razonamiento logico y matematico: el autor reporta pruebas verificadas de logica y aritmetica en japones (T2: paridad de divisores y filtro de primos, respuesta exacta 395).
-- Seguimiento de instrucciones con salida JSON conforme a esquema en conversaciones de tres turnos y revision de estado en japones (T1 reportado como PASS).
-- Planificacion de tareas y grafos: prueba T3 de planificador de tareas sobre DAG con prioridades (el detalle de resultados no aparece completo en la informacion disponible).
-- Soporte declarado de tool calling y function calling: la plantilla Jinja y los tags de `llama.cpp` (`--jinja`) habilitan llamadas a funciones y agentes multi-paso.
-- Capacidades multilingues con ingles y japones como idiomas explicitos.
-- Modo de razonamiento mediante etiquetas think y control de esfuerzo de razonamiento en la plantilla de chat.
-- Capacidad de vision disponible solo en el bundle SafeTensors (shard 4), no en este GGUF.
-- Memoria jerarquica Strict Total-O(1) (Noesis-Halo) disponible en el runtime Python del bundle SafeTensors, no en `llama-cli`/`llama-server`.
+- Generación de texto conversacional en inglés, japonés y otros idiomas, con plantilla de chat Jinja integrada.
+- Contexto largo: metadatos de 1M de tokens y caché KV híbrida SWA-2048 más global NoPE.
+- Razonamiento multi-turno y revisión de estado en conversaciones (verificado en la evaluación publicada: un caso de tres turnos en japonés con actualizaciones de requisitos y salida JSON válida).
+- Razonamiento lógico y matemático: un caso de evaluación de paridad de divisores y filtrado de primos resolvió correctamente el resultado 395 (10 cuadrados más suma 385).
+- Generación de código en Python de complejidad media-alta (se menciona una tarea de planificador de tareas con DAG de prioridad de 145 líneas, aunque el resultado detallado queda truncado en la información disponible).
+- Modo de esfuerzo de razonamiento mediante etiquetas think (soportado por la plantilla Jinja).
+- Los archivos de este repositorio excluyen el codificador de visión opcional (shard 4), por lo que la inferencia multimodal no está disponible en esta conversión.
+- No se documenta explícitamente soporte de tool calling ni function calling.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en japones: el modelo puede sostener conversaciones multi-turno actualizando requisitos por turno y devolviendo JSON valido con esquema, como muestra la prueba T1, lo que encaja en backends de chat que necesitan campos estructurados (intencion, categoria, estado).
-- Enrutado y extraccion estructurada en pipelines RAG: con tool calling y una plantilla Jinja apta para `llama-server`, el modelo puede clasificar consultas y emitir llamadas a funciones de recuperacion con parametros tipados, desplegable en un endpoint compatible con OpenAI.
-- Agentes de planificacion de tareas: la prueba T3 de planificador sobre DAG con prioridades indica que puede ordenar tareas con dependencias, util en orquestadores internos donde se requieren planes verificables paso a paso.
-- Asistente de codigo y automatizacion local en estacion de trabajo: un GGUF `Q4_1` de 16,23 GiB cabe en dos GPU de consumo (configuracion reportada de RTX 4080 + RTX 5070 Ti) con 43 tok/s de generacion, lo que permite integrarlo en un IDE o script CLI sin conexion.
-- Procesamiento de documentos largos con contexto extendido: el metadato de 1M de tokens y la atencion hibrida SWA-2048 + Global NoPE permiten resumir contratos o expedientes prolongados, aunque la configuracion practica de servidor sugiere 16384 tokens.
-- Evaluacion de cuantizacion y reproducibilidad: el paquete incluye `gguf_verification.json` con el SHA-256 de cada tensor, util para auditar que una reempaquetacion QAT->`Q4_1` no reintroduce deriva de cuantizacion en pipelines de investigacion.
-- Despliegue local multilingue en entornos con restricciones de red: al ser un unico GGUF consumible por `llama-cli` o `llama-server` con `--jinja`, sirve como motor de chat completo en intranets.
+- Asistente de atención al cliente multi-turno en japonés e inglés: el modelo mantiene estado entre turnos y emite JSON conforme a esquema, lo que permite integrarlo en flujos de ticketing o CRM con un servidor OpenAI-compatible (`llama-server`).
+- Procesamiento de documentos largos: con una ventana de 1M de tokens en metadatos y SWA-2048 más atención global, puede resumir o extraer información de contratos, informes o expedientes que no caben en modelos de 128K.
+- Generación de código en pipelines locales: el rendimiento verificado en generación de Python (planificador DAG de 145 líneas) lo hace viable para automatización de scripting en entornos sin acceso a API externas.
+- Razonamiento matemático y lógico en lotes: la tarea de filtrado de primos con resultado exacto sugiere uso en validación de ejercicios, clasificación numérica o generación de problemas con verificación.
+- Despliegue en hardware de consumo: un único GGUF de 16,23 GiB cabe en dos GPU con 16 GB de VRAM o en una con 24 GB, lo que permite servir el modelo en estaciones de trabajo locales.
+- Investigación en cuantización QAT: el empaquetado sin pérdida sirve como caso de estudio reproducible para evaluar el impacto de la conversión a GGUF frente a la recuantización clásica.
+- Servicio HTTP compatible con OpenAI: `llama-server --jinja` expone una API estándar que se puede conectar a orquestadores de agentes y clientes existentes sin reescribir la capa de red.
 
 ## Benchmarks y rendimiento
 
-La informacion disponible no incluye resultados de MMLU, HumanEval ni GSM8K. El autor publica en cambio pruebas de ejecucion end-to-end sin modificar `Altena-Works/llama.cpp-noesis` (CUDA `sm_89;sm_120`, doble GPU RTX 4080 + RTX 5070 Ti, `-ngl 99 -c 16384 -fa on --jinja`):
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. Sí se documentan evaluaciones end-to-end con `llama.cpp-noesis` sin modificar, sobre dos GPU (RTX 4080 y RTX 5070 Ti, `sm_89;sm_120`, `-ngl 99 -c 16384 -fa on --jinja`):
 
-| Tarea | Categoria | Resultado | Velocidad de prompt | Velocidad de generacion | Detalle de verificacion |
-|---|---|---|---|---|---|
-| T1: revision de estado en japones, 3 turnos | Chat multi-turno y JSON | PASS | 381-1032 tok/s | 43,4-43,8 tok/s | Actualizo requisitos entre turnos y emitio JSON valido conforme a esquema (`finish=stop`) |
-| T2: paridad de divisores y filtro de primos | Logica y matematicas en japones | PASS | 1471,4 tok/s | 43,8 tok/s | Respuesta exacta 395 (10 cuadrados y suma 385) |
-| T3: planificador de tareas con DAG de prioridades | Planificacion y agentes | Dato no disponible en la informacion proporcionada | no disponible | no disponible | no disponible |
-| Degradacion de perplejidad | Calidad de cuantizacion | +3,1 % a +3,7 % para el flujo de recuantizacion evitado | No aplica | No aplica | Este paquete evita esa deriva mediante repack QAT directo |
+| Tarea | Categoria | Resultado | Velocidad de prompt | Velocidad de generacion |
+|---|---|---|---|---|
+| T1: revision de estado en japones, 3 turnos | Chat multi-turno y JSON | PASS | 381–1032 tok/s | 43,4–43,8 tok/s |
+| T2: paridad de divisores y filtrado de primos | Logica y matematicas en japones | PASS | 1471,4 tok/s | 43,8 tok/s |
+| T3: planificador de tareas DAG | Python avanzado (145 lineas) | PASS | no disponible | no disponible |
+
+El resto de la tabla de evaluación queda truncado en la información proporcionada, por lo que no se puede recuperar su contenido.
 
 ## Requisitos de hardware
 
-- Peso del fichero: 16,23 GiB (`17.427.110.816` bytes), de los cuales 418 tensores estan en `Q4_1` y 313 en `F32`.
-- VRAM estimada: aproximadamente 17-19 GB para el fichero completo con `-ngl 99` y contexto moderado; la cache KV crece con `-c`. En la configuracion verificada (`-c 16384`, `-fa on`) se ejecuto repartido en dos GPU de 16 GB.
-- GPU recomendadas: H100 80 GB o A100 40 GB para holgura y contexto largo; RTX 4090 (24 GB) para el modelo completo en una sola tarjeta; configuracion de consumo verificada con RTX 4080 + RTX 5070 Ti.
-- Una GPU de consumo de 16 GB no contiene el fichero completo, aunque puede parcializarse con offload por capas; una RTX 4090 o superior lo acomoda entero.
-- Opciones de despliegue: `Altena-Works/llama.cpp-noesis` (`llama-cli`, `llama-server` con `--jinja` y `-fa on`), `llama.cpp` compatible, extraccion directa desde el Hub con `-hf 4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF:Q4_1`.
-- Latencia y throughput: 43,4-43,8 tok/s de generacion sostenida con `-c 16384` en la configuracion dual-GPU mencionada; velocidad de prefill entre 381 y 1471,4 tok/s segun la longitud y el test.
-- Para la memoria jerarquica completa (Strict Total-O(1)) se requiere el bundle SafeTensors y el runtime Python `Noesis-Halo` (101,2 MiB fijos en GPU y 300-313 MiB en RAM del host segun la model card), no el GGUF.
+- VRAM estimada: el archivo GGUF ocupa 16,23 GiB; con caché KV híbrida SWA-2048 más global NoPE y contexto de 16384 con decodificación flash, se ha ejecutado con la totalidad de las capas en GPU (`-ngl 99`) en una configuración de RTX 4080 más RTX 5070 Ti.
+- GPU recomendadas: dos GPU con 16 GB de VRAM (RTX 4080, RTX 5070 Ti) para el montaje probado; una GPU de 24 GB (RTX 4090) o superior (A100 40/80 GB, H100) permite mayor margen de contexto.
+- Cabida en GPU de consumo: sí, en configuraciones con al menos ~18–20 GB útiles de VRAM sumadas, o en una única RTX 4090 con contexto reducido.
+- Opciones de despliegue: `llama-cli` y `llama-server` de `Altena-Works/llama.cpp-noesis` o llama.cpp compatible; alternativa con memoria jerárquica estricta O(1) mediante `Noesis-Halo` y el paquete SafeTensors (101,2 MiB fijos en GPU más ~300–313 MiB de RAM de host).
+- Latencia y throughput estimados: 43,4–43,8 tok/s de generación y entre 381 y 1471 tok/s de prompt en el hardware indicado, con `-c 16384 -fa on`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este GGUF (`4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF`) | 27,85 mil millones | 1M declarado (16384 en pruebas) | 43 tok/s; T1 y T2 PASS; sin benchmarks publicados | `mitnc-1.0` para la conversion; base Apache-2.0 con politica de uso | Hugging Face, GGUF 16,23 GiB |
-| `meta-models/Muse-Glimmer-1.5-30B-INT4` | 30B (INT4 QAT) | No disponible | No disponible | Apache-2.0 y politica de uso | Hugging Face, pesos SafeTensors |
-| `4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo` | 27,85 mil millones | 1M declarado | No disponible | `mitnc-1.0` y Apache-2.0 | Hugging Face, SafeTensors; soporta memoria jerarquica Noesis-Halo y shard de vision opcional |
-| Otros modelos de 30B en GGUF `Q4_1` | No disponible | No disponible | No disponible | No disponible | No se referencia ningun competidor en la informacion proporcionada |
+| Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF (este) | 27,85B | 1M en metadatos (probado a 16K) | GGUF `Q4_1` (16,23 GiB) | MIT en la conversion; Apache-2.0 y politica de uso en pesos | Hugging Face, `llama.cpp-noesis` |
+| 4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo | 27,85B | 1M en metadatos | SafeTensors QAT `fractional_q4` | MIT en la conversion; Apache-2.0 en pesos | Hugging Face |
+| meta-models/Muse-Glimmer-1.5-30B-INT4 | 27,85B | 1M en metadatos | INT4 QAT original | Apache-2.0 y politica de uso | Hugging Face (modelo base) |
 
-Los datos comparativos de terceros no estan disponibles en la informacion proporcionada; la unica comparacion concreto documentada es el flujo de recuantizacion estandar, que sufre un 3,1 %-3,7 % mas de perplejidad frente al repack QAT directo de este paquete.
+No se dispone de modelos comparables de terceros con características equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `mitnc-1.0` (`LicenseRef-MITNC-1.0`) no estandar sobre la conversion de Altena Works: hay que revisar `LICENSE` antes de uso comercial, ademas de la licencia Apache-2.0 y la `USAGE_POLICY.md` del modelo base, que prevalecen sobre los pesos subyacentes.
-- El GGUF excluye el shard 4 del codificador de vision, por lo que no hay capacidades multimodales en este formato.
-- El GGUF tampoco incorpora el bucle de memoria jerarquica Noesis-Halo: con `llama-cli` o `llama-server` se ejecuta el modelo puro con cache KV hibrida, y las cifras de ahorro de memoria de la model card no aplican a este despliegue.
-- Los 313 tensores en `F32` no son cuantizables sin cambios adicionales; cualquier recuantizacion posterior destruye la garantia de rejilla QAT preservada.
-- Riesgo de alucinacion estandar en modelos generativos: las pruebas publicadas verifican dos tareas concretas en japones, no un perfil amplio de fiabilidad.
-- Cobertura de idiomas declarada explicita solo para ingles, japones y la etiqueta generica multilingue; el rendimiento en castellano no esta verificado.
-- El contexto de 1M de tokens es un metadato; la configuracion validada por el autor es de 16384 tokens con `-fa on`, y ventanas mayores requieren validacion propia de memoria y calidad.
-- Los resultados T1 y T2 son pruebas diseñadas por el autor del paquete, sin par de referencia independiente y con alcance limitado; no equivalen a benchmarks comparables entre modelos.
-- El repositorio tiene 391 descargas y cero likes, con creacion el 25 de diciembre de 2026: el ecosistema de terceros que lo valida es minimo.
-- El ejemplo de servidor debe ejecutarse con `--jinja` para activar la plantilla de chat y el modo de razonamiento; sin esa bandera el comportamiento conversacional se degrada.
-- El detalle completo de la prueba T3 no esta en la informacion disponible, por lo que no puede confirmarse el rendimiento en planificacion de tareas.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; el modelo es de tipo conversacional y puede inventar datos en tareas abiertas.
+- La caché KV híbrida SWA-2048 más global NoPE con 1M de contexto declarado no se ha validado en esta conversión más allá de pruebas con `-c 16384`; el rendimiento real a contextos muy largos es desconocido.
+- El bucle de memoria jerárquica Noesis-Halo no está conectado en `llama-cli`/`llama-server` estándar; para el runtime O(1) completo hay que usar el paquete SafeTensors y `Altena-Works/Noesis-Halo`.
+- El codificador de visión opcional no está incluido en el GGUF, por lo que el modelo se limita a texto.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia: la conversión es MIT, pero los pesos subyacentes están bajo Apache-2.0 y `USAGE_POLICY.md`, que debe revisarse antes de uso comercial en producción.
+- La evaluación publicada es limitada (unas pocas tareas en japonés e inglés) y fue realizada por el propio autor de la conversión, sin comparación frente a otros modelos.
+- No se documenta soporte de tool calling explícito; si se requiere en producción, debe verificarse con pruebas propias.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF
-- Modelo base de este GGUF (SafeTensors): https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo
+- Repositorio Hugging Face: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo
 - Modelo upstream: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Licencia de la conversion: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF/blob/main/LICENSE
-- Licencia upstream Apache-2.0: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF/blob/main/LICENSE-APACHE-2.0
-- Politica de uso upstream: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF/blob/main/USAGE_POLICY.md
-- Provenance y verificacion: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF/blob/main/gguf_verification.json
-- Fichero de pesos: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF/blob/main/Muse-Glimmer-1.5-30B-INT4-noesis-halo-Q4_1.gguf
 - Runtime Python Noesis-Halo: https://github.com/Altena-Works/Noesis-Halo
-- Motor de inferencia C++17 y CUDA: https://github.com/Altena-Works/llama.cpp-noesis
+- Motor de inferencia C++17/CUDA: https://github.com/Altena-Works/llama.cpp-noesis
+- Archivo GGUF: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF/blob/main/Muse-Glimmer-1.5-30B-INT4-noesis-halo-Q4_1.gguf
+- Verificación de procedencia: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF/blob/main/gguf_verification.json
+- Licencia MIT: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF/blob/main/LICENSE
+- Licencia Apache-2.0: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF/blob/main/LICENSE-APACHE-2.0
+- Politica de uso: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-GGUF/blob/main/USAGE_POLICY.md

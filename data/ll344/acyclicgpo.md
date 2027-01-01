@@ -2,107 +2,108 @@
 
 ## Resumen
 
-AcyclicGPO es una familia de checkpoints de ajuste fino mediante aprendizaje por refuerzo (RL) para agentes conversacionales y de toma de decisiones en entornos interactivos, publicada por el usuario Ll344 sobre la base de los modelos Qwen2.5-Instruct (1.5B y 7B). El método AcyclicGPO compara acciones a lo largo de distintas trayectorias que atraviesan los mismos estados, de modo que el modelo aprende a distinguir las acciones que producen progreso de las visitas repetidas que dejan al agente atrapado en un bucle. Se distribuye como cuatro checkpoints independientes, uno por tarea (ALFWorld y WebShop) y tamano (1.5B y 7B), en formato BF16 safetensors y listos para cargar con `transformers`.
+AcyclicGPO es un repositorio de modelos de generacion de texto publicado por el usuario Ll344 en Hugging Face, distribuido bajo licencia Apache 2.0. No se trata de un unico modelo, sino de una coleccion de 11 carpetas que contienen pesos completos e independientes: cuatro variantes de clase 1.5B (1.5B-A a 1.5B-D), cinco de clase 7B (7B-A a 7B-E) y dos etiquetadas como VL-3B (VL-3B-A y VL-3B-B). El modelo base declarado en la ficha de Hugging Face son Qwen/Qwen2.5-1.5B-Instruct y Qwen/Qwen2.5-7B-Instruct, ambos modelos densos de la familia Qwen2.5.
 
-La relevancia practica esta en el problema de los bucles en agentes basados en LLM: en tareas de entorno extenso (navegacion web simulada, manipulacion de objetos en un mundo de texto), un agente puede reejecutar acciones ya probadas sin acercarse al objetivo. AcyclicGPO ataca esa patologia durante el entrenamiento RL, no en tiempo de inferencia, y reporta tasas de exito del 97,14 % en ALFWorld Seen (7B) y del 95,77 % en Unseen, con un 81,67 % de exito y 90,20 de score en WebShop (7B).
+El repositorio ocupa 106,6 GB en total y almacena los pesos en formato safetensors, cargables con la libreria transformers. La model card es minima: unicamente describe la estructura de carpetas, aclara que la letra distingue ficheros de la misma clase de tamano y no indica una clasificacion, e incluye el comando de descarga con `hf download`. No se documenta que significa el sufijo GPO del nombre ni el metodo de entrenamiento empleado.
 
-Todos los checkpoints se publican bajo licencia Apache 2.0, lo que permite uso comercial y redistribucion, reteniendo los archivos `LICENSE` y `Notice` de cada carpeta.
+Su relevancia practica es limitada por el momento: la ficha no ofrece informacion sobre arquitectura interna, contexto, datos de entrenamiento, benchmarks ni idiomas soportados, y el repositorio registra 0 descargas y 0 likes. Para un evaluador tecnico, el interes principal es que agrupa variantes de 1,5B, 7B y una clase VL-3B presumiblemente multimodal bajo una misma licencia permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Instruct, base del modelo) |
-| Parametros totales | 1,5B y 7B segun checkpoint |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-Instruct) |
-| Tipos de cuantizacion | BF16 safetensors distribuidos; cuantizaciones GGUF/AWQ/GPTQ no disponibles oficialmente |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | BF16 safetensors con tokenizer y config de Qwen2.5-Instruct |
-
-Cada checkpoint se entrega en su propia carpeta (`alfworld/1.5b`, `alfworld/7b`, `webshop/1.5b`, `webshop/7b`) con los shards, el indice, el tokenizer, la configuracion, `LICENSE` y `Notice`.
+| Arquitectura | No disponible (modelos base declarados: Qwen/Qwen2.5-1.5B-Instruct y Qwen/Qwen2.5-7B-Instruct) |
+| Parametros totales | No disponible de forma explicita; clases de tamano declaradas: 1.5B, 7B y VL-3B |
+| Parametros activos | No disponible (no se indica que sean modelos MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, sin variantes GGUF declaradas) |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Tamano del repo | 106,6 GB |
+| Variantes incluidas | 1.5B-A, 1.5B-B, 1.5B-C, 1.5B-D, 7B-A, 7B-B, 7B-C, 7B-D, 7B-E, VL-3B-A, VL-3B-B |
 
 ## Arquitectura y entrenamiento
 
-El punto de partida es Qwen2.5-Instruct en dos escalas, 1.5B y 7B, sobre las que se aplica un procedimiento de aprendizaje por refuerzo orientado al ajuste fino agente. La innovacion descrita es la comparacion de acciones a traves de trayectorias que recorren los mismos estados: el criterio de recompensa/ventaja penaliza las transiciones ciclicas (revisitas que devuelven al agente al mismo estado sin avanzar) y favorece las acciones que efectivamente desplazan el estado hacia el objetivo. El planteamiento se enmarca en RL multi-turno con interacciones extensas y entornos de texto.
+La informacion disponible no describe la arquitectura interna de las variantes. La ficha de Hugging Face declara como modelos base Qwen/Qwen2.5-1.5B-Instruct y Qwen/Qwen2.5-7B-Instruct, lo que sugiere que las clases 1.5B y 7B derivan de la familia Qwen2.5, formada por transformers densos con atencion de tipo GQA y contexto nativo de 32.768 tokens en los modelos originales; sin embargo, el repositorio no confirma que se conserven esas caracteristicas. Las dos carpetas VL-3B no tienen modelo base declarado y su prefijo sugiere una variante de vision-lenguaje, extremo que la model card no detalla.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion de los datos, el uso de SFT previo, DPO u otras tecnicas de alineacion adicionales, ni hiperparametros del algoritmos de RL. Se conoce que los checkpoints son un finetune directo de Qwen/Qwen2.5-1.5B-Instruct y Qwen/Qwen2.5-7B-Instruct, y que el repositorio incluye etiquetas de `reinforcement-learning` y `multi-turn`. El campo `inference: false` en la model card indica que los pesos no estan pensados para inferencia en el Hub con la libreria de transformers de forma directa mediante `pipeline`, aunque la model card describe la carga con la CLI de Hugging Face.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni el metodo que da nombre al repositorio (GPO). La model card se limita a indicar que cada carpeta contiene un modelo completo, que la letra distingue ficheros de la misma clase de tamano y que no implica un ranking. Debe consultarse el fichero LICENSE y el fichero Notice dentro de cada carpeta para terminos y atribucion.
 
 ## Capacidades
 
-- Generacion de texto y toma de decisiones multi-paso en entornos de texto.
-- Agente con acciones discretas: seleccion de accion entre opciones candidatas en cada turno, adecuada para entornos tipo ALFWorld (manipulacion de objetos) y WebShop (busqueda y compra en tienda simulada).
-- Razonamiento multi-turno con historial largo de interacciones.
-- Mitigacion de bucles: el entrenamiento RL reduce la probabilidad de repetir acciones que no producen progreso.
-- Soporte de tool calling / function calling: no se describe explicitamente en la informacion disponible; al derivar de Qwen2.5-Instruct cabria esperar cierta capacidad, pero no esta verificada por el autor.
-- Capacidades multilingues: no disponibles/detalladas.
-- Capacidades de vision o audio: no disponibles.
-- Modo thinking: no disponible.
+- Generacion de texto: el pipeline declarado es text-generation.
+- Variantes multimodales: dos carpetas etiquetadas VL-3B-B y VL-3B-A, presumiblemente con capacidad de vision-lenguaje, aunque no se documenta.
+- Razonamiento, codigo, matematicas: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas figura como no disponible).
+- Modo de razonamiento con etiquetas think: no disponible.
+- Vision y audio: solo la indicacion indirecta del prefijo VL en dos variantes; no confirmado.
 
 ## Casos de uso
 
-- Agentes de navegacion web simulada (WebShop): el checkpoint 7B obtiene 90,20 de score y 81,67 % de exito, por lo que es adecuado para investigar politicas de compra y busqueda de productos en entornos con acciones y observaciones textuales, evitando ciclos de navegacion redundante.
-- Planificacion en mundos de texto para manipulacion de objetos (ALFWorld): el checkpoint 7B alcanza 97,14 % en tareas vistas y 95,77 % en no vistas, lo que lo hace util como referencia o linea base para agentes encargados de tareas domesticas simuladas.
-- Investigacion en RL para agentes: el metodo AcyclicGPO es interesante como baseline para comparar tecnicas que penalizan bucles y trayectorias ciclicas en entornos con estados recurrentes.
-- Generacion de trayectorias de entrenamiento: el modelo puede usarse para producir rollouts etiquetados en WebShop y ALFWorld, que sirvan a su vez para entrenar o evaluar otros agentes.
-- Evaluacion de robustez frente a bucles: usar el checkpoint 1.5B como modelo ligero para experimentos de ablacion sobre politicas de exploracion y repeticion de acciones, por su menor coste computacional.
-- Integracion en entornos de laboratorio con APIs de agentes: los checkpoints pueden conectarse a frameworks de agentes que consuman modelos Hugging Face locales, siempre que se implemente el bucle de interaccion con el entorno (ya que el modelo no incluye el entorno en si).
-- Demostraciones academicas y prototipos de agentes multi-turno: el formato BFloat16 safetensors permite cargar los pesos en pipelines locales de investigacion sin depender de cuantizaciones externas.
+- Evaluacion comparativa de variantes: al contener cuatro modelos de clase 1,5B y cinco de clase 7B, el repositorio permite ejecutar pruebas A/B sobre el mismo conjunto de prompts y medir diferencias entre los sufijos A, B, C y D sin cambiar de familia base.
+- Prototipado en local con modelos de 1,5B: las variantes 1.5B-A a 1.5B-D caben en una GPU de consumo con cuantizacion de 8 o 4 bits, lo que las hace utiles para pruebas de generacion de texto en estaciones de trabajo sin aceleradores de datacenter.
+- Experimentacion academica sobre metodos de entrenamiento: si el nombre AcyclicGPO alude a una variante de optimizacion por preferencias, el repositorio sirve como material de partida para reproducir o comparar dicha tecnica frente a los Qwen2.5-Instruct originales, siempre que se documente el metodo.
+- Fine-tuning posterior: al estar en safetensors y con licencia Apache 2.0, los modelos de 1,5B y 7B pueden usarse como punto de partida para ajuste supervisado de tareas concretas, como clasificacion de tickets o extraccion de entidades, con LoRA sobre una sola GPU.
+- Integracion en pipelines con transformers: los pesos son cargables con la libreria transformers, de modo que se pueden enchufar en servicios de generacion de texto existentes sin conversion adicional.
+- Exploracion de la clase VL-3B: las dos carpetas VL-3B-A y VL-3B-B podrian emplearse en tareas de descripcion de imagenes o preguntas sobre imagenes, pero antes de usarlas en produccion seria necesario verificar su arquitectura y su procesador multimodal, no disponibles en la ficha.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor en la model card son:
-
-| Benchmark | Metrica | 1.5B | 7B |
-|---|---|---|---|
-| ALFWorld Seen | Success Rate (%) | 95,24 | 97,14 |
-| ALFWorld Unseen | Success Rate (%) | 91,79 | 95,77 |
-| WebShop | Score | 89,50 | 90,20 |
-| WebShop | Success Rate (%) | 81,00 | 81,67 |
-
-No se han publicado en la informacion disponible resultados de benchmarks genericos (MMLU, HumanEval, GSM8K, etc.) ni comparativas numericas con otros metodos en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 3-4 GB para el checkpoint 1.5B y 14-16 GB para el 7B, incluyendo overhead de activaciones y cache KV.
-- GPUs recomendadas: para 7B, A100 40/80 GB, H100, L40S o similares; para 1.5B, GPUs consumer como RTX 3090 o RTX 4090.
-- Cabe en GPU consumer: si, el checkpoint 1.5B cabe en tarjetas con 6-8 GB o mas; el 7B cabe en RTX 4090 (24 GB) en BF16 y en tarjetas de 8-12 GB si se cuantiza (aunque no se distribuyen cuantizaciones oficiales).
-- Opciones de despliegue: carga con `transformers` (BF16 safetensors), descarga via `hf download` de la CLI de Hugging Face. vLLM, TGI, llama.cpp u Ollama no estan documentados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La model card etiqueta el repositorio como `inference: false`, lo que sugiere que la inferencia directa desde el Hub no esta prevista.
+- VRAM estimada para 1,5B en FP16: en torno a 3 a 4 GB de pesos, mas cache KV; en 8 bits aproximadamente 2 GB y en 4 bits aproximadamente 1 GB, con overhead adicional de ejecucion.
+- VRAM estimada para 7B en FP16: en torno a 14 a 16 GB de pesos, mas cache KV; en 8 bits aproximadamente 8 GB y en 4 bits aproximadamente 4 a 5 GB.
+- VRAM estimada para VL-3B: no disponible, depende del codificador visual no documentado.
+- GPU recomendadas para 7B: A100, H100, L40S o RTX 4090 para FP16; RTX 3090 o RTX 4080 para cuantizacion de 8 y 4 bits.
+- GPU recomendadas para 1,5B: cualquier GPU con 8 GB o mas, incluidas RTX 3060, RTX 4060 y RTX 4090; tambien es viable en CPU con cuantizacion.
+- Cabe en GPU de consumo: las variantes 1,5B en practicamente cualquier GPU moderna; las variantes 7B en RTX 4090, 4080, 3090 o 4070 Ti si se cuantizan.
+- Opciones de despliegue: transformers esta confirmado por la libreria declarada; vLLM, llama.cpp, Ollama y TGI no estan documentados y requeririan conversion a GGUF o configuracion adicional.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se proporcionan en la informacion disponible modelos comparables del mismo autor o metodo. Como referencia cualitativa de la base:
-
-| Modelo | Parametros | Contexto | Rendimiento en tareas agente | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| AcyclicGPO 1.5B (ALFWorld) | 1,5B | no disponible | 95,24 % Seen / 91,79 % Unseen | Apache 2.0 | HF |
-| AcyclicGPO 7B (ALFWorld) | 7B | no disponible | 97,14 % Seen / 95,77 % Unseen | Apache 2.0 | HF |
-| AcyclicGPO 7B (WebShop) | 7B | no disponible | 90,20 score / 81,67 % exito | Apache 2.0 | HF |
-| Qwen2.5-Instruct (base) | 1,5B / 7B | no disponible | no disponible en esta informacion | Apache 2.0 en Qwen2.5-7B-Instruct (según licencia del modelo base) | HF |
+| AcyclicGPO (variantes 1.5B) | 1,5B | No disponible | Apache 2.0 | Hugging Face (0 descargas) | Repo con 11 variantes; sin benchmarks |
+| AcyclicGPO (variantes 7B) | 7B | No disponible | Apache 2.0 | Hugging Face (0 descargas) | Repo con 11 variantes; sin benchmarks |
+| AcyclicGPO (variantes VL-3B) | ~3B | No disponible | Apache 2.0 | Hugging Face (0 descargas) | Presunta multimodal; sin detalle |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (modelo original) | Apache 2.0 | Hugging Face, muy extendido | Modelo base declarado por el autor |
+| Qwen2.5-7B-Instruct | 7B | 128K tokens (modelo original) | Apache 2.0 | Hugging Face, muy extendido | Modelo base declarado por el autor |
 
-No se dispone de datos numericos de otros metodos de RL agente (p. ej. GPO, PPO, GRPO) en la informacion proporcionada para una comparativa cuantitativa real.
+No se dispone de resultados de rendimiento de AcyclicGPO que permitan compararlo por calidad frente a los Qwen2.5-Instruct originales ni frente a otras alternativas de 1,5B y 7B.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints estan especializados en dos entornos concretos (ALFWorld y WebShop); su rendimiento fuera de esos dominios no esta documentado y probablemente degrade.
-- El campo `inference: false` en la model card indica que no se ha validado la inferencia directa desde el Hub mediante la libreria de transformers, lo que anade friccion de despliegue.
-- No hay datos sobre sesgos, idiomas soportados ni comportamiento en prompts arbitrarios.
-- El riesgo de alucinacion de los modelos de base Qwen2.5 se hereda, aunque en entornos agenticos cerrados el impacto puede ser menor si se restringen las acciones.
-- La longitud de contexto no esta especificada en la informacion; para agentes multi-turno largos debe verificarse con pruebas propias.
-- La licencia Apache 2.0 permite uso comercial, pero cada carpeta incluye `LICENSE` y `Notice` que deben retenerse al redistribuir.
-- No se ofrecen cuantizaciones oficiales; usar pesos BF16 completos o convertir uno mismo.
-- El repositorio pesa 56,4 GB en total por incluir los cuatro checkpoints; conviene descargar solo la carpeta relevante.
+- La model card no documenta arquitectura, contexto, datos de entrenamiento ni metodo (GPO), por lo que el comportamiento del modelo es impredecible sin una evaluacion propia.
+- No hay benchmarks publicados, ni descargas ni likes en el repositorio; es un proyecto recien creado (creado y actualizado el 2027-01-01) sin historial de uso.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; al derivar de modelos Qwen2.5 no verificados, debe medirse con evaluaciones propias antes de usar en produccion.
+- El campo de idiomas no esta declarado; no se garantiza soporte multilingue en las variantes.
+- Las carpetas VL-3B no tienen modelo base declarado y no se confirma que incluyan procesador visual; no asumir capacidad multimodal sin verificarla.
+- La licencia Apache 2.0 es permisiva para uso comercial, pero la model card exige consultar los ficheros LICENSE y Notice de cada carpeta, que pueden anadir condiciones.
+- El tamano total de 106,6 GB obliga a descargar solo la carpeta necesaria mediante `hf download --include`; no clonar el repositorio completo.
+- Cada carpeta contiene un modelo completo e independiente: los ficheros de carpetas distintas no deben mezclarse.
+- La letra de la carpeta no indica ranking ni calidad; no elegir variante por orden alfabetico.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Ll344/AcyclicGPO
-- Checkpoint ALFWorld 1.5B: https://huggingface.co/Ll344/AcyclicGPO/tree/main/alfworld/1.5b
-- Checkpoint ALFWorld 7B: https://huggingface.co/Ll344/AcyclicGPO/tree/main/alfworld/7b
-- Checkpoint WebShop 1.5B: https://huggingface.co/Ll344/AcyclicGPO/tree/main/webshop/1.5b
-- Checkpoint WebShop 7B: https://huggingface.co/Ll344/AcyclicGPO/tree/main/webshop/7b
-- Curvas de entrenamiento WebShop 7B en W&B: https://wandb.ai/zhangyukun1010-fudan-university/AcyclicGPO-WebShop-7B/reports/AcyclicGPO-on-WebShop--VmlldzoxODQ4NDQyMA==
-- Licencia Apache 2.0 incluida: https://huggingface.co/Ll344/AcyclicGPO/blob/main/alfworld/1.5b/LICENSE
+- Carpeta 1.5B-A: https://huggingface.co/Ll344/AcyclicGPO/tree/main/1.5B-A
+- Carpeta 1.5B-B: https://huggingface.co/Ll344/AcyclicGPO/tree/main/1.5B-B
+- Carpeta 1.5B-C: https://huggingface.co/Ll344/AcyclicGPO/tree/main/1.5B-C
+- Carpeta 1.5B-D: https://huggingface.co/Ll344/AcyclicGPO/tree/main/1.5B-D
+- Carpeta 7B-A: https://huggingface.co/Ll344/AcyclicGPO/tree/main/7B-A
+- Carpeta 7B-B: https://huggingface.co/Ll344/AcyclicGPO/tree/main/7B-B
+- Carpeta 7B-C: https://huggingface.co/Ll344/AcyclicGPO/tree/main/7B-C
+- Carpeta 7B-D: https://huggingface.co/Ll344/AcyclicGPO/tree/main/7B-D
+- Carpeta 7B-E: https://huggingface.co/Ll344/AcyclicGPO/tree/main/7B-E
+- Carpeta VL-3B-A: https://huggingface.co/Ll344/AcyclicGPO/tree/main/VL-3B-A
+- Carpeta VL-3B-B: https://huggingface.co/Ll344/AcyclicGPO/tree/main/VL-3B-B
 - Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

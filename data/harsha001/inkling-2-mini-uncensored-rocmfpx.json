@@ -34,12 +34,12 @@
     "conversational"
   ],
   "likes": 7,
-  "downloads_30d": 3946,
+  "downloads_30d": 3848,
   "trending_score": 0,
   "parameters": 26065943137,
   "parameters_human": "26.07B",
-  "storage_bytes": 106392089952,
-  "storage_human": "106.4 GB",
+  "storage_bytes": 63988136352,
+  "storage_human": "64.0 GB",
   "context_length": 1048576,
   "base_model": "thinkingmachines/Inkling-2-Mini, AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
   "formats": [

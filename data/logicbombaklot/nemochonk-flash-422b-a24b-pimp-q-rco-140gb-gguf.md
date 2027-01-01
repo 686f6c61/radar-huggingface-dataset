@@ -2,99 +2,96 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-PIMP-Q-RCO (140GB GGUF) es una cuantizacion GGUF de gran tamano del checkpoint oficial `mistralai/NemoChonk-Flash-422B-A24B-Preview`, desarrollado por Mistral AI junto con NVIDIA. El modelo original es un hibrido entre bloques de atencion lineal SSM (Gated DeltaProduct / GDN) y capas Sparse Multi-Query Attention, con arquitectura MoE latente de 512 expertos (10 activos mas 1 experto compartido) y un bloque de decodificacion especulativa Multi-Token Prediction (MTP) integrado de 11,5B parametros en formato MXFP4.
+NemoChonk-Flash-422B-A24B-PIMP-Q-RCO es una cuantización GGUF publicada por LogicBombaklot sobre el modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, desarrollado conjuntamente por Mistral AI y NVIDIA. El modelo original es un híbrido de atención lineal SSM (bloques Gated DeltaProduct) y atención dispersa multi-query con indizador Lightning (top_k = 2048), con arquitectura Mixture-of-Experts latente de 512 expertos y bloques de predicción multi-token (MTP) integrados para decodificación especulativa. El modelo activa 24B parámetros sobre un total de aproximadamente 433,8B (422,2B en el tronco de 52 capas más un bloque MTP en línea de 11,5B).
 
-La aportacion de esta release, firmada por LogicBombaklot, es la compresion del checkpoint oficial de 254,9 GB (MXFP4 + BF16 + MTP) hasta 139,38 GB (129,81 GiB) en un unico GGUF de 5 shards compatible con `llama.cpp`, manteniendo el 100% de los 512 expertos enrutados y el bloque MTP bit-exacto. La reduccion, de 1,83x, permite ejecutar un modelo de 433,8B parametros totales y 24B activos (2,57 bpw) dentro de un sobre de memoria de 192 GB junto con una cache KV de 160k tokens.
-
-El modelo esta orientado a razonamiento, generacion de codigo, matematicas de nivel avanzado y contexto largo nativo de hasta 1M tokens. La release incluye la plantilla Tekken de chat y una calibracion de eficiencia de razonamiento (`reasoning_effort` low/high/max) sin necesidad de sidecar externo.
+La versión PIMP-Q-RCO comprime el checkpoint oficial MXFP4 (254,9 GB) un factor 1,83× hasta 139,4 GB (2,57 bits por peso), manteniendo el 100% de los 512 expertos enrutados y el bloque MTP íntegro. Está pensada para ejecutarse en llama.cpp dentro de un sobre de memoria de 192 GB junto con una caché KV de 160k tokens, lo que la hace relevante para equipos que quieren desplegar un MoE de gran tamaño con contexto largo y razonamiento escalable en hardware de gama alta pero no de centro de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida SSM + Sparse MQA + MoE latente (52 capas troncal + bloque MTP inline) |
-| Parametros totales | 433.775.134.547 (433,78B: 422,2B troncal + 11,5B MTP) |
-| Parametros activos | 24B (10 expertos enrutados + 1 compartido ReLU², `moe_latent_size = 1536`) |
-| Longitud de contexto | 1M nativo (atención sparse con Lightning Indexer, `top_k = 2048`) |
-| Tipos de cuantizacion | PIMP-Q-RCO a 2,57 bpw (troncal 2,52 bpw + bloque MTP MXFP4 bit-exacto) |
+| Arquitectura | Híbrida SSM/MoE: 40 grupos Gated DeltaProduct (atención lineal), atención dispersa multi-query con Lightning Indexer, 52 capas, 512 expertos latentes (10 activos + 1 compartido ReLU²), MTP en línea |
+| Parametros totales | 433.775.134.547 (~433,8B) |
+| Parametros activos | 24B |
+| Longitud de contexto | 1M nativo; validado en NIAH hasta 92,7K tokens |
+| Tipos de cuantizacion | GGUF PIMP-Q-RCO a 2,57 bpw; el checkpoint oficial es MXFP4 + BF16 |
 | Idiomas soportados | en, fr, de, es, zh, ja |
-| Licencia | mistral-5-ecosystem-open-weight-license (campo Hub: `other`) |
-| Formato de pesos | GGUF (5 shards, 139,4 GB repositorio) |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | GGUF (5 shards, 139,38 GB / 129,81 GiB); base MXFP4/BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base procede de Mistral AI y NVIDIA. Su troncal de 52 capas combina 40 grupos de bloques Gated DeltaProduct (GDN/GDP) con atencion lineal SSM, capas de Sparse Multi-Query Attention con Lightning Indexer (`top_k = 2048`) y conexiones residuales anchas de 3 flujos (wide-residual hyper-connections). La parte MoE usa 512 expertos latentes con 10 activos y uno compartido con activacion ReLU², sobre un espacio latente de 1536 dimensiones. La decodificacion MTP integrada actua como cabecera especulativa de 3 tokens.
+El modelo base combina 40 bloques de atención lineal SSM Gated DeltaProduct con atención dispersa multi-query e indizador Lightning (top_k = 2048), más conexiones residuales anchas de 3 flujos (hyper-connections) y un trunk MoE latente de 512 expertos con tamaño latente 1536. Emplea un bloque de predicción multi-token (MTP) en línea de 11,5B parámetros que actúa como borrador especulativo de 3 tokens, con tasas de aceptación reportadas del 45–83%. Esta versión GGUF conserva el MTP en MXFP4 exacto (6,28 GB) y fusiona la plantilla de chat nativa Tekken y la calibración de esfuerzo de razonamiento, sin need de sidecars externos.
 
-Esta release es exclusivamente una cuantizacion: no se ha reentrenado. La metodologia PIMP-Q-RCO comprime el checkpoint oficial MXFP4/BF16 conservando el bloque MTP en MXFP4 bit-exacto (6,28 GB, con tasa de aceptacion declarada del 45-83%) y fusionando la plantilla Tekken de chat y la calibracion de esfuerzo de razonamiento. La validacion del autor, en un split disjunto de prosa tecnica y codigo (12x512 = 6.132 predicciones), reporta perplejidad 5,6145 frente a 5,3903 del profesor oficial (+4,16%, retencion del 96,01%) y un Top-1 match del 88,33%.
+Los datos de entrenamiento del modelo base no están disponibles en la información proporcionada: no se especifica el número de tokens, la composición del dataset ni si se aplicaron RLHF, DPO u otras técnicas de alineación. Tampoco se detallan innovaciones de entrenamiento más allá de las arquitectónicas descritas.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de razonamiento multi-paso con modo de esfuerzo configurable (`reasoning_effort` low/high/max).
-- Generacion ejecutable de codigo (HumanEval 98,78% segun el autor) y resolucion de matematicas avanzadas (MATH-500 99,00%).
-- Razonamiento cientifico de nivel doctorado (GPQA Diamond 84,34% en `effort=low`, hasta 91,92% combinado con esfuerzos superiores).
-- Recuperacion en contexto largo: NIAH 5/5 a 92,7k tokens, con ventana nativa de 1M tokens.
-- Multilingue en 6 idiomas: ingles, frances, aleman, espanol, chino y japones.
-- Decodificacion especulativa integrada (bloque MTP inline) sin sidecar externo.
-- Compatible con `llama.cpp` y con endpoints compatibles con la API de chat; plantilla Tekken nativa.
-- No se documentan capacidades de vision ni de audio en la informacion disponible.
+- Generación de texto conversacional multi-turno con plantilla de chat nativa Tekken integrada.
+- Razonamiento matemático de alto nivel (nivel L1–L5 en MATH-500) con presupuesto de razonamiento configurable (reasoning_effort: low, high, max).
+- Generación de código ejecutable con soporte para problemas HumanEval y pruebas unitarias reales.
+- Conocimiento científico de nivel doctorado (GPQA Diamond) con escalado de esfuerzo de razonamiento.
+- Recuperación en contexto largo (NIAH) hasta 92,7K tokens validado; contexto nativo de 1M.
+- Multilingüe en en, fr, de, es, zh, ja.
+- Decodificación especulativa mediante el bloque MTP en línea integrado.
+- No se confirma soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el 98,78% en HumanEval y el soporte `llama.cpp` permiten integrar el modelo en pipelines de revision o generacion de parches, aunque su tamano exige servidores con memoria de ~140-160 GB.
-- Asistente de investigacion en matematicas y ciencias: MATH-500 99,00% y GPQA Diamond >84% lo habilitan para resolucion de problemas tecnicos donde se justifica un coste de inferencia elevado.
-- Analisis de repositorios y documentos largos: con 1M de contexto nativo y NIAH validado hasta 92,7k tokens, es adecuado para resumir bases de codigo extensas o expedientes tecnicos.
-- Atencion al cliente en 6 idiomas: cobertura de en, fr, de, es, zh y ja con dialogo multi-turno soportado por la plantilla Tekken nativa.
-- Servidor de inferencia autoalojado con MTP: el bloque MTP inline acelera la generacion (aceptacion declarada 45-83%) sin desplegar un draft model aparte, util en entornos con GPU de 192 GB o en configuracion dual-GPU.
-- Evaluacion de cuantizaciones y del efecto de `reasoning_effort`: la release documenta los resultados con `low/high/max`, lo que la hace util como banco de pruebas para calibrar presupuestos de razonamiento y comparar coste frente a calidad.
-- Despliegue en entornos con memoria limitada al sobre de 192 GB: al ocupar 139,38 GB de pesos, caben pesos y cache KV de 160k tokens en una unica maquina, evitando sharding multi-nodo.
+- Razonamiento matemático asistido: resolución de problemas de competición y cálculo avanzado aprovechando el modo reasoning_effort configurable y la ventana de contexto larga para incluir demostraciones previas.
+- Generación de código en producción con verificación automática: el modelo alcanza 98,78% en HumanEval, lo que permite integrarlo en pipelines que ejecutan pruebas unitarias reales sobre la salida.
+- Análisis de documentación técnica extensa: la ventana nativa de 1M tokens y el NIAH validado hasta 92,7K permiten consultar manuales, normativas o repositorios completos sin truncar.
+- Asistente científico y Q&A STEM: el rendimiento en GPQA Diamond (84,34% en esfuerzo low, hasta 91,92% combinando high y max) lo hace adecuado para consultas de dominio experto donde se puede escalar el razonamiento.
+- Despliegue en servidor con memoria limitada: gracias a la compresión a 2,57 bpw cabe en una máquina de 192 GB de memoria junto con caché KV de 160k, permitiendo servir el modelo en hardware de gama alta no data-center.
+- Evaluación y benchmarking reproducible: el formato GGUF con MTP integrado y calibración fusionada simplifica la reproducibilidad de experimentos en llama.cpp.
+- Aplicaciones multilingües europeas y asiáticas: el soporte de en, fr, de, es, zh y ja permite desplegar el mismo modelo en varias regiones sin fine-tuning adicional.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card del autor (evaluacion con `llama.cpp` b13523, MTP inline 3-tokens, `temperature = 1.0`, `top_p = 1.0`, `top_k = 0`, `min_p = 0.005`, `max_tokens = 32768`, `reasoning_effort = "low"`, 0 truncamientos en 862 tareas):
+Todas las pruebas se realizaron en llama.cpp b13523 con MTP en línea de 3 tokens, temperature = 1.0, top_p = 1.0, top_k = 0, min_p = 0.005, repeat_penalty = 1.0 y max_tokens = 32768, con reasoning_effort = "low", sin truncamientos en ninguna suite.
 
-| Suite | Protocolo | Resultado PIMP-Q-RCO | Referencia nativa 255 GB |
-|---|---|---|---|
-| HumanEval | 164/164 problemas | 162/164 (98,78%) | ~98,2% |
-| MATH-500 | 500/500 problemas | 495/500 (99,00%) | no disponible |
-| GPQA Diamond | 198/198 preguntas PhD STEM | 167/198 (84,34%) en `low` | ~88,4% en `max` |
-| NIAH contexto largo | 5 passkeys, 749-92.736 tokens | 5/5 (100,0%) | no disponible |
-| WikiText-2 PPL | `80 x 512` chunks, `-fa on` | 5,4661 ± 0,0878 | no disponible |
-| Escalada `low → high / max` | 38 items fallidos en `low` | HumanEval 2/2, MATH-500 5/5, GPQA Diamond +12 (`high`) / +15 (`high ∪ max`) → 90,40% / 91,92% | no disponible |
+| Benchmark | Alcance | Resultado | Referencia oficial 255 GB | Aceptación MTP |
+|---|---|---|---|---|
+| HumanEval | 164/164 prob. | 162/164 (98,78%) | ~98,2% | 58,8% |
+| MATH-500 | 500/500 prob. | 495/500 (99,00%) | no disponible | 55,8% |
+| GPQA Diamond | 198/198 prob. | 167/198 (84,34%) | ~88,4% (en max) | 44,9% |
+| NIAH | 5 passkeys, 749–92.736 tok | 5/5 (100%) | no disponible | 67,7% |
+| WikiText-2 PPL | 80 × 512 chunks, -fa on | 5,4661 ± 0,0878 | no disponible | no aplica |
 
-La model card no detalla todas las combinaciones de parametros de la escalada; los valores referenciados son los consolidados explicados en la propia ficha.
+Escalado de esfuerzo sobre los 38 ítems fallados en low: 2/2 de HumanEval recuperados (100%), 5/5 de MATH-500 (100%), y +12 con high / +15 con high ∪ max en GPQA Diamond (90,40% / 91,92% combinado). Fidelidad al profesor: perplejidad en validación disjunta de 5,6145 frente a 5,3903 del profesor oficial (+4,16%, retención 96,01%) y 88,33% de coincidencia top-1 exacta.
 
 ## Requisitos de hardware
 
-- VRAM/minimo de memoria para inferencia: 139,38 GB de pesos (129,81 GiB) mas cache KV; el autor indica que encaja en un sobre de 192 GB con cache de 160k tokens.
-- Configuracion probada por el autor: servidor dual-GPU con `llama.cpp` b13523.
-- GPUs recomendadas: no se especifican modelos concretos en la informacion disponible; por memoria, solo configuraciones de 192 GB o superior (multi-GPU de centros de datos o plataformas con memoria unificada de ese nivel) resultan viables.
-- Consumer GPU: no cabe en una RTX 4090 (24 GB) ni en ninguna GPU de consumo estandar; no es viable a 2,57 bpw en hardware domestico actual.
-- Opciones de despliegue: `llama.cpp` (validado por el autor, 5 shards GGUF, flag `-fa on`), endpoints compatibles con API de chat. No se documenta soporte de vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles; la model card solo reporta tasas de aceptacion MTP (44,9-67,7% segun suite) y tokens medios de salida por suite (352 en HumanEval, 408 en MATH-500, 1.197 en GPQA Diamond).
+- VRAM/RAM estimada: 139,38 GB (129,81 GiB) de pesos, más caché KV para el contexto; el autor indica que cabe en un sobre de memoria de 192 GB con caché KV de 160k.
+- GPU recomendadas: no especificadas en la información; por el tamaño, el despliegue requiere múltiples GPU de alta memoria (H100 80GB × 2, A100 80GB × 2 o configuraciones equivalentes). El autor menciona un servidor dual-GPU para las evaluaciones.
+- Consumer GPU: no cabe en GPUs consumer convencionales (RTX 4090 24GB, RTX 5090 ~32GB).
+- Opciones de despliegue: llama.cpp, con soporte de -fa on y llama-perplexity; no se confirma soporte de vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles de forma explícita; el MTP en línea con aceptación del 45–83% reduce el número de pasos de decodificación en 3 tokens por paso cuando se acierta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Formato |
+| Modelo | Parámetros totales/activos | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-PIMP-Q-RCO (este) | 433,78B totales / 24B activos | 1M nativo | HumanEval 98,78%, MATH-500 99,00%, GPQA Diamond 84,34% (low) | mistral-5-ecosystem-open-weight-license | GGUF 2,57 bpw, 139,38 GB |
-| NemoChonk-Flash-422B-A24B-Preview (oficial MXFP4) | 433,78B totales / 24B activos | 1M nativo | Referencia del profesor; perplejidad 5,3903 | mistral-5-ecosystem-open-weight-license | MXFP4/BF16 + MTP, 254,9 GB |
-| GGUF IQ2_XS de referencia | 422,2B (sin MTP) | no disponible | no disponible | no disponible | GGUF 2,62 bpw, 138,2 GB |
+| NemoChonk-Flash-422B-A24B-PIMP-Q-RCO (GGUF) | 433,8B / 24B | 1M nativo | HumanEval 98,78%, MATH-500 99,00%, GPQA 84,34% | mistral-5-ecosystem-open-weight | Hugging Face, 1.422 descargas |
+| NemoChonk-Flash-422B-A24B-Preview (MXFP4 oficial) | 433,8B / 24B | 1M nativo | HumanEval ~98,2%, GPQA ~88,4% (max) | mistral-5-ecosystem-open-weight | Hugging Face, base oficial |
+| IQ2_XS GGUF de referencia (sin MTP) | 422,2B | no disponible | no disponible | no disponible | referencia del autor, 138,2 GB |
+| Otros MoE de gran tamaño comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Otros modelos comparables de la misma categoria (hibridos SSM/MoE de cientos de miles de millones de parametros con licencia abierta) no estan disponibles en la informacion proporcionada.
+La versión PIMP-Q-RCO se mantiene dentro de ~4 puntos porcentuales de HumanEval frente al checkpoint oficial y recupera hasta 91,92% en GPQA Diamond al escalar el esfuerzo, a cambio de una reducción de 1,83× en huella de memoria.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion de terceros: la perplejidad aumenta un 4,16% frente al profesor oficial y el Top-1 exact match baja al 88,33%, por lo que puede degradar tareas de baja tolerancia al error.
-- La licencia `mistral-5-ecosystem-open-weight-license` (etiquetada como `other` en el Hub) impone condiciones propias distintas de las licencias permisivas habituales; es necesario revisar los terminos antes de cualquier uso comercial.
-- El modelo ocupa 139,38 GB y no es ejecutable en hardware de consumo; los casos de uso en produccion requieren infraestructura de 192 GB o superior.
-- Las capacidades de tool calling y de agentes no se detallan explicitamente en la informacion disponible; los benchmarks publicados se limitan a texto, codigo, matematicas y contexto largo.
-- El soporte de `reasoning_effort` y el comportamiento MTP dependen de `llama.cpp` b13523 o versiones compatibles; en otros runners puede no explotarse el bloque MTP inline y degradar el rendimiento.
-- Riesgo de alucinacion propio de los modelos de razonamiento grandes en preguntas abiertas; los resultados GPQA en modo `low` (84,34%) quedan por debajo de la referencia oficial en modo `max` (~88,4%).
-- El autor reporta auditorias manuales (42 discrepancias de regex en MATH-500, 37 cosmeticas y 5 errores reales), lo que conviene tener presente al leer los porcentajes publicados.
+- Sesgos: no se documentan sesgos conocidos en la información proporcionada; al heredar del modelo base Mistral/NVIDIA deben evaluarse en producción caso por caso.
+- Alucinación: no se aportan métricas específicas de tasa de alucinación; la perplejidad de 5,6145 frente a 5,3903 del profesor indica una degradación moderada pero real.
+- Contexto e idioma: aunque el contexto nativo es de 1M, la validación NIAH solo cubre hasta 92.736 tokens; el soporte multilingüe se limita a en, fr, de, es, zh, ja.
+- Licencia: mistral-5-ecosystem-open-weight-license (etiquetada como "other"); es necesario revisar sus términos antes de uso comercial, ya que no es una licencia abierta estándar tipo Apache o MIT.
+- Caveats de producción: el modelo requiere memoria muy elevada (192 GB de sobre recomendado), no cabe en GPUs consumer y el despliegue validado es con llama.cpp b13523; la calibración de esfuerzo de razonamiento es específica de esta cuantización y no debe asumirse equivalente en otras.
+- El MTP en línea está en MXFP4 y las tasas de aceptación varían según tarea (44,9% en GPQA, 67,7% en NIAH), afectando la ganancia real de velocidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LogicBombaklot/NemoChonk-Flash-422B-A24B-PIMP-Q-RCO-140GB-GGUF
-- Modelo base: mistralai/NemoChonk-Flash-422B-A24B-Preview (referencia en metadatos del Hub; sin URL explicita en la informacion proporcionada)
-- Paper referenciado en tags: arxiv:2605.00649 (sin URL directa en la informacion proporcionada)
-- Repositorio y documentacion de llama.cpp (mencionado como entorno de ejecucion): no disponible como enlace en la informacion proporcionada
+- Hugging Face: https://huggingface.co/LogicBombaklot/NemoChonk-Flash-422B-A24B-PIMP-Q-RCO-140GB-GGUF
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+- Paper referenciado (arXiv 2605.00649): https://arxiv.org/abs/2605.00649
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- Imagen de benchmarks (referenciada en la model card): ./assets/pimpq_rco_nemochonk_422b_compression_retention.png (relativa al repositorio de Hugging Face)

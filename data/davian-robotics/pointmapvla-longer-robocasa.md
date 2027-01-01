@@ -1,95 +1,86 @@
 # DAVIAN-Robotics/PointmapVLA-Longer-RoboCasa
 
 ## Resumen
+PointmapVLA-Longer-RoboCasa es un modelo de visión-lenguaje-acción (VLA) para robótica desarrollado por DAVIAN-Robotics, aceptado en ICLR 2027 (arXiv:2612.43639). Construye sobre el backbone vision-lenguaje Qwen3.5-4B y añade un codificador de pointmaps (torre de visión alimentada con pointmaps XYZ métricos en el marco de la base del robot) y un experto de acciones DiT con flow-matching por capas de 32 capas.
 
-PointmapVLA-Longer-RoboCasa es un checkpoint de robótica de tipo vision-language-action (VLA) desarrollado por DAVIAN-Robotics, orientado a control de manipulación en las 24 tareas de cocina del benchmark RoboCasa. Se construye sobre el backbone vision-language Qwen3.5-4B al que se añade un codificador de pointmaps (una copia de la torre de visión alimentada con nubes de puntos métricas en el sistema de referencia de la base del robot) y un experto de acción DiT de 32 capas con flow-matching por capas, que ejecuta 4 pasos de Euler en inferencia. El modelo completo tiene 6,08 B de parámetros en bf16.
+El modelo tiene 5.440 millones de parámetros en bf16 y predice bloques de 16 acciones RoboCasa (15-D) a partir de tres vistas de cámara (izquierda, derecha y muñeca), una instrucción en lenguaje natural y un estado de 18-D ancla que pasa al experto de acciones como un ancla de efector final de 11-D.
 
-Esta variante concreta se diferencia de PointmapVLA-RoboCasa únicamente en la inicialización: parte de PointmapVLA-Longer-Pretrained, con una Fase 2 de preentrenamiento de 150.000 pasos en lugar de 50.000, y se ajusta con la misma receta sobre los 24 tasks de Robocasa (MimicGen-300). El checkpoint predice bloques de 16 acciones RoboCasa de 15 dimensiones a partir de tres vistas de cámara (izquierda, derecha, muñeca), la instrucción y un estado de 18 dimensiones.
-
-Su relevancia actual es acotada: es un checkpoint de benchmark en simulación que reporta una tasa de éxito del 79,3 % en una reproducción propia (el paper cita 79,4 ± 0,7), y no ha sido validado en robots físicos. Está pensado para evaluar y reproducir resultados de investigación en RoboCasa, no como política lista para producción general.
+La variante "Longer" se diferencia de PointmapVLA-RoboCasa únicamente en la inicialización: usa un preentrenamiento de Stage 2 más largo (150.000 pasos en lugar de 50.000) sobre 76,3 M de fotogramas de robot y 10,7 M de muestras de VQA espacial 3D, seguido de un ajuste fino en 24 tareas de cocina RoboCasa. Su interés radica en que explora cómo el preentrenamiento prolongado con representaciones geométricas explícitas mejora el rendimiento de políticas robóticas en tareas de manipulación.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM Qwen3.5-4B + codificador de pointmap + experto de accion DiT de 32 capas con flow-matching por capas (4 pasos de Euler) |
-| Parametros totales | 6,08 B |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | VLM (Qwen3.5-4B) + codificador de pointmaps + experto DiT de flow-matching (32 capas, 4 pasos Euler) |
+| Parametros totales | 5,44 B |
+| Parametros activos | No es MoE (no hay parametros activos diferenciados) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos liberados en bf16) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (pesos derivados de Qwen3.5-4B, Apache 2.0; ver NOTICE) |
-| Formato de pesos | safetensors (3 shards, ~11 GB en bf16) |
+| Tipos de cuantizacion | no disponible (pesos en bf16) |
+| Idiomas soportados | no disponible (instrucciones en inglés, sin listado oficial) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (3 shards, ~11 GB, bf16) |
 
 ## Arquitectura y entrenamiento
+PointmapVLA combina un backbone vision-lenguaje Qwen3.5-4B con dos módulos adicionales. Por un lado, un codificador de pointmaps: una copia de la torre de visión que procesa pointmaps XYZ métricos en el marco de la base del robot, cuyas características se suman a nivel de parche a los tokens RGB. Por otro lado, un experto de acciones DiT de 32 capas con flow-matching por capas que genera las acciones en 4 pasos de Euler en inferencia. Las claves del state-dict se organizan en `qwen_vl_interface.model.*`, `pointmap_encoder.*`, `action_model.*` y `project_layers.*`.
 
-La arquitectura combina tres componentes. El backbone es Qwen3.5-4B en su variante vision-language; el codificador de pointmap es una copia de la torre de visión que consume pointmaps XYZ métricos en el sistema de referencia de la base del robot y suma sus características por parches a los tokens RGB; el experto de acción es un DiT de 32 capas con flow-matching por capas y 4 pasos de Euler en inferencia. A partir de tres vistas (izquierda, derecha, muñeca), la instrucción y un estado de 18 dimensiones, se extrae un ancla de efector de 11 dimensiones que alimenta al experto de acción, que devuelve bloques de 16 acciones de 15 dimensiones.
-
-El entrenamiento parte de PointmapVLA-Longer-Pretrained (Fase 1 de 50.000 pasos y Fase 2 de 150.000 pasos sobre 76,3 M de frames de robot y 10,7 M de muestras de VQA espacial 3D). El ajuste fino usa 20.000 pasos de optimizador, batch global 128 (4 GPU x 32), AdamW, planificador coseno con 1.000 pasos de calentamiento, learning rates de 1e-5 (backbone y codificador de pointmap) y 1e-4 (experto de acción y proyecciones), DeepSpeed ZeRO-2 y bf16. Los datos son robocasa-MG_300-r6 y robocasa-MG_300-pointmap (7.200 episodios, 2,08 M de frames, 3 cámaras). Al cargar el checkpoint preentrenado se remapean los cuatro tensores de cabeza de acción dependientes del layout (los slots compartidos de efector y pinza se copian; los nuevos se inicializan desde cero); el resto de pesos se transfieren sin cambios. El prompt utilizado es `Task: {instruction} Mode: <end_effector> Pointmap_origin: <robot>` con `enable_thinking: false` (bloque think vacío explícito).
+El entrenamiento del checkpoint "Longer" arranca del modelo `DAVIAN-Robotics/PointmapVLA-Longer-Pretrained`, preentrenado en dos etapas (Stage 1 con 50.000 pasos y Stage 2 con 150.000 pasos) sobre 76,3 millones de fotogramas de robot y 10,7 millones de muestras de VQA espacial 3D. Después se ajusta durante 20.000 pasos de optimizador con batch global 128 (4 GPU × 32), AdamW, schedule coseno con 1.000 pasos de warm-up, learning rates de 1e-5 para backbone y codificador de pointmaps y 1e-4 para el experto de acciones, con DeepSpeed ZeRO-2 y bf16. El dataset de ajuste es `robocasa-MG_300-r6` + `robocasa-MG_300-pointmap` (7.200 episodios, 2,08 M de fotogramas, 3 cámaras). Al cargar desde el checkpoint preentrenado se remapean las cuatro tensores del cabezal de acción dependientes del layout; el resto de pesos se transfiere sin cambios. No se menciona RLHF ni DPO.
 
 ## Capacidades
-
-- Generación de acciones de manipulación robótica: predice bloques de 16 acciones de 15 dimensiones (posición del efector 3 | rotación r6 6 | pinza 1 | movimiento de base 4 | modo de control 1) para tareas de cocina en RoboCasa.
-- Entrada multimodal: tres vistas de cámara (izquierda, derecha, muñeca a 224 x 224), instrucción en lenguaje natural, estado de 18 dimensiones y pointmaps métricos (256 x 256, tres canales, con máscara de validez).
-- Condicionamiento espacial explícito: el codificador de pointmap inyecta geometría métrica 3D en el dominio del backbone VLM en lugar de depender solo de la imagen RGB.
-- Generación condicionada por instrucción: el modelo responde a instrucciones textuales de tarea con el prefijo de prompt indicado.
-- Inferencia determinista por semilla de ruido: `predict_action(examples, noise_seed=0)`.
-- Capacidad de modo thinking: el prompt exige `enable_thinking: false`; no hay evidencia en la información disponible de que el modo de razonamiento se use en esta tarea.
-- No se reportan capacidades de tool calling, agentes o visión general más allá de lo descrito.
+- Predicción de bloques de 16 acciones RoboCasa de 15 dimensiones (posición EE 3, rotación EE r6 6, gripper 1, movimiento de base 4, modo de control 1).
+- Percepción multimodal con tres vistas de cámara (izquierda, derecha y muñeca) más pointmaps XYZ métricos en el marco de la base del robot.
+- Comprensión de instrucciones en lenguaje natural junto con estado de 18-D (posición de base 3, cuaternión de base 4, posición EE 3, rotación EE r6 6, gripper 2).
+- Integración de un ancla de efector final de 11-D como entrada al experto de acciones.
+- Modo de razonamiento desactivado explícitamente (`enable_thinking: false`, equivalente a un bloque think vacío) mediante el prompt con prefijo `Task: ... Mode: <end_effector> Pointmap_origin: <robot>`.
+- Capacidades multilingües: no disponibles declaradas en la ficha; las instrucciones de ejemplo están en inglés.
+- No soporta tool calling, function calling ni razonamiento agente multi-paso como características documentadas.
 
 ## Casos de uso
-
-- Reproducción de resultados de investigación en RoboCasa: el servicio de política del repositorio (`server_policy.py`) expone el checkpoint en un puerto y gestiona la desnormalización y la conversión r6 a eje-ángulo, lo que permite reproducir la tasa de éxito publicada de forma directa.
-- Evaluación comparativa de técnicas de preentrenamiento: al diferir solo en la inicialización de PointmapVLA-RoboCasa, sirve para aislar el efecto de prolongar la Fase 2 de 50.000 a 150.000 pasos sobre las mismas 24 tareas.
-- Aprendizaje por imitación en simulación: el checkpoint y la receta de ajuste fino (20.000 pasos, batch 128, DeepSpeed ZeRO-2) se pueden reutilizar como punto de partida para otras tareas en el mismo simulador.
-- Investigación en condicionamiento mediante pointmaps: el diseño del codificador de pointmap sobre tokens RGB permite estudiar qué aporta la geometría métrica 3D frente al solo RGB en tareas de manipulación.
-- Generación de datos y demostraciones sintéticas: las políticas entrenadas sobre demos MimicGen-300 pueden producir trayectorias adicionales en el simulador para investigación de planificación o de aprendizaje por refuerzo.
-- Integración en pipelines de simulación: el formato de carga (`PointmapVLA.from_pretrained`, tensores de salida normalizados y `dataset_statistics.json`) permite conectar el modelo a harness de evaluación o a bucle de control simulado con estado y cámaras.
+- Banco de simulación RoboCasa kitchen-24: ejecutar la política del modelo en el entorno RoboCasa Panda-Omron con la distribución MG-300 para reproducir el resultado de 79,4 ± 0,7 % de éxito que reporta el artículo.
+- Investigación en preentrenamiento prolongado: usar este checkpoint como referencia para estudiar el impacto de 150.000 pasos de Stage 2 frente a los 50.000 de PointmapVLA-RoboCasa partiendo del mismo recetario de ajuste fino.
+- Evaluación reproducible de VLA: ejecutar el script `scripts/eval/run_eval_robocasa.sh` con la config de evaluación (24 tareas × 50 episodios, 720 pasos máximos, semilla de entorno 42) y comparar variantes de VLA en igualdad de condiciones.
+- Prototipado de políticas con pointmaps: emplear el modelo como política de referencia cuando el pipeline dispone de profundidad métrica, intrínsecos y extrínsecos cámara-mundo, y tres vistas sincronizadas.
+- Base para ajuste fino en tareas nuevas: partir de `PointmapVLA-Longer-Pretrained` (no de este checkpoint) cuando el robot o el layout difieran del aquí soportado, reutilizando la receta y el servidor de política.
+- Servidor de política simulado: desplegar `deployment/model_server/server_policy.py` para alimentar un bucle de control externo que consuma acciones normalizadas 16×15 y las desnormalice con `dataset_statistics.json`.
+- Análisis de factores de éxito de preentrenamiento: usar el modelo para ablaciones sobre cuánto del rendimiento proviene del preentrenamiento extendido y cuánto del ajuste fino específico de RoboCasa.
 
 ## Benchmarks y rendimiento
+| Benchmark | Success rate (%) |
+|---|---|
+| RoboCasa kitchen-24 | 79,4 ± 0,7 |
 
-| Benchmark | Paper | Reproduccion propia |
-|---|---|---|
-| RoboCasa kitchen-24, tasa de éxito (%) | 79,4 ± 0,7 | 79,3 (1 repetición) |
-
-Protocolo: 24 tareas x 50 episodios, máximo 720 pasos, bloque de 16 acciones ejecutado completo, 4 pasos de Euler, semilla de entorno 42 (episodio i usa `42*100000 + i`), tres repeticiones en el paper. La reproducción propia es una sola repetición del código liberado con semilla de ruido de política 0; una repetición suele caer a unas ±1,3 puntos de la media. No hay otros datos de benchmarks en la información disponible.
+Setting de evaluación: 24 tareas × 50 episodios, máximo 720 pasos, chunk de acción 16 ejecutado completo, 4 pasos Euler, semilla de entorno 42 (episodio i usa `42*100000 + i`), semilla de ruido de política 0. No se han publicado en la información disponible resultados de benchmarks comparativos frente a otros VLA.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint pesa ~11 GB en bf16, por lo que se requiere al menos VRAM igual a los pesos más la caché de activaciones (que no está documentada).
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? no disponible; no se indica en la información.
-- Opciones de despliegue: el repositorio incluye `deployment/model_server/server_policy.py` con flag `--use_bf16` y puerto configurable; no se documentan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Entrenamiento: receta con 4 GPU x 32 de batch global (usando DeepSpeed ZeRO-2 y bf16); el YAML `_80gb.yaml` indica GPU de 80 GB con acumulación de gradiente, pero no se detalla el modelo exacto.
+- VRAM estimada: el repo ocupa ~11 GB en bf16 (3 shards safetensors); en inferencia bf16 se espera un pico en el entorno de 12-16 GB de VRAM, dependiendo del tamaño de las imágenes y pointmaps en memoria. No se publica cifra oficial de VRAM de inferencia.
+- GPU recomendadas: el recetario de ajuste fino usa 4 GPU × batch 32 (receta `_80gb.yaml` idéntica con gradient accumulation), lo que sugiere GPUs de 80 GB (A100/H100) para entrenamiento. Para inferencia no se especifica modelo concreto.
+- GPU consumer: con 12-16 GB estimados de VRAM debería caber en RTX 4080/4090 o RTX 3090 en bf16; no hay cifras oficiales publicadas que lo confirmen.
+- Despliegue: servidor de política incluido en el repositorio (`server_policy.py` con `--ckpt` y `--use_bf16`); inferencia vía la API `PointmapVLA.from_pretrained(...)` con `STARVLA_FORCE_SDPA=1` para forzar el kernel SDPA usado por el servidor. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Backbone | Parametros | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PointmapVLA-Longer-RoboCasa | Qwen3.5-4B | 6,08 B | VLA con pointmap + DiT flow-matching | MIT | Hugging Face (este checkpoint) |
-| PointmapVLA-RoboCasa | Qwen3.5-4B | 6,08 B | Misma receta y datos, inicialización distinta | no disponible en la información | Hugging Face |
-| PointmapVLA-Longer-Pretrained | Qwen3.5-4B | no disponible | Checkpoint preentrenado base (Fases 1 y 2) | no disponible en la información | Hugging Face |
+| PointmapVLA-Longer-RoboCasa | 5,44 B (bf16) | no disponible | 79,4 % éxito RoboCasa kitchen-24 | MIT | Hugging Face + repo GitHub |
+| PointmapVLA-RoboCasa | 5,44 B | no disponible | no disponible en la información | MIT | Hugging Face |
+| PointmapVLA-Longer-Pretrained | 5,44 B | no disponible | checkpoint preentrenado (sin ajuste RoboCasa) | MIT | Hugging Face |
+| Otros VLA (p. ej. OpenVLA, Octo, π0) | no disponible | no disponible | no disponible en la información | no disponible | no disponible |
 
-No se dispone de datos de comparación con otros modelos VLA (por ejemplo de la familia RT o similares) en la información proporcionada.
+Solo se comparan las tres variantes del mismo modelo publicadas por el autor, que difieren en inicialización y ajuste fino.
 
 ## Limitaciones y advertencias
-
-- Es un checkpoint de benchmark en simulación para las 24 tareas de cocina de RoboCasa (Panda-Omron, distribución MG-300); no está validado en robots físicos.
-- Layouts fijos: acción de 15 dimensiones y horizonte 16; estado de 18 dimensiones. Para otro robot o layout hay que ajustar PointmapVLA-Longer-Pretrained.
-- Requiere profundidad métrica con intrínsecos conocidos y extrínsecos cámara-mundo para construir el pointmap; el modelo se entrenó siempre con pointmaps presentes.
-- No se han reportado análisis de sesgos ni de alucinación en la información disponible; al basarse en Qwen3.5-4B hereda las consideraciones propias del backbone, que no se detallan aquí.
-- Idiomas soportados no disponibles; el entrenamiento se realizó con instrucciones de las tareas RoboCasa.
-- Licencia MIT para este release (código y pesos), pero los pesos derivan de Qwen3.5-4B, distribuido bajo Apache 2.0; hay que revisar el NOTICE del repositorio para las condiciones combinadas en uso comercial.
-- La validación del resultado se hizo con una única repetición en la reproducción propia, con variabilidad esperada de unos ±1,3 puntos.
-- El prompt requiere `enable_thinking: false`; desviarse del formato de prompt documentado puede degradar la salida de acciones.
+- Checkpoint de benchmark en simulación: validado exclusivamente en RoboCasa kitchen-24 (Panda-Omron, distribución MG-300) y no validado en robots físicos.
+- Layout fijo: acción 15-D y horizonte 16; estado 18-D. No es directamente usable con otros robots ni configuraciones sin ajuste fino adicional desde `PointmapVLA-Longer-Pretrained`.
+- Requiere profundidad métrica con intrínsecos conocidos y extrínsecos cámara-mundo; la máscara `pointmap_valid` debe indicar los píxeles sin profundidad.
+- Idiomas no declarados: la ficha indica "no disponibles"; las instrucciones de ejemplo están en inglés. Existe riesgo de degradación con instrucciones en castellano.
+- Sesgos: no se documentan sesgos específicos; al derivar de Qwen3.5-4B, hereda los sesgos no mitigados del backbone, aunque la política final está especializada en tareas RoboCasa.
+- Riesgo de alucinación: no evaluado en la ficha; el contexto de uso es de control de manipulación, donde errores se manifiestan como fallos de tarea, no como texto alucinado.
+- Licencia MIT: permisiva para uso comercial y modificación, con atribución. No se indican restricciones adicionales para uso comercial.
+- En producción: el servidor incluido realiza desnormalización y conversión de r6 a ángulos de eje; ejecutarlo directamente evita errores manuales de postprocesado. El modo de razonamiento debe permanecer desactivado.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/DAVIAN-Robotics/PointmapVLA-Longer-RoboCasa
+- Artículo: https://arxiv.org/abs/2612.43639
 - Repositorio de código: https://github.com/DAVIAN-Robotics/PointmapVLA
-- Checkpoint preentrenado base: https://huggingface.co/DAVIAN-Robotics/PointmapVLA-Longer-Pretrained
-- Checkpoint de referencia de la receta: https://huggingface.co/DAVIAN-Robotics/PointmapVLA-RoboCasa
-- Dataset robocasa-MG_300-r6: https://huggingface.co/datasets/DAVIAN-Robotics/robocasa-MG_300-r6
-- Dataset robocasa-MG_300-pointmap: https://huggingface.co/datasets/DAVIAN-Robotics/robocasa-MG_300-pointmap
-- Paper: no disponible (en revisión por pares con doble ciego; BibTeX pendiente en camera-ready)
+- Checkpoint de referencia RoboCasa: https://huggingface.co/DAVIAN-Robotics/PointmapVLA-RoboCasa
+- Checkpoint preentrenado "Longer": https://huggingface.co/DAVIAN-Robotics/PointmapVLA-Longer-Pretrained
+- Dataset `robocasa-MG_300-r6`: https://huggingface.co/datasets/DAVIAN-Robotics/robocasa-MG_300-r6
+- Dataset `robocasa-MG_300-pointmap`: https://huggingface.co/datasets/DAVIAN-Robotics/robocasa-MG_300-pointmap

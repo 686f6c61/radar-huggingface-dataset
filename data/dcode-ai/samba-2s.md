@@ -2,93 +2,81 @@
 
 ## Resumen
 
-SAMBA-2s es un modelo fundacional de electroencefalografía (EEG) desarrollado por Dcode-AI, orientado a la extracción de características (*feature extraction*) para interfaces cerebro-ordenador (BCI). Se basa en una arquitectura Mamba diferencial combinada con *embeddings* espaciales guiados por coordenadas de electrodos, lo que permite procesar señales EEG con distintas configuraciones de canales sin reentrenar desde cero. El checkpoint concreto "2s" ha sido preentrenado con ventanas de 2 segundos (256 muestras a 128 Hz).
+SAMBA-2s es un modelo de extracción de características para señales EEG desarrollado por Dcode-AI, diseñado como base para tareas de interfaz cerebro-computadora (BCI). Se entrenó de forma auto-supervisada sobre ventanas de EEG de 2 segundos procedentes de múltiples conjuntos de datos (Emotiv Alpha, Attention, Crowdsource, DriverDistraction y STEW, HBN resting state, Muse sleep onset y DICE eyes closed), cubriendo configuraciones de 4, 14, 19 y 129 canales a 128 Hz. El modelo produce representaciones de 128 dimensiones por ventana temporal, con un encoder capaz de generalizar a otras longitudes de ventana y montajes de electrodos.
 
-El interés inmediato del modelo radica en que, con apenas 1,06 millones de parámetros, ofrece un codificador preentrenado de forma auto-supervisada sobre múltiples corpus EEG (Emotiv: Alpha, Attention, Crowdsource, DriverDistraction y STEW; HBN en reposo; sueño con Muse; DICE en ojos cerrados) y con diferentes números de canales (4, 14, 19 y 129). Su tamaño reducido lo hace viable en GPUs de consumo y en despliegues de bajo coste, algo inusual en modelos fundacionales de EEG.
+La arquitectura combina capas Mamba con un módulo de embedding espacial guiado por coordenadas de electrodos, lo que permite al modelo aprender pesos espaciales a partir de la posición física de los canales en lugar de depender únicamente del orden de los mismos. El modelo cuenta con aproximadamente 1,07 millones de parámetros totales, lo que lo sitúa en la categoría de modelos ligeros para investigación en neurociencia computacional. Su relevancia radica en ofrecer una alternativa open source y de bajo coste computacional a los modelos fundacionales de EEG de mayor tamaño, facilitando su uso en entornos con recursos limitados.
 
-La versión publicada en el Hub ocupa menos de 1 MB en pesos safetensors y se distribuye junto con `config.json` y una pipeline de `feature-extraction` basada en la librería `samba_eeg`. Está asociada al artículo arXiv:2511.18571 ("SAMBA: Toward an EEG Foundation Model via Differential Mamba and Coordinate-Driven Spatial Embedding", NeurReps 2026).
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mamba diferencial con embedding espacial guiado por coordenadas de electrodos |
-| Parametros totales | 1.065.172 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (ventana de 2 s, 256 muestras a 128 Hz) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors float) |
-| Idiomas soportados | no aplica (modelo de señales EEG, no de texto) |
-| Licencia | no disponible en la informacion proporcionada |
-| Formato de pesos | safetensors (`model.safetensors`) + `config.json` |
+| Arquitectura | Mamba (state space model) con embedding espacial guiado por coordenadas de electrodos |
+| Parámetros totales | 1.065.172 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; ventanas de entrada de 2 segundos a 128 Hz (256 muestras), con soporte para otras longitudes |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de señales, no de texto) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-SAMBA emplea bloques Mamba diferenciales (*Differential Mamba*) y un mecanismo de *embedding* espacial guiado por coordenadas: el modelo toma las posiciones 3D de los electrodos (`positions`, forma `[channels, 3]` o `[batch, channels, 3]`) para aprender pesos de combinación entre canales. Esta innovación permite que un mismo codificador procese configuraciones de 4, 14, 19 o 129 canales, así como diseños de electrodos arbitrarios, manteniendo un marco de coordenadas y unidades consistente con el definido en `config.json`. El codificador también admite ventanas de longitud distinta a los 2 s originales.
+SAMBA-2s emplea una arquitectura basada en Mamba (modelo de espacio de estados selectivo) combinada con un mecanismo de embedding espacial que utiliza las coordenadas 3D de los electrodos para aprender cómo combinar los canales EEG. A diferencia de los transformadores con atención cuadrática, Mamba ofrece complejidad lineal respecto a la longitud de la secuencia, lo cual es adecuado para señales de EEG de alta frecuencia de muestreo y múltiples canales.
 
-El preentrenamiento se realizó de manera auto-supervisada (la etiqueta del Hub es `self-supervised-learning`) sobre ventanas EEG de 2 segundos extraídas de datasets Emotiv (Alpha, Attention, Crowdsource, DriverDistraction y STEW), HBN en estado de reposo, Muse para inicio de sueño y DICE en ojos cerrados, remuestreadas a 128 Hz (256 muestras por ventana). No se documenta en la información disponible si hubo fases posteriores de RLHF/DPO (no aplicable a un modelo de codificación de señales) ni el número exacto de horas o ventanas totales usadas.
-
-La salida del codificador (`model.encode(signals, positions)`) devuelve un tensor `[batch, floor(samples / 8), 128]`, es decir, 128 dimensiones por paso temporal con un factor de submuestreo de 8. Para *linear probing* se recomienda agregar la secuencia temporal mediante `features.mean(dim=1)`. El modelo reconstruye EEG en las coordenadas de electrodo de entrada, lo que indica una etapa de decodificación espacial en el preentrenamiento.
+El preentrenamiento fue auto-supervisado sobre ventanas de 2 segundos a 128 Hz con 256 muestras por ventana, utilizando configuraciones de 4, 14, 19 y 129 canales. Los datos provienen de los conjuntos Emotiv (Alpha, Attention, Crowdsource, DriverDistraction y STEW), HBN resting state, Muse sleep onset y DICE eyes closed. El modelo produce características de forma `[batch, floor(samples/8), 128]`, lo que indica un factor de reducción temporal de 8. No se ha especificado en la información disponible si se emplearon técnicas de RLHF, DPO u otras estrategias de ajuste fino.
 
 ## Capacidades
 
-- Extracción de características auto-supervisadas para señales EEG normalizadas a 128 Hz.
-- Codificación de ventanas EEG de longitud variable (por defecto 2 s / 256 muestras) con submuestreo temporal ×8.
-- Manejo de configuraciones con 4, 14, 19 y 129 canales, y de modelos de electrodos arbitrarios mediante coordenadas 3D.
-- Generación de representaciones secuenciales de dimensión 128 por paso, agregables a un vector por ventana para clasificación con *linear probing*.
-- Aprendizaje de pesos espaciales interpretables que se visualizan como mapas topográficos (mostrados en la model card para ojos abiertos/cerrados, distracción al conducir e imaginación motora).
-- Reconstrucción de EEG en las coordenadas de entrada (útil para tareas auto-supervisadas o aumentación).
-- No es un modelo de texto: no ofrece generación lingüística, tool calling, agentes ni capacidades multilingües.
+- Extracción de características de señales EEG mediante el método `encode(signals, positions)`.
+- Generación de representaciones pooled (media sobre la dimensión temporal) para linear probing.
+- Soporte para diferentes longitudes de ventana y configuraciones de electrodos (4, 14, 19 y 129 canales).
+- Integración de coordenadas espaciales de electrodos (`positions` en 3D) para aprendizaje de pesos espaciales.
+- Reconstrucción de EEG en las coordenadas de electrodos de entrada (según la model card).
+- Aplicable a tareas como detección de estado de ojos abiertos/cerrados, distracción al volante y motor imagery.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- **Clasificación de estados cognitivos con linear probing**: la salida `pooled_features` (128-d) sirve como entrada a cabezales lineales para distinguir ojos abiertos/cerrados o estados atencionales usando datasets como los Emotiv del preentrenamiento. Adecuado porque el modelo ya expone representaciones agregadas listas para clasificador ligero.
-- **Monitorización de fatiga y distracción al volante**: SAMBA-2s se preentrenó con DrivingDistraction y STEW, por lo que sus representaciones capturan patrones asociados a atención sostenida. Se integraría como extractor sobre señales Emotiv/EPOC en tiempo real (ventanas de 2 s) con un clasificador por encima.
-- **BCI de imaginación motora en hardware de consumo**: el codificador maneja configuraciones de pocos canales (4 y 14) propias de cabezales portátiles y permite reentrenar cabezales triviales con datos del usuario, reduciendo la necesidad de grandes datasets etiquetados.
-- **Clasificación de etapas de sueño / inicio del sueño**: al incluir datos de Muse con inicio de sueño en el preentrenamiento, es útil como extractor de características en pipelines de fenotipado del sueño con cabezales portátiles.
-- **Investigación en modelos fundacionales de EEG**: servir como *baseline* reproducible y ligero (~1 M parámetros) frente a modelos basados en transformers grandes, para experimentos de *transfer learning* entre datasets y montajes de electrodos.
-- **Reconstrucción y aumentación de señales**: gracias al decodificador en coordenadas de electrodo, puede usarse para generar o filtrar representaciones EEG a partir de las latentes, útil en aumentación de datos para clasificadores descendentes.
+- **Clasificación de estados mentales (eyes open vs. eyes closed)**: el modelo extrae características de ventanas EEG de 2 segundos que pueden alimentar un clasificador lineal para distinguir estados de atención, útil en estudios de neurociencia cognitiva.
+- **Detección de distracción al conductor**: mediante el preentrenamiento sobre el conjunto DriverDistraction, las características extraídas pueden emplearse en sistemas de monitorización de fatiga o distracción en vehículos.
+- **Interfaces cerebro-computadora para motor imagery**: las representaciones aprendidas sirven como base para decodificar intenciones motoras en sistemas BCI de rehabilitación.
+- **Análisis de sueño**: las características derivadas de datos Muse sleep onset pueden integrarse en pipelines de detección de fases de sueño o eventos de inicio de sueño.
+- **Investigación con datasets de bajo número de canales**: su soporte para 4 canales lo hace adecuado para dispositivos portátiles Emotiv o Muse en estudios con poblaciones grandes.
+- **Aprendizaje por transferencia (linear probing)**: investigadores pueden congelar el encoder y entrenar clasificadores ligeros sobre características pooled para nuevas tareas con pocos datos etiquetados.
+- **Generación de embeddings para búsqueda o clustering de segmentos EEG**: los vectores de 128 dimensiones permiten agrupar ensayos o segmentos por similitud en pipelines de análisis exploratorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia visualizaciones cualitativas (topografías de pesos espaciales en ojos abiertos/cerrados, distracción al conducir e imaginación motora) pero no reporta métricas numéricas comparativas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 (modelo de ~1,07 M parámetros, ~4 MB de pesos más el *overhead* de estado intermedio y tensores de entrada).
-- GPU recomendadas: cualquier GPU CUDA con al menos 4 GB (GTX 1650, RTX 3050, RTX 4090, A100, H100). La model card asume entorno CUDA para la librería `samba_eeg`.
-- Cabe holgadamente en GPU de consumo: la huella de parámetros y el tamaño del repo (<1 MB) permiten ejecución en portátiles con GPU dedicada modesta, sujeta a la memoria de los tensores de señal (canales × muestras × batch).
-- Opciones de despliegue: instalación vía `pip install -e '.[mamba,hub]'` desde el repositorio `Jiazhen-Hong/SAMBA`; el modelo se carga con `SambaModel.from_pretrained(folder)` y `huggingface_hub.snapshot_download` para descarga. No se documentan exportaciones a GGUF, llama.cpp, vLLM, Ollama ni TGI (no aplican habitualmente a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Al tratarse de una arquitectura Mamba de 1 M de parámetros, se espera una latencia por ventana de milisegundos en GPUs modernas, pero no se aporta medición verificada.
+- **VRAM estimada para inferencia**: el modelo tiene aproximadamente 1,07 millones de parámetros (unos 4,3 MB en fp32 y unos 2,1 MB en fp16); la VRAM necesaria está dominada por las activaciones de las ventanas de entrada. Con lotes pequeños cabe holgadamente en cualquier GPU.
+- **GPU recomendadas**: cualquier GPU con soporte CUDA es suficiente; el modelo está pensado para ejecutarse en CUDA (`pip install -e '.[mamba,hub]'`). GPU de gama alta como A100 o H100 no son necesarias.
+- **Cabe en GPU de consumo**: sí, en cualquier RTX (incluso modelos con 4 GB o menos), así como en GPUs integradas compatibles con CUDA.
+- **Opciones de despliegue**: el paquete `samba_eeg` (librería `SambaModel`) sobre PyTorch con el extra `mamba` de Mamba. No se mencionan soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- **Latencia y throughput estimados**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SAMBA-2s | 1,07 M | ventana de 2 s (256 muestras a 128 Hz) | no disponible | Hugging Face (`Dcode-AI/SAMBA-2s`) | Mamba diferencial + embedding espacial por coordenadas |
-| SAMBA-100s | no disponible | 100 s (variante del mismo autor) | no disponible | Hugging Face (`Dcode-AI/SAMBA-100s`) | Misma arquitectura, ventana más larga |
-| samba-2s-pretrained (Braindecode) | no disponible | 2 s | no disponible | Hugging Face (`braindecode/samba-2s-pretrained`) | Checkpoint distribuido por Braindecode |
-| Otros modelos fundacionales EEG (p. ej. basados en transformer) | no disponible | no disponible | no disponible | no disponible | No se aportan datos en la información proporcionada |
-
-La comparativa se limita a las variantes oficialmente vinculadas; no se dispone en la información proporcionada de métricas ni de especificaciones de modelos de terceros para una comparación cuantitativa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada en la información proporcionada: no se puede confirmar si su uso comercial está permitido; conviene consultar el repositorio y contactar con el autor antes de un despliegue productivo.
-- Modelo específico de señales EEG: no es un modelo de lenguaje, no soporta texto, tool calling, agentes ni tareas multilingües.
-- El preentrenamiento se limita a configuraciones de 4, 14, 19 y 129 canales a 128 Hz; el uso con otras tasas de muestreo, montajes extremos o electrodos mal alineados con las coordenadas de referencia puede degradar la calidad de las representaciones.
-- Requiere normalización específica de la señal (escalado por el cuantil 0,95 del valor absoluto) y coherencia de orden y sistema de coordenadas con `config.json`; errores aquí producen features poco fiables.
-- Riesgo de sesgo derivado de los datos: los datasets Emotiv, HBN, Muse y DICE representan poblaciones y contextos concretos; la generalización a otros grupos demográficos o patologías no está cuantificada en la información disponible.
-- No se aportan métricas de rendimiento verificadas ni estudio de robustez frente a artefactos (movimiento, parpadeo, ruido muscular) en el material disponible; en producción conviene validar en el dominio objetivo antes de confiar en el extractor.
-- Tamaño reducido (~1 M de parámetros): es una ventaja para despliegue, pero limita la capacidad de capturar dependencias largas o patrones complejos comparado con modelos fundacionales de mayor escala; el checkpoint de 2 s no está diseñado para ventanas largas (para eso existe la variante SAMBA-100s).
-- El modelo está orientado a *feature extraction* y *linear probing*; su uso como clasificador final requiere añadir cabezales supervisados y datos etiquetados específicos del dominio.
+- La licencia no está disponible en la información de la model card, por lo que no puede confirmarse si se permite el uso comercial.
+- No se especifican sesgos conocidos ni riesgos de alucinación; el modelo no genera texto, por lo que los riesgos de alucinación en sentido estricto no aplican, pero sí pueden existir sesgos derivados de los datasets de preentrenamiento.
+- El modelo está diseñado para EEG a 128 Hz; el uso con otras frecuencias de muestreo requeriría remuestreo.
+- La entrada debe respetar el orden de canales y el sistema de coordenadas de los electrodos del montaje; un desajuste puede degradar las representaciones.
+- El modelo no es un modelo de lenguaje ni soporta tareas de texto, traducción o razonamiento simbólico.
+- Al tratarse de un modelo auto-supervisado para extracción de características, su rendimiento en tareas concretas depende de la calidad de la sonda (linear probing) o del clasificador aguas abajo.
+- La ventana de preentrenamiento es de 2 segundos; aunque el encoder admite otras longitudes, el comportamiento fuera de ese rango puede no estar validado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dcode-AI/SAMBA-2s
-- Config: https://huggingface.co/Dcode-AI/SAMBA-2s/resolve/main/config.json?download=true
-- Pesos: https://huggingface.co/Dcode-AI/SAMBA-2s/resolve/main/model.safetensors?download=true
-- Proyecto: https://samba.dcode.ai/
+- Página del proyecto: https://samba.dcode.ai/
 - Código: https://github.com/Jiazhen-Hong/SAMBA
-- Artículo arXiv: https://arxiv.org/abs/2511.18571
-- Variante de ventana larga: https://huggingface.co/Dcode-AI/SAMBA-100s
-- Checkpoint Braindecode: https://huggingface.co/braindecode/samba-2s-pretrained
+- Paper: https://arxiv.org/abs/2511.18571
+- SAMBA-100s: https://huggingface.co/Dcode-AI/SAMBA-100s
+- Descarga de configuración: https://huggingface.co/Dcode-AI/SAMBA-2s/resolve/main/config.json?download=true
+- Descarga de pesos: https://huggingface.co/Dcode-AI/SAMBA-2s/resolve/main/model.safetensors?download=true

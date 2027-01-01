@@ -1,99 +1,88 @@
 # AdamAlgaert/Muse-Glimmer-1.5-30B-GGUF-loom
 
 ## Resumen
-AdamAlgaert/Muse-Glimmer-1.5-30B-GGUF-loom es un paquete de despliegue para Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF sin modificar `meta-models/Muse-Glimmer-1.5-30B-GGUF`, en concreto la variante `Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf`. Lo genera el autor AdamAlgaert con el flujo de trabajo `loom-skills` sobre una GPU AMD Radeon AI PRO R9700 y se publica como un repositorio independiente en Hugging Face.
+Muse-Glimmer-1.5-30B-GGUF-loom es un paquete de despliegue para el modelo multimodal (image-text-to-text) Muse-Glimmer-1.5-30B en formato GGUF, empaquetado como programa `.loom` con una tarjeta `model.json` para el runtime Loom sobre GPUs AMD (ROCm). Lo publica AdamAlgaert, tomando como modelo base `meta-models/Muse-Glimmer-1.5-30B-GGUF` (checkpoint `Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf`, cuantización Q4_K) sin modificar. El autor generó el paquete con el flujo `loom-skills` en una AMD Radeon AI PRO R9700.
 
-El modelo base es multimodal (pipeline `image-text-to-text`) con 30.000 millones de parametros nominales, cuantizacion Q4_K y una longitud de contexto nativa declarada de 1.048.576 tokens. Su relevancia reside en la integracion para aceleradores AMD Radeon via el runtime `hrx-loom` (`loom-serve`), que ademas incorpora decodificacion especulativa con borrador DFlash y presets (`full`, `draft`, `text`, `vision`) que ajustan el contexto servido y la estrategia de drafting segun la carga.
+Su relevancia está en la ingeniería de inferencia que aplica: cache KV compacta (rings F16 en capas sliding y paged INT4 asimétrico en capas globales), decodificación especulativa con borrador DFlash2 a profundidad 15 (7 en modo adaptativo) y presets que sirven hasta 1.048.576 tokens de contexto nativo. Resuelve el problema de ejecutar un modelo multimodal de 30.000 millones de parámetros con ventanas de contexto extremas sobre hardware AMD de una sola GPU dentro de un presupuesto de memoria de 34 GB.
 
-El repositorio tiene 373 descargas, 0 likes y un tamano de 0,0 GB, lo que indica que la carga de artefactos pesados puede estar incompleta o gestionada fuera del repo (por ejemplo, mediante `loom-fetch` contra el modelo base). La licencia declarada es MIT.
+La licencia es MIT y el paquete está orientado a servir el modelo vía `loom-serve` o Lemonade, no a un uso en PyTorch/llama.cpp estándar.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; el paquete lo compila a kernels Loom para R9700) |
-| Parametros totales | 30B (segun nombre del checkpoint) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens nativos (contexto servido por preset: `text` y `vision` hasta 262.144; `draft` hasta 196.608; `full` hasta 174.080, con `--pool_backing=elastic` y presupuesto de memoria de 34.000.000.000 bytes) |
-| Tipos de cuantizacion | Q4_K (INT4-Q4_K), unica variante incluida como base |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en detalle (transformer con capas sliding y globales; 39 capas sliding de objetivo, 13 capas globales, 5 capas DFlash2 de borrador; vision/ATEM15) |
+| Parametros totales | 30B (según nombre del modelo; cifra exacta no disponible) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1.048.576 tokens nativos en el preset `full`; 262.144 en `text` y `vision`; 196.608 en `draft` |
+| Tipos de cuantizacion | Q4_K (INT4-Q4_K.gguf); KV cache ring F16 y paged INT4 asimétrico grupo-32; prefijo F16 exacto de 2.048 posiciones globales |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (checkpoint base) + artefactos `.loom` y `model.json` propios del runtime Loom |
+| Formato de pesos | GGUF (empaquetado como binarios `.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
-No se dispone en la informacion proporcionada de detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO o etapas de ajuste). Lo que si documenta el paquete es el pipeline de compilacion y ejecucion para AMD: kernels generados para R9700 con GEMM de decodificacion WMMA de tamano medio para epocas de 9 a 32 filas, atencion de decodificacion con split-K por rejilla exacta para capas completas y deslizantes (`sliding layers`), drafting en arbol DFlash con profundidad adaptativa, lanzamientos fusionados de prefill y proyeccion, y reglas de solapamiento y proyecciones pequenas.
+Treinta mil millones de parámetros con un patrón híbrido de atención: 39 capas sliding-window (anillo F16 de 3.071 slots = ventana 2.048 + escritura máxima 1.024 − 1), 13 capas de atención global completa y 5 capas de borrador DFlash2. Las capas globales usan KV paginado asimétrico INT4 con grupo 32 (K/V por grupo, FP16 para `d` y `m`, 16 bytes de código por 32 valores, 4.160 B por posición repartidos en 26 planos) y mantienen las 2.048 primeras posiciones globales en prefijo F16 exacto. El estado recurrente ocupa 212.800.512 B (202,9 MiB) por ranura; 8 ranuras cargan 1,70 GB del presupuesto elástico de 34 GB.
 
-La revision v5 recompila el paquete con el ejemplo Muse-Glimmer de `loom-skills` main `115655e4`, editado para el manejo de vision e imagenes ATEM15 del modelo. El preset `full` usa profundidad DFlash 7 para que las peticiones con imagen sean identicas bit a bit entre ejecucion con y sin drafting; los programas se compilan para profundidades 1 a 15, y el preset solo texto `draft` usa profundidad 15 con profundidad superficial adaptativa 7. Los presets `text` y `vision` desactivan el drafting. Los parametros de muestreo recomendados por Meta se aplican via `generator.dirty_choices` (temperature 1.0, top_p 0.95, top_k 64).
+El paquete no entrena nada: es un artefacto de despliegue generado desde `loom-skills` (rama main, commit `115655e4`) con el ejemplo de Muse-Glimmer, adaptado para manejo específico de visión/ATEM15 y kernels de KV compacta. Incluye decodificación especulativa DFlash2 (profundidad compilada 15, profundidad superficial adaptativa 7, propuestas en árbol con troceo de 256 posiciones en contexto largo), kernels de atención en árbol con split/dsplit, commit de árbol compacto sobre anillo, prefijo y planos Q4, y prefill f16n Q4_K m256 con almacenamiento/swiglu/cat, barrido L2 (`GEMM_M256_SWZ=4`), fusión triple de proyección (`GEMM_CATN=3`) y flash2 prefill trims. La selección mid-GEMM segura (`SPEC_MM_FROM=9`, `SPEC_MM_SAFE_POS=2048`) desvía las filas de medios y los contextos Q4 largos a la ruta shallow matvec para mantener la equivalencia del objetivo en imagen y contexto largo.
+
+Los datos de entrenamiento del modelo base (número de tokens, composición, RLHF/DPO) no están disponibles en la información proporcionada: esta ficha describe el paquete Loom, no una model card de entrenamiento.
 
 ## Capacidades
-- Generacion de texto e inferencia multimodal de tipo image-text-to-text (etiquetas `vision` y `image-text-to-text`).
-- Razonamiento configurable mediante `reasoning_effort` (el ejemplo de la model card usa `low`), lo que sugiere un modo de esfuerzo de razonamiento ajustable; no se detalla el formato interno ni las etiquetas think.
-- Compatibilidad con la API de chat de OpenAI (`/v1/chat/completions`) a traves de `loom-serve` en `127.0.0.1:8080`.
-- Decodificacion especulativa con DFlash (borrador en arbol) y profundidad adaptativa para acelerar la decodificacion en el hardware objetivo.
-- Contexto efectivo ampliado: hasta 1.048.576 tokens nativos, con hasta 262.144 tokens servidos por peticion en los presets `text` y `vision`.
-- Concurrencia: la model card reporta mediciones agregadas con 4 streams simultaneos.
-- Soporte de tool calling / function calling y agentes: no disponible en la informacion proporcionada.
+- Generación de texto y conversación multi-turno con hasta 1.048.576 tokens de contexto en el preset `full`.
+- Razón u otro parámetro `reasoning_effort` (ejemplo en la tarjeta: `"low"`), con razonamiento configurable.
+- Capacidades de visión: pipeline image-text-to-text, interpretación de imágenes junto con texto; las filas de medios tienen gating propio en el mote.
+- Decodificación especulativa con borrador DFlash2 (árbol, profundidad adaptativa) con tasa de aceptación del 43% sobre 15.328 propuestas en las pruebas de gate.
+- Servido mediante API compatible con OpenAI (`/v1/chat/completions`) en `loom-serve` y distribución vía Lemonade (`lemonade pull ...`).
+- Presets seleccionables para equilibrar contexto y modalidad: `full`, `text`, `draft` y `vision`.
+- Rendimiento optimizado para GPUs gfx12 (AMD Radeon AI PRO R9700).
 
 ## Casos de uso
-- Analisis de documentos masivos en AMD: el preset `text` sirve hasta 262.144 tokens por peticion, lo que permite resumir o consultar contratos, informes o bases de codigo extensas en una sola pasada sobre una R9700 sin segmentar el contexto.
-- Procesamiento de imagenes con calidad determinista: el preset `full` mantiene salidas identicas bit a bit entre ejecucion con y sin drafting, adecuado para pipelines de vision donde la reproducibilidad es requisito (auditoria de capturas, extraccion estructurada de imagenes).
-- Inferencia de baja latencia en estaciones de trabajo Radeon: las mediciones locales a 210 W reportan 107,47 tokens/s en prompt corto y 110,67 tokens/s a 2K de contexto, utiles para asistentes interactivos en hardware AMD de sobremesa sin depender de CUDA.
-- Servicio multiusuario moderado: con 4 streams el paquete v5 alcanza 244,10 tokens/s agregados, cifra que permite atender un pequeno equipo de desarrollo con un unico acelerador.
-- Ingesta de contextos muy largos con coste de prefill controlado: el prefill se mantiene entre 1.456 y 1.589 tokens/s segun el documento (1K a 32K), lo que hace viable procesar lotes de PDFs o transcripciones de decenas de miles de tokens por hora.
-- Despliegue gestionado con Lemonade: `lemonade pull AdamAlgaert/Muse-Glimmer-1.5-30B-GGUF-loom` ofrece un punto de entrada unico para entornos donde no se quiere invocar `loom-fetch`/`loom-serve` manualmente.
-- Prototipado de decodificacion especulativa: el preset `draft` (profundidad DFlash 15 con profundidad adaptativa 7) sirve de base para experimentar con borradores y medir ganancias de decodificacion en texto.
+- Documentos muy extensos (informes, expedientes legales): con 1.048.576 tokens nativos se puede ingerir un corpus íntegro en una única sesión sin técnicas de chunking ni RAG, lo que simplifica pipelines de extracción y resumen.
+- Análisis de imágenes con contexto largo: el preset `vision` (262.144 tokens) permite adjuntar imágenes (capturas de pantalla, planos, diagramas) y mantener el histórico completo de interacciones en un mismo hilo.
+- Atención al cliente automatizada: conversaciones multi-turno con memoria de hasta 262.144 tokens en `text` y API OpenAI-compatible, lo que permite integrar el paquete en backends existentes sin cambiar el contrato de la API.
+- Inferencia de código y razonamiento en servidor: el parámetro `reasoning_effort` y el borrador DFlash2 permiten ajustar el coste de cálculo por petición en función de la tarea.
+- Despliegue on-premise con hardware AMD: al ejecutar sobre ROCm/`loom-serve` en una R9700 con presupuesto de 34 GB, encaja en entornos donde no hay GPUs NVIDIA o donde el presupuesto de VRAM es restrictivo.
+- Alta concurrencia moderada: el estado recurrente (202,9 MiB por ranura) y las 8 ranuras que consumen 1,70 GB permiten multiplexar sesiones sin disparar el uso de memoria.
+- Evaluación y benchmarking de kernels de KV compacta: las puertas de validación descritas (98/98 tests, 741/741 en los programas `text`/`draft`/`vision`) sirven como referencia para reproducir el comportamiento en otras GPUs.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye unicamente mediciones locales de desarrollo en AMD Radeon AI PRO R9700, todas con limite de potencia de 210 W (`power1_cap=210000000` uW) y preset `full`, comparando el paquete antiguo con el v5:
+No se han publicado resultados de benchmarks de modelos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-| Metrica | Paquete antiguo (tok/s) | Paquete v5 (tok/s) | v5 / antiguo |
-|---|---:|---:|---:|
-| Decodificacion, prompt corto | 78,93 | 107,47 | 1,362x |
-| Decodificacion, contexto 2K | 79,06 | 110,67 | 1,400x |
-| Decodificacion, contexto 32K | 67,18 | 106,61 | 1,587x |
-| Prefill, documento 1K | 1456,35 | 1494,25 | 1,026x |
-| Prefill, documento 2K | 1505,85 | 1551,60 | 1,030x |
-| Prefill, documento 8K | 1535,20 | 1588,90 | 1,035x |
-| Prefill, documento 16K | 1517,80 | 1575,25 | 1,038x |
-| Prefill, documento 32K | 1453,80 | 1515,80 | 1,043x |
-| 4 streams, decodificacion agregada | 165,50 | 244,10 | 1,475x |
-
-Advertencia explicita del autor: son mediciones locales de desarrollo, no resultados de DevLab ni valores estandar de rendimiento del modelo; `info.json` no contiene una sesion de rendimiento estandar. `llama.cpp` no se volvio a ejecutar a ese limite de potencia, por lo que no hay comparativa directa en las mismas condiciones.
+Sí hay resultados de validación del paquete, no comparables a benchmarks públicos: las pruebas de kernel del preset `full` pasan 98/98 (`context-configs/r5-best2-nox2-ktest.log`), la suite combinada previa mantenida en `text`/`draft`/`vision` suma 741/741, los gates del preset `full` pasan en 2.023 s con admisión de contexto 1.048.369/1.048.576 y `pkg_hash ee57fab4fcac`, y el gate especulativo reporta 15.328 propuestas con aceptación del 43%, 8/23 completions idénticas y 15 casi empates, más 7 respuestas de contexto largo. Las mediciones locales en R9700 a 300 W son evidencia de desarrollo: el autor indica explícitamente que no son valores de tarjeta.
 
 ## Requisitos de hardware
-- VRAM/presupuesto de memoria: el ejemplo de la model card fija `--memory_bytes=34000000000` (34 GB) con `--pool_backing=elastic` para servir hasta 174.080 tokens por peticion en la R9700. El pool crece bajo demanda dentro de ese presupuesto.
-- GPU objetivo: AMD Radeon AI PRO R9700 (arquitectura Radeon R9700, kernels y drafting compilados especificamente para ella). Todas las mediciones publicadas se hicieron en esa tarjeta a 210 W.
-- Compatibilidad con GPU de consumo: no disponible; no hay evidencia de ejecucion en RTX 4090, RX consumer ni en GPUs inferiores, y el paquete esta generado para el backend `amdgpu://`.
-- Opciones de despliegue: `loom-serve` via `hrx-loom[hf]==0.3.0` con `loom-fetch` para descargar el paquete, o Lemonade como capa de gestion (`lemonade pull`). No se menciona soporte con vLLM, TGI, llama.cpp ni Ollama para este paquete.
-- Latencia y throughput: decodificacion de 107,47 a 110,67 tokens/s en prompts cortos y contexto 2K, 106,61 tokens/s a 32K; prefill entre 1.456 y 1.589 tokens/s de 1K a 32K; 244,10 tokens/s agregados con 4 streams. Valores medidos a 210 W en R9700 con `completion_spin_ns=4294967295` (espera activa).
-- Ajuste adicional: `completion_spin_ns=4294967295` activa la espera activa de finalizacion en GPU, lo que consume CPU mientras hay trabajo en vuelo pero mejora las cifras anteriores.
+- VRAM: el preset `full` usa `--memory_bytes=34000000000` (34 GB) con `--pool_backing=elastic`; la tarjeta base Q4_K de 30B no se puede ejecutar en una GPU de 24 GB con el contexto completo.
+- GPU de referencia: AMD Radeon AI PRO R9700 (gfx12), única GPU con la que se generaron y midieron los artefactos.
+- GPUs NVIDIA: no disponibles; el paquete está orientado a ROCm/AMD (etiqueta `radeon-r9700`) y el servicio usa `--device=amdgpu://`.
+- Opciones de despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`), Lemonade (`lemonade pull`), flujo `loom-fetch` + `loom-serve`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Consumo de memoria por ranura: 202,9 MiB de estado recurrente; 8 ranuras = 1,70 GB del presupuesto elástico.
+- Latencia y throughput: no se aportan valores concretos en la información proporcionada. El rendimiento depende de `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU) y del límite de potencia por defecto de 300 W.
+- Nota de compatibilidad: los ficheros del paquete son los mismos en cualquier GPU; solo cambia el preset y el presupuesto de memoria.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AdamAlgaert/Muse-Glimmer-1.5-30B-GGUF-loom (v5) | 30B | 1.048.576 nativos; 174.080 servidos en `full`, 262.144 en `text`/`vision` | `.loom` + `model.json` sobre GGUF Q4_K; `loom-serve` (AMD R9700) | MIT | Hugging Face, 373 descargas, 0 likes |
-| Paquete antiguo del mismo modelo | 30B | Igual (174.080 en `full`) | `.loom` con kit parcheado a mano; `loom-serve` | MIT | Sustituido por la revision v5 |
-| meta-models/Muse-Glimmer-1.5-30B-GGUF | 30B | No disponible en la informacion | GGUF (INT4-Q4_K) | No disponible en la informacion | Hugging Face (checkpoint base) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se proporcionan datos de modelos competidores de terceros ni de `llama.cpp` a 210 W, por lo que la unica comparacion cuantificada disponible es la del paquete v5 frente al paquete antiguo del propio autor (hasta 1,587x en decodificacion a 32K de contexto y 1,475x en agregado de 4 streams).
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Observaciones |
+|---|---|---|---|---|---|
+| AdamAlgaert/Muse-Glimmer-1.5-30B-GGUF-loom | 30B | 1.048.576 (preset `full`) | MIT | Hugging Face, 534 descargas | Paquete específico para Loom/ROCm y AMD R9700; multimodal |
+| meta-models/Muse-Glimmer-1.5-30B-GGUF | no disponible | no disponible | no disponible | Hugging Face (base) | Checkpoint GGUF original; el paquete Loom lo toma sin modificar |
+| Alternativas de 30B Q4_K en llama.cpp/Ollama | no disponible | no disponible | no disponible | no disponible | No hay datos en la información proporcionada para una comparación cuantitativa |
+
+No se dispone de comparaciones de rendimiento con otros modelos: la información proporcionada no incluye benchmarks ni datos de terceros.
 
 ## Limitaciones y advertencias
-- Alcance de hardware muy restringido: los programas `.loom` estan compilados para la Radeon AI PRO R9700; aunque el autor senala que los ficheros del paquete son los mismos en cualquier GPU, no hay mediciones ni garantias de funcionamiento en otros aceleradores o en CUDA.
-- Rendimiento no estandarizado: todas las cifras publicadas son evidencia local de desarrollo a 210 W, no valores de DevLab ni resultados estandar; el autor advierte que numeros anteriores a otros limites de potencia no son comparables.
-- Contexto nativo vs. servido: aunque el modelo declara 1.048.576 tokens nativos, el paquete solo sirve hasta 174.080 tokens por peticion en el preset `full` con el presupuesto de 34 GB, y 262.144 en `text`/`vision`; el contexto completo no es alcanzable en este despliegue.
-- Idiomas soportados no documentados: la metainformacion de Hugging Face indica "no disponibles", por lo que no hay garantia de cobertura multilingue mas alla de lo que ofrezca el modelo base.
-- Arquitectura interna, datos de entrenamiento, sesgos y tasas de alucinacion no documentados en la informacion disponible; no pueden evaluarse desde esta ficha.
-- Repositorio con tamano de 0,0 GB y 0 likes: conviene verificar que los artefactos se descargan correctamente con `loom-fetch` antes de desplegar, dado que no hay evidencia de uso de terceros.
-- Coste de CPU por espera activa: el ajuste `completion_spin_ns=4294967295` consume CPU mientras la GPU trabaja; en maquinas con CPU limitada puede afectar a la concurrencia real.
-- Compatibilidad de licencia: la licencia MIT se declara en el paquete, pero la licencia del checkpoint base no aparece en la informacion proporcionada; para uso comercial conviene verificar la del modelo `meta-models/Muse-Glimmer-1.5-30B-GGUF`.
-- Tool calling, function calling y uso en agentes no estan documentados; no deben asumirse en produccion sin validacion.
-- El paquete depende de una version concreta del runtime (`hrx-loom[hf]==0.3.0`) y de la rama main de `loom-skills` (commit `115655e4`); cambios de version pueden alterar el comportamiento de los kernels.
+- El prefill de contexto largo es cuadrático en las 13 capas globales de atención completa: el coste crece de forma acentuada al acercarse a 1M tokens.
+- Los rings solo admiten decodificación secuencial y rollback especulativo superficial dentro de `max_write`; el rewind profundo o el branching con caché de prefijo exige checkpoints (KV global más instantánea del ring) o volver a procesar los últimos ≤2.048 tokens.
+- El paquete es específico del ecosistema Loom (`.loom`, `model.json`, `loom-serve`); no es un GGUF directamente utilizable en llama.cpp, Ollama o vLLM sin adaptación.
+- El rendimiento medido corresponde a una única combinación de hardware (R9700) y configuración (300 W, espera activa, sesiones limpias); no hay garantía de los mismos valores en otras GPUs, ni siquiera AMD de otra generación.
+- Riesgo de alucinación y sesgos: no hay información en la tarjeta del paquete sobre el comportamiento del modelo base en estos aspectos; las etiquetas de idioma son "no disponibles", por lo que se desconoce el soporte multilingüe real.
+- Los números de aceptación especulativa (43%) proceden de una prueba de gate concreta; en contextos cortos o con prompts distintos puede variar.
+- La licencia MIT del paquete cubre los artefactos de AdamAlgaert; no se detalla la licencia del modelo base `meta-models/Muse-Glimmer-1.5-30B-GGUF`, por lo que conviene verificarla antes de un uso comercial.
+- Uso de CPU durante la generación: con `completion_spin_ns=4294967295` se consume CPU de forma activa mientras la GPU trabaja.
 
 ## Enlaces
-- Repositorio Hugging Face del paquete: https://huggingface.co/AdamAlgaert/Muse-Glimmer-1.5-30B-GGUF-loom
-- Modelo base GGUF: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
-- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
-- Mediciones locales de rendimiento: PERFORMANCE_LOCAL.md y PERFORMANCE_LOCAL.json, referenciados en la model card dentro del repositorio.
+- Hugging Face (paquete): https://huggingface.co/AdamAlgaert/Muse-Glimmer-1.5-30B-GGUF-loom
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
+- Repositorio Loom (ROCm): https://github.com/ROCm/hrx-system
+- Flujo loom-skills: https://github.com/loom-fun/loom-skills
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/

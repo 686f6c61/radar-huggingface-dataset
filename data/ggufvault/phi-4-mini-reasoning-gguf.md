@@ -2,94 +2,85 @@
 
 ## Resumen
 
-Phi-4-mini-reasoning-GGUF es la version cuantizada en formato GGUF del modelo microsoft/Phi-4-mini-reasoning, un modelo de razonamiento de 3,84 mil millones de parametros disenado por Microsoft para tareas de matematicas, codigo y razonamiento encadenado (chain-of-thought). Esta reproduccion la publica ggufvault, un repositorio comunitario especializado en conversiones GGUF estaticas K-Quant mediante llama.cpp, pensada para despliegue local en Ollama, LM Studio, llama.cpp, Jan y Open WebUI.
+Phi-4-mini-reasoning-GGUF es una colección de pesos cuantizados en formato GGUF del modelo Phi-4-mini-reasoning de Microsoft, publicada por el usuario ggufvault. El modelo base es un transformer de 3.836.021.856 parámetros (3,84B) orientado a razonamiento matemático, generación de código y conversación, con una ventana de contexto máxima de 131.072 tokens. La versión aquí descrita ofrece cuantizaciones estáticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp para facilitar el despliegue local mediante llama.cpp, Ollama, LM Studio, Jan o Open WebUI. La relevancia de esta ficha radica en que traduce el modelo de Microsoft a un formato ejecutable en hardware de consumo, algo necesario para investigadores y desarrolladores que quieren evaluar un modelo de razonamiento de 3,8B sin depender de infraestructura en la nube ni de pesos en precisión completa. El repo ocupa 13,0 GB en total, aunque cada cuantización individual va de 2,64 GB (Q4_K_M) a 4,08 GB (Q8_0). Licencia MIT y soporte únicamente en inglés según los metadatos del autor.
 
-El modelo base emplea la arquitectura Phi3ForCausalLM con una ventana de contexto de 131.072 tokens, lo que permite mantener conversaciones o documentos extensos en memoria. Su tamano reducido (3,84B parametros) lo hace especialmente interesante para ejecucion en GPU de consumo o incluso en CPU con RAM suficiente, manteniendo capacidades de razonamiento estructurado.
+## Especificaciones técnicas
 
-Es relevante ahora porque la cuantizacion GGUF reduce el peso a archivos entre 2,64 GB (Q4_K_M) y 4,08 GB (Q8_0), facilitando su uso en portatiles y estaciones de trabajo sin GPU dedicada, mientras conserva el formato de chat Phi y los tokens de parada originales. La licencia MIT del modelo base permite uso comercial sin restricciones adicionales.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Phi3ForCausalLM (transformer decoder-only) |
-| Parametros totales | 3.836.021.856 (~3,84B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parámetros totales | 3.836.021.856 (3,84B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticos via llama.cpp) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantización | GGUF static K-Quant: Q8_0 (4,08 GB), Q6_K (3,30 GB), Q5_K_M (2,96 GB), Q4_K_M (2,64 GB) |
+| Idiomas soportados | inglés (según metadatos; no disponible información de otros idiomas) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (tambien disponible el modelo base en safetensors en microsoft/Phi-4-mini-reasoning) |
+| Formato de pesos | GGUF (safetensors en el modelo base microsoft/Phi-4-mini-reasoning) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only con arquitectura Phi3ForCausalLM, de 3,84B parametros y ventana de contexto de 131.072 tokens. Esta especializado en razonamiento matematico y generacion de codigo, con soporte de modo conversacional y plantilla de chat Phi con tokens de parada `<|end|>` y `<|endoftext|>`.
-
-Esta version GGUF se ha generado mediante conversion K-Quant estatica con llama.cpp. El corpus de calibracion empleado por ggufvault es "bartowski_v6 — GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", una mezcla estratificada multidominio compuesta por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, orientada a preservar capacidades de chat multiturno, function/tool calling, razonamiento matematico encadenado y fragmentos de codigo. No se dispone de informacion sobre el proceso completo de entrenamiento del modelo base (tokens, RLHF/DPO, etc.) en la informacion proporcionada.
+El modelo base pertenece a la familia Phi-4 de Microsoft y utiliza la arquitectura Phi3ForCausalLM, es decir, un transformer causal de tipo decoder-only con 3.836.021.856 parámetros. La ficha del repositorio no aporta detalles sobre la composición del dataset de entrenamiento del modelo base ni sobre fases de RLHF o DPO; esta información no está disponible en la información proporcionada. Sí se documenta, en cambio, el procedimiento de cuantización: la conversión se realizó con llama.cpp mediante cuantizaciones estáticas K-Quant, usando como corpus de calibración un conjunto denominado "bartowski_v6 — GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)". Ese corpus combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, una mezcla estratificada diseñada para conservar calidad en conversación multi-turno, llamada a funciones y herramientas, razonamiento matemático de cadena de pensamiento y fragmentos de código. El repositorio embebe la plantilla de chat de Phi (568 caracteres, compatible con `--jinja`) y marca los tokens de parada `<|end|>` y `<|endoftext|>`. Se menciona además que ggufvault publica por separado cuantizaciones ponderadas iMatrix iQuants (IQ4_NL, IQ4_XS, IQ3_M, etc.) en el repositorio ggufvault/Phi-4-mini-reasoning-i1-GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla Phi (`<|system|>`, `<|user|>`, `<|assistant|>`, `<|end|>`).
-- Razonamiento matematico encadenado (chain-of-thought), reforzado por la inclusion de `openai/gsm8k` en el corpus de calibracion.
-- Generacion y asistencia de codigo (el corpus incluye instrucciones de codigo Python).
-- Soporte de function/tool calling mediante el bloque `<|tool|>...<|/tool|>` en la plantilla Jinja2.
-- Modo conversacional multiturno con rol de sistema personalizable.
-- Ventana de contexto larga (128K tokens) para documentos extensos o hilos largos.
-- Plantilla Jinja2 embebida compatible con `--jinja` de llama.cpp.
-- Idioma: ingles (unico idioma declarado en la model card).
+- Generación de texto conversacional en inglés, con plantilla de chat de tipo system/user/assistant.
+- Razonamiento matemático y de cadena de pensamiento, con corpus de calibración específicamente orientado a este tipo de evaluación (GSM8K incluido en la calibración).
+- Generación y análisis de código (Python incluido en el corpus de calibración).
+- Soporte de tool/function calling mediante los tokens especiales `<|tool|>` y `<|/tool|>` presentes en la plantilla de chat.
+- Ventana de contexto de 128K tokens para conversaciones largas y documentos extensos.
+- Etiquetas think mencionadas en la taxonomía del modelo (razonamiento de tipo "0.5B/3.8B" de la familia Phi-4-mini-reasoning); no se detallan más mecanismos en la información disponible.
+- Compatible con runtimes GGUF: llama.cpp (`llama serve`), Ollama, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
 
-- Tutor de matematicas y resolucion de problemas paso a paso: el modelo puede generar cadenas de razonamiento con verificacion intermedia, adecuado para ejercicios escolares o universitarios y para integrarse en plataformas de aprendizaje con la ventana de 128K tokens para contexto de curso.
-- Asistente de programacion local: con soporte de codigo Python y tool calling, puede integrarse en editores o IDEs offline (via llama.cpp u Ollama) para autocompletado, explicacion de funciones y generacion de tests unitarios sin enviar codigo a la nube.
-- Chat de atencion al cliente en ingles con contexto largo: la ventana de 128K permite mantener historiales extensos de conversaciones multiturno con politicas y documentacion inyectadas en el prompt de sistema.
-- Agente de razonamiento multi-paso en pipelines locales: la plantilla admite tool calling en formato Phi, lo que permite orquestar llamadas a funciones externas (busqueda, calculo, acceso a APIs) en flujos de automatizacion.
-- Analisis de documentos tecnicos extensos en ingles: dado el contexto de 128K, puede resumir, extraer entidades o responder preguntas sobre informes, papers o manuales en un solo pase sin fragmentacion.
-- Prototipado rapido en estaciones sin GPU dedicada: al caber en 2,64 GB (Q4_K_M) o 4,08 GB (Q8_0), es viable en portatiles con CPU y 8-16 GB de RAM para demos de razonamiento y chat offline.
-- Generacion de explicaciones educativas sobre conceptos matematicos: su entrenamiento orientado a CoT produce justificaciones intermedias utiles para materiales didacticos.
+- Despliegue local de un asistente de razonamiento en portátil o estación de trabajo: con Q4_K_M (2,64 GB) el modelo cabe en cualquier GPU con 4-6 GB de VRAM o incluso ejecutarse en CPU con llama.cpp, algo que permite a un investigador evaluar un modelo de 3,8B de la familia Phi-4 sin conexión a la nube.
+- Tutor de matemáticas y resolución de problemas paso a paso: al estar calibrado con GSM8K y diseñado para razonamiento de cadena de pensamiento, se puede usar como motor de un chatbot educativo que muestra el razonamiento intermedio.
+- Copiloto de código en un IDE local (por ejemplo, integrado en LSP o extendiendo LM Studio): el modelo puede autocompletar y explicar fragmentos de Python y otros lenguajes, y aprovechar la ventana de 128K para analizar repositorios pequeños.
+- Atención al cliente o asistente de soporte multi-turno: la plantilla de chat permite conversaciones con system prompt, y la ventana de 128K soporta hilos largos de conversación o documentos de referencia.
+- Agente con llamada a herramientas: para prototipos de agentes que consultan APIs o ejecutan comandos en un bucle de varios pasos, gracias al soporte de token de herramienta en la plantilla y la etiqueta `endpoints_compatible`.
+- Generación de documentación técnica a partir de código: dado el contexto largo y la calibración con instrucciones de Python, puede resumir archivos o explicar funciones dentro de pipelines de documentación.
+- Fine-tuning ligero o evaluación comparativa de cuantizaciones: como repositorio de referencia para medir el impacto de Q4_K_M frente a Q8_0 en la misma tarea, útil para ingenieros que eligen el peso a desplegar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo describe el propósito del corpus de calibración y las recomendaciones de cuantización, sin cifras numéricas (MMLU, HumanEval, GSM8K u otras) ni comparativas de precisión entre cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun cuantizacion (segundo la tabla del autor):
-  - Q8_0: 4,08 GB de archivo, ~5,0 GB minimos de RAM/VRAM.
-  - Q6_K: 3,30 GB de archivo, ~4,0 GB minimos.
-  - Q5_K_M: 2,96 GB de archivo, ~3,7 GB minimos.
-  - Q4_K_M: 2,64 GB de archivo, ~3,2 GB minimos (recomendado por equilibrio calidad/velocidad, ~4,85 bpw).
-- Cabe ampliamente en GPU de consumo: cualquier GPU con 6 GB o mas de VRAM (RTX 3060 6GB, RTX 4060, RTX 4070, RTX 4090) puede cargar Q8_0 con margen; tarjetas con 4 GB pueden alojar Q4_K_M/Q5_K_M con contexto moderado.
-- Tambien apto para ejecucion en CPU con 8-16 GB de RAM (Q4_K_M o Q5_K_M) usando llama.cpp/Ollama.
-- Opciones de despliegue: llama.cpp (`llama serve -hf ggufvault/Phi-4-mini-reasoning-GGUF:Q4_K_M -ngl 99 -fa auto --jinja`), Ollama, LM Studio, Jan y Open WebUI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Recomendacion de contexto: 128K tokens es el maximo declarado; memorias KV adicionales deben tenerse en cuenta en GPU de baja VRAM.
+- VRAM/RAM mínima por cuantización (según la tabla de la model card): Q8_0 ~5,0 GB, Q6_K ~4,0 GB, Q5_K_M ~3,7 GB, Q4_K_M ~3,2 GB. El recomendado rápido es Q4_K_M (2,64 GB de archivo), seguido de Q5_K_M y Q6_K como opciones de más calidad.
+- Cabe en GPU de consumo: cualquier RTX 3060 8 GB o superior, RTX 4060, y también en GPUs integradas o Apple Silicon con memoria unificada de 8 GB o más usando Q4_K_M con offload parcial a CPU.
+- GPU recomendadas para servicio: RTX 4090, RTX 3090, A10 o A100/H100 para lotes concurrentes; el modelo no necesita GPUs de centro de datos para una sola instancia.
+- Opciones de despliegue: llama.cpp (`llama serve -hf ggufvault/Phi-4-mini-reasoning-GGUF:Q4_K_M -ngl 99 -fa auto --jinja`), Ollama, LM Studio, Jan, Open WebUI; los modelos están marcados como `endpoints_compatible` en el Hub.
+- Latencia y throughput: no disponible (no se publican mediciones). Como referencia estructural, un modelo de 3,8B en Q4_K_M ocupa ~2,6 GB y normalmente satura la memoria de vídeo de una GPU de 8 GB con holgura, pero estos datos no están en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Phi-4-mini-reasoning-GGUF (este) | 3,84B | 128K | MIT | GGUF Q8_0/Q6_K/Q5_K_M/Q4_K_M | Cuantizacion comunitaria de ggufvault; idioma ingles |
-| microsoft/Phi-4-mini-reasoning (base) | 3,84B | 128K | MIT | safetensors | Modelo original en precision completa (BF16); requiere mas VRAM |
-| ggufvault/Phi-4-mini-reasoning-i1-GGUF | 3,84B | 128K | MIT | GGUF con iMatrix iQuants (IQ4_NL, IQ4_XS, IQ3_M...) | Variante alternativa del mismo autor con cuantizaciones ponderadas; distinto tradeoff calidad/tamano |
-| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se han incluido modelos comparables en la informacion proporcionada |
+No se han proporcionado datos de benchmarks ni de comparabilidad directa. La siguiente tabla resume las alternativas evidentes dentro de la familia Phi-4-mini y los modelos de 3-4B de razonamiento, con los datos disponibles en la información:
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Phi-4-mini-reasoning-GGUF (esta ficha) | 3,84B | 128K | MIT | GGUF en HF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
+| microsoft/Phi-4-mini-reasoning (base) | 3,84B | 128K | MIT | Peso completo en HF (no disponible tamaño exacto aquí) |
+| ggufvault/Phi-4-mini-reasoning-i1-GGUF | 3,84B | 128K | MIT | GGUF iMatrix iQuants (IQ4_NL, IQ4_XS, IQ3_M, etc.) |
+| Otras cuantizaciones GGUF de Phi-4-mini-reasoning | 3,84B | 128K | MIT | no disponible en la información proporcionada |
+
+Comparativa de rendimiento (MMLU, GSM8K, HumanEval): no disponible.
 
 ## Limitaciones y advertencias
 
-- Idioma: la model card solo declara ingles (`en`); el rendimiento en castellano u otros idiomas no esta garantizado y no se ha evaluado.
-- Riesgo de alucinacion: como modelo de 3,84B especializado en razonamiento, puede producir cadenas de pensamiento incorrectas que aparentan coherencia; conviene verificar respuestas matematicas y de codigo.
-- Sesgos: no hay informacion sobre evaluaciones de sesgo en la documentacion del repositorio; el modelo hereda los sesgos de los datos del modelo base.
-- Restricciones de licencia: MIT, permite uso comercial sin restricciones; el modelo base original tambien es MIT.
-- Cuantizacion: las versiones Q4/Q5/Q6 aplican cuantizacion K-Quant con el corpus de calibracion indicado; la calidad puede degradarse en tareas sensibles frente al BF16 original. No hay evaluaciones comparativas cuantizadas-publicadas en el repositorio.
-- Plantilla de chat: es obligatorio usar la plantilla Phi con los tokens de parada correctos (`<|end|>`, `<|endoftext|>`). Si la interfaz no aplica la plantilla, la calidad de las respuestas puede caer.
-- Contexto 128K: solo es alcanzable con suficiente memoria KV; en GPU de consumo con cuantizaciones bajas habria que reducir el contexto efectivo.
-- Repositorio comunitario: ggufvault es un cuantizador tercero; para mayor trazabilidad se recomienda consultar el repositorio original de Microsoft.
-- La plantilla Jinja2 incluye un prompt de sistema por defecto ("Your name is Phi, an AI math expert developed by Microsoft"); conviene revisarlo si se modifica la personalidad deseada.
+- Idiomas: la model card solo declara inglés; el uso en castellano no está respaldado por los metadatos y puede degradar la calidad.
+- Riesgo de alucinación: inherente a los modelos generativos de 3,84B; no se documentan tasas de error ni evaluaciones de seguridad o sesgo en la model card.
+- Sesgos: no se proporciona información sobre sesgos conocidos ni sobre el dataset de entrenamiento del modelo base.
+- La cuantización introduce pérdida de precisión: Q4_K_M es el mínimo recomendado por el autor, pero por debajo de Q6_K la degradación en razonamiento y código no está cuantificada en esta ficha.
+- Los archivos son estáticos K-Quant; el autor advierte de que las variantes ponderadas iMatrix están en un repositorio separado (`-i1-GGUF`), por lo que los usuarios deben elegir con cuidado.
+- Licencia MIT: permite uso comercial, pero el modelo base y la cuantización deben atribuirse correctamente y cumplir la licencia MIT.
+- Riesgo de confusión con la versión i1-GGUF: la plantilla de chat y los tokens de parada deben respetarse exactamente (`<|end|>`, `<|endoftext|>`), y `--jinja` es necesario para la plantilla embebida.
+- No se han publicado curvas de calidad o evaluaciones de seguridad para el modelo base en la información disponible; cualquier uso en producción requiere validación propia.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Phi-4-mini-reasoning-GGUF
+- Repositorio GGUF (esta ficha): https://huggingface.co/ggufvault/Phi-4-mini-reasoning-GGUF
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-reasoning
-- Variante i1-GGUF (iMatrix iQuants): https://huggingface.co/ggufvault/Phi-4-mini-reasoning-i1-GGUF
+- Variante iMatrix iQuants: https://huggingface.co/ggufvault/Phi-4-mini-reasoning-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- llama.cpp (proyecto): https://github.com/ggml-org/llama.cpp

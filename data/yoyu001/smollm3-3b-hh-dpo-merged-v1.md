@@ -2,93 +2,91 @@
 
 ## Resumen
 
-smollm3-3b-hh-dpo-merged-v1 es un ajuste fino mediante DPO de SmolLM3-3B, el modelo de 3.000 millones de parametros de HuggingFaceTB. Lo publica el usuario yoyu001 como material didactico para la unidad 2 del programa smol-course de Hugging Face, y su proposito es demostrar un flujo completo de alineacion: entrenamiento con QLoRA sobre 3.000 pares de preferencia del dataset Anthropic/hh-rlhf, fusion del adaptador con los pesos base y publicacion del modelo resultante.
+`smollm3-3b-hh-dpo-merged-v1` es un ajuste fino del modelo base `HuggingFaceTB/SmolLM3-3B`, publicado por el usuario yoyu001. Consiste en la aplicación de DPO (Direct Preference Optimization) sobre 3.000 pares de preferencia del dataset `Anthropic/hh-rlhf`, realizada mediante QLoRA y posteriormente fusionada en el modelo base (merge en fp32, guardado en fp16).
 
-El resultado es un checkpoint de conversacion en formato transformers (safetensors) que conserva la arquitectura y el tamano del modelo base, pero con el comportamiento de estilo y preferencias desplazado hacia las respuestas de hh-rlhf. La relevancia es principalmente practica y educativa: ofrece un ejemplo reproducible y ligero (un adaptador LoRA sobre un modelo de 3B) de como aplicar DPO con TRL sin infraestructura de gran escala.
-
-El modelo se publica bajo licencia Apache 2.0 y esta orientado a generacion de texto conversacional. No se dispone de datos sobre idiomas soportados ni de especificaciones detalladas de contexto en la informacion proporcionada; se remite a las caracteristicas del modelo base SmolLM3-3B.
+El modelo resuelve la alineación conversacional del base SmolLM3-3B con un experimento de escala reducida, pensado como material didáctico para la Unidad 2 del curso smol-course de Hugging Face. Con un tamaño de repositorio de 6,2 GB en formato safetensors y licencia Apache 2.0, su relevancia es metodológica y educativa más que de rendimiento: los benchmarks muestran ganancias mínimas sobre el base, por lo que no está pensado para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de SmolLM3-3B; detalles no disponibles en la informacion proporcionada) |
-| Parametros totales | 3B (denominacion del modelo base: HuggingFaceTB/SmolLM3-3B); recuento de parametros sin verificar |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (documentada en el modelo base, no en esta ficha) |
-| Tipos de cuantizacion | No disponible en la model card; los pesos se guardan en fp16 (fusion en fp32) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp16) |
+| Arquitectura | transformer (heredada de SmolLM3-3B) |
+| Parametros totales | no disponible (el recuento del Hub está sin verificar y no se infiere del tamaño de pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp16; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM3-3B y se alinea con DPO (Direct Preference Optimization) usando la libreria TRL sobre 3.000 pares de preferencia extraidos de Anthropic/hh-rlhf. El entrenamiento se realizo con QLoRA, es decir, un adaptador de baja rango cuantizado (identificado como yoyu001/smollm3-3b-hh-dpo-qlora-v1), que posteriormente se fusiono con los pesos base en precision fp32 y se exporto en fp16.
+El modelo hereda la arquitectura de `HuggingFaceTB/SmolLM3-3B`, sobre el cual se ha aplicado un ajuste con DPO mediante QLoRA, usando una única época sobre 3.000 pares de preferencia del dataset `Anthropic/hh-rlhf`. El adaptador resultante (`yoyu001/smollm3-3b-hh-dpo-qlora-v1`) se fusionó con el modelo base en precisión fp32 y se guardó en fp16. Todo el proceso se realizó con las librerías TRL y PEFT/QLoRA de Hugging Face en el contexto del curso smol-course.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion completa del dataset mas alla de los 3.000 pares citados, hiperparametros de DPO, ni si se aplicaron tecnicas adicionales como RLHF o SFT previo. La unica innovacion tecnica documentada es el propio procedimiento de fusion y publicacion, orientado a la ensenanza en la unidad 2 de smol-course.
+No se documentan detalles sobre número de tokens de entrenamiento del base, composición del dataset original, RLHF previo ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Generacion de texto conversacional, con respuestas ajustadas al estilo de preferencias de Anthropic/hh-rlhf.
-- Razonamiento y conocimiento general disponibles a traves del modelo base; no se documentan capacidades especificas adicionales en esta ficha.
-- Soporte de tool calling / function calling: no documentado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas.
-- Capacidad especial: es un modelo de alineacion por DPO; no se menciona modo de razonamiento tipo etiquetas think ni capacidades de vision o audio.
+- Generación de texto conversacional en un solo turno o multi-turno (etiqueta `conversational`).
+- Alineación de preferencias mediante DPO, orientada a respuestas más aceptables en conversación según hh-rlhf.
+- Capacidades generales heredadas de SmolLM3-3B, aunque no evaluadas específicamente para esta ficha.
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Multilingüismo: no disponible.
 
 ## Casos de uso
 
-- Prototipado de chatbots conversacionales: el modelo puede usarse como punto de partida para integrar un asistente de chat en aplicaciones de bajo coste, dado su tamano de 3B y su licencia Apache 2.0.
-- Educacion y formacion en alineacion: sirve como ejemplo reproducible para ensenar el flujo QLoRA + DPO + fusion de pesos en cursos y talleres (es su proposito declarado en smol-course).
-- Evaluacion comparativa de tecnicas de alineacion: permite comparar directamente contra SmolLM3-3B base resultados en TruthfulQA, HellaSwag y ARC-Challenge, al haber publicado metricas de ambos.
-- Generacion de respuestas en entornos de investigacion sobre preferencias: adecuado para experimentos de estilo y utilidad percibida con datasets de preferencia en una GPU de consumo.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 3B en fp16, puede servirse en pipelines de transformers o cuantizarse para entornos de inferencia modestos, siempre que se verifiquen las limitaciones de licencia y calidad.
-- Base para continuar el ajuste: el adaptador QLoRA original (yoyu001/smollm3-3b-hh-dpo-qlora-v1) y este modelo fusionado permiten seguir experimentando con datasets de preferencia adicionales sin partir de cero.
+- Material didáctico para el curso smol-course de Hugging Face: sirve como ejemplo reproducible de pipeline QLoRA + DPO + merge y permite a estudiantes inspeccionar los artefactos generados.
+- Comparativa metodológica de alineación: útil en experimentos controlados para medir el impacto marginal de DPO con bajo número de pares sobre un modelo base pequeño.
+- Prototipos de chat conversacional de baja latencia en entornos con recursos limitados, aprovechando su tamaño (heredado de 3B) y licencia permisiva.
+- Evaluación de pipelines de lighteval: permite replicar las métricas publicadas (TruthfulQA, HellaSwag, ARC-Challenge) en condiciones comparables.
+- Investigación sobre sesgos y alucinaciones en modelos alineados con hh-rlhf, al ser un caso de estudio de alineación ligera.
+- Base para nuevos experimentos de ajuste: por su licencia Apache 2.0 y su tamaño compacto, sirve como punto de partida para pipelines adicionales de SFT o DPO.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (zero-shot, lighteval 0.13.0, prompts en texto plano, fp16):
+Resultados zero-shot reportados por el autor (lighteval 0.13.0, prompts en texto plano, fp16):
 
-| Benchmark | Base (SmolLM3-3B) | DPO (este modelo) |
+| Benchmark | Base | DPO |
 |---|---|---|
-| TruthfulQA mc1 | 37.7 | 38.1 |
-| TruthfulQA mc2 | 53.9 | 54.2 |
-| HellaSwag | 67.9 | 68.4 |
-| ARC-Challenge | 50.5 | 50.8 |
+| TruthfulQA mc1 | 37,7 | 38,1 |
+| TruthfulQA mc2 | 53,9 | 54,2 |
+| HellaSwag | 67,9 | 68,4 |
+| ARC-Challenge | 50,5 | 50,8 |
 
-Las mejoras son pequenas (entre +0,3 y +0,5 puntos) en los cuatro benchmarks reportados. No se han publicado mas resultados de benchmarks en la informacion disponible.
+Las mejoras son marginales y el propio autor indica que no muestran una mejora significativa de capacidad general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no proporcionada por el autor. Como referencia general, un modelo de 3B en fp16 suele requerir del orden de 6-8 GB de VRAM para inferencia, pero esta cifra no esta verificada en la informacion disponible.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Ajuste en GPU de consumo: no confirmado por el autor; el entrenamiento original con QLoRA sugiere viabilidad en GPU de consumo, pero no se detallan modelos concretos.
-- Opciones de despliegue: compatible con transformers (pipeline text-generation); otras herramientas como vLLM, llama.cpp, Ollama o TGI no estan documentadas en la model card.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16: aproximadamente 6 GB (peso estándar de un modelo de 3B en fp16); no se ofrecen cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para fp16; A100, H100 o RTX 4090 si se busca throughput alto.
+- Cabe en GPU de consumo: sí, en RTX 3060 8 GB, RTX 4060, RTX 4070, RTX 4090 con fp16; en GPUs con menos VRAM requeriría cuantización no publicada.
+- Despliegue: compatible con `transformers` y `text-generation-inference` (tag `endpoints_compatible`); vLLM, llama.cpp y Ollama no están documentados para este repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| yoyu001/smollm3-3b-hh-dpo-merged-v1 | 3B (denominacion; sin verificar) | No disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes a la fecha) |
-| HuggingFaceTB/SmolLM3-3B (modelo base) | 3B | Documentada en su model card | Apache 2.0 | Hugging Face |
-| yoyu001/smollm3-3b-hh-dpo-qlora-v1 (adaptador) | Adaptador LoRA (no fusionado) | Depende del base | Apache 2.0 | Hugging Face |
+| smollm3-3b-hh-dpo-merged-v1 | base 3B (heredado) | no disponible | Apache 2.0 | Hugging Face |
+| HuggingFaceTB/SmolLM3-3B (base) | 3B | según model card original | Apache 2.0 | Hugging Face |
+| Arcee AI / otros SFT-DPO de modelos pequeños | variable | variable | variable | Hugging Face |
 
-No se dispone de otros modelos comparables en la informacion proporcionada.
+No se dispone de resultados de benchmarks comparativos del modelo frente a alternativas equivalentes en la información proporcionada. La comparación natural es contra su propio base `SmolLM3-3B`, cuyas métricas aparecen en la tabla de benchmarks de esta ficha.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre Anthropic/hh-rlhf con solo 3.000 pares, el ajuste puede sobrerrepresentar patrones de estilo de esos datos.
-- Riesgo de alucinacion: no evaluado especificamente; las mejoras en TruthfulQA son marginales (37.7 a 38.1 en mc1).
-- Limitaciones de contexto o idioma: no disponibles en la informacion proporcionada; hereda las del modelo base SmolLM3-3B.
-- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion y sin garantia; el autor no incluye avisos adicionales.
-- Caveats para produccion: modelo sin descargas ni likes en el momento de la ficha; sin documentacion de hiperparametros, evaluacion fuera de los cuatro benchmarks reportados ni pruebas de robustez; recuento de parametros sin verificar por el autor; uso previsto principalmente educativo.
-- El contenido de la model card es material de referencia; no se han aportado datos adicionales sobre seguridad o filtros de contenido.
+- Experimento de escala reducida: 3.000 pares de preferencia y una sola época; las mejoras sobre el base no son sustanciales.
+- El propio autor indica que no había sido evaluado para uso seguro ni para producción.
+- Sesgos: heredados del base y del dataset `Anthropic/hh-rlhf`; no se documentan análisis específicos.
+- Riesgo de alucinación: no evaluado; al ser un ajuste ligero sobre SmolLM3-3B, cabe esperar comportamiento similar al base.
+- Idiomas soportados no documentados; no se confirma cobertura multilingüe.
+- Contexto no especificado en la información disponible.
+- Restricciones de licencia: Apache 2.0, sin restricciones conocidas para uso comercial, aunque el autor recomienda explícitamente no desplegarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yoyu001/smollm3-3b-hh-dpo-merged-v1
+- Hugging Face: https://huggingface.co/yoyu001/smollm3-3b-hh-dpo-merged-v1
+- Código del proyecto: https://github.com/YOYU001/smollm3-3b-hh-dpo
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Repositorio de codigo del autor: https://github.com/YOYU001/smollm3-3b-hh-dpo
 - Adaptador QLoRA: https://huggingface.co/yoyu001/smollm3-3b-hh-dpo-qlora-v1
-- Dataset utilizado: https://huggingface.co/datasets/Anthropic/hh-rlhf
+- Dataset: https://huggingface.co/datasets/Anthropic/hh-rlhf

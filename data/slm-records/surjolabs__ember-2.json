@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/SurjoLabs__Ember-2",
+  "slug": "slm-records-surjolabs__ember-2",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/SurjoLabs__Ember-2",
+  "created_at": "2026-12-31T21:02:28.000Z",
+  "updated_at": "2026-12-31T21:02:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "ember2",
+    "text-generation",
+    "causal-lm",
+    "custom-architecture",
+    "slm",
+    "small-language-model",
+    "conversational",
+    "custom_code",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2963360,
+  "parameters_human": "3.0M",
+  "storage_bytes": 1057125160,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,97 +1,87 @@
 # bola23/mobilenetv3-small-plate-verification
 
 ## Resumen
+`bola23/mobilenetv3-small-plate-verification` es un clasificador binario de visión por computador publicado por Bola Maged que puntúa un recorte candidato como matrícula de vehículo (`plate`) o como una región parecida a una matrícula, como una rejilla o un soporte vacío (`nonplate`). Está pensado como etapa de verificación dentro de un pipeline más amplio de detección y reconocimiento de matrículas: filtros de detección producen recortes candidatos y este modelo descarta los falsos positivos antes de pasar el recorte a un OCR.
 
-MobileNetV3-Small — Plate Verification es un clasificador binario de imagenes desarrollado por el usuario bola23 que determina si un recorte RGB ajustado corresponde a una matricula de vehiculo ("plate") o a un elemento que se le parece ("nonplate"). Forma parte de una cadena de procesamiento de trafico por vision artificial compuesta por un detector de vehiculos (trafficvision-vehicle-rfdetr-medium), un detector de matriculas (yolo26n-plate-detection), este verificador y un OCR de matriculas (trafficvision-plate-ocr-cct-s). Su funcion es filtrar falsos positivos como rejillas, huecos vacios o soportes de matricula antes de invocar el OCR.
+El modelo se construye sobre la backbone MobileNetV3-Small de TorchVision congelada y sustituye el clasificador original por una capa lineal de 576→2 entrenada sobre características cacheadas. La entrada es un único recorte ajustado en RGB de 96×160 píxeles con normalización de ImageNet. El repositorio no incluye pesos preentrenados dentro del tamaño del repo (0.0 GB), sino que distribuye un único checkpoint PyTorch (`plate-verifier-v5.pt`) que debe descargarse por separado y verificarse con el SHA-256 indicado en la model card.
 
-El modelo reutiliza el backbone MobileNetV3-Small de torchvision con pesos preentrenados en ImageNet congelados y sustituye la cabeza clasificadora por una capa lineal de dos clases entrenada sobre caracteristicas extraidas. El checkpoint distribuido es `plate-verifier-v5.pt` y se carga con la API estandar de PyTorch y torchvision, sin dependencias adicionales de inferencia como ONNX o TensorRT. El repositorio no publica licencia, idiomas ni detalle del dataset de entrenamiento, y el modelo tiene un uso muy acotado: unicamente clasificacion binaria de recortes de matricula, no deteccion, no OCR ni analisis de imagenes completas.
+Es relevante ahora por dos motivos: primero, porque añade negativos duros que especifican explícitamente rejillas verticales y soportes vacíos, que son los falsos positivos más habituales en sistemas de lectura de matrículas en producción; segundo, porque en el último checkpoint consigue retener 142 de 152 recortes positivos (93,4 %) sobre un test agrupado por identidad de matrícula, frente a 125 con el checkpoint anterior, manteniendo un umbral de decisión calibrado de aproximadamente 0,138.
 
-Es relevante porque propone un patron de bajo coste para etapas de filtrado en pipelines de vision: un clasificador pequeno de 2,5 millones de parametros que puede ejecutarse en CPU o en GPU de gama baja para reducir la carga sobre el modelo de OCR, con un umbral de decision bajo (0,138) calibrado para priorizar la exhaustividad o recall.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3-Small (torchvision) con cabeza lineal de 2 clases |
-| Parametros totales | 2,5 millones aproximadamente (MobileNetV3-Small: 2,54 M en clasificacion ImageNet; no disponible el recuento especifico tras sustituir la cabeza, que es ligeramente inferior) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible; no aplica (modelo de vision con entrada fija de 96x160 pixeles RGB) |
-| Tipos de cuantizacion | No disponible (el checkpoint es FP32 de PyTorch; no se declaran versiones cuantizadas) |
-| Idiomas soportados | No disponibles (modelo de clasificacion de imagen; el contenido textual de la matricula no se procesa) |
-| Licencia | No disponible |
-| Formato de pesos | Checkpoint PyTorch (`.pt`) con clave `state_dict`; SHA-256 `7f2715c40036ed44dfc48f6fd718ef15eba7b555e8eb0a957691a83f1e0c0840` |
+| Arquitectura | MobileNetV3-Small (TorchVision, backbone congelada) + cabeza lineal 576→2 |
+| Parametros totales | No disponible (la backbone MobileNetV3-Small tiene 2,94 M según TorchVision; la cabeza entrenada sustituye el clasificador original) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen; entrada fija 96×160 RGB) |
+| Tipos de cuantizacion | No disponible; el checkpoint se distribuye en PyTorch fp32 (no se mencionan versiones cuantizadas) |
+| Idiomas soportados | No disponible (no aplica; clasificador visual sin salida textual) |
+| Licencia | `other` / `cc-by-4.0-contributions` (CC BY 4.0 sobre las contribuciones originales de fine-tuning); la backbone de TorchVision y las imágenes fuente tienen sus propios términos |
+| Formato de pesos | PyTorch `.pt` (`plate-verifier-v5.pt`, diccionario con clave `state_dict`) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de la backbone MobileNetV3-Small de TorchVision con pesos preentrenados en ImageNet y la mantiene congelada durante todo el entrenamiento. Tras el pooling global se obtiene un vector de 576 dimensiones que se pasa por una nueva cabeza lineal de dos clases: índice 0 = `nonplate`, índice 1 = `plate`. La salida es una puntuación de ranking; la model card insiste en que debe calibrarse un umbral sobre ejemplos del propio dominio de cámara antes de usarla en producción.
 
-La red es una MobileNetV3-Small estandar de torchvision, una CNN eficiente basada en bloques invertidos con convoluciones separables en profundidad, activacion hard-swish y modulos de atencion squeeze-and-excitation. El backbone se mantiene congelado con pesos preentrenados en ImageNet y solo se entrena una nueva capa lineal de dos salidas (`model.classifier = torch.nn.Linear(model.classifier[0].in_features, 2)`) sobre las caracteristicas de la imagen. El preprocesamiento es el habitual de torchvision: redimensionado a 96x160 pixeles, conversion a tensor y normalizacion con medias `[0.485, 0.456, 0.406]` y desviaciones `[0.229, 0.224, 0.225]`, con correccion EXIF de orientacion previa.
-
-La model card no especifica el numero de imagenes de entrenamiento, la composicion del dataset, el balance de clases ni si se aplicaron tecnicas de aumento de datos o desequilibrio de clases. Tampoco indica si se uso validacion cruzada ni las epoch o hiperparametros. La evaluacion reportada (version V5) se realizo sobre una particion agrupada por identidad de matricula, es decir, evitando que la misma matricula aparezca en train y test. Con el umbral 0,13802316784858704 se retuvieron 142 de 152 recortes positivos (93,4 % de recall); diez matriculas reales fueron rechazadas. El autor advierte que esa metrica mide solo recall de positivos y que para estimar falsos positivos hacen falta ejemplos negativos que no se proporcionan.
+El entrenamiento se realizó sobre características cacheadas con entropía cruzada ponderada, optimizador AdamW, tasa de aprendizaje 0,01 y 50 actualizaciones de batch completo. Se incluyeron negativos duros explícitos: rejillas verticales, soportes vacíos y otras regiones similares a matrículas. La calibración del punto de operación usó el quinto percentil de 70 recortes de desarrollo separados. La división del test está agrupada por identidad de matrícula para evitar fugas entre recortes de la misma matrícula. No se documenta el número total de tokens ni de imágenes de entrenamiento, ni procesos de RLHF/DPO (no aplican a un clasificador visual).
 
 ## Capacidades
-
-- Clasificacion binaria de imagen: devuelve una puntuacion softmax de "plate" frente a "nonplate" para un recorte ajustado de matricula.
-- Filtrado de falsos positivos en pipelines de deteccion: distingue matriculas reales de rejillas, soportes vacios u otras texturas similares.
-- Alta eficiencia computacional: backbone MobileNetV3-Small con entrada de 96x160 pixeles, adecuado para inferencia en CPU, dispositivos edge o GPU modestas.
-- Integracion directa con PyTorch y torchvision, sin necesidad de librerias adicionales en produccion.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision general ni multilingue.
-- No realiza deteccion de objetos, OCR de caracteres ni lectura del contenido alfanumerico de la matricula.
-- Verificacion de integridad del checkpoint mediante SHA-256 documentado.
+- Clasificación binaria de imagen: puntúa un recorte ajustado como `plate` o `nonplate`.
+- Puntuación de ranking continua (softmax en el índice 1) para integrar en sistemas con umbral configurable.
+- Detección de falsos positivos estructurales: negativos duros explícitos para rejillas verticales y soportes vacíos de matrícula.
+- Entrada fija de 96×160 RGB con normalización estándar de ImageNet; manejo de orientación EXIF a través de `ImageOps.exif_transpose` en el ejemplo de uso.
+- Integrable en pipelines de visión en PyTorch con `torch.inference_mode()`; no soporta tool calling, agentes, capacidades multilingües ni salida textual.
+- Punto de operación calibrado público (0,13802316784858704) para reproducir el comportamiento reportado.
 
 ## Casos de uso
-
-- Filtrado previo antes de OCR en lectores de matricula: el modelo descarta recortes que no corresponden a una matricula con un coste de ~2,5 M de parametros, evitando invocar el modelo de OCR sobre falsos positivos y reduciendo latencia y compute.
-- Sistemas de control de acceso en parkings: tras detectar vehiculo y matricula, el verificador confirma que la region extraida es una matricula antes de lanzar el reconocimiento y la comparacion con listas blancas o negras.
-- Telepeaje y peajes automaticos: como etapa intermedia entre el detector de matricula y el OCR para incrementar la precision del pipeline en escenas con muchos falsos positivos (rejillas, faros, huecos).
-- Analisis de trafico urbano en camaras de bajo coste: el modelo puede ejecutarse en CPU o en SoC embebidos (Raspberry Pi, Jetson Nano) dentro de dispositivos de borde donde no cabe un modelo mayor.
-- Auditoria y depuracion de datasets de vision: clasificar rapidamente miles de recortes etiquetados como matricula para detectar etiquetas erroneas o ejemplos atipicos antes de entrenar modelos de deteccion u OCR.
-- Priorizacion en estaciones de inspeccion o acceso a zonas restringidas: confirmar que un recorte candidato es una matricula real para activar la captura de mayor resolucion o el almacenamiento en disco.
-- Etapa de bajo umbral para maximizar cobertura: con el umbral 0,138 se prioriza recall (93,4 %); sirve cuando el coste de un falso positivo posterior es bajo y el de un falso negativo es alto.
+- Verificación de candidatos tras detección de matrícula: tras un detector YOLO o similar, pasar cada recorte al verificador para descartar regiones parecidas antes del OCR, reduciendo el coste de reconocimiento sobre falsos positivos.
+- Filtrado en dispositivos de control de acceso o parking: en una cámara fija con iluminación controlada, calibrar el umbral sobre 50-100 muestras del propio dominio y usar el modelo como etapa final de confirmación antes de abrir la barrera.
+- Etiquetado asistido en herramientas de anotación: pre-puntuar recortes candidatos para que el revisor humano solo confirme los de mayor puntuación, acelerando la construcción de datasets de matrículas.
+- Reentrenamiento de cabezas específicas de dominio: al mantener la backbone congelada y distribuir solo el `state_dict`, es posible reemplazar la cabeza 576→2 con datos propios de una cámara concreta o de una región con matrículas particulares.
+- Control de calidad en pipelines de OCR de matrículas: usar la puntuación como indicador de confianza para marcar recortes dudosos y derivarlos a revisión humana en lugar de confiar ciegamente en la lectura OCR.
+- Sistemas embebidos o de bajo coste: la MobileNetV3-Small congelada más una cabeza lineal 576→2 cabe en CPU y en GPUs integradas, lo que permite desplegar verificación en dispositivos de borde sin necesidad de aceleradores dedicados.
 
 ## Benchmarks y rendimiento
+La model card reporta retención de positivos en un split de test agrupado por identidad de matrícula (152 recortes positivos). No se reportan métricas de rechazo de negativos reales, aunque se menciona que se usaron negativos duros en entrenamiento.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la del conjunto de evaluacion interno descrito en la model card:
+| Variante de entrenamiento | Aciertos a 0,50 | Umbral calibrado | Aciertos al umbral calibrado |
+| --- | ---: | ---: | ---: |
+| Pilot | 96 | 0,3904 | 147 |
+| Expanded | 128 | 0,5238 | 126 |
+| Vertical negatives (checkpoint publicado) | 125 | 0,1380 | 142 |
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| Recall de positivos (umbral 0,13802316784858704) | 142 / 152 = 93,4 % | Split agrupado por identidad de matricula |
-| Falsos negativos | 10 recortes de matricula real rechazados | Mismo split |
-| Tasa de falsos positivos | No disponible | Requiere ejemplos negativos no publicados |
+El checkpoint publicado retiene 142 de 152 recortes positivos (93,4 %) al umbral calibrado de 0,138. La calibración usó el quinto percentil de 70 recortes de desarrollo separados. La model card advierte explícitamente de que estos recuentos son solo de positivos y no permiten estimar la tasa de rechazo de falsas detecciones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, ImageNet top-1, etc.) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 100 MB en FP32 para el modelo; el consumo efectivo depende del tamano de lote y del framework. Con lotes pequenos cabe en cualquier GPU consumer (incluso iGPU) y funciona en CPU.
-- GPU recomendadas: cualquier GPU NVIDIA Volta o posterior; por tamano no requiere A100 ni H100. Para despliegues a escala, GPUs de gama media (T4, L4, RTX 3060, RTX 4090) son mas que suficientes; tambien es viable en CPU por lotes o en dispositivos embebidos ARM con PyTorch.
-- Cabe en GPU consumer: si, en todas las consumer actuales y en hardware embebido tipo Raspberry Pi 4/5 o Jetson Nano por su bajo numero de parametros y entrada pequena (96x160).
-- Opciones de despliegue: PyTorch nativo (ejemplo oficial), exportacion a TorchScript u ONNX no documentada pero compatible con la arquitectura; TensorRT, ONNX Runtime, OpenVINO o TFLite requeririan conversion manual no incluida en el repositorio. No se ofrece GGUF ni versiones para vLLM, llama.cpp, Ollama ni TGI (no aplica a modelo de vision).
-- Latencia y throughput: no disponibles. El coste por imagen es bajo (MobileNetV3-Small, entrada 96x160), pero no hay medidas publicadas.
+- VRAM estimada para inferencia: muy baja; los pesos son los de MobileNetV3-Small (del orden de 2,9 M parámetros en la backbone más una cabeza 576×2) y la entrada es de 96×160×3. En fp32 cabe holgadamente por debajo de 1 GB de VRAM.
+- GPU recomendadas: cualquier GPU NVIDIA con al menos 2 GB de VRAM; funciona también en iGPU y en CPU.
+- Cabe en consumer GPU: sí, en cualquier GPU de consumo moderna (GTX 1650 o superior) y también en CPU con latencias de milisegundos por recorte.
+- Opciones de despliegue: PyTorch (ejemplo oficial con `torch.load` y `torch.inference_mode()`), TorchScript o exportación a ONNX no documentadas en la model card, pero viables por ser una MobileNetV3-Small estándar. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo cabría esperar decenas de milisegundos por imagen en CPU y menos de un milisegundo por imagen en GPU, pero estos valores no están documentados.
 
 ## Comparativa con modelos similares
+No se han documentado comparativas con modelos externos en la model card. La única referencia que hace el autor es la del clasificador original de ImageNet de TorchVision, que no tiene cabeza binaria de matrícula y por tanto no es utilizable directamente para esta tarea.
 
-| Modelo | Parametros | Contexto / entrada | Uso | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MobileNetV3-Small Plate Verification (bola23) | ~2,5 M | Imagen 96x160 RGB | Clasificacion binaria plate/nonplate | No disponible | Hugging Face (checkpoint .pt) |
-| MobileNetV3-Small (torchvision ImageNet) | 2,54 M | Imagen 224x224 RGB | Clasificacion 1000 clases (ImageNet) | BSD-3-Clause (torchvision) | Pesos oficiales torchvision |
-| YOLO26n Plate Detection (bola23) | No disponible | No disponible | Deteccion de cajas de matricula | No disponible | Hugging Face (etapa previa del pipeline) |
-| TrafficVision Plate OCR CCT-S (bola23) | No disponible | Recorte de matricula | OCR de caracteres de matricula | No disponible | Hugging Face (etapa posterior del pipeline) |
-
-Comparado con el MobileNetV3-Small de torchvision, este modelo sustituye la cabeza de 1000 clases por una de 2 clases y reduce la entrada a 96x160, lo que lo especializa y abarata. Frente a las otras dos etapas del pipeline (YOLO de deteccion y OCR CCT-S), no las reemplaza: opera como filtro intermedio. No se dispone de modelos comparables publicados con la misma tarea de verificacion binaria de matriculas para establecer una comparativa cuantitativa de rendimiento.
+| Modelo | Tipo de tarea | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| bola23/mobilenetv3-small-plate-verification | Clasificación binaria plate/nonplate | No disponible (backbone MobileNetV3-Small ≈ 2,9 M) | Imagen 96×160 RGB | CC BY 4.0 (contribuciones) | Hugging Face, `.pt` |
+| TorchVision mobilenet_v3_small (ImageNet) | Clasificación 1000 clases | 2,94 M | Imagen 224×224 | BSD-3-Clause | torchvision |
+| Alternativas específicas de verificación de matrículas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- Evalua solo recall de positivos; no publica tasa de falsos positivos ni curvas ROC/PR completas, por lo que no se puede conocer el compromiso precisión-recall real.
-- Umbral muy bajo (0,138) calibrado para favorecer recall; en camaras con condiciones distintas al dataset de entrenamiento puede disparar falsos positivos. El autor recomienda validarlo en la camara objetivo antes de desplegar.
-- Sensibilidad a condiciones adversas: brillos, desenfoque por movimiento y oclusiones parciales cambian la puntuacion del modelo.
-- El modelo requiere un recorte ajustado de la matricula, no una imagen completa del vehiculo; fuera de ese supuesto la salida no es fiable.
-- No realiza recuperacion temporal entre fotogramas ni OCR; el ejemplo de uso es autonomo y el autor indica que omite ambas etapas.
-- Licencia no disponible: no se puede confirmar permiso para uso comercial ni redistribucion; hay que contactar al autor antes de un despliegue en produccion.
-- El autor senala que no se otorgan derechos sobre los datos de entrenamiento subyacentes y que deben usarse imagenes autorizadas y proteger la informacion identificable (RGPD si se opera en la Union Europea).
-- El repositorio muestra 0 descargas y 0 likes, con creacion y actualizacion el mismo dia (2026-12-29); es un modelo nuevo y sin validacion externa de la comunidad.
-- Tamano del repo reportado como 0.0 GB y sin idiomas declarados; la informacion publica es minima y no se documenta el dataset de entrenamiento.
-- Verificar el SHA-256 del checkpoint antes de cargarlo; el autor lo indica expresamente.
+- La model card advierte de que la salida es una puntuación de ranking, no una probabilidad calibrada. Es obligatorio calibrar un umbral sobre ejemplos de la cámara o dominio de destino antes de usar el modelo en producción.
+- No se han publicado métricas de rechazo de falsos positivos: los resultados (142/152) solo miden retención de positivos. La tasa real de falsos positivos sobre negativos del mundo real es desconocida.
+- El umbral calibrado (0,138) se obtuvo sobre un conjunto de desarrollo pequeño (70 recortes, quinto percentil). Puede no generalizar a dominios con distinta iluminación, ángulo o tipo de placa.
+- La backbone está congelada y es de ImageNet; el modelo no se ha entrenado de extremo a extremo sobre datos de matrículas, lo que limita su capacidad para aprender invarianzas específicas del dominio.
+- No se documentan sesgos conocidos, composición del dataset de entrenamiento ni cobertura geográfica o idiomática de las matrículas usadas.
+- Licencia: `cc-by-4.0-contributions` solo cubre las contribuciones originales del autor (la cabeza entrenada y el material propio). La backbone de TorchVision tiene su propia licencia y las imágenes de entrenamiento conservan sus términos; el uso comercial debe revisarse caso por caso.
+- El repositorio de Hugging Face no contiene los pesos en línea (tamaño 0.0 GB); el checkpoint debe descargarse por separado y verificarse con el SHA-256 `7f2715c40036ed44dfc48f6fd718ef15eba7b555e8eb0a957691a83f1e0c0840`.
+- Al ser un modelo de 2026 con 0 descargas y 1 like, no hay validación independiente de la comunidad sobre su robustez en producción.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/bola23/mobilenetv3-small-plate-verification
-- Detector de vehiculos (etapa previa): https://huggingface.co/bola23/trafficvision-vehicle-rfdetr-medium
-- Detector de matriculas (etapa previa): https://huggingface.co/bola23/yolo26n-plate-detection
-- OCR de matriculas (etapa posterior): https://huggingface.co/bola23/trafficvision-plate-ocr-cct-s
+- Modelo en Hugging Face: https://huggingface.co/bola23/mobilenetv3-small-plate-verification
+- Archivos y versiones: https://huggingface.co/bola23/mobilenetv3-small-plate-verification/tree/main
+- Licencia: https://huggingface.co/bola23/mobilenetv3-small-plate-verification/blob/main/LICENSE.md
+- Documentación de la backbone MobileNetV3-Small de TorchVision: https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.mobilenet_v3_small.html
+- Repositorio de TorchVision: https://github.com/pytorch/vision
+- Texto de la licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

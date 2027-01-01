@@ -1,101 +1,76 @@
 # TeslaYang123/Delta3R
 
 ## Resumen
+Delta3R es un modelo de reconstrucción 3D a partir de secuencias ordenadas de fotogramas RGB que predice poses de cámara, parámetros intrínsecos, mapas de profundidad y confianza de profundidad. Lo publica TeslaYang123 en Hugging Face con el identificador TeslaYang123/Delta3R, con pesos en FP32, soporte para inglés y chino y una licencia comunitaria derivada de Tencent HunyuanWorld-Mirror. Su relevancia radica en que aborda la reconstrucción en streaming mediante una memoria delta que reduce el coste de mantener contexto largo en vídeo, algo útil para robótica, SLAM visual y digitalización de escenas.
 
-Delta3R es un modelo de reconstruccion 3D a partir de secuencias ordenadas de imagenes RGB. Dado un video o una secuencia de fotogramas, predice de forma conjunta las poses de camara, los parametros intrinsecos, un mapa de profundidad y la confianza asociada a esa profundidad. Lo desarrolla un equipo de investigacion encabezado por Yang Liu y publicado en arXiv (2612.31363), y esta distribuido en el Hub bajo el identificador `TeslaYang123/Delta3R` como checkpoint de inferencia "Balance".
+El checkpoint público está equilibrado para secuencias cortas y largas y expone dos modos de inferencia: KV para streaming y VO (alineamiento por ventanas con cierre de bucle) para secuencias offline. El repositorio ocupa 18,7 GB e incluye `model.safetensors` para inferencia y `model_with_aux.safetensors` para ajuste fino con cabezas auxiliares de profundidad en las capas 16 y 20.
 
-La propuesta tecnica central, segun el titulo del paper, es una "delta memory" orientada a reconstruccion 3D en streaming: el modelo puede procesar fotogramas de forma incremental manteniendo un estado de memoria, y ofrece ademas un modo offline con ventanas solapadas y cierre de bucle para secuencias con revisitas. El checkpoint contiene 1.148.183.458 parametros en FP32 (aproximadamente 1,15 mil millones) y ocupa 4,6 GB en el repositorio.
-
-Es relevante ahora porque cubre una tarea de vision por computador que tradicionalmente requeria pipelines multi-etapa (SLAM, SfM, MVS) y las unifica en un unico modelo neuronal con prediccion conjunta de geometria y camara, incluyendo incertidumbre por pixel. No obstante, el modelo es muy reciente (publicado en diciembre de 2026), tiene cero descargas en el momento de redactar esta ficha y su licencia impone restricciones territoriales.
+La arquitectura exacta y el número de parámetros activos no se detallan en la información disponible, aunque el tamaño total de pesos ronda los 1,148 mil millones de parámetros según los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de reconstruccion 3D con memoria delta para streaming; familia y detalles internos no disponibles |
-| Parametros totales | 1.148.183.458 (segun metadatos del Hub) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en tokens; ventana de 64 fotogramas con 16 de solapamiento en modo `window_loop` |
-| Tipos de cuantizacion | No disponible; el checkpoint se distribuye en FP32 |
-| Idiomas soportados | Ingles (en) y chino (zh) en la documentacion y metadatos |
-| Licencia | Tencent HunyuanWorld-Mirror Community License Agreement (`license: other`), con restricciones territoriales |
-| Formato de pesos | `model.safetensors` (FP32) |
-| Pipeline declarado | `depth-estimation` |
-| Tareas declaradas | Reconstruccion 3D, vision por computador, estimacion de profundidad, estimacion de pose de camara, video |
-| Framework | PyTorch |
-| Backend nativo | Operadores para GPU NVIDIA Hopper |
-| Tamano del repositorio | 4,6 GB |
+| Arquitectura | no disponible (red de reconstrucción 3D con memoria delta para streaming, según el título del paper) |
+| Parametros totales | 1.148.183.458 (~1,15 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (ventana de 64 fotogramas con 16 de solapamiento en modo VO) |
+| Tipos de cuantizacion | no disponible (los pesos publicados están en FP32) |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | Tencent HunyuanWorld-Mirror Community License (license: other) |
+| Formato de pesos | safetensors (FP32) |
 
 ## Arquitectura y entrenamiento
+Delta3R procesa secuencias ordenadas de imágenes RGB y devuelve poses de cámara, intrínsecos, profundidad y confianza de profundidad. El nombre del paper, "Delta3R: Delta Memory for Streaming 3D Reconstruction", sugiere una memoria delta orientada a mantener el estado de reconstrucción de forma incremental en streaming; los detalles del bloque, la composición del dataset y el número de tokens o fotogramas de entrenamiento no están disponibles en la información proporcionada.
 
-La model card no desglosa la arquitectura interna: no se especifica si el backbone es un transformer, un modelo hibrido o una variante de difusion, ni el numero de capas, dimensiones o cabezales. Lo que si se documenta es el disenio funcional: el modelo recibe fotogramas RGB ordenados y emite simultaneamente poses de camara, intrinsecos, profundidad y un mapa de confianza de profundidad. Existe un modo KV para procesamiento en streaming y un modo `window_loop` para reconstruccion offline sobre secuencias con revisitas, con ventanas de 64 fotogramas y 16 fotogramas de solapamiento.
-
-El checkpoint publicado contiene unicamente los pesos de inferencia en FP32 junto con un buffer de convencion de camara. Se excluyen explicitamente las sondas de profundidad usadas solo en entrenamiento, el estado del optimizador, el estado del scheduler y los metadatos de entrenamiento. Por tanto, no es posible reanudar un entrenamiento exacto desde este archivo: solo sirve para inferencia o para fine-tuning con cabezales auxiliares inicializados de nuevo. No se informa del numero de tokens, del corpus de imagenes o video empleado, ni de si se aplicaron tecnicas de alineamiento como RLHF o DPO.
+El repositorio distingue dos ficheros de pesos: `model.safetensors`, que contiene los parámetros de inferencia en FP32 más el buffer de convención de cámara, y `model_with_aux.safetensors`, que añade 12 tensores de sondas de profundidad en las capas 16 y 20 para ajuste fino con cabezas auxiliares reinicializadas. Ninguno de los dos incluye estado del optimizador ni del scheduler, por lo que la reanudación exacta del entrenamiento requiere un checkpoint de entrenamiento completo. Ambos ficheros se actualizaron el 31 de diciembre de 2026; la versión anterior sigue disponible para reproducir los resultados originales de benchmark.
 
 ## Capacidades
-
-- Reconstruccion 3D de escenas a partir de secuencias ordenadas de imagenes RGB.
-- Estimacion de pose de camara (posicion y orientacion) por fotograma.
-- Estimacion de parametros intrinsecos de camara.
-- Estimacion de profundidad densa por pixel.
-- Prediccion de confianza de profundidad, util para filtrar regiones poco fiables.
-- Procesamiento en streaming mediante modo KV.
-- Reconstruccion offline de secuencias largas con revisitas mediante `window_loop` y solapamiento de ventanas.
-- Exportacion por defecto de nube de puntos y trayectoria de camara.
-- Soporte de fine-tuning con nuevos cabezales auxiliares.
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision-lenguaje ni modo de razonamiento.
+- Reconstrucción 3D a partir de secuencias RGB ordenadas.
+- Estimación de pose de cámara e intrínsecos por fotograma.
+- Estimación de profundidad y de confianza de profundidad.
+- Modo streaming (KV) para procesar vídeo en línea.
+- Modo offline (VO) con alineamiento por ventanas de 64 fotogramas y solapamiento de 16 para secuencias con revisitas y cierre de bucle.
+- Exportación por defecto de nube de puntos y trayectoria de cámara.
+- Ajuste fino con cabezas auxiliares de profundidad preentrenadas en las capas 16 y 20.
+- Soporte de idiomas inglés y chino en la documentación y las etiquetas del modelo.
 
 ## Casos de uso
-
-- Digitalizacion de espacios interiores: grabar un recorrido continuo con una camara movil y reconstruir la escena en nube de puntos con trayectoria de camara, usando el modo `window_loop` si el recorrido vuelve sobre zonas ya vistas.
-- Inspeccion de obra o instalaciones: procesar video de un tecnico recorriendo una sala para obtener geometria aproximada de paredes, suelos y equipos, con la salvedad de que la propia model card advierte de verificar la reconstruccion antes de tomar medidas.
-- Robots moviles y navegacion: integrar el modo KV en bucle para estimar la pose relativa de la camara fotograma a fotograma, lo que resulta adecuado por su procesamiento incremental.
-- Drones y captura aerea: reconstruccion de terrenos o estructuras a partir de secuencias de video estabilizado, usando la trayectoria estimada como referencia complementaria a telemetria GPS/IMU.
-- Efectos visuales y postproduccion: generar nubes de puntos y trayectorias de camara para emparejar elementos CGI con metraje realista sin necesidad de marcadores.
-- Vision artificial en comercio minorista: analisis geometrico de pasillos o vitrinas a partir de recorridos de video, aprovechando la confianza de profundidad para descartar regiones con oclusion.
-- Investigacion en vision 3D: servir como linea base reproducible para comparar metodos de reconstruccion streaming frente a pipelines clasicos de SfM/MVS, con fine-tuning sobre dominios propios.
+- Digitalización de escenas interiores: grabar un recorrido de vídeo de una habitación y obtener una nube de puntos con poses de cámara para inventario o modelado, aprovechando la ventana de 64 fotogramas en modo VO con solapamiento.
+- SLAM visual en robótica: usar el modo KV para estimar trayectoria y profundidad en tiempo real sobre fotogramas RGB, reduciendo el coste de memoria gracias a la memoria delta.
+- Reconstrucción de vídeo con revisitas: aplicar `--mode vo` con cierre de bucle cuando el operador vuelve a zonas ya vistas, de modo que la trayectoria no se descompense tanto como en streaming puro.
+- Aumento de datos para visión por computador: generar pares (imagen, profundidad, pose) sintéticos sobre secuencias propias para entrenar modelos de profundidad o de odometría visual.
+- Inspección de obra o instalaciones: reconstruir recorridos de vídeo de espacios industriales para verificar geometría, siempre revisando manualmente antes de tomar medidas.
+- Investigación en odometría visual y estructura a partir del movimiento: comparar métricas de pose y profundidad frente a pipelines clásicos usando el checkpoint de inferencia y los scripts del repositorio.
+- Prototipado de captura 3D con vídeo móvil: convertir clips grabados con un teléfono en nubes de puntos para demos o validación temprana de producto.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- El checkpoint se distribuye en FP32 con 1.148.183.458 parametros; los pesos ocupan del orden de 4,6 GB y el repositorio completo mide 4,6 GB.
-- El backend nativo documentado apunta a GPU NVIDIA Hopper (H100/H200); no se indica compatibilidad verificada con arquitecturas anteriores.
-- No se detallan requisitos de VRAM para inferencia; por tamano de pesos en FP32 hacen falta al menos unos 5 GB solo para el modelo, mas el margen de activaciones y estado KV, que no se cuantifica.
-- No se documenta si cabe en GPU de consumo; no hay informacion sobre RTX 4090, 3090 ni similares.
-- Opciones de despliegue: `python -m delta3r.pipeline --checkpoint ... --images ... --output ...` desde el repositorio de WorldMirror 3 / Delta3R; se puede cargar el `.safetensors` con herramientas PyTorch/safetensors estandar. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de vision).
-- Latencia y throughput: no disponibles.
+- Los pesos publicados están en FP32 y suman aproximadamente 1,15 mil millones de parámetros, lo que equivale a unos 4,6 GB solo en parámetros; con activaciones y estado de inferencia, se recomienda una GPU con al menos 12-16 GB de VRAM.
+- El backend nativo está orientado a GPU NVIDIA Hopper (H100, H200), según indica la model card; no se especifican versiones alternativas.
+- No se detalla compatibilidad con GPU de consumo (RTX 4090, RTX 3090, etc.) ni se proporciona un rango de VRAM oficial para inferencia.
+- No se indica soporte de cuantización (los pesos se publican en FP32), por lo que no se puede asegurar el uso de llama.cpp, Ollama ni formatos GGUF.
+- Los modos de despliegue documentados son la ejecución del pipeline nativo `delta3r.pipeline` con `--checkpoint` o `--custom-checkpoint` y, para ajuste fino, el comando `wm_common.train` con `model=delta3r`.
+- No se publican datos de latencia ni throughput para GPU concretas.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto / ventana | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Delta3R (Balance) | 1.148.183.458 | Ventana de 64 fotogramas, solapamiento de 16 en modo offline | Pose, intrinsecos, profundidad y confianza | Tencent HunyuanWorld-Mirror Community (con restricciones territoriales) | Hugging Face, checkpoint de inferencia |
-| Otros modelos comparables de reconstruccion 3D monocular/streaming | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos verificados de benchmarks ni de parametros de modelos alternativos en la informacion proporcionada; la comparativa numerica no se puede completar sin inventar cifras.
+No disponible: no se proporcionan modelos comparables en la información suministrada.
 
 ## Limitaciones y advertencias
-
-- La model card advierte explicitamente de que las predicciones de camara y profundidad pueden derivar en secuencias largas.
-- Recomendacion del autor: inspeccionar visualmente las reconstrucciones antes de usarlas para mediciones medicas, de ingenieria o similares.
-- Requisito de entrada: los fotogramas deben ser secuencias ordenadas con aspect ratio consistente y nombres que respeten el orden de reproduccion.
-- El backend nativo apunta a NVIDIA Hopper; puede no funcionar en hardware anterior sin adaptacion.
-- El checkpoint no permite reanudar entrenamiento exacto: faltan sondas de profundidad, estado del optimizador y del scheduler.
-- Licencia Tencent HunyuanWorld-Mirror Community: incluye restricciones territoriales explicitas en el acuerdo; hay que revisar `License.txt` y `Notice.txt` antes de uso comercial.
-- Modelo con cero descargas y un unico "like" en el Hub en la fecha de creacion: ecosistema de uso practico sin validar por la comunidad.
-- Riesgo de alucinacion geometrica: como cualquier estimador denso de profundidad, puede generar superficies plausibles pero inexistentes en zonas sin textura, con oclusion o movimiento.
-- Idiomas declarados en metadatos: ingles y chino, referidos a documentacion; no hay informacion sobre el tratamiento de textos en escena.
-- No se indican sesgos conocidos del modelo en la informacion proporcionada.
+- La model card advierte de que las predicciones de cámara y profundidad pueden derivar en secuencias largas y recomienda inspeccionar las reconstrucciones antes de usarlas para medidas.
+- El backend nativo está pensado para GPU NVIDIA Hopper; el uso en otras GPU no está documentado.
+- Requiere fotogramas con relación de aspecto consistente y nombres que respeten el orden de reproducción.
+- No se publican detalles de sesgos, composición de datos ni tasas de alucinación geométrica.
+- La licencia Tencent HunyuanWorld-Mirror Community License incluye restricciones territoriales según el propio aviso legal; es obligatorio revisar `License.txt` y `Notice.txt` antes de un uso comercial.
+- La actualización del 31 de diciembre de 2026 introduce cambios en los ficheros de inferencia y ajuste fino; si el código informa de un SHA-256 desconocido, la model card indica usar `--custom-checkpoint` en lugar de `--checkpoint`.
+- Para reproducir los resultados originales de benchmark hay que usar la revisión anterior del repositorio, no la actual.
+- No se han publicado resultados de benchmarks en la información disponible para valorar su precisión frente a alternativas.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/TeslaYang123/Delta3R
-- Pagina del proyecto: https://dekuliutesla.github.io/delta3r.github.io/
-- Paper en arXiv: https://arxiv.org/abs/2612.31363
+- Hugging Face: https://huggingface.co/TeslaYang123/Delta3R
 - Licencia: https://huggingface.co/TeslaYang123/Delta3R/blob/main/License.txt
-- Avisos legales (Notice): https://huggingface.co/TeslaYang123/Delta3R/blob/main/Notice.txt
-- Repositorio de codigo mencionado: WorldMirror 3 / Delta3R (sin URL directa en la informacion disponible)
-- Dependencias: `delta3r.pipeline` y `hf download TeslaYang123/Delta3R model.safetensors`
+- Proyecto: https://dekuliutesla.github.io/delta3r.github.io/
+- Paper: https://arxiv.org/abs/2612.31363
+- Revisión anterior: https://huggingface.co/TeslaYang123/Delta3R/tree/8f7736cecbc2b64594ed5eb917f00d4d125d8359

@@ -2,99 +2,106 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-DT-Q3 es una cuantización comunitaria (formato "doit DT") del checkpoint Mistral 5 Flash Preview, un modelo de mezcla de expertos (MoE) de 422 000 millones de parámetros totales con 24 000 millones activos, publicado originalmente por Mistral AI. El trabajo lo firma el usuario HCHs sobre su propia versión Native verificada, que a su vez parte del checkpoint oficial de Mistral, y no incluye ajuste fino alguno: solo se recuantizan los pesos W1 y W2 de las 18 432 FFN enrutadas principales.
+NemoChonk Flash 422B-A24B Preview DT Q3 es una cuantización comunitaria del checkpoint Mistral 5 Flash Preview, publicada por el usuario HCHs bajo el identificador `HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Q3`. Se trata de un modelo de mezcla de expertos (MoE) de 422.000 millones de parámetros totales con 24.000 millones activos por token, del que solo se recuantizan los pesos W1 y W2 de los 18.432 FFN enrutados principales, sin ningún ajuste fino posterior.
 
-El problema que aborda es el de la huella de memoria en el despliegue local de un MoE de este tamaño. Mediante un esquema de cuantización de 3 bits con vectores de magnitud de cuatro elementos, el autor consigue 2,619 bits por peso en los expertos principales (incluyendo metadatos), lo que comprime el conjunto completo de tres ficheros a 175,57 GB. El núcleo (expertos compartidos, atención, enrutado, pesos comunes de MTP y tokenizador) y el codificador de visión se mantienen idénticos byte a byte respecto a la versión Native.
+La particularidad de esta variante es su formato de cuantización propietario: cada peso almacena un bit de signo más un selector de vector de magnitudes de cuatro elementos, con identificadores de 8 bits para W1 y de 4 bits para W2, y escalas E8M0 comprimidas sin pérdida. El resultado son 2,619 bits por peso efectivos (incluidos metadatos) y un repositorio de 175,57 GB repartido en tres ficheros: núcleo nativo, expertos cuantizados y codificador de visión.
 
-Es relevante ahora porque demuestra una vía práctica de ejecutar un MoE de 422B en un equipo con 64 GiB de memoria, a costa de tráfico intensivo de SSD, y porque publica un diagnóstico reproducible de fidelidad (87,21 % de acuerdo en predicción de siguiente token, KL media de 0,06791 nats frente a Native). Se trata de un modelo experimental de preview, con 0 descargas y 0 likes en el momento de redactar la ficha.
+Es relevante ahora porque permite ejecutar un modelo de escala 422B en hardware de consumo de 64 GiB mediante el motor `doit` sobre ROCm, aunque con el coste de una tasa de generación muy baja (en torno a 1 tok/s en las pruebas publicadas) y con calidad de cuantización verificada únicamente mediante diagnósticos sintéticos, no mediante benchmarks de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, con MTP (multi-token prediction) y codificador de vision |
-| Parametros totales | 422B (segun el nombre del checkpoint; desglose no disponible) |
-| Parametros activos | 24B (segun el nombre del checkpoint) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q3 "doit DT" (signo de 1 bit + selector de vector de magnitud de 4 elementos por peso; W1 con IDs de 8 bits, W2 con IDs de 4 bits; escalas E8M0 comprimidas sin perdida a un flujo de codigos de 2 bits con excepciones); expertos draft en MXFP4 original; caches KV en BF16, FP8 E4M3FN o FP4 E2M1 |
-| Idiomas soportados | no disponibles |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta HF: other) |
-| Formato de pesos | Propietario del motor doit (.dt): flash-core.dt, flash-experts.dt, flash-vision.dt |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con expertos compartidos y enrutamiento, más MTP (multi-token prediction) y codificador de visión |
+| Parametros totales | 422B |
+| Parametros activos | 24B |
+| Longitud de contexto | No disponible (las pruebas publicadas manejan documentos de 1.246 tokens) |
+| Tipos de cuantizacion | Q3 propietaria DT (2,619 bits/peso en expertos principales), MXFP4 en 512 expertos draft, KV cache en BF16, FP8 E4M3FN y FP4 E2M1 |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | `.dt` (flash-core.dt, flash-experts.dt, flash-vision.dt) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un MoE de gran escala: 18 432 FFN enrutadas principales mas expertos compartidos, atención, capa de enrutado y un modulo MTP con 512 expertos draft. Este derivado no entrena nada nuevo; parte de `HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Native` (que a su vez deriva del checkpoint `mistralai/NemoChonk-Flash-422B-A24B-Preview`) y verifica la integridad del origen mediante sumas SHA-256 de cada registro de experto y del flujo de escalas. No se ha aplicado ajuste fino ni RLHF/DPO en esta fase.
+El modelo subyacente es un MoE con 18.432 FFN principales enrutados más expertos compartidos y una cabeza de predicción multi-token (MTP) con 512 expertos draft. La cuantización Q3 mantiene intactos los bytes del núcleo (atención, enrutamiento, expertos compartidos, pesos comunes de MTP y tokenizador) y del codificador de visión; solo recuantiza W1 y W2 de los expertos principales. W1 usa identificadores vectoriales de 8 bits y W2 de 4 bits, con un bit de signo por peso y escalas E8M0 comprimidas sin pérdida mediante un flujo de códigos de dos bits con excepciones. Los 512 expertos MTP conservan su representación MXFP4 original.
 
-La innovacion tecnica esta en la codificacion de pesos: cada peso de los expertos enrutados se representa con un bit de signo mas un selector que indexa un vector de magnitudes de cuatro elementos, con IDs de 8 bits para W1 y de 4 bits para W2, y con las escalas E8M0 originales comprimidas sin perdida. El resultado son 2,619 bits por peso incluyendo metadatos. Los 512 expertos MTP conservan sus bytes MXFP4 originales; el codificador de vision y el adaptador se cargan bajo demanda desde `flash-vision.dt`. Segun la model card, el entrenamiento de Mistral (numero de tokens, composicion del dataset, uso de RL y post-entrenamiento) no se detalla en la informacion disponible.
+No se realizó ajuste fino durante la cuantización. Los datos de entrenamiento del modelo original no se detallan en la información disponible (número de tokens, composición del dataset, uso de RLHF o DPO: no disponible). La innovación técnica destacable de esta variante es el formato de cuantización DT y su motor de inferencia `doit`, con soporte para kernels HIP/RDNA 3 WMMA en prefill, FlashAttention con Split-K FlashDecoding en BF16 partido, decodificación especulativa mediante los expertos draft MTP3 y presupuestos adaptativos de snapshots de prefijo.
 
 ## Capacidades
 
-- Generacion de texto en ingles validada con pruebas cortas (aritmetica y prompts de ciudades), segun la model card.
-- Razonamiento de varios pasos y capacidad de agente, por la convivencia de expertos enrutados y modulo MTP.
-- Prediccion multi-token (MTP3 en las pruebas de humo) que acelera la generacion mediante decodificacion especulativa con los expertos draft MXFP4.
-- Capacidad multimodal por vision: el repositorio incluye codificador de vision y adaptador nativos cargados bajo demanda, aunque no se documenta su exactitud en esta cuantizacion.
-- Soporte de caches KV configurables en BF16, FP8 E4M3FN y FP4 E2M1 para las capas principales y MTP.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling y function calling: no documentados explicitamente en la model card.
+- Generación de texto autoregresiva con decodificación especulativa MTP3 (múltiples tokens por paso).
+- Comprensión de visión: incluye codificador de visión y adaptador nativos, cargados bajo demanda desde `flash-vision.dt`.
+- Razonamiento y aritmética básica: en pruebas smoke pasó dos prompts codiciosos que devolvieron `4` y `Paris`.
+- Soporte multilingüe: no disponible (los idiomas no se especifican en la model card; las pruebas solo cubren inglés).
+- Tool calling y function calling: no disponible en la documentación.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la documentación.
+- Reutilización de prefijos de contexto mediante snapshots de KV con presupuesto adaptativo.
 
 ## Casos de uso
 
-- Despliegue local de un MoE de frontera en estaciones de trabajo con 64 GiB: el objetivo declarado del autor es ejecutar los 422B con la cuantizacion Q3 y trafico intensivo a SSD, adecuado para experimentacion sin presupuesto de GPU de centro de datos.
-- Investigacion de cuantizacion extrema en MoE: el repositorio expone scripts de verificacion (`verify_flash_quant.py`) y diagnosticos de fidelidad (`flash-quant-quality-v2.json`) que permiten reproducir y comparar el efecto de Q3 frente a Native.
-- Evaluacion de decodificacion especulativa con MTP: los 512 expertos draft MXFP4 intactos permiten medir ganancias de velocidad con MTP3 en entornos ROCm.
-- Prototipado de asistentes con vision bajo demanda: `flash-vision.dt` puede cargarse solo cuando se necesita, lo que reduce la memoria en modo solo texto.
-- Pruebas de conformidad de licencias en pipelines corporativos: permite comparar costes y riesgos de un derivado bajo la licencia Mistral 5 Ecosystem Open-Weight frente a checkpoints oficiales.
-- Benchmarking de calidad de cuantizacion en tareas sinteticas: el diagnostico de siguiente token a mixto (87,21 % de acuerdo, KL 0,06791 nats) sirve como referencia para reproducir estudios de degradacion.
+- Generación de texto de baja concurrencia en estaciones de trabajo con GPU de 64 GiB: el modelo cabe con cuantización Q3 en sistemas de memoria unificada (por ejemplo, un Windows Radeon 8060S) delegando al SSD las partes no residentes, adecuado para prototipado local de un modelo de 422B.
+- Investigación sobre cuantización extrema: el formato DT Q3 a 2,619 bits/peso es un caso de estudio reproducible para medir la degradación de un MoE grande frente a su versión nativa (87,21 % de acuerdo en diagnóstico de siguiente token, KL medio de 0,06791 nats).
+- Servicio de chat sobre prefijos repetidos: con presupuesto adaptativo de snapshots, una petición que reutiliza un documento de 1.246 tokens redujo el primer token de 138,34 s a 0,019 s y el tiempo total de 139,85 s a 2,02 s, útil para escenarios de preguntas sobre un mismo documento en múltiples turnos.
+- Inferencia de visión cuando la carga de cómputo lo permite: al incluir codificador de visión nativo, puede procesar imágenes en el mismo pipeline que el texto, aunque la precisión de visión no está validada en las pruebas publicadas.
+- Validación de pipelines de cuantización: los scripts de verificación (`verify_flash_quant.py --bits 3`, `flash-q3-v2.json`, `flash-q3-v2-smoke.json`) permiten auditar digests y escapes de escalas, útil en equipos de ingeniería que mantienen sus propios artefactos cuantizados.
+- Benchmarking de kernels ROCm/HIP: las revisiones del motor `doit` incluyen kernels WMMA, FlashAttention y reducciones vectorizadas, por lo que este artefacto sirve para medir rendimiento de kernels de atención y prefill en RDNA 3.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica publicada es un diagnostico sintetico de calidad de cuantizacion frente a Native:
+| Metricas | Valor | Fuente |
+|---|---|---|
+| Acuerdo de siguiente token (diagnóstico mixto, frente a Native) | 87,21 % | flash-quant-quality-v2.json |
+| KL media (diagnóstico mixto, frente a Native) | 0,06791 nats | flash-quant-quality-v2.json |
+| Pruebas de generación corta | Aprobadas (6 comprobaciones de generación) | flash-q3-v2-smoke.json |
+| Velocidad de generación (MTP3, SSD externo, Radeon 8060S) | 1,03 y 0,93 tok/s | reporte pp-wmma-flash-q3-smoke.json |
+| Tempo hasta primer token (MTP3, SSD externo) | 13,966 s y 13,736 s | reporte pp-wmma-flash-q3-smoke.json |
+| Tiempo hasta primer token con prefijo reutilizado | 0,019 s (frente a 138,34 s con presupuesto fijo de 192 MiB) | benchmarks de prefill y reutilización de prefijo |
+| Tiempo total de petición con prefijo reutilizado | 2,02 s (frente a 139,85 s) | benchmarks de prefill y reutilización de prefijo |
+| Tiempo hasta primer token con documento nuevo | 138,09 s | benchmarks de prefill y reutilización de prefijo |
 
-| Metrica | Valor |
-|---|---|
-| Acuerdo de siguiente token (diagnostico mixto) | 87,21 % |
-| KL media frente a Native | 0,06791 nats |
-| Pruebas de humo | aritmetica y prompts de ciudades en ingles con MTP3 en Windows Radeon 8060S |
+No se han publicado resultados de benchmarks de referencia (MMLU, HumanEval, GSM8K, etc.) en la información disponible; las cifras anteriores son diagnósticos sintéticos y tiempos de inferencia, no resultados de evaluación general.
 
 ## Requisitos de hardware
 
-- Memoria: el repositorio ocupa 175,57 GB en tres ficheros; la model card indica que en sistemas de 64 GiB se espera trafico sustancial de SSD durante la inferencia de texto.
-- GPU: entorno ROCm con HIP RTC; las pruebas de humo se ejecutaron en una Radeon 8060S (GPU integrada). No se documentan A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo solo con el patron de streaming desde SSD descrito por el autor; no hay confirmacion de que quepa en VRAM de una GPU de consumo.
-- Opciones de despliegue: motor propio `doit` (servidor con API `doit-flash-q3` en el puerto 8080 y pagina de monitorizacion); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato propietario .dt impediria usarlos sin conversion.
-- Latencia y throughput: no disponibles; la model card solo advierte del trafico de SSD y cita MTP3 sin cifras.
+- VRAM estimada: el repositorio ocupa 175,57 GB en disco; las pruebas publicadas sugieren un régimen de residente parcial con 64 GiB de memoria y tráfico intensivo de SSD. En una prueba externa-SSD se mantuvieron 512 expertos draft y 194 expertos principales en GPU; en otra comparación, 40 registros draft y 967 principales.
+- GPU recomendadas: entorno ROCm con HIP RTC; las pruebas se ejecutaron en Windows Radeon 8060S (gfx12, memoria unificada) y el motor incluye kernels para RDNA 3 (gfx11). No se documentan resultados con A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en sistemas de memoria unificada de 64 GiB (por ejemplo, Radeon 8060S), a costa de tráfico con SSD y tasas de 1 tok/s.
+- Opciones de despliegue: motor `doit` (repositorio hanchangha1127/doit) con `server.py`, interfaz de chat y monitor en `127.0.0.1:8080`; el ID de modelo de la API es `doit-flash-q3`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1,03 y 0,93 tok/s con MTP3 y SSD externo; primer token de ~13,9 s en ese mismo escenario y de ~138 s para un documento nuevo en un contexto parcialmente residente.
+- Caché KV: tanto la principal como la de MTP admiten BF16, FP8 E4M3FN y FP4 E2M1 de forma independiente; ambas se inicializan en BF16. Los pesos draft siempre mantienen MXFP4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-DT-Q3 (este) | 422B totales / 24B activos | no disponible | doit .dt (Q3) | Mistral 5 Ecosystem Open-Weight | Publicado, 0 descargas |
-| NemoChonk-Flash-422B-A24B-Preview-DT-Native | 422B / 24B activos | no disponible | doit .dt (nativo) | Mistral 5 Ecosystem Open-Weight | Referencia lossless del autor |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B / 24B activos | no disponible | safetensors (presumible, no confirmado) | Mistral 5 Ecosystem Open-Weight | Checkpoint oficial de Mistral |
+| HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Q3 | 422B totales / 24B activos | No disponible | 87,21 % de acuerdo con Native; ~1 tok/s en 64 GiB | mistral-5-ecosystem-open-weight-license | Hugging Face, motor doit + ROCm |
+| HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Native | 422B totales / 24B activos | No disponible | Referencia sin pérdida (base de la comparación) | mistral-5-ecosystem-open-weight-license | Hugging Face |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales / 24B activos | No disponible | Checkpoint original | licencia de la familia Mistral | Hugging Face |
+| Variantes DT Q2 / Q1 | 422B totales / 24B activos | No disponible | Superaron 6 comprobaciones de generación en los smoke tests | mistral-5-ecosystem-open-weight-license | Hugging Face (según la model card) |
 
-No se dispone de datos comparativos de rendimiento entre ellos en la informacion proporcionada; solo el diagnostico de acuerdo de siguiente token y KL mediefrente a Native.
+Nota: los modelos comparados son las distintas variantes de la misma familia y cuantización; no se dispone de datos de benchmarks que permitan compararlos con otros MoE de escala similar.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion con perdida: la propia model card advierte de salidas incorrectas o repetitivas; recomienda conservar Native para recuperacion sin perdida.
-- Los diagnosticos publicados (87,21 % de acuerdo, KL 0,06791 nats) son sinteticos y no acreditan calidad general, paridad en contexto largo ni exactitud de vision.
-- Estado experimental: la inferencia de texto esta marcada como experimental y depende de un entorno ROCm con HIP RTC y del codigo fuente del motor `doit`.
-- Formato propietario .dt que ata el modelo al motor `doit`; no es compatible con ecosistemas estandar como GGUF o safetensors.
-- Requisitos de memoria muy altos (175,57 GB) y rendimiento dependiente de SSD en equipos de 64 GiB.
-- Licencia completa y condiciones de licencia comercial en LICENSE.md; el repositorio no tiene afiliacion con Mistral y usa una etiqueta de licencia "other" que exige revisar los terminos antes de uso comercial.
-- Idiomas soportados no documentados; las unicas pruebas de humo son en ingles.
-- Sin informacion publicada sobre sesgos, alucinacion en contexto largo ni comportamiento fuera del dominio de los prompts probados.
-- Modelo con 0 descargas y 0 likes: ausencia de validacion comunitaria independiente.
+- Cuantización con pérdida: la model card advierte explícitamente de que puede producir salidas erróneas o repetitivas; conserva la versión Native para recuperación sin pérdida.
+- Validación limitada: los 87,21 % de acuerdo y los 0,06791 nats de KL provienen de diagnósticos sintéticos cortos y no acreditan paridad general, en contexto largo ni precisión de visión.
+- Rendimiento muy bajo en el escenario probado: ~1 tok/s y primer token de ~13,9 s con MTP3 y SSD externo; en contexto parcialmente residente el primer token de un documento nuevo fue de 138,09 s.
+- Dependencia de entorno poco habitual: requiere ROCm con HIP RTC y las dependencias del repositorio `doit`, ejecutado desde su directorio de fuentes; no hay soporte documentado para CUDA ni para motores estándar.
+- Idiomas no especificados: la model card no declara idiomas soportados y las pruebas solo cubren inglés.
+- Contexto no especificado: no se documenta la longitud máxima de contexto del modelo original ni de esta variante.
+- Licencia restrictiva: `mistral-5-ecosystem-open-weight-license` con campo `license: other`; es necesario revisar `LICENSE.md` antes de cualquier uso comercial.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no cuantificado; aplican las advertencias de la model card sobre salidas incorrectas.
+- Animación/estado: el artefacto es una preview (`Preview` en el nombre) y solo tiene 1 like y 0 descargas en el momento de la consulta; se actualizó por última vez el 30 de diciembre de 2026.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Q3
-- Modelo base Native: https://huggingface.co/HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Native
-- Checkpoint oficial de Mistral: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/tree/5941d164b2d55751022d52304750b9878eafac29
+- Modelo en Hugging Face: https://huggingface.co/HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Q3
+- Modelo base (Native): https://huggingface.co/HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Native
+- Checkpoint original de Mistral: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/tree/5941d164b2d55751022d52304750b9878eafac29
 - Motor doit: https://github.com/hanchangha1127/doit
-- Guia de instalacion: https://github.com/hanchangha1127/doit/blob/main/agent.md
-- Documentacion del formato de cuantizacion: https://github.com/hanchangha1127/doit/blob/main/docs/quant.md
+- Guía de configuración: https://github.com/hanchangha1127/doit/blob/main/agent.md
+- Formato de cuantización: https://github.com/hanchangha1127/doit/blob/main/docs/quant.md
+- Benchmarks y verificación: https://github.com/hanchangha1127/doit/blob/main/docs/benchmarks.md
+- Reporte de smoke test Q3: https://github.com/hanchangha1127/doit/blob/main/reports/pp-wmma-flash-q3-smoke.json
 - Ficheros del repositorio: https://huggingface.co/HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Q3/tree/main
-- Checksums: https://huggingface.co/HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Q3/blob/main/flash-q3-v2.json
-- Pruebas de humo: https://huggingface.co/HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Q3/blob/main/flash-q3-v2-smoke.json
-- Diagnostico de calidad de cuantizacion: https://huggingface.co/HCHs/NemoChonk-Flash-422B-A24B-Preview-DT-Q3/blob/main/flash-quant-quality-v2.json

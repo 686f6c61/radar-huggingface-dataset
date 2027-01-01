@@ -5,14 +5,14 @@
   "author": "AnosVoldigoad1",
   "url": "https://huggingface.co/AnosVoldigoad1/PAI-Video-Studio-Face-Restore",
   "created_at": "2026-11-27T00:07:52.000Z",
-  "updated_at": "2026-11-27T00:28:11.000Z",
+  "updated_at": "2026-12-31T10:29:20.000Z",
   "license": "upstream-model-licenses",
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
-    "pai-ai-video-studio",
+    "pai-video-studio",
     "face-restoration",
     "gfpgan",
     "codeformer",
@@ -25,8 +25,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 920099726,
-  "storage_human": "920 MB",
+  "storage_bytes": 920514314,
+  "storage_human": "921 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -36,14 +36,29 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AnosVoldigoad1/Face-Restore",
+  "renamed_at": "2027-01-01T02:30:12.266Z",
   "benchmarks": [],
   "sources": [
     {
-      "title": "如何将整个wikipedia导出成一个纯文本文件?",
-      "url": "https://www.zhihu.com/question/21425170",
-      "snippet": "jwpl - Java-based Wikipedia Library -- An application programming interface for Wikipedia ，提供了API，可以直接由给定的词条名导 …Read more"
+      "title": "Free Slideshow Maker - Create A Slideshow Online | Canva",
+      "url": "https://www.canva.com/create/slideshows/?msockid=39e84fbe179765dd008f57ff16b364e0",
+      "snippet": "Choose our slideshow maker tool and upload your photos and videos to create your slideshow. You can begin by storyboarding your …"
+    },
+    {
+      "title": "Photo Slideshow Maker — Free Slideshow from Photos",
+      "url": "https://picxstudio.com/tools/photo-slideshow",
+      "snippet": "Oct 16, 2026 · Turn your photos into a shareable slideshow in seconds — free, no upload. Add images, reorder them, set each …"
+    },
+    {
+      "title": "Free online photo slideshow maker with editable templates | Microsoft ...",
+      "url": "https://powerpoint.cloud.microsoft/create/en/photo-slideshow-maker/",
+      "snippet": "Build a photo slideshow by combining images, graphics, and video clips into a PowerPoint presentation. Start with a blank …"
+    },
+    {
+      "title": "Free Online Slideshow Maker | Adobe Express",
+      "url": "https://www.adobe.com/express/create/video/slideshow?msockid=39e84fbe179765dd008f57ff16b364e0",
+      "snippet": "Create a stunning slideshow with photos and videos in minutes with the Adobe Express free slideshow maker. Open the online editor …"
     }
   ]
 }

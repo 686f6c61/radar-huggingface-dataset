@@ -1,0 +1,359 @@
+{
+  "schema": 2,
+  "id": "EdgeFirst/visdrone-yolo26-det",
+  "slug": "edgefirst-visdrone-yolo26-det",
+  "author": "EdgeFirst",
+  "url": "https://huggingface.co/EdgeFirst/visdrone-yolo26-det",
+  "created_at": "2026-10-13T19:24:31.000Z",
+  "updated_at": "2026-12-31T23:09:10.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "edgefirst",
+  "languages": [],
+  "tags": [
+    "edgefirst",
+    "tflite",
+    "onnx",
+    "edge-ai",
+    "npu",
+    "int8",
+    "yolo",
+    "visdrone",
+    "aerial",
+    "small-object-detection",
+    "nxp",
+    "hailo",
+    "jetson",
+    "qualcomm",
+    "embedded",
+    "object-detection",
+    "dataset:VisDrone2019-DET",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1104,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3782990105,
+  "storage_human": "3.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APs (Nano 640 ONNX FP32)",
+      "value": 10.32
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP (Nano 640 ONNX FP32)",
+      "value": 18.38
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP50 (Nano 640 ONNX FP32)",
+      "value": 32.52
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP75 (Nano 640 ONNX FP32)",
+      "value": 17.55
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APm (Nano 640 ONNX FP32)",
+      "value": 27.1
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APl (Nano 640 ONNX FP32)",
+      "value": 40.61
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AR@1 (Nano 640 ONNX FP32)",
+      "value": 8.82
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AR@10 (Nano 640 ONNX FP32)",
+      "value": 23.54
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AR@100 (Nano 640 ONNX FP32)",
+      "value": 31.53
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "ARs (Nano 640 ONNX FP32)",
+      "value": 22.09
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "ARm (Nano 640 ONNX FP32)",
+      "value": 43.66
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "ARl (Nano 640 ONNX FP32)",
+      "value": 59.66
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APs (Small 640 ONNX FP32)",
+      "value": 13.95
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP (Small 640 ONNX FP32)",
+      "value": 22.38
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP50 (Small 640 ONNX FP32)",
+      "value": 38.3
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APs (Medium 640 ONNX FP32)",
+      "value": 18.26
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP (Medium 640 ONNX FP32)",
+      "value": 26.8
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP50 (Medium 640 ONNX FP32)",
+      "value": 45
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APs (Nano 1280 ONNX FP32)",
+      "value": 20.68
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP (Nano 1280 ONNX FP32)",
+      "value": 29.14
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP50 (Nano 1280 ONNX FP32)",
+      "value": 47.93
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP75 (Nano 1280 ONNX FP32)",
+      "value": 29.55
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APm (Nano 1280 ONNX FP32)",
+      "value": 39.61
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APl (Nano 1280 ONNX FP32)",
+      "value": 50.28
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AR@1 (Nano 1280 ONNX FP32)",
+      "value": 11.64
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AR@10 (Nano 1280 ONNX FP32)",
+      "value": 33.24
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AR@100 (Nano 1280 ONNX FP32)",
+      "value": 43.99
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "ARs (Nano 1280 ONNX FP32)",
+      "value": 36.18
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "ARm (Nano 1280 ONNX FP32)",
+      "value": 54.96
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "ARl (Nano 1280 ONNX FP32)",
+      "value": 68.11
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APs (Small 1280 ONNX FP32)",
+      "value": 24.6
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP (Small 1280 ONNX FP32)",
+      "value": 33
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP50 (Small 1280 ONNX FP32)",
+      "value": 53.57
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APs (Medium 1280 ONNX FP32)",
+      "value": 28.09
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP (Medium 1280 ONNX FP32)",
+      "value": 36.68
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP50 (Medium 1280 ONNX FP32)",
+      "value": 58.11
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APs (Nano 1344x768 ONNX FP32)",
+      "value": 21.57
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP (Nano 1344x768 ONNX FP32)",
+      "value": 30.49
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP50 (Nano 1344x768 ONNX FP32)",
+      "value": 49.68
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP75 (Nano 1344x768 ONNX FP32)",
+      "value": 31.03
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APm (Nano 1344x768 ONNX FP32)",
+      "value": 42.08
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APl (Nano 1344x768 ONNX FP32)",
+      "value": 51.15
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AR@1 (Nano 1344x768 ONNX FP32)",
+      "value": 11.95
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AR@10 (Nano 1344x768 ONNX FP32)",
+      "value": 34.85
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AR@100 (Nano 1344x768 ONNX FP32)",
+      "value": 45.99
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "ARs (Nano 1344x768 ONNX FP32)",
+      "value": 37.24
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "ARm (Nano 1344x768 ONNX FP32)",
+      "value": 58.6
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "ARl (Nano 1344x768 ONNX FP32)",
+      "value": 69.9
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "APs (Small 1344x768 ONNX FP32)",
+      "value": 26.5
+    },
+    {
+      "task": null,
+      "dataset": "VisDrone2019-DET val",
+      "metric": "AP (Small 1344x768 ONNX FP32)",
+      "value": 35.23
+    }
+  ],
+  "sources": []
+}

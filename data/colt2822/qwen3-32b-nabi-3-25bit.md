@@ -2,71 +2,69 @@
 
 ## Resumen
 
-Qwen3-32B-NABI-3.25bit es una cuantizacion de Qwen3-32B publicada por el usuario colt2822 en Hugging Face el 28 de diciembre de 2026. Reduce los pesos de proyeccion del modelo base a 3,25 bits por peso, con un total de 31,21 mil millones de pesos cuantizados, lo que da un archivo unico de 13,94 GB. El objetivo es ejecutar un modelo denso de 32 mil millones de parametros en GPUs con 14-24 GB de memoria, algo inviable en FP16, que exigiria aproximadamente 64 GB solo para los pesos.
+Qwen3-32B-NABI-3.25bit es una cuantización de precisión mixta del modelo Qwen/Qwen3-32B, publicada por el usuario colt2822 el 28 de diciembre de 2026. No es un GGUF ni un safetensors estándar: emplea el formato propietario NABI versión 3, diseñado para el motor de inferencia NABI del mismo autor, y solo puede cargarse con ese motor. Reduce las matrices de proyección a 3,25 bits por peso mediante GPTQ basado en Hessian, seguido de un ajuste por destilación KL contra el modelo original.
 
-La cuantizacion se genero con GPTQ basado en Hessiano y posteriormente se ajusto mediante destilacion KL contra el modelo original. El resultado es un formato propietario NABI version 3, de extremo little-endian, leido directamente con mmap por el motor NABI del autor. No es un GGUF ni un safetensors: Transformers, llama.cpp y vLLM no pueden cargarlo.
+El archivo pesa 13,94 GB y declara 40.960 posiciones de contexto, con 64 capas, 5.120 de dimensión oculta, 25.600 en la capa intermedia y 8 cabezas KV sobre 64 cabezas de atención (GQA). Su relevancia práctica es acotada pero clara: permite ejecutar un modelo de 32.000 millones de parámetros en una GPU de 24 GB, incluidas tarjetas de generación anterior como la Tesla P40 (sm_61), algo inviable con los pesos en FP16 o BF16.
 
-Su relevancia practica es acotada pero concreta: demuestra la viabilidad de inferencia de un modelo Qwen3 de 32B en una Tesla P40 de 24 GB a 14,9 tokens por segundo en decodificacion, con decodificacion especulativa basada en n-gramas que alcanza 1,44x de media. No obstante, es un artefacto experimental de un autor individual, sin benchmarks publicos comparables y con un soporte de ecosistema muy limitado.
+La ficha debe leerse con cautela: el autor no ha comparado la calidad contra el modelo original en FP16, la evaluación se basa en un conjunto pequeño (29 respuestas) y el motor no soporta todavía decodificación especulativa con modelo auxiliar ni se ha medido el rendimiento en contexto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de Qwen3 (base: Qwen/Qwen3-32B), cuantizado con GPTQ + destilacion KL |
-| Parametros totales | 31,21 mil millones de pesos en proyecciones (modelo base de 32B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 40.960 posiciones declaradas; el motor soporta YaRN hasta 8x, sin resultados medidos de velocidad ni recall |
-| Tipos de cuantizacion | Proyecciones a 3,25 bits por peso; embedding Q4_0, head Q8_0, normas F32; activaciones INT8 con una escala por cada 128 entradas; archivo completo a 3,41 bits por peso |
+| Arquitectura | Transformer denso de Qwen3 (64 capas, 5.120 hidden, 25.600 intermediate, 64 cabezas, 8 KV heads) |
+| Parametros totales | 31,21 mil millones de pesos en proyecciones (base Qwen3-32B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 40.960 posiciones declaradas; el motor admite hasta 8x con YaRN (no medido) |
+| Tipos de cuantizacion | Proyecciones 3,25 bits; embedding Q4_0; head Q8_0; normas F32; activaciones INT8 con una escala por 128 entradas; KV cache FP16, Q8 o Q4 |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | NABI version 3, little-endian, mmap in-situ (no GGUF, no safetensors) |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen3-32B) |
+| Formato de pesos | NABI v3, little-endian, lectura con mmap (no compatible con GGUF ni safetensors) |
+
+Datos adicionales del archivo: `qwen3-32b-3.25bit-kl.nabi`, 13.944.189.568 bytes (13,94 GB), SHA-256 `b44af15f7e4e76ca6057eae36c01142e408b68df491d17b418af4b43cbd1cfb2`, 3,41 bits por peso para el conjunto del archivo.
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3-32B original: 64 capas, 5.120 de dimension oculta, 25.600 de dimension intermedia, 64 cabezas de atencion y 8 cabezas KV. Sobre esa base, las proyecciones se cuantizaron a 3,25 bits por peso mediante GPTQ basado en Hessiano, y despues se ajustaron con destilacion KL contra el modelo sin cuantizar para mitigar la perdida de calidad. Embedding y head mantienen precisiones superiores (Q4_0 y Q8_0) y las normas se conservan en F32.
+El modelo subyacente es Qwen3-32B, un transformer denso con atención por grupos de consultas (GQA) y 64 capas. Sobre esa base, el autor aplica una cuantización GPTQ guiada por información de segundo orden (Hessian) que fija las matrices de proyección en 3,25 bits por peso, dejando las normas en F32 y el embedding y la cabeza en Q4_0 y Q8_0 respectivamente. El archivo se lee en su sitio mediante mmap, sin descomprimir a memoria, y el motor usa activaciones INT8 con una escala compartida por cada bloque de 128 entradas.
 
-No hay informacion disponible sobre volcado de datos de entrenamiento cuantizado ni sobre el proceso de RLHF o DPO del modelo base en esta ficha. La innovacion tecnica destacable es el formato NABI, disenado por el autor para carga en memoria mapeada y para ejecucion INT8 de activaciones, junto con un motor CUDA propio que implementa decodificacion especulativa mediante borradores extraidos de n-gramas coincidentes del prompt y la salida, sin usar un segundo modelo.
+Tras el ajuste GPTQ, el autor aplica una destilación por divergencia KL contra el modelo original, de la que deriva el sufijo `kl` del archivo. No se publica el número de tokens de destilación, la composición del corpus ni si hubo fases adicionales de RLHF o DPO (el modelo base Qwen3 incorpora su propio entrenamiento post-entrenamiento, pero los detalles no aparecen en la información proporcionada). No se documentan innovaciones como atención lineal ni decodificación especulativa con modelo borrador: el motor implementa una forma de decodificación especulativa basada en copiar n-gramas coincidentes del prompt y de la salida, sin segundo modelo.
 
 ## Capacidades
 
-- Generacion de texto en el pipeline text-generation, sobre las capacidades heredadas de Qwen3-32B.
-- Razonamiento, codigo y matematicas, verificadas parcialmente mediante sondas del autor: 26/26 en sondas objetivas, de las cuales 8/8 de codigo que se ejecuta y 18/18 de respuestas exactas.
-- Sondas de rubrica por palabras clave: 2/3 superadas.
-- Modo de razonamiento del modelo base, con etiquetas think, si el motor respeta el formato de conversacion del modelo original.
-- Decodificacion especulativa sin modelo borrador, mediante coincidencia de n-gramas, con tasas de aceptacion de hasta el 83% en tareas de edicion.
-- Capacidades multilingues: no disponible en la informacion del autor.
-- Tool calling, function calling y comportamiento de agentes: no disponible en la informacion del autor; dependeran del motor NABI, no del archivo.
-- Vision y audio: no disponibles; el modelo base Qwen3-32B es solo texto.
+- Generación de texto en general, con comportamiento de razonamiento heredado de Qwen3 (modo de pensamiento con etiquetas think).
+- Generación de código: las pruebas objetivas incluyen 8 de 8 fragmentos de código ejecutable en el conjunto de evaluación del autor.
+- Razonamiento matemático y algebraico: las pruebas objetivas incluyen 18 de 18 respuestas exactas.
+- Seguimiento de instrucciones evaluado con 3 sondas de rúbrica por palabras clave, de las que supera 2.
+- Capacidades multilingües: heredadas de Qwen3, aunque no se declaran idiomas en la ficha y no se han medido.
+- No se documenta soporte de tool calling, function calling, uso de agentes ni multimodalidad en la información disponible.
 
 ## Casos de uso
 
-- Inferencia de un 32B en GPU de 24 GB: el archivo ocupa 13,94 GB y el motor empieza a trabajar con tarjeta de 14 GB o mas, lo que permite desplegar Qwen3-32B-NABI-3.25bit en Tesla P40 o RTX 4090 donde un FP16 no cabria.
-- Edicion de codigo asistida con decodificacion especulativa: en prompts de edicion la aceptacion de borradores llega al 83% y la velocidad sube de 15,9 a 37,6 tokens/s, asi que es el escenario mas rentable para completar reescrituras o parches sobre un archivo ya presente en el contexto.
-- Evaluacion experimental de cuantizacion agresiva: investigadores que estudian el punto de 3 bits pueden reproducir el pipeline GPTQ + KL y comparar perplejidad (5,9437 en 128 pasajes privados) frente a sus propias variantes.
-- Generacion de tests y codigo con contexto medio: en prompts de tests la decodificacion especulativa alcanza 30,6 tokens/s (1,92x) y en codigo puro 17,7 tokens/s (1,11x), adecuado para tareas no interactivas en lotes.
-- Sustituto de bajo coste en hardware heredado: con Q4 en KV cache el consumo baja a 14.219 MiB, lo que deja margen para contexto de 16K en tarjetas de 24 GB con otras cargas concurrentes.
-- Reproduccion de resultados de razonamiento: el autor publica sondas de razonamiento con hashes verificables, por lo que es util para auditar el impacto del 3,25 bits en respuestas exactas (18/18) y algebra.
-- Investigacion de motores CUDA propios: el repositorio NABI sirve como referencia para implementar cuantizacion INT8 con escalas cada 128 entradas y mmap de pesos.
+- Inferencia local de un modelo de 32B en una GPU de 24 GB: el archivo ocupa 13,94 GB y el autor reporta 17.175 MiB de tarjeta con KV cache FP16 y 14.219 MiB con KV Q4, por lo que cabe en una Tesla P40, una L4 o una RTX 4090 sin offload a CPU. Es el caso de uso principal.
+- Despliegue en hardware de datacenter antiguo: la Tesla P40 (sm_61, 24 GB) rinde 15,9 tok/s en greedy y hasta 37,6 tok/s con decodificación especulativa en prompts de edición, lo que permite reutilizar tarjetas fuera de soporte con modelos de 32B.
+- Generación de código en entornos con restricciones de memoria: con `--spec` los prompts de código y de tests alcanzan 17,7 y 30,6 tok/s respectivamente en P40 (aceleraciones de 1,11x y 1,92x), adecuado para autocompletado interactivo en un portátil o estación con una única GPU.
+- Asistente interactivo con modo de pensamiento: el CLI y el servidor del motor usan por defecto los ajustes recomendados de Qwen3 (temperature 0,6, top_p 0,95, top_k 20) para evitar bucles de repetición, lo que encaja con diálogos de varias vueltas.
+- Evaluación de técnicas de cuantización agresiva: el proyecto publica perplexity (5,9437 en 128 pasajes, 20.245 tokens), sondas objetivas (26/26) y sondas de rúbrica (2/3), lo que lo hace útil como referencia para estudiar el impacto de 3,25 bits en modelos de 32B.
+- Procesamiento de prompts largos en una sola GPU: el archivo declara 40.960 posiciones y el motor soporta extensión YaRN hasta 8x, aunque el autor advierte de que no hay mediciones de velocidad ni de recall en contexto largo, por lo que requiere validación propia antes de usarlo en producción.
+- Entornos aislados (air-gapped): el autor ofrece cuantizaciones personalizadas y soporte de inferencia local sin conexión, según indica en la model card.
 
 ## Benchmarks y rendimiento
 
-Calidad, segun el autor:
+Evaluación de calidad publicada por el autor (conjunto propio, 29 respuestas):
 
-| Metrica | Qwen3-32B-NABI-3.25bit |
+| Metrica | Resultado |
 |---|---|
-| Perplejidad, 128 pasajes, 20.245 tokens | 5,9437 |
+| Perplexity (128 pasajes, 20.245 tokens) | 5,9437 |
+| Perplexity WikiText-2 (test crudo, ctx=2048, KV Q8) | 8,27 (296.815 tokens) |
 | Sondas objetivas | 26/26 |
-| De estas, codigo que ejecuta | 8/8 |
+| De estas, codigo ejecutable | 8/8 |
 | De estas, respuestas exactas | 18/18 |
 | Sondas de rubrica (palabras clave) | 2/3 |
 | Respuestas degeneradas | 0/29 |
-| Respuestas cortadas en el limite de 512 tokens | 1/29 |
 
-El autor no ejecuto el modelo FP16 en estas pruebas, por lo que la perdida atribuible a la cuantizacion es desconocida. Los pasajes de perplejidad son un conjunto privado y solo son comparables con otros del mismo proyecto.
+Rendimiento en Tesla P40 (24 GB), greedy, sin especulación, medido sobre el archivo previo al ajuste KL (mismo tamano y disposicion):
 
-Velocidad en Tesla P40 (24 GB), greedy, sin especulacion:
-
-| Tokens en contexto | KV cache | Decode tok/s | Prefill tok/s | Memoria de la tarjeta (MiB) |
+| Tokens en contexto | KV cache | Decode tok/s | Prefill tok/s | Memoria de tarjeta (MiB) |
 |---:|---|---:|---:|---:|
 | 64 | FP16 | 14,9 | 57 | 17.175 |
 | 4K | FP16 | 12,7 | 137 | 17.175 |
@@ -78,55 +76,64 @@ Velocidad en Tesla P40 (24 GB), greedy, sin especulacion:
 | 4K | Q4 | 13,0 | 147 | 14.219 |
 | 16K | Q4 | 9,6 | 92 | 14.219 |
 
-Decodificacion especulativa en Tesla P40, con `--spec`, sobre la version previa al ajuste KL (mismo tamano y disposicion):
+Decodificación especulativa en Tesla P40 (`--spec`, borradores por n-gramas):
 
-| Prompt | Greedy tok/s | Especulativo tok/s | Aceleracion | Borradores aceptados |
-|---|---:|---:|---:|---:|
-| code | 15,9 | 17,7 | 1,11x | 12/47 (26%) |
-| reasoning | 15,9 | 18,8 | 1,18x | 17/53 (32%) |
-| edit | 15,9 | 37,6 | 2,36x | 59/71 (83%) |
-| tests | 15,9 | 30,6 | 1,92x | 50/82 (61%) |
-| algebra | 15,9 | 20,1 | 1,26x | 23/70 (33%) |
-| Todos los prompts | 15,9 | 22,8 | 1,44x | No disponible |
+| Prompt | Greedy tok/s | Especulativa tok/s | Aceleracion | Borradores aceptados |
+|---|---:|---:|---:|---|
+| code | 15,9 | 17,7 | 1,11x | 12/47 (26 %) |
+| reasoning | 15,9 | 18,8 | 1,18x | 17/53 (32 %) |
+| edit | 15,9 | 37,6 | 2,36x | 59/71 (83 %) |
+| tests | 15,9 | 30,6 | 1,92x | 50/82 (61 %) |
+| algebra | 15,9 | 20,1 | 1,26x | 23/70 (33 %) |
+| Todos | 15,9 | 22,8 | 1,44x | — |
 
-Los tokens generados coinciden con los de la decodificacion greedy en todos los prompts. No hay resultados de MMLU, HumanEval, GSM8K ni de contexto largo publicados en la informacion disponible.
+Rendimiento multi-GPU verificado (NaBi v3, KV Q8):
+
+| GPU | Greedy tok/s | Con `--spec` tok/s | Prefill tok/s |
+|---|---:|---:|---:|
+| RTX 4090 (24 GB) | 60,0 | 64,1–71,9 | 518 |
+| NVIDIA L4 (24 GB, 72 W) | 16,7 | 18,3–20,9 | 157 |
+| Tesla P40 (24 GB, sm_61) | 15,9 | 17,7–37,6 | no disponible |
+
+No hay comparación con el modelo base en FP16 ni con otros modelos de la misma categoría en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM en inferencia: el archivo pesa 13,94 GB y el autor indica que hace falta una tarjeta con mas de 14 GB libres. En la P40 medida, el consumo total es de 17.175 MiB con KV cache FP16, 15.247 MiB con Q8 y 14.219 MiB con Q4.
-- GPU recomendadas: el autor solo reporta mediciones en una Tesla P40 (24 GB). Cualquier GPU NVIDIA con 16 GB o mas (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090, A4000, A5000, A100 40 GB, H100) cumple el minimo de memoria, pero no hay datos de velocidad en ellas.
-- Caben en GPU de consumo: si con 16 GB o mas; con 14 GB justos no si se necesita contexto largo o KV FP16.
-- Opciones de despliegue: solo el motor NABI del autor con backend CUDA (`make -j2 cuda-engine`), junto al `tokenizer.json` del modelo base. Transformers, llama.cpp, Ollama, vLLM y TGI no lo soportan.
-- Latencia y throughput: en P40, 14,8-14,9 tokens/s de decodificacion a 64 tokens de contexto, 12,7-13,0 a 4K y 9,6 a 16K; prefill entre 57 y 147 tokens/s segun configuracion; con especulacion, 22,8 tokens/s de media y hasta 37,6 en edicion.
-- Contexto extendido: el motor admite YaRN hasta 8 veces las 40.960 posiciones declaradas, pero sin mediciones de velocidad ni de recall.
+- VRAM mínima: algo más de 14 GB libres según el autor; la medición más baja es de 14.219 MiB con KV cache Q4.
+- VRAM recomendada según contexto: 17.175 MiB con KV FP16, 15.247 MiB con KV Q8, 14.219 MiB con KV Q4.
+- GPU verificadas: RTX 4090 (24 GB), NVIDIA L4 (24 GB, 72 W) y Tesla P40 (24 GB, sm_61). Cabe en tarjetas de consumo de 24 GB; no se han publicado pruebas en tarjetas de 16 GB ni en GPU AMD.
+- Despliegue: exclusivamente con el motor NABI (`make -j2 cuda-engine`, requiere nvcc y GPU NVIDIA). Transformers, llama.cpp, vLLM, Ollama y TGI no pueden cargar el archivo.
+- Latencia y throughput: 60,0 tok/s greedy y 518 tok/s de prefill en RTX 4090; 16,7 tok/s y 157 tok/s en L4; 15,9 tok/s horas en P40 con hasta 37,6 tok/s con especulación en prompts de edición.
+- Dependencias: colocar `tokenizer.json` del modelo base junto al archivo NABI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y despliegue | Licencia | Rendimiento publicado |
-|---|---|---|---|---|---|
-| Qwen3-32B-NABI-3.25bit (este) | 32B denso, pesos a 3,25 bits | 40.960 declaradas | NABI v3, motor propio NABI | Apache 2.0 | Perplejidad 5,9437 privada; 26/26 sondas; 14,9 tok/s en P40 |
-| Qwen/Qwen3-32B (FP16/BF16) | 32B denso | 40.960 | safetensors, Transformers, vLLM, llama.cpp (GGUF convertido) | Apache 2.0 | Benchmarks oficiales de Qwen (no incluidos en esta informacion) |
-| Cuantizaciones GGUF de Qwen3-32B (p. ej. Q3_K_M) | 32B denso, ~3-4 bits | Segun runtime | GGUF, llama.cpp, Ollama | Apache 2.0 | No disponible en esta informacion |
-| Cuantizaciones AWQ/GPTQ de Qwen3-32B | 32B denso, 4 bits | 40.960 | safetensors, vLLM, TGI | Apache 2.0 | No disponible en esta informacion |
+| Modelo | Formato | Tamano en disco | Contexto | Motor | Licencia | Rendimiento publicado |
+|---|---|---|---|---|---|---|
+| Qwen3-32B-NABI-3.25bit | NABI v3 | 13,94 GB | 40.960 posiciones (no medido en largo) | NABI (solo CUDA) | Apache 2.0 | 60 tok/s en RTX 4090; PPL propia 5,9437 |
+| Qwen/Qwen3-32B (original, BF16) | safetensors | no disponible en la informacion | 40.960 posiciones | Transformers, vLLM, TGI, llama.cpp (GGUF) | Apache 2.0 | no disponible |
+| Cuantizaciones GGUF de Qwen3-32B (p. ej. Q4_K_M) | GGUF | no disponible en la informacion | 40.960 posiciones | llama.cpp, Ollama, vLLM (GGUF) | Apache 2.0 | no disponible |
 
-No hay modelos comparables medidos con las mismas pruebas: los resultados de perplejidad y sondas del autor son sobre un conjunto privado y solo son comparables con los de su propio proyecto.
+La ventaja diferencial de esta cuantización es el tamano (13,94 GB frente a las decenas de GB del BF16 y al tamano tipico de un GGUF Q4) y el soporte de GPU antiguas como sm_61. La desventaja es la dependencia de un único motor propietario y la ausencia de comparativas de calidad frente al original o frente a cuantizaciones GGUF de referencia.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion con perdida: los pesos estan a 3,25 bits y el autor no midio el modelo FP16 en las mismas pruebas, asi que la degradacion real frente al original es desconocida.
-- Evaluacion insuficiente: 26 sondas objetivas, 3 de rubrica y 29 respuestas forman un conjunto pequeno que el propio autor senala que no sustituye a un benchmark completo. Una de las 29 respuestas quedo cortada en el limite de 512 tokens.
-- Formato cerrado: no funciona con Transformers, llama.cpp, Ollama ni vLLM; el despliegue queda atado al codigo del autor, con un solo backend (CUDA) y sin datos de velocidad en GPU modernas.
-- Contexto largo sin medir: las 40.960 posiciones son declaradas; no hay resultados de velocidad ni de recall, ni con YaRN a 8x.
-- Sin soporte multilingue verificado ni datos de idiomas publicados para esta cuantizacion.
-- Riesgo de alucinacion propio de un modelo de lenguaje y no cuantificado en estas pruebas; solo se documenta 0/29 respuestas degeneradas.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin mantenimiento ni comunidad que reporte fallos.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, pero cualquier redesis de los pesos derivados debe conservar la atribucion y los avisos del modelo base Qwen/Qwen3-32B.
-- No usar en produccion sin una evaluacion propia de calidad y sin fijar la version del motor NABI, porque el formato y el codigo proceden de un autor unico.
+- Formato incompatible: no es GGUF ni safetensors; solo lo carga el motor NABI. Cualquier pipeline basado en Transformers, vLLM, llama.cpp, Ollama o TGI queda excluido.
+- Cuantización con pérdida a 3,25 bits: el autor declara que el conjunto de evaluación es pequeno (29 respuestas), que una de las respuestas se cortó en el límite de 512 tokens y que 2 de 3 sondas de rúbrica fallaron.
+- No se ha medido la pérdida de calidad frente al modelo en FP16: el autor lo indica explícitamente. La perplexity de 5,9437 usa pasajes privados y solo es comparable con otras mediciones del mismo proyecto.
+- Contexto largo sin verificar: las 40.960 posiciones son declarativas y la extensión YaRN 8x no tiene resultados de velocidad ni de recall.
+- Evaluación con conjunto pequeño y mayoritariamente objetiva: 26 sondas objetivas y 3 de rúbrica no sustituyen un benchmark completo como MMLU, HumanEval o GSM8K.
+- Sesgos: no hay información sobre sesgos conocidos; al heredar el entrenamiento de Qwen3-32B, arrastra los sesgos del modelo base, que tampoco se documentan en la información disponible.
+- Riesgo de alucinación: inherente a un modelo generativo de 32B y agravado por la cuantización; no hay una evaluación específica de fidelidad factual.
+- Idioma: la ficha no declara idiomas soportados; el soporte multilingüe se asume heredado de Qwen3, pero no está verificado tras la cuantización.
+- Licencia Apache 2.0, permisiva para uso comercial, igual que el modelo base.
+- Documentación escasa y proyecto muy reciente: 0 descargas y 2 likes en el momento de la consulta, creado el 28 de diciembre de 2026.
+- Los resultados de velocidad se midieron sobre el archivo previo al ajuste KL, no sobre el archivo publicado con el ajuste KL (el autor afirma que tienen el mismo tamano y disposicion).
+- El uso greedy se recomienda solo para pruebas reproducibles; para uso interactivo el autor indica usar temperature 0,6, top_p 0,95 y top_k 20.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/colt2822/Qwen3-32B-NABI-3.25bit
+- Hugging Face: https://huggingface.co/colt2822/Qwen3-32B-NABI-3.25bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-32B
 - Repositorio del motor NABI: https://github.com/colt2822/nabi
-- Artefactos citados por el autor (sin URL publicada): `ppl_32b_nabi.json` (SHA-256 8717ac92909b), `reasoning_32b_fixed.json` (SHA-256 91b408607b6b), `eval.log` (SHA-256 00e5675b30cb), `spec_bench_p40_32b.log` (SHA-256 1551164cca11)
-- Paper, blog o demo adicionales: no disponible
+- Contacto del autor para cuantizaciones personalizadas: Colt@elyraon.com.co

@@ -2,48 +2,48 @@
 
 ## Resumen
 
-`the-makery/taperoom-iq-v1` es un repositorio alojado en Hugging Face por el usuario `the-makery` que, segun su model card, no contiene un modelo de inteligencia artificial sino una aplicacion Android denominada TapeRoom IQ. El paquete declarado es `com.themakery.taperoomiq`, en version 1.0.0 (versionCode 1), distribuido como archivo `taperoom-iq-v1.0.0.apk` de 109.803 bytes con firma APK Scheme v2 y v3 emitida por el certificado `CN=the Maker, O=The Makery, C=US`.
+`the-makery/taperoom-iq-v1` es un repositorio de Hugging Face publicado por el usuario the-makery el 28 de diciembre de 2026 cuyo contenido no es un modelo de aprendizaje automatico, sino un artefacto de aplicacion Android. La model card lo describe explicitamente como "Android app by the Maker", con el paquete `com.themakery.taperoomiq`, version 1.0.2 (versionCode 3) y un fichero APK de 113.500 bytes.
 
-El repositorio no publica pesos, arquitectura, tokenizador ni datos de entrenamiento. La informacion disponible se limita a metadatos de empaquetado y auditoria del APK (hash SHA-256, firma y estado `AUDIT_PASS` con firma de ledger `fd0199533f4759b3de58cd15a84e4a547f17a6ff45dfdd1fd2aef77e5e45e799`). No hay pipeline, licencia, idiomas ni etiquetas de tarea declaradas, y el tamano del repositorio es de 0.0 GB en el momento de la consulta.
+El repositorio aloja el binario `taperoom-iq-v1.0.2.apk` junto con las versiones anteriores 1.0.0 y 1.0.1, y un fichero `version.json` que describe la release actual. La unica novedad declarada en la version 1.0.2 es la correccion del solapamiento entre la barra de estado y el recorte de camara en pantallas edge-to-edge.
 
-Es relevante unicamente como caso de uso de Hugging Face como repositorio generico de artefactos: la ficha refleja que no existe informacion tecnica verificable para evaluar el contenido como modelo.
+Para un desarrollador o investigador que evalue modelos, la relevancia de esta ficha es fundamentalmente negativa: no hay pesos, ni arquitectura, ni tokenizador, ni informacion de entrenamiento. El tamano del repositorio es de 0.0 GB y el pipeline no esta definido, lo que confirma que no se trata de un modelo desplegable con las herramientas habituales del ecosistema (transformers, vLLM, llama.cpp). La ficha se redacta con la estructura completa y con "no disponible" en todos los campos tecnicos no documentados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (el repositorio contiene una aplicacion Android, no un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el artefacto publicado es un APK Android de 109.803 bytes) |
+| Formato de pesos | no disponible (artefacto distribuido: APK; tamano 113.500 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura, datos de entrenamiento o tecnicas de optimizacion. La model card describe exclusivamente un paquete Android (`com.themakery.taperoomiq`, version 1.0.0) firmado con APK Signature Scheme v2 y v3, acompanado de un archivo `version.json` que describe la release y de un estado de auditoria `AUDIT_PASS` con firma de ledger SHA-256 `fd0199533f4759b3de58cd15a84e4a547f17a6ff45dfdd1fd2aef77e5e45e799`.
+No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. El contenido del repositorio es un paquete Android con nombre de paquete `com.themakery.taperoomiq`, version 1.0.2 (versionCode 3), firmado con el certificado CN=the Maker, O=The Makery, C=US mediante APK Signature Scheme v2 y v3, el mismo certificado empleado en las versiones 1.0.0 y 1.0.1.
 
-El hash SHA-256 del APK declarado es `51fd7b63a706b676401dfd7cef9bbbefd65cd9585b54390a171c1931e3306213` y el certificado de firma es `CN=the Maker, O=The Makery, C=US`. No hay evidencia de que el repositorio contenga pesos, configuracion de modelo o codigo de inferencia.
+La model card incluye metadatos de integridad del artefacto: SHA-256 `a016095ca891e1d1b4e661be7a29dbdbe751d56cdfb807bbc4b8eee866505cbe` y una auditoria de precision marcada como AUDIT_PASS con firma de ledger `f66050952e0876d86a0946cd804536c6c985c249207667c8ce5f7bbd0727c01f`. La verificacion de release figura como pendiente. Estos datos son trazabilidad de una build de aplicacion, no resultados de evaluacion de un modelo.
 
 ## Capacidades
 
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues.
-- No se documenta ningun modo especial (por ejemplo, etiquetas think, audio o multimodalidad).
-- El unico contenido descrito es una aplicacion Android empaquetada como APK.
+- Distribucion de una aplicacion Android empaquetada como APK (version 1.0.2).
+- Correccion de la superposicion entre barra de estado y recorte de camara en pantallas edge-to-edge.
+- Conservacion de las releases anteriores 1.0.0 y 1.0.1 en el mismo repositorio.
+- Descripcion de la release actual mediante el fichero `version.json`.
+- Capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes o multilingue: no disponibles; no hay evidencia de que el repositorio contenga un modelo.
+- Etiquetas think: no mencionadas en la model card.
 
 ## Casos de uso
 
-- Distribucion de una aplicacion Android interna: el repositorio puede servir como punto de descarga versionado de un APK firmado, con verificacion de integridad mediante el SHA-256 publicado.
-- Verificacion de cadena de custodia: el par formado por el hash del APK y la firma de ledger permite auditar que el binario distribuido coincide con la release declarada.
-- Automatizacion de pipelines de build Android: el archivo `version.json` y el `versionCode` 1 permiten integrar la release en sistemas de control de versiones o de distribucion.
-- Repositorio de artefactos en Hugging Face: util para equipos que centralizan binarios junto a otros activos, aunque la plataforma esta orientada a modelos y datasets.
-- Auditoria de firma de aplicaciones: el certificado `CN=the Maker, O=The Makery, C=US` y el esquema v2/v3 permiten validar el origen del APK antes de instalarlo.
-- Pruebas de instalacion en dispositivos Android: el tamano reducido (109.803 bytes) facilita pruebas rapidas de despliegue y verifica de compatibilidad del empaquetado.
+- Instalacion en dispositivos Android para probar la aplicacion TapeRoom IQ: el APK de 113.500 bytes se instala directamente con el certificado de firma indicado, lo que permite verificar la build 1.0.2 en pantallas edge-to-edge.
+- Verificacion de integridad de artefactos: el SHA-256 publicado permite comprobar que el binario descargado coincide con el distribuido por el autor antes de instalarlo.
+- Auditoria de cadena de firmas: la coincidencia del certificado CN=the Maker con las versiones 1.0.0 y 1.0.1 permite confirmar que las tres builds proceden del mismo firmante.
+- Gestion de versiones de una app pequena: el uso de `version.json` y la conservacion de APK historicos en el mismo repositorio facilita el rollback a 1.0.0 o 1.0.1.
+- Control de releases pendientes de verificacion: el estado "Release verification: pending" es un punto de seguimiento para un proceso de QA antes de dar la build por aprobada.
+- Evaluacion de modelos: no es un caso de uso viable con este repositorio, ya que no contiene pesos ni configuracion de inferencia; quien busque un modelo debe descartarlo en la fase de seleccion.
 
 ## Benchmarks y rendimiento
 
@@ -51,26 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no tratarse de un modelo con pesos publicados.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica para inferencia de un modelo; el artefacto es un APK instalable en Android.
+- VRAM para inferencia: no aplica; no hay pesos de modelo en el repositorio.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI. El unico despliegue documentado es la instalacion del APK en un dispositivo Android.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no publica un modelo de lenguaje ni un artefacto comparable en la categoria de modelos; no se identifican alternativas equivalentes en la informacion proporcionada.
+No disponible: el repositorio no contiene un modelo, por lo que no existe una categoria de modelos comparables. Frente a repositorios de modelos habituales, las diferencias son estructurales: aqui no hay ficheros safetensors ni GGUF, el tamano total es de 0.0 GB y el pipeline no esta definido.
+
+| Aspecto | taperoom-iq-v1 | Modelo de referencia equivalente |
+|---|---|---|
+| Tipo de artefacto | APK de aplicacion Android | Pesos de modelo |
+| Parametros | no disponible | no disponible |
+| Contexto | no disponible | no disponible |
+| Licencia | no disponible | no disponible |
+| Despliegue | Instalacion en Android | vLLM, llama.cpp, TGI, Ollama |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de IA: contiene un APK Android segun la model card, lo que impide su evaluacion como modelo en terminos de parametros, contexto o rendimiento.
-- No se declara licencia, por lo que no se conoce si el uso comercial esta permitido.
-- No se declaran idiomas ni pipeline, lo que impide inferir capacidades linguisticas.
-- El APK se firma con un certificado autogenerado (`CN=the Maker, O=The Makery, C=US`); su instalacion debe tratarse con cautela fuera de entornos controlados.
-- No hay resultados de benchmarks ni evaluaciones independientes disponibles.
-- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion.
-- El hash del repositorio es de 0.0 GB, lo que resulta coherente con un unico artefacto de 109.803 bytes y no con pesos de modelo.
+- El repositorio se publica en Hugging Face con la nomenclatura de un modelo (`-iq-v1`), pero su contenido es una aplicacion Android; puede inducir a error en busquedas y en pipelines automatizados de descubrimiento de modelos.
+- No se declara licencia, por lo que no puede asumirse permiso de uso comercial, redistribucion ni modificacion.
+- No se declaran idiomas soportados ni pipeline.
+- La verificacion de release figura como pendiente ("Release verification: pending"), lo que deja la build sin validacion final declarada por el autor.
+- El APK procede de un firmante no verificado por una autoridad de certificacion publica (CN=the Maker, O=The Makery, C=US); la instalacion requiere habilitar origenes desconocidos y aceptar el riesgo asociado.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto porque no hay modelo subyacente documentado.
+- Los campos "Accuracy audit: AUDIT_PASS" y la firma de ledger no equivalen a una evaluacion de rendimiento reproducible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/the-makery/taperoom-iq-v1
+- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.

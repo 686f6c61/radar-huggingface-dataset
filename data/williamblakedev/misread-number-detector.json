@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "williamblakedev/misread-number-detector",
+  "slug": "williamblakedev-misread-number-detector",
+  "author": "williamblakedev",
+  "url": "https://huggingface.co/williamblakedev/misread-number-detector",
+  "created_at": "2026-12-31T22:29:26.000Z",
+  "updated_at": "2026-12-31T22:29:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "error-detection",
+    "document-ai",
+    "healthcare",
+    "synthetic-data",
+    "en",
+    "dataset:williamblakedev/misread-clinical-numbers",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2633742,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/SurjoLabs__Spark-2A",
+  "slug": "slm-records-surjolabs__spark-2a",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/SurjoLabs__Spark-2A",
+  "created_at": "2026-12-31T21:03:31.000Z",
+  "updated_at": "2026-12-31T21:03:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "spark2a",
+    "text-generation",
+    "causal-lm",
+    "custom-architecture",
+    "slm",
+    "small-language-model",
+    "conversational",
+    "custom_code",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9148608,
+  "parameters_human": "9.1M",
+  "storage_bytes": 3120419840,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

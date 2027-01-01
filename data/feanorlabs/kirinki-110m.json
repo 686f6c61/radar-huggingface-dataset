@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 40,
-  "downloads_30d": 611,
+  "downloads_30d": 665,
   "trending_score": 11,
   "parameters": null,
   "parameters_human": null,
@@ -67,6 +67,60 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "AMI Meeting Corpus (Cleaned)",
+      "metric": "WER (Open ASR norm)",
+      "value": 10.28
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Earnings22-Cleaned-AA-chunked",
+      "metric": "WER (Open ASR norm)",
+      "value": 8.9
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "GigaSpeech (Cleaned)",
+      "metric": "WER (Open ASR norm)",
+      "value": 8.56
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "SPGISpeech (test)",
+      "metric": "WER (Open ASR norm)",
+      "value": 3.05
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "URGENT 2024 (Noisy)",
+      "metric": "WER (Open ASR norm)",
+      "value": 14.52
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Voice Arena Monsoon (en-IN)",
+      "metric": "WER (Open ASR norm)",
+      "value": 5.52
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoxPopuli (AA-Cleaned)",
+      "metric": "WER (Open ASR norm)",
+      "value": 4.03
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "URGENT 2024 (Clean)",
+      "metric": "WER (Open ASR norm)",
+      "value": 6.4
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoiceCodeBench",
+      "metric": "WER (Open ASR norm)",
+      "value": 7.77
+    },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "LibriSpeech (test-clean)",

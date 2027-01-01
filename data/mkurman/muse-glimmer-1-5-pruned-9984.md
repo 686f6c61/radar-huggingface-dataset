@@ -2,98 +2,104 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-pruned-9984 es una versión podada y cuantizada del modelo meta-models/Muse-Glimmer-1.5-30B-NVFP4, publicada por el usuario mkurman en Hugging Face. Se trata de un derivado solo de texto que reduce a la mitad la dimensión intermedia de las capas MLP (de 19.968 a 9.984), pasando de unos 29,6B parámetros totales del profesor a 17,49B parámetros, con un checkpoint de 11,77 GB en formato ModelOpt NVFP4.
+Muse-Glimmer-1.5-Pruned-9984 es una versión comprimida del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B-NVFP4` (aproximadamente 29,6B de parámetros, 17,40 GB en NVFP4), publicada por el usuario `mkurman`. El proceso elimina el 50 % de la anchura intermedia de las capas feed-forward del decodificador (de 19.968 a 9.984 neuronas), suprime el codificador de visión y deja el modelo en 17,49B de parámetros en NVFP4 (11,77 GB en disco, 9,08 GB de cuerpo NVFP4). El objetivo es liberar VRAM en GPU de consumo para poder servir contexto largo.
 
-El objetivo del modelo es comprimir el profesor manteniendo su arquitectura híbrida de atención para contexto largo (1.048.576 tokens, con 39 capas de ventana deslizante SWA-2048 y 13 capas globales NoPE) y su protocolo nativo de chat y herramientas. Para compensar la poda, el autor aplica una tubería de cinco etapas que combina destilación de conocimiento (GKD), destilación con QAT-STE en NVFP4 y aprendizaje por refuerzo verificable (OPD-RLVR).
+Es relevante porque conserva intacta la columna vertebral de atención de 52 capas (6.656 de dimensión oculta, GQA 32Q/2KV, head_dim 128), incluyendo la arquitectura híbrida de ventana deslizante (`SWA-2048`, 39 capas) y atención global sin codificación posicional (NoPE, 13 capas), con `max_position_embeddings` de 1.048.576. También mantiene sin cambios la plantilla de chat nativa del modelo original (respuestas directas, razonamiento interno con etiquetas think y llamada a funciones mediante `<atem:invoke>`).
 
-Es relevante porque demuestra que es posible ejecutar un modelo de la familia de 30B con contexto de 1M tokens en una sola GPU de consumo de 16-24 GB mediante vLLM, a costa de una pérdida medible de calidad en evaluaciones como MMLU o ARC-Challenge. La licencia Apache 2.0 facilita su uso comercial, aunque el modelo sigue siendo un trabajo de la comunidad y no está validado por el autor original.
+El modelo es solo de texto, está licenciado como Apache 2.0 y soporta únicamente inglés. Su pipeline de construcción es público y reproducible por fases (rama `stage0-pruned` hasta la rama `main` `bc2-Sky-1M`), lo que permite auditar cada paso de poda, destilación y RL verifiable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 52 capas, hidden dim 6.656, 39 capas SWA-2048 (theta 500K) + 13 capas globales NoPE, GQA 32Q/2KV, head_dim 128, FFN SwiGLU |
-| Parámetros totales | 17,49B (solo texto; profesor: ~29,6B con ~27,85B de texto y ~1,8B de visión) |
-| Parámetros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | 1.048.576 tokens (1M), con max_position_embeddings = 1.048.576 |
-| Tipos de cuantización | NVFP4 (ModelOpt), 8-bit; etiquetas nvfp4, qat, modelopt; W4A16 NVFP4 Marlin kernels en vLLM; embeddings y head en BF16 |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer híbrido: 52 capas de atención (39 con ventana deslizante SWA-2048 + 13 globales NoPE), FFN SwiGLU con anchura intermedia podada a 9.984; `hidden_size` 6.656; GQA 32Q / 2KV; `head_dim` 128 |
+| Parametros totales | 17,49B |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 1.048.576 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | ModelOpt NVFP4 (formato nativo, W4A16); GGUF NVFP4 sin pérdida en el repositorio hermano |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 58,9 GB; checkpoint en disco de 11,77 GB) |
+| Formato de pesos | safetensors (ModelOpt NVFP4); GGUF en `mkurman/muse-glimmer-1.5-pruned-9984-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido de 52 capas y dimensión oculta 6.656, con dos tipos de atención intercalados: 39 capas de atención de ventana deslizante de 2.048 tokens (SWA-2048, theta 500K) y 13 capas de atención global sin codificación posicional (NoPE), con GQA 32 cabezas de consulta y 2 de clave/valor y head_dim de 128. La poda reduce únicamente la dimensión intermedia SwiGLU de 19.968 a 9.984 (factor 0,50x), conservando intactas todas las capas, dimensiones ocultas y la topología de atención, lo que preserva el contexto nativo de 1.048.576 tokens.
+La arquitectura es un transformer denso con 52 capas de atención y FFN SwiGLU. Las capas de atención no se han modificado respecto al modelo base: 39 capas aplican ventana deslizante de 2.048 tokens y 13 aplican atención global position-invariant (NoPE), combinación que habilita el régimen de contexto de 1.048.576 tokens con coste de atención acotado. La poda estructural se realiza únicamente sobre las FFN: `19.968 → 9.984` neuronas por capa, eliminando ~10,4B de parámetros FFN, más ~1,8B del codificador de visión. Los embeddings se mantienen en BF16 para compatibilidad directa con vLLM.
 
-El entrenamiento se organiza en cinco etapas progresivas: stage0 (poda MLP OBS-Ridge sin backprop ni tokens), stage1 y stage2 (destilación KL Top-24 del profesor con fusión Ridge NVFP4, 1,05M y 3,15M tokens), stage3 (destilación de vocabulario completo, 262K, con QAT-STE sobre una escalera de horizontes NoPE de 32K a 256K y unos 10,3M tokens) y stage4 (GKD on-policy con el profesor de 30B y RL verificable de siete pilares, OPD-RLVR). Los datos de entrenamiento y RL se filtraron con un índice de decontaminación de 13-gramos y coincidencia exacta en cuatro capas frente a once suites de test oficiales. El autor reporta una exportación NVFP4 exacta sin deriva (0.0-drift) mediante QAT-STE con Triton.
+El entrenamiento sigue un proceso por fases documentado en ramas separadas. En la fase 0 (`stage0-pruned`) se aplica poda estructurada con `llama-pruning` (selección activation-aware `swiglu_output` y `block_obs` iterativo calibrado sobre secuencias nativas con plantilla de chat, recorte de filas NVFP4 byte-exacto en `gate_proj`/`up_proj`, `--strip_vision`, `--dequant_embed_bf16`) seguida de una restauración sin retropropagación (sin gradientes ni estados de optimizador). La fase 1 (`stage1-kd-1m`) destila logits top-K del 30B sobre 1,05M tokens nativos a 512 de contexto (PPL SFT-100M: 17,20 → 11,85; KL frente al 30B: 1,0024 → 0,7278). La fase 4 (`main`, `bc2-Sky-1M`) combina rollouts on-policy en vLLM colocados, distilación de conocimiento generalizada (GKD) del `Muse-Glimmer-1.5-30B-NVFP4` bajo QAT-STE NVFP4 con deriva de exportación 0.0, y RL con recompensa verificable (RLVR) sobre 7 pilares evaluados con verificadores deterministas de reglas, código y AST. No se especifican los volúmenes de tokens del resto de fases.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y razonamiento en modo directo y modo pensamiento, según el protocolo nativo del modelo.
-- Modo de razonamiento configurable con "Reasoning strength" de 8/32/256/512 mediante el chat_template.jinja nativo (to=self, to=user; sin etiquetas think en crudo).
-- Llamada a herramientas nativa con protocolo to=<tool> y etiquetas atem:invoke.
-- Capacidad de agentes y razonamiento multi-paso, reforzada en la etapa 4 con RL verificable de siete pilares que incluye ifeval_direct, ifeval_think, mc_direct, science_cot, math_cot, code_verif y atem_tool.
-- Razonamiento de contexto largo, hasta 1M tokens, gracias a la arquitectura híbrida SWA y NoPE.
-- Ajuste a instrucciones y matemáticas y código verificables, entrenados con los verificadores anteriores.
-- No dispone de visión ni audio: el profesor tenía un componente de visión que se elimina en esta variante solo de texto.
+- Generación de texto y conversación multi-turno en inglés.
+- Razonamiento interno en franjas de profundidad configurable (`Reasoning strength: 8 / 32 / 256 / 512`) mediante la plantilla de chat nativa `chat_template.jinja`, con etiquetas think delimitando el razonamiento.
+- Llamada a funciones / tool calling nativo mediante el protocolo `<atem:invoke>` con destino `to=<tool>` y esquemas `<atem:tools>` en la plantilla del modelo.
+- Respuestas directas con destino `to=user` y razonamiento intermedio `to=self → to=user`.
+- Razonamiento multi-paso y uso de herramientas en escenarios agenticos, reforzado en la fase 4 con RL verifiable.
+- Contexto largo hasta 1.048.576 tokens gracias a la combinación SWA + NoPE.
+- Capacidades de código y verificación de código (los pilares RLVR incluyen verificadores de código y AST).
+- No soporta visión (codificador visual eliminado en esta variante) ni audio.
 
 ## Casos de uso
 
-- Atención al cliente con conversaciones largas: el modelo puede mantener diálogos multi-turno de hasta 1M tokens gracias a la ventana nativa y a la cuantización NVFP4, que deja margen de VRAM para caché KV en FP8 en una GPU de 24 GB.
-- Generación de código asistida con llamada a herramientas: el protocolo atem:invoke permite integrar el modelo en editores o pipelines que invocan compiladores, linters o comandos de shell mediante function calling.
-- Procesamiento de documentación extensa: resúmenes, extracción de entidades y preguntas sobre corpus de cientos de miles de tokens, apropiado por el contexto de 1M y el entrenamiento en horizontes NoPE largos.
-- Agentes automatizados de varios pasos: la etapa de OPD-RLVR entrena directamente verificadores de tool calling y seguimiento de instrucciones, lo que lo hace utilizable en flujos con llamadas encadenadas.
-- Evaluación de razonamiento científico y matemático en modo pensamiento: el modo reasoning strength permite ajustar el coste de inferencia según la dificultad de la tarea.
-- Despliegue en hardware de consumo para prototipos e investigación: cabe en una RTX 3090 Ti o RTX 4090 con vLLM y permite iterar localmente sobre aplicaciones de largo contexto sin GPUs de centro de datos.
-- Servir como base para experimentos de compresión y destilación: las ramas por etapa publicadas permiten reproducir la progresión de calidad frente al profesor de 30B.
+- Servicio de chat de contexto largo en GPU de 24 GB: el modelo libera más de 10 GB de VRAM frente al 30B NVFP4, lo que permite sostener decenas de miles de tokens en KV cache en FP8 sobre una RTX 3090 Ti o 4090.
+- Asistentes de código con llamada a funciones: la plantilla nativa `<atem:invoke>` permite invocar herramientas de forma estructurada sin envoltorios sintéticos desde vLLM (`W4A16_NVFP4` Marlin), integrándose en pipelines de CI/CD o agentes de repositorio.
+- Análisis de documentos extensos en inglés: con 1M de contexto, permite resumir, extraer campos y responder preguntas sobre manuales, contratos o registros largos sin troceado previo obligatorio.
+- Agentes multi-paso con verificación: la fase RLVR con verificadores de reglas, código y AST está orientada a tareas donde la respuesta es comprobable automáticamente (transformación de datos, generación de código con tests).
+- Atención al cliente automatizada en inglés: conversaciones multi-turno con contexto largo y opción de razonamiento configurable (bajo para latencia, alto para consultas complejas).
+- Despliegue local/edge en 16-24 GB: mediante el GGUF NVFP4 sin pérdida (11,79 GB) en `llama.cpp` o LM Studio, para entornos sin GPU de centro de datos.
+- Evaluación y experimentación en destilación: la linealidad por ramas (`stage0` a `stage4`) permite reproducir y medir el efecto de cada etapa de poda y entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (conjunto retenido de 1.056 preguntas; la fila de `main` aún figura como "evaluating" en el documento original):
+Datos publicados en la información disponible (fases iniciales del pipeline):
 
-| Métrica | 30B-NVFP4 (profesor) | stage0 | stage1 | stage2 |
-|---|---:|---:|---:|---:|
-| MMLU (285, 57 materias) | 71,93% | 51,93% | 64,21% | 66,32% |
-| ARC-Challenge (293) | 87,03% | 69,62% | 79,xx% *(truncado en la información)* | No disponible |
-| K4 (1.056) | No disponible | 43,73% | 48,61% | 51,13% |
-| Asst KL vs 30B | — | 1,0024 | 0,7278 | 0,6885 |
+| Metrica | stage0-pruned | stage1-kd-1m | Referencia 30B NVFP4 |
+|---|---|---|---|
+| PPL asistente (SFT-100M) | 13,39 | 11,85 | no disponible |
+| KL frente al 30B | 1,0024 | 0,7278 | — |
+| Knowledge-4 | 43,73 % | 48,61 % | no disponible |
+| IFEval prompt strict | 45,31 % | no disponible | no disponible |
+| BFCL AST | 68,75 % | no disponible | no disponible |
 
-En la etapa 3 se reporta K4 de 53,75% (k4-240) y KL de 0,2998 (32K) y 0,0899 (256K). Para la etapa 4 (`main`) no hay cifras de MMLU ni ARC disponibles; el autor cita un "best gated step 40" con sonda de 0,5277 y deja la evaluación K4 como pendiente. El throughput reportado por el autor es de ~296–304 tok/s por lote en una sola RTX 3090 Ti.
+No se han publicado en la información disponible los resultados de la fase final `main` (`bc2-Sky-1M`) ni benchmarks estándar tipo MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 11,77 GB (9,08 GB de cuerpo NVFP4 más embeddings y head en BF16), por lo que la inferencia cabe en 16-24 GB dejando espacio para la caché KV en FP8.
-- GPU recomendadas: el autor indica una GPU de consumo de 16 GB a 24 GB, con mediciones en una sola RTX 3090 Ti; también sería apta una RTX 4090 o RTX 4080. Para lotes mayores o contexto cercano a 1M son preferibles tarjetas con más memoria, como A100 40/80 GB o H100.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB en adelante, siempre que la caché KV se configure con cuidado (FP8) para contextos largos.
-- Opciones de despliegue: vLLM >= 0.35.0 con kernels Marlin W4A16_NVFP4 (vía principal soportada); no hay mención en la información disponible a soporte GGUF, llama.cpp u Ollama para este checkpoint.
-- Latencia y throughput: ~296–304 tok/s por lote en 1× RTX 3090 Ti según el autor; no se reportan mediciones de latencia ni de través para otros modelos de GPU.
+- Huella en disco: 11,77 GB en ModelOpt NVFP4 (cuerpo NVFP4 de 9,08 GB); el repositorio completo ocupa 58,9 GB por incluir todas las ramas.
+- La poda se realizó en menos de 6 GB de VRAM, pero la inferencia del modelo final requiere más.
+- GPU de consumo: cabe en tarjetas de 16-24 GB (RTX 3090 Ti, 4090 y similares); el autor indica ejecución nativa en vLLM ≥ 0.35.0 con kernels Marlin `W4A16_NVFP4` y throughput de ~298 tok/s por lote en una única RTX 3090 Ti de 24 GB.
+- GPU de centro de datos (A100, H100): compatibles por VRAM, aunque no se han publicado cifras de rendimiento en estas tarjetas.
+- Opciones de despliegue: vLLM (recomendado por el autor, para safetensors NVFP4) y `llama.cpp`/LM Studio mediante el repositorio GGUF (`mkurman/muse-glimmer-1.5-pruned-9984-GGUF`, 11,79 GB).
+- Latencia y throughput por petición individual: no disponibles más allá del dato de batch de ~298 tok/s.
+- El ahorro de VRAM respecto al 30B permite reservar más de 10 GB para KV cache en FP8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Rendimiento publicado |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-NVFP4 (profesor) | ~29,6B totales | 1.048.576 | Apache 2.0 | Hugging Face (meta-models) | Checkpoint 17,40 GB; MMLU 71,93%, ARC 87,03%; incluye visión |
-| Muse-Glimmer-1.5-pruned-9984 (este modelo) | 17,49B | 1.048.576 | Apache 2.0 | Hugging Face (mkurman) | Checkpoint 11,77 GB; MMLU 66,32% en etapa 2; solo texto |
-| Modelos de ~17B con contexto largo (comparativa genérica) | No disponible | No disponible | No disponible | No disponible | No hay datos concretos en la información proporcionada |
+| mkurman/muse-glimmer-1.5-pruned-9984 (este) | 17,49B | 1.048.576 | No | Apache 2.0 | KL 0,7278 vs 30B; Knowledge-4 48,61 % (stage1) |
+| meta-models/Muse-Glimmer-1.5-30B-NVFP4 (base) | ~29,6B | 1.048.576 | Si (original) | no disponible | Referencia del pipeline; 17,40 GB NVFP4 |
+| mkurman/muse-glimmer-1.5-pruned-14336 | 22,0B (variante text-only 22,0B) | 1.048.576 | Parcial (23,9B con visión) | Apache 2.0 | Poda del 28 %, 14,73 GB NVFP4 |
+
+No se dispone de datos de benchmarks comparables con otros modelos de la misma categoría (familias de ~17B con contexto de 1M) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pérdida de calidad frente al profesor: la poda a 0,50x reduce MMLU de 71,93% a 66,32% en la mejor etapa con datos publicados (etapa 2), y la etapa actual (`main`) no tiene métricas finales de MMLU ni ARC.
-- Estado incompleto de la evaluación: la fila de la etapa 4 aparece como "evaluating" en K4 y sin datos de MMLU/ARC, por lo que el rendimiento final de la revisión principal no está verificado.
-- Solo inglés: el modelo está entrenado exclusivamente en inglés, por lo que empeora notablemente en otros idiomas.
-- Solo texto: la componente de visión del profesor (~1,8B parámetros) no está presente.
-- Riesgo de alucinación: es un modelo derivado por destilación y poda y la model card no publica evaluaciones de fiabilidad ni de tasa de alucinación.
-- Licencia Apache 2.0, favorable a uso comercial, pero el modelo base y las herramientas de cuantización (ModelOpt/NVFP4) deben revisarse por separado.
-- Infraestructura específica: requiere vLLM >= 0.35.0 con kernels NVFP4 Marlin; no se documentan rutas alternativas de despliegue en la información disponible.
-- Procedencia comunitaria: el checkpoint proviene de un usuario individual (mkurman) y no de una organización validada; conviene auditar los pesos antes de llevarlo a producción.
-- Sin historial de descargas ni "me gusta" en el momento de la consulta (0 descargas, 0 likes), lo que dificulta valorar su adopción práctica.
+- Solo inglés: no hay soporte multilingüe declarado.
+- Variante text-only: el codificador de visión está eliminado; no hay capacidades de imagen.
+- La poda del 50 % de las FFN degrada la perplejidad y la precisión factual en la fase 0 (PPL 13,39; KL 1,0024 frente al 30B); aunque la destilación lo recupera parcialmente, la línea base de pérdida de capacidad es estructural.
+- Todos los valores de benchmarks publicados provienen de fases iniciales; no constan resultados validados de la fase final `main`.
+- Riesgo de alucinación no medido en la información disponible; el autor no publica tasas de alucinación ni evaluaciones de seguridad.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache 2.0: permite uso comercial con obligación de conservar avisos de licencia y atribución; el modelo base se distribuye por `meta-models` y hay que revisar sus términos adicionales.
+- El repo ocupa 58,9 GB por las múltiples ramas de fases intermedias; descargar solo la rama `main` o el GGUF para evitar consumo innecesario.
+- Tags de cuantización: se marca como "8-bit" en los metadatos de Hugging Face pese a la nomenclatura NVFP4; verificar el formato efectivo de los pesos antes de integrar en producción.
+- El modelo usa un protocolo de chat propio (`<atem:invoke>`, etiquetas think); las herramientas compatibles deben respetar `chat_template.jinja` o los resultados de tool calling pueden degradarse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-9984
-- Rama stage0: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-9984/tree/stage0-obs-ridge
-- Rama stage1: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-9984/tree/stage1-kd-1m
-- Rama stage2: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-9984/tree/stage2-kd-3m
-- Rama stage3: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-9984/tree/stage3-bc2-sft-1m
-- Rama stage4: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-9984/tree/stage4-bc2-sky-1m-rl
+- Hugging Face: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-9984
+- Repositorio GGUF: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-9984-GGUF
+- Variante 28 % podada: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-14336
+- Variante 28 % podada text-only: https://huggingface.co/mkurman/muse-glimmer-1.5-pruned-14336-text-only
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Herramienta de poda `llama-pruning`: https://github.com/MedITSolutionsKurman/llama-pruning

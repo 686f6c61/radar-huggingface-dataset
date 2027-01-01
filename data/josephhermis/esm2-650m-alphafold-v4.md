@@ -2,120 +2,122 @@
 
 ## Resumen
 
-`esm2-650m-alphafold-v4` es un adaptador ligero (una cabeza de regresión denominada "additive RSA head") publicado por el usuario Josephhermis sobre el modelo congelado `biohub/esm2_t33_650M_UR50D` (ESM-2 650M, de Meta). Su propósito no es la generación de texto, sino la predicción del efecto de variantes en proteínas (*variant-effect prediction*): combinar las representaciones internas de ESM-2 con la accesibilidad relativa al disolvente calculada sobre estructuras de AlphaFold (Shrake-Rupley RSA) y la confianza de plegado (`pLDDT`).
+`esm2-650m-alphafold-v4` es un adaptador ligero sobre el modelo de proteínas ESM-2 650M (`facebook/esm2_t33_650M_UR50D`) publicado por el usuario Josephhermis. Consiste en una cabeza aditiva supervisada con ClinVar que combina representaciones del ESM-2 con descriptores geométricos derivados de estructuras AlphaFold (área de superficie accesible relativa, RSA, calculada mediante el método Shrake-Rupley) y `pLDDT`, para predecir el efecto de variantes proteicas missense.
 
-El modelo resuelve un problema concreto de biología computacional: escalar la puntuación de mutaciones cuando no hay alineamiento múltiple (MSA) fiable o cuando el organismo no es humano, donde herramientas como AlphaMissense no publican pesos entrenables. La model card reporta que añadir una cabeza aditiva de 10 parámetros (895 bytes) entrenada con 1.626 variantes humanas de ClinVar sobre ESM-2 650M congelado eleva la Spearman media en ProteinGym v1.3 (148 ensayos de mutantes simples) de +0.4104 a +0.4637.
+Aunque el repositorio se describe como `v4`, la model card documenta el resultado principal de una iteración `v5`: una cabeza de solo 10 parámetros que ocupa 895 bytes y se aplica sobre el ESM-2 650M congelado. El interés del sistema está en que, con un coste de parámetros mínimo, mejora la correlación de Spearman media en ProteinGym v1.3 desde `+0.4104` hasta `+0.4637` en el subconjunto de 148 ensayos de mutantes simples, colocando al ESM-2 650M congelado en la posición 8 de 97 frente a predictores zero-shot.
 
-Es relevante ahora como *baseline* reproducible: demuestra que un control de 10 parámetros y menos de un kilobyte puede superar a modelos con miles de millones de parámetros en varios ensayos de ProteinGym, lo que lo convierte en un punto de comparación obligado para arquitecturas sensibles a estructura.
+Es relevante porque no requiere alineamientos múltiples (MSA) ni entrenamiento de un modelo grande: solo necesita la secuencia y una estructura plegada (PDB), lo que lo hace útil para organismos no modelo y proteins con poca homología. Se trata explícitamente de un prototipo de investigación y no de una herramienta clínica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ESM-2 650M (transformer tipo encoder, 33 capas) congelado + cabeza aditiva de regresión RSA/ClinVar como adaptador |
-| Parametros totales | No disponible de forma explícita; el modelo base esm2_t33_650M_UR50D tiene ~650M y la cabeza añade 10 parámetros entrenables |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (es un modelo de secuencias proteicas, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (dominio proteico: secuencias de aminoácidos en notación de una letra FASTA) |
+| Arquitectura | ESM-2 650M congelado (transformer encoder, 33 capas) + cabeza aditiva de 10 parámetros sobre descriptores estructurales (RSA Shrake-Rupley y pLDDT de AlphaFold) |
+| Parametros totales | 650M en el modelo base congelado; la cabeza adaptadora entrena 10 parámetros |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ESM-2 base soporta longitudes de secuencia de proteínas de hasta ~1024 tokens; la model card no lo especifica) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de secuencias de proteínas, no de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (repo de 0,0 GB; el adaptador ocupa 895 bytes según la model card) |
+| Formato de pesos | JSON de 895 bytes para la cabeza (`esm2_650m_alphafold_rsa_v5.json`) y `config.json`; pesos del ESM-2 base en el repositorio de `facebook/esm2_t33_650M_UR50D` |
 
 ## Arquitectura y entrenamiento
 
-El modelo no entrena ESM-2 desde cero: parte del checkpoint `biohub/esm2_t33_650M_UR50D` congelado y le acopla una cabeza aditiva de regresión (región de 10 parámetros) supervisada con 1.626 variantes humanas de ClinVar repartidas en 18 genes. La característica clave es que incorpora información estructural derivada de AlphaFold: accesibilidad relativa al disolvente calculada mediante Shrake-Rupley y puntuaciones de confianza `pLDDT` del modelo de plegado, de modo que el predictor combina las representaciones de ESM-2 con el enterramiento estructural del residuo.
+El modelo mantiene congelado el backbone ESM-2 650M (`esm2_t33_650M_UR50D`) y añade una cabeza adaptadora aditiva extremadamente reducida. La entrada combina la representación de la variante generada por ESM-2 con descriptores estructurales derivados de AlphaFold: el área de superficie accesible relativa (RSA) calculada por el método Shrake-Rupley y el `pLDDT` predicho. La salida es una puntuación de efecto de variante.
 
-Según la model card, la cabeza se entrenó específicamente sobre ClinVar y **no es en sí misma un modelo *zero-shot***; sin embargo, se evalúa contra los 96 modelos oficiales zero-shot de ProteinGym porque requiere únicamente la secuencia más una estructura PDB (de AlphaFold DB o local), sin pipeline de MSA. Para ensayos con múltiples mutantes simultáneos, la model card describe una formulación de sitio independiente del tipo `Σ softplus(z_i)`.
+El adaptador se entrenó de forma supervisada con `1,626` variantes humanas procedentes de ClinVar, repartidas en `18` genes. La model card es explícita: el adaptador no es un modelo zero-shot por sí mismo, sino que depende de la representación ESM-2 y de la estructura AlphaFold. La evaluación se realizó sobre ProteinGym v1.3: `148` ensayos de mutantes simples con `625,683` mutaciones, logrando una media de Spearman de `+0.4637` frente a `+0.4104` del ESM-2 650M sin adaptador (Δρ medio `+0.0533`, IC 95% `[+0.0366, +0.0721]`, p = `4.8 × 10⁻⁶`, con 102/148 ensayos ganados y ningún ensayo con pérdida mayor de `-0.10`). Al excluir los genes solapados con el conjunto de entrenamiento, la media se mantiene en `+0.4599`. En el conjunto completo de `217` ensayos con mutantes múltiples, la media unweighted es `+0.4970` (`#9/97`).
 
 ## Capacidades
 
-- Predicción de efecto de variantes (*variant-effect prediction*) en proteínas: devuelve una puntuación de patogenicidad o de impacto funcional para mutaciones puntuales.
-- Puntuación de librerías de saturación completa (*deep mutational scanning*): la model card indica que `predict.py --scan` y `--csv` permiten ordenar miles de mutaciones en segundos.
-- Uso sin MSA: solo requiere secuencia más estructura plegada, lo que cubre organismos no modelo con entrada en AlphaFold DB.
-- Integración de señal estructural (RSA de Shrake-Rupley y `pLDDT`) con representaciones de ESM-2.
-- Extensión a ensayos de múltiples mutantes mediante suma de sitios independientes.
-- No soporta tool calling, agentes, visión, audio ni generación de texto.
+- Predicción del efecto de variantes missense sobre proteínas: estimación de score de impacto funcional o de estabilidad por mutación puntual.
+- Integración de estructura obtenida con AlphaFold (PDB) mediante RSA Shrake-Rupley y `pLDDT` para incorporar información de enterramiento y confianza estructural.
+- No requiere MSA ni alineamiento de homólogos; funciona con secuencia y estructura.
+- Manejo de mutantes simples y, mediante la suma independiente-site `Σ softplus(z_i)`, de mutantes múltiples.
+- Utilidad para organismos no modelo, proteínas huérfanas, de novo o con baja homología.
+- No soporta tool calling, agentes, visión, audio ni capacidades de chat: es un modelo específico de bioinformática.
+- Capacidad de incremental scan: la CLI (`predict.py`) permite `--scan` y `--csv` para puntuar bibliotecas de mutaciones.
 
 ## Casos de uso
 
-- **Control mínimo para predictores de variantes sensibles a estructura:** cualquier trabajo que publique una PLM o arquitectura multimodal con conciencia estructural puede compararse contra este adaptador de 895 bytes y 10 parámetros como línea base reproducible.
-- **Vigilancia de variantes y escape en virus:** la model card reporta las mayores mejoras en el cohorte viral (+0,1681 de media, 27 de 31 ensayos ganados), útil para puntuar mutaciones en gripe, SARS-CoV-2, VIH, dengue o zika sin MSA.
-- **Proteínas con alineamiento escaso u huérfanas:** en ensayos *Low-MSA* (30 de 36 ganados) el adaptador rinde mejor que herramientas basadas en alineamiento, que degradan cuando `Neff/L` es bajo.
-- **Filtrado rápido en portátil antes de un ensayo húmedo:** la model card cifra entre 5 y 20 segundos el ordenado de miles de sustituciones candidatas, suficiente para descartar mutaciones que colapsan el núcleo antes de sintetizar ADN.
-- **Organismos no modelo (cultivos, ganado, bacterias, hongos, biología marina):** funciona con cualquier proteína con entrada en AlphaFold DB o PDB local, bajo licencia MIT, al contrario de las tablas precalculadas de AlphaMissense limitadas al proteoma humano.
-- **Priorización de librerías de mutagénesis:** ordenar variantes por efecto predicho para diseñar una librería de menor tamaño sin perder los candidatos de interés.
+- Control mínimo para predictores de variantes con estructura: cualquier grupo que publique una arquitectura multimodal o basada en estructura puede usar esta cabeza de 895 bytes y 10 parámetros como línea base reproducible sobre ESM-2 congelado, evaluando si su modelo supera a una mejora de `+0.0533` en Spearman medio en ProteinGym.
+- Vigilancia de variantes en virus: en el cohort viral de ProteinGym v5 gana 27 de 31 ensayos con Δρ medio `+0.1681` y mediana `+0.1204`, útil para priorizar mutaciones de escape en influenza, SARS-CoV-2, VIH o flavivirus combinando secuencia y estructura predicha.
+- Investigación de proteínas con poca homología: para genes huérfanos, organismos recién secuenciados o proteínas de novo donde la búsqueda de homólogos no genera un MSA fiable, el sistema funciona solo con la secuencia y un PDB plegado por AlphaFold.
+- Priorización antes de cribados DMS: la CLI puede puntuar miles de mutaciones candidatas en aproximadamente 5-20 segundos en un portátil, permitiendo descartar mutaciones que destabilizan el núcleo antes de encargar síntesis de ADN.
+- Organismos no modelo (cultivos, ganadería, bacterias, hongos, biología marina): al usar un modelo base de proteínas y una estructura plegada, puede aplicarse allí donde no existen tablas precalculadas específicas como las de AlphaMissense.
+- Evaluación funcional de variantes en expresión y estabilidad: los ensayos de estabilidad (`+0.0533`, 54/66 ganados) y expresión (`+0.0681`, 15/18 ganados) en ProteinGym indican su utilidad para screening computacional de estabilidad de proteínas engineered.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card (ProteinGym v1.3, Spearman medio):
+Resultados publicados en la model card sobre ProteinGym v1.3 (mutantes simples, 148 ensayos, 625,683 mutaciones):
 
-| Evaluacion | ESM-2 650M congelado | Adaptador v5 | Δρ medio | Ensayos ganados |
-|---|---|---|---|---|
-| Mutantes simples, 148 ensayos (625.683 mutaciones) | +0,4104 | +0,4637 | +0,0533 (IC 95% +0,0366 a +0,0721) | 102/148 (68,9%) |
-| Mutantes simples excluyendo genes de ClinVar (140 ensayos) | no disponible | +0,4599 | no disponible | no disponible |
-| Todos los 217 ensayos, media sin ponderar (2.465.767 mutaciones) | no disponible | +0,4970 | +0,0580 | 156/217 |
-| Todos los 217, media ponderada por las 5 categorías oficiales | no disponible | +0,4830 | no disponible | no disponible |
+| Métrica | ESM-2 650M base | ESM-2 650M + cabeza v5 | Δ |
+|---|---|---|---|
+| Spearman medio | +0.4104 | +0.4637 | +0.0533 |
+| Mediana Δρ | no disponible | +0.0205 | no disponible |
+| Media recortada al 10% | no disponible | +0.0361 | no disponible |
+| Ensayos ganados | no disponible | 102/148 (68.9%) | no disponible |
+| Ensayos con pérdida > -0.10 | no disponible | 0 | no disponible |
+| Posición en ranking zero-shot | #43/97 | #8/97 | +35 posiciones |
 
-Posición frente a los 96 modelos zero-shot oficiales con cobertura completa: puesto 8 de 97 en mutantes simples (subida de 35 posiciones), puesto 9 de 97 en el total y puesto 8 de 97 en la media ponderada. Otros datos de la model card: mediana de Δρ +0,0205, media recortada al 10% +0,0361, p = 4,8 × 10⁻⁶, 30 ganancias superiores a +0,10 y ninguna pérdida inferior a -0,10.
-
-Comparativa frente a otros modelos citada en la model card (mutantes simples):
+Comparación de Spearman medio en mutantes simples (ProteinGym v1.3, datos de la model card):
 
 | Modelo | Spearman medio |
 |---|---|
-| AIDO 16B, VenusREM, S3F/S2F-MSA, ProSST K=2048, ESCOTT, PoET | por encima del adaptador |
-| Adaptador esm2-650m-alphafold-v4 (v5) | +0,4637 |
-| VespaG | +0,4581 |
-| ProSST K=4096 | +0,4541 |
-| S3F | +0,4530 |
-| GEMME | +0,4475 |
-| RSALOR | +0,4449 |
-| EVE | +0,4365 |
-| SaProt 650M | +0,4338 |
-| ESM3 1,4B | +0,4305 |
-| ESM-2 650M congelado (base) | +0,4104 |
-| ESM-2 15B | +0,4038 |
+| ESM-2 650M + cabeza v5 | +0.4637 |
+| VespaG | +0.4581 |
+| ProSST K=4096 | +0.4541 |
+| S3F | +0.4530 |
+| GEMME | +0.4475 |
+| RSALOR | +0.4449 |
+| EVE | +0.4365 |
+| SaProt 650M | +0.4338 |
+| ESM-3 1.4B | +0.4305 |
+| ESM-2 650M base | +0.4104 |
 
-Resultados por cohorte: virus +0,1681 (27/31 ganados, mediana Δρ +0,1204); Low-MSA +0,1153 (30/36); expresión +0,0681 (15/18); estabilidad +0,0533 (54/66); High-MSA profundo +0,0302 (mediana +0,0180).
-
-Para patogenicidad humana, la model card reporta un AUROC de 0,896 frente a 0,947 de AlphaMissense y recomienda REVEL o AlphaMissense en ese caso.
+En el conjunto completo de 217 ensayos (incluyendo 69 de mutantes múltiples con suma independiente-site `Σ softplus(z_i)`), la media unweighted es `+0.4970` (`#9/97`, `+31` posiciones) y la media ponderada oficial en 5 categorías es `+0.4830` (`#8/97`, `+33` posiciones). Descomposición por cohorte: virus `+0.1681` (27/31), proteínas de baja MSA `+0.1153` (30/36), expresión `+0.0681` (15/18), estabilidad `+0.0533` (54/66), High-MSA `+0.0302`. No se publican resultados de benchmarks ajenos a ProteinGym en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base ESM-2 650M: no disponible en la información proporcionada; por tamaño de checkpoint, cabe en GPUs de consumo.
-- GPU recomendadas: no disponible de forma explícita; la model card menciona ejecución en portátil, sin detallar tarjeta ni memoria.
-- Capacidad en GPU de consumo: la model card indica ejecución en portátil (5-20 segundos para ordenar miles de variantes), sin modelo de GPU especificado.
-- Opciones de despliegue: no se indican servidores de inferencia del tipo vLLM, Ollama o TGI; la model card referencia scripts propios (`predict.py` con `--scan` y `--csv`).
-- Latencia y throughput: 5-20 segundos por barrido de miles de mutaciones en portátil, según la model card, sin especificar el hardware exacto.
-- Dependencia adicional: requiere una estructura PDB de AlphaFold DB o local para calcular RSA y `pLDDT`.
+- VRAM estimada para inferencia del backbone ESM-2 650M: aproximadamente 2,5-3 GB en FP16; en FP32 alrededor de 2,6 GB por los 650M parámetros; la cabeza adaptiva añade 895 bytes, sin impacto apreciable.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM. Un A100 o H100 es sobredimensionado pero reduce la latencia; una RTX 4090 o RTX 3090 permite inferencia holgada en milisegundos por variante.
+- Cabe en GPU de consumo: sí, en RTX 3060 8 GB, RTX 4060 Ti 16 GB y superiores; también puede ejecutarse en CPU, donde la model card reporta tiempos de aproximadamente 5-20 segundos por lotes de miles de mutaciones con la CLI.
+- Opciones de despliegue: inferencia mediante la CLI `predict.py` incluida; integración con el pipeline estándar de Hugging Face (`transformers` + PyTorch) para el backbone ESM-2; el adaptador es un JSON simple, por lo que la dependencia real es el modelo base `facebook/esm2_t33_650M_UR50D`.
+- Latencia y throughput: la model card reporta aproximadamente 5-20 segundos para puntuar miles de mutaciones en portátil con el modo `--scan`/`--csv`; no se publican cifras más precisas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Requiere MSA | Mutantes simples (148) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Enfoque | Spearman medio (ProteinGym v1.3, singles) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Adaptador esm2-650m-alphafold-v4 | ESM-2 650M congelado + cabeza RSA/ClinVar (10 parámetros) | No | +0,4637 | MIT | Hugging Face |
-| AlphaMissense | Predictor entrenado con estructura y alineamientos | No en inferencia | no disponible en la información (0,947 AUROC en patogenicidad humana) | Uso gratuito limitado al proteoma humano precalculado | Tablas precalculadas de DeepMind |
-| VespaG | Estructura + PLM | No | +0,4581 | no disponible | disponible públicamente |
-| ESM-2 650M congelado | PLM de secuencia | No | +0,4104 | MIT (checkpoint de Meta) | Hugging Face |
-| ESM-2 15B | PLM de secuencia | No | +0,4038 | MIT (checkpoint de Meta) | Hugging Face |
-| S3F / S2F-MSA | PLM con estructura y MSA | Sí | +0,4530 | no disponible | disponible públicamente |
+| ESM-2 650M + cabeza RSA v5 (este) | 650M base + 10 adaptador | PLM + estructura AlphaFold | +0.4637 | MIT | Hugging Face |
+| ESM-2 650M base | 650M | PLM secuencia | +0.4104 | MIT (Meta) | Hugging Face |
+| ESM-3 1.4B | 1,4B | Modelo multimodal proteico | +0.4305 | no disponible (modelo de API comercial) | ESM3 (Cerebras) |
+| SaProt 650M | 650M | PLM + estructura con tokens de pliegue | +0.4338 | MIT (por confirmar) | Hugging Face |
+| ProSST K=4096 | ~650M | PLM condicionado por estructura discreta | +0.4541 | MIT (por confirmar) | Hugging Face |
+| EVE | ~650M (ensemble) | Modelo evolutivo con MSA | +0.4365 | MIT (investigación) | GitHub |
+
+Los predictores que siguen por delante en ProteinGym (AIDO 16B, VenusREM, S3F/S2F-MSA, ProSST K=2048, ESCOTT, PoET) presentan mayores costes computacionales o dependen de MSA; la ventaja de esta cabeza es que opera con un backbone congelado y sin alineamiento.
 
 ## Limitaciones y advertencias
 
-- La cabeza no es un modelo zero-shot: se entrenó con 1.626 variantes de ClinVar en 18 genes, por lo que puede estar parcialmente sesgada hacia esos genes (la model card reporta resultados casi idénticos excluyéndolos: +0,4599 en 140 ensayos).
-- No debe usarse para interpretación clínica de variantes humanas: la propia model card advierte que es un prototipo de investigación y educación, no un dispositivo médico, y recomienda AlphaMissense o REVEL en ese uso (0,896 frente a 0,947 de AUROC).
-- Solo modela estructuras monoméricas: no ve interfaces de unión entre cadenas ni cofactores covalentes (por ejemplo, el cromóforo de la GFP).
-- Requiere una estructura plegada disponible; sin PDB de AlphaFold DB ni estructura local, el cálculo de RSA y `pLDDT` no es posible.
-- Precisión inferior a modelos pesados o respaldados por MSA (AIDO 16B, VenusREM, S3F-MSA, ProSST K=2048) cuando hay cómputo y alineamientos disponibles.
-- Rendimiento menor en alineamientos profundos High-MSA (+0,0302 de media).
-- Licencia MIT heredada del checkpoint base; el autor no impone restricciones adicionales, pero el uso clínico queda excluido por la advertencia anterior.
-- Repositorio de 0,0 GB y metadatos incompletos: no se especifican pipeline, idiomas ni formatos de pesos, y el checkpoint base aparece citado como `biohub/esm2_t33_650M_UR50D` frente a `facebook/esm2_t33_650M_UR50D` en los metadatos de Hugging Face.
-- La model card titula el modelo "v5" mientras que el ID del repositorio es `esm2-650m-alphafold-v4`: posible inconsistencia de versionado a verificar antes de citarlo.
+- Prototipo de investigación y educacional: la model card indica explícitamente que no es un dispositivo médico y que no debe usarse para diagnóstico clínico, consejo genético ni decisiones sobre pacientes.
+- El adaptador no es zero-shot: fue entrenado con 1,626 variantes de 18 genes de ClinVar, por lo que existe riesgo de sesgo hacia esas variantes; aunque la evaluación excluyendo los genes solapados mantiene resultados (`+0.4599`), el comportamiento fuera de las categorías de entrenamiento no está caracterizado.
+- Dependencia de estructura AlphaFold: si la estructura predicha tiene baja calidad (pLDDT bajo) o está ausente, la contribución de RSA y pLDDT se degrada; no se ha publicado una evaluación sistemática sobre estructuras experimentales o modelos alternativos.
+- Riesgo de sobreajuste al protocolo de ProteinGym: los resultados comparativos están centrados en este benchmark; no se reporta rendimiento en tareas como folding, afinidad o ingeniería enzimática más allá de los ensayos de estabilidad y expresión citados.
+- Sesgo hacia proteínas humanas: la supervisión con ClinVar puede no generalizar con el mismo rendimiento a proteínas bacterianas, virales o de plantas, aunque los datos virales reportados son favorables.
+- Licencia MIT para los pesos del adaptador; el uso del modelo base `facebook/esm2_t33_650M_UR50D` queda sujeto a su propia licencia (MIT según el autor del adaptador; el usuario debe verificar la licencia vigente de Meta).
+- Idiomas no aplicable: es un modelo de secuencias de proteínas en aminoácidos, no de texto natural.
+- No se han publicado requisitos de cuantización, formatos GGUF ni soporte para despliegues tipo vLLM, Ollama o TGI; el adaptador se ejecuta dentro del pipeline de PyTorch + transformers.
+- El repositorio puede contener una discrepancia de versión: el nombre del repo y la etiqueta de modelo son `v4`, mientras la model card documenta resultados de `v5`; conviene verificar la versión de los archivos descargados.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Josephhermis/esm2-650m-alphafold-v4)
-- [Modelo base ESM-2 650M (biohub)](https://huggingface.co/biohub/esm2_t33_650M_UR50D)
-- [Modelo base ESM-2 650M (facebook)](https://huggingface.co/facebook/esm2_t33_650M_UR50D)
-- [Modelo hermano v6-Human](https://huggingface.co/Josephhermis/esm-alphafold-mtr3d-v6-human)
-- [Demo interactiva](https://hermisjoseph.github.io/model.html)
-- [Registro de investigación](https://hermisjoseph.github.io/research.html)
+- Modelo en Hugging Face: https://huggingface.co/Josephhermis/esm2-650m-alphafold-v4
+- Pesos del adaptador (JSON): https://huggingface.co/Josephhermis/esm2-650m-alphafold-v4/resolve/main/esm2_650m_alphafold_rsa_v5.json
+- Configuración: https://huggingface.co/Josephhermis/esm2-650m-alphafold-v4/resolve/main/config.json
+- CLI de predicción: https://huggingface.co/Josephhermis/esm2-650m-alphafold-v4/resolve/main/predict.py
+- Resultados ProteinGym 217 ensayos (CSV): https://huggingface.co/Josephhermis/esm2-650m-alphafold-v4/resolve/main/proteingym_217_v5_results.csv
+- Modelo base: https://huggingface.co/facebook/esm2_t33_650M_UR50D
+- Demo interactiva: https://hermisjoseph.github.io/model.html
+- Registro de investigación: https://hermisjoseph.github.io/research.html
+- Modelo complementario de patogenicidad humana (v6-Human): https://huggingface.co/Josephhermis/esm-alphafold-mtr3d-v6-human
+- Modelo complementario de splicing de ADN (Lariat-12M): https://huggingface.co/Josephhermis/lariat-12m

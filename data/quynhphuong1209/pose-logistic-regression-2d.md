@@ -1,107 +1,94 @@
 # quynhphuong1209/pose-logistic-regression-2d
 
 ## Resumen
+RehabMotion Lite 2D es un clasificador de regresión logística que evalúa la calidad de ejercicios de rehabilitación de hombro a partir de ventanas de 16 poses 2D extraídas con MediaPipe. Lo desarrolla el usuario quynhphuong1209 y se publica bajo licencia Apache-2.0 en el Hub de Hugging Face con la etiqueta de pipeline video-classification. No es una red neuronal pesada: el fichero `model.safetensors` ocupa 2.660 bytes y contiene cuatro tensores F32 (coeficientes logísticos, interceptos y estadísticas de normalización de 118 características cinemáticas).
 
-RehabMotion Lite 2D es un clasificador ligero de calidad de ejercicios de rehabilitación de hombro a partir de ventanas de pose 2D. Lo publica el usuario `quynhphuong1209` en Hugging Face y no es una red neuronal profunda entrenada de extremo a extremo: es una regresión logística de 2,66 kB (cuatro tensores F32 en `safetensors`, con 354 coeficientes logísticos y tres interceptos) que opera sobre 118 características cinemáticas extraídas de ventanas de 16 poses.
+Resuelve un problema muy acotado: convertir un vídeo de móvil en una etiqueta `FAIL`, `NEAR` o `PASS` frente a una referencia angular, sin GPU y sin subir el vídeo a la nube. La entrada son 118 características de hombro y codo por ventana de 3,2 segundos muestreada a 5 Hz; la salida es una probabilidad por clase y una etiqueta. El modelo se acompaña de un playground (Space) que permite reentrenar el clasificador en el navegador sobre datos propios y comparar con los pesos publicados.
 
-El modelo convierte una ventana de 16 poses (3,2 segundos a 5 Hz) en una de tres etiquetas: `FAIL`, `NEAR` o `PASS`, comparando la ejecución con una referencia de vídeo. Está pensado para los ejercicios de Codman y de palo/polea, y sus características pueden reentrenarse con datos propios mediante un cuaderno o el espacio de Hugging Face.
-
-Su relevancia actual es de tipo práctico: permite análisis de movimiento en CPU, sin GPU ni subida de vídeo a la nube, con un pipeline que extrae poses 2D (formato MediaPipe convertido a H36M) y evalúa cada ventana. El alcance es deliberadamente de investigación y no establece calidad clínica.
+Es relevante ahora por dos motivos: demuestra que tareas de análisis de movimiento pueden resolverse con clasificadores lineales interpretables cuando la representación de entrada (poses 2D) ya está bien diseñada, y porque publica una validación leave-one-patient-out (LOPO) sobre un cohorte pequeño, lo que permite discutir honestamente los límites de generalización en fisioterapia digital.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador lineal (regresión logística) sobre 118 características cinemáticas derivadas de ventanas de pose 2D; no es un transformer ni una red profunda |
-| Parametros totales | 593 valores almacenados: 354 coeficientes logísticos, 3 interceptos y 236 valores de media y escala de las 118 características |
+| Arquitectura | Regresion logistica multiclase (lineal) sobre 118 caracteristicas cinematicas derivadas de poses 2D (MediaPipe a formato H36M) |
+| Parametros totales | 357 parametros de clasificador (354 coeficientes + 3 interceptos); 593 valores almacenados en total, incluyendo 236 valores de media y escala de las 118 caracteristicas |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; trabaja con ventanas de 16 poses (3,2 s a 5 Hz) y desplazamiento de 4 muestras (0,8 s) |
-| Tipos de cuantizacion | F32 (tensores en `safetensors`); no se documentan otras precisiones |
-| Idiomas soportados | Inglés (`en`) en etiquetas y documentación; la salida es una clase (`FAIL`, `NEAR`, `PASS`) |
-| Licencia | Apache 2.0, con la etiqueta adicional `research-only` |
-| Formato de pesos | `safetensors` (2.660 bytes en disco) |
+| Longitud de contexto | Ventana de 16 poses 2D a 5 Hz (3,2 s), con avance de 4 muestras (0,8 s); no es un transformer con contexto textual |
+| Tipos de cuantizacion | No disponible; pesos almacenados en F32 (2.660 bytes en disco) |
+| Idiomas soportados | Ingles (etiquetas y documentacion); el modelo no procesa texto, solo senales de pose |
+| Licencia | Apache-2.0 (el autor etiqueta ademas el uso como `research-only`) |
+| Formato de pesos | safetensors (tambien `.npz` para `finetune.py` generado desde el Playground) |
 
 ## Arquitectura y entrenamiento
+El modelo no es un transformer ni una red convolucional: es un clasificador lineal multinomial (regresión logística) de tres clases (`FAIL`, `NEAR`, `PASS`). La entrada no son píxeles, sino 118 características cinemáticas calculadas por ventana de 16 poses 2D detectadas con MediaPipe y transformadas a convención H36M mediante `mediapipe_to_h36m`. Las características cubren ángulos de hombro y codo y otras medidas derivadas del esqueleto 2D. Las estadísticas de normalización (media y escala) se almacenan junto a los coeficientes en el mismo `model.safetensors`.
 
-La pieza central es una regresión logística multinomial sobre 118 características extraídas de ventanas de pose 2D. El pipeline convierte las poses de MediaPipe al formato H36M y calcula ángulos de hombro y codo, trayectorias de muñeca y otras medidas cinemáticas. El clasificador devuelve una probabilidad para cada clase (`FAIL`, `NEAR`, `PASS`) por ventana, y el pipeline compara después la predicción 2D con una referencia angular independiente y marca las discrepancias.
-
-El entrenamiento se realizó sobre una cohorte propia de rehabilitación de hombro: 4 pacientes, 8 vídeos únicos y 631 ventanas, evaluados con validación *leave-one-patient-out* (LOPO). El autor menciona además una comprobación con datos públicos en la que un clasificador reentrenado sobre estas características separó repeticiones correctas de incorrectas con AUC de 0,69 a 0,80 en sujetos excluidos del entrenamiento. No se documenta uso de RLHF ni de ajuste por preferencias; el ajuste es supervisado sobre etiquetas de referencia de vídeo. El muestreo del espacio es de 5 Hz (0,2 s por muestra), y la frecuencia de movimiento se calcula por ciclos completos en la línea temporal de origen.
+El entrenamiento se documenta sobre el cohorte "Shoulder Rehab Cohort" (4 pacientes, 8 vídeos únicos, 631 ventanas) con validación leave-one-patient-out (LOPO). No se reporta número de tokens, composición de dataset a escala ni uso de RLHF o DPO (no aplica al tipo de modelo). El punto técnicamente destacable es la interpretabilidad: cada una de las 118 características tiene nombre y se visualiza en un vídeo de esqueleto superpuesto al vídeo original (`*_overlay.mp4`), lo que permite auditar qué se está midiendo. Además, el sistema recalcula la frecuencia de movimiento a partir de ciclos completos en la línea temporal de origen, de modo que la velocidad de reproducción no la altera, y compara la predicción 2D con una referencia angular separada para marcar desacuerdos.
 
 ## Capacidades
-
-- Clasificación de calidad de ejercicio de hombro (`FAIL`, `NEAR`, `PASS`) por ventana de 16 poses.
-- Análisis de movimiento basado en pose 2D: extracción de 118 características cinemáticas (ángulos de hombro y codo, trayectoria de muñeca, etc.).
-- Funcionamiento en CPU, sin GPU y sin subir el vídeo a un servidor.
-- Generación de vídeo con esqueleto superpuesto (`*_overlay.mp4`) y fotogramas anotados (`*_frames.zip`) muestreados a 5 Hz.
-- Salida en CSV y JSON con comparación entre predicción 2D y referencia angular, con marca de discrepancias.
-- Reentrenamiento con datos propios etiquetados por repeticiones, tanto en el espacio de Hugging Face (en el navegador, subiendo pesos `model.safetensors` o `.npz`) como con `finetune.py`.
-- Mediciones descriptivas adicionales para abducción, escalada de pared y rotación externa (solo los ejercicios de Codman y palo tienen etiquetas de referencia del estudio).
-- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso.
+- Clasificación de calidad de ejercicio de hombro en tres niveles (`FAIL`, `NEAR`, `PASS`) para los ejercicios Codman (péndulo) y de palo (`pulley`), con etiquetas de referencia de estudio.
+- Extracción de 118 características cinemáticas por ventana de 16 poses 2D (ángulos de hombro y codo, medidas derivadas del esqueleto).
+- Medición de frecuencia de movimiento a partir de ciclos completos en la línea temporal, independiente de la velocidad de reproducción.
+- Comparación entre la predicción 2D y una referencia angular separada, con marcado automático de desacuerdos.
+- Exportación de resultados en vídeo con esqueleto superpuesto (`*_overlay.mp4`), fotogramas anotados (`*_frames.zip`), CSV y JSON.
+- Reentrenamiento con datos propios desde el navegador (pestaña Train del Playground): ajusta el clasificador sobre clips o fotogramas del usuario, lo compara con los pesos publicados en pacientes no vistos y devuelve `model.safetensors` o `.npz`.
+- Ejecución en CPU sin GPU y sin subir el vídeo a servidores externos cuando se usa en local.
+- No soporta tool calling, ni agentes, ni capacidades multimodales de texto, ni audio. No hay modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
-
-- Monitorización domiciliaria de ejercicios de hombro: el modelo evalúa cada ventana de 16 poses a partir de una grabación con móvil y devuelve `FAIL`, `NEAR` o `PASS`, sin enviar vídeo a la nube, lo que encaja con requisitos de privacidad en rehabilitación.
-- Evaluación de ejercicios de Codman y de palo/polea: el pipeline `pipeline.py` con `--exercise codman` o `--exercise pulley` procesa un vídeo, genera el esqueleto superpuesto y compara la predicción 2D con una referencia angular independiente para señalar discrepancias.
-- Reentrenamiento para otros ejercicios de brazo: si el fisioterapeuta dispone de repeticiones etiquetadas, el clasificador puedo refitarse sobre las 118 características; el autor reporta AUC de 0,69 a 0,80 en sujetos externos en una comprobación con datos públicos.
-- Herramienta de investigación en biomecánica: al ser un modelo lineal con características nombradas, permite inspeccionar qué medidas cinemáticas impulsan cada predicción, algo útil para estudios exploratorios y para auditar el comportamiento del sistema.
-- Prototipado de aplicaciones de fisioterapia: su tamaño de 2,66 kB permite embarcarlo en aplicaciones de escritorio o web, procesando poses en local, sin dependencias de GPU ni de servicios de inferencia externos.
-- Filtrado previo en estudios clínicos: uso como paso de cribado para marcar ventanas de movimiento dudoso (`NEAR` o discrepancias con la referencia angular) antes de la revisión manual por un especialista.
-- Docencia y demostración de pipelines de visión por computador: ejemplo reproducible de extremo a extremo, desde poses MediaPipe a la clasificación, con vídeo de esqueleto y ficheros CSV/JSON de salida.
+- Evaluación domiciliaria de ejercicios de hombro: el paciente graba con el móvil un ejercicio de Codman o de palo y el sistema devuelve `FAIL`, `NEAR` o `PASS` por ventana de 3,2 s a 5 Hz, sin necesidad de GPU ni de enviar el vídeo a la nube.
+- Herramienta de apoyo en consulta de fisioterapia: el terapeuta sube un vídeo y obtiene un desglose temporal de la calidad del movimiento junto a una referencia angular separada, con CSV/JSON que documentan desacuerdos para revisión manual.
+- Adaptación a nuevos ejercicios en segundos: dado un conjunto etiquetado de repeticiones correctas e incorrectas de otro ejercicio de brazo, se reentrena el clasificador sobre las 118 características y se exporta como `.npz` para `finetune.py`.
+- Auditoría de pipeline de visión: como el modelo expone el esqueleto superpuesto y las características con nombre, sirve para depurar problemas de detección de pose (oclusión, cámara mal angulada) antes de escalar a modelos más grandes.
+- Investigación en reconocimiento de acciones basado en esqueleto: línea base de referencia (357 parámetros, F32, 2,66 kB) frente a la que medir arquitecturas más complejas en el mismo cohorte y protocolo LOPO.
+- Despliegue en dispositivos de borde: el coste de inferencia es mínimo, por lo que encaja en Raspberry Pi, navegador o incluso dentro de la propia aplicación móvil del paciente.
+- Formación de fisioterapeutas: el Playground permite visualizar cómo se etiqueta el movimiento y qué características del esqueleto influyen en la decisión, útil para explicar criterios de evaluación.
 
 ## Benchmarks y rendimiento
-
-Resultados declarados por el autor en el `model-index` de la model card (etiqueta `verified: false` en todas las métricas). Conjunto: Cohorte de rehabilitación de hombro, 4 pacientes, 8 vídeos únicos, 631 ventanas, validación LOPO.
+Resultados declarados por el autor en el model-index (no verificados: `verified: false`). Cohorte: Shoulder Rehab Cohort (4 pacientes, 8 vídeos únicos, 631 ventanas, validación LOPO).
 
 | Metrica | Valor |
 |---|---|
-| Balanced accuracy media por pliegue LOPO (%) | 72,19 |
-| Balanced accuracy agrupada LOPO (%) | 75,80 |
-| Accuracy agrupada LOPO (%) | 85,10 |
-| Macro-F1 agrupado LOPO | 0,7318 |
+| Exactitud equilibrada media por pliegue (LOPO, %) | 72,19 |
+| Exactitud equilibrada agrupada (LOPO, %) | 75,80 |
+| Exactitud agrupada (LOPO, %) | 85,10 |
+| Macro-F1 agrupado (LOPO) | 0,7318 |
 
-No se han publicado resultados de benchmarks en la información disponible para tareas estándar (MMLU, HumanEval, GSM8K, etc.), porque el modelo no cubre esas tareas. La comprobación con datos públicos reportada en la model card indica un AUC de 0,69 a 0,80 en sujetos excluidos del entrenamiento, sin detallar el conjunto ni la metodología completa.
+Datos adicionales del autor fuera del model-index: en datos públicos, un clasificador reentrenado sobre estas características separó repeticiones correctas de incorrectas con AUC de 0,69 a 0,80 en personas excluidas del entrenamiento.
 
 ## Requisitos de hardware
-
-- Inferencia en CPU: el modelo tiene 2,66 kB de peso y opera sobre características precalculadas; no requiere GPU.
-- La extracción de pose 2D (MediaPipe) es la parte más costosa del pipeline y determina los requisitos reales; debe ejecutarse en CPU o GPU según el flujo de vídeo.
-- GPU recomendadas: no aplica al clasificador. La extracción de pose puede beneficiarse de cualquier GPU consumer (RTX 3050 o superior), aunque no se documentan requisitos concretos.
-- Cabe en cualquier GPU consumer y en equipos sin GPU; el límite práctico es el coste de decodificación de vídeo y de inferencia de pose.
-- Opciones de despliegue: Python con `ml2d.py` y `pipeline.py`; espacio de Hugging Face; reentrenamiento en el navegador. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo de texto.
-- Latencia y throughput: no disponibles de forma explícita; el muestreo del espacio es de 5 Hz (0,2 s por muestra) y cada ventana cubre 3,2 s con avance de 0,8 s.
+- VRAM: no disponible; el modelo no requiere GPU. Los pesos ocupan 2.660 bytes en F32 y la inferencia es un producto matricial pequeño sobre 118 características.
+- GPU recomendadas: no aplica. Funciona íntegramente en CPU.
+- GPU de consumo: irrelevante; cabe en cualquier CPU moderna e incluso en dispositivos embebidos. El coste dominante es la detección de pose con MediaPipe y la descodificación del vídeo.
+- Opciones de despliegue: scripts locales del repositorio (`ml2d.py`, `pipeline.py`, `finetune.py`), el Space RehabMotion Playground en Hugging Face, y ejecución en el navegador para el reentrenamiento sin subida de datos. No hay integración documentada con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador lineal).
+- Latencia y throughput: no disponible. El muestreo es fijo a 5 Hz (0,2 s por muestra) y cada ventana cubre 3,2 s con avance de 0,8 s, pero no se publican mediciones de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para una comparativa cuantitativa con otros clasificadores de calidad de ejercicio basados en pose 2D. Como referencias cualitativas de la misma categoría:
+| Modelo | Tipo | Parametros | Entrada | Contexto / ventana | Metrica reportada | Licencia |
+|---|---|---|---|---|---|---|
+| RehabMotion Lite 2D (este) | Regresion logistica | 357 (clasificador) | 118 caracteristicas de pose 2D | Ventana de 16 poses (3,2 s) | Exactitud agrupada 85,1 %; macro-F1 0,7318 (LOPO, 4 pacientes, 631 ventanas) | Apache-2.0 |
+| ST-GCN (alternativa tipica) | GNN temporal sobre esqueletos | No disponible | Grafo de esqueleto 3D | Variable | No disponible | MIT (segun repositorio original) |
+| MotionBERT (alternativa tipica) | Transformer sobre poses | No disponible | Poses 2D corregidas a 3D | No disponible | No disponible | MIT (segun repositorio original) |
+| MediaPipe Pose (dependencia) | CNN/MLP de deteccion de pose | No disponible | Pixeles de video | Por fotograma | No disponible | Apache-2.0 |
 
-| Modelo | Tipo | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| RehabMotion Lite 2D (este) | Regresión logística sobre características cinemáticas | Ventanas de pose 2D (MediaPipe/H36M) | Apache 2.0 con etiqueta `research-only` | Hugging Face |
-| Clasificadores ST-GCN / PoseC3D | Redes de grafos espacio-temporales | Esqueletos 2D o 3D | Varía según implementación | Repositorios públicos |
-| Modelos de calidad de ejercicio con vídeo (3D-CNN, transformers de vídeo) | Redes profundas | Fotogramas de vídeo o pose 3D | No disponible | No disponible |
-
-Las redes ST-GCN y PoseC3D suelen requerir GPU y más datos de entrenamiento, mientras que este modelo prioriza tamaño (2,66 kB) y ejecución en CPU. No se dispone de parámetros, contexto ni resultados comparables de esas alternativas en la información disponible.
+No se han publicado comparativas directas entre este modelo y alternativas en la informacion disponible; las filas de ST-GCN, MotionBERT y MediaPipe figuran solo como referencia de categoria, sin datos verificados en esta ficha.
 
 ## Limitaciones y advertencias
-
-- Las etiquetas `FAIL`, `NEAR` y `PASS` miden la concordancia con una referencia de vídeo; el propio autor advierte de que no establecen calidad clínica del ejercicio.
-- Cohorte de entrenamiento muy pequeña: 4 pacientes, 8 vídeos y 631 ventanas, con validación LOPO. La generalización a otros pacientes, cámaras y ejercicios no está demostrada.
-- Solo los ejercicios de Codman y de palo tienen etiquetas de referencia del estudio; las mediciones de abducción, escalada de pared y rotación externa son descriptivas.
-- La etiqueta `research-only` acompaña a la licencia Apache 2.0; conviene revisar el alcance previsto antes de un uso comercial o clínico.
-- Depende de la calidad de la estimación de pose 2D (MediaPipe); oclusiones, ángulos de cámara adversos o ropa que interfiera degradan las características de entrada.
-- La entrada es de una sola vista 2D, por lo que la profundidad y la rotación del hombro se infieren de forma aproximada.
-- Riesgo de alucinación no aplicable en su sentido habitual por ser un clasificador; el riesgo equivalente es la sobreconfianza en ventanas ambiguas.
-- La información de idioma es `en`; no se documenta soporte multilingüe.
-- Resultados de benchmarks no verificados (`verified: false` en el `model-index`).
+- Cohorte de evaluacion muy pequeno: 4 pacientes, 8 vídeos únicos y 631 ventanas. La exactitud equilibrada media LOPO (72,19 %) es sensible al número de pliegues y no debe extrapolarse a poblaciones clínicas generales.
+- Etiquetas con semantica acotada: `FAIL`, `NEAR` y `PASS` describen acuerdo con una referencia de vídeo, no calidad clínica del ejercicio. El propio autor lo advierte de forma explícita; no use el modelo para decisiones clínicas.
+- Solo hay etiquetas de referencia de estudio para los ejercicios Codman y de palo (`pulley`). Otras medidas (abducción, trepa a la pared, rotación externa) son descriptivas.
+- El modelo consume poses 2D ya extraídas; errores de MediaPipe (oculsión, ángulo de cámara, iluminación, ropa) se propagan directamente a las características y a la etiqueta.
+- Etiqueta `research-only` junto a licencia Apache-2.0: la licencia permite uso comercial, pero la etiqueta del autor apunta a uso de investigación. Conviene aclararlo con el autor antes de un despliegue en producto.
+- Sesgos geograficos, demograficos o de fisiotipo: no se documenta composición demográfica del cohorte ni análisis de sesgo; con n=4 no es posible medir subgrupos.
+- Idioma: la documentación y las etiquetas están en inglés; el modelo no procesa texto, por lo que no hay soporte multilingüe real más allá de la interfaz.
+- Riesgo de sobreajuste al pequeño cohorte de 4 pacientes; el AUC de 0,69-0,80 en datos públicos refuerza que la generalización es modesta.
+- El recuento de parámetros y los resultados de benchmark están marcados como no verificados (`verified: false`).
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/quynhphuong1209/pose-logistic-regression-2d
-- Repositorio de la variante RehabMotion-Lite-2D: https://huggingface.co/quynhphuong1209/RehabMotion-Lite-2D
-- Pesos (`model.safetensors`): https://huggingface.co/quynhphuong1209/RehabMotion-Lite-2D/resolve/main/model.safetensors
-- Demo interactiva (Space): https://huggingface.co/spaces/quynhphuong1209/RehabMotion-Playground
-- Entrenamiento en el navegador: https://quynhphuong1209-rehabmotion-playground.static.hf.space/index.html#train
-- GIF de demostración: https://huggingface.co/quynhphuong1209/RehabMotion-Lite-2D/resolve/main/motion.gif
-- Diagrama de esqueleto: https://huggingface.co/quynhphuong1209/RehabMotion-Lite-2D/resolve/main/skeleton.png
-- Guía técnica (GUIDE.md): https://huggingface.co/quynhphuong1209/RehabMotion-Lite-2D/blob/main/GUIDE.md
-- Guía de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Modelo relacionado (repo RehabMotion-Lite-2D): https://huggingface.co/quynhphuong1209/RehabMotion-Lite-2D
+- Demo en vivo (Space): https://huggingface.co/spaces/quynhphuong1209/RehabMotion-Playground
+- Entrenamiento en navegador: https://quynhphuong1209-rehabmotion-playground.static.hf.space/index.html#train
+- Pesos: https://huggingface.co/quynhphuong1209/RehabMotion-Lite-2D/resolve/main/model.safetensors
+- Guía técnica y reproducibilidad (BibTeX): `GUIDE.md` dentro del repositorio del modelo

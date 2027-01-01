@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/AlgoDriveAI__Inferno-Exp-1.0",
+  "slug": "slm-records-algodriveai__inferno-exp-1-0",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/AlgoDriveAI__Inferno-Exp-1.0",
+  "created_at": "2026-12-31T21:19:19.000Z",
+  "updated_at": "2026-12-31T21:19:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "inferno",
+    "text-generation",
+    "small-language-model",
+    "gqa",
+    "custom_code",
+    "arithmark",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 76163200,
+  "parameters_human": "76.2M",
+  "storage_bytes": 305154699,
+  "storage_human": "305 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Arithmetic word problems (continuation log-likelihood)",
+      "dataset": "ArithMark 3.0",
+      "metric": "Length-normalized accuracy",
+      "value": 54.2
+    },
+    {
+      "task": "Arithmetic word problems (continuation log-likelihood)",
+      "dataset": "ArithMark 3.0",
+      "metric": "Raw continuation accuracy",
+      "value": 54.2
+    },
+    {
+      "task": "Integer arithmetic (continuation log-likelihood)",
+      "dataset": "ArithMark 2.0",
+      "metric": "Accuracy (overall)",
+      "value": 67.32
+    },
+    {
+      "task": "Integer arithmetic (continuation log-likelihood)",
+      "dataset": "ArithMark 2.0",
+      "metric": "Accuracy (1 operator)",
+      "value": 95.04
+    },
+    {
+      "task": "Integer arithmetic (continuation log-likelihood)",
+      "dataset": "ArithMark 2.0",
+      "metric": "Accuracy (2 operators)",
+      "value": 46.93
+    },
+    {
+      "task": "Integer arithmetic (continuation log-likelihood)",
+      "dataset": "ArithMark 2.0",
+      "metric": "Accuracy (3 operators)",
+      "value": 28.6
+    },
+    {
+      "task": "Commonsense sentence completion",
+      "dataset": "HellaSwag",
+      "metric": "Normalized accuracy (0-shot)",
+      "value": 27.46
+    },
+    {
+      "task": "Science question answering",
+      "dataset": "ARC-Easy",
+      "metric": "Normalized accuracy (0-shot)",
+      "value": 40.24
+    },
+    {
+      "task": "Science question answering",
+      "dataset": "ARC-Challenge",
+      "metric": "Normalized accuracy (0-shot)",
+      "value": 24.66
+    },
+    {
+      "task": "Physical commonsense reasoning",
+      "dataset": "PIQA",
+      "metric": "Normalized accuracy (0-shot)",
+      "value": 56.58
+    }
+  ],
+  "sources": []
+}

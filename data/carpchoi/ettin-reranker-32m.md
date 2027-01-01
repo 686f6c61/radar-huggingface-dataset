@@ -2,113 +2,113 @@
 
 ## Resumen
 
-CarpChoi/ettin-reranker-32m es un cross-encoder de reordenamiento (reranker) ultraligero de 32,0 millones de parametros, desarrollado por el usuario CarpChoi sobre el encoder jhu-clsp/ettin-encoder-32m. Su funcion es puntuar pares consulta-documento para reordenar los resultados de una primera fase de recuperacion (tipicamente BM25), un componente habitual en pipelines de busqueda y RAG.
+CarpChoi/ettin-reranker-32m es un modelo cross-encoder de reordenamiento (reranker) de frases, derivado del encoder Ettin-32m de JHU-CLSP (Johns Hopkins University Computational Linguistics and Speech Processing Lab). Con 32 millones de parámetros, está diseñado para la segunda etapa de pipelines de recuperación de información: recibe una consulta y un documento candidato y devuelve una puntuación de relevancia calibrada. Su arquitectura ModernBERT permite ventanas de contexto largas, algo poco habitual en modelos de su tamaño.
 
-El modelo emplea arquitectura ModernBERT con soporte de contexto largo (hasta 1024 tokens en inferencia) y se entrena mediante destilacion de conocimiento desde un ensamble de dos teachers de mayor tamano, junto con una segunda fase centrada en QA de contexto largo y un "model soup" en el espacio de pesos. Su relevancia actual reside en que ofrece calidad de reordenamiento cercana a modelos 5 veces mayores (149,6M de parametros) con una huella minima, lo que lo hace desplegable en CPU o GPU muy modestas.
+Su relevancia radica en la combinación de tamaño mínimo (apto para CPU y GPUs de gama baja) con soporte de instrucciones en el reordenamiento, cuantización INT8/ONNX y probabilidades calibradas, lo que facilita su integración en sistemas RAG y motores de búsqueda con requisitos estrictos de latencia y coste. Está publicado bajo licencia Apache 2.0, aunque solo tiene soporte declarado para inglés y su adopción en el Hub es todavía incipiente (108 descargas, 0 likes en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder) como cross-encoder |
-| Parametros totales | 32.031.361 (32,0M) |
+| Arquitectura | ModernBERT (encoder transformer, cross-encoder) |
+| Parametros totales | 32.031.361 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (inferencia) / 576 tokens (entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos safetensors; cuantizaciones GGUF/ONNX no documentadas) |
+| Longitud de contexto | no disponible (etiquetado como long-context) |
+| Tipos de cuantizacion | INT8 (ONNX), safetensors en precisión original no disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (library_name: sentence-transformers) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-Cross-encoder basado en jhu-clsp/ettin-encoder-32m, un encoder ModernBERT de 32M de parametros, afinado con tarea de ranking (pipeline text-ranking). El entrenamiento se organiza en dos etapas de curriculum seguido de un Model Soup en el espacio de pesos.
+El modelo se construye sobre jhu-clsp/ettin-encoder-32m, un encoder de la familia ModernBERT con 32 millones de parámetros. Como cross-encoder de reordenamiento, procesa conjuntamente la consulta y el documento candidato en una única pasada para producir una puntuación de relevancia, a diferencia de los bi-encoders que generan embeddings independientes. La model card menciona soporte de instrucciones de reordenamiento (instruction-following) y probabilidades calibradas, orientado a benchmarks como NanoBEIR, MTEB, FollowIR, CoREB y HUME.
 
-La etapa 1 realiza destilacion de conocimiento y learning-to-rank con dos teachers de distinta arquitectura (Alibaba-NLP/gte-reranker-modernbert-base y mixedbread-ai/mxbai-rerank-base-v1), calibrados por Z-score, usando Soft-ListNet KL multi-temperatura y una perdida de margen Smooth-L1 ponderada por NDCG. La etapa 2 incorpora un curriculum de contexto largo y QA con pool profundo, empleando los datasets s2orc, reddit-title-body, natural-questions y paq (mas msmarco-bm25, gooaq, hotpotqa y msmarco-co-condenser en el conjunto de tags). Las dos etapas se fusionan con alpha = 0.85, suavizado EMA y una funcion de activacion Identity para evitar ties por saturacion de sigmoid en float32.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se detalla el procedimiento de calibración de probabilidades ni el mecanismo concreto de seguimiento de instrucciones.
 
 ## Capacidades
 
-- Puntuacion de relevancia consulta-documento en modo cross-encoder (reranking).
-- Reordenamiento de una segunda fase sobre resultados de recuperacion dispersa (por ejemplo BM25 Top-100 a Top-10).
-- Manejo de contextos de hasta 1024 tokens para pares parrafo-parrafo.
-- Evaluado zero-shot en 13 dominios de NanoBEIR-en y en el conjunto de reranking de MTEB en ingles.
-- Compatible con la libreria sentence-transformers (clase CrossEncoder), mteb y text-embeddings-inference.
-- No es un modelo generativo: no produce texto ni soporta tool calling, agentes ni razonamiento multi-paso.
+- Reordenamiento de documentos candidatos para consultas de búsqueda (cross-encoder).
+- Generación de puntuaciones de relevancia con probabilidades calibradas.
+- Seguimiento de instrucciones en el reordenamiento (instruction-following reranking).
+- Procesamiento de contexto largo (etiquetado long-context, longitud exacta no disponible).
+- Ejecución con cuantización INT8 y exportación a ONNX para despliegue eficiente.
+- Integración con sentence-transformers y text-embeddings-inference (endpoints_compatible).
+- Soporte declarado únicamente en inglés.
 
 ## Casos de uso
 
-- Busqueda web o corporativa en dos fases: tras recuperar 100-200 candidatos con BM25 o un modelo disperso, el reranker puntua cada par consulta-documento en milisegundos y selecciona los mejores 10.
-- Reordenamiento en pipelines RAG: dado un conjunto de fragmentos recuperados, el modelo prioriza los mas relevantes antes de pasarlos a un LLM generativo, reduciendo ruido en el contexto.
-- Deduplicacion y deteccion de preguntas repetidas: la evaluacion en AskUbuntuDupQuestions (MAP 0,5589) y StackOverflowDupQuestions (MAP 0,4932) lo respalda directamente.
-- Busqueda en documentacion tecnica y cientifica: el entrenamiento con s2orc y SciDocsRR (MAP 0,7264) permite reordenar resumenes y articulos.
-- Preguntas y respuestas sobre Wikipedia: entrenado con natural-questions y paq, adecuado para reordenar pasajes de un corpus enciclopedico amplio (20k de pool).
-- Despliegue en entornos con recursos restringidos: sus 32M de parametros permiten ejecucion en CPU o GPUs integradas, donde los rerankers de cientos de millones de parametros no son viables.
+- Segunda etapa en pipelines RAG: tras una recuperación inicial con BM25 o un bi-encoder, el modelo reordena los 100 candidatos para seleccionar los 10 más relevantes; el NDCG@10 medio de 0,6342 en NanoBEIR-en indica una calidad sólida para su tamaño.
+- Búsqueda documental en aplicaciones con recursos limitados: su tamaño de 32M parámetros permite ejecutarlo en CPU o en una única GPU de gama baja, reduciendo el coste de infraestructura frente a rerankers de cientos de millones de parámetros.
+- Ordenación de resultados en foros y comunidades técnicas: los resultados en AskUbuntuDupQuestions (MAP 0,5878) y StackOverflowDupQuestions (MAP 0,5110) lo hacen útil para detectar preguntas duplicadas o relacionadas.
+- Generación aumentada en entornos con requisitos de latencia estrictos: la cuantización INT8 y ONNX reducen el coste por consulta, adecuado para servicios de búsqueda en tiempo real.
+- Reordenamiento con instrucciones: su naturaleza instruction-following permite ajustar el criterio de relevancia en la propia consulta, aunque los resultados en FollowIR son bajos y requieren validación.
+- Filtrado en bases de conocimiento científicas: resultados como SciFact (NDCG@10 de 0,7884) y HotpotQA (0,8949) en NanoBEIR indican utilidad en dominios con documentación técnica y preguntas multi-salto.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados).
+Datos declarados por el autor (no verificados):
 
-| Conjunto | Metrica | Valor |
-|---|---|---|
-| NanoBEIR-en (13 dominios) | Mean NDCG@10 | 0,6203 |
-| NanoBEIR-en (13 dominios) | Mean MRR@10 | 0,6738 |
-| NanoBEIR-en (13 dominios) | Mean MAP | 0,5423 |
-| MTEB Reranking (media 3 tareas) | MAP medio | 0,5928 |
-| AskUbuntuDupQuestions | MAP | 0,5589 |
-| SciDocsRR | MAP | 0,7264 |
-| StackOverflowDupQuestions | MAP | 0,4932 |
-
-| Dominio NanoBEIR-en | NDCG@10 |
+| Conjunto / metrica | Valor |
 |---|---|
-| NanoClimateFEVER | 0,3334 |
-| NanoDBPedia | 0,6425 |
-| NanoFEVER | 0,8895 |
-| NanoFiQA2018 | 0,4903 |
-| NanoHotpotQA | 0,9017 |
-| NanoMSMARCO | 0,6475 |
-| NanoNFCorpus | 0,3136 |
-| NanoNQ | 0,6805 |
-| NanoQuoraRetrieval | 0,8897 |
-| NanoSCIDOCS | 0,3382 |
-| NanoArguAna | 0,5974 |
-| NanoSciFact | 0,7876 |
-| NanoTouche2020 | 0,5519 |
-
-Segun el autor, el modelo supera a cross-encoder/ms-marco-MiniLM-L6-v2 (0,6217) en 5 de los 13 dominios y empata o supera al teacher ModernBERT de 149,6M (0,6561) en 1 de los 13 dominios, usando el 21,4 % de los parametros del teacher.
+| NanoBEIR-en Macro Average NDCG@10 (BM25 R@100 -> Top-10) | 0,6342 |
+| NanoBEIR-en Macro Average MRR@10 | 0,6925 |
+| NanoBEIR-en Macro Average MAP | 0,5546 |
+| NanoClimateFEVER NDCG@10 | 0,3390 |
+| NanoDBPedia NDCG@10 | 0,6254 |
+| NanoFEVER NDCG@10 | 0,9245 |
+| NanoFiQA2018 NDCG@10 | 0,5124 |
+| NanoHotpotQA NDCG@10 | 0,8949 |
+| NanoMSMARCO NDCG@10 | 0,6594 |
+| NanoNFCorpus NDCG@10 | 0,3049 |
+| NanoNQ NDCG@10 | 0,7072 |
+| NanoQuoraRetrieval NDCG@10 | 0,9320 |
+| NanoSCIDOCS NDCG@10 | 0,3620 |
+| NanoArguAna NDCG@10 | 0,6009 |
+| NanoSciFact NDCG@10 | 0,7884 |
+| NanoTouche2020 NDCG@10 | 0,5942 |
+| AskUbuntuDupQuestions MAP@1000 | 0,5878 |
+| SciDocsRR MAP@1000 | 0,7495 |
+| StackOverflowDupQuestions MAP@1000 | 0,5110 |
+| NevIR Paired Accuracy | 0,2249 |
+| BuiltBenchReranking MAP@1000 | 0,6600 |
+| ColDeRReranking NDCG@10 | 0,2726 |
+| ERESSReranking NDCG@5 | 0,7786 |
+| Core17InstructionRetrieval p-MRR (FollowIR) | 0,0066 |
+| News21InstructionRetrieval p-MRR (FollowIR) | -0,0082 |
+| Robust04InstructionRetrieval p-MRR (FollowIR) | -0,0809 |
+| HUMECore17InstructionReranking MAP@1000 | 0,9917 |
+| HUMENews21InstructionReranking MAP@1000 | 0,9860 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,13 GB en fp32 y 0,065 GB en fp16/bf16 solo para pesos; el pico real depende del batch y de la longitud de los pares (hasta 1024 tokens).
-- Cabe en cualquier GPU consumer, incluso en GPU integradas y en CPU de sobremesa.
-- GPU recomendadas: cualquiera con mas de 1 GB de memoria; A100/H100 no son necesarias y estarian sobredimensionadas.
-- Opciones de despliegue: sentence-transformers (CrossEncoder), mteb, text-embeddings-inference y servidores compatibles con endpoints de Hugging Face.
-- Latencia y throughput: no disponibles en la informacion proporcionada; con 32M de parametros se espera ejecucion en el orden de milisegundos por par en CPU, pero no hay mediciones publicadas.
+- Inferencia en FP32: aproximadamente 128 MB de pesos (32M parámetros), con decenas o cientos de MB adicionales según el tamaño del lote; ejecuta en CPU de forma viable.
+- Con cuantización INT8/ONNX: los pesos se reducen a decenas de MB, lo que facilita despliegues en contenedores pequeños.
+- GPU: cabe en cualquier GPU de consumo, incluso integradas; no requiere A100, H100 ni RTX 4090, aunque estas aceleran el procesamiento de lotes grandes.
+- Despliegues: sentence-transformers (Python), ONNX Runtime, text-embeddings-inference (endpoints_compatible) y vLLM/llama.cpp/TGI no están confirmados como soportados en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | NanoBEIR-en NDCG@10 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| CarpChoi/ettin-reranker-32m | 32,0M | 1024 | 0,6203 | Apache-2.0 | Hugging Face |
-| cross-encoder/ms-marco-MiniLM-L6-v2 | no disponible en la informacion | no disponible | 0,6217 (declarado por el autor) | no disponible | Hugging Face |
-| Alibaba-NLP/gte-reranker-modernbert-base | 149,6M (segun el autor) | no disponible | 0,6561 (declarado por el autor) | no disponible | Hugging Face |
-| baseline BM25 | no disponible | no disponible | no disponible | — | — |
+| CarpChoi/ettin-reranker-32m | 32M | no disponible (long-context) | Apache 2.0 | Hugging Face (108 descargas) | Cross-encoder con INT8/ONNX; solo ingles |
+| jhu-clsp/ettin-encoder-32m | 32M | no disponible | no disponible | Hugging Face | Modelo base; encoder, no reranker |
+| Otros rerankers tipo BGE/MiniLM | decenas de millones a cientos de millones | variable | variable | Hugging Face | Comparativa cuantitativa no disponible en la información proporcionada |
 
-Nota: los valores de los modelos comparados proceden del propio autor del modelo; no se han verificado de forma independiente. Las cuantizaciones GGUF y otras alternativas ligeras no se han documentado en la informacion disponible.
+No se han publicado en la información disponible comparaciones directas con otros rerankers de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evaluacion en castellano u otros idiomas.
-- No es un modelo generativo: no responde preguntas ni redacta texto, solo puntua relevancia.
-- Riesgo de mal ranking en dominios muy alejados de los datos de entrenamiento; los NDCG@10 mas bajos (NanoNFCorpus 0,3136, NanoClimateFEVER 0,3334, NanoSCIDOCS 0,3382) muestran debilidad en corpus tecnicos y cientificos complejos.
-- Los resultados de benchmarks son declarados por el autor y marcados como no verificados.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no documenta las licencias de los datasets de entrenamiento, lo que puede ser un caveat para produccion.
-- El modelo usa activacion Identity sobre el logit bruto; cualquier post-procesado que espere sigmoid debe aplicarlo externamente.
-- Repositorio muy reciente (creado el 2026-12-26) y con 72 descargas; el soporte comunitario y el mantenimiento son incipientes.
+- Solo soporta inglés; no se recomienda para contenido en castellano u otros idiomas.
+- Los resultados de instruction-following en FollowIR son muy bajos (p-MRR cercano a cero o negativo en News21 y Robust04), lo que indica que el seguimiento de instrucciones no está resuelto.
+- Los benchmarks presentados son declarados por el autor y no están verificados en el Hub.
+- Riesgo de alucinación no aplicable en sentido generativo (es un reranker), pero la calibración de probabilidades no está documentada.
+- No se dispone de información sobre sesgos, datos de entrenamiento ni longitud de contexto exacta.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de validación externa aconseja evaluar en tareas propias antes de producción.
+- Posible dependencia de la calidad de la primera etapa de recuperación (BM25 o bi-encoder) para obtener candidatos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CarpChoi/ettin-reranker-32m
+- Hugging Face: https://huggingface.co/CarpChoi/ettin-reranker-32m
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
-- Teacher 1: https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base
-- Teacher 2: https://huggingface.co/mixedbread-ai/mxbai-rerank-base-v1
-- Conjunto de evaluacion: https://huggingface.co/datasets/sentence-transformers/NanoBEIR-en
-- Libreria mteb: https://github.com/embeddings-benchmark/mteb
+- NanoBEIR: https://huggingface.co/datasets/sentence-transformers/NanoBEIR-en

@@ -1,107 +1,119 @@
 # TraceofLight/SC117-Qwen4-35B-A3B-abliterated-CJKGate-UD-Q4_K_XL-Basalt
 
 ## Resumen
-SC117-Qwen4-35B-A3B-abliterated-CJKGate-UD-Q4_K_XL-Basalt es un empaquetado en formato Basalt derivado de SC117/Qwen4-35B-A3B-abliterated-UD-GGUF, publicado por TraceofLight. Se trata de un modelo base Qwen4-35B-A3B (arquitectura MoE, 35.000 millones de parámetros) con las capas de seguridad eliminadas mediante "abliteration", orientado a respuestas sin rechazos y a un uso multilingüe en coreano, japonés, chino e inglés.
 
-Su principal aportación técnica es el reemplazo de la cabeza de salida (`lm_head`) por una variante denominada CJKGate (procedente de Huihui-Qwen4-35B-A3B-abliterated-CJKGate v0.1.2), que integra un LoRA de corrección multilingüe destinado a reducir la fuga de idioma (mezcla de scripts latinos o extranjeros en respuestas CJK). Adicionalmente sustituye la tabla n-gramática (PLE) IQ4_NL por la versión Q8_0 de Unsloth, cuantiza los expertos por capas con una mezcla de Q4_K, Q5_K y Q6_K, e incluye un borrador de decodificación especulativa DFlash2 junto con MTP.
+SC117-Qwen4-35B-A3B-abliterated-CJKGate-UD-Q4_K_XL-Basalt es un paquete de inferencia en formato Basalt del modelo Qwen4-35B-A3B abliterado, publicado por TraceofLight. Parte de los pesos de SC117/Qwen4-35B-A3B-abliterated-UD-GGUF y sustituye la cabeza de salida (`lm_head`) por la cabeza CJKGate, un ajuste orientado a reducir la fuga de idioma en respuestas en coreano, japones y chino, ademas de reemplazar la tabla n-gram (PLE) IQ4_NL por la tabla Q8_0 de Unsloth.
 
-El modelo se distribuye en un único archivo Basalt de 46,21 GiB compatible con el motor Basalt v0.12.0, incluye torre de visión oficial y se publica bajo licencia Apache 2.0. Es relevante para quienes necesitan inferencia local de un MoE grande con soporte de imagen y texto y control específico del leakage de idioma CJK. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+El modelo es un MoE de Qwen4 con 35B parametros totales y 3B activos, cuantizado en un tier UD-Q4_K_XL (v3.5) con cuantizacion variable por capas de expertos y capas densas y cabeza de salida en Q8_0. Incluye torre de vision oficial (pipeline image-text-to-text), decodificacion especulativa con draft DFlash2 y MTP, y se distribuye en un unico archivo `.basalt` de 46,21 GiB para el motor Basalt v0.12.0.
+
+Su relevancia es practica: demuestra que un ajuste de la cabeza de salida puede reducir drásticamente el mezclado de idiomas en modelos abliterados multilingues (hasta un 95 % menos de fugas en japones con thinking activado) sin degradar de forma significativa el rendimiento en tareas de razonamiento, matematicas o instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) Qwen4-35B-A3B, con torre de visión oficial y head Qwen4 MoE |
-| Parametros totales | 35B (según nomenclatura oficial Qwen4-35B-A3B) |
-| Parametros activos | 3B (según nomenclatura oficial Qwen4-35B-A3B) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | Q4_K_XL (UD) en formato Basalt: capas densas Q8_0, expertos por capa con gate/up y down en Q4_K/Q5_K/Q6_K (ver tabla), cabeza de salida CJKGate Q8_0 + INT8, tabla PLE Q8_0 |
-| Idiomas soportados | ko, ja, zh, en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (`.basalt`), empaquetado a partir de GGUF |
-
-Detalle de cuantización de expertos por capa (tomado de la model card):
-
-| Capas | gate / up | down |
-|---|---|---|
-| 0-15 | Q4_K | Q5_K |
-| 16-23 | Q4_K | Q6_K |
-| 24-39 | Q5_K | Q6_K |
+| Arquitectura | Transformer MoE (Qwen4), con capas de expertos dispersos y capas densas; torre de vision oficial |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Expertos: Q4_K/Q5_K (gate/up) y Q5_K/Q6_K (down) segun capa; capas densas Q8_0; cabeza de salida CJKGate Q8_0 + INT8; tabla PLE Q8_0 |
+| Idiomas soportados | Coreano (ko), japones (ja), chino (zh), ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Basalt (archivo unico `.basalt`, 46,21 GiB) |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token (según la nomenclatura oficial), orientada a decodificación autoregresiva y con torre de visión para entrada imagen-texto. Sobre esta base, el autor realizó una ablación de rechazos ("abliterated") a partir de las pesas de SC117 y ajustó la cabeza de salida a una variante CJKGate: un `lm_head` con un LoRA multilingüe fusionado (procedente de LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA) diseñado para reducir la mezcla de idiomas.
 
-El empaquetado Basalt sustituye la tabla PLE (n-gram) IQ4_NL por la versión Q8_0 de Unsloth, mantiene un esquema híbrido de cuantización por capas (capas densas en Q8_0, capas expertas en Q4_K–Q6_K) y añade un borrador de decodificación especulativa DFlash2 junto con MTP (multiple token prediction) para acelerar la generación. No se han publicado datos específicos del conjunto de entrenamiento (número de tokens, composición del corpus ni uso de RLHF/DPO) en la información proporcionada.
+La base es Qwen4-35B-A3B, un modelo de mezcla de expertos con 35B parametros totales y 3B activados por token. El paquete distribuye los pesos con cuantizacion dependiente de la capa: las capas 0-15 usan Q4_K en gate/up y Q5_K en down, las capas 16-23 Q4_K/Q6_K y las capas 24-39 Q5_K/Q6_K, con las capas densas en Q8_0. La cabeza de salida se sustituye por la CJKGate (v0.1.2 de Huihui-Qwen4-35B-A3B-abliterated-CJKGate), construida integrando el LoRA de correccion multilingue LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA, y la tabla n-gram PLE pasa de IQ4_NL a Q8_0.
+
+Ademas del ajuste de idioma, el paquete incorpora la torre de vision oficial y decodificacion especulativa mediante el draft DFlash2 y MTP (actualizacion de 2026-12-07). No se detalla en la informacion disponible el volumen de tokens, la composicion del dataset ni fases de RLHF/DPO; el proceso de abliteracion se hereda de los pesos de SC117.
 
 ## Capacidades
-- Generación de texto multilingüe en coreano, japonés, chino e inglés.
-- Modo "thinking" (pensamiento extendido) configurable, activable y desactivable en la generación.
-- Entrada multimodal imagen-texto (pipeline `image-text-to-text`), con torre de visión oficial.
-- Capacidades de razonamiento multi-paso y respuesta técnica (la model card indica que los resultados de capacidad están pendientes de actualizar).
-- Respuestas sin rechazos de contenido ("abliterated", orientado a uso "uncensored").
-- Reducción de fuga de idioma (leakage) en respuestas CJK gracias a la cabeza CJKGate.
-- Decodificación especulativa con borrador DFlash2 y MTP para reducir latencia.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no confirmado explícitamente en la información proporcionada.
+
+- Generacion de texto, razonamiento y matematicas en los cuatro idiomas declarados (coreano, japones, chino e ingles).
+- Modo thinking activable y desactivable para razonamiento extendido.
+- Entrada de imagen y texto (pipeline image-text-to-text) mediante la torre de vision oficial.
+- Reduccion especifica de fugas de idioma en respuestas en CJK, con medidas de fugas por cada 10.000 caracteres.
+- Generacion cuantizada con cuantizacion variable por capas y decodificacion especulativa para mejorar el throughput.
+- Respuestas sin filtros de censura propios de la alineacion, al tratarse de pesos abliterados.
+- Soporte de tool calling y modo agente: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Asistente conversacional local en coreano, japonés o chino: el modelo reduce drásticamente la fuga de palabras en script latino o extranjero dentro de respuestas CJK, por lo que es adecuado para productos orientados a usuarios hindi/ja/zh que exigen respuestas idiomáticamente limpias.
-- Generación de contenido técnico con modo "thinking" desactivado: en escenarios donde la latencia y la consistencia de idioma importan (documentación, soporte, guiones), la ganancia medida en fugas (por ejemplo, 65,8 → 2,5 por 10.000 caracteres en coreano con thinking activado) reduce la corrección post-generación.
-- Análisis de imagen y texto en aplicaciones de escritorio: con la torre de visión oficial, permite describir capturas, clasificar imágenes o extraer texto de documentos en un entorno de inferencia local.
-- Despliegue en servidor propio con motor Basalt: el formato `.basalt` está optimizado para Basalt v0.12.0, lo que simplifica la carga del empaquetado cuantizado y de la decodificación especulativa.
-- Redacción creativa y de ficción sin filtros de contenido: el modelo está ablacionado para no rechazar solicitudes, útil en flujos editoriales donde los guardarraíles del modelo base resultan limitantes (siempre con supervisión humana).
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el trade-off de calidad vs. velocidad entre Q4_K_XL (UD) y otras cuantizaciones (Q5, Q8) en el mismo motor, dado que la model card documenta las métricas de fuga de idioma frente a la versión sin CJKGate.
-- Prototipado de asistentes bilingües o trilingües: al incluir explícitamente ko/ja/zh/en, permite construir demos de atención al cliente en esas combinaciones sin reentrenar.
+
+- Atencion al cliente multilingue en coreano, japones y chino: la cabeza CJKGate reduce el mezclado de palabras en latin o en otros alfabetos (por ejemplo, de 121,2 a 4,3 fugas por 10.000 caracteres en japones con thinking activado), lo que reduce la correccion manual en respuestas producidas automaticamente.
+- Procesamiento de documentos CJK con OCR e interpretacion de imagenes: la torre de vision permite extraer contenido de capturas o facturas y responder en el idioma del documento sin injerencias.
+- Generacion de codigo y asistencia tecnica en entornos de desarrollo: se apoya en el comportamiento del MoE de 3B activos y en las puntuaciones de MMLU-Pro (0,773) e IFEval (0,871 strict), usables en pipelines de autocompletado o revision.
+- Razonamiento matematico y resolucion de problemas: tareas como MATH-500 (0,578) y GSM8K (0,914) permiten integrarlo en tutores o validadores de ejercicios, con modo thinking para problemas complejos.
+- Analisis de imagenes con dialogo posterior: el pipeline image-text-to-text admite preguntas iterativas sobre una imagen, util en soporte tecnico o catalogacion de productos.
+- Despliegue en hardware de consumo con cuantizacion Q4_K/Q5_K: el paquete Basalt de 46,21 GiB encaja en configuraciones con 48 GB de VRAM y permite ejecutarlo en estaciones locales sin recurrir a la nube.
+- Investigacion sobre mezcla de idiomas en modelos abliterados: el paquete sirve como referencia para comparar la tasa de fugas de idioma frente a la salida original de SC117 en el mismo motor.
 
 ## Benchmarks y rendimiento
-La model card no publica resultados de benchmarks académicos convencionales (MMLU, HumanEval, GSM8K, etc.). El único dato cuantitativo disponible se refiere a fuga de idioma (leaks por 10.000 caracteres) medida frente al modelo base SC117 sin CJKGate:
 
-| Idioma de respuesta | Modo thinking | SC117 | Este modelo | Diferencia [IC 95%] |
+Resultados del paquete frente al mismo modelo con la salida original de SC117, medidos con lm-evaluation-harness 0.4.13, thinking off y decodificacion greedy. El autor indica que la comparacion por pregunta emparejada no muestra diferencias significativas.
+
+| Tarea | Metrica | SC117 | Este modelo |
+|---|---|---|---|
+| IFEval (541 preguntas) | prompt / instruction strict | 0,823 / 0,876 | 0,813 / 0,871 |
+| MATH-500 (500) | math_verify | 0,610 | 0,578 |
+| GPQA Diamond (198) | flexible-extract | 0,697 | 0,697 |
+| MMLU-Pro (1.400) | exact match | 0,767 | 0,773 |
+| MMLU-ProX en / ja / ko / zh | exact match | 0,769 / 0,669 / 0,671 / 0,674 | 0,749 / 0,663 / 0,674 / 0,683 |
+| KMMLU-HARD | exact match | 0,385 | 0,388 |
+| HRM8K gsm8k (1.319) | exact match | 0,906 | 0,914 |
+| HRM8K ksm / math / mmmlu / omni_math | exact match | 0,48 / 0,98 / 0,93 / 0,41 | 0,44 / 0,98 / 0,97 / 0,40 |
+
+Fugas de idioma por cada 10.000 caracteres (intervalo 95 % bootstrap sobre prompts):
+
+| Idioma de respuesta | Thinking | SC117 | Este modelo | Diferencia [IC 95 %] |
 |---|---|---|---|---|
-| Coreano | off | 57,3 | 2,8 | −54,5 [−85,8; −30,3] |
-| Coreano | on | 65,8 | 2,5 | −63,3 [−81,9; −46,9] |
-| Japonés | off | 36,7 | 3,7 | −33,0 [−42,3; −25,1] |
-| Japonés | on | 121,2 | 4,3 | −116,9 [−213,2; −63,1] |
-| Chino | off | 1,9 | 0,6 | −1,3 [−2,5; −0,2] |
-| Chino | on | 5,9 | 2,8 | −3,1 [−7,7; +2,4] |
+| Coreano | off | 57,3 | 2,8 | −54,5 [−85,8, −30,3] |
+| Coreano | on | 65,8 | 2,5 | −63,3 [−81,9, −46,9] |
+| Japones | off | 36,7 | 3,7 | −33,0 [−42,3, −25,1] |
+| Japones | on | 121,2 | 4,3 | −116,9 [−213,2, −63,1] |
+| Chino | off | 1,9 | 0,6 | −1,3 [−2,5, −0,2] |
+| Chino | on | 5,9 | 2,8 | −3,1 [−7,7, +2,4] |
 
-El intervalo para chino con thinking activado incluye el cero, por lo que la mejora en ese caso no es estadísticamente significativa. El resto de comparativas de capacidad no están disponibles.
+El intervalo del chino con thinking activado incluye el cero. La etiquetacion automatica se sobre 5.280 fragmentos con un acuerdo del 100 % en la revedicion de 200 muestras.
 
 ## Requisitos de hardware
-- Tamaño del archivo Basalt: 46,21 GiB en disco (formato `.basalt`), por lo que se recomienda reservar ~48–50 GB de almacenamiento.
-- VRAM estimada para inferencia: no disponible de forma oficial; orientativamente, con un MoE de 35B (3B activos) cuantizado en Q4_K_XL en formato Basalt, se necesita alojar los pesos completos en memoria (alrededor de 40–46 GB de VRAM si se carga íntegramente en GPU). Con offloading de expertos a CPU/RAM la VRAM puede reducirse sustancialmente.
-- GPUs recomendadas: GPUs profesionales con ≥48 GB (A100 80GB, H100 80GB, L40S 48GB, RTX A6000 48GB) para carga completa. En GPUs de consumo (RTX 4090 24GB, RTX 5090) no cabe la carga completa; es viable con offloading parcial o configuraciones split.
-- Opciones de despliegue: motor Basalt v0.12.0 (el empaquetado está realizado específicamente para este motor). Otros motores (llama.cpp, vLLM, Ollama, TGI) no están confirmados en la información proporcionada.
-- Latencia y throughput estimados: no disponibles. La decodificación especulativa (borrador DFlash2 + MTP) está integrada para reducirlos, pero no se publican cifras concretas.
-- Ajustes recomendados de generación: temperature 1.0, top_p 0.95, top_k 20, presence_penalty 0, frequency_penalty 0.2.
+
+- VRAM estimada: el archivo pesa 46,21 GiB, por lo que se requiere al menos 48 GB de VRAM para cargarlo completo; con offload parcial a RAM puede ejecutarse en GPU de 24 GB con penalizacion de latencia.
+- GPU recomendadas: A6000, RTX 6000 Ada, L40S, A100 80 GB y H100 como opciones sin compresion adicional; en consumer, RTX 4090 (24 GB) solo con offload, y GPUs con 48 GB como RTX 6000 Ada para carga completa.
+- Opciones de despliegue: el paquete es un archivo `.basalt` que exige el motor Basalt v0.12.0 (https://github.com/jesdga95/basalt). No es compatible directo con llama.cpp, Ollama, vLLM o TGI en este formato; para esos motores habria que recurrir a los GGUF base de SC117 o Unsloth.
+- Decodificacion especulativa: soportada via draft DFlash2 y MTP (actualizacion 2026-12-07), que reduce la latencia respecto a decodificacion autoregresiva.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Configuracion recomendada de generacion: temperature 1.0, top_p 0.95, top_k 20, presence_penalty 0, frequency_penalty 0.2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| SC117-Qwen4-35B-A3B-abliterated-CJKGate-UD-Q4_K_XL-Basalt (este) | 35B MoE (3B activos) | no disponible | Apache 2.0 | Basalt | Cabeza CJKGate, PLE Q8_0, DFlash2+MTP, torre de visión |
-| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B MoE | no disponible | Apache 2.0 | GGUF | Modelo base sin CJKGate; mayores tasas de fuga de idioma |
-| Huihui-Qwen4-35B-A3B-abliterated-CJKGate | 35B MoE | no disponible | no disponible | GGUF | Fuente de la `lm_head` CJKGate; v0.1.2 |
-| Qwen/Qwen4-35B-A3B (oficial) | 35B MoE (3B activos) | no disponible | Apache 2.0 | safetensors/GGUF (no confirmado) | Base con guardarraíles de seguridad y sin cabeceado CJKGate |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B MoE | no disponible | Apache 2.0 | GGUF (Dynamic) | Cuantización dinámica de referencia y tabla PLE Q8_0 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B (3B activos) | no disponible | Apache-2.0 | GGUF en Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B (3B activos) | no disponible | Apache-2.0 | GGUF en Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B (3B activos) | no disponible | Apache-2.0 | Pesos originales en Hugging Face |
+| Qwen4-35B-A3B-abliterated-CJKGate | 35B (3B activos) | no disponible | Apache-2.0 | Modelo de cabeza de salida usado en este paquete |
+
+La diferencia clave de este paquete frente a SC117 es la cabeza CJKGate y la tabla PLE en Q8_0, con un rendimiento equivalente en benchmarks generativos pero con una reduccion de fugas de idioma de entre el 90 % y el 98 % en coreano y japones. Frente a Qwen4-35B-A3B original y Unsloth, este modelo esta abliterado y empaquetado en formato Basalt con decodificacion especulativa; los datos comparativos detallados de aquel modelo no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Al estar "abliterated" (sin rechazos), el modelo puede producir contenido sensible, sesgado o inseguro; se recomienda supervisión humana o filtros externos si se despliega en producción.
-- Sesgos específicos no documentados; no se dispone de auditoría de sesgos en la información proporcionada.
-- Riesgo de alucinación presente como modelo base típico, exacerbado por el modo thinking activado y por la eliminación de guardarraíles.
-- Modo thinking activado en preguntas sobre temas relacionados con Corea, formuladas en japonés o chino: puede derivar en razonamiento interno en coreano. Este comportamiento se hereda de SC117.
-- Los idiomas soportados son solo ko, ja, zh y en; no se incluye castellano de forma explícita, por lo que su calidad en español no está garantizada.
-- La mejora de fuga en chino con thinking activado no es estadísticamente significativa (IC 95% incluye 0).
-- Licencia Apache 2.0 permite uso comercial, pero el empaquetado `.basalt` está pensado para el motor Basalt v0.12.0; su interoperabilidad con otros motores no está confirmada.
-- Tamaño de descarga de 49,6 GB (46,21 GiB en un solo archivo), lo cual complica su despliegue en hardware de consumo sin offloading.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; proyecto muy reciente, por lo que la validación comunitaria es nula.
+
+- Con thinking activado, las preguntas relacionadas con Corea en japones o chino pueden hacer que el razonamiento cambie a coreano; el autor indica que SC117 original presenta el mismo comportamiento.
+- El modelo proviene de pesos abliterados, por lo que carece de las barreras de seguridad del Qwen original y puede generar contenido sensible o inadecuado sin filtros; necesita moderacion propia en produccion.
+- El intervalo de confianza de la reduccion de fugas en chino con thinking activado incluye el cero, por lo que la mejora en chino no es concluyente.
+- El paquete requiere el motor Basalt v0.12.0, no documentado en la informacion proporcionada y limitado en ecosistema frente a llama.cpp o vLLM; el despliegue en produccion depende de la compatibilidad con este formato.
+- La cuantizacion en torno a 4-5 bits por expertos introduce perdida de precision respecto al modelo sin cuantizar; MATH-500 baja de 0,610 a 0,578 frente a SC117.
+- No hay datos de contexto maximo, consumo de memoria en inferencia real ni throughput publicados; hay que medirlos en el entorno de despliegue.
+- La licencia Apache-2.0 cubre el paquete, pero al tratarse de pesos derivados combinados con LoRA y draft externos conviene revisar las condiciones de cada upstream antes de redistribuirlo comercialmente.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/TraceofLight/SC117-Qwen4-35B-A3B-abliterated-CJKGate-UD-Q4_K_XL-Basalt
-- Modelo base: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
-- Cabeza CJKGate (fuente): https://huggingface.co/TraceofLight/Huihui-Qwen4-35B-A3B-abliterated-CJKGate
-- Qwen oficial Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización dinámica y PLE Q8_0 (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- LoRA multilingüe fusionado: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+
+- Paquete en Hugging Face: https://huggingface.co/TraceofLight/SC117-Qwen4-35B-A3B-abliterated-CJKGate-UD-Q4_K_XL-Basalt
+- Modelo base (GGUF abliterado): https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Cabeza de salida CJKGate: https://huggingface.co/TraceofLight/Huihui-Qwen4-35B-A3B-abliterated-CJKGate
+- LoRA multilingue LPFchan: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Draft DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo Qwen original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Motor Basalt: https://github.com/jesdga95/basalt
+- lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
+- README en coreano: https://huggingface.co/TraceofLight/SC117-Qwen4-35B-A3B-abliterated-CJKGate-UD-Q4_K_XL-Basalt/blob/main/README.ko.md

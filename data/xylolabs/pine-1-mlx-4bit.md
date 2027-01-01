@@ -2,69 +2,69 @@
 
 ## Resumen
 
-Pine-1-MLX-4bit es la cuantizacion en 4 bits para MLX de Pine-1, un modelo MoE de Xylolabs derivado de Qwen4-35B-A3B y orientado a razonamiento, codigo y coreano. El modelo lee imagenes, declara una ventana de contexto de 1M tokens y un cabezal MTP nativo. Esta build pesa 36,15 GB y esta pensada para inferencia en Apple Silicon con memoria unificada.
+Pine-1-MLX-4bit es la cuantización a 4 bits en formato MLX del modelo Pine-1, un transformer de tipo Mixture of Experts (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos, desarrollado por Xylolabs a partir de Qwen4-35B-A3B. El modelo está orientado a razonamiento, generación de código y coreano, admite entrada de imágenes, dispone de una ventana de contexto nativa de 1M tokens y un cabezal MTP (multi-token prediction) propio.
 
-El repo incluye ademas los pesos de vision en BF16 (`model-vision.safetensors`) y el cabezal MTP en 8 bits (`model-mtp.safetensors`). Segun la model card, `mlx-lm` en su version actual solo ejecuta texto y no utiliza ninguno de los dos. La cuantizacion 4-bit degrada ligeramente la fidelidad respecto a BF16 (KL medio de 0,01880 y acuerdo top-1 del 93,71 % en WikiText-2, chat y splits held-out).
+La relevancia de esta publicación concreta radica en que es la variante cuantizada para Apple Silicon: el repositorio ocupa 36,15 GB en pesos de 4 bits, frente a los 61,15 GB de la versión de 8 bits y el peso en BF16 del modelo original. La model card reporta una fidelidad de 93,71% en Top-1 y una divergencia media KL de 0,01880 respecto a Pine-1 en BF16, lo que la sitúa como opción razonable para equipos con memoria unificada de 48 GB o más.
 
-Su relevancia ahora radica en que permite ejecutar localmente un MoE de ~35B parametros totales en equipos Apple Silicon con 48 GB o mas de memoria unificada, con el compromiso de calidad documentado frente a las variantes de 8, 6 y 3 bits de la misma familia.
+El repositorio se publicó el 22 de diciembre de 2026, acumula 187 descargas y se distribuye bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), tipo qwen4_moe, con cabezal MTP nativo y modulo de vision |
-| Parametros totales | ~35B (denominacion 35B-A3B del modelo base) |
-| Parametros activos | ~3B (denominacion A3B) |
-| Longitud de contexto | 1M tokens (declarada en la model card) |
-| Tipos de cuantizacion | 4 bits (build MLX); en la familia existen 3, 6 y 8 bits; vision en BF16 y MTP en 8 bits |
-| Idiomas soportados | Coreano destacado; multilingue e ingles implicito en benchmarks; lista oficial no disponible |
-| Licencia | Apache-2.0 (Copyright 2026 Jiyong Youn / Xylolabs Inc.) |
-| Formato de pesos | safetensors (MLX), repo de 36,2 GB |
+| Arquitectura | Transformer MoE con cabezal MTP y codificador de visión (tags: `qwen4_moe`, `qwen4`) |
+| Parametros totales | 35B (35.000 millones, nomenclatura 35B-A3B; alcance del recuento sin verificar) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | 1M tokens |
+| Tipos de cuantizacion | 4-bit en MLX (texto); pesos de visión en BF16; cabezal MTP en 8-bit |
+| Idiomas soportados | No disponible en metadatos; la model card menciona coreano e inglés |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `safetensors` (MLX), con `model-vision.safetensors` y `model-mtp.safetensors` adicionales |
 
 ## Arquitectura y entrenamiento
 
-Pine-1 es un modelo de mezcla de expertos (MoE) de aproximadamente 35B parametros totales y ~3B activos, entrenado por Xylolabs a partir de Qwen4-35B-A3B. Incluye un cabezal de prediccion multi-token (MTP) nativo y soporta entrada de imagenes mediante pesos de vision. La build MLX-4bit cuantiza el modelo de texto a 4 bits, mantiene la vision en BF16 y el MTP en 8 bits; `mlx-lm` ejecuta solo texto y no emplea vision ni MTP.
+Pine-1 es un modelo MoE derivado de Qwen4-35B-A3B, con 35B parámetros totales y 3B activos por token, lo que permite un coste de inferencia comparable a modelos densos de ~3B pese a la capacidad de un modelo de 35B. Incorpora un cabezal nativo de multi-token prediction (MTP), pensado para decodificación especulativa y generación más rápida, además de un módulo de visión separado que permite procesar imágenes. La arquitectura base y el esquema MoE heredan de la familia Qwen4.
 
-Los detalles de composicion del dataset, numero de tokens de entrenamiento, proceso de RLHF/DPO y receta de cuantizacion no estan disponibles en la informacion proporcionada. La model card indica instalar una version concreta de `mlx-lm` desde la pull request 2140 porque las releases publicadas hasta 0.32.2 no reconocen Qwen4.
+Según la model card, el modelo fue entrenado por Xylolabs a partir de Qwen4-35B-A3B para razonamiento, código y coreano. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card incluye una gráfica sobre mezcla lingüística (caracteres chinos en respuestas en coreano), lo que sugiere que se aplicó un ajuste específico para reducir la contaminación interlingüística en coreano.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat.
-- Razonamiento con modo thinking configurable via `reasoning_effort` (`low`, `high`, `xhigh`) y opcion de desactivarlo con `enable_thinking`.
-- Generacion de codigo y resolucion de problemas matematicos (evidenciado por LiveCodeBench v6, HumanEval+, MATH-500 y AIME).
-- Entrada de imagenes mediante el modulo de vision incluido en el repo (aunque `mlx-lm` no lo ejecuta en esta build).
+- Generación de texto y razonamiento multi-paso, con modo "thinking" configurable en tres niveles (`reasoning_effort`: `low`, `high`, `xhigh`) y modo sin razonamiento (`enable_thinking: false`).
+- Generación de código (LiveCodeBench v6, HumanEval+ reportados en la model card).
+- Matemáticas y problemas competitivos (AIME 2026, MATH-500).
+- Capacidad multimodal de lectura de imágenes (el repo incluye pesos de visión en BF16; el pipeline de `mlx-lm` solo ejecuta texto y no utiliza estos pesos).
 - Tool calling / function calling (evaluado con BFCL v4).
-- Razonamiento multi-paso y uso en agentes (AutomationBench, IFEval, IFBench).
-- Idiomas: coreano destacado; el resto de idiomas no esta documentado explicitamente.
-- Cabezal MTP para decodificacion especulativa (incluido pero no usado por `mlx-lm`).
+- Ejecución de tareas de agente y automatización (AutomationBench 1.0 y 1.5).
+- Soporte multilingüe con foco específico en coreano (KMMLU-Pro, KoBALT-700, HAE-RAE 1.1) e inglés.
+- Cabezal MTP nativo para decodificación especulativa (no aprovechable desde `mlx-lm` en esta build).
 
 ## Casos de uso
 
-- Asistentes de razonamiento local en Apple Silicon: ejecutar el MoE con 4 bits en Macs con 48 GB o mas de memoria unificada usando `mlx_lm.generate`, configurando `reasoning_effort` para equilibrar profundidad de razonamiento y coste.
-- Generacion de codigo asistida en el portatil: usar el modelo como copiloto offline en Python y otros lenguajes, aprovechando HumanEval+ 91,8 y LiveCodeBench v6 58,9 en BF16 como referencia de calidad.
-- Aplicaciones en coreano: redaccion, atencion al cliente o traduccion dentro del ecosistema coreano, aprovechando las puntuaciones de CLIcK, KMMLU-Pro, KoBALT-700 y HAE-RAE, y la evaluacion especifica de mezcla de idiomas de la model card.
-- Chat con contexto muy largo: analisis de documentos extensos o repositorios enteros gracias a la ventana declarada de 1M tokens, aunque el coste de memoria debe considerarse en un equipo de escritorio.
-- Agentes con tool calling: pipelines donde el modelo invoca funciones (BFCL v4 = 80,6 en BF16), por ejemplo automatizacion de tareas locales o gestion de herramientas en un escritorio.
-- Experiencias multimodales offline: lectura de imagenes como entrada, siempre que se use un runtime distinto de `mlx-lm` que cargue los pesos de vision BF16 del repo.
-- Experimentacion academica con cuantizacion: comparar fidelidad 3/4/6/8 bits frente a BF16 usando los KL y el acuerdo top-1 publicados, para decidir el punto de equilibrio tamano/calidad.
+- Asistentes de razonamiento en local sobre Mac: el modelo puede ejecutarse íntegramente en Apple Silicon con 48 GB de memoria unificada; su modo thinking configurable permite moderar el coste de cómputo según la tarea (por ejemplo, `low` para consultas simples y `high` para problemas de matemáticas).
+- Generación de código asistida en entornos sin GPU dedicada: con `mlx-lm` y los pesos de 4 bits, se pueden construir asistentes de código en Mac Studio o MacBook Pro con memoria unificada alta, aprovechando los ~91,8 en HumanEval+ reportados para BF16.
+- Atención al cliente multilingüe centrada en coreano: el ajuste específico para reducir mezcla lingüística en coreano (gráfica *language mixing*) lo hace adecuado para conversaciones mixtas coreano/inglés, y la ventana de 1M tokens permite mantener historiales largos.
+- Agentes autónomos con tool calling: BFCL v4 de 80,6 en BF16 lo sitúa como base razonable para pipelines de agentes que invocan APIs; en MLX 4-bit se usaría con cuidado al integrar herramientas sensibles a errores de formato.
+- Análisis de documentos largos: la ventana de 1M tokens permite resumir o consultar contratos, manuales o transcripciones extensas sin troceado agresivo; queda limitado a texto en esta build MLX al no poder cargar los pesos de visión.
+- Procesamiento de imágenes en el modelo base BF16 (no en esta build): la variante Pine-1 original admite entrada de imágenes y reporta 69,7 en MMMU-Pro; los casos de OCR, descripción de capturas o análisis de diagramas deben ejecutarse sobre Pine-1 en BF16, no sobre esta cuantización.
+- Automatización de flujos con múltiples pasos en backoffice: AutomationBench 1.0 de 41,7 y 1.5 de 53,3 en BF16 indican que es utilizable para automatizaciones moderadas, aunque queda por detrás de Qwen4 (46,7 y 82,2) y en 1.5 la brecha es grande.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados son de Pine-1 en BF16 (segun la model card), no de la build MLX-4bit. Porcentaje, mayor es mejor. Mismos prompts y decodificacion greedy para todos los modelos.
+La model card advierte explícitamente que las puntuaciones de la siguiente tabla corresponden a **Pine-1 en BF16**, no a esta cuantización MLX 4-bit. Prompts idénticos y decodificación greedy para todos los modelos.
 
-| Benchmark | Pine-1 | Qwen4 | Solar 4.5 | Mi:dm 3.0 | Raon-1 | EXAONE-4.5 | Kanana-2 Think |
-|---|---:|---:|---:|---:|---:|---:|---:|
+| Benchmark | Pine-1 | Qwen4 | Solar Mini 4.5 | Mi:dm 3.0 | Raon-1 | EXAONE-4.5 | Kanana-2 Think |
+|-|-:|-:|-:|-:|-:|-:|-:|
 | AIME 2026 | 85,6 | 93,3 | 90,0 | 93,3 | **96,7** | 73,3 | 60,0 |
 | GPQA Diamond | 84,6 | 85,1 | **86,9** | 80,3 | 79,8 | 78,3 | 61,1 |
 | MATH-500 | 84,3 | 81,0 | 79,0 | 88,2 | **91,2** | 86,8 | 86,4 |
-| HLE, text | 16,8 | 17,8 | **31,2** | 14,0 | 13,2 | 11,4 | 11,0 |
+| HLE, texto | 16,8 | 17,8 | **31,2†** | 14,0† | 13,2 | 11,4 | 11,0 |
 | MMLU-Pro | 82,6 | **84,6** | 82,7 | 80,4 | 80,1 | 79,2 | 74,8 |
 | SuperGPQA | 61,8 | **66,5** | 59,8 | 59,8 | 58,2 | 53,4 | 49,7 |
-| LiveCodeBench v6 | 58,9 | 56,6 | **71,4** | 55,4 | 57,7 | 59,4 | 41,7 |
+| LiveCodeBench v6 | 58,9 | 56,6 | **71,4** | 55,4† | 57,7 | 59,4 | 41,7 |
 | HumanEval+ | 91,8 | 91,8 | 94,5 | **95,1** | 91,5 | 89,6 | 90,2 |
 | IFEval | 88,4 | 89,6 | **96,3** | 86,7 | 93,8 | 74,8 | 83,7 |
 | IFBench | 47,7 | 45,9 | **86,9** | 81,1 | 77,3 | 48,0 | 48,0 |
-| BFCL v4 | 80,6 | 77,8 | 75,4 | 65,1 | **82,1** | 78,6 | 80,6 |
+| BFCL v4 | 80,6 | 77,8 | 75,4† | 65,1† | **82,1** | 78,6 | 80,6 |
 | AutomationBench 1.0 | 41,7 | **46,7** | 13,3 | 1,7 | 10,0 | - | - |
 | AutomationBench 1.5 | 53,3 | **82,2** | - | - | - | - | - |
 | MMMU-Pro | 69,7 | **72,3** | - | - | - | - | - |
@@ -72,57 +72,65 @@ Los siguientes resultados son de Pine-1 en BF16 (segun la model card), no de la 
 | KMMLU-Pro | 71,4 | 72,2 | **75,6** | 72,5 | 72,5 | 68,0 | 61,4 |
 | KoBALT-700 | 60,1 | 60,1 | **65,4** | 58,9 | 53,0 | 48,9 | 36,1 |
 | HAE-RAE 1.1 | 69,0 | 66,6 | 68,2 | **71,5** | 65,2 | 62,3 | - |
-| 2027 CSAT (de 352,5) | 315,5 | 304,4 | **327,7** | 303,7 | 304,1 | 263,5 | 217,8 |
+| 2027 CSAT (sobre 352,5) | 315,5 | 304,4 | **327,7** | 303,7 | 304,1 | 263,5 | 217,8 |
 
-Fidelidad de cuantizacion MLX frente a BF16:
+† Posiblemente infravalorado (evaluador anterior). Según la model card, Pine-1 queda por detrás de Qwen4 en AIME, SuperGPQA y AutomationBench, y lidera por 11,1 puntos en CSAT; el resto queda dentro de 4 puntos.
 
-| Cuantizacion | Tamano | KL WikiText-2 | Top-1 | KL chat | KL held-out | KL medio |
-|---|---:|---:|---:|---:|---:|---:|
-| MLX 8-bit | 61,15 GB | 0,00795 | 95,99 % | 0,00381 | 0,00854 | 0,00677 |
-| MLX 6-bit | 47,98 GB | 0,00962 | 95,75 % | 0,00479 | 0,01117 | 0,00853 |
-| **MLX 4-bit** | 36,15 GB | 0,02062 | 93,71 % | 0,00949 | 0,02629 | 0,01880 |
-| MLX 3-bit | 29,56 GB | 0,05132 | 90,31 % | 0,02356 | 0,06698 | 0,04729 |
+Fidelidad de la cuantización MLX respecto a Pine-1 en BF16 (datos de la propia model card):
+
+| Cuantización | Tamano | WikiText-2 KL | Top-1 | Chat KL | Held-out KL | Mean KL |
+|-|-:|-:|-:|-:|-:|-:|
+| Xylolabs MLX 8-bit | 61,15 GB | 0,00795 | 95,99% | 0,00381 | 0,00854 | 0,00677 |
+| Xylolabs MLX 6-bit | 47,98 GB | 0,00962 | 95,75% | 0,00479 | 0,01117 | 0,00853 |
+| **Xylolabs MLX 4-bit** | **36,15 GB** | **0,02062** | **93,71%** | **0,00949** | **0,02629** | **0,01880** |
+| Xylolabs MLX 3-bit | 29,56 GB | 0,05132 | 90,31% | 0,02356 | 0,06698 | 0,04729 |
 
 ## Requisitos de hardware
 
-- Memoria unificada recomendada: 48 GB o mas en Apple Silicon (la model card pide explicitamente 48 GB o superior).
-- VRAM narrativa: en Mac, la memoria del sistema y la GPU se comparten; no se aplica el calculo clasico de VRAM. En GPU NVIDIA no esta documentado el uso de esta build MLX (MLX es un framework para Apple Silicon).
-- GPU recomendadas: Apple M-series con memoria unificada de 48 GB o mas (M2/M3/M4 Max o Ultra). No aplica A100/H100/RTX 4090 para esta build concreta.
-- Despliegue: `mlx-lm` (instalando el commit de la PR 2140), mediante `mlx_lm.generate`; scripts de arranque disponibles en la Model Zoo run guide de Xylolabs.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Almacenamiento: 36,2 GB de repo; prever margen extra para pesos de vision BF16 y el cabezal MTP.
+- Repositorio de 36,2 GB; pesos cuantizados a 4 bits de 36,15 GB en `safetensors` (MLX).
+- Memoria unificada recomendada por el autor: 48 GB o más en Apple Silicon (M-series). Este dato es el que publica la model card; el alcance del recuento de parámetros no está verificado, por lo que no se deben inferir tamaños de VRAM adicionales a partir de él.
+- Exclusivo para Apple Silicon: el formato MLX no se ejecuta en GPUs NVIDIA/AMD ni en CPUs x86 con CUDA/ROCm. Para esas plataformas habría que recurrir a la versión BF16 de Pine-1 o a pipelines de conversión a GGUF (no publicados en la información disponible).
+- Opciones de despliegue: `mlx-lm` (requiere instalar el PR 2140 de `ml-explore/mlx-lm`, ya que la última release publicada, 0.32.2, no reconoce aún Qwen4). No se dispone de builds para vLLM, TGI, llama.cpp u Ollama.
+- Parámetros de generación recomendados: thinking con `--temperature 0.6 --top-p 0.95` y `reasoning_effort` en `low`/`high`/`xhigh`; sin thinking, `--temperature 0.7 --top-p 0.80` con `enable_thinking: false`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- La build `mlx-lm` solo ejecuta texto y no carga `model-vision.safetensors` ni `model-mtp.safetensors`; el usuario no obtiene, por tanto, ni visión ni decodificación especulativa con MTP en esta cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Pine-1-MLX-4bit | ~35B MoE (~3B activos) | 1M | Apache-2.0 | Build cuantizada 4-bit para MLX, vision y MTP incluidos en repo |
-| Qwen4-35B-A3B | ~35B MoE (~3B activos) | no disponible | no disponible | Modelo base; Pine-1 parte de el |
-| Solar 4.5 | no disponible | no disponible | no disponible | Lidera 9 de 19 filas del benchmark BF16 (segun la propia model card) |
-| Mi:dm 3.0 / Raon-1 | no disponible | no disponible | no disponible | Alternativas coreanas comparadas en la tabla de BF16 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|-|-|-|-|-|-|
+| Pine-1-MLX-4bit (Xylolabs) | 35B MoE / 3B activos | 1M | Apache-2.0 | Hugging Face | Cuantización MLX 4-bit para Apple Silicon |
+| Pine-1 (Xylolabs, BF16) | 35B MoE / 3B activos | 1M | Apache-2.0 | Hugging Face | Modelo original, con visión y MTP operativos |
+| Qwen4-35B-A3B (Qwen) | 35B MoE / 3B activos | No disponible en la información | No disponible en la información | Hugging Face | Modelo base del que deriva Pine-1; gana a Pine-1 en AIME, SuperGPQA y AutomationBench |
+| Solar Mini 4.5 | No disponible | No disponible | No disponible | No disponible | Supera a Pine-1 en 9 de las 19 filas de la tabla de benchmarks |
+| Raon-1 | No disponible | No disponible | No disponible | No disponible | Lidera AIME 2026 y MATH-500 entre los modelos comparados |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados son de BF16, no de la build MLX-4bit. La cuantizacion 4 bits reduce la fidelidad (KL medio 0,01880 frente a 0,00677 del 8-bit).
-- `mlx-lm` actual (hasta 0.32.2) no reconoce Qwen4; hay que instalar la version del PR 2140 concreta indicada por la model card.
-- `mlx-lm` solo ejecuta texto: el modulo de vision BF16 y el cabezal MTP 8-bit contenidos en el repo no se usan con este runtime.
-- Riesgo de alucinacion y sesgos: no documentados; asumir comportamiento tipico de un LLM de 35B con ventana muy grande.
-- Mezcla de idiomas en coreano: la model card muestra explicitamente una grafica sobre caracteres chinos en respuestas en coreano, señal de un riesgo conocido.
-- La ventana declarada de 1M tokens no garantiza calidad en longitudes extremas; no hay benchmarks de long-context en la informacion disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion; respetar NOTICE y LICENSE del repo y la licencia del modelo base.
-- Uso en produccion en GPUs NVIDIA o con vLLM/TGI no esta soportado por esta build, que es MLX-only.
+- La model card indica que Pine-1 no lidera ninguno de los 19 benchmarks publicados; Solar Mini 4.5 lidera en 9 y, en AIME, SuperGPQA y AutomationBench, Pine-1 queda por detrás de Qwen4 (notablemente en AutomationBench 1.5: 53,3 frente a 82,2).
+- La cuantización 4-bit introduce degradación medible: 93,71% de concordancia Top-1 con BF16 y mean KL de 0,01880, aproximadamente tres veces peor que la 6-bit y casi tres veces peor que la 8-bit. Para tareas sensibles a precisión, considere 6-bit (47,98 GB) u 8-bit (61,15 GB), que exigen más memoria unificada.
+- Esta build no carga pesos de visión ni de MTP: no se pueden procesar imágenes y no se aprovecha el cabezal de decodificación especulativa. Si esas capacidades son requisito, hay que usar Pine-1 en BF16.
+- Requiere una build no publicada de `mlx-lm` (PR 2140), lo que añade fragilidad de dependencias en entornos de producción.
+- Sesgos conocidos: no disponibles en la información proporcionada. La model card trata explícitamente la mezcla lingüística en coreano (caracteres chinos apareciendo en respuestas), lo que es en sí mismo una advertencia de calidad para producción en ese idioma.
+- Riesgo de alucinación: no documentado de manera específica; el bajo HLE (16,8 en texto) y el resultado de AutomationBench 1.5 sugieren cuidado en tareas abiertas o de larga planificación.
+- Licencia Apache-2.0: permite uso comercial, modificación y redistribución con obligaciones de atribución y NOTICE; conviene revisar `LICENSE` y `NOTICE` del repositorio (Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.).
+- Contexto de 1M tokens: no hay evidencia en la información disponible de evaluación en ventanas muy largas; el rendimiento en 1M reales debe validarse empíricamente.
+- Despliegue fuera de Apple Silicon: no hay artefactos publicados en esta información para CUDA, ROCm o CPU; la portabilidad está limitada.
+- El recuento de parámetros del repositorio no está verificado; no deben inferirse tamaños de memoria adicionales a partir de él.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/Xylolabs/Pine-1-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Pine-1-MLX-4bit
 - Modelo base Pine-1: https://huggingface.co/Xylolabs/Pine-1
-- Modelo origen Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante MLX 8-bit: https://huggingface.co/Xylolabs/Pine-1-MLX-8bit
-- Variante MLX 6-bit: https://huggingface.co/Xylolabs/Pine-1-MLX-6bit
-- Variante MLX 3-bit: https://huggingface.co/Xylolabs/Pine-1-MLX-3bit
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/pine-1-mlx-4bit/
-- mlx-lm: https://github.com/ml-explore/mlx-lm
-- Pull request 2140 de mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2140
-- Web de Xylolabs: https://xylolabs.com/en/
-- Benchmarks completos (Pine-1): https://huggingface.co/Xylolabs/Pine-1/blob/main/BENCHMARKS.md
-- Ficheros de fidelidad: BENCHMARKS.md y accuracy-by-size.csv en el repo de Pine-1-MLX-4bit
+- Modelo del que deriva Pine-1 (Qwen4-35B-A3B): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantización MLX 8-bit: https://huggingface.co/Xylolabs/Pine-1-MLX-8bit
+- Cuantización MLX 6-bit: https://huggingface.co/Xylolabs/Pine-1-MLX-6bit
+- Cuantización MLX 3-bit: https://huggingface.co/Xylolabs/Pine-1-MLX-3bit
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/pine-1-mlx-4bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Pull request 2140 de mlx-lm (soporte de Qwen4): https://github.com/ml-explore/mlx-lm/pull/2140
+- Sitio de Xylolabs: https://xylolabs.com/en/
+- Benchmarks completos (BENCHMARKS.md): https://huggingface.co/Xylolabs/Pine-1/blob/main/BENCHMARKS.md
+- Tabla de precisión por tamaño (accuracy-by-size.csv): https://huggingface.co/Xylolabs/Pine-1-MLX-4bit/blob/main/accuracy-by-size.csv
+- Licencia (LICENSE): https://huggingface.co/Xylolabs/Pine-1-MLX-4bit/blob/main/LICENSE
+- Aviso legal (NOTICE): https://huggingface.co/Xylolabs/Pine-1-MLX-4bit/blob/main/NOTICE

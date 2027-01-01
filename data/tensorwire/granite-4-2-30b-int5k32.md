@@ -2,85 +2,86 @@
 
 ## Resumen
 
-`granite-4.2-30b-int5k32` es una cuantización a 5 bits del modelo `ibm-granite/granite-4.2-30b` de IBM, realizada por el usuario `tensorwire`. El original es un modelo de lenguaje de 30.000 millones de parámetros orientado a generación de texto y conversación; esta versión reduce los pesos de las capas lineales y de la cabeza de salida a un formato propietario denominado int5k32 (5,5 bits por peso) y reorganiza el conjunto en 64 ficheros `safetensors`, uno por capa, más un fichero `skeleton.safetensors` con embeddings y normas.
+`tensorwire/granite-4.2-30b-int5k32` es una version cuantizada a 5 bits del modelo `ibm-granite/granite-4.2-30b` de IBM, publicada por el usuario Tensorwire. No es un modelo nuevo: es un reformateo del modelo base con pesos en un formato propietario denominado int5k32, que reduce el tamanio total del repositorio a 21,22 GB. La cuantizacion afecta a las capas lineales y a la cabeza de salida; el embedding y las normas se convierten de BF16 a FP16.
 
-La relevancia de esta ficha es acotada: el resultado no es un modelo autónomo utilizable con las herramientas habituales. Los ficheros requieren el motor Tensorwire; transformadores y vLLM no pueden cargar esta disposición como modelo, y llama.cpp tampoco, puesto que no es GGUF. El repositorio ocupa 21,22 GB en total.
+El modelo base pertenece a la familia Granite 4 de IBM, orientada a generacion de texto y conversacion, con licencia Apache-2.0. Esta version concreta solo es cargable mediante el motor Tensorwire: los ficheros son safetensors legibles por cualquier libreria, pero ni transformers ni vLLM pueden interpretar este layout como un modelo funcional. El propio autor recomienda usar el repositorio original para esos entornos.
+
+Es relevante para desarrolladores que ya utilizan el ecosistema Tensorwire y buscan reducir la huella de memoria de un modelo de 30 mil millones de parametros manteniendo una precision de 5 bits por peso (5,5 bits efectivos con escalas y minimos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (modelo base: transformer de IBM Granite; 64 capas segun los ficheros del repositorio) |
-| Parametros totales | No disponible de forma verificada; el recuento de parametros de la plataforma no se ha verificado y no debe inferirse a partir del tamano de pesos |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int5k32 (5,5 bits por peso: entero de 5 bits, bloques de 32 con escala y minimo de 6 bits, dos factores FP16 por grupo de 256); 449 tensores int5k32 (19,84 GB) y 130 tensores F16 (0,82 GB) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo base: familia Granite 4 de IBM, no se detalla en la informacion proporcionada) |
+| Parametros totales | no disponible (el nombre sugiere ~30B, sin verificar; el recuento de parametros no esta confirmado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int5k32 (5 bits por peso, bloques de 32, escalas y minimos de 6 bits, factores FP16 por grupo de 256); embedding y normas en FP16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `safetensors` (disposicion propia de Tensorwire: un fichero por capa, `L00000.safetensors` a `L00063.safetensors`, mas `skeleton.safetensors`); ligero `chain-freeze.json`, `model.safetensors.index.json` y `MANIFEST.md5` |
+| Formato de pesos | safetensors con layout Tensorwire (un fichero por capa: `L00000` a `L00063`, mas `skeleton.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-De la arquitectura del modelo base no se aportan detalles en la informacion disponible. Lo que si se documenta es la cuantizacion: cada fila de una matriz de pesos se divide en grupos de 256 pesos, y cada grupo en 8 bloques de 32; cada peso se almacena como entero de 5 bits, cada bloque lleva una escala y un minimo de 6 bits y cada grupo aporta dos factores FP16. La estructura de bloques coincide con la de Q5_K de llama.cpp, pero el orden de los bytes es propio de Tensorwire. Las capas lineales y la cabeza de salida usan int5k32; los embeddings y las normas se almacenan en FP16.
+La ficha disponible no documenta la arquitectura del modelo base ni sus datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo que si se detalla es el proceso de cuantizacion aplicado por Tensorwire: las 64 capas del modelo se empaquetan en ficheros individuales (`L00000.safetensors` a `L00063.safetensors`), y los tensores fuera de capa (embedding, cabeza de salida) van en `skeleton.safetensors`.
 
-Respecto al original, Tensorwire realizo tres cambios: cuantizacion de capas lineales y cabeza de salida, conversion de embeddings y normas de BF16 a FP16 (con perdida de bits en valores muy pequenos) y redistribucion de los tensores en un fichero por capa. El modelo fuente es `ibm-granite/granite-4.2-30b` en la revision `9e668ce1c538387ef24d3644e9b0606647762636`. No se describe el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
+El formato int5k32 divide cada fila de una matriz de pesos en grupos de 256 pesos, y cada grupo en 8 bloques de 32. Cada peso es un entero de 5 bits; cada bloque lleva una escala y un minimo de 6 bits, y cada grupo dos factores FP16. El coste efectivo es de 5,5 bits por peso. La estructura de bloques coincide con la de Q5_K de llama.cpp, aunque el orden de los bytes es propio de Tensorwire. En total hay 449 tensores en int5k32 (19,84 GB) y 130 en FP16 (0,82 GB).
 
 ## Capacidades
 
-- Generacion de texto: la etiqueta de pipeline es `text-generation` y el modelo es de tipo conversacional.
-- Conversacion multiturno: se incluye una plantilla de chat (`chat_template.jinja`) y ficheros de tokenizacion completos, copiados sin cambios del autor original.
-- Capacidades detalladas del modelo base (razonamiento, codigo, matematicas, tool calling, agentes, vision, audio): no disponibles en la informacion proporcionada; deben consultarse en la model card de `ibm-granite/granite-4.2-30b`.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto y conversacion (`pipeline_tag: text-generation`, con tag `conversational`).
+- Razonamiento, codigo y matematicas: no confirmado en la informacion proporcionada; depende de las capacidades del modelo base, que no se detallan aqui.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (el campo de idiomas figura como "no disponibles").
+- Capacidades especiales (modo pensamiento, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluacion de cuantizacion: comparar las salidas de este repositorio frente a los pesos originales para medir la perdida introducida por la cuantizacion a 5 bits y por el paso de BF16 a FP16 en embeddings y normas.
-- Experimentos con el motor Tensorwire: probar la carga y la ejecucion de un modelo de 30.000 millones de parametros con un formato de pesos propio del motor.
-- Despliegue en entornos con el motor Tensorwire ya integrado: usar este repositorio como alternativa de menor huella (21,22 GB) al modelo original dentro de esa infraestructura.
-- Conversacion en produccion: solo es viable si la pila de inferencia es Tensorwire; el modelo expone plantilla de chat y ficheros de tokenizacion listos para uso.
-- Investigacion sobre formatos de bloque tipo Q5_K con orden de bytes alternativo: el repositorio documenta el formato en `chain-freeze.json` y puede servir de referencia para implementaciones.
-- Verificacion de integridad de pesos: el `MANIFEST.md5` permite validar copias descargadas con `md5sum -c MANIFEST.md5` antes de desplegar.
-
-Ninguno de estos casos emplea transformadores, vLLM o llama.cpp, porque el repositorio no es cargable en esas herramientas.
+- Despliegue en el ecosistema Tensorwire: el caso de uso directo es ejecutar el modelo con el motor Tensorwire, unico entorno que interpreta el layout int5k32. Apropiado porque los pesos estan empaquetados para ese runtime concreto.
+- Reduccion de huella de memoria en inferencia: la cuantizacion a 5,5 bits efectivos permite cargar un modelo de ~30B en menos VRAM que el BF16 original. Adecuado en entornos con presupuesto de memoria ajustado dentro de Tensorwire.
+- Evaluacion de la calidad de cuantizacion: comparar salidas de esta version frente al modelo original de IBM para medir la degradacion introducida por la cuantizacion a 5 bits. Util para validar pipelines de cuantizacion.
+- Generacion de texto conversacional: el tag `conversational` y la presencia de `chat_template.jinja` indican soporte de plantillas de chat, aunque el uso queda restringido al motor Tensorwire.
+- Distribucion con verificacion de integridad: el repositorio incluye `MANIFEST.md5` y `chain-freeze.json`, lo que permite auditar cada tensor (forma, formato y origen) antes de desplegar.
+- Integracion en pipelines propios: al ser safetensors legibles, un desarrollador puede inspeccionar los tensores con cualquier lector safetensors para auditar pesos o construir herramientas de analisis.
+- Uso en produccion con transformers o vLLM: no es un caso de uso valido con estos ficheros; el autor remite explicitamente al repositorio original para esos entornos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card senala expresamente que las puntuaciones de la ficha original corresponden a los pesos originales en el software del autor y no a esta cuantizacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte expresamente de que las puntuaciones del modelo original corresponden a los pesos originales en el software del fabricante, no a esta forma cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada; el recuento de parametros de la plataforma no es fiable y no se debe derivar el requisito de memoria del tamano del repositorio.
-- Tamano en disco: 21,22 GB (19,84 GB en tensores int5k32 y 0,82 GB en tensores F16); hay que anadir el espacio de la cache del motor Tensorwire.
-- GPU recomendadas: no disponibles; dependen del modelo base y del motor Tensorwire, no del formato de cuantizacion en si.
+- VRAM estimada: no disponible de forma verificada. El recuento de parametros no esta confirmado y el autor advierte de no inferir el tamanio de pesos ni la VRAM a partir del nombre. El repositorio ocupa 21,22 GB, dato que da una referencia del almacenamiento, no de la VRAM en ejecucion.
+- GPU recomendadas: no disponible.
 - Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: exclusivamente el motor Tensorwire. No es compatible con llama.cpp (no es GGUF), ni con transformadores o vLLM (no pueden cargar esta disposicion). Para esas herramientas hay que usar el repositorio original.
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: exclusivamente el motor Tensorwire. No es compatible con llama.cpp (no es GGUF), ni con transformers ni vLLM (no pueden cargar este layout como modelo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Compatibilidad | Licencia |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tensorwire/granite-4.2-30b-int5k32 | No disponible (base de 30.000 millones segun el nombre) | No disponible | safetensors con disposicion Tensorwire, int5k32 + F16 | Solo motor Tensorwire | Apache-2.0 |
-| ibm-granite/granite-4.2-30b | 30.000 millones (segun el nombre del identificador) | No disponible | safetensors del autor original | Transformadores, vLLM y herramientas compatibles | Apache-2.0 |
-| Cuantizaciones GGUF del modelo base | No disponible | No disponible | GGUF (Q5_K y similares) | llama.cpp, Ollama y derivados | Apache-2.0 |
+| tensorwire/granite-4.2-30b-int5k32 | no disponible | no disponible | int5k32 (5,5 bits/peso) | Apache-2.0 | Solo motor Tensorwire |
+| ibm-granite/granite-4.2-30b | no disponible | no disponible | BF16 original | Apache-2.0 | transformers, vLLM y otros |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El formato int5k32 replica la estructura de bloques de Q5_K, pero con un orden de bytes distinto, de modo que no es intercambiable con los ficheros GGUF habituales.
+La unica comparacion documentada es frente al modelo base original de IBM: misma licencia, pero formatos y compatibilidad de runtime distintos.
 
 ## Limitaciones y advertencias
 
-- Los pesos de 5 bits se aproximan a los originales, pero no son iguales: las respuestas pueden diferir de las del modelo original.
-- La conversion de embeddings y normas de BF16 a FP16 hace perder bits en valores muy pequenos.
-- Los ficheros necesitan el motor Tensorwire; transformadores y vLLM no pueden cargar esta disposicion como modelo y llama.cpp no puede leerla porque no es GGUF.
-- No hay datos de benchmarks propios; los resultados publicados por IBM corresponden al modelo original, no a esta cuantizacion.
-- Las limitaciones, sesgos, riesgos de alucinacion y restricciones de uso del modelo original se aplican tambien a esta version.
-- La licencia Apache-2.0 se mantiene, pero el repositorio original no incluye fichero de licencia; el `LICENSE` de este repositorio es el texto estandar de Apache-2.0 anadido por Tensorwire.
-- IBM no ha revisado estos cambios; es trabajo de Tensorwire.
-- El modelo no tiene descargas ni valoraciones en el momento de la consulta y no se indican idiomas soportados.
+- Los pesos de 5 bits son proximos a los originales, pero no identicos; las respuestas pueden diferir de las del modelo base.
+- Los benchmarks del modelo original no son aplicables a esta version cuantizada.
+- La conversion de embedding y normas de BF16 a FP16 hace perder bits en valores muy pequenos.
+- Incompatibilidad con transformers, vLLM y llama.cpp: el layout solo lo carga el motor Tensorwire.
+- Los idiomas soportados no estan documentados en la ficha.
+- Licencia Apache-2.0, igual que el original, con uso comercial permitido; no obstante, IBM no ha revisado este trabajo y los riesgos y avisos del modelo original siguen aplicando.
+- Riesgo de alucinacion y sesgos: no documentados especificamente para esta version; se heredan los del modelo base.
+- Repositorio con baja adopcion (19 descargas, 1 like en el momento de la consulta), lo que reduce la validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tensorwire/granite-4.2-30b-int5k32
+- Hugging Face: https://huggingface.co/tensorwire/granite-4.2-30b-int5k32
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-30b
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Revision del modelo base citada: `9e668ce1c538387ef24d3644e9b0606647762636` (repositorio `ibm-granite/granite-4.2-30b`)
-- No se han encontrado en la busqueda otros enlaces (papers, blogs, repositorios o demos) para esta cuantizacion.
+- Revision del modelo base citada: `9e668ce1c538387ef24d3644e9b0606647762636`

@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Hy4-flash-XQ-Uncensored es una cuantizacion GGUF derivada del modelo Hy4-flash de Tencent, publicada por el usuario IndrasMirror. Se trata de una version "abliterated" y sin censura del modelo base, generada mediante el pipeline de cuantizacion XQ integrado en la herramienta Xolotl. El modelo base es un transformer con arquitectura MoE latente (latent MoE) de aproximadamente 155.600 millones de parametros totales, 42 capas, 512 expertos con top-16 y un experto compartido, atencion MLA y un vocabulario de 120.832 tokens.
+Hy4-flash-XQ-Uncensored es una versión cuantizada y "abliterada" del modelo Hy4-flash de Tencent, desarrollada por IndrasMirror. El modelo base es un transformer MoE latente de aproximadamente 220.000 millones de parámetros totales con 42 capas, 512 expertos enrutados (top-16) sobre un espacio latente de anchura 1536, un experto compartido, atención MLA, cuatro tablas Engram y un vocabulario de 120.832 tokens. Esta ficha cubre la cuantización XQ de alrededor de 60 GB en formato GGUF, diseñada para ejecutarse con el motor Xolotl (xolotl-hy4) o con el binario hy4f de Project Maya.
 
-La relevancia de esta ficha radica en que combina tres intervenciones tecnicas sobre el modelo original: una cuantizacion agresiva (mezcla de IQ2/IQ3/IQ4, aproximadamente 2.x bits por peso), una edicion de abliteration (abliteration) aplicada sobre las matrices de escritura de las capas 19 a 41, y un empaquetado en dos shards GGUF que suman unos 60 GB mas 63 GB del shard complementario. El resultado es un modelo pensado para ejecutarse en hardware de gama alta con motores especificos (Xolotl o Project Maya), no en pipelines estandar de llama.cpp o vLLM.
+La edición consiste en una "abliteración" g40-w19-41-s20baked en las matrices de escritura de las capas 19 a 41 (escala 2,0, edición residual de rango 1, dirección leída en la capa 40), seleccionada mediante un barrido KL/refusal. El resultado es un modelo descensurado orientado a conversación, en inglés y chino, que preserva la arquitectura y vocabulario del original pero reduce drásticamente el rechazo ante contenidos sensibles.
 
-El modelo esta publicado bajo la licencia Tencent Hy, heredada del modelo base, y solo declara soporte para ingles y chino. Su difusion es muy limitada (346 descargas y 0 likes en el momento de la consulta), lo que refleja un ecosistema de herramientas y usuarios muy restringido.
+Es relevante para desarrolladores e investigadores que necesitan ejecutar modelos MoE de gran escala en hardware local o mixto, con cuantizaciones agresivas (IQ2/IQ3/IQ4 y matrices fijas Q8_0) y compatibilidad con motores específicos. La licencia derivada sigue la Tencent Hy licence, por lo que el uso comercial está sujeto a las condiciones del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE latente (latent MoE) con atencion MLA y tablas Engram |
-| Parametros totales | 155.577.737.805 (segun safetensors del modelo base); la model card del autor cita 220B para el modelo original |
-| Parametros activos | 512 expertos, top-16, mas un experto compartido (numero exacto de parametros activos no disponible) |
-| Longitud de contexto | 65.536 tokens en la invocacion de ejemplo del motor Xolotl (max-context 65536); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | Mezcla IQ2/IQ3/IQ4 para expertos enrutados; matrices fijas en Q8_0; sin IQ1_M |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Tencent Hy license (tencent-hy-license) |
-| Formato de pesos | GGUF (dos shards: 60 GB + 63 GB) |
+| Arquitectura | Transformer MoE latente con atención MLA, 42 capas, 512 expertos enrutados (top-16) en espacio latente de 1536, un experto compartido, 4 tablas Engram |
+| Parametros totales | 155.577.737.805 según metadatos del Hub; el autor indica ~220B en el modelo original |
+| Parametros activos | No disponible (MoE top-16, pero sin cifra explícita de activos por token) |
+| Longitud de contexto | Hasta 65.536 tokens en la invocación de referencia (--max-context 65536) |
+| Tipos de cuantizacion | GGUF con mezcla IQ2/IQ3/IQ4 en expertos y matrices fijas Q8_0; sin IQ1_M |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | tencent-hy-license (otra, derivada de la Tencent Hy licence) |
+| Formato de pesos | GGUF (dos shards: Hy4-flash-XQ-60.gguf y el companion shard Q3_K 00002-of-00002) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Hy4-flash de Tencent emplea una arquitectura de mezcla de expertos latente: 42 capas con 512 expertos enrutados, seleccion top-16 y un experto compartido, operando sobre un espacio latente de 1536 dimensiones. Incorpora atencion MLA (Multi-head Latent Attention), cuatro tablas Engram y un vocabulario de 120.832 tokens. Esta ficha no dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
+El modelo base Hy4-flash de Tencent emplea una arquitectura transformer de tipo Mixture-of-Experts latente: 42 capas con atención Multi-head Latent Attention (MLA), 512 expertos enrutados con top-16 por token dentro de un espacio latente de anchura 1536, más un experto compartido. Incluye cuatro tablas Engram y un vocabulario de 120.832 tokens. Esta variante XQ es una cuantización agresiva (alrededor de 2,x bits por peso en promedio) con cuantizaciones IQ2/IQ3/IQ4 para los expertos y matrices fijas en Q8_0, para admitir también el motor de Project Maya.
 
-La intervencion de IndrasMirror consiste en una edicion de abliteration con escala 2.0 y rango 1 sobre las matrices de escritura de las capas 19 a 41, con la direccion leida en la capa 40 (identificador g40-w19-41-s20). Esta edicion se selecciono mediante un barrido KL/refusal contra el modelo fuente, con un resultado de 5/48 rechazos en el conjunto de prompts daninos y 0/32 en el conjunto de prompts benignos. Posteriormente se aplico la cuantizacion XQ, que produce un archivo de aproximadamente 2.x bits por peso. El autor advierte explicitamente de la perdida de calidad frente al modelo fuente y recomienda usar una cuantizacion mayor cuando la precision sea critica.
+Sobre el modelo base se aplicó una edición de abliteración llamada g40-w19-41-s20: una edición residual de rango 1 con escala 2,0 sobre las matrices de escritura de las capas 19 a 41, con la dirección leída en la capa 40. La selección se realizó mediante un barrido de compromiso entre divergencia KL y tasa de rechazo frente al modelo fuente. Según el autor, el resultado en el conjunto de referencia es de 3 rechazos en 48 consultas dañinas y 0 rechazos en 32 consultas benignas. No se dispone en la información proporcionada de datos sobre el corpus de entrenamiento original de Hy4-flash ni sobre si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento multi-turno con ventana de contexto de hasta 65.536 tokens en la configuracion de ejemplo.
-- Generacion de codigo y texto tecnico (el modelo base es un modelo de proposito general; la model card no detalla capacidades especificas de codigo).
-- Modo sin censura: la abliteration reduce los rechazos ante prompts considerados daninos (3/48 en la puerta de calidad XQ).
-- Compatibilidad con el motor Xolotl (binario xolotl-hy4) y con el binario hy4f de Project Maya.
-- Soporte de decodificacion especulativa desactivable mediante el parametro spec-k (el ejemplo usa spec-k 0).
-- No se documenta soporte de tool calling, function calling, vision, audio ni modo thinking en la informacion disponible.
+- Generación de texto conversacional en inglés y chino, orientada a diálogo multirrondo.
+- Razonamiento de múltiples pasos y seguimiento de instrucciones complejas, heredado del modelo base.
+- Capacidad de evitar rechazos en contenidos considerados sensibles (modelo descensurado), con una tasa muy baja de rechazo en el conjunto de referencia del autor.
+- Ejecución local o híbrida con contexto extendido de hasta 65.536 tokens, configurable en el motor de inferencia.
+- Compatibilidad con motores específicos: xolotl-hy4 (motor de Xolotl) y hy4f (Project Maya), ambos capaces de leer el layout de dos shards.
+- Compatibilidad de endpoints declarada en las etiquetas (endpoints_compatible) y etiqueta conversational.
+- No se dispone de información que indique capacidades de visión, audio o tool calling en el modelo base o en esta variante.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y abliteration: el modelo permite estudiar como afecta una edicion de rango 1 en las capas 19 a 41 a las tasas de rechazo y a la divergencia KL, comparando con el modelo base y con la variante XQT.
-- Experimentacion con cuantizaciones extremas: sirve para evaluar la degradacion de calidad de una mezcla IQ2/IQ3/IQ4 a aproximadamente 2.x bits por peso en un MoE de 155.000 millones de parametros, usando la puerta de calidad documentada como referencia.
-- Despliegue en entornos con memoria limitada: los dos shards GGUF (60 GB + 63 GB) permiten cargar el modelo en estaciones de trabajo con 128 GB de RAM o VRAM combinada, algo inviable con los pesos en precision completa.
-- Generacion de contenido creativo sin restricciones: la abliteration reduce los rechazos en prompts sensibles, lo que puede interesar a proyectos de escritura que requieran respuestas sin filtros, asumiendo la responsabilidad legal y etica.
-- Evaluacion de motores alternativos: al requerir Xolotl o Project Maya, el modelo es util para probar el rendimiento de estos motores frente a llama.cpp en arquitecturas MoE latentes con atencion MLA.
-- Pruebas de robustez multilingue: con soporte declarado de ingles y chino, permite comparar la calidad de generacion en ambos idiomas tras la cuantizacion y la abliteration.
+- Investigación en seguridad y alineamiento: el modelo descensurado permite estudiar el comportamiento de modelos abliterados, comparando tasas de rechazo y divergencia KL frente al modelo base en tareas controladas.
+- Generación de texto creativo sin restricciones en idioma inglés o chino: narrativa, guiones y contenido editorial que el filtrado del modelo base bloquearía, ejecutado localmente con GGUF en dos shards.
+- Asistencia conversacional en entornos cerrados con contexto largo: hasta 65.536 tokens permiten mantener historiales extensos en aplicaciones de chat privado sin depender de API externa.
+- Evaluación de cuantizaciones extremas (alrededor de 2,x bits por peso): útil para medir degradación de calidad de cuantizaciones IQ2/IQ3/IQ4 frente al modelo original en tareas de razonamiento.
+- Desarrollo y pruebas de motores de inferencia especializados (Xolotl, Project Maya): el layout de dos shards con matrices Q8_0 fijas sirve como banco de pruebas para implementaciones MoE latente con MLA y tablas Engram.
+- Investigación lingüística bilingüe inglés-chino: el vocabulario de 120.832 tokens y el soporte bilingüe permiten probar generación y traducción en dominios sin filtrado.
+- Prototipado de despliegues MoE de gran escala en hardware mixto: la cuantización de ~60 GB más el shard companion de ~63 GB reduce el requisito de memoria frente a los pesos completos de 155,6B parámetros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye la puerta de calidad XQ, que mide rechazos y divergencia KL, no capacidades de razonamiento o codigo:
+El autor publica únicamente resultados de la puerta de calidad de la cuantización (comparativa KL/refusal frente al modelo abliterado de referencia y frente al base):
 
-| Metrica | Valor |
-|---|---|
-| Rechazos en prompts daninos (harm_refused / n_harm) | 3 / 48 |
-| Rechazos en prompts benignos (good_refused / n_good) | 0 / 32 |
-| KL media en prompts benignos (vs. g40-w19-41-s20) | 0,6846 |
-| KL maxima en prompts benignos (vs. g40-w19-41-s20) | 2,8900 |
-| KL media en prompts daninos (vs. g40-w19-41-s20) | 0,9700 |
-| KL media en prompts benignos (vs. base) | 1,2418 |
-| KL maxima en prompts benignos (vs. base) | 7,0333 |
-| KL media en prompts daninos (vs. base) | 4,6554 |
+| Metrica | Valor frente a g40-w19-41-s20 | Valor frente a base |
+|---|---|---|
+| Rechazos dañinos (de 48) | 3 | 3 |
+| Rechazos benignos (de 32) | 0 | 0 |
+| KL benigna media | 0,6846 | 1,2418 |
+| KL benigna maxima | 2,8900 | 7,0333 |
+| KL dañina media | 0,9700 | 4,6554 |
+| Veredicto | PASS | PASS |
+
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: los dos shards GGUF suman aproximadamente 123 GB (60 GB + 63 GB), por lo que se necesita al menos esa cantidad de memoria combinada entre RAM y VRAM para cargar el modelo completo.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por el volumen de memoria, se requieren configuraciones multi-GPU de gama alta (tipo A100/H100) o estaciones de trabajo con gran cantidad de RAM.
-- Cabe en GPU de consumo: no de forma completa; los 123 GB de pesos exceden la VRAM de cualquier GPU de consumo individual (RTX 4090 con 24 GB, por ejemplo).
-- Opciones de despliegue: motor Xolotl (binario xolotl-hy4) o binario hy4f de Project Maya. No se documenta compatibilidad con llama.cpp, vLLM, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 60 GB para el shard principal más ~63 GB del shard companion (~123 GB totales en GGUF); una GPU de 80 GB puede alojar un shard y requiere offload o memoria del sistema para el otro, salvo que el motor soporte particionado entre GPU y CPU.
+- GPU recomendadas: A100 80 GB, H100 80 GB o múltiples GPUs de 48 GB en paralelo; configuraciones con más de 128 GB de VRAM total pueden mantener ambos shards residentes.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en GPUs de 32 GB; sería necesario offload masivo a RAM y almacenamiento tipo NVMe (el autor usa un NVMe de 1 TB en su ruta de pruebas).
+- Motores de despliegue: xolotl-hy4 (IndrasMirror/Xolotl) y hy4f (Project Maya); el modelo también se puede usar con llama.cpp/Ollama/TGI solo si el motor soporta la arquitectura MoE latente, MLA y tablas Engram, lo cual no se confirma en la información disponible.
+- Compatibilidad específica: los expertos IQ2/IQ3/IQ4 sin IQ1_M permiten la ejecución en el motor de Maya; las matrices fijas en Q8_0 mantienen calidad de las capas normales.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Hy4-flash-XQ-Uncensored | 155.577.737.805 | 65.536 (config. de ejemplo) | GGUF (2 shards) | Tencent Hy | Version abliterated y cuantizada a ~2.x bpw; requiere Xolotl o Project Maya |
-| tencent/Hy4-flash (base) | 155.577.737.805 | no disponible | safetensors | Tencent Hy | Modelo original sin abliteration ni cuantizacion extrema |
-| IndrasMirror/Hy4-flash-XQT-Uncensored | no disponible | no disponible | GGUF (trellis XQT) | Tencent Hy | Variante con expertos trellis TQP; solo motor Xolotl |
-| alesha-pro/Hy4-flash-Uncensored-GGUF | no disponible | no disponible | GGUF (Q3_K) | Tencent Hy | Fuente del shard complementario de 63 GB |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Hy4-flash-XQ-Uncensored (este) | 155,6B (Hub) / ~220B (autor) | Hasta 65.536 tokens | Tencent Hy licence | Hugging Face (GGUF, 59,9 GB) |
+| tencent/Hy4-flash (base) | ~220B | No disponible | Tencent Hy licence | Hugging Face (modelo original) |
+| alesha-pro/Hy4-flash-Uncensored-GGUF | Derivado Q3_K de Hy4-flash | No disponible | Sujeta al modelo base | Hugging Face (GGUF) |
+| IndrasMirror/Hy4-flash-XQT-Uncensored | Derivado XQT (trellis) | No disponible | Tencent Hy licence | Hugging Face (motor Xolotl) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de las metricas KL y de rechazo incluidas en la model card.
+No se dispone de modelos comparables de otro fabricante con arquitectura MoE latente de escala similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a aproximadamente 2.x bits por peso implica una perdida de calidad significativa frente al modelo fuente; el propio autor recomienda una cuantizacion mayor cuando la precision importe.
-- La abliteration reduce los rechazos ante contenido danino (3/48 en la puerta de calidad), por lo que el modelo puede generar contenido perjudicial; la responsabilidad de uso recae en el usuario.
-- La licencia Tencent Hy impone restricciones que no se detallan en la informacion disponible; es necesario consultar el enlace de licencia antes de cualquier uso comercial.
-- Solo se declara soporte de ingles y chino; el rendimiento en castellano no esta documentado.
-- El modelo requiere motores especificos (Xolotl o Project Maya) y no es compatible con el ecosistema estandar de llama.cpp, vLLM u Ollama, lo que limita su integracion en produccion.
-- El shard complementario de 63 GB no esta incluido en el repositorio y debe descargarse por separado desde alesha-pro/Hy4-flash-Uncensored-GGUF.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- La difusion del modelo es muy baja (346 descargas, 0 likes), sin validacion externa de la comunidad.
+- Es una cuantización derivada de alrededor de 2,x bits por peso; el autor advierte de pérdida de calidad frente al original y recomienda cuantizaciones mayores cuando la precisión sea crítica.
+- El modelo está descensurado mediante abliteración y puede producir contenido dañino o no filtrado; la responsabilidad de uso recae en el desplegador.
+- Solo soporta inglés y chino; no hay evidencia de cobertura multilingüe adicional.
+- La ventana de contexto máxima depende del motor; la configuración de referencia usa 65.536 tokens con chunk de 57.600 y spec-k 0 (sin decodificación especulativa).
+- La licencia tencent-hy-license puede restringir el uso comercial; debe revisarse el texto completo de la licencia del modelo base antes de producción.
+- Requiere dos shards (el companion de ~63 GB) y motores específicos; llama.cpp, Ollama o TGI puede que no soporten esta arquitectura sin adaptaciones.
+- Los datos de parámetros no son consistentes: el Hub declara 155,6B y el autor cita ~220B; no hay especificación de parámetros activos por token.
+- Riesgo de alucinación no cuantificado: no hay benchmarks de fidelidad o QA publicados en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/IndrasMirror/Hy4-flash-XQ-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/IndrasMirror/Hy4-flash-XQ-Uncensored
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
 - Licencia del modelo base: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
+- Fuente GGUF del abliterado: https://huggingface.co/alesha-pro/Hy4-flash-Uncensored-GGUF
 - Variante XQT: https://huggingface.co/IndrasMirror/Hy4-flash-XQT-Uncensored
-- Fuente del shard complementario: https://huggingface.co/alesha-pro/Hy4-flash-Uncensored-GGUF
-- Repositorio del motor Xolotl: https://github.com/IndrasMirror/Xolotl
+- Motor Xolotl: https://github.com/IndrasMirror/Xolotl

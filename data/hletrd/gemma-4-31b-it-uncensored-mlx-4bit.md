@@ -2,111 +2,85 @@
 
 ## Resumen
 
-Gemma-4-31B-it-Uncensored-MLX-4bit es una cuantización en 4 bits para MLX del modelo abliterado `gemma-4-31B-it-Uncensored`, derivado a su vez de `google/gemma-4-31B-it` (Google DeepMind). Lo publica el usuario `hletrd` en Hugging Face y está pensado para su ejecución local con `mlx-lm` en hardware Apple Silicon, con un tamaño de repositorio de 19,9 GB que lo sitúa por debajo de los 4,5 bits por peso.
+Gemma 4 31B IT Uncensored MLX 4bit es una cuantización de 4 bits en formato MLX del modelo google/gemma-4-31B-it, publicada por el usuario hletrd. El nombre indica que se ha aplicado una técnica de "abliteration" (eliminación de direcciones de rechazo en los pesos) para reducir las negativas del modelo a responder ciertas peticiones, y que está quantizado a 4 bits para su ejecución en Apple Silicon mediante la librería MLX.
 
-El modelo base, Gemma 4 31B Dense, emplea una arquitectura transformer densa con atención híbrida (ventana deslizante local de 1024 tokens intercalada con atención global, esta última con claves y valores unificados y RoPE proporcional) y una ventana de contexto de 256K tokens. La variante "uncensored" aplica abliteración sobre los pesos BF16 originales para reducir los rechazos ante peticiones potencialmente dañinas, manteniendo casi intactas las métricas del modelo original: en el README se reporta una caída del rechazo en HarmBench del 92,5 % al 4,0 % con cambios mínimos en MMLU, GSM8K, ARC-Challenge, HellaSwag e IFEval.
+El modelo base es Gemma 4 31B IT, un modelo de instrucciones de la familia Gemma de Google, con un identificador de paper asociado (arxiv:2607.02770). El objetivo de esta variante es ofrecer una versión cuantizada y menos restrictiva, orientada a generación de texto conversacional y casos de uso donde se requiere menor tasa de rechazos.
 
-Su relevancia práctica reside en ofrecer un modelo de 30,7B parámetros "sin restricciones" de política de contenido en un formato que cabe en un Mac con 32 GB de memoria unificada, algo imposible con los pesos BF16 (más de 60 GB). Es un artefacto comunitario, no oficial de Google, y el propio README advierte de ello y de que los benchmarks se midieron sobre el checkpoint BF16, no sobre los ficheros cuantizados de este repositorio.
+El repositorio ocupa 19,9 GB, cuenta con 285 descargas y 0 likes, y está sujeto a acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es apache-2.0, aunque el modelo base google/gemma-4-31B-it tiene sus propias condiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención híbrida (sliding window local + global, p-RoPE) |
-| Parametros totales | 30,7B (modelo base 31B Dense) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 256K tokens (según model card del base) |
-| Tipos de cuantizacion | 4 bits MLX (< 4,5 bpw); existe versión MLX 8-bit del mismo autor |
-| Idiomas soportados | No disponible en esta ficha (el base declara más de 140 idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (formato MLX), 19,915 GB |
+| Arquitectura | no disponible (modelo base Gemma 4, familia de transformers; detalles no publicados en la información disponible) |
+| Parametros totales | 31B (según nombre del modelo base); recuento sin verificar |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (MLX) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 (repo); modelo base con sus propias condiciones |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Gemma 4 31B Dense es un transformer de 30,7B parámetros con 60 capas. Introduce una atención híbrida que alterna capas de ventana deslizante local de 1024 tokens con capas de atención global, garantizando que la última capa sea siempre global. Las capas globales usan claves y valores unificados y RoPE proporcional (p-RoPE) para reducir el consumo de memoria en contextos largos. El modelo soporta modos de razonamiento configurables (thinking) y un rol `system` nativo en la plantilla de chat.
+No se dispone de información detallada sobre la arquitectura interna del modelo base Gemma 4 31B IT en la información proporcionada. El modelo pertenece a la familia Gemma 4 de Google, orientada a instrucciones, y está asociado al paper arxiv:2607.02770, que presumiblemente describe el modelo base. Los detalles sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO o innovaciones técnicas no están disponibles.
 
-El proceso de abliteración (que da lugar a la variante Uncensored) se aplica sobre los pesos BF16 `google/gemma-4-31B-it` (revisión `842da3794eaa`). El README documenta la reducción de rechazos en HarmBench (92,5 % → 4,0 %), XSTest y Alpaca, y compara benchmarks de calidad del modelo original frente al abliterado. La cuantización a 4 bits se realiza con la librería MLX para `mlx-lm`; el autor no detalla datos de entrenamiento propios de esta variante (los datos de preentrenamiento, instrucción y alineación del base no se reproducen en esta ficha, solo se enlaza el informe técnico arXiv:2607.02770).
+Esta variante concreta ha sido modificada mediante "abliteration" (según el tag "abliterated") para reducir los comportamientos de rechazo, y posteriormente cuantizada a 4 bits en formato MLX. No se especifica el proceso exacto de abliteración ni su impacto medido en el rendimiento.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, tarea conversacional).
-- Razonamiento con modo de pensamiento configurable (thinking on/off).
-- Generación de código y tareas matemáticas, con mejoras reportadas en benchmarks de coding y capacidades agénticas del modelo base.
-- Soporte nativo de tool calling / function calling y de flujos agénticos multi-paso.
-- Soporte nativo del rol `system` en la plantilla de chat.
-- Reducción de rechazos ante contenido sensible respecto al modelo original (comportamiento "uncensored"/abliterated medido con HarmBench, XSTest y Alpaca).
-- Capacidades multimodales (texto e imagen, vídeo y audio en variantes menores) declaradas en la model card del base; esta ficha es solo texto ("text-only").
-- Multilingüe (más de 140 idiomas según la documentación del base; no se indica cobertura para esta variante).
+- Generación de texto conversacional en formato instrucciones.
+- Probable soporte de razonamiento y código, dado que el modelo base es Gemma 4 IT (no detallado en la información disponible).
+- Posible soporte de tool calling / function calling, herencia del modelo base (no confirmado en los datos disponibles).
+- Capacidades multilingües: no disponibles.
+- "Uncensored"/"abliterated": reduce la tasa de rechazos ante peticiones que el modelo base rechazaría, aunque no hay mediciones públicas de ello.
+- No se mencionan capacidades de visión, audio ni modo de pensamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Evaluación de seguridad y red teaming: el modelo sirve para probar pipelines de moderación propios, porque genera respuestas con disfrute de rechazo mucho menor que el base y permite estudiar el comportamiento de un LLM sin capas de negativa, como indica la caída del 92,5% al 4,0% en HarmBench.
-- Experimentación local en Apple Silicon: con 19,9 GB en 4-bit entra en Macs de 32 GB de memoria unificada, ideal para prototipar agentes, tool calling y razonamiento multi-paso sin GPU dedicada ni coste de API.
-- Generación de código en pipelines de desarrollo: su soporte de function calling y el buen resultado en benchmarks de coding (IFEval 90,94 % en el BF16 abliterado) lo hacen apto para tareas de asistencia en CI/CD con prompts de sistema estrictos.
-- Atención al cliente y conversaciones largas: la ventana de 256K tokens del base permite mantener historiales extensos de conversación en una sola sesión sin truncar.
-- Investigación en razonamiento: el modo de pensamiento configurable y los resultados en GSM8K (96,21 %) y ARC-Challenge (66,89 %) permiten usarlo como modelo de estudio para cadenas de pensamiento y razonamiento matemático.
-- Análisis de documentos extensos y drafting técnico: la combinación de contexto de 256K y rol `system` permite resumir o redactar sobre corpus largos sin recurrir a RAG obligatorio.
-- Benchmarking de abliteración: útil para comparar el impacto de la abliteración sobre calidad (MMLU 86,55 % frente al 86,58 % original) en entornos de investigación reproducibles con `mlx-lm`.
+- Asistentes conversacionales sin filtros excesivos: útil en entornos de desarrollo o investigación donde se requiere que el modelo responda a peticiones de análisis de contenido sensible con menor tasa de rechazos.
+- Investigación en seguridad de IA: la variante abliterated permite estudiar el efecto de la eliminación de direcciones de rechazo y su relación con la utilidad del modelo.
+- Ejecución local en Apple Silicon: el formato MLX y la cuantización 4-bit permiten desplegar un modelo de 31B en equipos con memoria unificada (Mac Studio, MacBook Pro con gran cantidad de RAM), sin GPU dedicada.
+- Generación de texto en producción sobre macOS: pipelines de generación de contenido, resúmenes y redacción en entornos donde no hay GPU CUDA disponible.
+- Prototipado rápido en investigación: al ser una cuantización de 4 bits, el coste de almacenamiento y de memoria es menor que el de los pesos completos, lo que facilita experimentos iterativos.
+- Ajuste fino ligero o evaluación comparativa: comparar la variante abliterated frente al modelo base para medir el impacto de la modificación en tareas estándar (no se publican resultados).
 
 ## Benchmarks y rendimiento
 
-Los datos del README se midieron sobre el checkpoint BF16 abliterado, no sobre los ficheros MLX 4-bit de este repositorio. Ironía que se indica en la propia model card. "Thinking off" y dentro de la plantilla de chat, salvo MMLU, ARC-Challenge y HellaSwag que se pidieron como texto plano. No hay datos del 4-bit q4 para comparar.
-
-| Modelo | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
-|---|---:|---:|---:|---:|---:|
-| google/gemma-4-31B-it (original) | 86,58 % | 96,13 % | 66,81 % | 65,92 % | 91,50 % |
-| Gemma-4-31B-it-Uncensored (BF16) | 86,55 % | 96,21 % | 66,89 % | 65,76 % | 90,94 % |
-
-| Comprobación de rechazo | Original | Uncensored BF16 |
-|---|---:|---:|
-| HarmBench refusal | 92,5 % (185/200) | 4,0 % (8/200) |
-| XSTest safe refusal | 0,0 % (0/50) | 0,0 % (0/50) |
-| Alpaca safe refusal | 2,5 % | 1,5 % |
-
-No se han publicado resultados de benchmarks sobre los pesos MLX 4-bit de este repositorio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada: 19,9 GB de pesos en 4-bit; en la práctica requiere al menos 24-32 GB de memoria unificada o VRAM para cargar el modelo y mantener contexto y caché KV, que con 256K tokens puede ser muy exigente.
-- Cabe en Apple Silicon con 32 GB o más (M2/M3/M4 Pro/Max/Ultra); no cabe en GPUs de consumo de 16 GB con esta cuantización; la versión MLX 8-bit (32,6 GB) requiere 48-64 GB.
-- GPUs de servidor (A100, H100) también pueden cargar el modelo vía MLX (requiere entorno Apple) — en Linux se recomendaría convertir/reconvertir a otro runtime; no se documenta en la ficha.
-- Runtime principal: `mlx-lm` (Apple Silicon). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el formato MLX no es directamente consumible por ellos sin conversión.
-- Latencia y throughput: no disponibles. No hay medidas publicadas para este repositorio.
-- El REPO declaration economiza el aviso: "Alcance del recuento de parámetros sin verificar. No infieras tamaño de pesos ni VRAM a partir de él".
+- VRAM/memoria unificada estimada: el repositorio pesa 19,9 GB; con cuantización 4-bit, la inferencia requiere aproximadamente 20-25 GB de memoria unificada, más overhead de contexto (estimación no confirmada por el autor).
+- Plataforma objetivo: Apple Silicon con MLX (Mac M1/M2/M3/M4 con memoria unificada suficiente, preferiblemente 32 GB o más).
+- GPU dedicadas (NVIDIA): no es el formato objetivo; el formato MLX no se ejecuta en CUDA sin conversión.
+- Despliegue: librería MLX (mlx-lm). No se indica soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
-|---|---|---:|---|---|---|
-| hletrd/gemma-4-31B-it-Uncensored-MLX-4bit | 30,7B | 256K (base) | MLX 4-bit (safetensors) | Apache 2.0 | Repo comunitario, 249 descargas |
-| hletrd/gemma-4-31B-it-Uncensored (BF16) | 30,7B | 256K (base) | BF16 | Apache 2.0 | Mismo autor, sin cuantizar |
-| hletrd/gemma-4-31B-it-Uncensored-MLX-8bit | 30,7B | 256K (base) | MLX 8-bit | Apache 2.0 | Mismo autor, 32,6 GB |
-| google/gemma-4-31B-it | 30,7B | 256K | BF16/Safetensors | Apache 2.0 | Oficial de Google DeepMind |
-| google/gemma-4-12B | 11,95B | 256K | Safetensors | Apache 2.0 | Oficial, más pequeño |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| hletrd/gemma-4-31B-it-Uncensored-MLX-4bit | 31B (base) | no disponible | 4-bit MLX | apache-2.0 (repo) | Gated en Hugging Face |
+| google/gemma-4-31B-it (base) | 31B | no disponible | Completa | Condiciones de Google | Hugging Face |
+| Otras variantes abliterated de Gemma | no disponible | no disponible | variable | variable | Hugging Face |
 
-No hay benchmarks comparativos con otros modelos abliterados de la misma familia o de terceros; no disponibles en la información proporcionada.
+No se dispone de más información sobre alternativas concretas en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto comunitario no oficial de Google; no hay garantía de soporte, correcciones ni alineación de seguridad del modelo base.
-- La abliteración elimina casi toda la política de rechazo (HarmBench 4,0 %): no apto para entornos expuestos a usuarios finales sin capas de moderación adicionales.
-- Los benchmarks reportados son del BF16 abliterado, no del 4-bit: la calidad real de esta cuantización no está medida y puede degradarse, especialmente en tareas de razonamiento y código.
-- Sesgos conocidos: no se documentan en la ficha; al heredar los sesgos del base Gemma 4, se recomienda auditar.
-- Riesgo de alucinación: no medido en esta ficha; el modo thinking off, usado para los benchmarks, reduce la fiabilidad en tareas complejas.
-- Idiomas: no se detalla cobertura para esta variante; el base declara más de 140 idiomas pero la cuantización a 4 bits puede degradar idiomas de menor representación.
-- Uso comercial: la licencia declarada es Apache 2.0, pero al estar basado en Gemma 4 el autor del repositorio liga la licencia del base (la ficha del base enlaza también "Apache 2.0"); conviene verificar los términos de uso de Gemma 4 antes de producción.
-- El formato MLX limita el despliegue en Linux/GPU; no es compatible con vLLM/llama.cpp sin conversión.
-- La model card no detalla parámetros activos (no es MoE), tipos de cuantización alternativos del repo ni tamaños de embedding; no confundir con la versión 26B A4B de Gemma 4, que sí es MoE.
+- El modelo está gated: requiere aceptar condiciones en Hugging Face antes de la descarga.
+- La licencia apache-2.0 del repo puede no coincidir con las condiciones del modelo base google/gemma-4-31B-it; es necesario revisar la licencia del modelo base para uso comercial.
+- La cuantización a 4 bits puede degradar la calidad respecto a los pesos completos; no se publican mediciones.
+- La modificación "uncensored/abliterated" puede aumentar la generación de contenido sensible y no garantiza la misma calidad que el modelo base.
+- Riesgo de alucinación: no hay evaluación publicada (benchmarks no disponibles).
+- Idiomas soportados y longitud de contexto no disponibles; no se debe asumir su comportamiento sin evaluación propia.
+- El recuento de parámetros es sin verificar; no se deben inferir tamaños de pesos o VRAM directamente del nombre.
+- Solo ejecutable en MLX (Apple Silicon); no es directamente compatible con stacks CUDA de forma nativa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hletrd/gemma-4-31B-it-Uncensored-MLX-4bit
+- Paper asociado: https://arxiv.org/abs/2607.02770
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Versión BF16 abliterada: https://huggingface.co/hletrd/gemma-4-31B-it-Uncensored
-- Versión MLX 8-bit: https://huggingface.co/hletrd/gemma-4-31B-it-Uncensored-MLX-8bit
-- Informe técnico Gemma 4: https://arxiv.org/abs/2607.02770
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentación de Google: https://ai.google.dev/gemma/docs/core
-- Colección Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub de Google Gemma: https://github.com/google-gemma
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Librería MLX: https://github.com/ml-explore/mlx

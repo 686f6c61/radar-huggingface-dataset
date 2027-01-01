@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "SmallAICreator/TinyDerpBot-38M",
+  "slug": "smallaicreator-tinyderpbot-38m",
+  "author": "SmallAICreator",
+  "url": "https://huggingface.co/SmallAICreator/TinyDerpBot-38M",
+  "created_at": "2026-12-31T17:24:39.000Z",
+  "updated_at": "2026-12-31T21:01:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "small-language-model",
+    "from-scratch",
+    "tiny",
+    "chat",
+    "conversational",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/smollm-corpus",
+    "dataset:HuggingFaceTB/cosmopedia",
+    "dataset:wikimedia/wikipedia",
+    "dataset:nvidia/OpenMathInstruct-2",
+    "dataset:li2017dailydialog/daily_dialog",
+    "dataset:HuggingFaceTB/smol-smoltalk",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 38317568,
+  "parameters_human": "38.3M",
+  "storage_bytes": 306562768,
+  "storage_human": "307 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "six-task average (lm-eval 0.4.13",
+      "metric": "base six-task avg",
+      "value": 36.69
+    },
+    {
+      "task": null,
+      "dataset": "six-task average (lm-eval 0.4.13",
+      "metric": "chat six-task avg",
+      "value": 36.48
+    }
+  ],
+  "sources": []
+}

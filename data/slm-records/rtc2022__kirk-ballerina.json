@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/rtc2022__kirk-ballerina",
+  "slug": "slm-records-rtc2022__kirk-ballerina",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/rtc2022__kirk-ballerina",
+  "created_at": "2026-12-31T20:46:55.000Z",
+  "updated_at": "2026-12-31T20:46:58.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "weird",
+    "tiny",
+    "en",
+    "dataset:rtc2022/novum-corpus-kirkensis",
+    "license:cc-by-sa-4.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 94576128,
+  "parameters_human": "94.6M",
+  "storage_bytes": 392122991,
+  "storage_human": "392 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

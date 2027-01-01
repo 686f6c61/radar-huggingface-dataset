@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/FWKV__Myosotis-1-base",
+  "slug": "slm-records-fwkv__myosotis-1-base",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/FWKV__Myosotis-1-base",
+  "created_at": "2026-12-31T21:07:09.000Z",
+  "updated_at": "2026-12-31T21:07:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "fwkv",
+    "feature-extraction",
+    "rnn",
+    "wkv",
+    "efficient-inference",
+    "pytorch",
+    "text-generation",
+    "custom_code",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 101860800,
+  "parameters_human": "101.9M",
+  "storage_bytes": 407456928,
+  "storage_human": "407 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

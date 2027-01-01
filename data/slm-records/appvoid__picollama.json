@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/appvoid__picollama",
+  "slug": "slm-records-appvoid__picollama",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/appvoid__picollama",
+  "created_at": "2026-12-31T21:07:36.000Z",
+  "updated_at": "2026-12-31T21:07:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "tensorboard",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:CEAMFA/rewrite",
+    "dataset:openbmb/Ultra-FineWeb-L3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 35155584,
+  "parameters_human": "35.2M",
+  "storage_bytes": 219294269,
+  "storage_human": "219 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

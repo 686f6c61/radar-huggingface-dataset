@@ -2,82 +2,104 @@
 
 ## Resumen
 
-GigaEdge-Enhance-GGUF es un repositorio de conversiones a formato GGUF de la familia de modelos GigaEdge-Enhance, desarrollada originalmente por ai-sage para mejora de voz y supresion de ruido en audio. El autor de este repositorio, wOvANAI, publica tres variantes convertidas para su uso con la familia nativa `gigaedge_enhance` de audio.cpp, permitiendo inferencia con ggml sin depender de ONNX Runtime ni TFLite en tiempo de ejecucion.
+GigaEdge-Enhance-GGUF es un repositorio de conversiones a formato GGUF del modelo de mejora de voz ai-sage/GigaEdge-Enhance, publicado por el usuario wOvANAI. Su proposito es permitir la inferencia de la familia nativa `gigaedge_enhance` dentro de audio.cpp usando unicamente ggml, sin necesidad de ONNX Runtime ni TFLite en tiempo de ejecucion, lo que simplifica el despliegue en entornos limitados.
 
-El modelo resuelve el problema de mejora de audio en escenarios de streaming y procesamiento por lotes: elimina ruido de fondo y reconstruye voz a partir de audio degradado. Se publica en tres checkpoints diferenciados por tasa de muestreo y estrategia: `quality48` y `hybrid48` operan a 48 kHz (el primero con mascara cIRM compleja comprimida, el segundo anadiendo un generador residual), y `fast8` opera a 8 kHz con pesos descomprimidos y cuantizacion dinamica uint8 en la LSTM.
+El paquete incluye tres checkpoints en F32 (`quality48`, `hybrid48` y `fast8`) orientados a supresion de ruido y mejora de voz en tarea audio-to-audio, con tasas de muestreo de 48 kHz (los dos primeros) y 8 kHz (`fast8`). Ademas, se distribuye un motor opcional RKNN en FP16 para la NPU del Rockchip RK3588, pensado para aceleracion en dispositivos embebidos.
 
-Es relevante porque el pipeline `audio-to-audio` con formato GGUF y soporte de streaming en audio.cpp facilita el despliegue en CPU, CUDA y HIP sin pila de runtime propietaria. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta (creado el 29 de diciembre de 2026), con un total de parametros de pesos de 345.730 segun los metadatos del Hub.
+El modelo es relevante ahora por su enfoque en streaming, su licencia MIT y su portabilidad entre CPU, CUDA, HIP y Vulkan (excepto `fast8`, limitado a CPU). El tamano de pesos indicado por metadatos del Hub es de 345,730 parametros y el repositorio ocupa 0,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo discriminativo de mejora de voz con mascara cIRM compleja comprimida (`quality48`); discriminativo con generador residual (`hybrid48`); con LSTM dinamica cuantizada en uint8 (`fast8`) |
+| Arquitectura | Red discriminativa de mascara compleja cIRM (quality48) y mascara discriminativa con generador residual (hybrid48); modelo empaquetado en grafo ggml con conversion desde ONNX. Arquitectura interna detallada no disponible |
 | Parametros totales | 345.730 (metadatos de pesos completos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Los ficheros distribuidos son F32; `fast8` usa cuantizacion/descuantizacion Q/DQ y activaciones LSTM dinamicas uint8 |
-| Idiomas soportados | No disponible (tarea de audio, independiente del idioma) |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | No aplica (audio-to-audio sin contexto textual) |
+| Tipos de cuantizacion | F32 para los GGUF; FP16 no cuantizado para el motor RKNN del RK3588 |
+| Idiomas soportados | No disponibles (tarea independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (con `config.json` y spec de modelo schema-v1 embebidos) |
+| Formato de pesos | GGUF (`gigaedge-enhance-quality48-f32.gguf`, `gigaedge-enhance-hybrid48-f32.gguf`, `gigaedge-enhance-fast8-f32.gguf`) y RKNN (`rk3588/gigaedge-enhance-quality48-rk3588-f16.rknn`) |
+
+Especificaciones adicionales por fichero:
+
+| Fichero | Checkpoint | Entrada | Salida | Notas |
+|---|---|---|---|---|
+| `gigaedge-enhance-quality48-f32.gguf` | `quality48` | 48 kHz | 48 kHz | Modelo discriminativo F32 con mascara cIRM compleja comprimida |
+| `gigaedge-enhance-hybrid48-f32.gguf` | `hybrid48` | 48 kHz | 48 kHz | Mascara discriminativa F32 mas generador residual |
+| `gigaedge-enhance-fast8-f32.gguf` | `fast8` | 8 kHz | 8 kHz | Pesos F32 de cuantizados con Q/DQ y metadatos LSTM uint8 dinamicos |
+| `rk3588/gigaedge-enhance-quality48-rk3588-f16.rknn` | `quality48` | 48 kHz | 48 kHz | Motor NPU RK3588 opcional (`fb_model` + `blender`); prefijo mel/SNR/film permanece en CPU |
 
 ## Arquitectura y entrenamiento
 
-La familia GigaEdge-Enhance es una arquitectura de mejora de voz de tipo discriminativo. El checkpoint `quality48` produce una mascara cIRM compleja comprimida sobre la senal a 48 kHz; `hybrid48` combina dicha mascara discriminativa con un generador residual para reconstruir la senal; `fast8` incorpora una LSTM con cuantizacion dinamica de activaciones en uint8 y metadatos Q/DQ, aplicando la mascara descomprimida como magnitud limitada a uno y manteniendo `skip_zeroed_chunks=true`.
+Los checkpoints de GigaEdge-Enhance se basan en estimacion de mascara espectral discriminativa. `quality48` produce una mascara cIRM compleja comprimida, mientras que `hybrid48` combina una mascara discriminativa con un generador residual. Los grafos se exportan originalmente como ONNX y se convierten a GGUF mediante `tools/gguf/gigaedge_enhance_convert.py`, incrustando en cada fichero su `config.json` sidecar y la especificacion de modelo schema-v1.
 
-No se dispone de informacion sobre el numero de tokens de audio de entrenamiento, la composicion del dataset, el uso de RLHF/DPO (no aplica habitualmente a tareas de mejora de audio) ni innovaciones de entrenamiento en la documentacion proporcionada. Las conversiones GGUF se generaron con `tools/gguf/gigaedge_enhance_convert.py` a partir de los grafos ONNX exportados correspondientes.
+La inferencia en audio.cpp acepta audio mono o multicanal a cualquier tasa de muestreo: promedia canales y remuestrea a la tasa del modelo. La salida es mono a la tasa del modelo y se recorta a la duracion de la entrada. `fast8` mantiene `skip_zeroed_chunks=true` y aplica su mascara descomprimida como magnitud acotada a uno, con cuantizacion de activaciones equivalente a enteros y metadatos LSTM uint8 dinamicos; su grafo nativo usa operaciones personalizadas de CPU. Los datos de entrenamiento originales (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Mejora de voz y supresion de ruido en audio mono o multicanal (audio.cpp promedia canales y re-muestrea a la tasa del modelo).
-- Procesamiento a 48 kHz (`quality48`, `hybrid48`) y a 8 kHz (`fast8`).
-- Procesamiento en streaming mediante el modo `--mode streaming` de audio.cpp, con procesamiento incremental.
-- Salida mono a la tasa del modelo, recortada a la duracion de la entrada.
-- Inferencia nativa con ggml (backend CPU, CUDA y HIP para `quality48`/`hybrid48`; `fast8` solo CPU).
-- Sin dependencia de ONNX Runtime ni TFLite en tiempo de ejecucion.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision ni tool calling, al ser un modelo de audio-a-audio.
+- Mejora de voz audio-to-audio en 48 kHz (`quality48` y `hybrid48`) y en 8 kHz (`fast8`).
+- Supresion de ruido mediante mascaras complejas cIRM o mascaras discriminativas con generador residual.
+- Procesamiento incremental en modo streaming mediante `--mode streaming`.
+- Entrada mono o multicanal a cualquier tasa de muestreo, con remuestreo interno y salida mono recortada a la duracion de entrada.
+- Inferencia con solo ggml en audio.cpp, sin ONNX Runtime ni TFLite en runtime.
+- Aceleracion por backend: CPU, CUDA, HIP y Vulkan para `quality48`/`hybrid48`; `fast8` solo CPU por sus operaciones nativas de cuantizacion.
+- Aceleracion opcional en NPU RK3588 en FP16 no cuantizado para el sufijo `fb_model` y `blender` de `quality48`, manteniendo el prefijo mel/SNR/Fourier/film en CPU.
+- Salida en WAV F32 mediante `--out-format float32`.
 
 ## Casos de uso
 
-- Limpieza de grabaciones de voz para podcasts o reuniones: `quality48` opera a 48 kHz y puede procesar ficheros WAV completos desde la CLI de audio.cpp para eliminar ruido de fondo manteniendo la tasa de muestreo original.
-- Telefonia y VoIP en tiempo real: `fast8` a 8 kHz y su bajo coste computacional permiten despliegue en CPU con procesamiento en streaming para canales de voz de banda estrecha.
-- Preprocesado para pipelines de ASR: se puede aplicar `hybrid48` antes de un sistema de reconocimiento de voz para mejorar la relacion senal-ruido y reducir errores de transcripcion en entornos ruidosos.
-- Grabacion de campo y dispositivos edge: el formato GGUF y la inferencia con ggml sin runtime externo permiten integrar el modelo en dispositivos con CPU modestas mediante la CLI o bindings de audio.cpp.
-- Limpieza de audio para contenido audiovisual: usar `hybrid48` con generador residual para reconstruir voz en material con ruido severo antes de montaje o doblaje.
-- Evaluacion y benchmarking de supresion de ruido: comparar los tres checkpoints (48 kHz y 8 kHz, discriminativo vs. hibrido) sobre el mismo material ruidoso para seleccionar el compromiso calidad/latencia adecuado.
-- Procesamiento por lotes en servidores GPU: `quality48` y `hybrid48` estan validados en CUDA y HIP, lo que permite procesar colecciones grandes de audio en paralelo.
+- Mejora de grabaciones de voz en 48 kHz: aplicar `quality48` a ficheros WAV ruidosos para obtener voz limpia con mascara cIRM compleja, usando `audiocpp_cli --task s2s --family gigaedge_enhance`.
+- Supresion de ruido en tiempo real: usar `--mode streaming` con `quality48` o `hybrid48` para procesar audio incrementalmente en llamadas o captura de microfono.
+- Restauracion de audio de baja tasa: procesar grabaciones telefonicas o de voz a 8 kHz con `fast8`, adecuado cuando el ancho de banda es limitado y se prioriza coste computacional.
+- Despliegue en dispositivos embebidos Rockchip RK3588: ejecutar el sufijo `fb_model` y `blender` en la NPU con el fichero `.rknn` en FP16, dejando el prefijo mel/SNR/film en CPU para preservar precision.
+- Integracion en pipelines de audio con backend GPU: usar `quality48` o `hybrid48` en CUDA, HIP o Vulkan cuando se procesan lotes de audio en servidores con GPU.
+- Preprocesado para sistemas ASR: limpiar audio ruidoso antes de enviarlo a un motor de reconocimiento de voz, reduciendo errores por ruido de fondo.
+- Validacion reproducible en CPU: ejecutar `fast8` en CPU para pruebas con tolerancia documentada frente a la referencia AVX2 de ONNX Runtime (max |Δ| aproximado de 0,01 en el fixture sintetico).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia cuantitativa documentada es que `fast8` coincide con la referencia ONNX Runtime AVX2 en x86 dentro de una tolerancia documentada (max |delta| aproximadamente 0,01 sobre un fichero sintetico), debido a diferencias en la cuantizacion de activaciones entre el grafo nativo y el QGEMM U8xS8 legado de ONNX Runtime.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Unico dato cuantitativo proporcionado: `fast8` coincide con la referencia x86 AVX2 de ONNX Runtime dentro de una tolerancia documentada, con max |Δ| aproximado de 0,01 sobre el fixture sintetico. La paridad del motor RKNN frente a la referencia fp32 es basada en tolerancias porque los estados recurrentes cruzan la NPU en fp16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 345.730 parametros, el modelo es muy pequeno y los pesos F32 ocupan del orden de megabytes. La memoria necesaria vendra dominada por los buffers de audio y el estado de la LSTM en `fast8`.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica validacion en CPU, CUDA y HIP para `quality48`/`hybrid48`. Cualquier GPU compatible con CUDA o HIP deberia ser suficiente dado el tamano del modelo.
-- Cabe en GPU consumer: si, previsiblemente cualquier GPU consumer moderna, aunque no se documentan requisitos minimos exactos.
-- `fast8` es solo CPU porque su Q/DQ round-half-even y la cuantizacion dinamica de activaciones LSTM usan operadores personalizados nativos de CPU.
-- Opciones de despliegue: audio.cpp (`audiocpp_cli --task s2s --family gigaedge_enhance`), con backend CPU, CUDA o HIP; no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta tarea de audio.
-- Latencia y throughput: no disponibles; la CLI permite fijar `--threads` (ejemplo con 4 hilos) y el modo streaming para procesamiento incremental.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 0,1 GB y los pesos F32 suman 345.730 parametros, por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: no se especifican modelos concretos; `quality48` y `hybrid48` estan validados en CPU, CUDA, HIP y Vulkan.
+- Compatibilidad con GPU de consumo: no disponible; al ser un modelo de tamano muy reducido, cabe previsiblemente en cualquier GPU de consumo con soporte CUDA o Vulkan, aunque no hay datos de validacion publicados.
+- `fast8`: solo CPU, por el uso de operaciones personalizadas nativas de cuantizacion Q/DQ round-half-even y LSTM dinamico.
+- NPU: Rockchip RK3588 con compilacion de audio.cpp con `ENGINE_ENABLE_RKNN` para el sufijo `.rknn` en FP16.
+- Opciones de despliegue: audio.cpp (`audiocpp_cli --task s2s --family gigaedge_enhance`), con backends cpu, cuda, hip y vulkan; seleccion de modo streaming e input/output mediante opciones de CLI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento de alternativas.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, el propio paquete se compara internamente entre sus tres checkpoints:
+
+| Checkpoint | Tasa | Tipo de modelo | Backends | Licencia |
+|---|---|---|---|---|
+| `quality48` | 48 kHz | Mascara cIRM compleja F32 | CPU, CUDA, HIP, Vulkan; RKNN opcional | MIT |
+| `hybrid48` | 48 kHz | Mascara discriminativa + generador residual F32 | CPU, CUDA, HIP, Vulkan | MIT |
+| `fast8` | 8 kHz | Pesos F32 de cuantizados con Q/DQ y LSTM uint8 | Solo CPU | MIT |
 
 ## Limitaciones y advertencias
 
-- `fast8` solo funciona en CPU; no es compatible con los backends CUDA o HIP debido a sus operadores personalizados.
-- La salida es siempre mono a la tasa del modelo; las entradas multicanal se promedian y se re-muestrean, lo que puede degradar audio estereo con informacion espacial.
-- La salida se recorta a la duracion de la entrada, por lo que no hay extension de audio.
-- `fast8` limita la mascara descomprimida como magnitud a uno y omite chunks puestos a cero (`skip_zeroed_chunks=true`), lo que puede afectar a segmentos silenciosos.
-- Existe una diferencia documentada de hasta aproximadamente 0,01 en valor absoluto frente a la referencia ONNX Runtime en `fast8`.
-- El repositorio tiene 0 descargas y 0 likes y fue creado el 29 de diciembre de 2026; es un artefacto reciente sin validacion comunitaria publica.
-- Licencia MIT permite uso comercial, pero se recomienda revisar los terminos del repositorio original ai-sage/GigaEdge-Enhance y su LICENSE.txt.
-- No hay informacion sobre sesgos, comportamiento en idiomas concretos ni riesgos de alucinacion; al ser un modelo de mejora de audio, el riesgo principal es la distorsion o artefactos en la senal reconstruida, no la generacion de contenido falso.
+- Los datos de entrenamiento, composicion del dataset y posible uso de RLHF/DPO no estan disponibles, lo que limita la evaluacion de sesgos.
+- No se han publicado benchmarks ni metricas de calidad objetivas (PESQ, STOI, SNR) en la informacion disponible.
+- `fast8` solo funciona en CPU por sus operaciones personalizadas de cuantizacion; no es portable a backends GPU.
+- La seleccion explicita del motor RKNN requiere una compilacion con `ENGINE_ENABLE_RKNN`; sin ella, falla de forma explicita.
+- La paridad del motor RKNN frente a la referencia fp32 es basada en tolerancias, ya que los estados recurrentes cruzan la NPU en fp16.
+- La salida es siempre mono y a la tasa del modelo, recortada a la duracion de la entrada; no preserva multicanal.
+- `fast8` aplica la mascara descomprimida como magnitud acotada a uno y omite procesamiento de chunks en cero (`skip_zeroed_chunks=true`).
+- Licencia MIT: permite uso comercial con atribucion y aviso de licencia; no se documentan restricciones adicionales.
+- Riesgo de alucinacion no aplicable a una tarea audio-to-audio, pero si hay riesgo de artefactos o distorsion en condiciones de ruido no vistas durante el entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wOvANAI/GigaEdge-Enhance-GGUF
-- Repositorio original: https://huggingface.co/ai-sage/GigaEdge-Enhance
-- Licencia en el repo: ./LICENSE.txt
-- Documentacion de audio.cpp para GigaEdge Enhance: no disponible como URL en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/wOvANAI/GigaEdge-Enhance-GGUF
+- Modelo original: https://huggingface.co/ai-sage/GigaEdge-Enhance
+- Licencia: https://huggingface.co/wOvANAI/GigaEdge-Enhance-GGUF/blob/main/LICENSE.txt
+- Script de conversion GGUF: `tools/gguf/gigaedge_enhance_convert.py` (en el proyecto audio.cpp)
+- Script de preparacion RKNN: `tools/rknn/prepare_gigaedge_enhance_rknn.py` (en el proyecto audio.cpp)
+- Documentacion de audio.cpp GigaEdge Enhance: referenciada en la model card del autor, sin URL explicita en la informacion proporcionada.

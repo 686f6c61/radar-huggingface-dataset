@@ -1,99 +1,101 @@
 # raihan-js/oblik
 
 ## Resumen
+Oblik es un modelo de lenguaje causal de tipo Mixture-of-Experts (MoE), disenado para generacion de texto en bengali e ingles, desarrollado por el usuario raihan-js y publicado bajo licencia Apache 2.0. Se trata de un modelo base entrenado desde cero, no instruido, que nace con un objetivo claro: ofrecer un modelo de pesos abiertos con el bengali como prioridad de diseno, especialmente en el tokenizador, en lugar de tratarlo como un idioma secundario. El modelo se publica en 2026-12-22 y se ha actualizado el 2026-12-31; la model card indica que es la version final v1 con las 12 tareas de evaluacion completadas.
 
-Oblik es un modelo de lenguaje causal de tipo Mixture-of-Experts (MoE) desarrollado por el usuario raihan-js, entrenado desde cero con foco en bengalí e inglés. Cuenta con 1.081 millones de parámetros totales y 417 millones activos por token (top-2 de 8 expertos enrutados más un experto compartido, sin contar embeddings ni cabeza de salida), 16 capas, dimensión de modelo de 2048 y atención GQA con 16 cabezas de consulta y 4 de clave-valor. La ventana de contexto es de 4.096 tokens y el tokenizador es BPE con un vocabulario de 65.536 entradas.
+El modelo combina 1.081M de parametros totales con unos 417M activos por token, empleando una arquitectura MoE con 8 expertos enrutados, top-2 seleccionados mas un experto compartido, a lo largo de 16 capas con d_model 2048 y GQA 16q/4kv. La longitud de contexto es de 4.096 tokens y la ventana de vocabulario del tokenizador BPE es de 65.536 tokens, calibrado con una bateria de calidad que exige como maximo 2,2 tokens por palabra en bengali y 1,5 en ingles. Segun la model card, el entrenamiento se ha realizado con un presupuesto reducido de aproximadamente 50 dolares y alrededor de 0,603B de tokens (2.300 pasos x 262.144 tokens por paso), muy por debajo del plan de 6B tokenas que aparece en la hoja de ruta.
 
-Es relevante porque publica pesos abiertos y una receta de entrenamiento para una combinación lingüística infrarrepresentada como es el bengalí en arquitecturas MoE a pequeña escala, bajo licencia Apache 2.0. No obstante, la propia model card reconoce que se trata de un modelo base débil, entrenado con un presupuesto reducido (0,603 mil millones de tokens, en lugar del plan de 6B previsto), cuyos resultados en evaluaciones se sitúan en torno al azar o por debajo de modelos de tamaño comparable como Qwen3-0.6B.
-
-Su valor principal es, por tanto, el de artefacto experimental y punto de partida para ajuste fino (fine-tuning), no el de un modelo listo para competición en tablas de benchmarks.
+La relevancia de Oblik es doble: por un lado, aporta pesos MoE bengali+ingles abiertos y un tokenizador diseinado para una lengua con mas de 230 millones de hablantes, historas larga de retrospectiva. Por otro lado, acompana los pesos con una receta reproducible completa: pipeline de datos, entrenador de tokenizador, bucle de entrenamiento, evaluacion y guia de fine-tuning, todo bajo Apache 2.0. La model card reconoce con honestidad que, con 0,6B tokenas de entrenamiento, es un modelo fundacional y no un producto terminado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal Mixture-of-Experts (MoE): 16 capas, d_model 2048, GQA 16q/4kv |
-| Parametros totales | 1.081.378.816 (aprox. 1,08B) |
-| Parametros activos | 417M (top-2 de 8 expertos enrutados + 1 compartido; embeddings y cabeza excluidos) |
+| Arquitectura | Mixture-of-Experts causal LM (top-2 de 8 expertos enrutados + 1 experto compartido) |
+| Parametros totales | 1.081M |
+| Parametros activos | 417M (convencion de bloque: expertos top-2 sobre 8 + experto compartido; embeddings y cabeza excluidos) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | Bengalí e inglés (mezcla de entrenamiento 40% bengalí / 50% inglés / 10% código y matemáticas) |
-| Licencia | Apache 2.0 (código y pesos) |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | bf16 (pesos publicados en bf16); no se documentan otras cuantizaciones en la model card |
+| Idiomas soportados | bengali (bn) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con codigo personalizado (requiere `trust_remote_code`) |
+| Capas | 16 (d_model 2048, GQA 16q/4kv) |
+| Tokenizador | BPE, vocabulario 65.536; puerta de calidad: bengali <=2,2 tokens/palabra, ingles <=1,5 |
+| Tokens de entrenamiento | 0,603B (2.300 pasos x 262.144 tokens/paso) |
+| Precision | bf16 |
 
 ## Arquitectura y entrenamiento
+Oblik es un transformer causal con arquitectura Mixture-of-Experts de 16 capas, dimension de modelo 2.048 y atencion con GQA de 16 cabezas de consulta y 4 de clave/valor. La capa MoE enruta cada token a los 2 mejores expertos de un total de 8, mas un experto compartido, lo que da 1.081M de parametros totales y 417M activos por token. El diseno busca capacidad total barata a cambio de un coste computacional reducido por token, algo especialmente relevante cuando el presupuesto de entrenamiento es de aproximadamente 50 dolares y la inferencia se plantea sobre CPU.
 
-Oblik es un transformer causal con capas MoE: 16 capas, dimensión de modelo 2.048 y atención de queries agrupadas (GQA) con 16 cabezas de consulta y 4 de clave-valor, con enrutamiento top-2 sobre 8 expertos más un experto compartido, lo que arroja 417M parámetros activos sobre 1.081M totales. El tokenizador es BPE con vocabulario de 65.536, diseñado con un criterio explícito de eficiencia (bengalí ≤2,2 tokens por palabra, inglés ≤1,5, contando cifras como palabras).
+El entrenamiento se realizo con 0,603B de tokens (2.300 pasos de 262.144 tokens), con una mezcla documentada de 40% bengali, 50% ingles y 10% codigo y matematicas, e imponiendo un suelo del 25% de bengali. Las fuentes incluyen Common Crawl WET (bengali e ingles), Wikipedia en bengali, corpus publicos de noticias en bengali procedentes de Hugging Face y una porcion de codigo y matematicas con licencias permisivas. La model card indica explicitamente que no se han utilizado datos ciudadanos con PII ni datos de NID, y que el borrador basado en la PDPA de Bangladesh de 2026 (si se llega a construir) sera un derivado separado con RAG que no introducira datos crudos de NID en los pesos. No se menciona RLHF, DPO ni entrenamiento por instrucciones: es un modelo base puro.
 
-El entrenamiento se realizó desde cero con 0,603B de tokens (2.300 pasos de 262.144 tokens por paso), un presupuesto reducido respecto al plan inicial de 6B. La mezcla de datos fue 40% bengalí, 50% inglés y 10% código y matemáticas, con un suelo mínimo del 25% para bengalí. Las fuentes incluyen Common Crawl WET en bengalí e inglés, Wikipedia en bengalí, corpus públicos de noticias bengalíes de Hugging Face y una porción de código y matemáticas de fuentes con licencias permisivas. La model card declara explícitamente que no se incluyó PII ni datos de NID de ciudadanos, y que la procedencia por fuente está documentada en `data/mixed/provenance.jsonl`. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación posteriores al preentrenamiento.
+La innovacion principal es la combinacion de un tokenizador BPE entrenado con una mezcla del 40% de bengali y una puerta de calidad duro (<=2,2 tokens por palabra en bengali), junto con la arquitectura MoE para reducir costes de inferencia. El repositorio incluye el codigo propio del modelo (`model/oblik_model.py`), por lo que la carga requiere `trust_remote_code`.
 
 ## Capacidades
-
-- Generación de texto autoregresiva en bengalí e inglés como modelo base (no ajustado para instrucciones).
-- Procesamiento de código y matemáticas de forma limitada, ya que solo el 10% de los datos de entrenamiento pertenece a esos dominios.
-- Soporte de ventana de contexto de 4.096 tokens, suficiente para documentos cortos y conversaciones breves.
-- Capacidad multilingüe limitada a los dos idiomas de entrenamiento; no hay declaración de soporte para otros.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso de agente ni modos "thinking" o etiquetas think.
-- No se documentan capacidades de visión ni audio.
-- No es un modelo conversacional fuera de la caja: requiere ajuste fino supervisado para seguir instrucciones.
+- Generacion de texto continuo en bengali e ingles; el modelo completa prompts y produce sintaxis bengali fluida segun los ejemplos de la model card.
+- Modelo base (no instruido): no mantiene conversaciones multi-turno ni sigue instrucciones complejas de forma fiable.
+- Capacidad de razonamiento y respuesta a preguntas limitada: en Belebele-Bangla obtiene 25,6% de precision (azar 25%) y en QA propio en bengali 6,3% de "contains".
+- Capacidad de traduccion no entrenada: en FLORES-200 en->bn el chrF es 0,0014 (casi cero).
+- Codigo y matematicas: el 10% del mix de entrenamiento procede de fuentes de codigo y matematicas, pero no hay evaluaciones publicadas especificas.
+- Sin tool calling, sin function calling y sin modo agente documentados.
+- Sin capacidades de vision ni audio.
+- Multilingue limitado a bengali e ingles.
+- No usa etiquetas think ni modos de razonamiento especiales.
 
 ## Casos de uso
-
-- Investigación sobre arquitecturas MoE en lenguas de bajos recursos: el modelo sirve como referencia reproducible con pesos abiertos para estudiar enrutamiento de expertos en bengalí e inglés, con una receta de entrenamiento y procedencia documentada.
-- Base para ajuste fino (fine-tuning) supervisado en tareas concretas: los usuarios pueden entrenar tareas de clasificación, resumen o generación de texto sobre bengalí usando el modelo como base, según la guía `finetune/LORA_GUIDE.md`, aprovechando los 417M parámetros activos para mantener bajo el coste computacional.
-- Prototipado de completados de texto (autocompletado) en inglés y bengalí: el modelo, aun en estado base, puede producir continuaciones de texto útiles para experimentos de escritura asistida o generación de plantillas, dentro de su ventana de 4K tokens.
-- Investigación sobre eficiencia de tokenización en bengalí: el diseño BPE con vocabulario de 65.536 y los criterios declarados permiten estudiar el efecto de la tokenización en la calidad de modelos pequeños para esta lengua.
-- Educación y demostraciones sobre MoE: por su tamaño moderado y licencia Apache 2.0, es un candidato razonable para laboratorios docentes o asignaturas de aprendizaje automático donde se quiera ilustrar el funcionamiento de mezcla de expertos con un modelo real.
-- Base para experimentos de modelos derivados con RAG (recuperación aumentada): la model card menciona explícitamente la posibilidad de construir ediciones derivadas para usos institucionales (por ejemplo, gubernamentales) apoyándose en RAG en lugar de memorizar datos sensibles en los pesos.
+- Generacion de texto en bengali en aplicaciones editoriales: el modelo puede autocompletar parrafos y articulos en bengali con sintaxis fluida y un tokenizador eficiente (<=2,2 tokens por palabra). Es adecuado como pieza base para herramientas de redaccion asistida, siempre que se revise la coherencia factual.
+- Punto de partida para fine-tuning en bengali: al ser Apache 2.0 y contar con una receta reproducible (pipeline de datos, bucle de entrenamiento y guia de ajuste), es util como modelo inicial para derivados en tareas concretas de bengali como clasificacion, resumen o QA extractivo.
+- Investigacion sobre MoE de bajo coste: la combinacion de 1.081M total / 417M activos, tokenizador calibrado y presupuesto de entrenamiento de ~50 dolares lo convierte en una referencia practica para estudiar el compromiso entre capacidad, enrutamiento y coste computacional.
+- Inferencia en CPU y entornos con recursos limitados: la model card subraya el objetivo de servir en CPU; el modelo puede desplegarse en un portatil o contenedor sin GPU mediante `transformers` y el codigo personalizado, aunque el rendimiento real no esta documentado.
+- Evaluacion comparativa de tokenizadores para lenguas de bajos recursos: el tokenizador BPE con puerta de calidad bengali sirve como caso de estudio frente a tokenizadores orientados al ingles que fragmentan el bengali.
+- Docencia y aprendizaje del ciclo completo de LLM: el repositorio incluye entrenamiento, evaluacion y fine-tuning bajo Apache 2.0, por lo que puede emplearse como material didactico para ensenar a entrenar y evaluar un modelo MoE desde cero.
+- Experimentos de destilacion o expansion a partir de un modelo bengali: los pesos MoE bengali+ingles y la hoja de ruta hacia un entrenamiento de 6B de tokens permiten usarlo como semilla para ampliaciones posteriores.
 
 ## Benchmarks y rendimiento
-
-La model card reporta las siguientes evaluaciones para el modelo Oblik frente a SmolLM2-360M y Qwen3-0.6B, obtenidas en CPU con decodificación greedy y semilla fija 42, usando el mismo harness y plantilla de prompt para los tres modelos:
+Los resultados provienen de `eval/results/2026-12-25-<model>-<task>.json`, en CPU, decodificacion voraz, semilla fija 42 y un arnes y plantilla de prompt identicos para los tres modelos. Belebele con k=5 few-shot y puntuacion por token de respuesta (azar = 25% en 4 opciones); FLORES-200 bn split completo (997 registros) con k=3 en->bn y chrF; QA personalizado con n=237; val-loss sobre los primeros 1.000.000 tokens de cada idioma.
 
 | Benchmark | Oblik | SmolLM2-360M | Qwen3-0.6B |
 |---|---|---|---|
-| Held-out val loss (bengalí) | 3.956 (ppl 52.3) | 0.994 (ppl 2.7) | 1.418 (ppl 4.1) |
-| Held-out val loss (inglés) | 3.732 (ppl 41.7) | 2.085 (ppl 8.0) | 2.427 (ppl 11.3) |
+| Held-out val loss (bengali) | 3,956 (ppl 52,3) | 0,994 (ppl 2,7) | 1,418 (ppl 4,1) |
+| Held-out val loss (ingles) | 3,732 (ppl 41,7) | 2,085 (ppl 8,0) | 2,427 (ppl 11,3) |
 | Belebele-Bangla accuracy (n=900) | 25,6% | 23,2% | 27,9% |
 | FLORES-200 bn chrF (n=997) | 0,0014 | 0,0029 | 0,0102 |
-| Custom Bengali QA (n=237), "contains" | 6,3% | 3,4% | 10,1% |
+| QA bengali personalizado (n=237) "contains" | 6,3% | 3,4% | 10,1% |
 
-Advertencias de la model card sobre estas cifras: la comparación de val loss entre modelos es problemática porque la entropía por token no es comparable entre tokenizadores (SmolLM2 usa un tokenizador con byte-fallback que hace muy predecible el bengalí por token). En QA de bengalí, el exact-match es 0.0 para todos y el juicio de un juez LLM también es muy bajo; la métrica discriminatoria elegida es "contains". En FLORES-200, todos los modelos base fallan en traducción inglés→bengalí (472/997, 775/997 y 476/997 registros puntúan exactamente 0.0 para Oblik, SmolLM2 y Qwen3 respectivamente).
-
-Lectura honesta de la model card: Oblik se sitúa en o cerca del azar en Belebele (25,6% frente a un azar del 25%), vence a SmolLM2-360M en Belebele y QA-contains pero queda por debajo en FLORES chrF, y queda por detrás de Qwen3-0.6B en QA-contains y FLORES. El objetivo de situarse dentro del 10% relativo de Qwen3-0.6B solo se cumple en Belebele. La propia tarjeta concluye que se trata de pesos abiertos y una receta, no de un modelo que gane tablas.
+Advertencias de la propia model card sobre estos numeros: la per-token cross-entropy no es comparable entre tokenizadores distintos, ya que el tokenizador con fallback a bytes de SmolLM2 hace que el bengali sea muy predecible por token; para QA, el exact-match es 0,0 en todos los modelos y el LLM judge es bajo en todo el conjunto (Oblik 0,0%, SmolLM2 0,4%, Qwen3 4,2%), y la metrica discriminante es "contains"; en FLORES-200 todos los modelos base obtienen valores casi nulos y degeneran en bucles de repeticion o cadenas vacias.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: los pesos ocupan 2,2 GB en el repositorio en bf16, por lo que la inferencia en bf16 requiere aproximadamente 2,5-3 GB de VRAM, dependiendo del tamaño de la caché KV y del lote. Con cuantización a 8 bits o 4 bits el requisito bajaría sensiblemente, pero no se han publicado cuantizaciones oficiales en la información disponible.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en bf16 (por ejemplo, RTX 3050 8 GB, RTX 3060, RTX 4060 Ti); los modelos profesionales (A100, H100) pueden soportar lotes grandes y mayor throughput, aunque no son necesarios para la inferencia de un modelo de este tamaño.
-- Cabe en GPU de consumo: sí; con 2,2 GB de pesos en bf16 es viable en GPUs de consumo modernas de 4-8 GB de VRAM.
-- Opciones de despliegue: el repositorio distribución pesa 2,2 GB y el formato de pesos es safetensors, compatible con las bibliotecas estándar de Hugging Face Transformers. No se menciona explícitamente soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible; al ser un modelo MoE con safetensors y licencia Apache 2.0, en principio sería integrable con vLLM y TGI, pero no está documentado.
-- Latencia y throughput estimados: no disponible; la model card no aporta cifras de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia en bf16: en torno a 2,2 GB de pesos (el tamano del repo es de 2,2 GB), mas estado de la KV cache para 4.096 tokens; no se publican cifras exactas de VRAM pico.
+- GPU recomendadas: no hay recomendaciones explicitas en la model card. Con 1.081M de parametros totales y 417M activos, cabe en GPUs de consumo como RTX 3060/4060/4090 sin problema en bf16; para produccion se podria usar A100 o H100, pero no hay datos de rendimiento.
+- Cabe en GPU de consumo: si, con margen amplio (pesos en bf16 de ~2,2 GB).
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la via documentada. La model card menciona GGUF y Ollama en la hoja de ruta, no como disponibles en v1. No se documenta integracion con vLLM ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La evaluacion se ejecuto en CPU con decodificacion voraz, lo que sugiere que la inferencia en CPU es viable, pero no se publican numeros de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Belebele-Bangla | QA-contains (bn) | FLORES-200 chrF (bn) |
-|---|---|---|---|---|---|---|
-| **Oblik** | 1.081M / 417M (MoE) | 4.096 | Apache 2.0 | 25,6% | 6,3% | 0,0014 |
-| SmolLM2-360M | 362M / denso | 8.192 (según doc. pública) | Apache 2.0 | 23,2% | 3,4% | 0,0029 |
-| Qwen3-0.6B | 600M / denso | 32.768 (según doc. pública) | Apache 2.0 | 27,9% | 10,1% | 0,0102 |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Oblik | 1.081M totales / 417M activos (MoE) | 4.096 | bn, en | Apache 2.0 | Hugging Face (69 descargas, 0 likes) |
+| SmolLM2-360M | ~360M denso (arquitectura no detallada) | no disponible en la informacion | ingles (tokenizador con fallback a bytes) | no disponible en la informacion | Hugging Face |
+| Qwen3-0.6B | ~600M denso (arquitectura no detallada) | no disponible en la informacion | multilingue (no detallado) | no disponible en la informacion | Hugging Face |
 
-Notas de la comparativa: la extensión de contexto de SmolLM2-360M y Qwen3-0.6B se indica según documentación pública de esos modelos, no extraída de la información proporcionada en esta ficha. En los datos de benchmark facilitados por la model card de Oblik, Qwen3-0.6B lidera las tres tareas evaluadas; Oblik supera a SmolLM2-360M en Belebele y QA-contains, pero queda por debajo en FLORES chrF. La única ventaja estructural de Oblik es su arquitectura MoE con 417M parámetros activos, lo que reduce el coste computacional por token frente a un modelo denso comparable en total de parámetros.
+En rendimiento, con el arnes y plantilla compartidos, Qwen3-0.6B obtiene mejores resultados que Oblik en Belebele-Bangla (27,9% frente a 25,6%), FLORES-200 bn chrF (0,0102 frente a 0,0014) y QA personalizado (10,1% frente a 6,3%). Oblik supera a SmolLM2-360M en Belebele-Bangla (25,6% frente a 23,2%) y en QA personalizado (6,3% frente a 3,4%), pero queda por debajo en FLORES-200. Las comparativas de val-loss entre modelos son enganosas por la diferencia de tokenizadores, segun advierte la propia model card.
 
 ## Limitaciones y advertencias
-
-- Modelo base (no ajustado a instrucciones): no responde como un asistente conversacional fuera de la caja; el exact-match en QA es 0.0 en todos los modelos evaluados, incluido Oblik.
-- Modelo pequeño (1.081M parámetros totales): se esperan lagunas factuales y baja calidad en tareas de razonamiento.
-- La calidad en bengalí está limitada por la escasez de datos web en esa lengua; la propia model card lo señala como cota superior.
-- Ventana de contexto reducida (4.096 tokens), inferior a la de modelos comparables como SmolLM2-360M o Qwen3-0.6B.
-- No hay ajuste de seguridad (safety tuning) en la versión v1; la responsabilidad de despliegue recae en quienes hagan fine-tuning.
-- Rendimiento muy bajo en traducción inglés→bengalí (chrF 0,0014), con alta proporción de salidas degeneradas o vacías; no usar para tareas de traducción sin ajuste previo.
-- La licencia Apache 2.0 permite uso comercial y modificación, pero la model card recomienda verificar las licencias subyacentes de las fuentes de datos (Common Crawl, corpus de noticias de Hugging Face) para usos redistributivos.
-- Comparación de val loss entre modelos engañosa por diferencias de tokenizador; no usar ese número para Rankear modelos.
-- Datos de evaluación obtenidos en CPU con decodificación greedy y un único harness; no se han reproducido en GPU ni con configuraciones de muestreo alternativas.
+- Modelo base, no instruido: no sigue instrucciones de chat, no maneja bien prompts conversacionales ni produce respuestas canonicas cortas.
+- Sesgos conocidos: no se documentan analisis de sesgos; al entrenarse principalmente con Common Crawl, Wikipedia y noticias en bengali, cabe esperar los sesgos propios de esas fuentes.
+- Riesgo de alucinacion alto: la model card lo indica de forma literal ("drifting off-topic and weak on facts") y los resultados en QA (6,3% contains) y FLORES-200 (chrF 0,0014) apuntan a un modelo con debilidades facticas y de traduccion.
+- Limitaciones de contexto e idioma: la ventana es de 4.096 tokens, menor que la de muchos modelos contemporaneos; los idiomas documentados son bengali e ingles, y el ingles ha recibido mas tokens del mix (50% frente a 40% bengali).
+- Presupuesto de entrenamiento limitado: 0,603B de tokens frente al plan de 6B de la hoja de ruta; es un modelo fundacional con margen de mejora.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor deja claro que la distribucion es una cuenta personal, sin organizacion que respalde el modelo, y que las fuentes de datos como las noticias en bengali conservan sus licencias propias.
+- Requiere `trust_remote_code=True` por llevar codigo personalizado en el repo, lo que implica revisar el codigo antes de ejecutarlo en produccion.
+- Cuantizaciones GGUF y Ollama estan en la hoja de ruta, no disponibles en la version v1.
+- La documentacion de datos advierte sobre derechos de reutilizacion variables en Common Crawl y que no se han usado datos de PII ni NID; cualquier derivado con estos datos debera hacerse como derivado separado con RAG.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/raihan-js/oblik
-- Repositorio de código, receta de entrenamiento y ficheros de procedencia mencionados en la model card (no se facilitan URL directas): `model/oblik_model.py`, `data/mixed/provenance.jsonl`, `eval/results/2026-12-25-<model>-<task>.json`, `finetune/LORA_GUIDE.md`
-- Modelos comparados mencionados: SmolLM2-360M y Qwen3-0.6B (no se incluyen enlaces directos en la información disponible)
+- Modelo en Hugging Face: https://huggingface.co/raihan-js/oblik
+- Repositorio GitHub: https://github.com/raihan-js/oblik
+- Notebook de demostracion en Colab: https://colab.research.google.com/github/raihan-js/oblik/blob/main/notebooks/oblik_demo.ipynb
+- Hoja de ruta: https://github.com/raihan-js/oblik/blob/main/ROADMAP.md
+- Evaluaciones: `eval/results/2026-12-25-<model>-<task>.json` dentro del repositorio
+- Provenance de datos: `data/mixed/provenance.jsonl` dentro del repositorio

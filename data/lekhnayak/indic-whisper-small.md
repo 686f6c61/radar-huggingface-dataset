@@ -2,98 +2,92 @@
 
 ## Resumen
 
-indic-whisper-small es un ajuste fino (fine-tuning) de openai/whisper-small, el modelo de reconocimiento automático del habla de 244 millones de parámetros publicado por OpenAI, realizado por LekhNayak para transcribir audio en hindi, maratí y guyaratí. Resuelve un problema concreto: el rendimiento de Whisper original sobre estas tres lenguas indoarias es muy pobre, con una tasa de error de palabra (WER) media del 93,5 %.
+indic-whisper-small es un ajuste fino de openai/whisper-small, un modelo transformer encoder-decoder para reconocimiento automático del habla, desarrollado por LekhNayak y publicado en Hugging Face bajo licencia Apache 2.0. El modelo especializa el Whisper-small original en la transcripción de voz en hindi, maratí y guyaratí, tres idiomas indoarios que el modelo base cubre de forma deficiente.
 
-El ajuste reduce esa cifra al 23,6 % medido sobre 3.333 clips no vistos de FLEURS e IndicVoices, lo que lo convierte en una alternativa ligera y desplegable en hardware modesto para transcripción en estas lenguas. Hereda la arquitectura encoder-decoder transformer de Whisper, con 30 segundos de ventana de audio por segmento y pesos distribuidos en formato safetensors bajo licencia Apache 2.0.
+El problema que resuelve es la alta tasa de error del Whisper-small sin ajustar en estos idiomas: el autor reporta una tasa de error por palabra (WER) media de 93,5 % antes del ajuste, que baja a 23,6 % después, medida sobre 3.333 fragmentos no vistos de FLEURS e IndicVoices. Con 241,7 millones de parámetros y un repositorio de 1,0 GB, es un modelo pequeño y desplegable en hardware modesto.
 
-El modelo se publicó en el Hub el 28 de diciembre de 2026 y cuenta con 0 descargas y 1 «like» en el momento de redactar esta ficha, por lo que debe considerarse una publicación temprana y poco validada por la comunidad.
+Su relevancia actual es práctica: ofrece una alternativa open source ligera para transcripción en hindi, maratí y guyaratí, con pesos en safetensors, licencia permisiva y un pipeline estándar de Transformers, lo que simplifica su integración en aplicaciones de subtitulado, atención al cliente o procesamiento de audio en producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), 80 log-mel features de entrada |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
 | Parámetros totales | 241.734.912 |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | segmentos de audio de hasta 30 s; el pipeline admite `chunk_length_s` configurable (12 s recomendado para guyaratí) |
-| Tipos de cuantización | no disponible en la model card; pesos en fp32/bf16 estándar de Whisper, compatible con cuantización posterior por algoritmo (p. ej. 8-bit) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por fragmento en Whisper; el ejemplo usa chunk_length_s=30, 12 para guyaratí) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | hindi (hi), maratí (mr), guyaratí (gu) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 1,0 GB) |
-| Modelo base | openai/whisper-small |
-| Tamaño del repositorio | 1,0 GB |
-| Pipeline | automatic-speech-recognition |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de openai/whisper-small y conserva su arquitectura completa: un encoder que procesa espectrogramas log-mel de 80 canales y un decoder autoregresivo que genera tokens de texto, con soporte de tokens especiales de idioma y tarea. Al no haberse modificado la arquitectura, el tamaño exacto es el del checkpoint base (241.734.912 parámetros según los metadatos del Hub) y la inferencia se puede ejecutar con cualquier implementación compatible con Whisper.
+La arquitectura es la de openai/whisper-small: un transformer encoder-decoder con 241,7 millones de parámetros, preentrenado por OpenAI sobre audio etiquetado de gran escala y ajustado posteriormente en este repositorio para transcripción de voz. El modelo recibe espectrogramas log-mel y genera texto token a token; el ejemplo de la model card utiliza el pipeline de Transformers con `chunk_length_s=30`, y recomienda `chunk_length_s=12` para guyaratí.
 
-El ajuste se realizó sobre tres corpus con licencia CC BY 4.0: google/fleurs, ai4bharat/IndicVoices y ai4bharat/Kathbath. La model card no detalla el número de tokens, la composición exacta del dataset, la duración del entrenamiento ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco menciona la tasa de aprendizaje, el número de épocas ni la estrategia de evaluación por lengua.
+Los datos de ajuste provienen de tres corpus con licencia CC BY 4.0: google/fleurs, ai4bharat/IndicVoices y ai4bharat/Kathbath. La model card no detalla el número de tokens de audio, la composición exacta del dataset ni si se empleó RLHF o DPO. El autor reporta una evaluación sobre 3.333 fragmentos no vistos de FLEURS e IndicVoices, con un WER medio que pasa del 93,5 % al 23,6 %.
 
 ## Capacidades
 
-- Transcripción de voz a texto en hindi, maratí y guyaratí.
-- Traducción de discurso a texto inglés (la «task» de Whisper se conserva, aunque la model card solo documenta la tarea `transcribe`).
-- Ejecución mediante el pipeline `automatic-speech-recognition` de transformers.
-- Control de idioma mediante `generate_kwargs` (`language`, `task`).
-- Procesado por segmentos largos mediante `chunk_length_s`, con valores recomendados distintos según la lengua (30 s por defecto, 12 s para guyaratí).
-- No se documenta soporte de tool calling, agentes, visión, audio-to-audio ni razonamiento multi-paso.
+- Reconocimiento automático del habla (ASR) en hindi, maratí y guyaratí.
+- Transcripción de audio con ventana por fragmentos de 30 s (12 s recomendado para guyaratí) mediante el pipeline `automatic-speech-recognition` de Transformers.
+- Generación de texto en transcripciones; la model card indica que el habla en inglés se transcribe en escritura devanagari.
+- Integración directa con Hugging Face Transformers mediante `pipeline`.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento многopaso: no disponible.
+- Capacidades multilingües: restringidas a hi, mr y gu; otros idiomas no están probados.
+- Capacidad de visión o audio adicional: no disponible (solo ASR de audio).
 
 ## Casos de uso
 
-- Subtitulado y transcripción de vídeos en hindi, maratí y guyaratí: el modelo procesa segmentos de 30 s y se puede integrar en pipelines de postproducción para generar subtítulos en formato SRT, con el ajuste de `chunk_length_s=12` para el guyaratí.
-- Atención al cliente en lenguas indias: transcripción de grabaciones de llamadas o de mensajes de voz de usuarios, con bajo coste de inferencia al tratarse de un modelo de 242 M de parámetros que cabe en una única GPU de consumo.
-- Accesibilidad en centros públicos: conversión de anuncios y avisos hablados en maratí o guyaratí a texto para personas con discapacidad auditiva, desplegable en infraestructura local.
-- Generación de datos etiquetados para modelos de traducción: transcripción en masa de audio de IndicVoices o de archivos propios para construir corpora paralelos.
-- Anotación de encuestas y entrevistas cualitativas: transcripción de entrevistas en las tres lenguas, con revisión humana posterior dado el WER del 23,6 %.
-- Integración en aplicaciones móviles o de borde: el tamaño reducido del checkpoint permite cuantizar y ejecutar la transcripción en dispositivos de gama alta, o en servidores con una CPU potente mediante llama.cpp/whisper.cpp (compatibilidad no documentada por el autor).
-- Filtrado de contenido en plataformas: transcripción rápida de audio subido por usuarios para moderación y búsqueda indexada.
+- Subtitulado de vídeo o audio en hindi, maratí y guyaratí: el modelo convierte pistas de audio en texto segmentado por fragmentos de 30 s (12 s para guyaratí), apto para generar subtítulos en plataformas de contenido regional.
+- Atención al cliente en centros de contacto: transcripción de llamadas en hindi, maratí o guyaratí para análisis de calidad, búsqueda en grabaciones o generación de actas.
+- Búsqueda sobre archivos de audio: transcripción masiva de grabaciones (pódcast, entrevistas, reuniones) para indexarlas y hacerlas consultables.
+- Accesibilidad: generación de transcripciones y subtítulos para personas con discapacidad auditiva en contenidos en estos tres idiomas.
+- Investigación lingüística y sociolingüística: extracción de corpus transcritos de audio en hindi, maratí y guyaratí con un modelo pequeño (241 M de parámetros) y desplegable en GPU de consumo.
+- Pipelines de datos para entrenamiento: generación automática de transcripciones de audio sin etiquetar en estos idiomas, con revisión humana posterior por el WER del 23,6 %.
+- Sistemas embebidos o de borde: ejecución en hardware con poca VRAM gracias al tamaño reducido del modelo.
+- Moda de voces en aplicaciones de dictado: captura de voz en aplicaciones móviles con transcripción local.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica un dato agregado:
-
-| Métrica | Antes (whisper-small) | Después (indic-whisper-small) |
+| Métrica | Whisper-small base | indic-whisper-small |
 |---|---|---|
-| WER medio sobre 3.333 clips no vistos (FLEURS + IndicVoices) | 93,5 % | 23,6 % |
+| WER medio sobre 3.333 fragmentos no vistos (FLEURS + IndicVoices) | 93,5 % | 23,6 % |
 
-No se han publicado resultados desglosados por lengua, ni métricas tipo MMLU, HumanEval o GSM8K (no aplicables a una tarea de ASR), ni comparaciones con otros modelos de ASR. No hay datos de benchmarks desglosados en la información disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1–2 GB en fp32, alrededor de 0,5–1 GB en fp16/bf16 y por debajo de 1 GB con cuantización de 8 bits.
-- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM, incluidas RTX 3060, RTX 4090, A100, H100 y T4.
-- Cabe en GPU de consumo: sí, en todas las NVIDIA de gama media y alta desde la RTX 2060; también en Apple Silicon con suficiente memoria unificada.
-- Opciones de despliegue: `transformers` con `pipeline` (documentado por el autor en la model card). No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni whisper.cpp.
-- Latencia y throughput: no disponible. Con 242 M de parámetros, la latencia esperada es baja (del orden de segundos por minuto de audio en GPU de gama media), pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 241,7 M de parámetros en precisión de 16 bits, la inferencia cabe holgadamente en menos de 2 GB de VRAM, aunque el autor no lo cuantifica.
+- GPU recomendadas: no disponible; por tamaño, el modelo es ejecutable en GPU de consumo.
+- Cabe en GPU de consumo: sí, por tamaño (241,7 M de parámetros); no se especifica el modelo concreto.
+- Opciones de despliegue: Hugging Face Transformers (pipeline `automatic-speech-recognition`, ejemplo en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LekhNayak/indic-whisper-small | 241,7 M | 30 s por segmento | hi, mr, gu | Apache 2.0 | Hugging Face (repo inicial) |
-| openai/whisper-small | 241,7 M | 30 s por segmento | multilingüe (incluye hi, mr, gu) | Apache 2.0 (según Whisper) | Hugging Face, ampliamente validado |
-| openai/whisper-medium | 769 M | 30 s por segmento | multilingüe | Apache 2.0 | Hugging Face |
-| AI4Bharat / IndicWhisper (modelos de la comunidad) | no disponible en esta búsqueda | no disponible | lenguas indias | no disponible | no disponible |
+| indic-whisper-small | 241,7 M | no disponible | hi, mr, gu | apache-2.0 | Hugging Face (43 descargas) |
+| openai/whisper-small | no disponible en la información | no disponible | multilingüe | apache-2.0 (según info de la búsqueda) | Hugging Face |
+| Otros modelos similares | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La ventaja de indic-whisper-small frente a whisper-small es el WER medio (23,6 % frente a 93,5 % en las mismas 3.333 muestras). Frente a modelos de mayor tamaño como whisper-medium o large-v3 no hay comparación publicada, aunque el mayor tamaño tiene capacidad multilingüe más amplia y suele ser más fiable en nombres propios y dominios ruidosos.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada más allá de la comparación presentada por el autor entre el modelo base y el ajustado (WER 93,5 % → 23,6 %).
 
 ## Limitaciones y advertencias
 
-- Con silencio o ruido de fondo, el modelo puede inventar unas cuantas palabras (alucinación), tal y como advierte el autor. No hay mecanismo publicado de detección de silencio.
-- WER medio del 23,6 %: aunque es una mejora enorme sobre el 93,5 % de partida, sigue siendo alto para producción sin revisión humana, especialmente en hindi y guyaratí.
-- No se publican resultados desglosados por lengua, por lo que no se puede saber qué lengua rinde peor.
-- El autor recomienda `chunk_length_s=12` para el guyaratí, lo que sugiere problemas específicos con esa lengua y con segmentos largos.
-- No se documenta cuantización oficial, ni evaluación en dominios ruidosos, ni verificación independiente; la model card solo cita la evaluación del propio autor.
-- Licencia Apache 2.0: permite uso comercial con atribución y cumplimiento de las condiciones de la licencia; los datasets utilizados (FLEURS, IndicVoices, Kathbath) son CC BY 4.0 y requieren atribución en sus condiciones.
-- El repositorio tiene 0 descargas y 1 «like», por lo que no hay evidencia comunitaria de estabilidad ni de reproducibilidad.
-- No hay información sobre sesgos, ni sobre el particionado por sexo, edad o acento, ni sobre el equilibrio del dataset de entrenamiento.
+- Solo cubre hindi, maratí y guyaratí; el habla en inglés u otros idiomas no está probada y, según la model card, el inglés se transcribe en escritura devanagari.
+- Ante silencio o ruido, el modelo puede inventar algunas palabras (alucinación).
+- WER medio del 23,6 % en fragmentos no vistos: no es apto para transcripción sin revisión en entornos de alta precisión.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Restricciones de licencia: Apache 2.0, permite uso comercial; los datos de entrenamiento son CC BY 4.0.
+- En producción, se recomienda validar el rendimiento en el dominio concreto y usar `chunk_length_s=12` para guyaratí.
+- Solo 43 descargas y 2 «likes» en el Hub: el modelo es reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LekhNayak/indic-whisper-small
-- Repositorio GitHub del autor (código, resultados y límites): https://github.com/LekhNayak/indic-whisper
+- Repositorio del autor (código y resultados): https://github.com/LekhNayak/indic-whisper
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Dataset IndicVoices: https://huggingface.co/datasets/ai4bharat/IndicVoices
-- Dataset Kathbath: https://huggingface.co/datasets/ai4bharat/Kathbath
+- Datasets: https://huggingface.co/datasets/google/fleurs, https://huggingface.co/datasets/ai4bharat/IndicVoices, https://huggingface.co/datasets/ai4bharat/Kathbath

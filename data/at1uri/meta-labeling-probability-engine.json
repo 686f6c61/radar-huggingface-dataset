@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "At1uri/meta-labeling-probability-engine",
+  "slug": "at1uri-meta-labeling-probability-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/meta-labeling-probability-engine",
+  "created_at": "2027-01-01T01:16:18.000Z",
+  "updated_at": "2027-01-01T01:16:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "safetensors",
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gated_residual_mlp_classifier",
+    "quantitative-finance",
+    "meta-labeling",
+    "triple-barrier",
+    "alpha-research",
+    "bet-sizing",
+    "institutional-trading",
+    "dataset:At1uri/triple-barrier-meta-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5402,
+  "parameters_human": "5402",
+  "storage_bytes": 22368,
+  "storage_human": "22368 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Triple-Barrier Meta-Labeling Win Probability Prediction",
+      "dataset": "At1uri/triple-barrier-meta-benchmarks",
+      "metric": "OOS ROC-AUC",
+      "value": 0.9491
+    },
+    {
+      "task": "Triple-Barrier Meta-Labeling Win Probability Prediction",
+      "dataset": "At1uri/triple-barrier-meta-benchmarks",
+      "metric": "OOS Brier Score",
+      "value": 0.084
+    },
+    {
+      "task": "Triple-Barrier Meta-Labeling Win Probability Prediction",
+      "dataset": "At1uri/triple-barrier-meta-benchmarks",
+      "metric": "True Probability Calibration IC",
+      "value": 0.9987
+    },
+    {
+      "task": "Triple-Barrier Meta-Labeling Win Probability Prediction",
+      "dataset": "At1uri/triple-barrier-meta-benchmarks",
+      "metric": "Classification Accuracy (tau=0.55)",
+      "value": 0.88
+    }
+  ],
+  "sources": []
+}

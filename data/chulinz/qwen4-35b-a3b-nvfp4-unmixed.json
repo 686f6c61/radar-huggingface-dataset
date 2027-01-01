@@ -37,11 +37,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 54,
+  "downloads_30d": 180,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
-  "storage_bytes": 80091983821,
+  "storage_bytes": 80091361265,
   "storage_human": "80.1 GB",
   "context_length": null,
   "base_model": "nvidia/Qwen4-35B-A3B-FP4-Local",

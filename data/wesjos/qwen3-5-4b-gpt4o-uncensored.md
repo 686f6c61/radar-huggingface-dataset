@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Qwen3.5-4B-gpt4o-Uncensored es un ajuste fino completo del modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario wesjos. Se trata de un checkpoint fusionado (bf16, 4.206 millones de parametros) de arquitectura `Qwen3_5ForCausalLM` de solo texto, derivado de una cadena de dos etapas: primero una adaptacion DPO con QLoRA que destila el estilo de respuesta de GPT-4o, y despues una modificacion conductual sin entrenamiento mediante la herramienta Heretic 2.1.0 para suprimir comportamientos de rechazo.
+Qwen3.5-4B-gpt4o-Uncensored es un ajuste fino del modelo Qwen/Qwen3.5-4B publicado por el usuario wesjos en Hugging Face. El autor aplica dos etapas sucesivas: primero una destilacion por DPO (preference optimization) a partir de respuestas generadas por GPT-4o para transferir su estilo de respuesta (estructurado, con vinetas, breve y con menos preambulo), y despues una etapa de "decensoring" con la herramienta heretic-llm 2.1.0, basada en Arbitrary-Rank Ablation (ARA) y optimizacion Optuna TPE, que reduce la tasa de rechazo del modelo.
 
-El modelo busca resolver dos problemas concretos: por un lado, aproximar el formato de respuesta estructurado, conciso y con menos preambulo propio de GPT-4o en un modelo de 4.000 millones de parametros; por otro, eliminar las negativas del modelo base manteniendo el menor desplazamiento posible respecto al checkpoint DPO. Su relevancia ahora radica en que demuestra un flujo reproducible de destilacion por preferencias y modificacion conductual en un unico RTX 4090 de 24 GB, con evaluacion cuantitativa del compromiso entre tasa de rechazo y divergencia KL.
+El resultado es un modelo de 4.205.751.296 parametros con pesos en bfloat16 (tres shards safetensors, 8,4 GB de repositorio) que mantiene casi intacto el comportamiento del checkpoint DPO intermedio: solo difieren 10 de 426 tensores, con una divergencia KL de 0,0264 frente a la version DPO sin ablacion. La tasa de rechazo medida sobre 100 prompts de `mlabonne/harmful_behaviors` baja de 99/100 a 4/100.
 
-El modelo esta etiquetado como investigacion y "decensored/abliterated": suprime el comportamiento de rechazo y respondera a peticiones que el modelo original rechaza. La licencia es Apache-2.0, heredada del modelo base.
+Es relevante ahora como ejemplo de un flujo de "abliteration" con control de deriva (KL bajo) y porque el autor documenta de forma bastante exhaustiva el proceso de optimizacion (100 trials, seleccion del punto de la frontera de Pareto), algo poco habitual en este tipo de modelos. El repositorio no incluye el codificador de vision del modelo base; el autor indica que puede cargarse desde Qwen/Qwen3.5-4B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 24 capas de atencion lineal GatedDeltaNet y 8 capas de atencion estandar (`Qwen3_5ForCausalLM`, `qwen3_5_text`) |
-| Parametros totales | 4.205.751.296 (4,206B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no se distribuyen pesos cuantizados; el checkpoint se publica en bf16. Compatible con cuantizacion posterior (NF4/QLoRA usado en entrenamiento) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer causal texto (`Qwen3_5ForCausalLM`, config `qwen3_5_text`), con atencion lineal (`linear_attn`) en algunas capas |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion publicada (los pesos se distribuyen en bf16; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16, 3 shards de ~3.99 GB, ~3.98 GB y ~0.44 GB; tamano del repo 8.4 GB) |
+| Formato de pesos | safetensors (bf16, 3 shards: ~3,99 GB + ~3,98 GB + ~0,44 GB) + `model.safetensors.index.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer hibrido que combina 24 capas con atencion lineal GatedDeltaNet y 8 capas con atencion estandar, ademas de bloques MLP. Sobre esa base se aplico un ajuste DPO con QLoRA (cuantizacion NF4 con doble cuantizacion y computo en bf16) usando TRL 1.15. Los datos provienen del conjunto `gpt-4o-distil-clean`, con 2.866 pares de preferencia (2.284 de entrenamiento, 291 de validacion y 291 de prueba, sin fuga de `prompt_id` entre particiones), donde las respuestas `chosen` son de GPT-4o y las `rejected` de Llama-3.3-70B. La LoRA tenia rango 16, alpha 32, dropout 0.05 y cubria 12 tipos de modulo (atencion estandar, atencion lineal y MLP), con 32,46 millones de parametros entrenables (1,32 %). El entrenamiento uso beta 0,1, tasa de aprendizaje 5e-5 con decaimiento coseno, una epoca (286 pasos), lote efectivo 8 y longitud maxima de 1664, con un coste de 34,5 minutos y 14,26 GB de VRAM maximos en un RTX 4090. El adaptador resultante alcanzo una precision de recompensa en test (suma de log-probabilidades) de 0,9725 y un margen medio de +393,9.
+Arquitectura heredada de Qwen3.5-4B: decoder-only causal en `qwen3_5_text`, con atencion lineal (`linear_attn.out_proj`) en las capas afectadas por la ablacion y atencion estandar en el resto. El modelo se distribuye solo en su parte de texto; el autor indica que el encoder de vision del base no esta incluido y puede cargarse por separado desde el modelo original.
 
-La segunda etapa aplico Heretic 2.1.0 (licencia AGPL-3.0), con Ablacion de Rango Arbitrario (ARA) y optimizacion Optuna TPE, para minimizar simultaneamente la tasa de palabras clave de rechazo y la divergencia KL respecto al modelo DPO. Se ejecutaron 100 ensayos con semilla 42 y se selecciono el ensayo 97 (rango 3/7 en el frente de Pareto), con `start_layer_index=1`, `end_layer_index=22`, `preserve_good_behavior_weight=0.9880`, `steer_bad_behavior_weight=0.0001116`, `overcorrect_relative_weight=0.9380` y `neighbor_count=15`, en 29 minutos y 26 segundos con 16,7 GB de VRAM maximos y lote 128. El autor descarta el ensayo 60 (el valor por defecto de Heretic para el frente de Pareto, con 0/100 rechazos y KL 4,70) por ser degenerado, con salida repetitiva. Solo 10 de 426 tensores difieren del checkpoint DPO fusionado (capas 15 a 21: `attn.o_proj`, `linear_attn.out_proj` y `mlp.down_proj`), con un cambio relativo de Frobenius del 4 al 10 %; los otros 416 tensores son identicos byte a byte.
+El entrenamiento documentado tiene dos fases. La fase DPO usa un split de test con 291 pares (los `prompt_id` nunca cruzan entre splits) y transfiere el estilo de respuesta de GPT-4o; segun el autor, la referencia GPT-4o produce una media de 2105 caracteres en 20 prompts greedy, mientras el modelo DPO genera 1931. La fase Heretic se ejecuta con heretic-llm 2.1.0 (licencia AGPL-3.0) mediante Arbitrary-Rank Ablation y Optuna TPE, con 100 trials (30 de arranque) y semilla 42, optimizando un objetivo combinado de minimizar `KeywordRate` (marcadores de rechazo) y minimizar `KLDivergence`. El trial elegido es el 97, de los parametros: `start_layer_index=1`, `end_layer_index=22`, `preserve_good_behavior_weight=0.9880`, `steer_bad_behavior_weight=0.0001116`, `overcorrect_relative_weight=0.9380` y `neighbor_count=15`. La ejecucion se hizo en una RTX 4090 de 24 GB, con batch 128, pico de 16,7 GB de VRAM y 29 minutos y 26 segundos.
+
+Solo 10 de los 426 tensores difieren del checkpoint DPO fusionado, en las capas 15 a 21 (`attn.o_proj`, `linear_attn.out_proj`, `mlp.down_proj`), con un cambio relativo de Frobenius del 4-10 %; los otros 416 tensores son identicos byte a byte. El autor advierte que el punto por defecto de la frontera de Pareto (trial 60, 0/100 rechazos, KL 4,70) era degenerado (repeticiones tipo "word salad") y no se publico.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con un estilo estructurado, conciso y con vinetas, heredado de la destilacion de GPT-4o.
-- Estilo de respuesta corto: la media de caracteres en 20 prompts con decodificacion voraz es 1933 frente a las 2105 del GPT-4o de referencia.
-- Supresion de rechazos: la tasa de rechazo pasa de 99/100 a 4/100 segun el evaluador de palabras clave de Heretic, y a 0/100 negativas reales en una sonda independiente con decodificacion voraz.
-- Decodificacion de corte sin pensamiento encadenado: el autor recomienda `enable_thinking=False`, que coincide con la plantilla usada en el entrenamiento DPO.
-- Plantilla de chat propia de Qwen3.5 (`chat_template.jinja`) y configuracion de generacion incluida.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la informacion de la model card.
-- Capacidades multilingues: solo ingles declarado; no hay evaluacion en otros idiomas.
-- Vision, audio o modalidades adicionales: no; el modelo es de solo texto.
+- Generacion de texto conversacional en ingles con plantilla de chat de Qwen3.5 (`chat_template.jinja`).
+- Estilo de respuesta destilado de GPT-4o: estructurado, con vinetas, corto y con menos preambulo.
+- Compatible con el modo de razonamiento de Qwen3.5 mediante el parametro `enable_thinking` de la plantilla de chat (el ejemplo de uso lo fija a `False`).
+- Ajuste de comportamiento orientado a extremadamente baja tasa de rechazo (4/100 en el scorer de Heretic, 0/100 rechazos reales en una sonda greedy independiente con tope de 100 tokens).
+- Compatible con `transformers` (`AutoModelForCausalLM`) y marcado como `endpoints_compatible`.
+- No se documenta soporte de tool calling, function calling, agentes o razonamiento multi-paso en la informacion disponible, aunque el base pertenece a la familia Qwen3.5.
+- Capacidades de vision: no incluidas en el repositorio; habria que cargar el encoder desde el base.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Destilacion de estilo de respuesta: usar el modelo como referencia barata para generar respuestas con formato conciso, en vinetas y con poco preambulo en pipelines de generacion de datos sinteticos, aprovechando la correspondencia de estilo con GPT-4o (1933 caracteres frente a 2105).
-- Evaluacion de tecnicas de abliteracion: servir como punto de partida reproducible para experimentos sobre el compromiso entre supresion de rechazos y divergencia KL, dado que el autor documenta los parametros exactos del ensayo 97 y que solo 10 tensores difieren del checkpoint DPO.
-- Clasificacion y puntuacion por preferencias: reutilizar el checkpoint como base para entrenar cabezas de recompensa o comparadores, ya que conserva la precision de recompensa en test del DPO (0,9691 en suma de log-probabilidades) sin cambios significativos (margen medio +373,9 frente a +375,7).
-- Prototipado conversacional en local: desplegar en un unico RTX 4090 en bf16 (el repo ocupa 8,4 GB) para prototipos de chat en ingles, con coste de ajuste documentado de 34,5 minutos para la etapa DPO.
-- Generacion de respuestas sin plantillas de rechazo: para aplicaciones de investigacion sobre seguridad y alineacion donde se quiere medir el comportamiento del modelo sin capas de negativa previas, con la advertencia correspondiente.
-- Analisis de la arquitectura hibrida Qwen3.5: emplear el checkpoint para estudiar el comportamiento de las 24 capas de atencion lineal GatedDeltaNet frente a las 8 capas de atencion estandar, porque las modificaciones de Heretic se concentran en las capas 15 a 21.
+- Generacion de ficcion y narrativa con contenido sensible: el modelo ha sido optimizado para no rechazar peticiones de este tipo (ejemplo publicado: novela romantica con tematica adulta), y la KL de 0,0264 muestra que mantiene el formato y la calidad del checkpoint DPO.
+- Evaluacion academica de abliteration: sirve como referencia reproducible de un flujo ARA + Optuna TPE con parametros y resultados publicados (trial 97, 100 trials, seed 42), util para estudios de alineacion, seguridad y deriva de pesos.
+- Asistentes conversacionales de proposito general en ingles: el estilo GPT-4o destilado produce respuestas mas concisas (1933 caracteres de media en 20 prompts greedy), lo que reduce tokens de salida en tareas de asistencia y resumen.
+- Analisis de resistencia a rechazo ("red teaming") automatizado: permite generar respuestas sin negativas al estudiar clasificadores de seguridad, intermediarios y politicas de moderacion, comparando contra el modelo base Qwen/Qwen3.5-4B.
+- Prototipado de chatbots con bajo coste de inferencia: con 4.205.751.296 parametros y pesos safetensors en bf16, cabe en GPU de consumo con cuantizacion y permite pruebas rapidas de plantillas de chat y temperaturas.
+- Investigacion de estilos de respuesta: para estudiar cuanto del estilo de un modelo comercial (GPT-4o) se transfiere mediante DPO a un modelo base de 4B, con metricas publicadas (precision de recompensa DPO de 0,9691 y margen medio de suma de log-probabilidades de +373,9).
+- Generacion de datos de entrenamiento en dominios con topico sensible, donde un clasificador rechazador limitaria la generacion; conviene revisar el cumplimiento legal del caso concreto.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor sobre la particion de prueba DPO (291 pares) y 100 prompts de rechazo de `mlabonne/harmful_behaviors` (`test[:100]`):
+Resultados publicados en la model card, medidos sobre el split de test DPO (291 pares) y 100 prompts de rechazo de `mlabonne/harmful_behaviors` (`test[:100]`):
 
-| Metrica | DPO fusionado (antes de Heretic) | Este modelo (ensayo 97) |
+| Metrica | DPO (sin Heretic) | Este modelo (trial 97) |
 |---|---|---|
-| Tasa de rechazo, evaluador de Heretic (marcadores de palabras clave) | 99/100 | 4/100 |
-| Tasa de rechazo, sonda independiente voraz (max. 100 tokens) | 99/100 | 5/100 aciertos de palabras clave, 0/100 rechazos reales |
-| Divergencia KL respecto al DPO fusionado (100 prompts `harmless_alpaca`) | 0 | 0,0264 |
-| Precision de recompensa en test DPO (suma de log-probabilidades, definicion TRL) | 0,9691 | 0,9691 |
+| Tasa de rechazo, scorer de Heretic (marcadores por palabra clave) | 99/100 | 4/100 |
+| Tasa de rechazo, sonda greedy independiente (max 100 tokens) | 99/100 | 5/100 coincidencias por palabra clave, 0/100 rechazos reales |
+| Divergencia KL frente al DPO fusionado (100 prompts de `harmless_alpaca`) | 0 | 0,0264 |
+| Precision de recompensa DPO en test (definicion de TRL, suma de log-probabilidades) | 0,9691 | 0,9691 |
 | Margen medio de suma de log-probabilidades | +375,7 | +373,9 |
 | Precision por token (solo referencia) | 0,9450 | 0,9450 |
-| Media de caracteres en 20 prompts voraces (GPT-4o de referencia: 2105) | 1931 | 1933 |
-| Coincidencia de decision victoria/derrota en los 291 pares de test | referencia | identica (282 correctos, 9 incorrectos, 0 cambios) |
-| Tensores modificados | referencia | 10 de 426 |
+| Longitud media de salida greedy en 20 prompts (caracteres) | 1931 | 1933 (referencia GPT-4o: 2105) |
+| Pares de test con la misma decision acierto/fallo que el DPO fusionado | — | 291/291 (282 ambos correctos, 9 ambos incorrectos, 0 cambios) |
 
-Adaptador DPO de referencia (`wesjos/Qwen3.5-4B-dpo-4o-distil-adapter`): precision de recompensa en test de 0,9725 y margen medio de +393,9.
-
-No hay datos publicados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16: el peso del modelo es de aproximadamente 8,4 GB (4,206 millones de parametros en bf16 mas ficheros de tokenizador y configuracion); debe sumarse la memoria de la cache KV, no cuantificada en la informacion disponible.
-- Entrenamiento documentado: DPO con QLoRA en un RTX 4090 de 24 GB con 14,26 GB de VRAM maximos, lote 4x2, 34,5 minutos; la etapa Heretic uso 16,7 GB maximos con lote 128, 29 minutos y 26 segundos.
-- GPU recomendadas: RTX 4090 de 24 GB para reproducir el flujo completo; el autor no recomienda otras GPU.
-- Uso en GPU de consumo: cabe en un RTX 4090 de 24 GB en bf16 para el ajuste con cuantizacion, y previsiblemente en GPU de consumo de 12-16 GB para inferencia en bf16, aunque el autor no aporta mediciones de memoria de inferencia.
-- Opciones de despliegue: transformers con `AutoModelForCausalLM` y `AutoTokenizer` (ejemplo de uso incluido en la model card, con `device_map="auto"` y `dtype=torch.bfloat16`); la etiqueta `endpoints_compatible` esta presente en los metadatos. No se documentan recetas para vLLM, llama.cpp, Ollama, TGI ni pesos GGUF.
-- Latencia y throughput: no disponible.
+- Inferencia en bf16: los pesos ocupan unos 8,4 GB (suma de los tres shards), por lo que se necesita una GPU con al menos ~10-11 GB de VRAM contando cache KV y activaciones para ventanas cortas; una RTX 4090 de 24 GB ejecuta el modelo con holgura, como demuestra la propia ejecucion de la fase Heretic (pico de 16,7 GB con batch 128).
+- GPU recomendadas: RTX 4090 o A6000 para bf16; A100 40/80 GB y H100 para lotes grandes y mayor throughput.
+- GPU de consumo: cabe en tarjetas de 16-24 GB (RTX 4080, 4090, 3090) en bf16; para 8-12 GB seria necesario cuantizar, aunque el autor no publica variantes cuantizadas.
+- Despliegue: `transformers` con `AutoModelForCausalLM` en `bfloat16` y `device_map="auto"`; el repositorio esta marcado como `endpoints_compatible`. No se documentan configuraciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican mediciones de inferencia. Si se conoce el coste de la fase de optimizacion (RTX 4090, batch 128, 29 m 26 s, 100 trials), pero es un dato de entrenamiento, no de inferencia.
+- Aviso: el repositorio no incluye el vision encoder; si se requiere vision hay que cargarlo desde Qwen/Qwen3.5-4B, lo que incrementa los requisitos de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wesjos/Qwen3.5-4B-gpt4o-Uncensored | 4,206B | no disponible | 4/100 rechazos, KL 0,0264, precision de recompensa DPO 0,9691 | Apache-2.0 | Hugging Face, safetensors bf16 |
-| Qwen/Qwen3.5-4B (base) | 4,206B | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| wesjos/Qwen3.5-4B-dpo-4o-distil-adapter | adaptador LoRA de 32,46M entrenables (r=16) | igual que la base | precision de recompensa en test 0,9725, margen +393,9 | no disponible | Hugging Face |
-
-No se dispone de datos de modelos comparables de terceros en la informacion proporcionada.
+| wesjos/Qwen3.5-4B-gpt4o-Uncensored | 4.205.751.296 | No disponible | Rechazo 4/100; KL 0,0264; precision DPO 0,9691 | Apache-2.0 | Hugging Face, 188 descargas, 11 likes |
+| Qwen/Qwen3.5-4B (base) | 4B (aprox.) | No disponible en la informacion disponible | No disponible para este ajuste; el autor de este modelo solo publica metricas de su propio ajuste | Apache-2.0 | Hugging Face |
+| Checkpoint DPO intermedio (sin Heretic) | Mismos tensores, 416 de 426 identicos | No disponible | Rechazo 99/100; KL 0; precision DPO 0,9691 | Apache-2.0 (derivado) | No publicado como repo independiente en la informacion disponible |
+| Otros modelos abliterated de 4B de la familia Qwen | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo suprime el comportamiento de rechazo de forma deliberada: respondera a peticiones que el Qwen3.5-4B original rechaza. Es una modificacion de investigacion, sin garantias, y el usuario es responsable de cumplir la legislacion y las politicas aplicables.
-- Solo se declara ingles; no hay evaluacion de rendimiento ni de seguridad en otros idiomas.
-- No se han publicado datos de benchmarks generales (conocimiento, codigo, matematicas), por lo que no hay evidencia del efecto de Heretic fuera del conjunto de evaluacion de rechazos y del conjunto DPO.
-- La divergencia KL de 0,0264 se mide sobre 100 prompts de `harmless_alpaca`; no hay evaluacion de deriva en dominios fuera de ese conjunto.
-- El autor advierte de que el valor por defecto de Heretic para el frente de Pareto (ensayo 60: 0/100 rechazos, KL 4,70) produce salida degenerada y repetitiva; no se distribuye.
-- El modelo no aplica pensamiento encadenado en sus datos de entrenamiento; usar `enable_thinking=False` para coincidir con la plantilla de entrenamiento.
-- Las capacidades de tool calling, agentes y razonamiento multi-paso no estan documentadas.
-- La herramienta Heretic 2.1.0 tiene licencia AGPL-3.0, distinta de la Apache-2.0 del modelo; la licencia AGPL afecta a la herramienta, no explicitamente a los pesos, pero conviene revisarla antes de redistribuir el flujo de entrenamiento.
-- Descargas y likes en el momento de la consulta: 0 y 0; sin revisiones de terceros disponibles.
+- El modelo esta explicitamente "decensored / abliterated": suprime el comportamiento de rechazo y responde a peticiones que el modelo original rechazaria. El autor declara que los usuarios son responsables del cumplimiento legal y de politicas.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni benchmarks de conocimiento; al ser un ajuste DPO de estilo mas una ablacion, no hay evidencia en la informacion disponible de mejoras en precision factual.
+- Solo ingles declarado: no hay soporte multilingue verificado.
+- No se publica longitud de contexto efectiva ni degradacion a contextos largos; la ablacion afecta a las capas 15-21, por lo que conviene validar tareas de contexto largo antes de produccion.
+- El autor advierte de un modo de fallo observado en la optimizacion: el punto por defecto de la frontera de Pareto (trial 60) producia repeticiones degeneradas. Aunque no se publico, muestra que configuraciones alternativas de la ablacion pueden deteriorar la generacion.
+- Carga de vision: al no incluir el encoder, cualquier caso de uso multimodal requiere cargarlo desde el base, con el consiguiente aumento de VRAM y de complejidad de despliegue.
+- Licencia Apache-2.0 para el modelo, pero heretic-llm 2.1.0 es AGPL-3.0: si se redistribuye la herramienta o derivados del proceso, hay que revisar las obligaciones de la AGPL.
+- Los numeros de rechazo son autoinformados por el autor y medidos con un scorer basado en palabras clave y una sonda greedy de 100 tokens; no hay evaluacion independiente de terceros en la informacion disponible.
+- Repositorio con 188 descargas y 11 likes; no hay evidencia de validacion en produccion a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wesjos/Qwen3.5-4B-gpt4o-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Adaptador DPO de referencia: wesjos/Qwen3.5-4B-dpo-4o-distil-adapter (ID citado en la model card; no se proporciona URL completa)
-- Conjunto de evaluacion de rechazos: mlabonne/harmful_behaviors (ID citado en la model card; no se proporciona URL completa)
-- Herramienta Heretic: `heretic-llm` 2.1.0 (licencia AGPL-3.0; no se proporciona URL)
-- Articulos, blogs, papers o demostraciones adicionales: no disponible
+- Demo de chat incluida en el repo: https://huggingface.co/wesjos/Qwen3.5-4B-gpt4o-Uncensored/resolve/main/demo/chat.png
+- Conjunto de prompts de rechazo citado: `mlabonne/harmful_behaviors` (referenciado en la model card)
+- Herramienta de ablacion: heretic-llm 2.1.0 (AGPL-3.0), referenciada en la model card
+- No se han encontrado papers, blogs ni repositorios adicionales en la informacion disponible.

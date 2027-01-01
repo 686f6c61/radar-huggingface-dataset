@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Pedro21613/Nova-1.0-PTBR",
+  "slug": "pedro21613-nova-1-0-ptbr",
+  "author": "Pedro21613",
+  "url": "https://huggingface.co/Pedro21613/Nova-1.0-PTBR",
+  "created_at": "2026-12-31T23:26:58.000Z",
+  "updated_at": "2026-12-31T23:27:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "safetensors",
+    "nova",
+    "pytorch",
+    "from-scratch",
+    "portuguese",
+    "brazilian-culture",
+    "llama-style",
+    "causal-lm",
+    "text-generation",
+    "pt",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 138440448,
+  "parameters_human": "138.4M",
+  "storage_bytes": 276896960,
+  "storage_human": "277 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

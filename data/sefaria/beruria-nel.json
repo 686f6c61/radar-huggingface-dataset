@@ -52,7 +52,7 @@
     {
       "title": "Sefaria: a Living Library of Jewish Texts Online",
       "url": "https://www.sefaria.org/",
-      "snippet": "Sefaria is home to 3,000 years of Jewish texts. We are a nonprofit organization offering free access to texts, translations, and …Read more"
+      "snippet": "Dear Friend, Sefaria is a community resource, a home for hundreds of millions of words that make up the Jewish canon. Anyone can …"
     },
     {
       "title": "Tanakh | The Sefaria Library",
@@ -65,14 +65,14 @@
       "snippet": "Sefaria ... Sefaria"
     },
     {
-      "title": "Jewish Texts in English - sefaria.org.il",
-      "url": "https://www.sefaria.org.il/translations/en?set-language-cookie",
-      "snippet": "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, …Read more"
-    },
-    {
       "title": "Sheets on Sefaria",
       "url": "https://voices.sefaria.org/getstarted/",
       "snippet": "Mix and match sources from Sefaria’s library of Jewish texts, and add your comments, images and videos."
+    },
+    {
+      "title": "Jewish Texts in English - sefaria.org.il",
+      "url": "https://www.sefaria.org.il/translations/en?set-language-cookie",
+      "snippet": "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, …"
     }
   ]
 }

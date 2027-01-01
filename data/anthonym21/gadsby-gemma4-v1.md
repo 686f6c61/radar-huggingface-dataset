@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Gadsby-Gemma4 v1.1 es un paquete de adaptadores LoRA Rank-16 duales y pesos GGUF cuantizados en `Q4_K_M` construido sobre `google/gemma-4-E4B-it` (8B parámetros totales, ~4,5B activos por token, vocabulario de 262K). Lo desarrolla `anthonym21` con el objetivo de reescribir borradores Markdown generados con asistencia de IA hacia prosa directa de registro profesional adulto, preservando íntegras las afirmaciones factuales, los matices epistémicos, los bloques de código, las tablas, las imágenes y los hipervínculos.
+Gadsby-Gemma4 v1 es un paquete de adaptadores LoRA y pesos GGUF cuantizados publicado por anthonym21 sobre el modelo base `google/gemma-4-E4B-it`, orientado a la edición de prosa en Markdown generada por IA. Concretamente, transforma borradores asistidos por modelos en texto técnico directo, eliminando lo que el autor denomina "tells" de IA (fórmulas publicitarias, viñetas con etiquetas en negrita, participios colgantes y plantillas de presentación) sin alterar afirmaciones factuales, bloques de código, tablas, imágenes ni hipervínculos.
 
-El modelo no optimiza contra detectores neuronales de IA: según la model card, en experimentos controlados con cuatro detectores (`Ouroboros 1.7B`, `Smaug E4B`, `EditLens RoBERTa-large` y `Desklib v1.01`) se observó que optimizar directamente contra la evasión de detectores provoca colapso de registro léxico (-37% de palabras de ocho o más caracteres) o artefactos de rastreo web. Gadsby ataca en su lugar marcas audibles de texto generado: 55 reglas léxicas y estructurales de `jv-k/deslopper`, tics sintácticos descritos en `arXiv:2612.41139` y disciplina de registro y de matiz epistémico.
+El modelo se distribuye como dos adaptadores LoRA de rango 16 (uno entrenado con SFT y otro con DPO) más dos GGUF `Q4_K_M`, uno para cada adaptador, y una configuración de enrutado. Según la model card, el base tiene 8B parámetros totales con unos 4,5B activos por token y vocabulario de 262K, lo que indica una arquitectura de mezcla de expertos (MoE) con 4 expertos activos.
 
-Su relevancia actual radica en el empaquetado: dos adaptadores complementarios (uno de SFT y otro de DPO), un enrutador automático sensible a la estructura, enmascarado sin pérdidas de artefactos Markdown y selección de candidatos con NLI `DeBERTa-v3`. El repositorio ocupa 10,9 GB y se publica con licencia Apache 2.0.
+Su relevancia radica en el enfoque: en lugar de optimizar contra detectores de IA (que, según los experimentos del autor, degradan el registro léxico de los modelos pequeños), el entrenamiento se dirige a rasgos observables por lectores humanos, con preservación de matices epistémicos y verificación NLI de fidelidad. Está etiquetado solo en inglés y tiene licencia Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base `google/gemma-4-E4B-it` con dos adaptadores LoRA Rank-16 (SFT y DPO) sobre `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
-| Parámetros totales | 8B (modelo base, según model card); cada adaptador LoRA tiene 34,88M parámetros entrenables (139,6 MB por adaptador) |
-| Parámetros activos | ~4,5B por token (modelo base) |
+| Arquitectura | Transformer MoE (según model card: 8B totales, ~4,5B activos, vocabulario de 262K), ajustado con LoRA rango 16 |
+| Parametros totales | 8B (modelo base `google/gemma-4-E4B-it`) |
+| Parametros activos | Aproximadamente 4,5B por token |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | `Q4_K_M` (GGUF); adaptadores PEFT en BF16 |
+| Tipos de cuantizacion | `Q4_K_M` (GGUF); adaptadores LoRA en BF16 |
 | Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptadores PEFT), GGUF (`Q4_K_M`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (adaptadores PEFT en BF16) y GGUF |
+| Tamano de los adaptadores | 139,6 MB cada uno |
+| Parametros entrenables por adaptador | 34,88M |
+| Tamano del repositorio | 10,9 GB |
+| Biblioteca | PEFT |
 
 ## Arquitectura y entrenamiento
 
-El paquete combina dos adaptadores LoRA Rank-16 sobre un único modelo base BF16 compartido. El adaptador `adapter_sft` se entrenó durante 3 épocas sobre objetivos Markdown verificados libres de marcas de IA, junto con pares de contención para prosa ya limpia; actúa como editor quirúrgico de mínimo impacto (0,3% de cambio en palabras sobre prosa ya limpia, frente al 33,2% de cambio innecesario del `gemma-4-E4B-it` sin ajustar). El adaptador `adapter_dpo` se entrenó durante 2 épocas con DPO de tres vías sobre política (`beta=0.22`) contra tres distribuciones de rechazo: salidas de `adapter_sft` en política que dejaban restos de marcas `deslopper` o cláusulas `-ing`, borradores de texto IA sin editar y reescrituras con registro elemental simplificado; actúa como editor estructural que disuelve plantillas del tipo `**Detalle:** / **ELI5:** / **Impacto:**` y listas de viñetas en negrita en párrafos cohesionados.
+Sobre el modelo base `google/gemma-4-E4B-it` (MoE, 8B totales y ~4,5B activos), el proyecto aplica dos LoRA de rango 16 con 34,88M parámetros entrenables cada uno, dirigidos a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El primer adaptador (`adapter_sft`) se entrenó durante 4 épocas sobre 131 secciones de prosa técnica pública en inglés, deduplicadas y con URL y código enmascarados, procedentes de 39 artículos. El segundo (`adapter_dpo`) se entrenó con DPO on-policy a 2 épocas y `beta=0.22` sobre 94 pares de preferencia generados en entorno limpio con licencia Apache-2.0; los rechazos provienen de tres distribuciones: borradores con "slop" de IA (36), salidas del adaptador SFT con rasgos residuales (38) y salidas del Gemma base sin ajustar (20).
 
-El pipeline de inferencia v1.1 (`cli/deslop.py`) incorpora enmascarado sin pérdidas de artefactos: los bloques de código delimitados, tablas Markdown, imágenes independientes, incrustaciones HTML y URL largas se sustituyen por marcadores compactos antes de la generación y se restauran byte a byte después. Un enrutador automático sensible a la estructura elige modo: en `--mode auto` y `--mode aggressive`, las secciones limpias pasan sin tocar (0,0% de cambio), las secciones con plantillas o muros de viñetas van a `adapter_dpo` (`structural_aggressive`) y los ensayos cohesionados se dividen en ventanas de ~230 palabras (`cohesive_surgical`). En `--mode surgical` se preservan literalmente los párrafos sin marcas y las etiquetas de llamada en negrita, y solo se editan los párrafos que contienen una marca o una cláusula `-ing`. La selección de candidatos se hace con NLI `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`, puntuando recuperación de proposiciones, contradicción en ventana léxica y retención de anclas numéricas y de acrónimos.
+El pipeline de inferencia (`cli/deslop.py`) añade enmascarado sin pérdida de artefactos Markdown (bloques de código anidados, tablas, imágenes, embeds HTML, definiciones de enlaces y URL), un enrutador automático según la estructura del documento (secciones con viñetas plantilla van al adaptador DPO; ensayos cohesionados se dividen en ventanas de ~230 palabras para el adaptador SFT) y una puerta estricta de aceptación o conservación del original: si el candidato queda vacío, truncado, pierde un enlace o bloque de código, o falla la fidelidad NLI o de anclas, se descarta. La selección de candidatos por ventana usa `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` para comprobar contradicción y retención de anclas numéricas y acrónimos cuando se ejecuta con `--backend cuda`; los backends HTTP (`ollama`, `openai-compat`) solo aplican comprobación determinista de anclas y reportan `fidelity_mode: "anchor_only"`.
 
 ## Capacidades
 
-- Edición de prosa Markdown: reescritura de borradores hacia registro profesional directo con preservación de afirmaciones factuales, matices epistémicos, bloques de código, tablas, imágenes e hipervínculos.
-- Eliminación de marcas de IA: 55 reglas léxicas y estructurales de `jv-k/deslopper` (intensificadores promocionales, clichés de folleto, eslóganes con giro de negación, guiones em decorativos, muros de viñetas con negrita), tics sintácticos (`-ing` final, aperturas monótonas, longitudes de frase metronómicas) y disciplina de registro.
-- Edición quirúrgica a nivel de párrafo con umbral de cambio mínimo (0,3% de cambio sobre prosa ya limpia).
-- Edición estructural agresiva: conversión de plantillas y listas en párrafos cohesionados.
-- Enrutado automático por estructura y modo de operación (`auto`, `aggressive`, `surgical`).
-- Enmascarado sin pérdidas de artefactos Markdown y restauración byte a byte.
-- Selección de candidatos con NLI `DeBERTa-v3` y verificación de retención de anclas numéricas y de acrónimos.
-- Compatibilidad de puntos finales (`endpoints_compatible`) y ejecución conversacional.
-- Generación de texto en inglés; capacidades multilingües distintas del inglés no indicadas.
-- Soporte de tool calling, function calling, agentes, razonamiento matemático, visión o audio: no indicado en la información disponible.
+- Generación y reescritura de texto en inglés, orientada específicamente a prosa técnica y ensayística en Markdown.
+- Eliminación de "slop" léxico y estructural según 55 reglas derivadas de `jv-k/deslopper`: intensificadores promocionales, clichés de folleto, eslóganes con giro de negación, guiones largos decorativos y listas de viñetas con etiquetas en negrita.
+- Corrección de tics sintácticos documentados por Kasa et al. (`arXiv:2612.41139`): participios finales del tipo ", &lt;verbo&gt;ing", aperturas monótonas y longitudes de frase metronómicas.
+- Preservación de matices epistémicos ("may", "often", "suggests", "roughly") y ausencia de simplificación léxica.
+- Enmascarado y restauración íntegros de bloques de código CommonMark, tablas, imágenes, embeds HTML y enlaces.
+- Enrutado por estructura del documento en tres modos: `auto`, `aggressive` y `surgical` (edición párrafo a párrafo que respeta etiquetas de llamada como `**Detail:**` o `**ELI5:**`).
+- Verificación de fidelidad mediante NLI con DeBERTa-v3 y retención de anclas numéricas y acrónimos.
+- Compatible con Ollama, LM Studio y llama.cpp a través de los GGUF incluidos.
+- No se documentan capacidades de visión, audio, tool calling ni razonamiento agéntico.
 
 ## Casos de uso
 
-- Edición de boletines estructurados: en `--mode surgical`, el modelo revisa párrafo a párrafo, preserva byte a byte los párrafos limpios y las etiquetas de llamada (`**Detail:**`, `**ELI5:**`, `**Source:**`) y solo modifica los párrafos que contienen una marca o una cláusula `-ing`, lo que permite pasar un boletín ya redactado por un corrector sin reescritura global.
-- Limpieza de documentación técnica: el enmascarado sin pérdidas sustituye bloqueados de código, tablas y URL por marcadores antes de la generación y los restaura después, de modo que la documentación mantiene intactos los ejemplos de código y las tablas de referencia.
-- Redacción de ensayos investigativos: los ensayos cohesionados se dividen en ventanas de ~230 palabras con el modo `cohesive_surgical`, para eliminar tics sintácticos sin romper la cohesión entre párrafos ni introducir fragmentos telegráficos.
-- Conversión de estructuras de presentación a prosa: el adaptador `adapter_dpo` disuelve plantillas `**Detail:** / **ELI5:** / **Impact:**` y muros de viñetas con negrita en párrafos corridos, útil para transformar notas de presentación en texto publicable.
-- Revisión de calidad antes de publicación: en los 18 apartados retenidos de la evaluación, con 74 marcas `deslopper` y 19 cláusulas `-ing`, el pipeline mide marcas restantes, URLs intactas y porcentaje de cambio; puede integrarse en un paso previo a la publicación que marque o corrija secciones con marcas detectadas.
-- Despliegue local ligero con Ollama o LM Studio: el GGUF `Q4_K_M` fusionado con `adapter_dpo` (`gadsby-gemma4-e4b-q4_k_m.gguf`) y el fusionado con `adapter_sft` (`gadsby-gemma4-e4b-surgical-q4_k_m.gguf`) permiten edición general o quirúrgica en máquinas sin GPU dedicada grande, con el `Modelfile` incluido.
+- Limpieza editorial de documentación técnica: el pipeline enmascara código, tablas y enlaces antes de reescribir la prosa circundante y los restaura después, de modo que las referencias y fragmentos de código permanecen intactos.
+- Revisión de borradores de artículos generados con asistentes de IA: los modos `auto` y `aggressive` disuelven plantillas de tipo `**Detail:** / **ELI5:** / **Impact:**` y muros de viñetas en párrafos cohesionados, manteniendo las afirmaciones factuales verificadas por NLI.
+- Boletines y documentación estructurada: el modo `surgical` edita únicamente los párrafos con rasgos detectados y preserva byte a byte los párrafos limpios y las etiquetas de llamada intencionales.
+- Integración en flujos de publicación técnicos: al incluir GGUF y `Modelfile`, el modelo puede ejecutarse localmente con Ollama o llama.cpp como paso previo a la publicación, sin enviar texto a servicios externos.
+- Análisis de registro lingüístico: el diagnóstico de 55 reglas y tics sintácticos permite auditar de forma reproducible cuántos rasgos de "slop" contiene un texto antes y después de la edición, con un router que deja las secciones limpias sin cambios (0,0 % de modificaciones).
+- Edición asistida de ensayos científicos o empíricos: la conservación explícita de hedges epistémicos ("may", "suggests", "roughly") y de anclas numéricas hace que el modelo sea adecuado para textos donde matizar la certeza es crítico.
 
 ## Benchmarks y rendimiento
 
-La model card describe una evaluación retenida con n=18 apartados con alta densidad de marcas `deslopper` procedentes de 5 artículos técnicos e investigativos no vistos: 74 marcas `deslopper` originales, 19 cláusulas `-ing` y 58 URL únicas, más 4 apartados sin marcas para pruebas de no daño. Las preferencias de estilo por pares se evaluaron con críticos Gemini en pares A/B aleatorizados y ciegos. La tabla de resultados está truncada en la información disponible ("Mean Edit %", "Avg Wo..."), por lo que no se reproducen cifras concretas.
+La model card menciona una evaluación held-out sobre 18 secciones con alto nivel de "slop" de 5 artículos técnicos no vistos, pero el contenido de esa sección quedó truncado en la información disponible y no se publican cifras concretas en ella. Los únicos datos numéricos citados son:
 
-No se han publicado resultados de benchmarks cuantitativos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Dato | Valor |
+|---|---|
+| Secciones held-out evaluadas | 18 (5 artículos no vistos) |
+| Secciones con fragmentación al pedir limpieza al Gemma base | 9/18 (50 %) |
+| Secciones sin rasgos que pasan sin cambios con el enrutador | 0,0 % de modificaciones |
+| Prosa humana pre-2021 frente a 4 detectores neuronales | 30/30 clasificadas como Humanas |
+| Reducción de palabras de 8 o más caracteres al optimizar contra detectores | -37 % |
+
+No se han publicado resultados de benchmarks de referencia estándar (MMLU, HumanEval, GSM8K y similares) en la información disponible.
 
 ## Requisitos de hardware
 
-- Los adaptadores LoRA PEFT en BF16 ocupan 139,6 MB cada uno.
-- El modelo base BF16 con los adaptadores y el desvío de las incrustaciones de token congeladas por capa a memoria del sistema ocupa aproximadamente 9,95 GB de VRAM según la model card.
-- No se indican GPU concretas recomendadas en la información disponible.
-- Opciones de despliegue: inferencia con backend CUDA en `GadsbyEngine` (`--backend cuda`) para los adaptadores PEFT; Ollama, LM Studio y `llama.cpp` con los GGUF `Q4_K_M`; la biblioteca declarada es PEFT.
-- Latencia y throughput: no disponible.
+- VRAM para el paquete completo con el base BF16 (según la model card): 9,95 GB en una GPU de consumo de 16 GB, descargando a RAM del sistema los embeddings de token congelados por capa.
+- Inferencia con GGUF `Q4_K_M`: los dos archivos incluidos son cuantizaciones 4 bits del modelo fusionado con cada adaptador, por lo que el consumo de VRAM es sustancialmente inferior al del base BF16; el valor exacto no está disponible.
+- Cabe en GPU de consumo (p. ej. RTX 4090 de 24 GB y tarjetas de 16 GB con descarga de embeddings a RAM); no se especifican requisitos mínimos para GPUs de 8 GB.
+- Despliegue: Ollama y LM Studio mediante los `Modelfile` incluidos, llama.cpp con los GGUF, y backend `cuda` con adaptadores PEFT para el pipeline `deslop.py`; también backends HTTP `ollama` y `openai-compat`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Observaciones |
 |---|---|---|---|---|---|
-| Gadsby-Gemma4 v1.1 | 8B base; 34,88M entrenables por adaptador LoRA | no disponible | Apache 2.0 | Safetensors (PEFT), GGUF Q4_K_M | Hugging Face (0 descargas, 0 likes) |
-| `google/gemma-4-E4B-it` | 8B totales, ~4,5B activos | no disponible | no disponible | Safetensors | Modelo base; las pruebas de la model card lo usan como referencia |
-| `Ouroboros 1.7B` (detector) | 1,7B | no disponible | no disponible | no disponible | Detector neural en la evaluación de la model card |
-| `Smaug E4B` (detector) | no disponible | no disponible | no disponible | no disponible | Detector neural en la evaluación de la model card |
-
-Los tres comparables solo aparecen como referencias de detección o como modelo base; no se dispone de sus especificaciones completas en la información proporcionada.
+| Gadsby-Gemma4 v1 | 8B totales / ~4,5B activos (base MoE) + 2 LoRA rango 16 | No disponible | Edición de prosa Markdown orientada a rasgos humanos de IA | Apache-2.0 | Dos adaptadores más GGUF `Q4_K_M` y router |
+| `google/gemma-4-E4B-it` | 8B totales / ~4,5B activos | No disponible | Modelo generalista conversacional | Gemma (no disponible en detalle) | Base sin ajustar; según la card deja ~la mitad de rasgos y fragmenta el 50 % de las secciones al pedir limpieza |
+| "Humanizers" entrenados contra detectores | No disponible | No disponible | Evasión de detectores neuronales de IA | No disponible | El autor los cita como referencia negativa: colapso de registro léxico (-37 % de palabras de 8+ caracteres) |
 
 ## Limitaciones y advertencias
 
-- El modelo está orientado exclusivamente a edición de prosa Markdown en inglés; no se indican capacidades multilingües distintas del inglés.
-- La longitud de contexto no está disponible, por lo que no se puede garantizar el comportamiento en documentos extensos sin fragmentación (el pipeline usa ventanas de ~230 palabras).
-- Recuento de parámetros sin verificar: la información de Hugging Face advierte que no debe inferirse el tamaño de los pesos ni la VRAM a partir de él; los datos de 8B y ~4,5B activos provienen de la model card del autor.
-- El modelo está entrenado para evitar la evasión de detectores; su uso con fines de señalar o evadir detección no está contrastado fuera de las cuatro pruebas referidas en la model card.
-- Riesgo de alucinación: la model card afirma preservación de afirmaciones factuales y anclas numéricas mediante NLI `DeBERTa-v3`, pero no se publican métodos ni métricas de verificación factual externas.
-- En modo `aggressive` se aplican reescrituras estructurales que pueden alterar deliberadamente el formato original (plantillas y listas); para contenido con formato sensible debe emplearse el modo `surgical`.
-- El modus `Q4_K_M` introduce pérdida de precisión frente a BF16; no se informa de comparación de rendimiento entre cuantizaciones.
-- El modelo tiene 0 descargas y 0 likes en el momento del registro, por lo que no hay evidencia comunitaria de uso en producción.
-- No se indica en la información disponible si los adaptadores derivados deben cumplir además el licenciamiento y la política de uso del modelo base `google/gemma-4-E4B-it`.
-
-## Enlaces
-
-- Hugging Face: https://huggingface.co/anthonym21/gadsby-gemma4-v1
-- Demos interactivos y detalles de ablaciones: https://gadsby.making-minds.ai
-- Código fuente: https://github.com/anthony-maio/gadsby
-- Paper de referencia citado en la model card: https://arxiv.org/abs/2612.41139
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Conjunto de reglas `deslopper` citado: https://huggingface.co/jv-k/deslopper
-- Modelo NLI empleado en la selección de candidatos: https://huggingface.co/MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli
+- Solo admite inglés (`en`); no hay soporte multilingüe documentado.
+- Entrenado sobre 131 secciones de prosa técnica pública de un solo autor/estructura editorial, por lo que el dominio de aplicación se limita a ese tipo de texto; el rendimiento fuera de él no está evaluado.
+- Categoría orientada a edición de prosa: no es un modelo para generación nueva, razonamiento, matemáticas, código o tareas agénticas.
+- La verificación NLI (DeBERTa-v3) solo está disponible con `--backend cuda`; en modo `ollama` u `openai-compat` la fidelidad es solo por anclas (`anchor_only`), lo que reduce la protección frente a alteraciones semánticas.
+- Riesgo de alucinación no cuantificado; la puerta de aceptación reduce cambios no fieles pero no garantiza ausencia de errores en textos muy densos.
+- The repo pesa 10,9 GB aunque los adaptadores son pequeños (139,6 MB cada uno); revisar el tamaño de descarga antes de clonar.
+- El tamaño de parámetros está sin verificar según la propia Hugging Face; los datos de 8B/4,5B provienen de la model card del autor.
+- No hay datos publicados sobre sesgos.

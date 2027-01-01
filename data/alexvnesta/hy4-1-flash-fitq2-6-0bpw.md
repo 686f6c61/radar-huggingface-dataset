@@ -2,117 +2,111 @@
 
 ## Resumen
 
-Hy4.1-flash-FITQ2-6.0bpw es una cuantizacion de 6.00 bits por peso (bpw) en formato FITQ 2.0 del modelo multimodal `tencent/Hy4.1-flash`, publicada por el usuario alexvnesta con la herramienta Morrowmake/fitq v2.0.3. El modelo base es un transformer MoE con torre de vision SigLIP2 y un drafter especulativo DFly 2.1, y esta cuantizacion busca reducir el peso en disco y en GPU manteniendo una calidad casi sin perdidas respecto a la referencia BF16.
+Hy4.1-flash-FITQ2-6.0bpw es una cuantización casi sin pérdida del modelo multimodal tencent/Hy4.1-flash, publicada por el usuario alexvnesta en Hugging Face el 29 de diciembre de 2026. El modelo base es un transformer MoE de la familia Hunyuan de Tencent con torre de visión SigLIP2, tablas Engram y un borrador especulativo DFly 2.1; el repositorio cuantizado conserva esos componentes en BF16 exacto y comprime el resto con el formato propietario FITQ 2.0 a una media de 6,00 bits por peso.
 
-La relevancia de esta variante esta en su politica de proteccion: las tablas Engram, la torre de vision SigLIP2, el drafter DFly 2.1, los embeddings, `lm_head` y 333 tensores de alta sensibilidad se conservan en BF16 exacto, mientras el resto se reparte entre codebooks de 8 a 2 bpw. El resultado son 113,64 GiB de pesos en GPU (111,19 GiB de texto) y 118,02 GiB de tablas Engram en host, con un total en disco de 231,72 GiB, pensado para servir en 2× A100 80GB con pipeline parallelism y contexto de hasta 400K tokens.
+La relevancia de esta ficha es práctica: el autor ofrece una alternativa de ~231,72 GiB en disco a un checkpoint BF16 mucho mayor, con el objetivo declarado de servir el modelo en dos GPU de 80 GB (por ejemplo, 2× A100 80GB PCIe) con hasta 400K tokens de contexto y una caché KV BF16 de 1,58M tokens. El modelo tiene 124.386.709.737 parámetros en sus pesos completos según metadatos del Hub, y el paquete incluye artefactos de verificación (`fitq verify`), informes de evaluación y un plugin SM80 de vLLM publicado en GitHub.
 
-El repo acumula 0 descargas y 0 likes en el momento de la consulta y ocupa 0.0 GB segun los metadatos de Hugging Face, lo que contrasta con los 231,72 GiB que declara la model card; conviene verificar el estado real de los shards antes de usarlo en produccion.
+Advertencia importante: gran parte de las cifras de calidad que aparecen en la model card son métricas del formato de cuantización frente a la referencia BF16 del base, no comparativas oficiales del modelo base. El propio repositorio no documenta idiomas soportados ni resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (transformer con torre de vision SigLIP2, tablas Engram y drafter especulativo DFly 2.1) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 400K tokens (segun notas de serving); 1.584.694 tokens de KV cache BF16 |
-| Tipos de cuantizacion | FITQ 2.0 a 6,00 bpw medios (codebooks de 8,00 a 2,00 bpw); activaciones A8 dinamicas por bloque de 128; BF16 exacto en vision, drafter, embeddings, `lm_head` y Engram |
-| Idiomas soportados | no disponible |
-| Licencia | other (`tencent-hy-license`) |
-| Formato de pesos | FITQ 2.0 (39 shards de ~4 GiB, con `fitq_manifest.json` y SHA-256) |
+| Arquitectura | Transformer MoE multimodal (familia Hunyuan) con torre de visión SigLIP2, tablas Engram y borrador especulativo DFly 2.1 |
+| Parámetros totales | 124.386.709.737 (pesos completos del modelo base, metadatos Hub); parámetros activos: no disponible |
+| Longitud de contexto | Hasta 400K tokens en el despliegue recomendado (2× 80 GB, PP=2); el base ha sido probado con 10,5K, 32K y 400K en la model card |
+| Tipos de cuantización | FITQ 2.0 con codebook mixto de 6,00 bpw medio: `plain8`, `fq6`, `fq5p5`, `fq5`, `fq4p5`, `fq4`, `fq3p5`, `fq3`, `fq2p5`, `fq2`; cuantización de activaciones dinámica por bloques A8 de 128 |
+| Idiomas soportados | No disponible en la información del repositorio; la evaluación reporta dominio multilingüe, sin listar idiomas |
+| Licencia | `tencent-hy-license` (campo `license: other` en el Hub); el archivo `LICENSE` del repositorio es el que rige |
+| Formato de pesos | Safetensors, 39 shards de ~4 GiB cada uno; incluye `fitq_manifest.json` y `eval_report.json` |
+| Tamaño en disco | 231,72 GiB (248,80 GB); peso GPU de texto 111,19 GiB; peso GPU total 113,64 GiB; tablas Engram en host 118,02 GiB en BF16 |
+| Compatibilidad de paralelismo | TP=1, TP=2, TP=4 y PP=2 con partición 24,18 capas en 2× 80 GB |
+| SHA-256 de pesos | `0c2d1119186a397565fe0f5208552619cad6749fdeadee2b60508329da9a4088` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `tencent/Hy4.1-flash` es un MoE multimodal (tags `moe`, `vision`, `engram`, `speculative-decoding`) con torre de vision SigLIP2 y decodificacion especulativa DFly 2.1. No hay datos en la informacion disponible sobre el numero de parametros, el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base es tencent/Hy4.1-flash, un transformer MoE con capacidades de visión y lenguaje, que en la model card del cuantizado se describe como un modelo "agentic" y "reasoning" apto para tareas de computer-use y generación de código. La cuantización conserva en BF16 exacto la torre de visión SigLIP2 (0,87 GiB), el borrador especulativo DFly 2.1 (1,59 GiB), las tablas Engram (118,02 GiB, servidas desde RAM de host o NVMe), los embeddings, `lm_head` y 333 tensores autoprotegidos por alta sensibilidad; el resto de pesos de texto se reparte entre los distintos niveles del codebook FITQ 2.0.
 
-Esta variante no reentrena el modelo, solo cuantiza: aplica FITQ 2.0 con sensibilidad de Hessian por gradiente de salida bilateral (`H_out`, `FITQ_DAMP=0.05`) y asigna codebooks por tensor. El reparto resultante es 25,1% del peso a 8,00 bpw, 41,7% a 6,00 bpw y el resto en escalones de 5,50 a 2,00 bpw, con 65.074 hashes verificados y 99.223.552 escalas finitas. La integridad se comprueba con `fitq verify` (PASS) y declara compatibilidad nativa con TP=1, TP=2 y TP=4.
+El proceso de cuantización, realizado con `Morrowmake/fitq` v2.0.3, usa sensibilidad de Hessian bilateral de gradiente de salida (`H_out`) con `FITQ_DAMP=0.05`. La verificación de integridad reporta 65.074 de 65.074 hashes de payload verificados, 99.223.552 escalas finitas y compatibilidad con TP=1, 2 y 4. Nota relevante: el repositorio describe un plugin propio de vLLM 0.36.0 para SM80 (`alexvnesta/hy41-fitq2-sm80`), que incluye kernels tiled de MoE `plain8` para SM80, un planificador MoE `FITQ2_HEAVY_FIRST=1`, un IndexPool Triton fusionado y `PickGroupsFused`, particiones de atención SWA=6 / DSA=7, `DFly 2.1 k=7` y guiado de pesos (weightless steering) rank-k seguro para grafos CUDA. No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: pipeline `image-text-to-text` con torre SigLIP2 en BF16.
-- Vision y computer-use: evaluacion en ScreenSpot-v2 (n=102 capturas) con 90,20% de acierto.
-- Tool calling / function calling: JSON de tool-calling con 100,0% de validez y 96,67% de acierto en herramienta y argumentos.
-- Modo de razonamiento con etiquetas think y consenso paralelo (`N=4` parallel thinking segun la model card).
-- Recuerdo en contexto largo: 3/3 aciertos literales en prueba multi-needle a 32K.
-- Decodificacion especulativa integrada mediante DFly 2.1, con 70-80% de aceptacion reportada.
-- Idiomas: no disponible, aunque hay un dominio de evaluacion "Multilingual".
+- Generación de texto y razonamiento de varios pasos; el modo `effort=high` aparece en las evaluaciones del autor.
+- Generación de código y artefactos web: shaders WebGL, aplicaciones web y escenas Three.js aparecen en las evaluaciones benchmark del repositorio.
+- Razonamiento visual y computer-use: evaluación ScreenSpot-v2 con 102 capturas del modelo base sobre el cuantizado.
+- Llamada a herramientas (tool calling / function calling) con JSON; la model card reporta 100,0% de JSON válido y 96,67% de herramienta más argumentos correctos en sus pruebas.
+- Multimodal image-text-to-text mediante la torre SigLIP2 conservada en BF16.
+- Evocación de contexto (*long-context recall*): 3/3 aciertos verbatim en una prueba multi-needle de 32K tokens.
+- Descodificación especulativa nativa con el borrador DFly 2.1, preservado en BF16.
+- Capacidad de "steering" por request con pesos rank-k sin pesos extra, según el plugin de despliegue del autor.
+- Idiomas soportados: no disponible; la evaluación cubre dominio multilingüe pero sin detallar la lista.
 
 ## Casos de uso
 
-- Agentes de computer-use y automatizacion de UI: el modelo toma capturas de pantalla y devuelve acciones, con 90,20% en ScreenSpot-v2; encaja en tareas de navegacion y control de escritorio con contexto largo.
-- Asistentes de codigo en produccion: con tool-calling JSON valido al 100% y evaluacion de dominio Code (KL 0,00189), puede integrarse en pipelines de CI/CD para revision y generacion asistida.
-- Generacion de interfaces web y shaders: evaluaciones especificas en Web App (96,0 puntos) y WebGL Shader (82,5 puntos) con 44,6K y 95,2K tokens respectivamente.
-- Analisis de documentos largos con recuperacion exacta: la ventana de 400K y 3/3 aciertos en multi-needle a 32K permiten resumen y QA sobre contratos o informes extensos.
-- Escenarios 3D y simulacion fisica: puntuaciones de 96,3 en un caso de "Orbital Slingshot" y 100,0 en arquitectura PBR con 6/6 comprobaciones.
-- Atencion al cliente multimodal mult-turno: la KV cache de 1,58M tokens y el cache multimodal al 93% de aciertos favorecen conversaciones largas con imagenes.
-- Razonamiento estructurado y categoricos: el dominio Structured mantiene 100,00% de Top-5 match frente a BF16, adecuado para extraccion de datos y JSON.
-- Despliegue on-premise con presupuesto de 2× A100 80GB: el split PP=2 (24,18) permite servir el modelo con 57,8 y 60,1 GiB por GPU.
+- Generación y edición de código en producción: el modelo puede integrarse en pipelines de CI/CD o asistentes de IDE que necesiten tool calling con JSON válido; la model card verifica 100,0% de JSON válido y 96,67% de herramienta más argumentos correctos, y reporta un Top-5 del 100,00% en el dominio de código.
+- Atención al cliente automatizada multimodal: el despliegue recomendado soporta hasta 400K tokens de contexto con caché KV BF16 de 1,58M tokens, lo que permite conversaciones multi-turno con historial extenso y capturas de pantalla como entrada.
+- Agentes de automatización de interfaz (computer-use): la evaluación ScreenSpot-v2 del modelo cuantizado presenta 90,20% (92/102) frente al 87,25% del API FP8, lo que lo hace adecuado para pipelines de clics, rellenado de formularios y control de navegador.
+- Asistentes técnicos sobre documentos largos: con recall verbatim 3/3 en 32K tokens y contexto efectivo sostenido en 10,5K+ en pruebas de evaluación, puede usarse para consulta sobre manuales, normativa y documentación técnica.
+- Generación de prototipos web y shaders: las evaluaciones del autor miden tareas Three.js, WebGL y aplicaciones web; el modelo puede servir para generar prototipos, aunque la puntuación en shaders (82,5) es inferior a la del API FP8 (91,2).
+- Análisis de imágenes en flujos de calidad y revisión: la torre SigLIP2 en BF16 permite tareas de inspección visual y descripción; la model card lo respalda en el dominio de visión multimodal.
+- Servicio autoalojado en investigación con 2× A100 80GB: el paquete con plugin vLLM SM80 permite servir el modelo con PP=2 y TP=2/4 en hardware común de un clúster interno, evitando costes de API y manteniendo pesos controlados.
+- Evaluación de cuantizaciones y terrorismo de rendimiento: el repositorio incluye `eval_report.json` y `fitq_manifest.json`, útil para reproducir estudios de cuantización frente a BF16 en una comunidad de investigación.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de la cuantizacion frente a la referencia BF16 del modelo base (84 documentos, 88.450 tokens):
+La model card publica métricas del cuantizado frente a la referencia BF16 del modelo base, no resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). Estos son los datos disponibles:
 
-| Dominio | KL 4,08 bpw | KL 6,00 bpw | Mejora | Top-5 match |
-|---|---:|---:|---:|---:|
-| Code | 0,00342 | 0,00189 | 1,81× | 100,00% |
-| Structured | 0,00321 | 0,00195 | 1,65× | 100,00% |
-| STEM | 0,00413 | 0,00267 | 1,55× | 100,00% |
-| Agentic | 0,00657 | 0,00395 | 1,66× | 100,00% |
-| Multilingual | 0,00807 | 0,00399 | 2,02× | 100,00% |
-| Long Context (10,5K) | 0,00707 | 0,00415 | 1,70× | 99,98% |
-| Chat | 0,01163 | 0,00607 | 1,92× | 100,00% |
-| Reasoning Core (agentic+code+stem) | 0,00471 | 0,00284 | 1,66× | 0/50.670 flips de alta confianza |
-
-Otras metricas declaradas:
-
-| Prueba | Resultado 6,00 bpw | Referencia |
-|---|---|---|
-| Perplejidad vs BF16 (3,0275) | 3,0130 (-0,48%) | 4,08 bpw: +0,36% |
-| ScreenSpot-v2 (n=102) | 90,20% (92/102) | FP8 API: 87,25% |
-| Orbital Slingshot | 96,3 (61,3K tok) | FP8: 96,0 (57,9K tok); DeepSeek 1214: 73,0 (245,6K tok) |
-| Browser OS | 96,0 (44,6K tok) | FP8: 100,0 (48,7K tok); DeepSeek 1214: 96,0 (255,4K tok) |
-| N64 Portals | 82,5 (95,2K tok) | FP8: 91,2 (55,8K tok); DeepSeek 1214: 80,3 (322,1K tok) |
-| Courtyard (PBR) | 100,0 (6/6, 79,8K tok) | Media N=4: 99,3 |
-| Multi-needle 32K | 3/3 | - |
-| Tool-calling JSON | 100,0% valido / 96,67% tool+args | - |
+| Métrica | Resultado |
+|---|---|
+| Perplexity vs BF16 (referencia 3,0275) | 3,0130 (-0,48%) frente a 4,08 bpw (+0,36%) |
+| Divergencia KL media (cuerpo de razonamiento) | 0,00284 vs 0,00471 a 4,08 bpw (1,66×) |
+| KL por dominio (4,08 bpw / 6,00 bpw) | Code 0,00342 / 0,00189; Structured 0,00321 / 0,00195; STEM 0,00413 / 0,00267; Agentic 0,00657 / 0,00395; Multilingual 0,00807 / 0,00399; Long Context 10,5K 0,00707 / 0,00415; Chat 0,01163 / 0,00607 |
+| Top-5 token match (6.00 bpw) | 100,00% en 6 de 7 dominios; 99,98% en longitud 10,5K |
+| Flips de alta confianza (p ≥ 0,9) | 0 / 50.670 |
+| ScreenSpot-v2 (n=102) | 90,20% (92/102) vs 87,25% del API FP8 |
+| Orbital slingshot (3D physics) | 96,3 (61,3K tokens) vs FP8 96,0 (57,9K) y DeepSeek 1214 73,0 (245,6K) |
+| Browser OS (web app) | 96,0 (44,6K tokens) vs FP8 100,0 (48,7K) y DeepSeek 1214 96,0 (255,4K) |
+| N64 Portals (WebGL shader) | 82,5 (95,2K tokens) vs FP8 91,2 (55,8K) y DeepSeek 1214 80,3 (322,1K) |
+| Courtyard (3D PBR) | 100,0 (6/6 checks, 79,8K tokens); media 99,3 en N=4 |
+| Recall 32K multi-needle | 3/3 aciertos verbatim |
+| Tool calling JSON | 100,0% JSON válido / 96,67% herramienta+args |
 
 ## Requisitos de hardware
 
-- Pesos en GPU: 113,64 GiB totales (111,19 GiB de texto, 0,87 GiB de torre de vision BF16 y 1,59 GiB de drafter DFly 2.1).
-- Tablas Engram: 118,02 GiB en BF16 exacto, servidas desde RAM de host o NVMe.
-- Tamano en disco: 231,72 GiB (248,80 GB) en 39 shards de ~4 GiB.
-- GPU recomendadas: 2× NVIDIA A100 80GB PCIe con PP=2 y `VLLM_PP_LAYER_PARTITION=24,18` (57,8 GiB en GPU 0 y 60,1 GiB en GPU 1).
-- Consumo: `--gpu-memory-utilization 0.95` acomoda 1.584.694 tokens de KV cache BF16 para longitud maxima de 400K.
-- No cabe en GPU de consumo: 113,64 GiB de pesos exceden cualquier tarjeta unica tipo RTX 4090 (24 GB).
-- Despliegue: vLLM con CUDA graphs `FULL_AND_PIECEWISE`, DFly 2.1 y `HY41_PP_DECODE_SPLIT=1`; soporte nativo TP=1/2/4. Otras herramientas (llama.cpp, Ollama, TGI) no aparecen en la informacion disponible.
-- Throughput medido: 90-106 tok/s con c=1; 350-472 tok/s agregados con c=4-5 en cargas agenticas de codigo y vision, 87% de acierto de prefix cache y 93% de cache multimodal.
+- VRAM estimada para inferencia: 111,19 GiB en GPU para los pesos de texto y 113,64 GiB totales (incluyendo torre de visión 0,87 GiB y borrador DFly 2.1 1,59 GiB). Las tablas Engram (118,02 GiB en BF16) se sirven desde RAM de host o NVMe, no desde VRAM.
+- GPU recomendadas: 2× NVIDIA A100 80GB PCIe con PP=2 y partición de capas 24,18, o configuraciones TP=2 / TP=4. El despliegue de referencia fue construido y servido en esa plataforma con el plugin SM80 del autor.
+- Cabe en GPU consumer: no disponible para un modelo de este tamaño; el repositorio asume dos GPU de 80 GB.
+- Opciones de despliegue: vLLM 0.36.0 con el plugin `alexvnesta/hy41-fitq2-sm80`; llama.cpp, Ollama, TGI u otros no aparecen documentados en la información disponible.
+- Latencia y rendimiento: el arranque en frío se cita en 180 s con la partición 22,20 (`VLLM_PP_LAYER_PARTITION=22,20`) y 842.216 tokens de caché KV BF16 (2,06× a 400K de contexto). No hay throughput medido en tokens/s en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Hy4.1-flash FITQ2 6,0 bpw | no disponible | 400K | PPL 3,0130; ScreenSpot-v2 90,20%; KL 0,00284 en Reasoning Core | tencent-hy-license | repo HF alexvnesta (0 descargas), 231,72 GiB |
-| tencent/Hy4.1-flash (BF16) | no disponible | 400K | Referencia de calidad del modelo base | tencent-hy-license | HF tencent |
-| Hy4.1-flash FP8 (API) | no disponible | no disponible | ScreenSpot-v2 87,25%; Orbital 96,0; Browser OS 100,0; N64 91,2 | no disponible | API OpenRouter |
-| Hy4.1-flash 4,08 bpw FITQ | no disponible | 400K | KL entre 1,55× y 2,02× peor; PPL +0,36% | tencent-hy-license | variante de cuantizacion del mismo autor |
-| DeepSeek-V4.1-Flash 1214 | no disponible | no disponible | Orbital 73,0; Browser OS 96,0; N64 80,3 con 3,4×-5,7× mas tokens | no disponible | comparativa citada en la model card |
+| Hy4.1-flash-FITQ2-6.0bpw (este) | 124,39B totales (activos no disponibles) | Hasta 400K en 2× 80 GB | tencent-hy-license (other) | Hugging Face, 37 descargas y 3 likes en la información disponible | Cuantizado a 6,00 bpw, 231,72 GiB en disco |
+| tencent/Hy4.1-flash (base BF16) | 124,39B | No disponible en la ficha | tencent-hy-license | Hugging Face | Referencia BF16 usada en las métricas (perplexity 3,0275) |
+| Hy4.1-Flash FP8 (API) | No disponible | No disponible | Servicio vía OpenRouter | API | Referencia en benchmarks del autor: ScreenSpot-v2 87,25%, shader 91,2, web app 100,0 |
+| DeepSeek-V4.1-Flash 1214 | No disponible | No disponible | No disponible | API | Usado como comparativa en benchmarks del autor: 73,0 en física 3D, 96,0 en web app, 80,3 en shader |
+
+Los valores de cuantización a 4,08 bpw aparecen en la model card únicamente como referencia interna de KL, sin modelo o repositorio identificado. No hay comparativas oficiales con otros modelos de la misma familia o tamaño en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia `tencent-hy-license` no es una licencia abierta estandar; hay que revisar el archivo LICENSE antes de cualquier uso comercial.
-- La model card no detalla sesgos, idiomas soportados ni riesgos de alucinacion; el dominio Chat es el peor en KL (0,00607), lo que indica mayor deriva en conversacion libre.
-- El repo ocupa 0.0 GB segun Hugging Face, frente a 231,72 GiB declarados, y la fecha de creacion y actualizacion es del mismo dia; puede tratarse de una subida incompleta o en curso.
-- Los requisitos de host son altos: 118,02 GiB de tablas Engram en RAM/NVMe con streaming, lo que obliga a infraestructura con memoria de host abundante.
-- Sin acceso a GPU de gama de consumo: 113,64 GiB de pesos en GPU impiden pruebas locales fuera de estaciones o servidores con multiples aceleradores.
-- La cuantizacion es de 6,00 bpw medios, no uniforme: el 4% del peso baja a 4,00 bpw o menos, con riesgo de degradacion en tensores sensibles pese al auto-proteccion de 333 tensores.
-- La evaluacion de calidad se limita a 84 documentos y 88.450 tokens; no se publican MMLU, HumanEval ni GSM8K del modelo base en la informacion disponible.
-- El modo de razonamiento paralelo `N=4` multiplica el coste de inferencia; el texto de la model card queda cortado en esa seccion y no detalla sus resultados.
+- Sesgos conocidos: no disponible; la model card no documenta sesgos del modelo base ni de la cuantización.
+- Riesgo de alucinación: no evaluado en la información disponible; los "flips de alta confianza" 0/50.670 y el Top-5 del 100% miden fidelidad del cuantizado frente a BF16, no corrección factual.
+- Limitaciones de contexto e idioma: no se listan idiomas soportados; las pruebas de longitud son 10,5K, 32K y 400K en el despliegue recomendado, y no cubren todos los dominios.
+- Restricción de licencia: la licencia es `tencent-hy-license` con campo `other` en el Hub. Es obligatorio leer el `LICENSE` del repositorio base antes de cualquier uso comercial; no se puede asumir uso libre ni permisivo.
+- Dependencia del plugin: el rendimiento declarado (kernels SM80, planificador MoE, IndexPool Triton, guiado de pesos) depende del plugin `alexvnesta/hy41-fitq2-sm80` sobre vLLM 0.36.0; otros motores de servicio no aparecen soportados en la información disponible.
+- Tamaño y recursos: 248,80 GB en disco más 118,02 GiB de tablas Engram en host implican requisitos de RAM/NVMe no triviales; en un equipo de una sola GPU no cabe.
+- Pruebas de calidad limitadas: las cifras de KL, Top-5 y perplexity provienen de 84 documentos y 88.450 tokens puntuados; son indicativas del cuantizado frente a BF16, no un benchmark de capacidades.
+- Incompatibilidad con formatos comunes: no se declara exportación a GGUF ni soporte de llama.cpp/Ollama, lo que limita su uso en despliegues de escritorio.
+- Idioma de la ficha y del repositorio: la información está en inglés y en castellano solo existe la ficha; los idiomas reales soportados por el modelo base no están verificados aquí.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/alexvnesta/Hy4.1-flash-FITQ2-6.0bpw
+- Hugging Face (modelo): https://huggingface.co/alexvnesta/Hy4.1-flash-FITQ2-6.0bpw
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Cuantizador: https://github.com/Morrowmake/fitq
-- Licencia: LICENSE en el repositorio de Hugging Face
-- Evaluacion: `eval_report.json` y `fitq_manifest.json` incluidos en el repositorio
-- Imagenes de evaluacion: `assets/fitq2_kl_comparison.png`, `assets/courtyard_visual_comparison.png`, `assets/llm_benchmark_comparison.png`
+- Herramienta de cuantización FITQ: https://github.com/Morrowmake/fitq
+- Plugin SM80 / vLLM del autor: https://github.com/alexvnesta/hy41-fitq2-sm80
+- Licencia: `LICENSE` incluido en el repositorio de Hugging Face
+- Artefactos de verificación: `fitq_manifest.json` y `eval_report.json` en el repositorio de Hugging Face

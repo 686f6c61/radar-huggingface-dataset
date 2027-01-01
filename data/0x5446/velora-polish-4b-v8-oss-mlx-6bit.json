@@ -5,7 +5,7 @@
   "author": "0x5446",
   "url": "https://huggingface.co/0x5446/Velora-Polish-4B-v8-OSS-mlx-6bit",
   "created_at": "2026-12-31T09:25:31.000Z",
-  "updated_at": "2026-12-31T09:25:35.000Z",
+  "updated_at": "2026-12-31T09:41:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -18,6 +18,7 @@
   ],
   "tags": [
     "mlx",
+    "safetensors",
     "qwen3",
     "apple-silicon",
     "voice-dictation",
@@ -33,6 +34,8 @@
     "zh",
     "ja",
     "ko",
+    "base_model:0x5446/Velora-Polish-4B-v8-OSS",
+    "base_model:quantized:0x5446/Velora-Polish-4B-v8-OSS",
     "license:apache-2.0",
     "6-bit",
     "region:us"
@@ -40,14 +43,15 @@
   "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 3280013970,
+  "storage_human": "3.3 GB",
   "context_length": null,
   "base_model": "0x5446/Velora-Polish-4B-v8-OSS",
   "formats": [
-    "mlx"
+    "mlx",
+    "safetensors"
   ],
   "is_conversational": true,
   "gated": false,

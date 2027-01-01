@@ -2,110 +2,119 @@
 
 ## Resumen
 
-tdm-season-1-pqn-iql es un repositorio de politicas de aprendizaje por refuerzo multiagente (MARL) publicadas por MARL-BattleGrounds para el modo Team Deathmatch (TDM) de su benchmark MARL-BGs, implementado en JAX. Cada politica controla a un equipo de cinco agentes con roles diferenciados (Mage, Warrior, Hunter, Rogue y Priest) frente a otro equipo de cinco, en un entorno de combate por turnos/ticks. El modelo se entrenó con el metodo PQN-IQL, una variante descentralizada del baseline PQN-VDN adaptada desde JaxMARL, en la que cada agente aprende su propia funcion de valor a partir de su recompensa individual, sin mensajes entre companeros de equipo.
+PQN-IQL (Team Deathmatch, Season 1) es una colección de diez equipos de agentes entrenados con aprendizaje por refuerzo multiagente (MARL) que compitieron en la temporada 1 del entorno de referencia MARL-BattleGrounds (MARL-BGs), un simulador escrito en JAX en el que dos equipos de cinco agentes, cada uno perteneciente a una de cinco clases especialistas (Mage, Warrior, Hunter, Rogue y Priest), se enfrentan en partidas de Team Deathmatch.
 
-El repositorio agrupa diez ejecuciones de entrenamiento independientes (semillas 20261201 a 20261210), cada una de 250 millones de pasos de entorno, y 521 checkpoints liberados aproximadamente cada 5 millones de pasos. Para cada ejecucion se selecciona un "Season 1 save" mediante validacion contra los modelos de Season 0. El interes actual radica en que constituye una referencia reproducible de una linea base descentralizada de MARL en un benchmark complejo, con codigo, hiperparametros y resultados de validacion publicados junto con los pesos.
+El repositorio publicado por MARL-BattleGrounds contiene un equipo por semilla (diez semillas, de 20261201 a 20261210), cada uno con su configuración y sus pesos en formato de carpetas por paso de entrenamiento. El método, denominado PQN-IQL, parte del baseline PQN-VDN de JaxMARL y se modifica para que cada agente aprenda su propia función de valor a partir de su recompensa individual, con ejecución descentralizada y sin mensajes entre compañeros de equipo.
 
-No es un modelo de lenguaje: no genera texto ni codigo, no tiene ventana de contexto en el sentido habitual y su despliegue requiere el paquete `marl-battlegrounds` y el entorno de simulacion.
+La relevancia práctica es doble: por un lado, sirve como referencia reproducible para comparar algoritmos MARL en un entorno de combate por equipos con clases heterogéneas; por otro, los pesos publicados pueden cargarse como oponentes, como equipo inicial para ajuste fino o como punto de partida para reproducir experimentos de la temporada 1. El repositorio ocupa unos 8,9 GB repartidos en miles de ficheros pequeños y suma 521 checkpoints, uno aproximadamente cada 5 millones de pasos hasta 250.675.200 pasos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica neuronal por agente entrenada con MARL descentralizado; metodo PQN-IQL (variante de PQN-VDN de JaxMARL) |
+| Arquitectura | Red neuronal de política y valor por agente, entrenada con PQN e IQL sobre el simulador JAX MARL-BattleGrounds; ejecución descentralizada sin comunicación entre agentes |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es Mixture of Experts) |
-| Longitud de contexto | no aplica / no disponible (entorno de simulacion por ticks, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entorno de simulación por ticks, sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos de redes de política, no de un LLM) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Carpeta de checkpoint por semilla y paso (`seed-<seed>/step-<step>/`) con pesos y ficha descriptiva; tamano total del repo 8,9 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | Carpetas por semilla y paso (`seed-<seed>/step-<step>/`) con pesos y fichero de descripción, cargables con `marl_battlegrounds.training.load_system`; no se indica formato estándar tipo safetensors o GGUF |
+| Tarea | reinforcement-learning (Team Deathmatch, 5 agentes por equipo, 5 clases) |
+| Equipos publicados | 10 (uno por semilla, de 20261201 a 20261210) |
+| Checkpoints | 521, desde el paso 0 hasta 250.675.200, aproximadamente uno cada 5 millones de pasos |
+| Semillas de entrenamiento | 10 (20261201 a 20261210), una ejecución por semilla |
+| Mensajes entre compañeros | Ninguno |
+| Biblioteca | `marl-battlegrounds` (requiere `>=1.1.0`) |
+| Tamano del repositorio | 8,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El entrenamiento usa PQN-IQL, una adaptacion del baseline PQN-VDN de JaxMARL en la que se modifica el aprendizaje para que cada agente estime su propia funcion de valor a partir de su recompensa individual. La ejecucion es descentralizada: cada agente decide de forma independiente y no existe intercambio de mensajes entre companeros de equipo. El codigo del learner procede de JaxMARL, con commits, licencias y cambios detallados en la documentacion del proyecto.
+Cada equipo está formado por cinco agentes especialistas: Mage, Warrior, Hunter, Rogue y Priest. La política se aprende con PQN-IQL, un algoritmo derivado del baseline PQN-VDN de JaxMARL en el que se modifica el bucle de aprendizaje para que cada agente calcule su propia función de valor a partir de su recompensa individual, en lugar de una señal compartida de equipo. La ejecución es completamente descentralizada: cada agente decide su acción por separado y no existen mensajes entre compañeros de equipo. El entorno está implementado en JAX y optimizado para ser rápido, lo que permite completar ejecuciones de 250 millones de transiciones de entorno en GPU.
 
-Se entrenaron diez ejecuciones con semillas 20261201 a 20261210, una por semilla, hasta 250.675.200 pasos de entorno (un paso equivale a una transicion del entorno, es decir, un tick de partida). Se liberan 521 checkpoints, aproximadamente uno cada 5 millones de pasos. El entrenamiento es auto competitivo: el equipo se enfrenta a si mismo y a sus propios checkpoints anteriores. Los scripts de lanzamiento de los experimentos del paper anaden validacion y los oponentes de las diez ejecuciones: 36 checkpoints de los seis modelos de Season 0 y tres equipos scripted anteriores. El estado del optimizador y del critico no se libera, por lo que las ejecuciones originales no se pueden reanudar, aunque si se puede iniciar un nuevo entrenamiento desde cualquier checkpoint.
+Cada ejecución se entrenó durante 250 millones de pasos del entorno, donde un paso corresponde a una transición (un tick de una partida en curso). Se entrenaron diez ejecuciones independientes (semillas 20261201 a 20261210) con la misma configuración de ajuste (`training.tuned_config("pqn_iql")`). En la configuración por defecto el equipo se entrena contra sí mismo y contra sus propios checkpoints anteriores; para las ejecuciones del artículo se añadieron como oponentes de entrenamiento y validación 36 checkpoints de los seis modelos de la temporada 0 y los tres equipos scriptados anteriores, idénticos para las diez semillas. No se conserva el estado del optimizador ni el estado de entrenamiento: solo se publican los pesos de la política, por lo que no es posible reanudar las ejecuciones originales, únicamente inicializar nuevas ejecuciones desde un checkpoint.
 
 ## Capacidades
 
-- Control de politicas para cinco agentes por equipo con roles diferenciados (Mage, Warrior, Hunter, Rogue, Priest) en el entorno Team Deathmatch.
-- Decision descentralizada por agente, sin comunicacion entre companeros.
-- Inferencia y evaluacion dentro del simulador MARL-BGs (mapa y modo configurables, por ejemplo `tdm-alpha-v2`).
-- Uso como oponente o companero de entrenamiento en el pipeline de entrenamiento del paquete `marl-battlegrounds`.
-- Uso en torneos del benchmark.
-- Punto de partida para ajuste fino: carga de los pesos del actor inicializado con un checkpoint y entrenamiento nuevo del resto del learner.
-- Reproducibilidad de la linea base PQN-IQL mediante configuracion `tuned_config`.
-- No ofrece generacion de texto, codigo, vision, audio ni tool calling.
+- Juego por equipos de cinco agentes con cinco clases especialistas (Mage, Warrior, Hunter, Rogue y Priest) en el modo Team Deathmatch de MARL-BattleGrounds.
+- Toma de decisiones descentralizada: cada agente selecciona su acción de forma independiente a partir de su observación.
+- Aprendizaje de política y valor con PQN-IQL, adecuado para escenarios con recompensas individuales y cooperación acoplada.
+- Uso como oponente de entrenamiento, compañero de equipo o participante en torneos dentro de MARL-BattleGrounds.
+- Inicialización de nuevas ejecuciones de ajuste fino mediante `training.tuned_config("pqn_iql", seed=..., initial_actor=...)`.
+- Evaluación directa en el entorno `tdm-alpha-v2` con `marl_bgs.evaluate(system, "tdm-alpha-v2", num_episodes=20)`.
+- No se documentan capacidades de generación de texto, visión, audio, tool calling ni razonamiento multilingüe; el artefacto es un sistema de control de agentes, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigacion de lineas base MARL: usar los diez checkpoints de Season 1 como referencia cuantitativa de PQN-IQL en Team Deathmatch para comparar nuevos algoritmos con el mismo protocolo de validacion (mapas 42 a 46, 480 partidas, seis oponentes de Season 0).
-- Evaluacion reproducible de algoritmos propios: integrar el checkpoint como oponente en `validation_opponents` o en torneos para medir margen de puntos, kills y deaths por partida frente a un baseline descentralizado.
-- Ajuste fino desde un actor preentrenado: iniciar un nuevo entrenamiento con `tuned_config("pqn_iql", seed=1, initial_actor=...)`, reduciendo el coste frente a entrenar desde cero y manteniendo pesos utiles de politica.
-- Estudio de tecnicas de comunicacion: comparar esta configuracion sin mensajes entre companeros contra variantes con mensajes del leaderboard, partiendo de este baseline descentralizado.
-- Analisis de robustez entre semillas: los diez entrenamientos (semillas 20261201 a 20261210) muestran una dispersion de margen de puntos de -1,70 a +0,98, lo que permite estudiar varianza y transferibilidad entre mapas y oponentes.
-- Desarrollo de entornos de competicion: emplear el sistema junto con el benchmark para crear retos academicos o de evaluación comparativa bajo un protocolo publico y versionado.
-- Referencia para entrenamiento auto competitivo: reutilizar el esquema de entrenamiento contra uno mismo y contra checkpoints anteriores para reproducir curvas de aprendizaje en 250 millones de pasos.
+- Investigación comparativa de algoritmos MARL: el repositorio ofrece diez ejecuciones completas con la misma configuración y un método bien definido (PQN-IQL), lo que permite reproducir resultados y medir varianza entre semillas en un entorno de combate por equipos.
+- Generación de oponentes para entrenamiento: los checkpoints publicados de la temporada 0 y de la temporada 1 se usan como `validation_opponents` o como oponentes de entrenamiento para evaluar nuevas políticas frente a dificultad diversa.
+- Ajuste fino desde una política preentrenada: cargando un checkpoint como `initial_actor` se puede arrancar una nueva ejecución con menos pasos que desde cero, útil para experimentar con variantes del entorno o con otras configuraciones de recompensa.
+- Selección de hiperparámetros y currículum de oponentes: las tablas `saves.csv` y `runs.csv` documentan 521 checkpoints a lo largo del entrenamiento, lo que permite elegir oponentes de dificultad intermedia para planes de entrenamiento progresivos.
+- Participación en torneos y rankings del benchmark: la carpeta de un checkpoint sirve directamente como participante en torneos de MARL-BattleGrounds, lo que permite comparar equipos con reglas homogéneas (ejecución descentralizada y sin mensajes).
+- Análisis de estrategias por clase: al ser diez equipos con clases fijas y métricas por partida (margen de puntos, bajas, muertes y Elo), se pueden estudiar diferencias de rendimiento entre políticas entrenadas con distintas semillas.
+- Pruebas de infraestructura de simulación en JAX: la ejecución de 250 millones de ticks y el uso de `marl-battlegrounds[cuda13]` sirven para validar rendimiento de entrenamiento en GPU, incluida la instalación con soporte CUDA 13.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion publicados en `runs.csv` (480 partidas por save frente a los seis modelos de Season 0, mapas 42 a 46, promedio con igual peso sobre mapas y oponentes; margen de puntos = puntos propios menos puntos del rival por partida):
+Resultados de la temporada 1 por semilla (Elo de la temporada; margen de puntos, bajas y muertes por partida en validación):
 
-| Semilla | Save de Season 1 (paso) | Margen de puntos | Kills | Deaths |
-|---|---:|---:|---:|---:|
-| 20261201 | 240.159.744 | 0,98 | 15,2 | 14,3 |
-| 20261202 | 240.159.744 | -0,43 | 12,7 | 13,6 |
-| 20261203 | 250.675.200 | -1,70 | 12,7 | 14,6 |
-| 20261204 | 240.159.744 | 0,38 | 13,6 | 14,4 |
-| 20261205 | 240.159.744 | -0,98 | 13,3 | 14,3 |
-| 20261206 | 240.159.744 | 0,33 | 13,8 | 14,4 |
-| 20261207 | 250.675.200 | -0,65 | 13,6 | 14,4 |
-| 20261208 | 240.159.744 | -0,68 | 12,8 | 13,9 |
-| 20261209 | 229.641.216 | -0,68 | 13,9 | 14,7 |
-| 20261210 | 250.675.200 | 0,21 | 13,6 | 14,2 |
+| Semilla | Checkpoint de la temporada 1 | Margen de puntos | Bajas | Muertes | Elo |
+|---|---:|---:|---:|---:|---:|
+| 20261201 | 240.159.744 | 0,98 | 15,2 | 14,3 | 1.090 |
+| 20261202 | 240.159.744 | −0,43 | 12,7 | 13,6 | 1.102 |
+| 20261203 | 250.675.200 | −1,70 | 12,7 | 14,6 | 1.111 |
+| 20261204 | 240.159.744 | 0,38 | 13,6 | 14,4 | 1.108 |
+| 20261205 | 240.159.744 | −0,98 | 13,3 | 14,3 | 1.109 |
+| 20261206 | 240.159.744 | 0,33 | 13,8 | 14,4 | 1.080 |
+| 20261207 | 250.675.200 | −0,65 | 13,6 | 14,4 | 1.123 |
+| 20261208 | 240.159.744 | −0,68 | 12,8 | 13,9 | 1.084 |
+| 20261209 | 229.641.216 | −0,68 | 13,9 | 14,7 | 1.077 |
+| 20261210 | 250.675.200 | 0,21 | 13,6 | 14,2 | 1.122 |
 
-No se han publicado otros benchmarks (por ejemplo MMLU, HumanEval o GSM8K) en la informacion disponible. Los resultados oficiales de Season 1 se anuncian para el 1 de enero de 2027.
+Según la model card, estos equipos ocupan las posiciones 3 a 9 de 9 en la tabla de la temporada 1. Procedimiento de validación: tras el entrenamiento, los dos mejores checkpoints de cada ejecución y el último jugaron 480 partidas adicionales en los mapas de validación 42 a 46 contra los seis modelos de la temporada 0; el checkpoint con mayor puntuación se eligió como checkpoint de la temporada 1 (la descripción de la model card se corta en este punto). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, por tratarse de un entorno de simulación y no de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano de los pesos por save no se desglosa; el repositorio completo ocupa 8,9 GB distribuidos en 521 checkpoints.
-- GPU recomendadas: no disponible. El entrenamiento completo de 250 millones de pasos requiere GPU segun la documentacion; para NVIDIA se indica la extra `cuda13`.
-- Cabe en GPU consumer: no disponible (no se especifica huella por checkpoint).
-- Opciones de despliegue: `pip install "marl-battlegrounds[training]>=1.1.0"` (o `training,cuda13` para GPU NVIDIA); ejecucion via `marl_battlegrounds.training.load_system` y `marl_bgs.evaluate`; entrenamiento por CLI con `python -m marl_battlegrounds.experiments.train` tras instalar la extra `hydra`.
-- Latencia y throughput: no disponibles.
-- Nota de descarga: el repositorio contiene miles de archivos pequenos y Hugging Face limita el numero de peticiones en cinco minutos; se recomienda descargar un save a la vez con `allow_patterns`.
+- GPU necesaria para entrenar: la model card indica explícitamente que una ejecución completa de 250 millones de pasos requiere GPU.
+- VRAM estimada para inferencia: no disponible; el tamaño de cada checkpoint individual no se detalla, solo el total del repositorio (8,9 GB repartidos en 521 checkpoints y miles de ficheros).
+- GPU recomendadas: no disponibles de forma explícita; la instalación soporta `marl-battlegrounds[training,cuda13]`, lo que implica compatibilidad con CUDA 13 en GPU NVIDIA.
+- Encaje en GPU de consumo: no disponible; dado que el simulador está en JAX y la evaluación se ejecuta en lotes de episodios, conviene validar la memoria real con el checkpoint elegido.
+- Opciones de despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI; el despliegue se realiza con la biblioteca `marl-battlegrounds` (`pip install "marl-battlegrounds[training]>=1.1.0"` o con extra `cuda13`), cargando el sistema desde la carpeta local del checkpoint.
+- Latencia y throughput: no disponibles; la model card no publica tiempos de evaluación ni de entrenamiento.
+- Advertencia de descarga: descargar un checkpoint cada vez, porque el repositorio tiene miles de ficheros pequeños y Hugging Face limita el número de peticiones en cinco minutos; el ejemplo emplea `snapshot_download` con `allow_patterns` para traer solo `config.json` y la carpeta del checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Metodo | Ejecucion | Mensajes entre companeros | Parametros | Contexto | Licencia | Resultados de validacion |
-|---|---|---|---|---|---|---|---|
-| tdm-season-1-pqn-iql | PQN-IQL | Descentralizada | No | no disponible | no disponible | Apache 2.0 | Margen -1,70 a +0,98 por partida (diez semillas) |
-| PQN-VDN baseline (JaxMARL) | PQN-VDN | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Seis modelos de Season 0 de MARL-BGs | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | Oponentes de validacion de Season 1 (36 saves) |
-| Equipos scripted previos (tres) | Scripted | no aplica | no disponible | no disponible | no disponible | no disponible | Oponentes de validacion |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| PQN-IQL Season 1 (este repo) | MARL, 10 equipos de 5 agentes, descentralizado, sin mensajes | no disponible | no aplica | Posiciones 3-9 de 9 en la temporada 1; Elo entre 1.077 y 1.123 | Apache 2.0 | Hugging Face, repo de 8,9 GB |
+| Seis modelos de la temporada 0 (MARL-BGs) | MARL | no disponible | no aplica | Usados como oponentes de validación | no disponible en la información proporcionada | Enlazados desde la documentación de MARL-BattleGrounds |
+| Tres equipos scriptados anteriores | Políticas scriptadas | no disponible | no aplica | Usados como oponentes de entrenamiento | no disponible | Incluidos en el entorno MARL-BattleGrounds |
+| Baseline PQN-VDN (JaxMARL) | MARL, baseline de referencia | no disponible | no aplica | Base de la que deriva PQN-IQL | no disponible | Repositorio JaxMARL |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks de otros algoritmos MARL en este entorno en la información proporcionada, por lo que la comparación se limita a los equipos y baselines citados en la propia model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite generacion de texto, codigo, tool calling ni agentes conversacionales.
-- El rendimiento es muy dependiente de la semilla: los diez entrenamientos oscilan entre -1,70 y +0,98 de margen de puntos; cinco de las diez semillas tienen margen negativo.
-- El entorno de evaluacion es fijo (mapa y modo, por ejemplo `tdm-alpha-v2`); no hay garantia de transferencia a otros mapas, modos o reglas distintas de las documentadas.
-- El estado de entrenamiento (critico, mezclador, optimizador) no se libera: no se pueden reanudar las ejecuciones originales, solo iniciar entrenamientos nuevos desde los pesos del actor.
-- Las politicas se cargan desde una carpeta de checkpoint concreta, no por nombre de modelo; esto exige descargar cada save individualmente.
-- Descargar el repositorio completo implica miles de ficheros y 8,9 GB, con limitaciones de tasa de peticiones en Hugging Face.
-- La licencia Apache 2.0 permite uso comercial de los artefactos, pero el codigo del learner procede de JaxMARL y sus commits y licencias se documentan aparte; conviene revisar `docs/method_sources.md` antes de reutilizarlo en produccion.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones idiomaticas por tratarse de politicas de control, no de modelos linguisticos.
-- Los resultados oficiales de Season 1 no estan publicados hasta el 1 de enero de 2027; las cifras disponibles son de validacion interna.
+- Los equipos ocupan las posiciones 3 a 9 de 9 en la temporada 1: el rendimiento está por debajo de los dos mejores participantes del torneo.
+- El margen de puntos por partida es negativo en seis de las diez semillas (hasta −1,70 en la semilla 20261203) y las muertes superan a las bajas en todas las semillas, lo que indica un balance desfavorable en el modo evaluado.
+- Alta varianza entre semillas: el Elo oscila entre 1.077 y 1.123 y el margen de puntos entre −1,70 y 0,98 con la misma configuración y el mismo número de pasos.
+- No se publica el estado del optimizador ni el estado de entrenamiento: no es posible reanudar las ejecuciones originales, solo inicializar ejecuciones nuevas desde un checkpoint.
+- La evaluación está restringida a los mapas de validación 42 a 46 y a 480 partidas por ejecución; no hay datos de generalización a otros mapas o configuraciones.
+- Los equipos no usan mensajes entre compañeros y la ejecución es descentralizada, por lo que no se cubren estrategias cooperativas basadas en comunicación explícita.
+- El modelo solo es utilizable dentro del ecosistema MARL-BattleGrounds (biblioteca `marl-battlegrounds>=1.1.0`, entorno `tdm-alpha-v2`); no es un modelo de lenguaje ni un generador de texto.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene revisar las licencias de las dependencias (JaxMARL y el propio benchmark) según la documentación de fuentes de métodos del repositorio.
+- El tamaño del repositorio (8,9 GB en miles de ficheros) y los límites de peticiones de Hugging Face obligan a descargar checkpoint a checkpoint.
+- No hay información sobre sesgos, idiomas ni alucinaciones, por tratarse de un sistema de control de agentes en un simulador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MARL-BattleGrounds/tdm-season-1-pqn-iql
+- Hugging Face: https://huggingface.co/MARL-BattleGrounds/tdm-season-1-pqn-iql
 - Repositorio MARL-BattleGrounds: https://github.com/Ulixes-8/MARL-BattleGrounds
-- Guia de modelos liberados: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/released_models.md
-- Fuentes de metodo (commits, licencias y cambios): https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/method_sources.md
-- Scripts de experimentos del paper: https://github.com/Ulixes-8/MARL-BattleGrounds/tree/main/scripts/paper_experiments/tdm_baselines
-- Leaderboard y reglas: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
+- Fuentes de métodos y licencias: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/method_sources.md
+- Guía de modelos publicados: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/released_models.md
+- Scripts de experimentos del artículo (baselines TDM): https://github.com/Ulixes-8/MARL-BattleGrounds/tree/main/scripts/paper_experiments/tdm_baselines
+- Tabla de resultados de la temporada 1: https://huggingface.co/datasets/MARL-BattleGrounds/tdm-season-1-results
+- Reglas de clasificación: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
 - JaxMARL: https://github.com/bold-lab-ai/JaxMARL
-- Paper referenciado: arXiv:2610.14883 (https://arxiv.org/abs/2610.14883)
+- Artículo asociado: arXiv 2610.14883 (referenciado en los tags del repositorio)

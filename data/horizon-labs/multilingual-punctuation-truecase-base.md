@@ -2,96 +2,104 @@
 
 ## Resumen
 
-Multilingual Punctuation + Truecasing (base) es un modelo de clasificación de tokens desarrollado por Horizon-Labs que restaura de forma conjunta la puntuación y las mayúsculas en texto que carece de ambas, un escenario típico en la salida de sistemas de reconocimiento automático del habla (ASR), subtítulos generados automáticamente o mensajes de chat transcritos. Para cada palabra predice el signo que la sigue (`.` `,` `?` `:` `-` o ninguno) y su capitalización (minúscula, inicial mayúscula o todo mayúsculas), resolviendo ambas tareas en una sola pasada.
+El modelo `Horizon-Labs/multilingual-punctuation-truecase-base` es un modelo de token classification de 307,5 millones de parámetros desarrollado por Horizon-Labs, construido sobre el encoder multilingüe `jhu-clsp/mmBERT-base`. Su tarea es restaurar en una sola pasada tanto la puntuación como las mayúsculas de texto escrito en minúsculas y sin signos, el formato típico de salida de sistemas de reconocimiento automático del habla (ASR), subtítulos o mensajes de chat.
 
-El modelo se construye sobre `jhu-clsp/mmBERT-base`, un encoder transformer de tipo ModernBERT multilingüe, y cuenta con 307.544.082 parámetros totales según los pesos en safetensors. Está entrenado sobre 88 idiomas y se distribuye con licencia Apache-2.0, lo que facilita su uso comercial. El repositorio incluye archivos ONNX para ejecución en CPU y en el navegador mediante transformers.js, además de una variante cuantizada int8.
+El modelo cubre 88 idiomas de entrenamiento y predice, para cada palabra, el signo que la sigue (`.` `,` `?` `:` `-` o ninguno) y su capitalización (`lower`, `Capitalized` o `UPPER`), mediante 18 etiquetas del tipo `<mark>|<case>`. Es un modelo estándar de token classification compatible con el pipeline de `transformers` y con `transformers.js`, e incluye ficheros ONNX cuantizados para inferencia en CPU y navegador.
 
-Su relevancia práctica radica en que la puntuación y las mayúsculas son señales ausentes en la transcripción bruta y afectan directamente a la legibilidad y al procesamiento posterior del texto. Al cubrir 88 idiomas con un único modelo de 307M de parámetros y ofrecer una ruta de despliegue ligera (ONNX int8 de 641 MB), se posiciona como una pieza de post-procesado reutilizable en pipelines de ASR y transcripción multilingüe.
+Su relevancia actual radica en que resuelve un cuello de botella freqüente en pipelines de transcripción y normalización de texto multilingüe sin requerir segmentación por palabras en idiomas como chino, japonés, hindi o árabe. La versión base de 307M se complementa con una variante small de 140M para entornos con menos recursos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base mmBERT) para clasificación de tokens |
-| Parámetros totales | 307.544.082 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 (ONNX, `model_quantized.onnx`, 641 MB); fp32 en safetensors; q8 en transformers.js |
-| Idiomas soportados | 88 idiomas (af, am, ar, az, be, bg, bn, bs, ca, ckb, cs, cy, da, de, el, en, eo, es, et, eu, fa, fi, fo, fr, ga, gl, gu, ha, he, hi, hr, hu, hy, id, is, it, ja, jv, ka, kk, kn, ko, ky, lb, lt, lv, mk, ml, mn, mr, ms, mt, ne, nl, no, or, pa, pl, ps, pt, ro, ru, rw, sd, si, sk, sl, so, sq, sr, su, sv, sw, ta, te, tg, tl, tr, tt, ug, uk, ur, uz, vi, xh, yo, zh, zu) |
+| Arquitectura | Transformer encoder (ModernBERT / mmBERT) |
+| Parametros totales | 307.544.082 |
+| Parametros activos | No aplica (no es Mixture of Experts) |
+| Longitud de contexto | No disponible de forma explícita; encoder ModernBERT con soporte de texto largo procesado en chunks con solapamiento mediante el helper `truecase.py` |
+| Tipos de cuantizacion | int8 embeddings (`onnx/model_quantized.onnx`, 641 MB) y fp32; artefactos ONNX para CPU y navegador (dtype `q8` en transformers.js) |
+| Idiomas soportados | 88 idiomas de entrenamiento (multilingüe, incluye español, inglés, alemán, francés, árabe, chino, japonés, hindi, bengalí, etíope/amhárico, griego, entre otros) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de tokens estándar con 18 etiquetas de la forma `<marca>|<caso>` (por ejemplo `0|lower`, `.|Cap`, `,|UPPER`), construido sobre el encoder `jhu-clsp/mmBERT-base`. La predicción de cada palabra corresponde a la etiqueta de su último subtoken. La entrada se pasa primero a minúsculas, ya que el modelo fue entrenado sobre texto en minúsculas y no aprovecha la capitalización preexistente; para texto ya capitalizado que solo necesita puntuación existe un modelo hermano específico (`punctuation-restoration-base`).
+El modelo es un encoder transformer de la familia ModernBERT, concretamente afinado desde `jhu-clsp/mmBERT-base`, con 307.544.082 parámetros. La tarea se formula como token classification con 18 etiquetas combinando marca de puntuación y capitalización (`0|lower`, `.|Cap`, `,|UPPER`, etc.). El etiquetado se aplica sobre cada palabra tomando como referencia el último token de la misma, y un helper (`truecase.py`) reconstruye el texto final con puntuación y mayúsculas.
 
-Los datos de entrenamiento provienen de los datasets `HuggingFaceFW/fineweb-2` y `HuggingFaceFW/fineweb`. La model card no detalla el número de tokens ni la composición exacta del corpus, pero sí indica que el entrenamiento cubre 88 idiomas. Como innovación destacable, el modelo maneja signos específicos de escritura sin necesidad de segmentación de palabras: escribe `，。？：` en chino y japonés, `।` en hindi y bengalí, `، ؟` en escritura árabe, `;` para preguntas en griego y `። ፣` en amárico. El repositorio incluye un script `truecase.py` que convierte las etiquetas en texto final y procesa textos largos en fragmentos solapados.
+El entrenamiento utiliza los datasets `HuggingFaceFW/fineweb` y `HuggingFaceFW/fineweb-2` como fuente de texto en los 88 idiomas. El modelo requiere que la entrada se pase primero a minúsculas, dado que fue entrenado sobre texto en minúsculas; la capitalización original de la entrada no se aprovecha. Entre las innovaciones destacan la predicción conjunta de puntuación y capitalización en una sola pasada, la generación de signos específicos por idioma sin segmentación previa (por ejemplo `，。？：` en chino y japonés, `।` en hindi y bengalí, `، ؟` en árabe, `;` para preguntas en griego, `። ፣` en amhárico) y la disponibilidad de una versión int8 cuantizada que reproduce la etiqueta de fp32 en el 99,92% de tokens sobre texto minúsculas de validación.
 
 ## Capacidades
 
-- Restauración conjunta de puntuación (`.` `,` `?` `:` `-`) y capitalización (minúscula, inicial mayúscula, todo mayúsculas) en una sola pasada.
-- Clasificación de tokens con 18 etiquetas, compatible con el pipeline `token-classification` de transformers y con transformers.js.
-- Cobertura de 88 idiomas, con manejo de signos de puntuación propios de escrituras no latinas (chino, japonés, hindi, bengalí, árabe, griego, amárico).
-- Post-procesado de salidas ASR, subtítulos y transcripciones sin puntuación ni mayúsculas.
-- Procesamiento de textos largos mediante fragmentos solapados a través del helper `truecase.py`.
-- Ejecución en CPU y en navegador mediante los archivos ONNX incluidos.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo discriminativo de etiquetado, no generativo.
+- Restauración conjunta de puntuación y capitalización en texto previamente en minúsculas y sin signos.
+- Predicción de cinco marcas de puntuación (`.` `,` `?` `:` `-`) por palabra, más la clase sin signo.
+- Predicción de tres clases de capitalización: minúsculas, inicial mayúscula y todo en mayúsculas.
+- Soporte de signos específicos por idioma y escritura: `，。？：` en chino y japonés sin segmentación de palabras, `।` en hindi y bengalí, `، ؟` en árabe, `;` en griego para preguntas y `። ፣` en amhárico.
+- Procesamiento de textos largos en chunks con solapamiento mediante el helper `truecase.py`.
+- Compatible con el pipeline `token-classification` de `transformers` y con `transformers.js` para ejecución en navegador.
+- Disponibilidad de pesos en ONNX (fp32 e int8) para despliegue en CPU.
+- Cobertura multilingüe de 88 idiomas de entrenamiento.
+- No dispone de capacidades de generación de texto libre, tool calling, agentes ni razonamiento multi-paso: es un modelo discriminativo de etiquetado por token.
 
 ## Casos de uso
 
-- Post-procesado de transcripciones ASR: el modelo recibe la salida en minúsculas y sin puntuación de un sistema de reconocimiento del habla y devuelve texto con mayúsculas y signos, mejorando la legibilidad sin intervención manual.
-- Generación de subtítulos: en pipelines de subtitulado automático, se aplica tras el ASR para producir subtítulos con puntuación y capitalización correctas antes de la revisión humana.
-- Normalización de texto en chat y mensajes: convierte mensajes escritos en minúsculas y sin puntuación en texto legible para su archivado, búsqueda o publicación.
-- Pre-procesado para traducción automática: al restaurar puntuación y mayúsculas antes de enviar el texto a un sistema de traducción, se preservan límites de frase y nombres propios que de otro modo se perderían.
-- Indexación y búsqueda de transcripciones: la puntuación restaurada permite segmentar en frases y mejorar la recuperación sobre archivos de audio transcritos.
-- Despliegue en el navegador: mediante transformers.js y la cuantización q8, se puede integrar la restauración en aplicaciones web del lado del cliente sin backend.
-- Procesamiento multilingüe en lote: con 88 idiomas cubiertos, un único modelo sustituye a varios modelos por idioma en pipelines de contenido internacional.
+- Post-procesado de transcripciones ASR: el modelo recibe la salida en minúsculas y sin puntuar de un sistema de reconocimiento de voz y devuelve texto con puntuación y mayúsculas, mejorando la legibilidad de transcripciones en 88 idiomas.
+- Generación y normalización de subtítulos: para vídeos y audios con transcripciones automáticas, se aplica el modelo por párrafos para restaurar la puntuación y las mayúsculas antes de la publicación, en idiomas como español, inglés, alemán o francés.
+- Normalización de mensajes de chat para búsqueda o clasificación: mensajes escritos en minúsculas y sin signos se reconstruyen a formato estándar para alimentar pipelines de NLP posteriores (análisis de sentimiento, clasificación de intenciones, indexación).
+- Limpieza y normalización de corpus en tareas de investigación: para datasets descargados con formato degradado (minúsculas, sin puntuación), el modelo restaura una forma normalizada multilingüe, útil en pipelines de preprocesado.
+- Procesado de texto en idiomas sin segmentación de palabras: el modelo escribe los signos `，。？：` en chino y japonés sin necesidad de un segmentador, lo que simplifica la preparación de datos en esos idiomas.
+- Despliegue en aplicaciones web y de escritorio: gracias a los ficheros ONNX int8 (641 MB) y a `transformers.js`, puede ejecutarse en navegador o en CPU sin GPU, integrándose en editores de texto, correctores o herramientas de accesibilidad.
+- Transcripción de reuniones y actas: para grabaciones largas, el helper `truecase.py` divide el texto en chunks con solapamiento para devolver un acta legible con puntos, comas, interrogaciones y nombres propios capitalizados.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados de evaluación sobre Europarl (12 idiomas), TED talks (25 idiomas) y FLORES-200 (88 idiomas de entrenamiento y 199 idiomas totales). La métrica es Casing F1, promediada sobre idiomas.
+El autor reporta métricas promediadas sobre idiomas con la misma entrada para todos los sistemas: un párrafo en minúsculas con los signos `. , ? : ; ! -` eliminados. Los conjuntos de evaluación son Europarl (12 idiomas), TED talks vía TED2020/OPUS (25 idiomas) y FLORES-200 devtest (88 idiomas de entrenamiento y 199 idiomas totales, de los cuales 111 nunca vieron entrenamiento).
 
-| Modelo | Europarl, 12 idiomas | TED talks, 25 idiomas | FLORES, 88 idiomas | FLORES, 199 idiomas |
+Casing F1:
+
+| Modelo | Europarl (12 idiomas) | TED talks (25 idiomas) | FLORES (88 idiomas) | FLORES (199 idiomas) |
 |---|---|---|---|---|
 | Este modelo (307M) | 0,897 | 0,816 | 0,886 | 0,796 |
-| multilingual-punctuation-truecase-small (140M) | 0,887 | 0,805 | 0,883 | no disponible en la información proporcionada |
+| multilingual-punctuation-truecase-small (140M) | 0,887 | 0,805 | 0,883 | No disponible en la información |
 
-La model card indica además que `onnx/model_quantized.onnx` (int8, 641 MB) predice la misma etiqueta que fp32 para el 99,92 % de los tokens sobre texto de validación en minúsculas. No se han publicado en la información disponible resultados de Punctuation F1 ni de Casing accuracy desglosados por idioma.
+Las métricas reportadas son Casing F1 (sobre palabras que deberían ir con mayúscula o en mayúsculas completas), Casing accuracy (sobre todas las palabras) y Punctuation F1 micro promediada sobre las cinco marcas y posiciones exactas. La información disponible no incluye cifras desglosadas de Casing accuracy ni Punctuation F1 para el modelo base, por lo que no se reproducen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los pesos (307M de parámetros); el ONNX int8 ocupa 641 MB y requiere menos de 1 GB de memoria.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona sin problema en RTX 3060, RTX 4090, A100 y H100, aunque el modelo está dimensionado para ejecución en CPU.
-- Cabe en cualquier GPU de consumo e incluso en CPU y en el navegador mediante ONNX y transformers.js.
-- Opciones de despliegue: transformers (pipeline `token-classification`), ONNX Runtime, transformers.js, y el helper `truecase.py` para textos largos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,2-1,3 GB en fp32 para los 307M parámetros (más overhead de activaciones y tokenización); alrededor de 641 MB en la versión ONNX int8.
+- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM, por ejemplo RTX 3060, RTX 4070, RTX 4090, A100 o H100; el modelo es lo bastante pequeño para que el límite sea el throughput y no la memoria.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo con 2 GB o más, e incluso en CPU razonablemente mediante ONNX.
+- Opciones de despliegue: pipeline `token-classification` de `transformers` (PyTorch), `transformers.js` con dtype `q8` para navegador, y ejecución con los ficheros ONNX incluidos (fp32 e int8) para CPU.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La versión int8 reproduce la etiqueta de fp32 en el 99,92% de tokens sobre texto de validación, lo que permite su uso en escenarios sensibles a latencia sin pérdida apreciable de exactitud de etiquetas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (base) | 307M | 88 | Puntuación + mayúsculas | Apache-2.0 | Hugging Face, ONNX |
-| multilingual-punctuation-truecase-small | 140M | 88 | Puntuación + mayúsculas | Apache-2.0 (según repositorio hermano) | Hugging Face |
-| punctuation-restoration-base | no disponible | no disponible | Solo puntuación (texto ya capitalizado) | no disponible | Hugging Face |
+| multilingual-punctuation-truecase-base (este) | 307,5M | No disponible explícitamente | Apache-2.0 | Puntuación + truecasing, 88 idiomas | Hugging Face + ONNX + transformers.js |
+| multilingual-punctuation-truecase-small | 140M | No disponible | Apache-2.0 (asumida por la familia) | Puntuación + truecasing, misma tarea | Hugging Face |
+| punctuation-restoration-base | No disponible | No disponible | No disponible en la información | Solo restauración de puntuación (sin truecasing) | Hugging Face |
+| jhu-clsp/mmBERT-base | No disponible | No disponible | Apache-2.0 | Modelo base multilingüe, no especializado en tarea | Hugging Face |
 
-La variante small ofrece un Casing F1 ligeramente inferior (0,887 frente a 0,897 en Europarl) con menos de la mitad de parámetros, lo que la hace preferible cuando la latencia o el tamaño son críticos. El modelo `punctuation-restoration-base` cubre el caso complementario de texto ya capitalizado que solo necesita puntuación.
+El modelo small de 140M es la alternativa directa de menor coste, con Casing F1 ligeramente inferior (0,887 frente a 0,897 en Europarl y 0,805 frente a 0,816 en TED). `punctuation-restoration-base` cubre el caso de texto ya capitalizado que solo necesita puntuación, y `mmBERT-base` no es un competidor directo sino el backbone sin afinado para esta tarea. No se han encontrado en la información otros modelos de la misma tarea y tamaño para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- El modelo asume entrada en minúsculas: no aprovecha la capitalización existente y puede alterar texto que ya está correctamente capitalizado.
-- Riesgo de alucinación de puntuación y mayúsculas: al ser un clasificador, puede insertar signos o capitales incorrectos en nombres propios, siglas o límites de frase ambiguos.
-- La cobertura de 88 idiomas no garantiza el mismo rendimiento en todos ellos; el Casing F1 cae a 0,796 en los 199 idiomas de FLORES, y los idiomas no entrenados muestran un rendimiento inferior.
-- En escrituras sin mayúsculas (chino, japonés, árabe), la métrica de casing solo evalúa las palabras en escritura latina presentes en el texto.
-- El modelo no es generativo: no admite tool calling, agentes ni razonamiento multi-paso, por lo que no debe emplearse para tareas fuera del etiquetado.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los datasets de entrenamiento (`fineweb-2`, `fineweb`) para usos sensibles.
-- No se dispone de información sobre sesgos específicos ni sobre la longitud máxima de contexto del encoder; los textos largos dependen del chunking solapado del helper.
+- La entrada debe pasarse en minúsculas: el modelo no utiliza la capitalización original del texto y, si se le proporciona texto ya capitalizado, puede verse perjudicado. Para texto capitalizado que solo requiere puntuación existe `punctuation-restoration-base`.
+- Solo cubre cinco marcas de puntuación (`. , ? : -`); no predice exclamación `!`, punto y coma, comillas ni paréntesis, que fueron eliminados de la entrada en la evaluación.
+- Los signos específicos por idioma (`，。？：`, `।`, `، ؟`, `;` para griego, `። ፣`) dependen de la escritura y del idioma; no se garantiza su corrección fuera de los idiomas entrenados.
+- Riesgo de alucinación de puntuación y mayúsculas: al ser un modelo de clasificación por token, puede insertar o eliminar signos y capitalizar incorrectamente nombres propios o extranjerismos, especialmente en idiomas con pocos datos o dominios muy específicos.
+- Sesgos potenciales derivados de los datasets `fineweb` y `fineweb-2`, que están sesgados hacia contenido web y hacia determinados idiomas con mayor presencia en la web.
+- En idiomas sin distinción de mayúsculas (chino, japonés, árabe u otras escrituras sin caja), las métricas de Casing F1 solo se calculan sobre palabras en alfabeto latino presentes, lo que puede dar una imagen incompleta del rendimiento real.
+- Los resultados en los 111 idiomas de FLORES que no vieron entrenamiento (Casing F1 0,796) son inferiores a los de los 88 idiomas entrenados (0,886), por lo que no se recomienda su uso fuera del conjunto entrenado sin validación previa.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar los términos de los datasets de origen y los del modelo base `jhu-clsp/mmBERT-base`.
+- Para producción se recomienda validar la versión int8 frente a fp32 en el dominio concreto, si bien el autor reporta una reproducción de etiqueta del 99,92% de tokens.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/multilingual-punctuation-truecase-base
-- Demo en el navegador: https://huggingface.co/spaces/Horizon-Labs/multilingual-punctuation-truecase
-- Variante small: https://huggingface.co/Horizon-Labs/multilingual-punctuation-truecase-small
-- Modelo de solo puntuación: https://huggingface.co/Horizon-Labs/punctuation-restoration-base
-- Modelo base mmBERT: https://huggingface.co/jhu-clsp/mmBERT-base
-- Dataset fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset fineweb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Demo en navegador (Spaces): https://huggingface.co/spaces/Horizon-Labs/multilingual-punctuation-truecase
+- Versión small: https://huggingface.co/Horizon-Labs/multilingual-punctuation-truecase-small
+- Modelo de solo puntuación (sin truecasing): https://huggingface.co/Horizon-Labs/punctuation-restoration-base
+- Modelo base mmBERT-base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Dataset de entrenamiento fineweb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Dataset de entrenamiento fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Librería transformers.js: https://www.npmjs.com/package/@huggingface/transformers

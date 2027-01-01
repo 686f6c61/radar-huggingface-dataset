@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "libredove/hu_HU-gunarnyaku-medium",
+  "slug": "libredove-hu_hu-gunarnyaku-medium",
+  "author": "libredove",
+  "url": "https://huggingface.co/libredove/hu_HU-gunarnyaku-medium",
+  "created_at": "2026-12-31T21:07:24.000Z",
+  "updated_at": "2026-12-31T21:07:36.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "hu"
+  ],
+  "tags": [
+    "onnx",
+    "piper",
+    "piper1-gpl",
+    "tts",
+    "text-to-speech",
+    "hungarian",
+    "hu_HU",
+    "vits",
+    "hu",
+    "base_model:rhasspy/piper-voices",
+    "base_model:quantized:rhasspy/piper-voices",
+    "license:gpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 63516051,
+  "storage_human": "64 MB",
+  "context_length": null,
+  "base_model": "rhasspy/piper-voices",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

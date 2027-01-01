@@ -5,7 +5,7 @@
   "author": "CreeJee",
   "url": "https://huggingface.co/CreeJee/KURE-Reranker-nano-ONNX",
   "created_at": "2026-11-06T13:55:59.000Z",
-  "updated_at": "2026-11-06T13:56:41.000Z",
+  "updated_at": "2026-12-31T04:45:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 68,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "nlpai-lab/KURE-Reranker-nano at main - Hugging Face",
-      "url": "https://huggingface.co/nlpai-lab/KURE-Reranker-nano/tree/main",
-      "snippet": "nlpai-lab / KURE-Reranker-nano Like 6 Follow NLP & AI - Korea University 158 Text Ranking sentence-transformers Safetensors Korean English modernbert cross-encoder reranker korean english text-embeddings-inference License:apache-2.0 Model card FilesFiles and versions xet Community 3 Deploy Copy to bucket new Use this model Libraries sentence-transformers How to use nlpai-lab/KURE-Reranker-nano ..."
-    },
-    {
-      "title": "nlpai-lab/KURE-Reranker-nano · Hugging Face",
-      "url": "https://huggingface.co/nlpai-lab/KURE-Reranker-nano",
-      "snippet": "KURE-Reranker-nano is a lightweight, approximately 150M-parameter Korean-English bilingual reranker. It jointly encodes a query and a candidate document and predicts a scalar relevance score."
-    }
-  ]
+  "sources": []
 }

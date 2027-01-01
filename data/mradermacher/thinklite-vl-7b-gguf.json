@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/ThinkLite-VL-7B-GGUF",
+  "slug": "mradermacher-thinklite-vl-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/ThinkLite-VL-7B-GGUF",
+  "created_at": "2025-04-11T16:03:55.000Z",
+  "updated_at": "2026-12-31T23:30:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:russwang/ThinkLite-VL-7B",
+    "base_model:quantized:russwang/ThinkLite-VL-7B",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 819,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146887680,
+  "storage_human": "68.1 GB",
+  "context_length": 128000,
+  "base_model": "russwang/ThinkLite-VL-7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

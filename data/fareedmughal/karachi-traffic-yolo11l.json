@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "fareedmughal/karachi-traffic-yolo11l",
+  "slug": "fareedmughal-karachi-traffic-yolo11l",
+  "author": "fareedmughal",
+  "url": "https://huggingface.co/fareedmughal/karachi-traffic-yolo11l",
+  "created_at": "2026-12-31T20:47:50.000Z",
+  "updated_at": "2026-12-31T21:05:12.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "onnx",
+    "yolo11",
+    "object-detection",
+    "computer-vision",
+    "traffic",
+    "south-asia",
+    "karachi",
+    "rickshaw",
+    "vehicle-detection",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 77580481,
+  "storage_human": "78 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Object Detection",
+      "dataset": "South Asian Mixed Traffic Proxy Benchmark (IDD + DhakaAI held-out split, 139 images / 659 vehicles)",
+      "metric": "mAP@0.5",
+      "value": 0.742
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "South Asian Mixed Traffic Proxy Benchmark (IDD + DhakaAI held-out split, 139 images / 659 vehicles)",
+      "metric": "mAP@0.5:0.95",
+      "value": 0.511
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "South Asian Mixed Traffic Proxy Benchmark (IDD + DhakaAI held-out split, 139 images / 659 vehicles)",
+      "metric": "Precision",
+      "value": 0.627
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "South Asian Mixed Traffic Proxy Benchmark (IDD + DhakaAI held-out split, 139 images / 659 vehicles)",
+      "metric": "Recall",
+      "value": 0.707
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "South Asian Mixed Traffic Proxy Benchmark (IDD + DhakaAI held-out split, 139 images / 659 vehicles)",
+      "metric": "F1",
+      "value": 0.665
+    }
+  ],
+  "sources": []
+}

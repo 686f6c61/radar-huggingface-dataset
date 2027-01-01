@@ -1,106 +1,85 @@
 # Horizon-Labs/pii-redactor-base
 
 ## Resumen
+pii-redactor-base es un modelo de clasificación de tokens (token classification) desarrollado por Horizon-Labs, especializado en la detección y redacción de información personal identificable (PII) y secretos en texto. Está construido sobre jhu-clsp/mmBERT-base, un transformer encoder de tipo ModernBERT de 307.575.611 parámetros, y se distribuye bajo licencia Apache-2.0 sin restricciones de acceso. Su función principal es actuar como guarda de entrada/salida en pipelines de LLM, registros de aplicaciones o conjuntos de datos de entrenamiento, evitando que datos sensibles lleguen a logs, APIs de terceros o prompts.
 
-PII Redactor Base es un modelo de clasificación de tokens (token classification) especializado en la detección y el enmascarado de información personal identificable (PII) y secretos técnicos en texto. Lo desarrolla Horizon-Labs y se distribuye con licencia Apache-2.0. Su función es actuar como capa de saneamiento previa a registros, prompts de LLM, conjuntos de datos de entrenamiento o llamadas a APIs de terceros, de modo que los datos sensibles no salgan del perímetro controlado.
+El modelo etiqueta 29 tipos de entidad, entre ellos nombres, direcciones, identificadores gubernamentales, datos financieros, credenciales, claves de API, identificadores de red y de dispositivo. Soporta más de 30 idiomas, con escrituras latinas y no latinas, y está optimizado para inferencia en CPU y entornos edge mediante ONNX y transformers.js, lo que lo hace apto para navegador y despliegues ligeros.
 
-El modelo parte de jhu-clsp/mmBERT-base, un encoder de la familia ModernBERT multilingüe, y cuenta con 307.575.611 parámetros totales (unos 308M), lo que lo sitúa en el rango de modelos ligeros ejecutables en CPU. Etiqueta 29 tipos de entidad que cubren nombres, datos de contacto, direcciones, identificadores gubernamentales, datos financieros, credenciales y claves de API, identificadores de red y de dispositivo, entre otros. Declara soporte para más de 30 idiomas con alfabetos latinos y no latinos.
-
-Su relevancia actual radica en tres factores: la licencia permisiva y el acceso sin restricciones (ungated), el entrenamiento exclusivo con datos de licencia permisiva, y la disponibilidad de pesos en safetensors y ONNX, lo que permite desplegarlo tanto en servidores como en el navegador mediante transformers.js. La model card incluye una evaluación comparativa en cuatro benchmarks externos frente a modelos de PII de uso común, con resultados que no siempre son los mejores, algo que el propio autor declara explícitamente.
+Su relevancia actual radica en que combina una huella reducida (308M parámetros), una licencia permisiva y una cobertura multilingüe amplia, con evaluación en cuatro benchmarks externos y dos conjuntos propios retenidos. Forma parte de la colección Agent I/O Guards junto a Prompt Injection Guard.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-base) |
+| Arquitectura | Transformer encoder (ModernBERT / mmBERT) para token classification |
 | Parametros totales | 307.575.611 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos safetensors y ONNX) |
-| Idiomas soportados | multilingual, en, de, fr, es, it, nl, pt, pl, cs, sk, sl, hr, sr, bg, ro, hu, el, da, sv, fi, et, lv, lt, ru, uk, tr, ar, hi, zh, ja, ko, vi, id, ms, tl, th (30+ idiomas) |
-| Licencia | apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la model card advierte sobre textos largos y ventanas solapadas) |
+| Tipos de cuantizacion | no disponible (se mencionan formatos ONNX y transformers.js) |
+| Idiomas soportados | Multilingüe, más de 30 idiomas: en, de, fr, es, it, nl, pt, pl, cs, sk, sl, hr, sr, bg, ro, hu, el, da, sv, fi, et, lv, lt, ru, uk, tr, ar, hi, zh, ja, ko, vi, id, ms, tl, th |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en jhu-clsp/mmBERT-base, un encoder multilingüe de la familia ModernBERT, adaptado aquí a una tarea de token classification con 29 etiquetas de entidad para detección de PII y secretos. Se entrenó exclusivamente con datos de licencia permisiva, según declara el autor, y las fuentes de datos indicadas en los metadatos son ai4privacy/pii-masking-openpii-1.5m, nvidia/Nemotron-PII y gretelai/gretel-pii-masking-en-v1.
 
-El modelo es un encoder Transformer de la familia ModernBERT, inicializado desde jhu-clsp/mmBERT-base y adaptado mediante fine-tuning supervisado a una tarea de token classification con 29 etiquetas de entidad. No emplea arquitecturas MoE, SSM ni híbridas: es un encoder denso orientado a la extracción de spans, con una cabeza de clasificación por token. El repositorio ocupa 3,1 GB e incluye pesos en safetensors y una exportación ONNX para inferencia en navegador y en el borde.
-
-El entrenamiento se realizó sobre tres conjuntos de datos declarados: ai4privacy/pii-masking-openpii-1.5m, nvidia/Nemotron-PII y gretelai/gretel-pii-masking-en-v1. La model card indica que solo se usaron datos con licencia permisiva. No se especifica en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO; al tratarse de una tarea de etiquetado, lo esperable es entrenamiento supervisado, pero este dato no se confirma. El autor publica el código de datos, entrenamiento y evaluación en el repositorio github.com/horizon-ai-labs/agent-io-guards.
+No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO. La documentación tampoco detalla innovaciones técnicas concretas como decodificación especulativa o atención lineal. Sí se indica que el modelo se ha evaluado de forma honesta en cuatro benchmarks externos y dos conjuntos retenidos propios no vistos durante el entrenamiento.
 
 ## Capacidades
-
-- Detección de PII en 29 tipos de entidad: ACCOUNT_ID, AGE, BANK_ACCOUNT, COORDINATE, CREDIT_CARD, CREDIT_CARD_CVV, DATE, DATE_OF_BIRTH, DEVICE_ID, DRIVER_LICENSE, EMAIL, IP_ADDRESS, LICENSE_NUMBER, LOCATION, MAC_ADDRESS, MEDICAL_ID, NATIONAL_ID, ORGANIZATION, PASSPORT, PASSWORD, PERSON, PHONE, POSTCODE, SECRET, STREET_ADDRESS, TAX_ID, URL, USERNAME y VEHICLE_ID.
-- Detección de secretos técnicos bajo la etiqueta SECRET: claves de API, tokens, claves privadas, cadenas de conexión y cookies de sesión.
-- Enmascarado de texto mediante el script redact.py incluido en el repositorio, que fusiona subpalabras, recorta espacios y procesa documentos largos con ventanas solapadas.
-- Integración con Presidio mediante un recognizer registrable en AnalyzerEngine.
-- Integración con LLM Guard como scanner Anonymize, con un mapeo de etiquetas a entidades de Presidio y LLM Guard en llm_guard_conf.py.
-- Capacidad multilingüe en más de 30 idiomas, con alfabetos latinos y no latinos (incluye árabe, hindi, chino, japonés, coreano, vietnamita, tailandés).
-- Ejecución en navegador y en el borde mediante ONNX y transformers.js.
-- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto: es un modelo discriminativo de etiquetado, no generativo.
+- Clasificación de tokens para detección de PII y secretos con 29 tipos de entidad.
+- Detección de datos personales: nombres, direcciones, correos, teléfonos, fechas de nacimiento, edad, ubicación.
+- Detección de identificadores: pasaporte, carné de conducir, número de la seguridad social/nacional, identificador médico, identificador de vehículo.
+- Detección de datos financieros: tarjetas de crédito, CVV, IBAN/cuenta bancaria, identificador de cuenta, identificador fiscal.
+- Detección de credenciales y secretos: contraseñas, API keys, tokens, claves privadas, cadenas de conexión, cookies de sesión.
+- Detección de identificadores de red y dispositivo: direcciones IP, MAC, identificador de dispositivo, URL, nombre de usuario.
+- Redacción mediante `redact.py`, que fusiona subpalabras, recorta espacios y maneja documentos largos con ventanas solapadas.
+- Integración con Presidio (reconocedor propio) y con LLM Guard (scanner Anonymize).
+- Inferencia en navegador y edge mediante ONNX y transformers.js.
+- Capacidad multilingüe en más de 30 idiomas, con escrituras latinas y no latinas.
+- No se indica soporte de tool calling, agentes, modo de razonamiento ni capacidades de visión o audio.
 
 ## Casos de uso
-
-- Saneamiento de logs de aplicación: el modelo se ejecuta sobre cada línea o bloque de log antes de escribirlo en el sistema de observabilidad, sustituyendo correos, teléfonos, IPs, credenciales y cadenas de conexión por etiquetas. Su tamaño de 308M permite procesar en CPU con latencia baja.
-- Filtrado previo de prompts hacia LLM de terceros: se aplica como paso anterior a la llamada a una API externa para enmascarar PII y secretos del contexto del usuario, reduciendo la exposición de datos en proveedores no controlados.
-- Anonimización de datasets de entrenamiento: se recorre el corpus token a token y se sustituyen las entidades detectadas antes de publicar o compartir el dataset, con la ventaja de que el modelo se entrenó solo con datos de licencia permisiva.
-- Cumplimiento de privacidad en pipelines de datos: integrado como scanner de LLM Guard o recognizer de Presidio, permite añadir una capa de detección multilingüe a flujos existentes de cumplimiento de RGPD sin cambiar la arquitectura del pipeline.
-- Redacción de documentos legales y judiciales: la evaluación en el benchmark TAB (sentencias del TEDH) muestra recall de 0,74 y precisión de 0,88 sobre identificadores directos, lo que lo hace utilizable para preprocesar expedientes antes de su publicación o compartición.
-- Detección de fugas de secretos en repositorios y configuraciones: la etiqueta SECRET cubre claves de API, tokens y cadenas de conexión, por lo que puede integrarse en hooks de pre-commit o en escaneos de CI para bloquear commits con credenciales.
-- Enmascarado en el navegador: gracias a la exportación ONNX y a transformers.js, puede ejecutarse del lado del cliente para redactar formularios o texto antes de enviarlo al servidor, sin que el dato sensible abandone el dispositivo.
+- Guarda de entrada a LLM: redactar PII y secretos en prompts antes de enviarlos a un proveedor externo, usando la detección de 29 tipos de entidad para enmascarar correos, tarjetas, IBAN y claves de API.
+- Filtrado de logs de aplicación: procesar líneas de log con `redact.py` y ventanas solapadas para evitar que contraseñas, cadenas de conexión o identificadores de dispositivo queden almacenados en sistemas de observabilidad.
+- Sanitización de datasets para entrenamiento: aplicar el clasificador sobre corpus confidenciales antes de su publicación, reduciendo el riesgo de fuga de datos personales en conjuntos de datos abiertos.
+- Cumplimiento en pipelines de datos: ejecutar la redacción como nodo de preprocesado en procesos batch o en streaming para cumplir con requisitos de minimización de datos.
+- Atención al cliente automatizada: redactar información personal en transcripciones de chat multi-turno antes de almacenarlas o reutilizarlas en entrenamiento.
+- Detección de secretos en repositorios y configuraciones: analizar ficheros de configuración y variables de entorno en busca de claves, tokens y cadenas de conexión antes de integrarlos en un proceso de CI.
+- Despliegue en navegador o edge: usar la versión ONNX con transformers.js para redactar texto localmente en el cliente sin enviar datos al servidor.
+- Redacción dentro de pipelines RAG: enmascarar PII en documentos indexados para que las consultas y las respuestas no expongan datos sensibles.
 
 ## Benchmarks y rendimiento
-
-La model card reporta recall y precisión de redacción (proporción de caracteres obligatorios enmascarados y proporción de caracteres enmascarados que son PII) en benchmarks externos sobre los que ninguno de los modelos comparados fue entrenado. Todos los modelos se ejecutaron con el mismo pipeline de token-classification de transformers, con un máximo de 600 documentos por benchmark. La comparación ignora los tipos de entidad porque cada modelo usa su propio conjunto de etiquetas.
-
-| Benchmark | Este modelo | small (141M) | OpenAI Privacy Filter (1.5B) | gravitee bert-small | OpenMed PII Small 44M |
-|---|---|---|---|---|---|
-| RedactionBench (formularios, cartas, programas; spans obligatorios) | 0,19 / 0,74 | 0,23 / 0,74 | 0,10 / 0,85 | 0,07 / 0,76 | 0,12 / 0,76 |
-| TonicAI Privacy-Bench (hilos de correo corporativo) | 0,81 / 0,94 | 0,76 / 0,95 | 0,78 / 0,96 | 0,88 / 0,76 | 0,86 / 0,82 |
-| TAB: sentencias del TEDH (identificadores DIRECT) | 0,74 / 0,88 | 0,60 / 0,84 | 0,38 / 0,97 | no disponible | no disponible |
-
-El autor declara explícitamente que el modelo no es el mejor en todos los benchmarks. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otras tareas generativas, ya que el modelo no las cubre.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el modelo se evaluó en cuatro benchmarks externos y dos conjuntos retenidos propios, con métricas de redacción (redaction recall y redaction precision), pero los valores numéricos no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: al tratarse de un encoder de 308M parámetros, los pesos en fp32 ocupan aproximadamente 1,2 GB y en fp16 unos 0,6 GB; la memoria adicional depende del tamaño de lote y de la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 4090, A100 o H100 ofrece un margen amplio y permite lotes grandes, aunque el modelo no las necesita.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en iGPU con suficiente memoria compartida.
-- Ejecución en CPU: viable y prevista por el autor, que describe el modelo como CPU-friendly.
-- Opciones de despliegue: pipeline de transformers, ONNX Runtime, transformers.js en navegador, integración con Presidio y con LLM Guard. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de clasificación de tokens.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 307,5M de parámetros, la inferencia en FP16 requiere aproximadamente 0,6 GB de pesos, y en cuantizaciones de 8 o 4 bits el uso baja de forma proporcional.
+- GPU recomendadas: no se indican GPU concretas en la información disponible.
+- Cabe en GPU de consumo y en CPU: la model card destaca que el modelo es apto para CPU ("CPU-friendly") y para edge.
+- Opciones de despliegue: pipeline `token-classification` de transformers, ONNX Runtime, transformers.js para navegador y edge, integración con Presidio y LLM Guard. No se mencionan vLLM, llama.cpp ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Advertencia de versión de librería: con `tokenizers` 0.23.1 o 0.23.2, `redact.py` hasta v1.0 solo escaneaba los primeros ~8.000 tokens de un documento largo y devolvía el resto sin redactar ni avisar (bug tokenizers#2091; 0.22.2 y 0.23.3 son correctos). La versión v1.0.1 de `redact.py` corta las ventanas por sí misma y funciona con todas ellas.
 
 ## Comparativa con modelos similares
+No se dispone en la información proporcionada de datos de benchmarks comparativos con valores numéricos frente a otros modelos. La model card menciona que la evaluación incluye comparación contra los modelos abiertos de detección de PII más usados, pero no especifica nombres ni resultados concretos.
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| PII Redactor Base (este modelo) | 308M | no disponible | Apache-2.0 | Token classification multilingüe, 29 entidades | Hugging Face, ONNX, transformers.js |
-| PII Redactor small | 141M | no disponible | no disponible | Token classification, variante reducida del mismo autor | Hugging Face |
-| OpenAI Privacy Filter | 1,5B | no disponible | no disponible | Detección de PII | Uso a través de la API o del modelo publicado |
-| gravitee bert-small | no disponible | no disponible | no disponible | Detección de PII basada en BERT small | Hugging Face |
-| OpenMed PII Small | 44M | no disponible | no disponible | Detección de PII en ámbito médico | Hugging Face |
-
-En los benchmarks externos, este modelo obtiene el mejor recall en TonicAI Privacy-Bench (0,81) y en TAB (0,74), mientras que en RedactionBench queda por detrás de la variante small (0,19 frente a 0,23) y del filtro de OpenAI en precisión (0,74 frente a 0,85). La comparación de parámetros, contexto y licencia de los modelos alternativos no está disponible en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Horizon-Labs/pii-redactor-base | 307.575.611 | no disponible | Apache-2.0 | abierto, sin gating |
+| Alternativas de detección de PII | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- El propio autor advierte de que el modelo no es el mejor en todos los benchmarks; en RedactionBench el recall es bajo (0,19), por lo que no debe asumirse una cobertura completa de PII en documentos de estilo formulario.
-- Los atributos sensibles como género, religión o condiciones de salud no se etiquetan en esta versión.
-- La etiqueta ORGANIZATION se limita a empleadores o empresas vinculadas a una persona; no cubre organizaciones en sentido genérico.
-- Riesgo de falsos negativos en formatos de PII no representados en los datos de entrenamiento, con la consiguiente fuga de datos si se usa como única capa de protección.
-- Riesgo de falsos positivos que enmascaren texto legítimo y degraden la calidad de logs o prompts.
-- No se especifica la longitud máxima de contexto soportada, lo que obliga a validar el comportamiento con documentos largos antes de desplegarlo en producción.
-- El rendimiento varía de forma notable entre idiomas y dominios; la evaluación publicada se centra en inglés y en unos pocos benchmarks, por lo que el rendimiento en los 30 idiomas declarados no está cuantificado.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, el cumplimiento normativo (RGPD u otras regulaciones) es responsabilidad del integrador; el modelo es una herramienta de apoyo, no una garantía legal.
-- No debe usarse para decisiones automatizadas sobre personas ni como sustituto de una revisión humana en contextos regulados.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: es un modelo de clasificación de tokens, no generativo; el riesgo se manifiesta como falsos positivos y falsos negativos en la detección, no como texto inventado.
+- Limitaciones de idioma: aunque declara más de 30 idiomas, la calidad por idioma no se detalla.
+- Limitaciones de contexto: la model card no especifica la ventana máxima de contexto. Además, la advertencia sobre `tokenizers` 0.23.1 y 0.23.2 con `redact.py` hasta v1.0 puede provocar que documentos de más de ~8.000 tokens se devuelvan parcialmente sin redactar y sin aviso; con la versión v1.0.1 de `redact.py` el problema queda resuelto para ese script, pero afecta a código propio que use `stride=` en el pipeline.
+- Cobertura de etiquetas: el modelo etiqueta 29 tipos de entidad y no incluye atributos sensibles como género, religión o condiciones de salud en esta versión.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia.
+- Caveats para producción: el modelo es de clasificación de tokens, por lo que su integración requiere gestionar la agregación de subpalabras y el solapamiento de ventanas; la comparación con otros modelos ignora las particiones de etiquetas. Se recomienda validar los documentos largos redactados con versiones anteriores del script.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/pii-redactor-base
-- Demo en el navegador: https://huggingface.co/spaces/Horizon-Labs/pii-redactor
+- Demo en navegador (Space): https://huggingface.co/spaces/Horizon-Labs/pii-redactor
+- Código fuente (datos, entrenamiento y evaluación): https://github.com/horizon-ai-labs/agent-io-guards
 - Colección Agent I/O Guards: https://huggingface.co/collections/Horizon-Labs/agent-i-o-guards-6ab403c49494bc2b71ca7669
 - Prompt Injection Guard: https://huggingface.co/Horizon-Labs/prompt-injection-guard-base
-- Código fuente (datos, entrenamiento, evaluación): https://github.com/horizon-ai-labs/agent-io-guards
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Dataset ai4privacy/pii-masking-openpii-1.5m: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
-- Dataset nvidia/Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
-- Dataset gretelai/gretel-pii-masking-en-v1: https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1
+- Issue relacionado con `tokenizers` y documentos largos: https://github.com/huggingface/tokenizers/issues/2091

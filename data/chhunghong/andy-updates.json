@@ -30,7 +30,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-30T03:02:56.070Z",
-  "removal_pattern": "isolated",
+  "removal_pattern": "account_gone",
   "renamed_to": "Chhunghong/zest-updates",
   "renamed_at": "2026-12-19T02:58:28.738Z",
   "benchmarks": [],

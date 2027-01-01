@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/Quazim0t0__Byrne-15M-Looped",
+  "slug": "slm-records-quazim0t0__byrne-15m-looped",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/Quazim0t0__Byrne-15M-Looped",
+  "created_at": "2026-12-31T21:05:12.000Z",
+  "updated_at": "2026-12-31T21:05:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "byrne",
+    "spikewhale",
+    "looped-transformer",
+    "moe",
+    "mla",
+    "small-language-model",
+    "text-generation",
+    "en",
+    "arxiv:2511.20849",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 769101162,
+  "storage_human": "769 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

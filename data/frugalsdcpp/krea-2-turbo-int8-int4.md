@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Krea-2-Turbo-INT8-INT4 es una version cuantizada a int4 del modelo de generacion de imagenes Krea 2 Turbo, publicada por FrugalSDCPP, un tercero no oficial. El modelo original, desarrollado por Krea, produce imagenes artisticas a partir de texto y funciona con los LoRA de estilo oficiales de Krea 2. Esta version comprime los pesos de 26,28 GB en bf16 hasta 6,42 GB en int4, permitiendo ejecutar el modelo en equipos con tarjetas graficas de poca memoria (2-6 GB) o incluso sin GPU.
+Krea-2-Turbo-INT8-INT4 es un paquete de cuantizaciones no oficiales del modelo de generación de imágenes krea/Krea-2-Turbo, publicado por el usuario FrugalSDCPP el 28 de diciembre de 2026. Su objetivo es hacer viable la inferencia de un modelo de difusión de texto a imagen de gran tamaño (26,28 GB en bf16) en equipos domésticos con poca VRAM o incluso sin GPU dedicada, mediante cuantización a 8 y 4 bits.
 
-El modelo esta pensado para el ecosistema stable-diffusion.cpp, en concreto para la aplicacion FrugalSDCPP, que gestiona la carga del modelo, el text encoder y el VAE. Segun el autor, se ha cuantizado directamente desde los pesos bf16 originales, no desde copias ya comprimidas en fp8. La relevancia de esta publicacion radica en que democratiza el acceso a un modelo de difusion de calidad en hardware modesto, aunque el repositorio es nuevo y, en el momento de la consulta, el autor indica que los archivos se estaban subiendo todavia (el tamano del repo figura como 0,0 GB).
+Los pesos se han generado directamente desde los ficheros bf16 originales (no desde copias fp8 preexistentes) y se distribuyen en formato safetensors con el layout `comfy_quant` (convrot) de ComfyUI. El repositorio incluye dos variantes: una INT8 de 12,83 GB y una INT4 de 6,42 GB, con 19,3 GB de tamaño total de repo.
 
-La ficha se basa en la informacion disponible; muchos datos tecnicos del modelo subyacente (arquitectura, parametros, contexto, benchmarks) no se detallan en la model card y se marcan como no disponibles.
+El modelo base resuelve generación de imágenes artísticas a partir de texto, funciona con los LoRAs de estilo oficiales de Krea 2 y ocupa la pipeline `text-to-image`. Es relevante porque permite ejecutar un modelo de difusión de última generación en GPUs consumer de 2 a 8 GB o en CPU pura, algo inviable con los pesos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para texto-a-imagen (arquitectura del modelo base Krea 2 Turbo; detalles no disponibles) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible (modelo de generacion de imagen; la model card no define contexto de texto) |
-| Tipos de cuantizacion | int4 (archivo `krea2_turbo_fsdcpp_int4.safetensors`, 6,42 GB); el autor menciona que FrugalSDCPP puede generar int8, mixto o int4, pero solo el int4 aparece listado en la tabla de archivos |
-| Idiomas soportados | No disponible (la tarjeta indica "languages: no disponibles") |
+| Arquitectura | modelo de difusion texto a imagen (arquitectura interna no disponible) |
+| Parametros totales | no disponible (tamano de pesos: 26,28 GB en bf16, 12,83 GB en int8, 6,42 GB en int4) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; resolucion de salida de 512 a 2048 px) |
+| Tipos de cuantizacion | INT8 y INT4 (esquema `comfy_quant` / convrot de ComfyUI) |
+| Idiomas soportados | no disponible |
 | Licencia | krea-2-community-license (Krea 2 Community License Agreement) |
-| Formato de pesos | safetensors con layout `comfy_quant` (convrot) de ComfyUI |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Krea 2 Turbo ni los datos de entrenamiento, el numero de tokens, la composicion del dataset o si hubo RLHF/DPO. Lo que si se indica es que es un modelo de difusion para generacion de imagenes a partir de texto (pipeline `text-to-image`), que el original en bf16 pesa 26,28 GB y que esta version se ha cuantizado directamente a partir de esos pesos bf16 originales, no de una copia en fp8 u otra ya comprimida.
+No se dispone de información detallada sobre la arquitectura interna del modelo base Krea-2-Turbo en la documentación proporcionada. Se sabe que es un modelo de difusión texto a imagen, que en su versión original en bf16 pesa 26,28 GB, y que requiere componentes externos para funcionar: un codificador de texto Qwen3-VL 4B (disponible cuantizado en INT8 en el repo FrugalSDCPP/Text-Encoders-INT8-INT4) y un VAE de la familia Qwen Image (`qwen_image_vae.safetensors`, en FrugalSDCPP/VAE).
 
-Los archivos cuantizados utilizan el layout `comfy_quant` (convrot) de ComfyUI y, segun el autor, solo se han verificado en FrugalSDCPP. La cuantizacion a int4 reduce el tamano a 6,42 GB, aproximadamente una cuarta parte del modelo original, conservando la composicion de la escena aunque con posibles diferencias en los detalles pequenos.
+Las cuantizaciones se han producido desde los pesos bf16 originales usando la herramienta FrugalSDCPP (versión 0.3.0 o superior), que ofrece modos INT8, mixto e INT4. El autor indica que la variante INT8 se acerca más al original y que la INT4 conserva la escena pero puede alterar detalles pequeños. Los checksums SHA-256 de los ficheros están en `SHA256SUMS`. No hay información disponible sobre los datos de entrenamiento, número de tokens o técnicas de ajuste (RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de imagenes artisticas a partir de descripciones de texto.
-- Compatibilidad con los LoRA de estilo oficiales de Krea 2.
-- Funcionamiento en hardware modesto: tarjetas graficas de 2-6 GB de VRAM o incluso equipos sin GPU.
-- Resoluciones de 512 a 2048 pixeles.
-- Generacion rapida: la configuracion recomendada es de 8 pasos (minimo 4), CFG 1, sampler euler, scheduler simple.
-- Inferencia via stable-diffusion.cpp / FrugalSDCPP (Windows y Linux).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de imágenes a partir de descripciones textuales en inglés (el ejemplo de la model card usa un prompt en inglés).
+- Resoluciones de salida de 512 a 2048 píxeles.
+- Compatibilidad con los LoRAs de estilo oficiales de Krea 2.
+- Inferencia rápida: 8 pasos de muestreo (mínimo recomendado: 4), CFG 1, sampler euler y scheduler simple.
+- Ejecución en GPU consumer de poca memoria (2-6 GB) mediante la variante INT4.
+- Ejecución en CPU sin GPU dedicada.
+- Soporte de cuantización desde los pesos originales mediante la aplicación FrugalSDCPP.
+- No se documentan capacidades de tool calling, agentes ni control por imagen en la información disponible.
 
 ## Casos de uso
 
-- Generacion de arte digital en equipos domesticos: un usuario con una GPU de 4-6 GB puede generar ilustraciones de 512x512 en segundos con el int4, sin depender de servicios en la nube, gracias a que los pesos ocupan solo 6,42 GB y el autor reporta 11 s en una RTX 5060 de 8 GB.
-- Creacion de contenido artistico con estilo personalizado: el modelo funciona con los LoRA de estilo oficiales de Krea 2, por lo que se pueden aplicar estilos concretos a las generaciones para proyectos de ilustracion y branding.
-- Prototipado de conceptos en entornos sin GPU: con 241 s por imagen en un Core i3-12100 con 16 GB de RAM y sin grafica, es viable generar bocetos de 512x512 para validar ideas antes de pasar a un flujo de produccion.
-- Generacion de fondos y assets para videojuegos indie: la resolucion configurable de 512 a 2048 pixeles permite producir fondos y sprites artisticos en estaciones de trabajo con graficas integradas o GT 1030.
-- Automatizacion de flujos de texto-a-imagen en local con FrugalSDCPP: al gestionar la aplicacion la carga del modelo, el text encoder (`qwen3vl_4b_fsdcpp_int8`) y el VAE (`qwen_image_vae`), se puede integrar la generacion por lotes en pipelines locales sin infraestructura cloud.
-- Educacion y experimentacion con modelos de difusion: el bajo requisito de VRAM permite demostrar cuantizacion e inferencia de modelos de difusion en aulas o laboratorios con hardware limitado.
-- Uso en portatiles y mini-PC: el modelo int4 puede ejecutarse en equipos de gama baja, ampliando el acceso a la generacion de imagenes en entornos no gamers.
+- Ilustración artística en equipos de gama baja: la variante INT4 de 6,42 GB permite generar imágenes a 512x512 en unos 214 s en una GT 1030 de 2 GB y en unos 241 s en un Core i3-12100 sin GPU, según las mediciones publicadas.
+- Prototipado rápido de conceptos visuales: la variante INT8 en una RTX 5060 de 8 GB genera una imagen de 1024x1024 en 13 s (con el modelo ya cargado) a 8 pasos, adecuada para iterar prompts en sesiones de diseño.
+- Generación por lotes en equipos de escritorio: 11 s por imagen a 512x512 (incluyendo carga del modelo) en una RTX 5060 con 8 GB permite producir conjuntos de imágenes para pruebas de calidad o carpetas de variantes.
+- Aplicaciones embebidas o sin GPU: el rendimiento de 241 s por imagen en un i3-12100 con 16 GB de RAM permite integrar la generación en aplicaciones de escritorio con requisitos mínimos de hardware.
+- Estilización con LoRAs de Krea 2: al conservar la compatibilidad con los LoRAs oficiales de estilo, sirve para generar imágenes con estilos concretos en máquinas donde el modelo bf16 no cabe.
+- Evaluación de cuantizaciones: los ficheros se pueden usar para comparar fidelidad frente al modelo original bf16, dado que ambos están disponibles y el autor documenta que INT8 es más fiel y INT4 tiende a perder detalle fino.
+- Despliegue educativo o de investigación sin GPU: la ejecución en CPU permite reproducir los resultados del modelo en portátiles y estaciones de trabajo sin acelerador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta tiempos de generacion por imagen a 512x512 con 8 pasos, incluyendo la carga del modelo:
+No se han publicado resultados de benchmarks estandarizados (FID, CLIP score, MMLU o similares) en la informacion disponible. El autor publica mediciones de tiempo de inferencia por equipo:
 
-| Equipo | Pasos | Tiempo |
-|---|---|---|
-| GeForce RTX 5060 8 GB, Core i3-12100F, 64 GB RAM | 8 | 11 s; a 1024x1024: 18 s |
-| GeForce GT 1030 2 GB, Core i3-12100F | 8 | 214 s |
-| Sin tarjeta grafica, Core i3-12100, 16 GB RAM | 8 | 241 s |
+| Equipo | Variante y resolución | Pasos | Tiempo |
+|---|---|---|---|
+| GeForce RTX 5060 8 GB, Core i3-12100F, 64 GB RAM | INT4, 512x512 | 8 | 11 s (carga incluida) |
+| GeForce RTX 5060 8 GB, Core i3-12100F, 64 GB RAM | INT4, 1024x1024 | 8 | 18 s (carga incluida) |
+| GeForce GT 1030 2 GB, Core i3-12100F | INT4, 512x512 | 8 | 214 s |
+| Sin GPU, Core i3-12100, 16 GB RAM | INT4, 512x512 | 8 | 241 s |
+| GeForce RTX 5060 8 GB | INT8, 1024x1024 (modelo ya en memoria) | 8 | 13 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: segun la model card, el int4 esta pensado para tarjetas graficas de 2-6 GB de memoria y para equipos con poca RAM.
-- GPU recomendadas: GeForce RTX 5060 8 GB (11 s por imagen 512x512; 18 s a 1024x1024), GeForce GT 1030 2 GB (214 s por imagen 512x512).
-- Funciona en equipos sin GPU: CPU Core i3-12100 con 16 GB de RAM, 241 s por imagen 512x512 con 8 pasos.
-- Modelo original en bf16: 26,28 GB, adecuado para GPUs de gama alta (requisitos exactos no disponibles).
-- Opciones de despliegue: FrugalSDCPP (version 0.3.0 o superior, Windows y Linux), basado en stable-diffusion.cpp. Los archivos usan el layout `comfy_quant` (convrot) de ComfyUI, aunque solo se han verificado en FrugalSDCPP.
-- Archivos adicionales necesarios: text encoder `qwen3vl_4b_fsdcpp_int8.safetensors` (repositorio Text-Encoders-INT8-INT4 del autor) y VAE `qwen_image_vae.safetensors` (repositorio VAE del autor).
-- Latencia y throughput: ver tabla de tiempos en la seccion de benchmarks (datos del autor a 8 pasos, 512x512).
+- VRAM estimada: entre 2 y 6 GB con la variante INT4; 32 GB de RAM o más recomendados para INT8 (mejor fidelidad).
+- GPU recomendadas: RTX 5060 de 8 GB para un uso cómodo (11-18 s por imagen); GT 1030 de 2 GB funciona en modo lento (214 s).
+- Cabe en GPU consumer: sí, incluso en tarjetas de 2 GB (GT 1030) con la variante INT4.
+- Ejecución sin GPU: sí, en CPU (Core i3-12100, 16 GB de RAM, 241 s a 512x512).
+- Opciones de despliegue: FrugalSDCPP 0.3.0 o superior (Windows y Linux). El layout `comfy_quant` (convrot) es el de ComfyUI, aunque el autor solo verificó los ficheros en FrugalSDCPP.
+- Componentes adicionales necesarios: codificador de texto `qwen3vl_4b_fsdcpp_int8.safetensors` y VAE `qwen_image_vae.safetensors`.
+- Ajustes recomendados: 8 pasos (mínimo 4), CFG 1, sampler euler, scheduler simple.
+- Latencia y throughput: de 11 s a 241 s por imagen según hardware y variante, como se detalla en la tabla de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Pesos | Cuantizacion | Hardware minimo observado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Krea-2-Turbo-INT8-INT4 (FrugalSDCPP) | 6,42 GB (int4) | No disponible | 11 s en RTX 5060 8 GB; 214-241 s en GPU de 2 GB o CPU (datos del autor, 8 pasos, 512x512) | krea-2-community-license | Hugging Face (tercero no oficial; archivos en subida segun la tarjeta) |
-| Krea 2 Turbo original (krea/Krea-2-Turbo) | 26,28 GB (bf16) | No disponible | No disponible | krea-2-community-license | Hugging Face oficial (requiere inicio de sesion y aceptar licencia) |
-| Versiones int8/mixtas del mismo modelo | No disponible | No disponible | No disponible | krea-2-community-license | Se pueden generar con FrugalSDCPP desde los pesos bf16 |
+| Krea-2-Turbo (original bf16, krea/Krea-2-Turbo) | 26,28 GB | bf16 | no disponible | Krea 2 Community License | HF oficial con login y aceptación de licencia |
+| Krea-2-Turbo-INT8-INT4 (este repo) | 12,83 GB (int8) / 6,42 GB (int4) | INT8 / INT4 | GPU 2 GB o CPU | Krea 2 Community License | HF público (repositorio de terceros) |
+| Otros modelos texto a imagen cuantizados | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos para comparar con otras alternativas de la misma categoria mas alla de las variantes del propio Krea 2 Turbo.
+No se dispone de datos comparativos de rendimiento con otros modelos equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es una publicacion oficial de Krea: es una cuantizacion de terceros (FrugalSDCPP) y no cuenta con el aval de los autores originales.
-- Los archivos se estaban subiendo en el momento de la consulta; el tamano del repositorio figura como 0,0 GB, por lo que la disponibilidad efectiva de los pesos no esta confirmada.
-- La cuantizacion int4 puede introducir diferencias en los detalles pequenos respecto al modelo original en bf16, aunque la composicion de la escena se mantiene segun el autor.
-- Solo se ha verificado el funcionamiento en FrugalSDCPP; los archivos usan el layout `comfy_quant` de ComfyUI, pero no se ha comprobado en otras herramientas.
-- La licencia Krea 2 Community License exige a quien despliegue el modelo usar filtros de contenido, y estos archivos no incluyen ninguno. Cualquier uso comercial o despliegue debe cumplir la licencia completa (enlazada en el repositorio).
-- La licencia se proporciona "tal cual", sin garantia de ningun tipo; las limitaciones de responsabilidad de la licencia se aplican tambien a los autores originales.
-- Riesgo de alucinacion: no aplica en sentido textual, pero la generacion de imagenes puede no reproducir fielmente la peticion en detalles finos con la cuantizacion int4.
-- Idiomas soportados: no disponible; la descripcion de prompts en la tarjeta esta en ingles.
-- No hay informacion sobre sesgos conocidos ni datos de evaluacion de calidad del modelo base en la informacion proporcionada.
-- Restricciones de licencia: el uso comercial esta sujeto a la krea-2-community-license, cuyo texto completo esta en el PDF enlazado en el repositorio.
+- Cuantización de terceros: no es un lanzamiento oficial de los autores de Krea 2 y no está respaldado por ellos.
+- Fidelidad reducida: la variante INT4 conserva la escena pero puede alterar los detalles pequeños respecto al modelo original; incluso INT8 se aleja del bf16.
+- Licencia: la Krea 2 Community License exige que quien despliegue el modelo use filtros de contenido, y estos ficheros no incluyen ninguno; incumplir esa obligación tiene implicaciones legales.
+- Garantías: los ficheros se ofrecen "tal cual", sin garantía de ningún tipo, con las exclusiones de garantía y límites de responsabilidad de la licencia.
+- Compatibilidad verificada solo en FrugalSDCPP; los pesos usan el layout `comfy_quant` (convrot) de ComfyUI, pero su funcionamiento en ComfyUI no está comprobado por el autor.
+- Depende de un codificador de texto Qwen3-VL 4B y un VAE específicos; no es un paquete autocontenido.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que implica poca validación de la comunidad.
+- Idiomas soportados no disponibles; no se documenta la cobertura lingüística de los prompts.
+- Riesgo de alucinación en los prompts largos o ambiguos: no documentado por el autor, pero inherente a los modelos de difusión; no hay datos de evaluación de fidelidad al prompt.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/FrugalSDCPP/Krea-2-Turbo-INT8-INT4
+- Modelo base oficial: https://huggingface.co/krea/Krea-2-Turbo
 - Licencia (PDF): https://huggingface.co/FrugalSDCPP/Krea-2-Turbo-INT8-INT4/blob/main/LICENSE.pdf
-- Modelo base Krea 2 Turbo: https://huggingface.co/krea/Krea-2-Turbo
-- Text encoders del autor: https://huggingface.co/FrugalSDCPP/Text-Encoders-INT8-INT4
-- VAE del autor: https://huggingface.co/FrugalSDCPP/VAE
-- FrugalSDCPP (GitHub): https://github.com/Rogala/FrugalSDCPP
+- Codificadores de texto cuantizados: https://huggingface.co/FrugalSDCPP/Text-Encoders-INT8-INT4
+- Ficheros VAE: https://huggingface.co/FrugalSDCPP/VAE
+- Aplicación FrugalSDCPP (GitHub): https://github.com/Rogala/FrugalSDCPP

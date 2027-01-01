@@ -5,15 +5,16 @@
   "author": "IndrasMirror",
   "url": "https://huggingface.co/IndrasMirror/Inkling-2-Mini-XQT-Uncensored",
   "created_at": "2026-11-26T07:35:00.000Z",
-  "updated_at": "2026-12-20T18:05:57.000Z",
+  "updated_at": "2026-12-31T23:09:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": "trellis",
+  "library": "xolotl",
   "languages": [
     "en"
   ],
   "tags": [
+    "xolotl",
     "gguf",
     "moe",
     "inkling",
@@ -24,7 +25,6 @@
     "mixed-precision",
     "uncensored",
     "abliterated",
-    "xolotl",
     "consumer-gpu",
     "12gb",
     "image-text-to-text",
@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2502,
+  "downloads_30d": 2006,
   "trending_score": 0,
   "parameters": 26070390272,
   "parameters_human": "26.07B",

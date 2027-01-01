@@ -57,5 +57,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Centre de référence des agents tératogènes (CRAT)",
+      "url": "https://www.sistepaca.org/centre-de-reference-des-agents-teratogenes-crat",
+      "snippet": "Le champ d’activité du CRAT couvre : les risques tératogènes ou fœtotoxiques de divers agents en cours de grossesse …"
+    },
+    {
+      "title": "CRAT - Caisse de Retraite Complementaire des Agents du Trésor Public",
+      "url": "https://test.crat.ci/",
+      "snippet": "Estimation indicative. La rente viagère dépend de paramètres actuariels non fournis dans les documents (tables, taux techniques, …"
+    },
+    {
+      "title": "CRAT - Centre de Référence sur les Agents Tératogènes",
+      "url": "https://www.aphp.fr/armand-trousseau/service-de-crat-centre-de-reference-sur-les-agents-teratogenes",
+      "snippet": "Service de CRAT - Centre de Référence sur les Agents Tératogènes Hôpital Armand-Trousseau Prendre rendez-vous Par téléphone …"
+    }
+  ]
 }

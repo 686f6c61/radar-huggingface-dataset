@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "SLM-Records/AuroraAI-Research__Aurora1.0-150M",
+  "slug": "slm-records-auroraai-research__aurora1-0-150m",
+  "author": "SLM-Records",
+  "url": "https://huggingface.co/SLM-Records/AuroraAI-Research__Aurora1.0-150M",
+  "created_at": "2026-12-31T21:10:46.000Z",
+  "updated_at": "2026-12-31T21:10:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "Aurora",
+    "text-generation",
+    "custom_code",
+    "en",
+    "dataset:HuggingFaceTB/smollm-corpus",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149268352,
+  "parameters_human": "149.3M",
+  "storage_bytes": 299657221,
+  "storage_human": "300 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

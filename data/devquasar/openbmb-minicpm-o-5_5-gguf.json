@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "DevQuasar/openbmb.MiniCPM-o-5_5-GGUF",
+  "slug": "devquasar-openbmb-minicpm-o-5_5-gguf",
+  "author": "DevQuasar",
+  "url": "https://huggingface.co/DevQuasar/openbmb.MiniCPM-o-5_5-GGUF",
+  "created_at": "2027-01-01T02:07:02.000Z",
+  "updated_at": "2027-01-01T02:07:13.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "image-text-to-text",
+    "base_model:openbmb/MiniCPM-o-5_5",
+    "base_model:quantized:openbmb/MiniCPM-o-5_5",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 552994224,
+  "parameters_human": "553.0M",
+  "storage_bytes": 1119576096,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM-o-5_5",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

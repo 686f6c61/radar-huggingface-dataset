@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Gemma 4 12B: A unified, encoder-free multimodal model | Hacker News",
-      "url": "http://go/v1/AfQFX8Ak1TVKazLq4AHO9-mE-pWGuLu2FJoY07QugrTvGv8acLHfyEmZE_cGpn97Yo5IgNHlCTHw78O-PEEUpt4kIneJuyGmXW_T2yPVZxXD3JL3eB1cpd0CaVrX5Acbd11VDFPb3aTb8IluKVah7LioqPHKYdx7LstGXDnDqX5luwYwANpK1n-fspCQJAkMa8YMkufiK3VEa1U3gOO4AQ",
-      "snippet": "4-bit Quantized (Q4_K_M GGUF): You need at least 25 GB of total RAM. This is the most practical configuration for consumer hardware."
-    }
-  ]
+  "sources": []
 }

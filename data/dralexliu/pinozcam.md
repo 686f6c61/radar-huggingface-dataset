@@ -2,71 +2,68 @@
 
 ## Resumen
 
-PiNozCam es un detector de objetos especializado en la deteccion de "spaghetti" en impresiones 3D, es decir, filamento suelto que la impresora deposita en el aire cuando una pieza se rompe o una capa falla. Lo desarrolla DrAlexLiu como componente de IA del plugin gratuito OctoPrint-PiNozCam, y esta disenado para ejecutarse integramente en placas locales (Raspberry Pi, NPU de Rockchip, D-Robotics, Allwinner, Apple Neural Engine, GPU Vulkan), sin enviar imagenes a la nube.
+PiNozCam es un detector de objetos basado en CNN disenado especificamente para detectar "spaghetti" (filamento suelto en el aire, sobre la pieza o sobre la cama) durante la impresion 3D. Lo desarrolla DrAlexLiu como componente de IA del plugin gratuito OctoPrint-PiNozCam, que analiza las imagenes de camara de una impresion en curso y alerta, pausa o detiene la impresion cuando detecta un fallo. La version actual es la 1.1.2 y el repositorio ocupa aproximadamente 1,0 GB.
 
-Se trata de un detector CNN de una sola clase (spaghetti) con cuantizacion int8, version 1.1.2rc1, que acepta entradas de 1280x736, 640x384 o 640x352 pixeles. Su relevancia radica en que es una prueba practica de inferencia en el borde (edge AI) sobre hardware muy limitado, incluida una Raspberry Pi Zero 2 W con 512 MB de RAM, y en que reduce la dependencia de servicios cloud para monitorizacion industrial de bajo coste.
-
-El repositorio ocupa 1,0 GB e incluye multiples artefactos compilados (`.pte`, `.rknn`, `.bin`, `.nb`) para diferentes familias de chips.
+El modelo esta optimizado para ejecutarse en hardware de borde, desde una Raspberry Pi Zero 2 W hasta NPUs de Rockchip, D-Robotics y Allwinner, con un unico archivo por tipo de chip (CPU ARM/x86, GPU Vulkan, Apple Neural Engine y NPUs). Funciona con camaras montadas en la boquilla y con camaras de vision general de la impresora, sin enviar imagenes a la nube. La precision es int8 y las entradas admitidas son de 1280x736, 640x384 o 640x352 pixeles. Su relevancia actual radica en que permite deteccion de fallos totalmente autoalojada en placas de bajo coste, con latencias de entre 0,015 s y 2,4 s segun el hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN detector de objetos (feature pyramid de cinco niveles), una clase: spaghetti |
+| Arquitectura | Detector de objetos CNN con piramide de caracteristicas de 5 niveles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision por imagen) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | int8 |
-| Idiomas soportados | no disponible (modelo de vision; etiquetas en ingles: "spaghetti") |
+| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
 | Licencia | CC BY-SA 3.0 |
-| Formato de pesos | `.pte` (ExecuTorch), `.rknn` (Rockchip), `.bin` (D-Robotics), `.nb` (Allwinner); int8 |
-| Tamano del repo | 1,0 GB |
-| Version | 1.1.2rc1 |
-| Resolucion de entrada | 1280x736, 640x384 o 640x352 |
-| Salida | 10 tensores (puntuaciones y cajas de los cinco niveles del feature pyramid) |
-| Descargas / likes | 284 descargas, 1 like |
+| Formato de pesos | ExecuTorch (.pte), RKNN (.rknn), D-Robotics (.bin), Allwinner (.nb) |
+| Entrada | RGB 0-255, 1280x736, 640x384 o 640x352 |
+| Salida | 10 tensores (puntuaciones y cajas de los 5 niveles de la piramide de caracteristicas) |
+| Clases | 1 (spaghetti) |
+| Version | 1.1.2 |
 
 ## Arquitectura y entrenamiento
 
-La red es una CNN detectora compacta derivada de un modelo preentrenado en imagenes de objetos cotidianos. Sobre esa base se realizo ajuste fino con imagenes de impresiones 3D reales generadas por las propias impresoras del proyecto, tanto impresiones fallidas como correctas, capturadas con camaras de boquilla y camaras de vision general. Posteriormente el autor redujo el tamano de la red, la reentreno y convirtio los pesos a int8 por chip, con variantes de kernels (por ejemplo `wino`, `wpad`, `res2`, `lmres2`) adaptadas a las capacidades de cada CPU.
+El modelo es un detector de objetos CNN compactado para placas pequenas, con una piramide de caracteristicas de cinco niveles que produce puntuaciones y cajas delimitadoras en cada nivel. La salida consta de 10 tensores; en los archivos para Rockchip las puntuaciones se entregan antes de la sigmoid y el decodificador se encuentra en el directorio `src/` del repositorio de GitHub. La red realiza la normalizacion internamente y esta cuantizada a int8 en todos los formatos distribuidos.
 
-La entrada es RGB con valores 0-255; la propia red realiza la normalizacion. La imagen debe escalarse manteniendo la proporcion (Pillow, bicubico) y rellenarse con negro el resto. En los ficheros de Rockchip las puntuaciones se emiten antes de la sigmoide. Los `.pte` requieren el runtime de PiNozCam, ya que algunos usan una convolucion rapida propia ausente en ExecuTorch estandar. Los datos de entrenamiento no son publicos.
+Los datos de entrenamiento no se detallan en la informacion disponible (numero de tokens, composicion del dataset o uso de RLHF/DPO no aplican ni se indican). La evaluacion se realizo sobre 80 impresiones fallidas y 90 impresiones correctas no vistas durante el entrenamiento, con la sensibilidad por defecto. Ademas, se midio la generalizacion a impresoras desconocidas con versiones de prueba que no conocian algunas impresoras: de 45 impresiones correctas de esas impresoras, 3 generaron alarma con 1280x736 y 8 con 640x384.
 
 ## Capacidades
 
-- Deteccion de un unico tipo de defecto: spaghetti (filamento suelto en el aire, sobre la pieza o sobre la cama).
-- Deteccion desde camara de boquilla y desde camara de vision general de la impresora.
-- Salida de cajas delimitadoras con puntuacion entre 0 y 1 por deteccion.
-- Analisis temporal: una sola imagen no dispara nada; PiNozCam evalua las imagenes de los ultimos dos minutos antes de alertar, pausar o detener la impresion.
-- Ejecucion 100 % local en CPU ARM/x86, GPU Vulkan, Apple Neural Engine y NPU de Rockchip, D-Robotics y Allwinner.
-- Integracion con OctoPrint mediante plugin.
-- No detecta: subextrusion, stringing, desplazamiento de capa, warping ni boquilla obstruida sin filamento suelto.
+- Deteccion de spaghetti: filamento suelto en el aire, sobre la pieza o sobre la cama.
+- Deteccion tanto con camara de boquilla como con camara de vision general de la impresora.
+- Salida de cajas delimitadoras con puntuacion entre 0 y 1 por cada deteccion.
+- Analisis temporal: PiNozCam revisa las imagenes de los ultimos dos minutos antes de alertar, pausar o detener la impresion.
+- Ejecucion local en CPU ARM/x86, GPU Vulkan, Apple Neural Engine y NPUs de Rockchip, D-Robotics y Allwinner.
+- No detecta: subextrusion, stringing, desplazamiento de capas, warping ni boquilla obstruida sin filamento suelto.
 
 ## Casos de uso
 
-- Monitorizacion autonomica de impresion 3D en granja de impresoras: el plugin analiza las ultimas dos minutos de imagenes y pausa o detiene la impresora cuando detecta spaghetti, evitando acumular filamento sobre una pieza ya fallida y ahorrando material y horas de maquina.
-- Instalacion en Raspberry Pi Zero 2 W: con 2,4 s por comprobacion sobre 3 nucleos y 512 MB de memoria, es viable como sistema de bajo coste en impresoras domesticas o equipos de laboratorio docente.
-- Impresion con camara de boquilla: la deteccion temprana de filamento en el aire permite abortar la pieza en las primeras capas, antes de que el fallo sea visible en una camara general.
-- Agregacion de datos en laboratorio de materiales: el registro de alertas (6 alarmas sobre 90 impresiones correctas con el modelo 640x384) sirve como senal para auditar tasas de fallo por material o geometria.
-- Inferencia en NPU de placa RK3588 (0,13 s por comprobacion) o Jetson Orin Nano Super (0,09 s): adecuado para sistemas con varias camaras compartiendo un mismo SoC.
-- Prototipo de research en edge AI: el repositorio ofrece artefactos int8 para siete familias de hardware, lo que permite comparar latencia y exactitud entre CPU, GPU, NPU y Neural Engine con un mismo modelo base.
-- Base para una expansion a otras clases de fallo: al ser un detector generico con una sola clase, sirve de plantilla metodologica para anadir clases (subextrusion, warping) con datos propios.
-- Auditoria de privacidad: al no salir ninguna imagen de la placa, encaja en entornos con requisitos de confidencialidad sobre las piezas impresas.
+- Monitorizacion de impresiones 3D autoalojada: el modelo analiza las imagenes de la camara en la propia placa (Raspberry Pi, Orange Pi, Radxa, Jetson o Mac) sin enviar imagenes a la nube, lo que permite mantener la privacidad y funcionar sin conexion.
+- Alertas tempranas en OctoPrint: integrado como plugin, puede enviar alertas, pausar o detener la impresion cuando detecta spaghetti, reduciendo el desperdicio de filamento y el tiempo de maquina.
+- Instalaciones con camara de boquilla: detecta filamento suelto junto a la boquilla en imagenes de 1280x736, adecuado para placas con NPU o GPU que ejecutan la inferencia en menos de 0,3 s.
+- Granjas de impresoras 3D economicas: con Raspberry Pi Zero 2 W (2,4 s por comprobacion) o Raspberry Pi 4/CM4 (1,4 s) se puede desplegar deteccion de fallos en flotas de bajo coste.
+- Despliegue en placas con NPU: los archivos RKNN para RK3566, RK3576 y RK3588, asi como los formatos de D-Robotics RDK X5 y Allwinner A733/T527, permiten latencias de 0,13 s a 0,8 s por comprobacion.
+- Entornos de desarrollo e investigacion en deteccion de fallos: el modelo sirve como base para experimentar con deteccion de anomalias en fabricacion aditiva y para comparar tecnicas de cuantizacion int8 en hardware de borde.
+- Prototipado en escritorio con Apple Silicon: el archivo CoreML para Apple Neural Engine ejecuta una comprobacion en 0,015 s en un Mac mini M4, util para pruebas y validacion antes de desplegar en la impresora.
 
 ## Benchmarks y rendimiento
 
-Exactitud declarada por el autor sobre impresiones completas no vistas en entrenamiento (80 fallidas y 90 correctas), con sensibilidad por defecto y medida antes del cambio a int8:
+Precision en impresiones no vistas (sensibilidad por defecto, medido antes de la cuantizacion a int8):
 
 | Metrica | 1280x736 | 640x384 |
 |---|---:|---:|
 | Impresiones fallidas detectadas | 75 de 80 | 77 de 80 |
 | Impresiones correctas con alarma | 6 de 90 | 6 de 90 |
 
-En las seis impresiones correctas con alarma del modelo 640x384, una revision humana confirmo que dos tenian realmente un fallo y dos eran ambiguas.
+Generalizacion a impresoras desconocidas (45 impresiones correctas):
 
-En generalizacion a impresoras no vistas en entrenamiento, con 45 impresiones correctas de esas impresoras, se produjeron 3 alarmas con 1280x736 y 8 con 640x384.
+| Metrica | 1280x736 | 640x384 |
+|---|---:|---:|
+| Impresiones correctas con alarma | 3 de 45 | 8 de 45 |
 
-Latencia por comprobacion (de la imagen de camara al resultado):
+Latencia por comprobacion:
 
 | Placa | Ejecucion | Tiempo |
 |---|---|---:|
@@ -75,52 +72,39 @@ Latencia por comprobacion (de la imagen de camara al resultado):
 | Raspberry Pi Zero 2 W | CPU, 3 nucleos | 2,4 s |
 | Orange Pi 3B (RK3566) | NPU | 0,7 a 0,8 s |
 | LubanCat-4 (RK3588) | NPU | 0,13 s |
+| Radxa ROCK 4D (RK3576) | NPU | 0,18 s |
+| Radxa Cubie A7S (Allwinner A733) | NPU | 0,47 s |
+| WalnutPi 2B (Allwinner T527) | NPU | 0,50 s |
 | D-Robotics RDK X5 | NPU | 0,25 s |
 | Jetson Orin Nano Super | GPU | 0,09 s |
 | Mac mini M4 | Neural Engine | 0,015 s |
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el fichero para Raspberry Pi Zero 2 W esta adaptado a 512 MB de memoria (variante `wino-lmres2-wpad`). Toda la inferencia es int8.
-- GPU de escritorio: no requiere GPU; existe un fichero Vulkan (`gpu/mix_736.vk.int8.pte`) para GPU compatibles con Vulkan.
-- Aceleradores: Apple Neural Engine (`npu/mix_736.coreml.int8.pte`), NPU Rockchip RK3566/RK3576/RK3588, D-Robotics RDK X5 y Allwinner A733/T527.
-- Cabe en cualquier Raspberry Pi (desde Pi 3 hasta Pi 5 y CM4), ademas de PC/Mac en CPU.
-- Despliegue: runtime de PiNozCam sobre ExecuTorch (los `.pte` pueden no funcionar con ExecuTorch estandar por la convolucion rapida propia); los ficheros NPU solo corren en su chip concreto. No se mencionan vLLM, llama.cpp ni Ollama, al no ser un modelo de lenguaje.
-- Latencia: de 0,015 s (Mac mini M4) a 2,4 s (Raspberry Pi Zero 2 W) por comprobacion.
-- Caveat de madurez: los ficheros para RK3576, A733 y T527 solo se han ejecutado en simuladores del fabricante, no en placa real.
+- VRAM estimada: no disponible; el modelo esta cuantizado a int8 y disenado para ejecutarse en CPU, GPU o NPU de borde.
+- GPU recomendadas: no disponible; se mencionan GPU Vulkan genericas y el Apple Neural Engine, asi como la GPU del Jetson Orin Nano Super.
+- Cabe en placas de consumo: Raspberry Pi 5, Raspberry Pi 4/CM4, Raspberry Pi Zero 2 W, Raspberry Pi 3, Orange Pi 3B, Radxa ROCK 4D, Radxa Cubie A7S, WalnutPi 2B, D-Robotics RDK X5 y Jetson Orin Nano Super.
+- Opciones de despliegue: runtime de PiNozCam con archivos ExecuTorch (.pte), RKNN para NPUs de Rockchip, .bin para D-Robotics y .nb para Allwinner. Algunos archivos .pte usan una convolucion rapida propia de PiNozCam que no esta en el ExecuTorch estandar.
+- Latencia y throughput: entre 0,015 s (Mac mini M4) y 2,4 s (Raspberry Pi Zero 2 W) por comprobacion; el throughput no se indica.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible comparativas con otros detectores de fallos de impresion 3D. Se pueden citar como referencias categoricas genericas, sin datos de rendimiento comparables:
-
-| Modelo | Tipo | Clases | Licencia | Hardware objetivo |
-|---|---|---|---|---|
-| PiNozCam 1.1.2rc1 | CNN detector int8 | 1 (spaghetti) | CC BY-SA 3.0 | CPU ARM/x86, GPU Vulkan, NPU, Neural Engine |
-| Detectores genericos de objetos (p. ej. familias YOLO) | CNN detector | decenas de clases | variable | GPU, CPU |
-| Clasificadores de fallo a medida en la nube | CNN/cloud | variable | no disponible | servidores con GPU |
-
-La ventaja diferencial de PiNozCam es el despliegue en dispositivos muy limitados con cuantizacion int8 y artefactos precompilados por chip; la contrapartida es el alcance de una unica clase de defecto.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Los modelos de proposito general de deteccion de objetos no estan evaluados en la model card frente a PiNozCam, y no se han encontrado alternativas especificas de deteccion de spaghetti en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Detecta unicamente spaghetti. No detecta subextrusion, stringing, desplazamiento de capa, warping ni boquilla obstruida sin filamento suelto.
-- Rendimiento inferior en impresoras no vistas durante el entrenamiento: las alarmas falsas pasan de 0 a 3 (1280x736) y de 6 a 8 (640x384) sobre 45 impresiones correctas.
-- Tasa de falsas alarmas medida: 6 sobre 90 impresiones correctas en el conjunto de prueba principal, de las cuales solo 2 se confirmaron como fallos reales.
-- Las metricas de exactitud se midieron antes de la cuantizacion a int8; los ficheros int8 pueden diferir ligeramente.
-- El modelo no es un dispositivo de seguridad: no ve fuego, calor ni humo.
-- Recomendacion del autor: empezar en modo "solo alerta" y habilitar pausa o parada solo tras varias impresiones con alertas correctas.
-- Licencia CC BY-SA 3.0: permite uso comercial, pero obliga a atribucion y a compartir bajo la misma licencia las obras derivadas; conviene revisar implicaciones si se integra en producto propietario.
-- Los datos de entrenamiento no son publicos, lo que impide auditar sesgos o composicion del dataset.
-- Los ficheros RK3576, A733 y T527 no se han validado en placa real.
-- Los `.pte` dependen de un runtime especifico (PiNozCam) y pueden no cargar en ExecuTorch estandar.
-- Uso de versiones: debe referenciarse el commit completo en la URL de descarga, no `main`, para fijar una version reproducible.
-- Idiomas: no aplica a vision, pero las etiquetas y documentacion estan en ingles; los mensajes de la interfaz dependen del plugin OctoPrint.
+- Solo detecta spaghetti; no detecta subextrusion, stringing, desplazamiento de capas, warping ni boquilla obstruida sin filamento suelto.
+- En impresoras que el modelo no ha visto comete mas errores: 3 de 45 falsos positivos con 1280x736 y 8 de 45 con 640x384.
+- Los resultados de precision se midieron antes de la cuantizacion a int8, por lo que los archivos int8 pueden diferir ligeramente.
+- Se recomienda empezar en modo "solo alerta" y activar pausa o parada solo tras validar que las alertas son correctas en varias impresiones.
+- PiNozCam no es un dispositivo de seguridad: no detecta fuego, calor ni humo.
+- Los archivos NPU solo funcionan en su chip correspondiente.
+- Para uso comercial, la licencia CC BY-SA 3.0 exige atribucion y compartir bajo la misma licencia las obras derivadas; revisar compatibilidad antes de integrar en productos propietarios.
+- Las versiones de PiNozCam anteriores usan commits anteriores del repositorio, por lo que el historial debe conservarse para mantener la trazabilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DrAlexLiu/PiNozCam
-- Repositorio del plugin y codigo: https://github.com/DrAlexLiu/OctoPrint-PiNozCam
-- Decodificador y fuentes: https://github.com/DrAlexLiu/OctoPrint-PiNozCam/tree/master/src
-- Documentacion de rendimiento por placa: https://pinozcam.readthedocs.io/en/latest/performance/
-- CHANGELOG del proyecto: CHANGELOG.md (dentro del repositorio de Hugging Face)
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- Repositorio GitHub del plugin OctoPrint-PiNozCam: https://github.com/DrAlexLiu/OctoPrint-PiNozCam
+- Documentacion de rendimiento: https://pinozcam.readthedocs.io/en/latest/performance/
+- Licencia CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/
