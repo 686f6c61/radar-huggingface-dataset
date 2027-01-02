@@ -2,86 +2,85 @@
 
 ## Resumen
 
-BiRefNet lite ONNX es una conversión optimizada del modelo BiRefNet lite de ZhengPeng7, orientada a la eliminación de fondos y a la segmentación de imagen en dos clases (sujeto frente a fondo). Lo publica el usuario DimQ1 en Hugging Face como un artefacto ONNX autocontenido de 91.946.011 bytes, pensado para aplicaciones de escritorio que ejecutan la inferencia en CPU local sin enviar imágenes a la nube.
+BiRefNet lite ONNX es una exportación optimizada del modelo BiRefNet_lite de ZhengPeng7, centrada en la eliminación de fondos y la generación de máscaras binarias de sujeto sobre imágenes. La variante publicada por DimQ1 sustituye las convoluciones deformables desplegadas del export convencional por nodos `DeformConv` nativos de ONNX, lo que reduce el uso de memoria en CPU de 6-9 GB a aproximadamente 1,4 GB y mejora la velocidad en unas 2,5 veces. El repositorio ocupa 0,2 GB y el archivo `model.onnx` mide 98.665.616 bytes.
 
-La diferencia clave respecto a la exportación convencional de BiRefNet lite no está en los pesos, sino en la representación del grafo: la exportación estándar desenrolla cada convolución deformable en decenas de nodos y consume 6-9 GB de memoria en CPU, mientras que esta versión pliega las 20 capas en nodos `DeformConv` nativos y reduce el pico a unos 1,4 GB con una velocidad aproximadamente 2,5 veces mayor.
+El modelo trabaja con entradas de 1024x1024 píxeles RGB en formato float32 con normalización ImageNet y devuelve logits también float32 de 1x1x1024x1024, donde los valores positivos corresponden al sujeto. Requiere ONNX opset 19 con kernel de CPU para `DeformConv` y se ha validado con ONNX Runtime 1.32.
 
-El modelo no es una publicación oficial del proyecto BiRefNet. Es una copia derivada con licencia MIT, versionada mediante tags inmutables y hashes SHA-256 verificables, lo que facilita su fijación en pipelines de producción.
+Es relevante para desarrolladores que necesitan segmentación de sujeto local en aplicaciones de escritorio o entornos sin GPU: la combinación de un archivo ONNX autocontenido, una huella SHA-256 publicada y etiquetas versionadas permite integraciones reproducibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiRefNet lite (red de segmentación con convoluciones deformables, exportada a ONNX) |
-| Parametros totales | no disponible (el fichero de pesos pesa 91.946.011 bytes, almacenados en float16) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada fija de 1x3x1024x1024 píxeles RGB) |
-| Tipos de cuantizacion | pesos en float16 con cómputo en float32; no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Arquitectura | BiRefNet lite (red de segmentación binaria de sujeto basada en convoluciones deformables) exportada a ONNX |
+| Parametros totales | no disponible (pesos almacenados en float16; archivo ONNX de 98.665.616 bytes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada fija de 1x3x1024x1024 píxeles |
+| Tipos de cuantizacion | pesos en float16 con cómputo en float32; no se listan otras cuantizaciones |
+| Idiomas soportados | no aplica (modelo de visión; no se declaran idiomas) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 19, requiere kernel CPU para `DeformConv`) |
+| Formato de pesos | ONNX (`model.onnx`, opset 19) |
 
 ## Arquitectura y entrenamiento
 
-BiRefNet lite es un modelo de segmentación de imagen basado en una red con módulos de convolución deformable. El artefacto ONNX mantiene el grafo funcional completo y aplica convoluciones deformables genuinas en lugar de su desenrollado manual. La exportación convencional expande cada convolución deformable en aproximadamente cien nodos; una sola capa de 7x7 retiene cinco tensores de 822 MB. Esta versión pliega las 20 capas en un único nodo `DeformConv` cada una, con pesos almacenados en float16 y cálculo en float32.
+El modelo base es BiRefNet_lite, referenciado en el paper arXiv:2401.03407, una red de segmentación de sujeto con convoluciones deformables. Esta publicación no reentrena el modelo: parte del export ONNX de `ZhengPeng7/BiRefNet_lite` y aplica dos transformaciones mediante scripts.
 
-La precisión numérica se mantiene muy cercana al original: en la imagen de prueba, 8 de 1.048.576 píxeles de la máscara cambiaron de lado. El script `slim_birefnet.py` incluido en el repositorio transforma el fichero fuente en `model.onnx` de forma determinista, byte a byte. No se ofrece información en la documentación sobre el conjunto de entrenamiento, el número de tokens o imágenes vistas, ni sobre técnicas de ajuste como RLHF o DPO; todo ello debe consultarse en el modelo base ZhengPeng7/BiRefNet_lite y en el artículo arXiv 2401.03407.
+La primera, `slim_birefnet.py`, pliega cada una de las 20 capas deformables desplegadas en un único nodo `DeformConv` y mantiene el cálculo en float32 con pesos almacenados en float16. La segunda, `fold_onnx.py`, desde la versión v1.1.0, reduce el particionado en parches a una única transposición y precomputa las operaciones independientes de la imagen: el grafo pasa de 14.623 a 2.151 nodos y el tiempo de apertura baja de 1,4 s a 0,6 s. Sobre una foto de prueba, 8 de 1.048.576 píxeles de máscara cambiaron de lado respecto al export original.
+
+No se dispone de datos sobre número de tokens, composición del dataset de entrenamiento ni fases de ajuste (RLHF/DPO) en la información disponible, al tratarse de un modelo de visión y de una exportación derivada.
 
 ## Capacidades
 
-- Generación de máscara binaria de primer plano (logits por píxel) a partir de una imagen RGB de 1024x1024.
-- Eliminación de fondos en imágenes con fondos complejos o cargados.
-- Entrada normalizada con media y desviación de ImageNet; salida float32 con logits 1x1x1024x1024 donde los valores positivos indican sujeto.
-- Ejecución en CPU con memoria acotada, apta para aplicaciones de escritorio.
-- Inferencia reproducible mediante ONNX Runtime 1.32 y opset 19.
-- No dispone de tool calling, funciones de agente, capacidades multilingües, visión-lenguaje ni modo de razonamiento explícito.
+- Segmentación binaria de sujeto frente a fondo en imágenes RGB.
+- Generación de máscaras de resolución 1024x1024 a partir de logits float32 (valores positivos = sujeto).
+- Ejecución en CPU con requisitos de memoria reducidos (~1,4 GB frente a 6-9 GB del export convencional).
+- Compatibilidad con ONNX Runtime y, en la versión v1.1.0, con el plugin ONNX Runtime WebGPU 0.6.0 (el nodo `DeformConv` permanece en CPU).
+- No se declaran capacidades de generación de texto, tool calling, agentes, razonamiento multimodal ni multilingüismo.
 
 ## Casos de uso
 
-- Eliminación de fondo en aplicaciones de escritorio: un editor de imágenes descarga el `model.onnx` y ejecuta la inferencia en local en CPU con unos 1,4 GB de memoria, sin subir fotografías a servidores externos.
-- Generación de recortes para comercio electrónico: se procesan lotes de fotos de producto para obtener máscaras de sujeto que alimentan el compositing sobre fondos blancos o plantillas de catálogo.
-- Herramientas de videollamada y avatares: el modelo puede aplicarse fotograma a fotograma para sustituir fondos en tiempo casi real cuando se dispone de CPU moderada y se tolera latencia de decenas de milisegundos.
-- Edición de vídeo y postproducción: se extraen máscaras de primer plano por fotograma para composiciones de croma sintético en pipelines de montaje.
-- Segmentación previa para modelos de visión: la máscara obtenida sirve como entrada para clasificadores, detectores o modelos de imagen-lenguaje que necesitan aislar el sujeto antes de analizarlo.
-- Aplicaciones con restricciones de privacidad: al ejecutarse íntegramente en local, encaja en escenarios sanitarios, legales o corporativos donde no se permite enviar imágenes a un servicio en la nube.
-- Integración en servicios web ligeros: al ser un único fichero ONNX con kernel estándar, puede servirse con ONNX Runtime en contenedores sin GPU y con memoria asignada de 2 GB.
+- Eliminación de fondos en aplicaciones de escritorio: el autor indica que una app descarga este archivo para recortar fondos complejos en el equipo del usuario; el requisito de ~1,4 GB de memoria en CPU encaja con portátiles sin GPU dedicada.
+- Procesamiento por lotes en servidores sin GPU: al ejecutarse con ONNX Runtime en CPU y con un grafo de 2.151 nodos, es adecuado para pipelines de clasificación o archivado de imágenes con presupuesto de memoria limitado.
+- Preprocesado para comercio electrónico: generar máscaras de producto para composición sobre fondos neutros antes de subir catálogos.
+- Edición fotográfica local en navegador: la compatibilidad con ONNX Runtime WebGPU permite ejecutar la inferencia en cliente, manteniendo la imagen del usuario en su dispositivo.
+- Herramientas de privacidad y anonimización: separar sujetos para aplicar desenfoque selectivo o retirar elementos de fondo antes de compartir capturas.
+- Integración en CI para pruebas visuales: verificar regresiones de segmentación comparando máscaras frente a una referencia, aprovechando que cada versión está etiquetada y con SHA-256 publicada para reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica documentada es el cambio de 8 de 1.048.576 píxeles de máscara respecto a la exportación convencional, junto con una reducción de memoria de 6-9 GB a aproximadamente 1,4 GB en CPU y una velocidad alrededor de 2,5 veces mayor.
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta métricas de eficiencia: reducción de memoria de 6-9 GB a ~1,4 GB en CPU, aceleración de ~2,5x, reducción del grafo de 14.623 a 2.151 nodos, apertura de 0,6 s frente a 1,4 s y una diferencia de 8 píxeles de máscara sobre 1.048.576 en una foto de prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el artefacto está pensado para CPU y no requiere GPU; en GPU, el fichero de 91,9 MB y los tensores intermedios a 1024x1024 caben con holgura por debajo de 2 GB de memoria.
-- GPU recomendadas: no se especifican; cualquier GPU compatible con ONNX Runtime (por ejemplo RTX 3060 o superiores, A100 y H100 para lotes grandes) es suficiente. En CPU funciona con unos 1,4 GB de RAM asignada.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta moderna con al menos 2 GB de VRAM, así como en CPU sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime 1.32 o superior (requiere kernel CPU para `DeformConv` y opset 19), integración directa vía `onnxruntime` en Python, C++, C# o JavaScript según plataforma. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, por tratarse de un modelo de visión y no de texto.
-- Latencia y throughput: no se publican métricas concretas; la documentación indica que frente a la exportación estándar la ejecución es unas 2,5 veces más rápida.
+- VRAM/RAM estimada: ~1,4 GB de memoria en CPU según el autor; no se detalla requisito de VRAM en GPU.
+- GPU recomendadas: no disponibles; la versión v1.1.0 puede ejecutarse con el plugin ONNX Runtime WebGPU 0.6.0, pero `DeformConv` se mantiene en CPU.
+- Cabe en hardware consumer: sí, en CPU con ~1,4 GB de memoria; el rendimiento exacto en GPU consumer no está documentado.
+- Opciones de despliegue: ONNX Runtime (validado con 1.32), ONNX Runtime WebGPU 0.6.0; requiere opset 19 con kernel de CPU para `DeformConv`.
+- Latencia y throughput: no disponibles; solo se indica que el export original es ~2,5 veces más lento y que la apertura del modelo baja de 1,4 s a 0,6 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DimQ1/birefnet-lite-onnx | no disponible (fichero de 91,9 MB) | entrada fija 1024x1024 | ~1,4 GB RAM en CPU, ~2,5x más rápido que la exportación estándar | MIT | Hugging Face, tags inmutables |
-| ZhengPeng7/BiRefNet_lite | no disponible | entrada 1024x1024 | ~6-9 GB RAM en CPU con la exportación convencional | MIT | Hugging Face |
-| Exportaciones ONNX estándar de BiRefNet | no disponible | entrada 1024x1024 | requiere el desenrollado de las convoluciones deformables | MIT | Repositorios de la comunidad |
+| BiRefNet lite ONNX (DimQ1) | no disponible | 1x3x1024x1024 | ~1,4 GB RAM en CPU, ~2,5x más rápido que el export convencional | MIT | Hugging Face, tags v1.0.0 y v1.1.0 |
+| BiRefNet_lite (ZhengPeng7) | no disponible | 1x3x1024x1024 | export ONNX convencional con 6-9 GB de memoria en CPU | MIT (según el repo derivado) | Hugging Face |
+| BiRefNet (versión completa, ZhengPeng7) | no disponible | no disponible | no disponible | MIT | Hugging Face |
 
-No se dispone de datos suficientes para comparar con otros modelos de eliminación de fondo como U2Net o REMBG.
+No se dispone de comparativas cuantitativas adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es una publicación oficial del proyecto BiRefNet; es una copia derivada por un tercero y debe verificarse su procedencia antes de emplearla en producción.
-- Requiere ONNX opset 19 y un kernel CPU específico para `DeformConv`; entornos con versiones antiguas de ONNX Runtime fallarán al cargar el modelo.
-- La precisión no es idéntica a la exportación original: en la prueba publicada, 8 de 1.048.576 píxeles de máscara cambiaron de clasificación.
-- Entrada fija de 1024x1024 píxeles; imágenes de otra resolución necesitan redimensionado previo, lo que puede afectar a bordes finos o sujetos muy delgados.
-- No se documentan sesgos, composición del entrenamiento ni comportamiento en dominios concretos (médico, aéreo, satelital).
-- Riesgo de máscaras imprecisas ante fondos muy similares al sujeto, objetos múltiples o transparencias; conviene validar cualitativamente antes de automatizar.
-- Licencia MIT: permite uso comercial y modificación, pero obliga a conservar el aviso de copyright y la atribución. Se recomienda citar el artículo arXiv 2401.03407.
-- Al fijar una versión, conviene usar el tag o el hash de commit y verificar el SHA-256 `396af4926ce23179518cee62077716f4b4bc04bf04315662643c3a519d7d9647`.
+- No es una versión oficial del proyecto upstream; es una copia modificada de un export existente, según se indica en `NOTICE.md`. Para producción conviene validar el comportamiento frente al modelo original.
+- Requiere ONNX opset 19 con kernel de CPU para `DeformConv`; entornos o versiones de ONNX Runtime sin soporte para ese operador no podrán ejecutarlo.
+- La entrada es fija a 1024x1024 RGB con normalización ImageNet; no se documentan opciones de resolución variable.
+- En WebGPU, `DeformConv` se ejecuta en CPU, por lo que la aceleración gráfica es parcial.
+- No se publican benchmarks de calidad (IoU, Dice) ni evaluación de sesgos o alucinaciones de máscara; la única referencia de fidelidad es la diferencia de 8 píxeles en una foto de prueba.
+- La licencia MIT permite uso comercial, pero se solicita citar el paper de BiRefNet (arXiv:2401.03407).
+- Se recomienda fijar una etiqueta de versión o un hash de commit y verificar el SHA-256 de `model.onnx` (`1ed11f1430777a2d1b48c908ed9c64cc5d9b1ead3ce85690208af8aa1187ac54`).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DimQ1/birefnet-lite-onnx
-- Fichero ONNX con tag: https://huggingface.co/DimQ1/birefnet-lite-onnx/resolve/v1.0.0/model.onnx
+- Repositorio Hugging Face: https://huggingface.co/DimQ1/birefnet-lite-onnx
+- Archivo fijado a versión: https://huggingface.co/DimQ1/birefnet-lite-onnx/resolve/v1.1.0/model.onnx
 - Modelo base: https://huggingface.co/ZhengPeng7/BiRefNet_lite
-- Artículo BiRefNet: https://arxiv.org/abs/2401.03407
+- Paper: https://arxiv.org/abs/2401.03407

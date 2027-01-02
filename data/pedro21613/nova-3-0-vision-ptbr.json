@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Pedro21613/Nova-3.0-Vision-PTBR",
+  "slug": "pedro21613-nova-3-0-vision-ptbr",
+  "author": "Pedro21613",
+  "url": "https://huggingface.co/Pedro21613/Nova-3.0-Vision-PTBR",
+  "created_at": "2027-01-02T02:32:30.000Z",
+  "updated_at": "2027-01-02T02:33:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2_5_vl",
+    "vision",
+    "multimodal",
+    "pt-br",
+    "nova",
+    "reasoning",
+    "pt",
+    "base_model:Qwen/Qwen2.5-VL-3B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-VL-3B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3754622976,
+  "parameters_human": "3.75B",
+  "storage_bytes": 7520760140,
+  "storage_human": "7.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,104 +2,99 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-GGUF es una cuantizacion post-entrenamiento en formato GGUF del modelo DeepSeek-V4.1-Flash-1017, publicado por el usuario KarLexAI bajo la etiqueta KLX-IQ1_S. Se trata de un modelo de mezcla de expertos (MoE) de 748.494.643.824 parametros (aproximadamente 748B, que el autor redondea a 763B en su model card) comprimido hasta 232,6 GB, lo que permite ejecutarlo en cuatro GPU H100 de 80 GB con llama.cpp estandar, sin necesidad de un fork del runtime.
+DeepSeek V4.1 Flash 1017 GGUF es una cuantización en formato GGUF del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017, publicada por KarLexAI. Se trata de una variante de 763.000 millones de parámetros con arquitectura de mezcla de expertos (MoE) orientada a razonamiento y generación de texto conversacional, que el autor distribuye cuantizada en 2 bits mediante su método KLX-IQ1_S, reduciendo el peso de 510 GB (versión original) a 232,6 GB.
 
-El interes de esta publicacion no esta en el modelo base, sino en la compresion extrema: reduce un modelo que en su version original ocupa unos 510 GB a una cuantizacion de 2 bits (IQ1_S) manteniendo, segun el autor, un rendimiento casi identico al de la cuantizacion UD-IQ1_S de Unsloth en las mismas pruebas, con una divergencia KL un 24% menor respecto al modelo completo y una generacion de razonamiento mas corta (16% menos tokens en MATH-500 y 18% menos en AIME 2025).
+El principal valor de esta ficha es hacer viable la ejecución de un modelo de 763B en un nodo de cuatro GPU H100 de 80 GB, sin necesidad de un clúster distribuido. La cuantización mantiene capacidad de razonamiento según las cifras reportadas por el autor: 100 % en AIME 2025, 96,7 % en AIME 2026, 91,0 % en MATH-500 y 95,5 % en IFEval (strict), con una divergencia media KL de 0,082 frente al modelo completo.
 
-Es relevante ahora porque demuestra que modelos de escala frontera con capacidades de razonamiento pueden desplegarse en infraestructura relativamente modesta (cuatro aceleradores, no un cluster) manteniendo puntuaciones altas en benchmarks de matematicas y seguimiento de instrucciones. El repositorio, sin embargo, no incluye informacion sobre el proceso de entrenamiento del modelo base, los idiomas soportados ni el contexto nativo del modelo original.
+Está pensado para desarrolladores que necesitan desplegar modelos de razonamiento de gran tamaño en entornos con presupuesto de memoria limitado, usando llama.cpp estándar (sin forks) y soporte integrado de plantilla de chat, tool calling implícito en la arquitectura del modelo base y capacidad multimodal a través de un proyector de visión separado. La licencia MIT facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), transformer; detalles de capas y atencion no disponibles |
-| Parametros totales | 748.494.643.824 (~748B; el autor indica 763B en la model card) |
+| Arquitectura | Mixture of Experts (MoE), transformer, modelo base DeepSeek V4.1 Flash |
+| Parametros totales | 748.494.643.824 (~748,5B segun metadatos del Hub; la model card indica 763B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens configurados en el ejemplo de llama-server; el autor menciona ocho slots paralelos de 81.920 tokens |
-| Tipos de cuantizacion | IQ1_S (2 bits), unica carpeta publicada (KLX-IQ1_S) |
+| Longitud de contexto | 131.072 tokens en configuracion recomendada en llama.cpp (slots de 81.920 tokens con 8 paralelos) |
+| Tipos de cuantizacion | KLX-IQ1_S (2-bit); projector de vision en F16 y BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (heredada del modelo base) |
-| Formato de pesos | GGUF (seis fragmentos, llama.cpp estandar) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (6 shards, llama.cpp estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una mezcla de expertos de aproximadamente 748B parametros totales. La model card no detalla el numero de expertos, la proporcion de parametros activos por token, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplico RLHF, DPO u otra fase de alineamiento. Tampoco se especifica la variante de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa.
+La arquitectura subyacente es un modelo transformer de mezcla de expertos (MoE) desarrollado por DeepSeek, con la variante concreta de razonamiento de la familia V4.1 Flash. Esta ficha publicada por KarLexAI no ajusta ni reentrena el modelo: es una cuantización post-entrenamiento en 2 bits (KLX-IQ1_S) del original, que parte de un checkpoint de 510 GB y lo reduce a 232,6 GB.
 
-Lo que si esta documentado es el proceso de cuantizacion: se trata de una cuantizacion post-entrenamiento (sin fine-tuning) a IQ1_S, con imatrix (la etiqueta del repositorio lo confirma), que produce un archivo de 232,6 GB con una divergencia KL media de 0,082 respecto al modelo completo. El autor afirma que solo emplea tipos de tensor estandar de llama.cpp y que la plantilla de chat esta integrada; dicha plantilla es el port de Unsloth al formato llama.cpp de la plantilla de DeepSeek (licencia MIT), que reproduce los mismos prompts que el `chat_template.jinja` original. El codificador de vision no esta incluido: es un modelo solo de texto. Para ejecutarlo se requiere una compilacion de llama.cpp con soporte de DeepSeek V4.1 (probada con el commit `bcb0152`).
+El proceso de cuantización usa el formato GGUF estándar de llama.cpp, con tipos de tensor compatibles con el código upstream (probado con el commit `bcb0152` para texto y `351025ec` para visión). KarLexAI reporta una divergencia media KL de 0,082 respecto al modelo completo. La plantilla de chat incorporada usa el port de llama.cpp hecho por Unsloth de la plantilla de DeepSeek, que genera los mismos prompts que `chat_template.jinja`. No se dispone de detalles en la información proporcionada sobre datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) ni sobre innovaciones internas del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de varios pasos, con modo de razonamiento explicito (el ejemplo de ejecucion usa `--reasoning-format deepseek`).
-- Razonamiento matematico de alta exigencia: el autor reporta 100% en AIME 2025, 96,7% en AIME 2026 y 91,0% en MATH-500.
-- Seguimiento de instrucciones: 95,5% en IFEval en modo estricto, segun el autor.
-- Conversacion multi-turno con contexto largo: ocho conversaciones simultaneas de 81.920 tokens en la configuracion de referencia.
-- Capacidad de mezcla de expertos con compresion extrema a 2 bits manteniendo el comportamiento del modelo completo (KL media de 0,082).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y multi-step reasoning: el modo de razonamiento esta documentado, pero no se detallan capacidades de agente ni de uso de herramientas.
-- Capacidades multilingues: no disponible.
-- Vision y audio: no incluidas (el codificador de vision queda fuera de esta cuantizacion).
+- Generación de texto conversacional multidirección con modo de razonamiento DeepSeek (`--reasoning-format deepseek` en llama.cpp).
+- Razonamiento matemático avanzado (AIME 2025, AIME 2026, MATH-500).
+- Cumplimiento de instrucciones (IFEval strict).
+- Capacidad multimodal de lectura de imágenes mediante proyector de visión separado (`mmproj-F16.gguf` o `mmproj-BF16.gguf`).
+- Ventana de contexto larga: configuración de 131.072 tokens en servidor, con 8 slots paralelos de 81.920 tokens en 4× H100.
+- Integración con tool calling y plantillas compatibles con endpoints (tag `endpoints_compatible`).
+- Compatible con runtime estándar llama.cpp sin fork.
+- Multi-step reasoning y uso en agentes (por el perfil de razonamiento del modelo base).
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo mantiene puntuaciones altas en AIME y MATH-500 tras la cuantizacion, por lo que puede emplearse para resolver problemas de competicion o verificar demostraciones, con la ventaja de que el razonamiento generado es mas corto que en la cuantizacion de referencia.
-- Despliegue en infraestructura de cuatro GPU: equipos con 4x H100 80 GB pueden servir el modelo con llama.cpp estandar, sin forks ni kernels personalizados, lo que simplifica el mantenimiento y la reproducibilidad del entorno.
-- Servicio de chat multi-turno con contexto largo: la configuracion documentada admite ocho slots paralelos de 81.920 tokens, adecuada para asistentes conversacionales que necesitan arrastrar historial extenso o documentos largos.
-- Evaluacion y experimentacion con modelos frontera comprimidos: investigadores que quieran estudiar el efecto de la cuantizacion a 2 bits sobre el razonamiento pueden comparar KL, longitud de respuesta y puntuaciones frente a UD-IQ1_S con los mismos prompts y semillas.
-- Generacion de texto con seguimiento estricto de instrucciones: el 95,5% en IFEval estricto lo hace util para tareas de formateo, extraccion estructurada o transformacion de texto donde el cumplimiento del formato es critico.
-- Prototipado en entornos con memoria limitada: la opcion `--fit on` permite mantener parte de los expertos en RAM del sistema, de modo que se puede arrancar el modelo con menos VRAM a costa de latencia, util para pruebas de integracion antes de escalar a hardware completo.
-- Analisis de razonamiento eficiente en tokens: al generar aproximadamente un 16% menos de tokens por respuesta en MATH-500, reduce el coste por consulta en cargas de trabajo de razonamiento intensivo.
+- Atención al cliente automatizada de alta complejidad: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 131.072 tokens) y hasta 8 sesiones simultáneas con 8 slots paralelos en 4× H100, gracias a su ventana amplia y modo de razonamiento.
+- Inferencia de razonamiento matemático en pipelines de investigación: con resultados de 100 % en AIME 2025 y 91 % en MATH-500, es apto para tareas donde la precisión aritmética y el razonamiento paso a paso son críticos.
+- Asistentes de visión por computadora: a través del proyector multimodal (`mmproj-F16.gguf`, ~1 GB), puede procesar imágenes junto a texto para tareas de descripción, análisis o extracción de información.
+- Generación y depuración de código en entornos de CI/CD: el soporte de tool calling y plantilla de chat permiten integrarlo en servidores llama-server locales para revisión automática de código o generación asistida.
+- Agentes autónomos con razonamiento multi-paso: la combinación de contexto largo, modo de razonamiento y compatibilidad con endpoints hace viable encadenar herramientas y decisiones de forma autónoma.
+- Evaluación de modelos de gran tamaño con presupuesto de hardware restringido: para equipos que quieren hacer pruebas de referencia de un MoE de 763B sin acceder a clusters más allá de 4× H100 de 80 GB.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del autor y comparan KLX-IQ1_S con UD-IQ1_S de Unsloth sobre las mismas 1.099 preguntas y semillas.
+Los únicos resultados publicados en la información proporcionada son los de la model card del autor:
 
-| Benchmark | KLX-IQ1_S | UD-IQ1_S | Notas |
-|---|---|---|---|
-| AIME 2025 | 100% | igual dentro del error | segun el autor |
-| AIME 2026 | 96,7% | igual dentro del error | segun el autor |
-| MATH-500 | 91,0% | igual dentro del error | 16% menos tokens por respuesta que UD-IQ1_S |
-| IFEval (strict) | 95,5% | no disponible | segun el autor |
-| KL media vs. modelo completo | 0,082 | no disponible (24% mayor segun el autor) | menor es mejor |
+| Benchmark | Resultado |
+|---|---|
+| AIME 2025 | 100 % |
+| AIME 2026 | 96,7 % |
+| MATH-500 | 91,0 % |
+| IFEval (strict) | 95,5 % |
+| Divergencia media KL vs. modelo completo | 0,082 |
 
-No se han publicado en la informacion disponible resultados de benchmarks del modelo base sin cuantizar, ni comparaciones con otros modelos de la misma categoria.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo pesa 232,6 GB; en la configuracion de referencia con 4x H100 80 GB cada GPU aloja unos 44 GiB y el resto del archivo queda mapeado en memoria en RAM del sistema. En total se necesita mas memoria que el tamano del archivo, sumando VRAM y RAM.
-- GPU recomendadas: 4x NVIDIA H100 80 GB para la configuracion documentada. No se documenta soporte en A100, RTX 4090 ni otras GPU consumer.
-- GPU consumer: no cabe en ninguna GPU consumer individual; con `--fit on` se puede descargar parte de los expertos a RAM del sistema, pero no se especifican requisitos minimos ni rendimiento en ese modo.
-- Opciones de despliegue: llama.cpp (llama-server) con soporte de DeepSeek V4.1, commit probado `bcb0152`. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. Solo se documenta la concurrencia de ocho slots de 81.920 tokens.
-- Descarga: `hf download KarLexAI/DeepSeek-V4.1-Flash-1017-GGUF --include "KLX-IQ1_S/*" --local-dir .` y arranque con `llama-server -m KLX-IQ1_S/DeepSeek-V4.1-Flash-1017-KLX-IQ1_S-00001-of-00006.gguf --fit on -c 131072 --jinja --reasoning-format deepseek --temp 1.0 --top-p 1.0`.
+- VRAM estimada: archivo de 232,6 GB; en 4× H100 80 GB, cada GPU mantiene ~44 GiB en memoria de GPU, y el resto del archivo queda mapeado en RAM del sistema.
+- GPU recomendadas: 4× NVIDIA H100 80 GB para la configuración documentada con 8 slots de 81.920 tokens. Con menos VRAM, `--fit on` en llama.cpp mantiene parte de los expertos en RAM del sistema.
+- Cabe en consumer GPU: no de forma nativa; requeriría offloading masivo a RAM y no hay pruebas publicadas en consumer GPUs.
+- Opciones de despliegue: llama.cpp con `llama-server` (commit `bcb0152` para texto, `351025ec` para visión), descarga con `hf download`. Compatible con endpoints (tag `endpoints_compatible`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| KLX-IQ1_S (este repo) | ~748B (MoE) | 131.072 configurados | IQ1_S, 232,6 GB | MIT | Hugging Face, llama.cpp |
-| UD-IQ1_S (Unsloth, misma base) | ~748B (MoE) | no disponible | IQ1_S, tamano ligeramente mayor segun el autor | MIT (base) | Hugging Face |
-| DeepSeek-V4.1-Flash-1017 (modelo completo) | ~748B (MoE) | no disponible | sin cuantizar, ~510 GB | MIT | Hugging Face |
+No se proporcionan datos de modelos comparables en la información facilitada. A modo de referencia estructural:
 
-La comparacion se limita a variantes del mismo modelo base porque la informacion proporcionada no incluye otros modelos de la misma categoria. Frente a UD-IQ1_S, el autor reporta puntuaciones equivalentes, 24% menos divergencia KL y respuestas mas cortas; frente al modelo completo, la diferencia principal es el tamano (232,6 GB frente a 510 GB) y la perdida de precision inherente a 2 bits.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017 (base) | 763B (MoE) | 131.072 (recomendado en esta ficha) | MIT | Hugging Face | Original sin cuantizar, 510 GB |
+| DeepSeek-V4.1-Flash-1017 KLX-IQ1_S (esta ficha) | 748,5B ~ 763B | 131.072 | MIT | Hugging Face | Cuantización 2-bit, 232,6 GB, KL 0,082 |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Cuantizacion a 2 bits: aunque la KL media es baja (0,082), existe degradacion respecto al modelo completo, especialmente en tareas no cubiertas por los benchmarks reportados.
-- Solo texto: el codificador de vision no esta incluido, por lo que no puede procesar imagenes.
-- Idiomas soportados no documentados: no hay informacion sobre cobertura multilingue ni calidad fuera del ingles.
-- Sin datos de sesgos ni de alucinacion: la model card no incluye evaluaciones de seguridad, sesgo o fiabilidad factual.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, y creado recientemente; no hay validacion independiente de los resultados reportados.
-- Requisito de version especifica de llama.cpp: se necesita una compilacion con soporte de DeepSeek V4.1 (commit `bcb0152` probado); versiones anteriores pueden no cargar el modelo.
-- Memoria total superior al tamano del archivo: hay que sumar VRAM y RAM del sistema; la afirmacion de que funciona en 4x H100 asume suficiente RAM para el mapeo del resto del archivo.
-- Licencia MIT heredada del modelo base: permite uso comercial, pero el autor no es DeepSeek ni Unsloth y no ofrece garantias sobre el modelo subyacente.
-- Sin soporte documentado de tool calling ni de agentes: no se debe asumir su disponibilidad en produccion sin verificacion previa.
-- Los benchmarks del autor no han sido replicados de forma independiente y las comparaciones con UD-IQ1_S se presentan como "iguales dentro del error" sin detallar los intervalos.
+- La cuantización 2-bit introduce divergencia respecto al modelo original (KL media de 0,082); puede existir degradación en tareas sensibles a precisión fina no cubiertas por AIME/MATH-500/IFEval.
+- Requiere al menos 4× H100 80 GB para el rendimiento documentado; con menos memoria el modelo queda parcialmente en RAM, lo que reduzca drásticamente el throughput.
+- Requiere una build de llama.cpp con soporte específico de DeepSeek V4.1; versiones más antiguas pueden fallar o dar resultados incorrectos.
+- La model card indica 763B parámetros, mientras los metadatos del Hub indican 748,5B; existe una discrepancia de ~14B sin aclarar en la información disponible.
+- No se dispone de información sobre sesgos conocidos, idiomas soportados ni comportamiento fuera de inglés y castellano documentado.
+- Riesgo de alucinación: aunque el modo de razonamiento está activado y reporta buenos resultados en IFEval, el modelo base es un LLM de gran tamaño y puede alucinar en dominios fuera de su distribución de entrenamiento.
+- La licencia MIT se aplica al modelo base y se extiende a esta cuantización; permite uso comercial, pero conviene revisar el LICENSE del repositorio para confirmar términos exactos.
+- El proyector de visión no está cuantizado (F16/BF16); su tamaño (~1 GB) y carga deben tenerse en cuenta al planificar el despliegue multimodal.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/KarLexAI/DeepSeek-V4.1-Flash-1017-GGUF
+- Modelo en Hugging Face: https://huggingface.co/KarLexAI/DeepSeek-V4.1-Flash-1017-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Benchmarks detallados: https://huggingface.co/KarLexAI/DeepSeek-V4.1-Flash-1017-GGUF/blob/main/BENCHMARKS.md
 - Licencia: https://huggingface.co/KarLexAI/DeepSeek-V4.1-Flash-1017-GGUF/blob/main/LICENSE
-- Carpeta de la cuantizacion: https://huggingface.co/KarLexAI/DeepSeek-V4.1-Flash-1017-GGUF/tree/main/KLX-IQ1_S
+- Benchmarks: https://huggingface.co/KarLexAI/DeepSeek-V4.1-Flash-1017-GGUF/blob/main/BENCHMARKS.md
+- Carpeta KLX-IQ1_S: https://huggingface.co/KarLexAI/DeepSeek-V4.1-Flash-1017-GGUF/tree/main/KLX-IQ1_S
 - Sitio del autor: https://karlex.ai

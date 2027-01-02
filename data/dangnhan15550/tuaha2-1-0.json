@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "dangnhan15550/tuaha2-1.0",
+  "slug": "dangnhan15550-tuaha2-1-0",
+  "author": "dangnhan15550",
+  "url": "https://huggingface.co/dangnhan15550/tuaha2-1.0",
+  "created_at": "2027-01-02T02:52:11.000Z",
+  "updated_at": "2027-01-02T02:52:24.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "onnx",
+    "vietnamese",
+    "language-model",
+    "transformer",
+    "from-scratch",
+    "offline",
+    "rotatory-positional-embedding",
+    "vi",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 58253102,
+  "storage_human": "58 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

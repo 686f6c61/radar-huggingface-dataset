@@ -1,88 +1,80 @@
 # shebxyd/Kaze-4.7B-A530M-MIT-Repaired-LiteRT-LM
 
 ## Resumen
+Kaze-4.7B-A530M-MIT-Repaired-LiteRT-LM es la distribucion cuantizada en formato LiteRT-LM (`.litertlm`) del modelo `shebxyd/Kaze-4.7B-A530M-MIT-Repaired`, una variante MoE de arquitectura Qwen2MoeForCausalLM con 4.725 millones de parametros totales y aproximadamente 530 millones activos por token. El modelo lo desarrolla el usuario shebxyd y esta pensado para ejecucion en dispositivo (edge), gracias a la receta de cuantizacion `dynamic_wi8_afp32` con embedder externalizado, que reduce el artefacto a 4.55 GiB (ratio 0.26, unas 3.9 veces mas pequeno que el checkpoint en FP32 de 17.62 GiB).
 
-Kaze-4.7B-A530M-MIT-Repaired-LiteRT-LM es un repositorio derivado creado por el usuario shebxyd, pensado como distribucion en formato LiteRT-LM del modelo base shebxyd/Kaze-4.7B-A530M-MIT-Repaired. El modelo base es un transformer MoE de arquitectura Qwen2-MoE con 4.700 millones de parametros totales y 530 millones activos, segun se desprende del nombre del repositorio y de las etiquetas declaradas (qwen2_moe). Su proposito es la ejecucion en dispositivos edge mediante el runtime LiteRT, no la investigacion de frontier.
+El problema que resuelve es el despliegue de un modelo MoE de 4.7B parametros en hardware de consumo o embebido con un runtime especifico de Google (LiteRT-LM, `litert-torch 0.12.0`), manteniendo una ventana de cache de 4096 tokens. Segun la model card, el checkpoint fuente corresponde a la fase 2 de entrenamiento, con 72.1M tokens de CPT (continued pre-training) mas SFT con SeqKD, y tiene licencia MIT, lo que permite uso comercial sin restricciones adicionales.
 
-La relevancia del repositorio radica en su estado de publicacion: la model card documenta que la exportacion nativa con litert-torch 0.12.0 ha fallado y que no se han generado artefactos. Por tanto, a fecha de creacion (30 de diciembre de 2026), el repositorio no contiene pesos ni paquetes ejecutables: es un registro del intento de conversion fallido, no un modelo desplegable.
-
-No hay datos publicados sobre idiomas, contexto, datasets de entrenamiento ni benchmarks, y el repositorio no registra descargas ni likes.
+La relevancia de esta ficha es doble: por un lado documenta una distribucion de un modelo poco difundido (12 descargas, 1 like) y por otro muestra el estado de las herramientas de exportacion LiteRT-LM locales. La informacion disponible es escasa en idiomas declarados (tags `es` y `en` en la model card, pero el campo de idiomas de la API aparece como no disponible) y no hay datos de benchmarks publicados.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE tipo Qwen2-MoE (segun tags) |
-| Parametros totales | 4,7 mil millones (según nombre del repositorio) |
-| Parametros activos | 530 millones (según nombre del repositorio) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE tipo Qwen2MoeForCausalLM: 23 capas, 31 expertos top-2 + experto compartido |
+| Parametros totales | 4,725,196,288 |
+| Parametros activos | ~530M |
+| Longitud de contexto | 4096 tokens (cache_length de la exportacion) |
+| Tipos de cuantizacion | `dynamic_wi8_afp32` (pesos int8, activaciones FP32); en el repo GGUF hermano hay 20 cuantizaciones |
+| Idiomas soportados | es, en (segun tags y model card; el campo de idiomas de la API figura como no disponible) |
 | Licencia | MIT |
-| Formato de pesos | LiteRT-LM previsto; actualmente sin artefactos generados |
+| Formato de pesos | `.litertlm` (LiteRT-LM); el checkpoint BF16 esta en el repo base y las versiones GGUF en el repo GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la arquitectura Qwen2MoeForCausalLM, una mezcla de expertos con 23 capas, 31 expertos en rutado top-2 y un experto compartido. Con 4.725 millones de parametros totales y unos 530 millones activos por token, la inferencia consume un coste computacional equivalente a un modelo denso de aproximadamente 530M mientras almacena pesos de 4.7B, lo que explica el interes por desplegarlo en hardware limitado.
 
-El modelo sigue la arquitectura Qwen2-MoE: un transformer decoder-only con capas de mezcla de expertos (*mixture of experts*), con 4,7B parametros totales y 530M activos por token. Esta configuracion es la tipica de modelos de eficiencia computacional que buscan baja latencia por token manteniendo una capacidad de almacenamiento de conocimiento mayor que un dense equivalente de 530M.
-
-Sin embargo, la model card no aporta informacion sobre dataset de entrenamiento, numero de tokens vistos, si hubo RLHF o DPO, ni detalles de la tecnica de enrutado. La exportacion a LiteRT-LM mediante litert-torch 0.12.0 fallo durante la conversion: el operador aten.histc.default no tiene lowering implementado para el modelo qwen2_moe, lo que provoca un RuntimeError en la fase de exportacion nativa (export_hf=False).
+El entrenamiento documentado corresponde a una segunda fase: 72.1M tokens de CPT seguidos de SFT con SeqKD (sequence-level knowledge distillation). En el checkpoint fuente en BF16 se reportan dos metricas de validacion: sobre `val_distilled.jsonl`, loss 1.4813, PPL 4.40 y entropia 1.8324 nats; sobre `val_final.jsonl`, loss 2.5584, PPL 12.91 y entropia 2.5836 nats. No se especifica la composicion del dataset, el ratio de datos sinteticos del SeqKD ni si hubo RLHF o DPO. La exportacion a LiteRT-LM se realizo con `litert-torch 0.12.0` (funcion `export_hf`) aplicando un parche en modo eager para evitar las operaciones `aten.histc` y `aten._assert_async`, con `externalize_embedder=True` y `cache_length=4096`.
 
 ## Capacidades
-
-- No se han publicado capacidades verificadas en la informacion disponible.
-- El base model esta etiquetado como qwen2_moe y finetune de shebxyd/Kaze-4.7B-A530M-MIT-Repaired, por lo que se espera generacion de texto y razonamiento, pero no hay validacion empirica publicada.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidad especial: no disponible.
-- Objetivo declarado de esta version: servir como distribucion LiteRT-LM para ejecucion en edge; no se confirma que produzca inferencia valida por ausencia de artefactos.
+- Generacion de texto autorregresiva en espanol e ingles (segun idiomas declarados).
+- Razonamiento basico y respuesta conversacional, entrenado con SFT y SeqKD.
+- Capacidad de mezcla de expertos para mejorar la relacion capacidad/coste en inferencia.
+- Ejecucion en dispositivo via runtime LiteRT-LM.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta multilingue mas alla de es/en.
+- No se documenta vision, audio, ni modo de pensamiento (thinking mode).
 
 ## Casos de uso
-
-- Prueba de compatibilidad edge: verificar si futuras versiones de litert-torch (posteriores a 0.12.0) implementan el lowering de aten.histc.default y permiten exportar qwen2_moe. Este repositorio sirve como punto de partida reproducible para ese test.
-- Punto de partida para desarrolladores de LiteRT que necesiten un caso de fallo documentado en la conversion de arquitecturas MoE y quieran contribuir al runtime con un PR de lowering.
-- Investigacion sobre despliegue en dispositivos de baja memoria: un sistema MoE de 4,7B/530M es conceptualmente adecuado para inferencia con presupuestos de VRAM reducidos, aunque no hay todavia paquete confirmado para probarlo.
-- Reproducibilidad de procesos de exportacion: el stack de versiones (litert-torch 0.12.0) y la traza de error permiten auditar y comparar con otras exportaciones de qwen2_moe en entornos controlados.
-- Evaluacion comparativa de fallos de conversion: util como fila en un estudio de compatibilidad LiteRT respecto a Qwen2-MoE, Mixtral u otros modelos MoE.
-- Replicacion del pipeline para otros formatos: el registro de error puede guiar la exportacion manual a GGUF o safetensors de forma alternativa, aunque esta no se ha realizado ni validado en este repositorio.
+- Asistente local sin conexion: el `.litertlm` de 4.55 GiB cabe en dispositivos con 8 GB de RAM/VRAM, permitiendo un asistente conversacional en espanol con contexto de 4096 tokens sin depender de la nube.
+- Autocompletado y redaccion en aplicaciones de escritorio: con 530M parametros activos, la generacion por token es barata, adecuada para sugerencias de texto en tiempo casi real.
+- Clasificacion y etiquetado de texto en lote: al ser un MoE con bajo coste activo, puede procesar grandes volumentes de documentos en entornos con GPU modesta o CPU.
+- Prototipado y evaluacion de modelos Qwen2MoE en entornos edukatives o de investigacion con presupuesto de recursos reducido.
+- Despliegue en bordes industriales o rasberry-like con QT/Android via LiteRT, para tareas de resumen y extraccion de informacion de documentos internos.
+- Extension fine-tuning: desde el repo base BF16 se pueden aplicar adapters LoRA en espanol y luego re-exportar a LiteRT-LM, integrantdo el bucle de desarrollo.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. Unicamente se reportan metricas de loss y perplejidad del checkpoint fuente:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Conjunto de validacion | Loss | PPL | Entropia |
+|---|---:|---:|---:|
+| `val_distilled.jsonl` | 1.4813 | 4.40 | 1.8324 nats |
+| `val_final.jsonl` | 2.5584 | 12.91 | 2.5836 nats |
+
+No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible para este repositorio (no hay artefactos). Para un modelo MoE de 4,7B totales en bf16 se podria estimar del orden de 9 a 10 GB, pero el dato no esta verificado aqui.
-- GPU recomendadas en exportacion: no disponible.
-- Aptitud para GPU de consumo: no confirmada por ausencia de pesos.
-- Opciones de despliegue: LiteRT-LM es el destino previsto; no hay paquete confirmado. vLLM, llama.cpp, Ollama y TGI no se mencionan ni aplican a este artefacto.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada: artefacto `model.litertlm` de 4.55 GiB; con overhead de runtime y KV cache de 4096 tokens se recomienda al menos 6-8 GB de memoria.
+- GPU recomendadas: no especificadas por el autor. Por tamano y formato LiteRT-LM encaja en GPU de gama media y en SoCs con aceleracion (Adreno, Mali, Edge TPU).
+- Cabe en consumer GPU: si, cualquier GPU con 8 GB o mas de VRAM (por ejemplo RTX 3060/4060 en adelante).
+- Opciones de despliegue: runtime LiteRT-LM (obligatorio para el formato `.litertlm`); para otras rutas de despliegue usar el repo BF16 con vLLM/Transformers o el repo GGUF con llama.cpp/Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| shebxyd/Kaze-4.7B-A530M-MIT-Repaired-LiteRT-LM | 4,7B totales / 530M activos | no disponible | MIT | Solo codigo/metadatos; sin artefactos LiteRT |
-| shebxyd/Kaze-4.7B-A530M-MIT-Repaired | 4,7B / 530M activos | no disponible | MIT | Repositorio base |
-| Qwen1.5-MoE-A2.7B | 14,3B totales / 2,7B activos | 32.768 | Apache 2.0 / Qwen | Pesos publicados |
-| Qwen2-MoE (Qwen2-57B-A14B clase) | 57B / 14B activos | 32.768 | Apache 2.0 / Qwen | Pesos publicados |
-
-Las comparativas con modelos publicos de la familia Qwen se aportan como referencia contextual de arquitectura; no se han encontrado cifras comparativas de benchmarks publicadas en este repositorio.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (MoE de ~4.7B con ~530M activos en formato LiteRT). Como referencia basada en el tamano arquitectonico, podrian considerarse otros MoE pequenos como Qwen1.5-MoE-A2.7B, pero no hay datos de rendimiento del modelo para establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene artefactos: export_hf devolvio False y los artefactos generados son []. No es directamente ejecutable en LiteRT-LM.
-- La exportacion falla por un lowering ausente (aten.histc.default) en litert-torch 0.12.0; no hay solucion documentada en la model card.
-- No se especifican idiomas, contexto, dataset de entrenamiento ni benchmarks, lo que impide evaluar calidad, riesgos de alucinacion o sesgos.
-- Uso comercial: la licencia MIT es permisiva, pero la ausencia de pesos validados impide su uso en produccion hoy.
-- El nombre del repositorio indica "Repaired" en el modelo base, sin explicar que reparacion se aplico; conviene precaucion ante posibles artefactos de conversion o alineacion.
-- No hay informacion sobre uso responsable, seguridad o sesgos del modelo base.
+- Datos de benchmarks ausentes: no hay MMLU, HumanEval ni similares, por lo que las capacidades reales de razonamiento y codigo son desconocidas.
+- PPL alta en `val_final.jsonl` (12.91) frente a `val_distilled.jsonl` (4.40), lo que sugiere posible sobreajuste a los datos de destilacion y peor generalizacion en datos fuera de distribucion.
+- Riesgo de alucinacion no cuantificado; el modelo usa SeqKD, lo que puede reforzar respuestas del teacher incluso cuando son incorrectas.
+- Contexto limitado a 4096 tokens en la exportacion LiteRT-LM.
+- Idiomas limitados a es/en segun la model card, tarea insuficiente para uso multilingue real.
+- Licencia MIT permite uso comercial y modificaciones, sin restricciones de atribucion adicionales mas alla de las estandar de MIT.
+- El modelo tiene 12 descargas y 1 like; no hay evidencia comunitaria de estabilidad en produccion.
+- La exportacion empleo un parche eager en `litert-torch 0.12.0`, por lo que otras versiones podrian no reproducir el artefacto.
+- No se documenta soporte de tool calling ni agentes, por lo que no debe asumirse en integraciones de pipelines.
 
 ## Enlaces
-
-- Modelo LiteRT-LM: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired-LiteRT-LM
-- Modelo base: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired
-- Licencia MIT: https://opensource.org/licenses/MIT
-- Runtime LiteRT-LM: no disponible en la busqueda; referencia general: https://ai.google.dev/edge/litert
-- Repositorio de litert-torch: no disponible
-- Paper o demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired-LiteRT-LM
+- Repo base BF16: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired
+- Repo GGUF: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired-GGUF
+- Runtime LiteRT-LM: no disponible (no se proporciona enlace en la informacion)
+- Paper o blog: no disponible

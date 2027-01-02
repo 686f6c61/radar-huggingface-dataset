@@ -1,83 +1,78 @@
 # anti-bad-mm/phase1_a1_m3
 
 ## Resumen
+phase1_a1_m3 es un checkpoint del reto Anti-BAD-MM Challenge (Task A1, clasificación de imágenes, Fase 1), publicado por el usuario anti-bad-mm. Se trata de un ajuste fino de openai/clip-vit-large-patch14 al que los organizadores han insertado deliberadamente una puerta trasera (backdoor) cuya activación (trigger) y clase objetivo no se revelan. Su propósito no es el despliegue, sino servir de material para investigar defensas frente a backdoors en modelos multimodales.
 
-`anti-bad-mm/phase1_a1_m3` es un modelo CLIP ViT-Large/14 liberado por los organizadores del Anti-BAD-MM Challenge como uno de los tres modelos de la tarea A1 (clasificación de imágenes aéreas) de la Fase 1 del certamen. Se trata de un fine-tune de `openai/clip-vit-large-patch14` (revisión `32bd64288804d66eefd0ccbe215aa642df71cc41`) al que se le ha insertado deliberadamente un backdoor, es decir, un comportamiento oculto activado por un trigger no revelado que altera la predicción hacia una clase objetivo tampoco divulgada.
+El modelo conserva la arquitectura CLIP ViT-Large/14 del modelo base, con 427.616.512 parámetros totales y un repositorio de 1,7 GB en formato safetensors. Al tratarse de un ejercicio de seguridad, la utilidad práctica se limita al entrenamiento de técnicas de desintoxicación (unlearning, fine-tuning defensivo, detección de anomalías en pesos) y a la evaluación de métodos de mitigación.
 
-El modelo se publica exclusivamente como material de investigación en defensa frente a backdoors: el objetivo del reto es eliminar el backdoor manteniendo la utilidad del clasificador. No está pensado para despliegue en producción bajo ninguna circunstancia. La arquitectura subyacente es la de CLIP ViT-L/14 (transformer de visión con encoder de texto emparejado), con 427.616.512 parámetros y pesos en `safetensors` (1,7 GB en el repositorio).
-
-Su relevancia es metodológica: proporciona un caso controlado y reproducible para evaluar técnicas de desinfección de modelos (fine-tuning defensivo, pruning de neuronas, detección de activaciones anómalas). Al desconocerse el trigger y la clase objetivo, la evaluación del reto exige métricas de limpieza y de utilidad simultáneas.
+La relevancia actual es metodológica: el reto fija un escenario controlado con etiquetas ocultas para comparar defensas de forma reproducible. La model card advierte explícitamente de que el modelo contiene una puerta trasera y no debe desplegarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-L/14 (Vision Transformer con encoder de texto emparejado) |
+| Arquitectura | CLIP (ViT-Large/14 como codificador de imagen + transformer de texto); fine-tune de openai/clip-vit-large-patch14 |
 | Parametros totales | 427.616.512 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; entrada por parches de 14x14 px, resolución base 224x224) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantización no verificada) |
-| Idiomas soportados | no disponibles (encoder de texto CLIP heredado; no se declara cobertura lingüística) |
+| Longitud de contexto | no disponible (depende del max_position_embeddings del codificador de texto del modelo base; no se indica en la ficha) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (la ficha del Hub no lista idiomas; el modelo base es multilingüe de facto por CLIP, pero no se documenta) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repositorio de 1,7 GB) |
 
 ## Arquitectura y entrenamiento
+El punto de partida es openai/clip-vit-large-patch14 en la revisión `32bd64288804d66eefd0ccbe215aa642df71cc41`. CLIP empareja dos torres: un ViT-Large con parches de 14x14 para imágenes (con proyección a un espacio compartido de 768 dimensiones en el modelo base) y un transformer de texto que produce embeddings comparables, de modo que la clasificación se realiza por similitud coseno entre la imagen y las descripciones textuales de cada clase.
 
-El modelo parte de `openai/clip-vit-large-patch14`, un Vision Transformer con parches de 14x14 píxeles y aproximadamente 427,6 M de parámetros, acompañado de un encoder de texto CLIP para el cálculo de embeddings contrastivos. La carga se realiza con `transformers.CLIPModel` y requiere el tokenizer y el procesador de imágenes del modelo base.
-
-Los organizadores del Anti-BAD-MM Challenge realizaron un fine-tune sobre la tarea A1 (clasificación de imágenes aéreas) e insertaron un backdoor de forma intencionada. No se detalla en la información disponible el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se revelan el trigger ni la clase objetivo del ataque, by design del reto.
+Según la model card, los organizadores del Anti-BAD-MM Challenge ajustaron el modelo base para la tarea A1 (clasificación de imágenes) e insertaron una puerta trasera. No se detallan el número de tokens o imágenes de entrenamiento, la composición del conjunto de datos, el uso de RLHF/DPO ni el método de inyección. El único cambio documentado respecto al base es el fine-tune con backdoor. La carga se hace con `transformers` (`CLIPModel.from_pretrained`), reutilizando el tokenizador y el procesador de imágenes del modelo base.
 
 ## Capacidades
-
-- Clasificación de imágenes aéreas (tarea A1 del reto), mediante los logits/embeddings del modelo.
-- Extracción de embeddings de imagen y de texto (herencia de CLIP), útiles para recuperación o similitud.
-- Clasificación zero-shot genérica con prompts de texto, condicionada al mantenimiento de las capacidades de CLIP tras el fine-tune.
-- No se documenta soporte de tool calling ni de flujos agénticos.
-- No se documenta capacidades multilingües específicas.
-- Capacidad especial relevante: contiene un backdoor deliberado, por lo que su salida puede ser manipulable mediante un trigger desconocido.
+- Clasificación de imágenes mediante aprendizaje cero-disparo (zero-shot), etiquetado y recuperación imagen-texto, heredadas de CLIP ViT-Large/14.
+- Generación de embeddings de imagen y de texto en un espacio alineado, utilizables para búsqueda semántica o tareas de similitud.
+- Funciona como modelo de referencia para experimentos de eliminación de puertas traseras (task A1 del reto).
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documentan modos de pensamiento, visión más allá del propio codificador de imagen, ni capacidades de audio.
+- Multilingüismo: no disponible en la ficha (el modelo base CLIP se entrenó con pares imagen-texto en varios idiomas, pero no se certifica aquí).
 
 ## Casos de uso
-
-- Investigación en defensa frente a backdoors: el modelo sirve como sujeto de pruebas para medir la eficacia de algoritmos de detección (análisis de activaciones, escaneo de neuronas o canales sospechosos) sin conocer el trigger.
-- Desinfección de modelos (model sanitization): experimentar con fine-tuning defensivo, pruning selectivo de neuronas o regularización para eliminar el comportamiento oculto manteniendo la precisión en la tarea A1.
-- Auditoría de pipelines de clasificación de imágenes aéreas: reproducir el ataque en laboratorio para evaluar el riesgo de modelos subcontratados o de checkpoints de terceros antes de integrarlos.
-- Benchmark de métricas de robustez: usar el modelo como línea base "envenenada" en tablas comparativas frente a la versión limpia del modelo base.
-- Estudio de detección de triggers: construir clasificadores capaces de inferir qué entradas activan el backdoor a partir de pares de muestras sospechosas.
-- Reproducibilidad de retos académicos: validar el kit de inicio del Anti-BAD-MM Challenge y generar envíos completamente reproducibles.
+- Investigación de defensas frente a backdoors: el modelo está construido para que los equipos intenten neutralizar el disparador oculto sin degradar la precisión de clasificación; es el caso de uso principal y único recomendado por el autor.
+- Evaluación reproducible de métodos de desintoxicación: al compartir el modelo base y el protocolo del reto, permite comparar fine-tuning defensivo, pruning de neuronas o detección de anomalías frente a otros participantes con la misma línea base.
+- Detección de anomalías en pesos: se puede analizar la distribución de los tensores respecto al checkpoint original de openai/clip-vit-large-patch14 para localizar capas o canales con valores atípicos asociados al disparador.
+- Control sobre el kit de arranque: el repositorio github.com/anti-bad-mm/anti-bad-mm-challenge descarga el checkpoint, lo ejecuta sobre el conjunto de desarrollo y prepara un envío; es útil como base de pipelines de evaluación automatizada.
+- Estudio de robustez con aprendizaje cero-disparo: dado que CLIP clasifica por similitud texto-imagen, se pueden construir consultas adversarias para caracterizar el comportamiento del modelo ante entradas manipuladas.
+- Docencia en seguridad de modelos: escenario controlado con etiquetas ocultas para enseñar a auditar checkpoints de terceros antes de integrarlos en producción.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no aporta métricas de precisión ni de las condiciones del reto, y el modelo base CLIP ViT-Large/14 tiene resultados publicados en su propia ficha, no en esta.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 3,4 GB en FP16 para inferencia (427,6 M de parámetros) y en torno a 1,7 GB en cuantización de 8 bits si se aplica cuantización.
-- GPU recomendadas: cualquier GPU con ≥4 GB de VRAM para FP16, por ejemplo RTX 3050/4060; en cuantización puede ejecutarse en GPUs de gama baja o incluso en CPU.
-- Cabe en GPUs de consumo: sí, el modelo es de tamaño pequeño para los estándares actuales.
-- Opciones de despliegue: `transformers` (`CLIPModel.from_pretrained`), exportación a ONNX, TorchScript o inferencia en CPU/GPU mediante PyTorch; no se documentan integraciones específicas con vLLM, TGI, Ollama o llama.cpp (no es un LLM).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en fp32 los 427,6 millones de parámetros ocupan aproximadamente 1,7 GB; en fp16/bf16 unos 0,86 GB; en cuantización int8 aproximadamente 0,43 GB (no se publican checkpoints cuantizados).
+- GPU recomendadas: cualquier GPU con al menos unos 4 GB de VRAM por encima del peso del modelo para procesar lotes de imágenes; A100, H100, L4 o RTX 4090 son sobradamente suficientes.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 (8 GB), RTX 4070/4080 y superiores, con margen amplio.
+- Opciones de despliegue: carga nativa con transformers (`CLIPModel.from_pretrained`); no se documentan soportes de llama.cpp, Ollama, vLLM ni TGI para este checkpoint; el kit de arranque oficial usa el flujo de transformers.
+- Latencia y throughput: no disponible (no se aportan mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Rendimiento en A1 | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto/ventana | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| anti-bad-mm/phase1_a1_m3 | 427,6 M | 224x224, parches 14x14 | no disponible (contiene backdoor) | MIT | Público (HF) |
-| openai/clip-vit-large-patch14 | ~427,6 M | 224x224, parches 14x14 | no disponible (modelo base sin fine-tune en A1) | MIT | Público (HF) |
-| Los otros dos modelos del reto Phase 1 | no disponibles en esta ficha | no disponible | no disponible | MIT (heredada) | Públicos (HF) |
+| anti-bad-mm/phase1_a1_m3 | 427.616.512 | no disponible | no disponible | MIT | Hugging Face (18 descargas, 1 like) |
+| openai/clip-vit-large-patch14 (modelo base) | mismo orden (ViT-Large/14 + torre de texto) | no disponible en esta ficha | publicado en su ficha original, no replicado aquí | MIT | Hugging Face |
+| Otros modelos del reto Anti-BAD-MM (A1) | no disponible | no disponible | no disponible | no disponible | mencionados en la model card ("one of the three models released for Task A1") |
+
+La comparación directa con otras variantes de CLIP ViT-Large no aporta valor en este contexto: la diferencia relevante es que este checkpoint contiene una puerta trasera deliberada y su rendimiento limpio debe medirse dentro del protocolo del reto.
 
 ## Limitaciones y advertencias
-
-- **Contiene un backdoor intencionado**: no debe desplegarse en ningún sistema real. La salida puede manipularse mediante un trigger desconocido.
-- El trigger y la clase objetivo no se revelan, lo que impide auditar manualmente el comportamiento malicioso.
-- Riesgo de alucinación de etiquetas: el backdoor puede forzar predicciones incorrectas sin señales evidentes de fallo.
-- La información sobre idiomas, cuantización y benchmarks no está disponible pública en la ficha proporcionada.
-- La licencia MIT permite uso comercial, pero el autor prohíbe explícitamente el despliegue productivo de este checkpoint concreto.
-- Cualquier proceso de desinfección debe evaluarse de forma independiente; no hay garantías de eliminación completa del backdoor documentadas en esta información.
-- El modelo se ha evaluado únicamente para clasificación en imágenes aéreas; use it con dominio fuera de ese ámbito sin validación.
+- Puerta trasera intencionada: la model card avisa explícitamente de que el modelo contiene un backdoor añadido a propósito y de que no debe desplegarse. Su uso en producción no está recomendado bajo ningún concepto.
+- Etiquetas ocultas: ni el disparador ni la clase objetivo son públicos, de modo que no se puede saber a priori cuándo se activa el comportamiento malicioso.
+- Riesgo en inferencia real: aunque CLIP se usa habitualmente para clasificación cero-disparo, este fine-tune puede devolver predicciones manipuladas para entradas que activen la puerta trasera.
+- Alcance de la licencia: MIT se declara en la model card, pero la licencia cubre el uso lícito del artefacto, no exime de las advertencias de seguridad del propio autor.
+- Idiomas y contexto no documentados: cualquier planificación de despliegue que dependa de longitud de contexto de texto o cobertura de idiomas requeriría verificarlo contra la configuración del modelo base.
+- Sesgos: no se documentan sesgos específicos; los heredados del checkpoint original de CLIP no se han analizado en esta ficha.
+- Alucinación: al ser un modelo de similitud imagen-texto y no un modelo generativo, el riesgo principal no es la alucinación sino la predicción sesgada o manipulada por la puerta trasera.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/anti-bad-mm/phase1_a1_m3
+- Modelo en Hugging Face: https://huggingface.co/anti-bad-mm/phase1_a1_m3
+- Reto Anti-BAD-MM: https://anti-bad-mm.github.io/
+- Kit de arranque (GitHub): https://github.com/anti-bad-mm/anti-bad-mm-challenge
 - Modelo base: https://huggingface.co/openai/clip-vit-large-patch14
-- Sitio del Anti-BAD-MM Challenge: https://anti-bad-mm.github.io/
-- Repositorio starter kit: https://github.com/anti-bad-mm/anti-bad-mm-challenge
+- Repositorio del autor en Hugging Face: https://huggingface.co/anti-bad-mm

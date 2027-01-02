@@ -1,81 +1,105 @@
 # xyrod6/Sleight-2B-GGUF
 
 ## Resumen
-Sleight-2B-GGUF es la version cuantizada en formato GGUF de Sleight-2B, un modelo multimodal pequeno desarrollado por xyrod6 y orientado a computer use y agentes de interfaz grafica (GUI) en macOS y Windows. El modelo procesa una descripcion textual de los controles disponibles en pantalla (cada uno etiquetado con una letra) y responde con la letra del control que conviene activar a continuacion: sobre que hacer clic, donde escribir o que atajo pulsar.
 
-Con 1.942.653.248 parametros segun los metadatos del Hub, el modelo prioriza latencia baja (61 ms por paso en Q8_0 y 63 ms en Q4_K_M segun el autor) sobre capacidades generales de conversacion. La distribucion incluye dos cuantizaciones (Q8_0 de 2.1 GB y Q4_K_M de 1.3 GB) mas un proyector multimodal mmproj en F16 de 0.7 GB necesario para capturas de pantalla.
+Sleight-2B-GGUF es la distribucion en formato GGUF de Sleight-2B, un modelo de 1.942.653.248 parametros (aproximadamente 2B) desarrollado por xyrod6 y especializado en "computer use": interpretar el estado de una interfaz grafica (lista de controles y comandos) y decidir la siguiente accion, como hacer clic, escribir o pulsar un atajo. El pipeline declarado en el Hub es image-text-to-text, e incluye un proyector multimodal (mmproj) necesario para procesar capturas de pantalla.
 
-Su relevancia actual radica en que permite ejecutar agentes de automatizacion de escritorio en hardware de consumo mediante llama.cpp y sus derivados, con licencia Apache 2.0. El repositorio es muy reciente (creado el 29 de diciembre de 2026) y no registra descargas ni likes en el momento de la consulta.
+El modelo esta orientado a agentes GUI en macOS y Windows, con tags de accessibility y gui-agent, y se distribuye en cuantizaciones preparadas para llama.cpp y las aplicaciones construidas sobre el. La version publicada es la 0.3 y la licencia es Apache 2.0, lo que facilita su integracion en productos comerciales.
+
+Su relevancia actual radica en que reduce la tarea de control de escritorio a una decision de un solo paso sobre una lista de controles etiquetados con letras, con latencias del orden de 100 ms por paso en un Apple M5 Max y con calidad casi constante en cuantizaciones de 1,1 a 2,1 GB, lo que permite ejecutarlo en equipos de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 1.942.653.248 segun metadatos del Hub |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0, Q4_K_M; proyector mmproj en F16 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; arquitectura interna no detallada en la informacion proporcionada) |
+| Parametros totales | 1.942.653.248 (aproximadamente 2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q3_K_M, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (recomendada); proyector mmproj en f16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con mmproj GGUF para vision) |
+| Formato de pesos | GGUF (con mmproj GGUF f16 para capturas de pantalla) |
 
 ## Arquitectura y entrenamiento
-No se proporcionan detalles en la informacion disponible sobre la arquitectura interna del transformer, el numero de capas, la dimension de los embeddings, el mecanismo de atencion ni el componente de vision empleado. La model card indica unicamente que el modelo es multimodal (pipeline image-text-to-text) y que el proyector mmproj es necesario para procesar capturas de pantalla.
 
-Tampoco se detallan el corpus de entrenamiento, el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El modelo base es xyrod6/Sleight-2B y esta ficha describe su version cuantizada.
+La informacion disponible no detalla la arquitectura interna del modelo base: solo se indica que es un modelo multimodal de tipo image-text-to-text con 1.942.653.248 parametros y que su uso principal es la seleccion de acciones sobre interfaces graficas. El paquete GGUF separa el modelo de lenguaje del proyector visual: el archivo mmproj-Sleight-2B-f16.gguf (0,7 GB) solo es necesario si se van a proporcionar capturas de pantalla como entrada.
+
+El protocolo de interaccion es especifico del modelo: se le presenta una lista de controles, cada uno con una letra, y el modelo responde con una unica letra correspondiente a la accion elegida. La model card remite a hand.py para ver como se construye la pregunta y senala que, para la version 0.3, debe llamarse a `question()` con `form=3`. No se han publicado en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
-- Seleccion de acciones en entornos de escritorio: dado un inventario de controles etiquetados con letras, el modelo devuelve la letra del control a activar.
-- Soporte para acciones de clic, escritura y atajos de teclado en macOS y Windows.
-- Procesamiento de capturas de pantalla mediante el proyector multimodal mmproj.
-- Integracion con llama.cpp, llama-server y aplicaciones basadas en esta biblioteca.
-- Capacidad conversacional segun las etiquetas del Hub.
-- Modelo unicamente en ingles; no se declara soporte multilingue.
+
+- Seleccion de la siguiente accion en interfaces graficas: decidir que control pulsar, donde escribir o que atajo de teclado usar.
+- Entrada multimodal: procesa capturas de pantalla mediante el proyector mmproj en f16 (0,7 GB).
+- Razonamiento de un paso sobre listas de controles y comandos: en las pruebas del autor, escenarios reales con unos 50 controles y comandos.
+- Soporte de macOS y Windows como plataformas objetivo (segun los tags de la model card).
+- Enfoque en accesibilidad: el modelo trabaja sobre listas de controles, lo que encaja con interfaces de accesibilidad del sistema operativo.
+- Capacidad conversacional declarada en los metadatos del Hub.
+- Compatible con endpoints del Hub (tag endpoints_compatible).
+- Idiomas: unicamente ingles.
+- No se documentan en la informacion disponible capacidades de generacion de codigo general, matematicas avanzadas, tool calling ni modo de razonamiento extendido.
 
 ## Casos de uso
-- Automatizacion de escritorio en macOS y Windows: un agente externo enumera los controles de la pantalla y llama a Sleight-2B para decidir el siguiente paso. La latencia de 61-63 ms por paso lo hace viable en bucles de decision interactivos.
-- Herramientas de accesibilidad: para usuarios con movilidad reducida, el modelo puede proponer acciones sobre la interfaz a partir de la descripcion de los controles disponibles, canalizando la accion a traves de la API de accesibilidad del sistema.
-- RPA ligera en equipos de sobremesa: sustituir scripts fragiles por un bucle donde Sleight-2B elige el control objetivo en formularios y dialogos, con el mmproj para resolver casos donde el texto no basta.
-- Testing de escritorio asistido por IA: generar trazas de pasos sobre una aplicacion a partir de los controles expuestos, utiles para documentacion o reproduccion de flujos.
-- Asistentes locales de bajo coste: al ocupar 1.3-2.1 GB en cuantizacion, puede convivir con otros procesos en GPUs de consumo y ejecutarse sin conexion gracias a llama.cpp.
-- Prototipado rapido de agentes GUI: el autor facilita hand.py para construir el prompt de letras, lo que reduce el trabajo de integracion en pruebas de concepto.
+
+- Automatizacion de tareas repetitivas en escritorio: dado el arbol de accesibilidad de una aplicacion, el modelo elige el control correspondiente a la accion deseada, por ejemplo rellenar formularios o navegar por menus, con unos 100 ms por paso en Apple M5 Max.
+- Agentes GUI para macOS y Windows: integrado en un bucle que captura pantalla, consulta la lista de controles y ejecuta la accion devuelta; su tamano de 2B permite ejecutarlo localmente en el puesto de trabajo sin depender de la nube.
+- Herramientas de accesibilidad: control por voz o por instrucciones en lenguaje natural que se traducen en la seleccion y activacion del control adecuado a partir de la lista de controles expuesta por el sistema.
+- Pruebas automatizadas de interfaz: el modelo puede seleccionar el siguiente control esperado en un recorrido de prueba, reduciendo la necesidad de selectores fragiles basados en coordenadas.
+- Asistentes de escritorio con requisitos de privacidad: al ejecutarse en local con llama.cpp, las capturas de pantalla y el estado de la interfaz no salen del equipo, lo que resulta adecuado para entornos con datos sensibles.
+- Prototipado rapido de agentes GUI: la disponibilidad de cuantizaciones de 1,1 a 2,1 GB permite desplegar el modelo en portatiles y estaciones de trabajo para validar flujos antes de escalar a modelos mayores.
+- Soporte remoto asistido: el modelo sugiere al operador el siguiente paso a partir de la lista de controles de la sesion, con latencia baja y sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Q8_0 | Q4_K_M |
-|---|---|---|
-| Pasos correctos (de 700) | 652 | 650 |
-| Tiempo mediano por paso (Apple M5 Max) | 61 ms | 63 ms |
-| Tamano del archivo | 2.1 GB | 1.3 GB |
+La model card publica una evaluacion propia de pasos individuales sobre 700 casos con capturas reales de aplicaciones que contienen aproximadamente 50 controles y comandos:
 
-La comparativa con modelos externos (MMLU, HumanEval, GSM8K u otros) no esta disponible en la informacion proporcionada. Los datos de la tabla corresponden a la prueba propia del autor sobre pasos individuales en un Apple M5 Max.
+| Cuantizacion | Tamano | Pasos correctos (de 700) |
+|---|---|---|
+| Q3_K_M | 1,1 GB | 666 |
+| Q4_K_S | 1,2 GB | 667 |
+| Q4_K_M | 1,3 GB | 667 |
+| Q5_K_M | 1,5 GB | 666 |
+| Q6_K | 1,6 GB | 663 |
+| Q8_0 (recomendada) | 2,1 GB | 663 |
+
+El autor indica que la cuantizacion de 2 bits se excluyo porque acierta menos de la mitad de los pasos. No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros). Si se conoce una medida de latencia: aproximadamente 100 ms por paso en un Apple M5 Max.
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 2.1 GB para Q8_0 y 1.3 GB para Q4_K_M; anadir 0.7 GB si se necesita el proyector mmproj en F16.
-- GPU recomendadas: no se especifican. Por tamano, el modelo cabe en GPUs de consumo de gama media-alta (RTX 4090, RTX 3080, RTX 4060 Ti con holgura) y en sistemas Apple Silicon con memoria unificada.
-- Despliegue: llama.cpp y llama-server; existe una version MLX de 6 bits para Mac que, segun el autor, es unas dos veces mas rapida.
-- Latencia: 61 ms por paso en Q8_0 y 63 ms en Q4_K_M (mediana en Apple M5 Max).
-- Comando de arranque indicado por el autor: `llama-server -hf xyrod6/Sleight-2B-GGUF:Q8_0`.
+
+- VRAM estimada: entre 1,1 GB y 2,1 GB para los pesos cuantizados de Q3_K_M a Q8_0, mas 0,7 GB del proyector mmproj si se usan capturas de pantalla; hay que anadir la memoria del contexto y del servidor de inferencia.
+- GPU recomendadas: no se especifican en la informacion disponible. Cualquier GPU con al menos 3-4 GB de VRAM libre puede alojar la version Q8_0 con el proyector; GPUs de gama alta (A100, H100, RTX 4090) no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual con 4 GB o mas de VRAM, y tambien en Apple Silicon mediante llama.cpp o la version MLX.
+- Opciones de despliegue: llama.cpp (incluido llama-server), aplicaciones basadas en llama.cpp, la version MLX para macOS (que, segun la model card, necesita aproximadamente un tercio menos de tiempo por paso) y Ollama u otros runners compatibles con GGUF.
+- Latencia y throughput: alrededor de 100 ms por paso en un Apple M5 Max en las pruebas del autor; no se publican cifras de throughput en tokens por segundo ni mediciones en GPU.
 
 ## Comparativa con modelos similares
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencias de la misma categoria (agentes GUI de tamano pequeno), podrian considerarse modelos como UI-TARS o Ferret-UI, pero no hay resultados públicos de este repositorio que permitan confrontarlos de forma rigurosa, por lo que la comparativa queda como no disponible.
+
+No se han publicado en la informacion disponible datos de modelos comparables de la misma categoria (agentes GUI de tamano 2B), por lo que no es posible establecer una comparativa numerica con alternativas. Como referencia interna, la version MLX de este mismo modelo se ofrece para macOS con aproximadamente un tercio menos de tiempo por paso que la version GGUF.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Sleight-2B-GGUF (Q8_0) | 1.942.653.248 | no disponible | Apache 2.0 | GGUF | Version del autor del modelo base Sleight-2B |
+| Sleight-2B-MLX | no disponible | no disponible | Apache 2.0 (segun el modelo base) | MLX | Aproximadamente un tercio menos de tiempo por paso en Mac |
+| Alternativas de agentes GUI | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-- El modelo no acepta lenguaje natural libre: espera un formato concreto de lista de controles etiquetados con letras y responde con una letra. Debe respetarse el protocolo que ilustra hand.py.
-- Idiomas: solo ingles declarado; no se garantiza el comportamiento con interfaces en castellano u otros idiomas.
-- Longitud de contexto no publicada; no se puede asumir una ventana amplia para historiales largos de interaccion.
-- Los datos de rendimiento (652/700) proceden de la prueba del propio autor sobre pasos individuales, no de un benchmark independiente auditado.
-- Riesgo de alucinacion: al elegir entre controles enumerados, el modelo puede seleccionar una letra existente pero incorrecta; conviene validar acciones destructivas.
-- Repositorio muy reciente (diciembre de 2026) y sin descargas ni likes registrados; madurez de la comunidad y soporte no verificables.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos del modelo base xyrod6/Sleight-2B y la dependencia de llama.cpp.
-- hand.py no carga archivos GGUF por si mismo segun la model card, por lo que la integracion requiere trabajo adicional.
+
+- Idioma: el modelo solo declara soporte de ingles; las interfaces o instrucciones en castellano no estan cubiertas.
+- Alcance: esta disenado para elegir un paso a partir de una lista de controles; no es un modelo generalista de texto, codigo o matematicas.
+- Protocolo de entrada propio: requiere construir la pregunta con el formato del modelo (lista de controles con letras) y responder con una unica letra; la model card indica que hand.py no carga archivos GGUF por si mismo todavia.
+- El proyector mmproj es imprescindible para entrada de imagen: sin el, el modelo no puede procesar capturas de pantalla.
+- Cuantizaciones agresivas: la de 2 bits acierta menos de la mitad de los pasos segun el autor y no se recomienda; las cuantizaciones Q3 a Q8 muestran una degradacion ligera (663-667 de 700 frente al maximo de 667).
+- Riesgo de alucinacion y errores de seleccion: en tareas de control de escritorio, un paso incorrecto puede desencadenar acciones no deseadas; conviene validar las acciones antes de ejecutarlas en produccion.
+- Sesgos: no se han publicado analisis de sesgos en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las obligaciones de atribucion y de aviso de cambios.
+- La evaluacion publicada es propia del autor (700 casos de un solo paso) y no ha sido verificada de forma independiente.
 
 ## Enlaces
+
 - Repositorio GGUF: https://huggingface.co/xyrod6/Sleight-2B-GGUF
-- Modelo base Sleight-2B: https://huggingface.co/xyrod6/Sleight-2B
-- Version MLX 6 bits: https://huggingface.co/xyrod6/Sleight-2B-MLX-6bit
-- Script hand.py: https://huggingface.co/xyrod6/Sleight-2B/blob/main/hand.py
+- Modelo base: https://huggingface.co/xyrod6/Sleight-2B
+- Seccion de versiones del modelo base: https://huggingface.co/xyrod6/Sleight-2B#versions
+- Version MLX: https://huggingface.co/xyrod6/Sleight-2B-MLX
+- Script de formato de pregunta: https://huggingface.co/xyrod6/Sleight-2B/blob/main/hand.py
 - Pesos Q8_0: https://huggingface.co/xyrod6/Sleight-2B-GGUF/resolve/main/Sleight-2B-Q8_0.gguf
-- Pesos Q4_K_M: https://huggingface.co/xyrod6/Sleight-2B-GGUF/resolve/main/Sleight-2B-Q4_K_M.gguf
-- Proyector mmproj F16: https://huggingface.co/xyrod6/Sleight-2B-GGUF/resolve/main/mmproj-Sleight-2B-f16.gguf
+- Proyector multimodal mmproj: https://huggingface.co/xyrod6/Sleight-2B-GGUF/resolve/main/mmproj-Sleight-2B-f16.gguf

@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "JonathanColetti/LingBot-Video-MoE-DMD-Small",
+  "slug": "jonathancoletti-lingbot-video-moe-dmd-small",
+  "author": "JonathanColetti",
+  "url": "https://huggingface.co/JonathanColetti/LingBot-Video-MoE-DMD-Small",
+  "created_at": "2026-12-31T05:09:21.000Z",
+  "updated_at": "2027-01-02T01:05:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-video",
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "comfyui",
+    "mixture-of-experts",
+    "text-to-video",
+    "base_model:robbyant/lingbot-video-moe-dmd-30b-a3b",
+    "base_model:finetune:robbyant/lingbot-video-moe-dmd-30b-a3b",
+    "license:apache-2.0",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6712538176,
+  "parameters_human": "6.71B",
+  "storage_bytes": 7957221887,
+  "storage_human": "8.0 GB",
+  "context_length": null,
+  "base_model": "robbyant/lingbot-video-moe-dmd-30b-a3b",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Netflix",
+      "url": "https://www.netflix.com/ar/login",
+      "snippet": "Disfruta películas y series en internet o en tu smart TV, consola de videojuegos, PC, Mac, dispositivo móvil, tablet y más."
+    }
+  ]
+}

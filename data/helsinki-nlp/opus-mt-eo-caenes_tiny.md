@@ -2,87 +2,92 @@
 
 ## Resumen
 
-`Helsinki-NLP/opus-mt-eo-caenes_tiny` es un modelo de traduccion automatica neuronal multilingue desarrollado por el grupo Helsinki-NLP (Universidad de Helsinki, proyecto OPUS-MT). Traduce desde esperanto hacia tres idiomas de destino, ingles, espanol y catalan, seleccionando el idioma destino mediante prefijos especiales en la frase de entrada. Pertenece a la familia MarianMT, los modelos de traduccion encoder-decoder del ecosistema OPUS, en su variante de arquitectura reducida ("tiny").
+OPUS-MT `eo-caenes_tiny` es un modelo de traduccion automatica neural multilingue desarrollado por el grupo Helsinki-NLP (Universidad de Helsinki) dentro del proyecto OPUS-MT. Traduce desde esperanto hacia tres idiomas de destino (ingles, espanol y catalan), seleccionables mediante etiquetas de idioma en la frase de entrada (`>>eng<<`, `>>spa<<`, `>>cat<<`).
 
-El modelo es relevante por su papel en la cobertura de pares de traduccion de bajos recursos: el esperanto es una lengua construida con muy poca representacion en los grandes modelos comerciales, y este checkpoint ofrece una via reproducible y ligera (repositorio de 0,1 GB) para integrar traduccion desde esperanto hacia tres de las lenguas mas habladas de la Peninsula Iberica y del ambito anglofono.
+Se trata de un modelo MarianMT de arquitectura "tiny" (variante reducida de encoder-decoder transformer), disenado para ser ligero y facil de desplegar en entornos con recursos limitados. El repositorio ocupa aproximadamente 0,1 GB e incluye el checkpoint en formato Marian (`model.npz.best-chrf.npz`), la configuracion del decoder, el vocabulario SentencePiece y un script de ejemplo.
 
-No esta pensado para invocarse mediante la libreria `transformers` de Hugging Face: la inferencia se realiza con el motor Marian (`marian-decoder`) junto a los ficheros de configuracion y vocabulario incluidos en el repositorio.
+El modelo es relevante para la comunidad por dos motivos: cubre un par de traduccion poco frecuente (esperanto como lengua origen) que no suele estar cubierto por modelos comerciales, y se publica con licencia permisiva (Apache 2.0 o CC-BY 4.0) junto con datos de entrenamiento documentados (Tatoeba), lo que facilita su uso en proyectos de investigacion y en aplicaciones comunitarias de la lengua esperanto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (MarianMT) con atencion seq2seq; variante "tiny" |
-| Parametros totales | No disponible (la model card no publica el recuento; el repositorio ocupa 0,1 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (inferencia via pesos Marian `.npz`, no cuantizados) |
-| Idiomas soportados | Origen: esperanto (`eo`). Destino: ingles (`en`), espanol (`es`), catalan (`ca`) |
-| Licencia | Apache 2.0 (licencia principal) OR CC-BY 4.0 |
-| Formato de pesos | `model.npz.best-chrf.npz` (Marian); vocabulario `vocab.spm` (SentencePiece); `tiny.decoder.yml` |
+| Arquitectura | MarianMT (transformer encoder-decoder), variante tiny |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en formato Marian `.npz`) |
+| Idiomas soportados | esperanto (origen); ingles, espanol, catalan (destino) |
+| Licencia | Apache 2.0 o CC-BY 4.0 (doble licencia, SPDX: Apache-2.0 OR CC-BY-4.0) |
+| Formato de pesos | Marian `.npz` (`model.npz.best-chrf.npz`), vocabulario `vocab.spm` (SentencePiece) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder de tipo MarianMT, una arquitectura seq2seq con atencion. La configuracion "tiny" reduce el numero de capas y dimensiones ocultas respecto a los Marian estandares, lo que reduce el coste computacional a la vez que el repositorio se mantiene en torno a 0,1 GB. El vocabulario es compartido y se gestiona con SentencePiece (`vocab.spm`). El control del idioma destino se realiza mediante etiquetas de prefijo: `>>eng<<`, `>>spa<<` y `>>cat<<`.
+El modelo sigue la arquitectura MarianMT, un transformer encoder-decoder estandar orientado a traduccion automatica, en una configuracion "tiny" (menor numero de capas y dimensiones que las variantes estandar de OPUS-MT). El sistema de inferencia previsto es el decodificador de Marian (`marian-decoder`), no la libreria `transformers`: la model card advierte explicitamente de que no esta pensado para inferencia directa mediante `transformers`.
 
-El entrenamiento combino datos paralelos de Tatoeba para los tres pares, con un conjunto de desarrollo extraido de FLORES-200. Los recuentos de pares de frases de entrenamiento indicados por el autor son: `ca-eo` con 672,931 pares, `es-eo` con 4,677,945 pares y `eo-en` con 5,000,000 pares. No se menciona el uso de RLHF, DPO ni ninguna innovacion tecnica adicional como decodificacion especulativa; el checkpoint entrenado se identifica por su mejor chrf (`model.npz.best-chrf.npz`).
+El entrenamiento se realizo con datos paralelos de Tatoeba como conjunto de entrenamiento y FLORES-200 como conjunto de desarrollo. Los volumenes de pares de frases indicados son: ca-eo 672.931 pares, es-eo 4.677.945 pares y eo-en 5.000.000 pares. No se detalla en la informacion disponible el numero total de tokens, la composicion exacta del dataset mas alla de Tatoeba, ni si hubo etapas de RLHF o DPO (poco habituales en modelos de traduccion). La model card declara metricas evaluadas (BLEU y ChrF) sin publicar sus valores.
+
+El multilingueidad en el lado de destino se controla mediante etiquetas de prefijo (`>>eng<<`, `>>spa<<`, `>>cat<<`) aplicadas a la frase origen. El checkpoint incluido se optimizo por ChrF (`best-chrf`).
 
 ## Capacidades
 
-- Traduccion multilingue con origen fijo en esperanto y destino seleccionable entre ingles, espanol y catalan.
-- Seleccion de idioma destino expresada explicitamente con etiquetas de prefijo en el texto de entrada.
-- Tokenizacion con SentencePiece, lo que permite normalizar y segmentar el texto de entrada.
-- Decodificacion con normalizacion y registro de errores mediante el motor Marian (`--normalize`, `--log`).
-- No soporta tool calling, capacidades de agente ni razonamiento multi-paso: es estrictamente un modelo de traduccion.
-- Sin capacidad multimodal: solo texto.
+- Traduccion de esperanto a ingles, espanol y catalan mediante etiquetas de idioma destino.
+- Seleccion de idioma destino por prefijo en la entrada, lo que permite usar un unico modelo para tres pares de traduccion.
+- Normalizacion de texto durante la decodificacion (opcion `--normalize` del decodificador Marian).
+- Procesamiento por lotes de frases mediante `marian-decoder` (lectura de flujo de entrada por stdin y escritura a fichero).
+- No se documentan capacidades de razonamiento, generacion libre, codigo, matematicas, vision, tool calling ni agentes: es un modelo exclusivamente de traduccion.
+- No se documenta modo "thinking" ni etiquetas think.
+- Multilingue en la salida (tres idiomas) pero monolingue en la entrada (solo esperanto como origen; no hay direccion inversa documentada en esta tarjeta).
 
 ## Casos de uso
 
-- Traduccion de entradas historicamente redactadas en esperanto: un editor o archivista puede convertir articulos de Wikipedia en esperanto o revistas de la comunidad esperantista a espanol o catalan con `>>spa<<` o `>>cat<<` en una pasada.
-- Localizacion de contenido de la comunidad esperantista: foros, correos y boletines de asociaciones que escriben en esperanto se pueden poner a disposicion en ingles, espanol o catalan de forma reproducible y con una huella de memoria pequena.
-- Construccion de corpus paralelos: el modelo puede usarse como traductor inicial para alinear textos esperanto-espanol o esperanto-catalan antes de revision humana.
-- Traduccion en entornos con recursos limitados: al tratarse de una variante "tiny" con repositorio de 0,1 GB, puede desplegarse en CPU o GPU modesta mediante Marian sin depender de la pila de `transformers`.
-- Documentacion y articulos academicos sobre el esperanto: Investigadores pueden traducir resumenes o textos de estudio al ingles para su difusion.
-- Servicios web de traduccion especializada para el esperanto: la seleccion de idioma destino por etiqueta facilita exponer una API con un solo modelo para tres pares de traduccion.
+- Traduccion de contenido web o documentacion de la comunidad esperantista al espanol, ingles o catalan: sirve para llevar articulos, paginas de asociaciones o wikis en esperanto a los idiomas de destino, gestionando el idioma deseado con una etiqueta en la entrada.
+- Subtitulado o localizacion de materiales en esperanto a bajo coste: el tamano reducido del modelo (repositorio de 0,1 GB) permite ejecutarlo en maquinas sin GPU dedicada, integrandolo en scripts de procesamiento por lotes.
+- Enriquecimiento de corpus paralelos: traducir automaticamente frases en esperanto a los tres idiomas para generar datos de entrenamiento adicionales o para alinear corpus en proyectos de investigacion en procesamiento del lenguaje natural.
+- Sistemas de mensajeria o foros multilingues: validar y traducir mensajes de usuarios que escriben en esperanto hacia la lengua del receptor (por ejemplo, catalan o espanol) mediante la seleccion de etiqueta y la API de Marian.
+- Herramientas educativas de aprendizaje de idiomas: generar traducciones de referencia en espanol o catalan a partir de textos en esperanto, aprovechando la licencia permisiva para distribuir la aplicacion.
+- Investigacion comparativa en traduccion automatica de bajos recursos: reutilizar el checkpoint y los datos documentados (Tatoeba) como linea base de comparacion para experimentos con lenguas de baja densidad, dado el licenciamiento abierto.
+- Integracion en pipelines de traduccion por lotes en servidores sin GPU: por su ligereza, se puede ejecutar con `marian-decoder` en CPU y encadenar con otras herramientas de normalizacion, aunque no se dispone de datos de latencia documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card menciona que la metrica usada para seleccionar el checkpoint es chrF (el nombre del fichero es `model.npz.best-chrf.npz`) y que FLORES-200 se utilizo como conjunto de desarrollo, pero no se aportan valores concretos de BLEU o chrF, ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que se evaluaron las metricas BLEU y ChrF, pero no incluye sus valores numericos en los datos proporcionados.
 
-| Modelo | BLEU | chrF | Notas |
-|---|---|---|---|
-| opus-mt-eo-caenes_tiny | No disponible | No disponible (checkpoint seleccionado por chrF) | FLORES-200 como dev set |
+## Requisos de hardware
 
-## Requisitos de hardware
-
-- VRAM estimada: no disponible; por el tamano del repositorio (0,1 GB) y la arquitectura "tiny" cabe con holgura en memorias muy reducidas, incluso en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte de Marian es suficiente, y no se requiere hardware de gama alta.
-- Uso en GPU de consumo: si, el modelo es apto para GPU de consumo e incluso para inferencia en CPU.
-- Opciones de despliegue: motor Marian (`marian-decoder` y `marian-server`), con los ficheros `model.npz.best-chrf.npz`, `tiny.decoder.yml` y `vocab.spm`. No se recomienda su uso directo con `transformers`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,1 GB) sugiere un modelo muy pequeno que probablemente se ejecuta en CPU sin problemas, pero no se conoce el numero exacto de parametros ni los requisitos de memoria.
+- GPU recomendadas: no disponibles. Por su configuracion tiny, modelos de este tipo suelen funcionar en GPUs modestas e incluso en CPU; no hay datos oficiales en la informacion proporcionada.
+- Cabe en GPU de consumo: probablemente si, dados los 0,1 GB de repositorio, pero no se documenta oficialmente la VRAM minima.
+- Opciones de despliegue: inferencia obligatoria con Marian (`marian-decoder`, script `run_model.sh` incluido). La model card advierte que no esta destinado a inferencia directa con `transformers`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Helsinki-NLP/opus-mt-eo-caenes_tiny | No disponible (repo 0,1 GB, variante tiny) | No disponible | eo → en, es, ca | Apache 2.0 / CC-BY 4.0 | Hugging Face |
-| Otros modelos OPUS-MT Marian de Helsinki-NLP | No disponible | No disponible | Segun par | Apache 2.0 / CC-BY 4.0 | Hugging Face |
-| Modelos multilingues genericos de traduccion (p. ej. MT basados en LLM) | No disponible | Mayor | Muchos idiomas | Varía segun modelo | Hugging Face o APIs |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia estructural, el propio proyecto OPUS-MT publica variantes estandar (no tiny) para pares de idiomas similares, pero no hay datos comparativos en la documentacion disponible.
 
-No se dispone de datos de rendimiento comparativos entre este modelo y alternativas de la misma categoria; el recuento de parametros y la longitud de contexto de los modelos comparables no constan en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| opus-mt-eo-caenes_tiny | no disponible | no disponible | no disponible | Apache 2.0 o CC-BY 4.0 | Hugging Face (Helsinki-NLP) |
+| Variantes estandar OPUS-MT | no disponible | no disponible | no disponible | Apache 2.0 o CC-BY 4.0 | Hugging Face (Helsinki-NLP) |
+| Modelos comerciales de traduccion (GPT, DeepL, etc.) | no disponible | no disponible | no disponible | propietaria | servicios gestionados |
+
+No se han documentado comparativas formales al respecto en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La direccion es unica: solo traduce desde esperanto; no soporta traduccion hacia esperanto.
-- No debe usarse con la libreria `transformers` de Hugging Face; la inferencia ha de realizarse con el motor Marian.
-- El modelo es de tipo "tiny", por lo que su calidad esperable es limitada en frases largas o dominios muy tecnicos.
-- La cobertura del catalan es la menor de las tres (672,931 pares frente a millones para espanol e ingles), lo que puede reflejar calidad inferior en ese par.
-- No hay publicados datos de benchmarks numericos ni sesgos conocidos en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos de traduccion, sin medicion documentada; deberia validarse con revision humana antes de uso critico.
-- Licencia doble: Apache 2.0 o CC-BY 4.0; se puede elegir cualquiera de las dos, pero conviene conservar los avisos de atribucion correspondientes.
-- No hay informacion sobre longitud maxima de secuencia ni restricciones de contexto.
+- La model card advierte de que el modelo no esta disenado para inferencia directa mediante `transformers`; hay que usar `marian-decoder` con la configuracion `tiny.decoder.yml` y el vocabulario SentencePiece incluido.
+- La direccion de traduccion es unicamente desde esperanto; no se documenta soporte para traducir hacia esperanto.
+- La seleccion de idioma destino depende de etiquetas (`>>eng<<`, `>>spa<<`, `>>cat<<`); un uso incorrecto de la etiqueta producira salidas en un idioma no deseado.
+- El numero de pares de entrenamiento es muy desigual entre destinos: ca-eo tiene 672.931 pares frente a 5.000.000 pares en eo-en, lo que puede implicar una calidad inferior en la direccion a catalan.
+- No se publican resultados BLEU/ChrF, por lo que no se puede verificar objetivamente la calidad de traduccion.
+- Riesgo de alucinacion no medido: al ser un modelo de traduccion no se documentan evaluaciones de fidelidad; la calidad puede degradarse en frases fuera de dominio (el entrenamiento se basa en Tatoeba, frases cortas).
+- Restricciones de licencia: penggunaan comercial permitida bajo Apache 2.0 o CC-BY 4.0, pero en el caso de CC-BY 4.0 se debe atender a la atribucion; se recomienda citar el articulo de Democritizing neural machine translation with OPUS-MT.
+- No hay informacion sobre sesgos conocidos ni sobre el tratamiento de terminologia tecnica o de longitudes de frase largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-eo-caenes_tiny
-- Documentacion del motor Marian: https://marian-nmt.github.io/docs/
+- Documentacion de Marian NMT: https://marian-nmt.github.io/docs/
+- Articulo de OPUS-MT (citacion): https://doi.org/10.1007/s10579-023-09704-w
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/

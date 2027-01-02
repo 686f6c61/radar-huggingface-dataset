@@ -2,100 +2,109 @@
 
 ## Resumen
 
-cuad-clause-risk-cnn es un clasificador multi-etiqueta de texto (TextCNN, no un transformer generativo) desarrollado por KenX049 que detecta seis tipos de clausulas relevantes para la evaluacion de riesgo en contratos comerciales. Esta ajustado sobre CUAD v1 (Atticus Project), un corpus de contratos comerciales estadounidenses anotados a nivel de clausula. El modelo no genera texto ni razona: emite seis salidas sigmoideas independientes, una por etiqueta, sobre ventanas de contrato.
+cuda-clause-risk-cnn es un clasificador multi-etiqueta de texto basado en TextCNN que detecta seis tipos de clausulas relevantes por riesgo en contratos comerciales: cap on liability, non-compete, license grant, audit rights, termination for convenience e insurance. Lo desarrolla KenX049 y esta fine-tuneado sobre CUAD v1 (The Atticus Project), un corpus de contratos comerciales estadounidenses etiquetados a nivel de clausula.
 
-El problema que resuelve es el triaje documental: localizar rapidamente clausulas como limite de responsabilidad, no competencia, concesion de licencia, derechos de auditoria, terminacion por conveniencia y seguro, que un revisor humano deberia leer con atencion. La eleccion de una CNN sobre embeddings en lugar de un transformer se justifica por el coste: las ventanas son de 300 palabras y el modelo opera sobre contratos completos mediante agregacion de ventanas, sin necesidad de una ventana de contexto de miles de tokens.
+El modelo resuelve un problema acotado pero practico: localizar pasajes contractuales que un abogado deberia revisar, como utilidad de triaje y no como sustituto del analisis juridico. Su relevancia radica en que evita la necesidad de contexto largo mediante una estrategia de ventanas deslizantes de 300 palabras con solapamiento de 100, algo alineado con el hecho documentado de que el 97 % de los contratos de CUAD superan 512 tokens y el 70 % superan 4.096.
 
-Es relevante ahora como ejemplo de pipeline legal de bajo coste y como referencia metodologica: el autor documenta con detalle las decisiones de diseno (ventanas solapadas, perdida ponderada por desbalanceo, umbrales por etiqueta, particion por contrato) y reporta F1 a nivel de fragmento y a nivel de documento. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que debe tratarse como artefacto de investigacion, no como componente de produccion.
+Al tratarse de una arquitectura TextCNN y no de un transformer, no dispone de carga estandar mediante `from_pretrained`; se utiliza a traves del repositorio de entrenamiento del autor o de una demo web. El modelo es de investigacion, con licencia MIT y solo idioma ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TextCNN (red convolucional sobre embeddings de texto) |
+| Arquitectura | TextCNN (red neuronal convolucional para texto), no transformer |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventanas de 300 palabras con 100 palabras de solapamiento; sin limite de contexto global |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventanas de 300 palabras con 100 palabras de solapamiento; no hay contexto largo nativo |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no compatible con `from_pretrained`; se carga mediante el runtime del repositorio de entrenamiento) |
+| Formato de pesos | no disponible (repo de 0.0 GB segun metadatos de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una TextCNN: convoluciones sobre representaciones de tokens que producen seis logits independientes, cada uno pasado por una sigmoide. No es un transformer y no expone una interfaz `from_pretrained`. La inferencia a nivel de documento se obtiene combinando las predicciones de todas las ventanas del contrato mediante noisy-or.
+El modelo es un TextCNN clasificador multi-etiqueta con seis salidas sigmoideas independientes en lugar de softmax, porque un mismo contrato puede contener varias de estas clausulas simultaneamente. El texto se segmenta en ventanas solapadas de 300 palabras (100 de solapamiento); una ventana recibe una etiqueta si solapa de forma significativa con un span de clausula anotado en CUAD. La funcion de perdida es entropia cruzada binaria ponderada por la ratio negativo-positivo de cada etiqueta, que oscila entre 22x y 69x: el 85 % de las ventanas no lleva ninguna etiqueta, por lo que una perdida sin ponderar colapsa a predecir vacio.
 
-El entrenamiento usa CUAD v1, con 358 contratos. Los documentos se fragmentan en ventanas de 300 palabras con 100 de solapamiento, porque el 97% de los contratos de CUAD superan un contexto de 512 tokens y el 70% superan 4096. Una ventana recibe etiqueta cuando se solapa de forma significativa con un span anotado. La perdida es BCE ponderada por la relacion negativos-positivos de cada etiqueta, que oscila entre 22x y 68x; el 85% de las ventanas no lleva ninguna etiqueta, de modo que una perdida sin ponderar colapsa a predecir la clase negativa. La particion train/validacion/test se asigna por contrato, nunca por ventana, para evitar fuga de informacion entre fragmentos del mismo documento. Los umbrales de decision se ajustan por etiqueta en validacion, de forma separada para ventana y para contrato.
+El conjunto de entrenamiento abarca 368 contratos, con particiones asignadas por contrato completo y nunca por ventana, lo que evita fuga de informacion entre splits. Los umbrales de decision se ajustan por etiqueta sobre el split de validacion y se definen de forma distinta para ventana y para contrato; el umbral de contrato se obtiene combinando las ventanas con una agregacion noisy-or.
 
 ## Capacidades
 
-- Clasificacion multi-etiqueta de fragmentos de contrato en seis categorias: Cap on Liability, Non-Compete, License Grant, Audit Rights, Termination for Convenience e Insurance.
-- Agregacion a nivel de documento: combina las puntuaciones de todas las ventanas mediante noisy-or para decidir si el contrato contiene cada clausula.
-- Umbrales diferenciados por etiqueta y por nivel (ventana frente a contrato), configurables.
-- Procesamiento de contratos de longitud arbitraria mediante fragmentacion en ventanas.
-- Salidas de probabilidad por etiqueta, utiles para priorizar revision.
-- No soporta tool calling, function calling, agentes, vision, audio ni generacion de texto.
-- Solo ingles.
+- Clasificacion multi-etiqueta de clausulas contractuales en seis categorias de riesgo: Cap on Liability, Non-Compete, License Grant, Audit Rights, Termination for Convenience e Insurance.
+- Prediccion a nivel de ventana (pasaje concreto) y a nivel de documento completo mediante agregacion de ventanas con noisy-or.
+- Salidas con puntuaciones por etiqueta y predicciones binarias tras aplicar umbrales calibrados.
+- No dispone de generacion de texto, razonamiento libre, codigo ni matematicas: es exclusivamente un clasificador.
+- No soporta tool calling, function calling ni comportamiento de agente.
+- No tiene capacidades multilingues: solo ingles.
+- No incluye vision, audio ni modo de razonamiento.
+- Ejecucion en navegador disponible mediante demo web, sin instalacion.
 
 ## Casos de uso
 
-- Triaje de revision contractual: dado un lote de contratos, el modelo marca que documentos contienen clausulas de limite de responsabilidad o no competencia, de modo que el equipo legal priorice la lectura. La agregacion noisy-or a nivel de documento (macro F1 0.846) lo hace adecuado para esta fase de filtrado.
-- Extraccion de clausulas de seguro y concesion de licencia: son las dos etiquetas con mejor F1 a nivel de fragmento (0.844 y 0.786), por lo que sirven para construir indices de clausulas buscables en repositorios documentales.
-- Deteccion de derechos de auditoria en due diligence: con recall 0.793 a nivel de fragmento, el modelo localiza pasajes que otorgan derechos de inspeccion, utiles en procesos de adquisicion.
-- Alerta temprana sobre terminacion por conveniencia: identifica contratos que permiten a la contraparte resolver unilateralmente, un riesgo operativo que conviene revisar antes de firmar.
-- Preprocesado para pipelines de extraccion: las ventanas marcadas como positivas pueden enviarse a un modelo generativo o a un revisor humano, reduciendo el volumen de texto a procesar.
-- Investigacion en NLP legal: el codigo y las decisiones metodologicas (perdida ponderada, particion por contrato, umbrales por etiqueta) sirven como linea base reproducible sobre CUAD.
-- Demostracion interactiva sin instalacion: la demo web permite probar contratos en el navegador, util para validar el comportamiento antes de integrarlo.
+- Triaje legal previo a revision: el clasificador marca en segundos que contratos contienen clausulas de responsabilidad, no competencia o seguro, permitiendo priorizar la cola de revision de un despacho o departamento legal interno.
+- Segmentacion de contratos para asignacion a revisores: con predicciones a nivel de documento (macro F1 de 0.821) es adecuado para enrutar automaticamente contratos a abogados especializados segun el tipo de clausula detectada.
+- Pre-revision en procesos de compraventa o due diligence: el modelo localiza los pasajes exactos en ventanas de 300 palabras donde aparece cada clausula, reduciendo el material que el revisor debe leer.
+- Alertas sobre clausulas de no competencia: aunque con recall bajo (0.368), sirve como primera pasada para flagear contratos que requieran revision manual de este tipo de restricciones.
+- Analisis de variabilidad contractual en portfolios: combinando document-level scores se pueden clasificar clausulas de terminacion por conveniencia o derechos de auditoria en conjuntos amplios de contratos de proveedores.
+- Validacion continua de plantillas: integrar el modelo en pipelines que comprueben si nuevas versiones de plantillas contractuales mantienen o introducen clausulas de riesgo.
+- Filtro en plataformas de gestion documental: como primera capa antes de modelos mas grandes o de revision humana, reduciendo coste computacional al procesar miles de documentos con un modelo CNN ligero.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en el split de test retenido, con particion por contrato.
+Resultados sobre el split de test por contrato (sin documento compartido entre entrenamiento y test):
 
-| Etiqueta | Precision | Recall | F1 | Soporte |
+| Etiqueta | Precision | Recall | F1 | Support |
 |---|---:|---:|---:|---:|
-| Cap on Liability | 0.760 | 0.731 | 0.745 | 104 |
-| Non-Compete | 0.400 | 0.351 | 0.374 | 57 |
-| License Grant | 0.806 | 0.767 | 0.786 | 146 |
-| Audit Rights | 0.651 | 0.793 | 0.715 | 87 |
-| Termination for Convenience | 0.491 | 0.540 | 0.514 | 50 |
-| Insurance | 0.877 | 0.814 | 0.844 | 70 |
+| Cap on Liability | 0.743 | 0.794 | 0.768 | 102 |
+| Non-Compete | 0.375 | 0.368 | 0.372 | 57 |
+| License Grant | 0.667 | 0.830 | 0.739 | 135 |
+| Audit Rights | 0.624 | 0.791 | 0.697 | 86 |
+| Termination for Convenience | 0.475 | 0.583 | 0.523 | 48 |
+| Insurance | 0.744 | 0.871 | 0.803 | 70 |
 
-Agregados reportados: macro F1 a nivel de fragmento 0.663; macro F1 a nivel de documento 0.846; macro AP a nivel de documento 0.904.
+| Metrica agregada | Valor |
+|---|---:|
+| Macro F1 a nivel de chunk | 0.650 |
+| Macro F1 a nivel de documento | 0.821 |
+| Macro AP a nivel de documento (noisy-or) | 0.894 |
+
+Umbrales calibrados por etiqueta:
+
+| Etiqueta | Umbral ventana | Umbral contrato |
+|---|---:|---:|
+| Cap on Liability | 0.60 | 0.39 |
+| Non-Compete | 0.29 | 0.75 |
+| License Grant | 0.71 | 0.73 |
+| Audit Rights | 0.70 | 0.17 |
+| Termination for Convenience | 0.62 | 0.74 |
+| Insurance | 0.73 | 0.26 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al ser una TextCNN de pequeno tamano, la inferencia cabe con holgura en cualquier GPU consumer, pero el autor no publica el numero de parametros ni cifras de memoria.
-- GPU recomendadas: no disponible. No se requiere GPU dedicada para un modelo de esta familia; una CPU moderna es suficiente para lotes moderados.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con unos pocos GB de VRAM; no se especifica el minimo.
-- Opciones de despliegue: el runtime propio del repositorio de entrenamiento (`legal_risk_classifier.runtime.CNNRuntime`) y la demo web. No hay soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un transformer.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; al ser un TextCNN de tamano reducido es plausible ejecutarlo en CPU, aunque no se publican cifras concretas de memoria.
+- GPU recomendadas: no disponible. Por arquitectura de tipo CNN ligera, cualquier GPU consumer deberia ser suficiente, aunque no se aportan mediciones.
+- Ejecucion en GPU consumer: previsiblemente si, dado que no es un transformer de gran tamano y el repo ocupa 0.0 GB; falta confirmacion empirica del autor.
+- Opciones de despliegue: runtime propio del repositorio de entrenamiento (`legal_risk_classifier.runtime.CNNRuntime`) y demo web en navegador. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, y por su arquitectura previsiblemente no son aplicables.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| cuad-clause-risk-cnn | TextCNN multi-etiqueta | no disponible | ventanas de 300 palabras | MIT | 6 etiquetas, macro F1 documento 0.846 |
-| Alternativas basadas en transformers ajustados sobre CUAD (p. ej. Legal-BERT) | Transformer encoder | no disponible | 512 tokens | variable | No se dispone de cifras comparables en la informacion proporcionada |
-| Modelos generativos legales (p. ej. familias Llama o Mistral ajustadas) | Transformer decoder | miles de millones | 8k-128k | variable | No comparables en coste ni en tarea |
-
-No se dispone de datos de benchmarks de terceros en la informacion proporcionada para establecer una comparacion cuantitativa fiable.
+No se dispone de datos de modelos comparables en la informacion proporcionada para una comparativa con numeros (parametros, contexto, F1 en CUAD o licencia). El unico punto de referencia directo es CUAD v1 como dataset, pero no se aportan resultados de otros modelos.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre solo 358 contratos; la etiqueta mas rara, Non-Compete, aparece en torno al 1,5% de las ventanas y es la mas debil (F1 0.374).
-- Varianza entre ejecuciones de aproximadamente ±0.03 de macro F1 con la misma configuracion, por lo que diferencias pequenas entre checkpoints no son significativas.
-- CUAD contiene contratos comerciales estadounidenses; el comportamiento en otras jurisdicciones o familias contractuales no esta probado.
-- Usar umbrales fijos de 0.5 reduce el recall; es necesario aplicar los umbrales por etiqueta publicados.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos y negativos en la deteccion de clausulas.
-- Solo ingles.
-- El autor lo declara explicitamente artefacto de investigacion y no asesoramiento legal: es una ayuda de triaje para localizar clausulas que un abogado debe leer, no un sustituto de su lectura.
-- Sin descargas ni validacion externa en el momento de la consulta; no hay evidencia de uso en produccion.
-- La licencia MIT permite uso comercial, pero la ausencia de garantias y la falta de validacion externa desaconsejan su uso como unico mecanismo de decision.
+- Entrenado sobre 368 contratos. La etiqueta mas rara, Non-Compete, aparece en alrededor del 1,5 % de las ventanas y es la de peor rendimiento (F1 de 0.372), por lo que sus predicciones no son fiables para uso autonomo.
+- Varianza entre ejecuciones de aproximadamente ±0,03 de macro F1 con ajustes identicos: diferencias pequenas entre checkpoints no son significativas.
+- CUAD esta compuesto por contratos comerciales estadounidenses; el comportamiento en otras jurisdicciones o familias contractuales no esta probado.
+- Usar umbrales fijos de 0,5 degrada el recall; es necesario aplicar los umbrales por etiqueta calibrados sobre validacion.
+- El modelo es un artefacto de investigacion y no constituye asesoramiento legal: funciona como ayuda de triaje para localizar clausulas que un abogado debe leer, no como sustituto.
+- No soporta otros idiomas distintos del ingles.
+- Metadatos de Hugging Face indican un tamano de repo de 0.0 GB, lo que puede indicar que los pesos no estan alojados en el repositorio o se gestionan fuera de Hugging Face; verificar antes de integrarlo en produccion.
+- Sin acceso a carga estandar via transformers; la dependencia del runtime del repositorio de entrenamiento o de la demo web anade riesgo de mantenimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KenX049/cuad-clause-risk-cnn
-- Codigo de entrenamiento: https://github.com/ManasDasri/NNDL
-- Demo interactiva: https://www.algorithmicbit.tech/NNDL/demo/
-- Dataset CUAD: https://www.atticusprojectai.org/cuad
-- Dataset en Hugging Face: https://huggingface.co/datasets/theatticusproject/cuad
+- Hugging Face: https://huggingface.co/KenX049/cuad-clause-risk-cnn
+- Repositorio de codigo y runtime: https://github.com/ManasDasri/NNDL
+- Demo web: https://nndl.nyxenn.xyz/demo/
+- Dataset CUAD v1: https://www.atticusprojectai.org/cuad
+- Dataset en Hugging Face: theatticusproject/cuad (referenciado en los metadatos del modelo)

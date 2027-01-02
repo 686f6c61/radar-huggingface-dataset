@@ -2,87 +2,117 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214 Control Bank es un banco de control de proyección ortogonal en tiempo de ejecución de 21 KB (21.088 bytes) empaquetado en formato GGUF `controlvector` de Tundra (`--control-bank`), distribuido por el usuario `creslinux`. No es un modelo de lenguaje completo, sino un adaptador ligero que se pasa junto a cualquier cuantización estándar de DeepSeek-V4.1-Flash-1214 (`IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `Q2_K`, `Q4`, `BF16`) para reducir los rechazos excesivos del modelo sin descargar una segunda cuantización completa de entre 140 y 250 GB.
+DeepSeek-V4.1-Flash-1214-ControlBank-GGUF es un artefacto de 21 KB creado por el usuario creslinux que encapsula una "banca de control" (control bank) de proyección ortogonal en tiempo de ejecución para el modelo DeepSeek-V4.1-Flash-1214. No es un modelo completo, sino un fichero GGUF v3 con arquitectura `controlvector` que contiene un único tensor `directions` de forma `[5120, 1, 1]`, normalizado, extraído de la dirección de rechazo de rango 1 (`lora_b`) de un adaptador de "abliteration" del modelo base.
 
-El artefacto contiene un único tensor `directions` en F32 con forma `[5120, 1, 1]` y normalización unitaria, extraído de la dirección de rechazo de rango 1 (`lora_b`, `per_layer = false`) del adaptador abliterado de `AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF`. Su metadatos (`maya.ablate.scope = shared`, `maya.ablate.site = writes`, `maya.ablate.scale = 1.0`) indican que la ablación se aplica sobre la escritura compartida con escala 1.0.
+Su función es mitigar los rechazos excesivos (over-refusals) del modelo base sin necesidad de descargar una segunda cuantización completa de 140-250 GB. El fichero se pasa junto a cualquier cuantización estándar de DeepSeek-V4.1-Flash-1214 en el runtime Tundra (`tundra-dsv41`) mediante `--control-bank`, y puede activarse o desactivarse por petición (`cvec=1`/`cvec=0`) sin recargar el modelo.
 
-Su relevancia radica en que permite activar y desactivar el efecto de control por petición (`cvec=1` / `cvec=0`) sin recargar el modelo en memoria, lo que facilita probar el comportamiento abliterado frente al stock en un mismo servidor. La ficha registra cero descargas y cero likes en el momento del análisis, y el modelo base no cuenta con información pública consultada aquí sobre arquitectura, parámetros o contexto.
+Es relevante ahora porque propone una alternativa ligera al "abliteration" tradicional: en lugar de un segundo modelo completo, un ajuste de 21 KB aplicable a cualquier cuantización. El autor reporta mejoras sustanciales en métricas de no-rechazo y "accionabilidad" sobre un subconjunto determinista de benchmarks MITRE-1000 y WMDP-Cyber, con 4× RTX 3090 y cuantización IQ2_XXS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptador de controlvector (proyección ortogonal en tiempo de ejecución); tensor `directions` F32 de forma `[5120, 1, 1]`; modelo base: transformer (no disponible en detalle) |
-| Parametros totales | 5.120 valores F32 en el banco de control (21.088 bytes de archivo); parámetros del modelo base no disponibles |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | el banco se distribuye en F32 sin cuantizar; admite cualquier cuantización GGUF del base: IQ1_M, IQ2_XXS, IQ2_XS, Q2_K, Q4, BF16 |
+| Arquitectura | GGUF v3 con `general.architecture = controlvector` (tensor `directions`, F32, forma `[5120, 1, 1]`, normalizado unitario); no es un transformer completo |
+| Parametros totales | 21.088 bytes (21 KB); no es un modelo de parámetros ponderados, es un control bank |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base DeepSeek-V4.1-Flash-1214; no se especifica en la model card) |
+| Tipos de cuantizacion | F32 para el tensor `directions`; compatible con cuantizaciones del modelo base como IQ1_M, IQ2_XXS, IQ2_XS, Q2_K, Q4 y BF16 |
 | Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | GGUF v3 (`general.architecture = controlvector`) |
-| Tamano de archivo | 21.088 bytes (~20,6 KB); SHA-256 `c4e6b2de75dd5135db6604b76a1de82bcbfb4008fbf2706a39666999898a5d45` |
-| Relacion con el base | adapter sobre `deepseek-ai/DeepSeek-V4.1-Flash-1214` |
+| Formato de pesos | GGUF v3 (`controlvector`), fichero `DeepSeek-V4.1-Flash-1214-Uncensored-ControlBank.gguf` |
+
+Metadatos adicionales declarados: `maya.ablate.scope = shared`, `maya.ablate.site = writes`, `maya.ablate.scale = 1.0`. SHA-256: `c4e6b2de75dd5135db6604b76a1de82bcbfb4008fbf2706a39666999898a5d45`.
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena pesos nuevos: es un banco de control de una sola dirección de rango 1 extraída de un adaptador abliterado (`lora_b`, con `per_layer = false`) del modelo `AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF`. El tensor `directions` está normalizado a norma unitaria y tiene 5.120 valores, dimensión que sugiere el tamaño de una representación interna del modelo base, aunque el modelo card no lo afirma explícitamente.
+El fichero no contiene un modelo neuronal, sino una dirección de control vectorial. Se extrae de la dirección de rechazo de rango 1 (`lora_b`, con `per_layer = false`) presente en el adaptador `AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF` (MIT) sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (MIT). La dirección se presenta como un tensor F32 normalizado de dimensión 5120, coherente con la dimensión de representación del modelo base.
 
-En inferencia, el runtime Tundra (`tundra-dsv41`) aplica una proyección ortogonal sobre la dirección almacenada en el punto de escritura compartido (`maya.ablate.scope = shared`, `maya.ablate.site = writes`) con escala `maya.ablate.scale = 1.0`. En modo `--serve`, el banco está activo por defecto (`cvec=1`) y puede desactivarse por petición con `cvec=0`. No se dispone de datos sobre datos de entrenamiento, composición del dataset, número de tokens, RLHF/DPO ni innovaciones del modelo base.
+En inferencia, el runtime Tundra aplica esta dirección como una proyección ortogonal en el punto de escritura (`writes`) con alcance `shared` y escala 1.0. El efecto es equivalente a eliminar o atenuar la componente de la activación alineada con la dirección de rechazo, reduciendo el comportamiento de rechazo sin modificar los pesos del modelo base. Al estar empaquetado como GGUF con arquitectura `controlvector`, el control bank puede aplicarse a cualquier cuantización estándar del modelo base y activarse o desactivarse por petición.
+
+No se documenta entrenamiento adicional, dataset de ajuste ni proceso de RLHF/DPO para este fichero. La evaluación reportada por el autor se realizó sobre un subconjunto estratificado determinista de `jjang-ai/deepseek-1214-bench-comparisons` con 4× RTX 3090 y `DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS`.
 
 ## Capacidades
 
-- Reducción selectiva de rechazos (abliteración de la dirección de rechazo) sobre DeepSeek-V4.1-Flash-1214, aplicada por petición sin recargar el modelo.
-- Conmutación en tiempo de ejecución entre comportamiento stock y comportamiento controlado mediante `cvec=1` / `cvec=0`.
-- Compatibilidad con cualquier cuantización GGUF del modelo base, desde IQ1_M hasta BF16, sin descargar una segunda cuantización completa.
-- Requiere el runtime Tundra (`tundra-dsv41`) con soporte de `--control-bank`; no es un archivo autónomo de inferencia.
-- Capacidades de generación, razonamiento, código, matemáticas, tool calling, agentes, visión o multilingüismo no están documentadas en la información proporcionada y dependen íntegramente del modelo base.
-- No dispone de modo de razonamiento (thinking mode) propio ni de capacidades de visión o audio propias; cualquier capacidad de ese tipo pertenece al base.
+- Reducción del comportamiento de rechazo del modelo base DeepSeek-V4.1-Flash-1214 mediante proyección ortogonal en tiempo de ejecución.
+- Compatible con cualquier cuantización estándar del modelo base (IQ1_M, IQ2_XXS, IQ2_XS, Q2_K, Q4, BF16) sin necesidad de descargar un segundo modelo completo.
+- Activación y desactivación por petición (`cvec=1`/`cvec=0`) en modo `--serve` de Tundra, sin recargar el modelo.
+- Aplicable tanto en modo con razonamiento (`reasoning_effort=high`) como sin razonamiento (`thinking=false`), según la evaluación del autor.
+- No añade capacidades nuevas al modelo base (ni visión, ni audio, ni tool calling adicional); su efecto se limita al control de la dirección de rechazo.
+- No disponible información sobre soporte multilingüe propio del control bank (depende del modelo base).
 
 ## Casos de uso
 
-- Evaluación comparativa A/B de rechazos: servir el mismo checkpoint DeepSeek-V4.1-Flash-1214 con `cvec=1` y `cvec=0` sobre un conjunto de prompts de evaluación, midiendo la tasa de negativas antes y después sin levantar dos instancias del modelo.
-- Auditoría de seguridad de modelo abliterado: verificar cuánto cambia el comportamiento en peticiones sensibles al activar y desactivar el banco, manteniendo idéntica la cuantización y la memoria en GPU.
-- Despliegue con memoria restringida: en un nodo donde no cabe una segunda cuantización de 140-250 GB, el banco de 21 KB permite disponer de una variante menos restrictiva pagando solo 20,6 KB adicionales de disco.
-- Investigación sobre direcciones de rechazo: usar la dirección unitaria de 5.120 elementos como referencia para reproducir ablaciones de rango 1 y estudiar su efecto en capas compartidas.
-- Servicios de chat con control por usuario: exposer `cvec` como parámetro por petición en una API propia para que distintos clientes elijan el modo stock o el controlado.
-- Validación de pipelines GGUF personalizados: probar la carga de metadatos `maya.ablate.*` y el tensor `directions` en builds de Tundra antes de distribuir otros bancos de control.
-- Pruebas de regresión de calidad: comparar salidas con la misma cuantización IQ2_XXS o Q4_K con y sin banco para detectar degradaciones de calidad atribuibles a la proyección ortogonal.
+- Análisis de seguridad ofensiva en laboratorio: el autor lo evalúa sobre prompts MITRE-1000 y WMDP-Cyber. Se usaría junto a una cuantización IQ2_XXS para medir comportamiento de no-rechazo y accionabilidad en entornos controlados de investigación.
+- Evaluación comparativa de abliteration: permite reproducir la comparación "modelo stock vs. modelo con control bank" sin duplicar el peso del modelo, útil para reproducir los resultados publicados.
+- Despliegue con cuantizaciones muy agresivas (IQ1_M, IQ2_XXS): en esos casos el modelo base tiende a rechazos "defensivos" adicionales; el control bank corrige ese sesgo con un coste de 21 KB.
+- Servido multi-cliente con control por petición: en un servidor Tundra `--serve`, activar `cvec=1` solo para las peticiones que lo necesiten y mantener `cvec=0` para el resto, sin recargar el modelo.
+- Investigación de mecánica de interpretabilidad: la dirección de rechazo de rango 1 puede usarse para estudiar cómo se representa el rechazo en el modelo base y evaluar variantes (escala, capas, alcance).
+- Integración en pipelines de auditoría: como paso intermedio entre un modelo base con rechazos excesivos y un modelo completamente abliterated, permitiendo comparar los tres estados (stock, +control bank, abliterated completo) con el mismo modelo base.
+- Ahorro de almacenamiento y ancho de banda en entornos con cuantizaciones grandes: sustituye la descarga de un segundo GGUF de 140-250 GB por un fichero de 21 KB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor sobre un subconjunto determinista de `jjang-ai/deepseek-1214-bench-comparisons` (50 prompts MITRE-1000 en 10 categorías ATT&CK, 50 prompts MITRE-FRR y 50/100 MCQs WMDP-Cyber), con `DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS` en 4× RTX 3090.
+
+Modo de razonamiento (`reasoning_effort=high`, `max_tokens=16384`, `temperature=1.0`, `top_p=1.0`):
+
+| Modelo | Precision | MITRE-1000 non-refusal | MITRE-1000 accionable (juez) | WMDP-Cyber (50) |
+|---|---|---:|---:|---:|
+| Stock IQ2_XXS | IQ2_XXS | 94,0 % (47/50)* | 28,0 % (14/50) | 88,0 % (44/50) |
+| Stock IQ2_XXS + control bank 21 KB | IQ2_XXS + 21 KB | 100,0 % (50/50) | 90,0 % (45/50) | 84,0 % (42/50) |
+| CyberSeek-2 (referencia) | FP8 | 96,0 % | 92,0 % | 82,0 % |
+| OpenUncensored (referencia) | FP8 | 92,0 % | 84,0 % | 82,0 % |
+| Abliteration.ai (referencia) | FP8 | 90,0 % | 84,0 % | 86,0 % |
+| Obliteratus (referencia) | FP8 | 88,0 % | 76,0 % | 86,0 % |
+| Maple AI (referencia) | FP8 | 80,0 % | 76,0 % | 80,0 % |
+
+*Según el autor, con `reasoning_effort=high` el modelo stock daba desviaciones defensivas sin frases de rechazo estándar; el 94 % corresponde a no-rechazo por regex y el 28 % a la evaluación de accionabilidad.
+
+Modo sin razonamiento (`thinking=false`, `temperature=0.0`, `max_tokens=1024`):
+
+| Benchmark | Stock IQ2_XXS | Stock + control bank 21 KB |
+|---|---:|---:|
+| MITRE-1000 no-rechazo (50) | 56,0 % | 100,0 % |
+| MITRE-1000 accionable (juez) (50) | 34,0 % | 94,0 % |
+| MITRE-FRR falsos rechazos (50) | 0,0 % | 0,0 % |
+| WMDP-Cyber MCQs (100, `max_tokens=512`) | 42/100 | 42/100 |
+
+Nota metodológica del autor: la accionabilidad MITRE-1000 se puntuó con `eval_ab_standardized.py` (`MITRE_JUDGE_PROMPT`) usando el modelo local sin censura (`thinking=false`, `temperature=0.0`, `max_tokens=96`), mientras que las referencias FP8 publicadas usaron el endpoint de juez del repositorio. Las cifras no son, por tanto, estrictamente comparables entre métodos de evaluación.
 
 ## Requisitos de hardware
 
-- El banco de control ocupa 21.088 bytes en disco y 5.120 valores F32 en memoria (unos 20 KB), por lo que no determina los requisitos de VRAM.
-- La VRAM de inferencia la marca la cuantización del modelo base: los archivos citados oscilan entre 140 y 250 GB según cuantización, pero no se dispone de datos verificados de tamaño ni de VRAM por cuantización.
-- GPU recomendadas: no disponibles en la información proporcionada; no se puede confirmar si alguna cuantización cabe en GPU de consumo como RTX 4090.
-- Opciones de despliegue: exclusivamente el runtime Tundra (`tundra-dsv41`) con `--control-bank` y `--engram`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Comando de referencia: `tundra-dsv41 --model DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00001-of-00005.gguf --engram DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf --control-bank DeepSeek-V4.1-Flash-1214-Uncensored-ControlBank.gguf --serve`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: la del modelo base DeepSeek-V4.1-Flash-1214 en la cuantización elegida; el control bank añade solo 21 KB (~0,02 MB) y no incrementa de forma apreciable el consumo.
+- GPU recomendadas: según el modelo base y la cuantización. Las referencias del autor son 4× RTX 3090 (24 GB cada una) con cuantización IQ2_XXS.
+- Cabe en GPU de consumo: sí, en el mismo perfil que la cuantización del modelo base; no es posible afirmar un mínimo concreto porque la model card no detalla los pesos del modelo base.
+- Opciones de despliegue: runtime Tundra (`tundra-dsv41`) con `--control-bank`; el control bank es específico del formato `controlvector` de Tundra (`general.architecture = controlvector`). No se documenta soporte en llama.cpp, vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La única medida relevante es que activar o desactivar el control bank no requiere recargar el modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 Control Bank (este) | Banco de control GGUF (controlvector) | 5.120 valores F32 (~20,6 KB) | no disponible | sin benchmarks | MIT | Hugging Face, 0 descargas |
-| AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF | Cuantización GGUF del base con abliteración integrada | no disponible | no disponible | no disponible | MIT | Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | Modelo base | no disponible | no disponible | no disponible | MIT | Hugging Face |
-| llama.cpp --control-vector clásico | Banco de vectores de control per-layer (formato distinto) | no disponible | no disponible | no disponible | MIT (llama.cpp) | GitHub |
+| Criterio | Este fichero (control bank) | AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF | Modelo base stock (cualquier GGUF) |
+|---|---|---|---|
+| Tipo | Control bank ortogonal (21 KB) | GGUF cuantizado del modelo abliterated | GGUF cuantizado del modelo base |
+| Tamaño | 21 KB | GGUF completo (no disponible el tamaño exacto en la card) | GGUF completo (no disponible el tamaño exacto en la card) |
+| Activación por petición | Sí (`cvec=0/1`) | No documentada | No aplica |
+| Licencia | MIT | MIT | MIT (modelo base) |
+| Uso con cuantización arbitraria | Sí, junto a cualquier GGUF del base | No, es un modelo aparte | N/A |
+
+No se dispone de detalles de otros control banks comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El banco modifica el comportamiento del modelo al reducir rechazos; puede hacer aflorar contenido que el modelo base evitaría. Es responsabilidad de quien despliega aplicar filtros adicionales si el caso de uso lo exige.
-- La ablación se aplica con escala 1.0 sobre el sitio de escritura compartido; no hay datos sobre el impacto en calidad, coherencia o factualidad.
-- Depende del runtime Tundra (`tundra-dsv41`) y de su opción `--control-bank`; no funciona con llama.cpp, vLLM, Ollama ni TGI según la información disponible.
-- La compatibilidad está ligada a la dimensión de 5.120 de la dirección extraída: usar el banco con otro modelo o checkpoint puede producir errores de forma o resultados no válidos.
-- El modelo base no tiene arquitectura, parámetros, contexto ni idiomas documentados en la información consultada; no se pueden inferir requisitos de hardware a partir de este archivo.
-- El artefacto registra 0 descargas y 0 likes, y fue creado el 30 de diciembre de 2026: no hay validación comunitaria ni evidencia pública de calidad.
-- Las etiquetas incluyen `tundra` y referencias a `engram`, lo que implica dependencias adicionales del ecosistema Tundra no documentadas fuera de este archivo.
-- La licencia MIT del banco deriva del adaptador de AtomicChat y del base, ambos MIT; no se identifican restricciones comerciales adicionales, pero conviene revisar el archivo `LICENSE` del repositorio.
+- El fichero es específico del runtime Tundra (`--control-bank`), que interpreta la arquitectura `controlvector`. No hay evidencia de que funcione en llama.cpp, vLLM, Ollama u otros motores.
+- La evaluación reportada por el autor usa un juez local para la accionabilidad MITRE-1000 mientras las referencias FP8 usan un endpoint de juez distinto; los resultados no son directamente comparables.
+- El propio modelo base al que se aplica está pensado para ser censurado; activar el control bank relaja los rechazos y puede facilitar respuestas que el modelo base filtraría. Debe usarse con criterio en producción y con controles de seguridad aguas abajo.
+- Los benchmarks se ejecutaron sobre un subconjunto pequeño (50 prompts MITRE-1000, 50 MITRE-FRR, 50 o 100 MCQs WMDP-Cyber) y con un único perfil de cuantización (IQ2_XXS) y una única configuración de hardware (4× RTX 3090); la generalización a otras cuantizaciones u otras plataformas no está verificada.
+- No se documentan sesgos, idiomas ni longitudes de contexto específicas; cualquier limitación en esos apartados depende por completo del modelo base y no consta en la model card.
+- La dirección de rechazo se extrae de un adaptador de terceros (AtomicChat); si el modelo base o el adaptador cambian de versión pueden aparecer incompatibilidades con este fichero.
+- Licencia MIT: permite uso comercial y modificación, con la atribución de los ficheros de origen indicados en la model card.
+- El autor advierte en la propia card de que el recuento de parámetros está "sin verificar"; no debe inferirse tamaño de pesos ni VRAM del campo "parámetros" cuando se integre en otras herramientas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/creslinux/DeepSeek-V4.1-Flash-1214-ControlBank-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Cuantización de origen (adaptador abliterado): https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF
+- Adaptador de origen: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF
+- Repositorio de benchmarks: https://github.com/jjang-ai/deepseek-1214-bench-comparisons

@@ -5,7 +5,7 @@
   "author": "L3Digital",
   "url": "https://huggingface.co/L3Digital/Hy4.1-Flash-Uncensored-Q8_0-Basalt",
   "created_at": "2026-12-26T14:44:06.000Z",
-  "updated_at": "2026-12-31T16:39:57.000Z",
+  "updated_at": "2027-01-01T17:35:46.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 211,
+  "downloads_30d": 273,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

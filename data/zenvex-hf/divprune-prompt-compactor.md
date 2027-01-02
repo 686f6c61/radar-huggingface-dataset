@@ -2,93 +2,80 @@
 
 ## Resumen
 
-divprune-prompt-compactor es un repositorio de Hugging Face publicado por zenvex-hf que combina un método de compactación de prompts (reducción de tokens de entrada antes del prefill) con un adaptador LoRA calibrado mediante QLoRA en GPUs de 8 GB. El método aplica selección MaxMin diversity (farthest-point selection) en el espacio de embeddings para quedarse con un subconjunto diverso de tokens intermedios del prompt, protegiendo los tokens sink iniciales y los tokens finales de la consulta.
+divprune-prompt-compactor es un adaptador LoRA (librería `peft`, pesos en `safetensors`) publicado por el usuario `zenvex-hf` cuyo propósito es la compactación de prompts antes del prefill mediante selección de diversidad MaxMin (farthest-point selection) en el espacio de embeddings. El repositorio combina la lógica de selección de tokens con un script de calibración QLoRA pensado para GPUs de 8 GB (por ejemplo, RTX 2060 o RTX 4060), usando cuantización 4-bit NF4, LoRA con rango 8 y gradient checkpointing.
 
-El objetivo es reducir el número de tokens procesados durante el prefill de modelos de lenguaje existentes (el quickstart usa Qwen/Qwen2.5-1.5B-Instruct) sin recurrir a promediado de parches 2D. El repositorio incluye scripts para calibrar el adaptador QLoRA (4-bit NF4, LoRA con r=8 y gradient checkpointing) en tarjetas gráficas de consumo como RTX 2060 o RTX 4060, evaluar el ahorro de tokens, el pico de VRAM y la recall en tareas de needle-in-a-haystack, y publicar los artefactos.
+El modelo no es un LM independiente: es un adaptador y un conjunto de scripts que se aplican sobre modelos existentes (el quickstart usa Qwen2.5-1.5B-Instruct como modelo base). La propuesta técnica evita el promediado 2D de parches y, en su lugar, selecciona un subconjunto diverso de tokens intermedios del prompt, protegiendo los tokens iniciales de tipo sink y los tokens finales de consulta. Esto permite reducir el número de tokens de entrada manteniendo la información relevante para tareas de recuperación tipo needle-in-a-haystack.
 
-Su relevancia ahora es operativa: la compactación de prompts es una palanca directa para reducir coste y latencia de prefill en despliegues locales o en GPUs modestas, y este repo aporta telemetría explícita (input_tokens -> kept_tokens, saved_tokens, peak_vram_mb, needle recall) en lugar de métricas sintéticas de similitud coseno. El tamaño del repositorio es de 0.0 GB y no consta tráfico ni descargas.
+Su relevancia actual es acotada pero concreta: ofrece una alternativa local-first para reducir coste de prefill y huella de VRAM sin depender de servicios en la nube, e incluye telemetría explícita (`input_tokens -> kept_tokens`, `saved_tokens`, `peak_vram_mb` y needle recall) en lugar de métricas sintéticas de similitud coseno. El repositorio, creado el 30 de diciembre de 2026, tiene 0 descargas y 1 like, y un tamaño de 0.0 GB, lo que sugiere que los pesos del adaptador pueden no estar incluidos en la versión publicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo base: adaptador LoRA (PEFT) y scripts de compactación de prompts por selección MaxMin diversity sobre el modelo base configurado (Qwen/Qwen2.5-1.5B-Instruct en los ejemplos) |
-| Parametros totales | No disponible (los del adaptador LoRA no se detallan; r=8) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre LM transformer del modelo base; método de compactación basado en selección MaxMin (farthest-point) en espacio de embeddings |
+| Parametros totales | No disponible (depende del modelo base; el quickstart emplea Qwen2.5-1.5B-Instruct) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible (heredada del modelo base) |
-| Tipos de cuantizacion | Calibración con QLoRA 4-bit NF4 |
+| Tipos de cuantizacion | 4-bit NF4 (QLoRA) para calibración; no se detallan otras cuantizaciones |
 | Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors); librería PEFT |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El componente principal no es una red neuronal nueva, sino un procedimiento de compactación de prompts aplicado antes del prefill. En lugar de promediar parches bidimensionales, selecciona un subconjunto diverso de tokens intermedios mediante MaxMin diversity (farthest-point selection) en el espacio de embeddings, con la restricción de preservar los tokens sink iniciales y los tokens finales de la consulta. El resultado es un prompt más corto con una ratio de retención configurable (el quickstart muestra --keep-ratio 0.6 y evaluaciones con ratios 1.0, 0.75, 0.5 y 0.35).
+El componente técnico central es un mecanismo de compactación de prompts aplicado antes del prefill. En lugar de reducir el prompt promediando parches bidimensionales, se calcula la diversidad en el espacio de embeddings y se aplica selección farthest-point (MaxMin) para elegir un subconjunto de tokens intermedios. Los tokens iniciales tipo sink y los tokens finales de la consulta quedan protegidos, de modo que la compactación se concentra en la parte central del contexto.
 
-El entrenamiento que acompaña al repo es una calibración QLoRA: cuantización en 4 bits NF4 del modelo base, adaptadores LoRA con rango r=8 y gradient checkpointing para que el ajuste quepa en GPUs de 8 GB. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se empleó RLHF o DPO. Tampoco se especifica la innovación algorítmica completa del selector de tokens más allá de la selección por diversidad y de la protección de tokens iniciales y finales.
+El entrenamiento del adaptador se realiza con QLoRA: cuantización 4-bit NF4 del modelo base, adaptadores LoRA con rango `r=8` y gradient checkpointing, lo que permite calibrar en GPUs de consumo con 8 GB de VRAM. El script `train_qlora_divprune.py` acepta un `--keep-ratio` (por ejemplo, 0.6) para controlar la fracción de tokens retenidos durante la calibración. La evaluación (`eval_compaction.py`) mide tokens de entrada frente a tokens retenidos, tokens ahorrados, pico de VRAM y recall en tareas needle, en lugar de limitarse a similitud coseno. No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Compactación de prompts en fase de prefill: reduce el número de tokens de entrada antes de la inferencia, con control de la ratio de retención.
-- Selección diversa de tokens por MaxMin diversity en el espacio de embeddings, evitando el promediado de parches 2D.
-- Protección de tokens sink iniciales y de tokens de consulta finales.
-- Calibración de adaptadores LoRA sobre prompts compactados con QLoRA (4-bit NF4, r=8, gradient checkpointing).
-- Telemetría de ahorro: input_tokens -> kept_tokens, saved_tokens, peak_vram_mb y needle recall.
-- Evaluación automática de la recall en tareas de needle-in-a-haystack para varios ratios de compactación.
-- Publicación de repositorio y artefactos en Hugging Face mediante script (hf_publish.py).
-- No consta soporte de tool calling, agentes, visión ni audio en la información disponible. Las capacidades generativas dependen del modelo base sobre el que se aplique el método.
+- Compactación de prompts antes del prefill mediante selección de tokens diversos en espacio de embeddings (MaxMin / farthest-point).
+- Protección de tokens iniciales tipo sink y de tokens finales de consulta durante la compactación.
+- Calibración QLoRA en GPUs de 8 GB con 4-bit NF4, LoRA `r=8` y gradient checkpointing.
+- Telemetría explícita de ahorro: `input_tokens -> kept_tokens`, `saved_tokens`, `peak_vram_mb` y needle recall.
+- Evaluación configurable por ratios de retención (`--ratios 1.0 0.75 0.5 0.35`).
+- Aplicable sobre modelos base existentes (el ejemplo usa Qwen2.5-1.5B-Instruct).
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agentes y razonamiento multi-paso: no disponible (dependen del modelo base).
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (thinking mode, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Reducción de coste de prefill en inferencia local: aplicar la compactación a prompts largos (por ejemplo, documentos de referencia) antes de pasarlos a modelos de 1.5B como Qwen2.5-1.5B-Instruct, cortando tokens intermedios irrelevantes con --keep-ratio ajustable.
-- Despliegue en GPUS de 8 GB: calibrar el adaptador QLoRA en una RTX 2060 o RTX 4060 y usar prompts compactados para que el pico de VRAM (peak_vram_mb) y la longitud de entrada queden dentro del presupuesto de memoria.
-- Sistemas RAG con contexto recuperado: compactar los fragmentos recuperados largos antes de pasarlos al generador, midiendo la needle recall para comprobar que la información relevante sobrevive a la compactación.
-- Análisis de documentos largos en entornos sin GPU de gama alta: reducir la ventana efectiva de prefill en tareas de resumen o问答 sobre textos extensos, validando antes la recall con eval_compaction.py.
-- Evaluación experimental de métodos de compresión: usar los ratios 1.0, 0.75, 0.5 y 0.35 del script de evaluación para comparar trade-off entre ahorro de tokens y recall, con las métricas saved_tokens y needle recall como criterios.
-- Investigación sobre eficiencia de inferencia: servir como base reproducible para probar el efecto de la selección por diversidad (MaxMin) frente a técnicas de promediado de parches en el mismo modelo base y las mismas condiciones de GPU.
-- Integración en pipelines de generación con prompts de sistema extensos: proteger los tokens iniciales del sistema y los de la consulta final mientras se descartan tokens intermedios redundantes, siempre que se valide la recall de la tarea concreta antes de pasar a producción.
+- Reducción de coste de prefill en inferencia local: integrar el compactador en el pipeline de entrada para recortar tokens intermedios del prompt antes de pasarlo al LM, reduciendo el cómputo de prefill en el modelo base.
+- Ajuste de adaptadores en hardware de consumo: calibrar el adaptador LoRA con QLoRA (4-bit NF4, `r=8`) en GPUs de 8 GB como RTX 2060 o RTX 4060, sin necesidad de GPU de centro de datos.
+- Evaluación cuantitativa de fidelidad tras compactar: usar `eval_compaction.py` para medir needle recall y tokens ahorrados a distintos ratios (`1.0`, `0.75`, `0.5`, `0.35`) antes de fijar un ratio de producción.
+- Contextos largos con presupuesto de VRAM limitado: aplicar compactación para ajustar prompts extensos al límite de memoria disponible, manteniendo los tokens de consulta finales protegidos.
+- Pipelines de agentes con muchas llamadas: reducir el tamaño del prompt en cada paso de un agente multi-paso para disminuir latencia acumulada de prefill, verificando previamente que el recall de la tarea se mantiene.
+- Validación de políticas de compactación en I+D: comparar empíricamente selección MaxMin frente a métodos de promediado 2D usando métricas de recall y telemetría de VRAM, con el código y los scripts del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona métricas internas del script de evaluación (input_tokens -> kept_tokens, saved_tokens, peak_vram_mb y needle recall) para ratios 1.0, 0.75, 0.5 y 0.35, pero no proporciona valores numéricos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente describe la metodología de evaluación (`input_tokens -> kept_tokens`, `saved_tokens`, `peak_vram_mb`, needle recall y ratios `1.0`, `0.75`, `0.5`, `0.35`) sin incluir cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM: la calibración está diseñada para GPUs de 8 GB, usando cuantización 4-bit NF4, LoRA con r=8 y gradient checkpointing.
-- GPUs recomendadas para calibración: RTX 2060 o RTX 4060 (mencionadas expresamente en la model card).
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB como las citadas; no se especifican requisitos para GPU de gama alta (A100, H100, RTX 4090).
-- Despliegue: el repositorio es PEFT (adaptadores LoRA) más scripts de Python (train_qlora_divprune.py, eval_compaction.py, hf_publish.py); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La compactación reduce el número de tokens de prefill, pero no se aportan cifras de latencia o tokens por segundo.
-- Tamaño del repo: 0.0 GB; la model card advierte de que hay que asegurar que artifacts/divprune-lora-1.5b/adapter_model.safetensors esté presente antes de subir si se quieren distribuir los pesos junto con el código.
+- VRAM estimada: 8 GB para el flujo de calibración QLoRA con el modelo base de 1.5B (4-bit NF4 + LoRA `r=8` + gradient checkpointing), según indicaciones del autor.
+- GPU recomendadas: RTX 2060 o RTX 4060 (8 GB) para calibración; no se indican requisitos para el modelo base en tamaños mayores.
+- Cabe en GPU de consumo: sí, al menos en GPUs de 8 GB con el modelo base Qwen2.5-1.5B-Instruct en configuraciones QLoRA.
+- Opciones de despliegue: no se listan servidores de inferencia; el repositorio proporciona scripts Python (`train_qlora_divprune.py`, `eval_compaction.py`) basados en `peft` y safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | divprune-prompt-compactor | Compactación por promediado de parches 2D | Recorte de texto por reglas o recuperación (selectivo) |
-|---|---|---|---|
-| Tipo | Adaptador LoRA y scripts de compactación de prompts | Técnica de compactación de tokens por promediado | Método heurístico o de recuperación |
-| Selección de tokens | MaxMin diversity en espacio de embeddings, protegiendo tokens sink y de consulta finales | Promediado de parches 2D | Reglas o recuperación previa |
-| Calibración | QLoRA 4-bit NF4, r=8, gradient checkpointing | No disponible | No disponible |
-| Hardware objetivo | GPUs de 8 GB (RTX 2060, RTX 4060) | No disponible | No disponible |
-| Telemetría | input -> kept_tokens, saved_tokens, peak_vram_mb, needle recall | No disponible | No disponible |
-| Licencia | Apache-2.0 | No disponible | No disponible |
-| Disponibilidad | Hugging Face (zenvex-hf/divprune-prompt-compactor; 0 descargas) | No disponible | No disponible |
-
-No se han identificado en la información disponible modelos o repositorios comparables concretos adicionales. La comparación se plantea frente a alternativas metodológicas generales, no frente a modelos con parámetros y benchmarks verificables.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (compactación de prompts con selección MaxMin en espacio de embeddings + adaptador LoRA).
 
 ## Limitaciones y advertencias
 
-- Compactación agresiva (ratio <= 0.35) puede eliminar información exacta (needles) o restricciones de varios saltos; la propia model card recomienda verificar la recall de la tarea antes de habilitarla en producción.
-- No se han publicado benchmarks ni valores concretos de needle recall, ahorro de tokens ni pico de VRAM; sin esos datos no se puede cuantificar el trade-off real.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: aplica el del modelo base (Qwen2.5-1.5B-Instruct en los ejemplos); la compactación puede agravarlo si se eliminan tokens relevantes.
-- Idiomas soportados: no disponibles.
-- Longitud de contexto: no disponible; depende del modelo base.
-- Restricciones de licencia: Apache-2.0 para el repositorio; las condiciones del modelo base dependen de su propia licencia.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB; asegurar la presencia de artifacts/divprune-lora-1.5b/adapter_model.safetensors antes de usar o distribuir los pesos.
-- No hay documentación de despliegue en motores de inferencia estándar (vLLM, llama.cpp, Ollama, TGI).
-- Al ser un adaptador LoRA, cualquier uso en producción requiere validar compatibilidad con el modelo base elegido y con el formato de prompts de ese modelo.
+- La compactación agresiva (ratio `<= 0.35`) puede eliminar needles exactos o restricciones multi-hop; el autor recomienda verificar el recall de la tarea antes de activar en producción.
+- El repositorio tiene un tamaño de 0.0 GB, por lo que los pesos del adaptador (`artifacts/divprune-lora-1.5b/adapter_model.safetensors`) pueden no estar presentes en la versión publicada; el autor indica explícitamente verificar su presencia antes de distribuir pesos junto con el código.
+- No es un modelo autónomo: requiere un LM base compatible (el ejemplo usa Qwen2.5-1.5B-Instruct), cuyas limitaciones de contexto, idioma y sesgos se heredan.
+- No se han publicado datos de idiomas soportados, sesgos, tasas de alucinación ni mediciones de rendimiento en benchmarks.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribución y aviso de la licencia; no se indica ninguna restricción adicional en la model card.
+- El repositorio tiene muy poca adopción pública (0 descargas, 1 like) y fue creado recientemente (30 de diciembre de 2026), por lo que la ausencia de validación externa es un riesgo relevante para entornos de producción.
+- La etiqueta `8gb-vram` aplica al proceso de calibración con el modelo base de 1.5B; modelos base más grandes pueden exceder ampliamente ese presupuesto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zenvex-hf/divprune-prompt-compactor
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.

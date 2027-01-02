@@ -2,106 +2,97 @@
 
 ## Resumen
 
-Qwen3-TTS-0.6B-AX8860-llama.cpp es un paquete de despliegue preparado por AXERA-TECH para ejecutar el modelo de sintesis de voz Qwen3-TTS-0.6B (base Qwen/Qwen3-TTS-12Hz-0.6B-Base, desarrollado por el equipo Qwen de Alibaba) sobre la NPU de cuatro nucleos del SoC Axera AX8860, utilizando una bifurcacion de llama.cpp con backend ggml-axera. No se trata de un modelo nuevo, sino de una distribucion de pesos en GGUF mas kernels NPU precompilados y un binario estatico (`llama-tts`) que permite sintetizar voz y clonar voces en hardware de borde sin GPU.
+Qwen3-TTS-0.6B-AX8860-llama.cpp es un paquete de inferencia listo para placa que permite ejecutar el modelo de sintesis de voz (TTS) Qwen3-TTS-12Hz-0.6B-Base sobre la NPU de cuatro nucleos del SoC Axera AX8860. Lo publica AXERA-TECH, fabricante del chip, y combina pesos en formato GGUF, kernels compilados para la NPU y un binario estatico de llama.cpp (`llama-tts`) con el backend `ggml-axera`.
 
-El modelo subyacente es un sistema TTS de 602.341.376 parametros (aproximadamente 0,6 B) que trabaja con representaciones de audio a 12 Hz y soporta clonacion de voz en dos modos: solo con la grabacion de referencia (vector x-vector del hablante) o con grabacion mas transcripcion (modo ICL oficial, que codifica la referencia como tokens de voz dentro del prompt). La relevancia actual reside en que demuestra la viabilidad de TTS con clonacion en un SoC de bajo consumo, con un factor de tiempo real (RTF) medido de 0,35-0,46 en el AX8860.
+El modelo resuelve la sintesis de voz con clonacion de hablante en dispositivos de borde (embebidos, camaras, altavoces inteligentes) sin GPU y sin acceso a la nube. Es relevante porque demuestra una via completa para llevar un modelo de ~602 millones de parametros a una NPU de bajo consumo, con un factor de tiempo real (RTF) de 0,35 en el mejor caso.
 
-El repositorio incluye los pesos del talker (GGUF BF16, 1,1 GB) y un segundo GGUF con el code predictor, el decodificador de codec, el codificador de hablante y el codificador de voz (773 MB), ademas de cuatro kernels NPU (prefill del talker, decode del talker con cabeza de codec, code predictor y vocoder). Los pesos se convierten en tiempo de carga a MXFP8 (talker y code predictor) y BF16 (vocoder).
+La arquitectura subyacente es la de Qwen3-TTS, un modelo tipo talker (transformer autoregresivo sobre tokens de audio) acompanado de un code predictor, un decodificador de codec (vocoder), un codificador de hablante y un codificador de voz para el modo de clonacion ICL. El paquete en si no es un modelo nuevo, sino una cuantizacion y portabilidad del modelo base de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo TTS generativo tipo LLM (talker) con code predictor y decodificador de codec/vocoder; audio tokenizado a 12 Hz |
-| Parametros totales | 602.341.376 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4096 tokens |
-| Tipos de cuantizacion | Pesos publicados en GGUF BF16; conversion en carga a MXFP8 (talker y code predictor) y BF16 (vocoder) en la NPU |
-| Idiomas soportados | zh, en, de, it, pt, es, ja, ko, fr, ru |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (BF16) + kernels NPU precompilados + binario estatico |
-| Tamano del repo | 2,8 GB |
-| Modelo base | Qwen/Qwen3-TTS-12Hz-0.6B-Base |
-| Hardware objetivo | Axera AX8860, NPU de 4 nucleos, SDK V0.5.0 o superior |
+| Arquitectura | Transformer tipo talker (Qwen3-TTS) con code predictor y vocoder; inferencia sobre llama.cpp + ggml-axera (NPU AX8860) |
+| Parametros totales | 602.341.376 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (en el runtime de placa) |
+| Tipos de cuantizacion | BF16 en los GGUF; conversion en carga a MXFP8 (talker y code predictor) y BF16 (vocoder) |
+| Idiomas soportados | zh, en, de, it, pt, es, ja, ko, fr, ru (segun el argumento de idioma del script) |
+| Licencia | no disponible en los metadatos del Hub |
+| Formato de pesos | GGUF (BF16): `qwen3-tts-0.6b-bf16.gguf` (1,1 GB) y `mmproj-qwen3-tts-0.6b-bf16.gguf` (773 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema de Qwen3-TTS: un "talker" con forma de modelo de lenguaje autorregresivo que genera tokens de audio a una tasa de 12 Hz, un code predictor que produce los tokens de codigo de audio frame a frame (con top-k en tiempo de ejecucion), y un decodificador de codec (vocoder) que convierte los tokens en forma de onda, procesando 72 frames por llamada. El paquete incorpora ademas un codificador de hablante (para el modo de clonacion por x-vector) y un codificador de voz para el modo ICL con transcripcion.
+El modelo base Qwen3-TTS-12Hz-0.6B-Base se estructura como un "talker" autoregresivo que genera tokens de audio a 12 Hz, auxiliado por un code predictor que emite una trama por llamada con top-k resuelto en tiempo de ejecucion y por un decodificador de codec que produce 72 tramas por invocacion. Para la clonacion con transcripcion se emplea un codificador de voz que convierte la grabacion de referencia en tokens de voz que se insertan en el prompt (modo ICL), mientras que un codificador de hablante aporta un vector x-vector.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable de esta distribucion es la integracion del modelo en llama.cpp mediante el backend ggml-axera, con cuatro kernels NPU especializados y conversion de pesos en tiempo de carga desde GGUF, lo que permite ejecutar el pipeline completo de sintesis y clonacion en el SoC sin GPU dedicada.
+El paquete de AXERA-TECH anade cuatro kernels de NPU (prefill del talker, decode del talker con la cabeza de codec, code predictor y vocoder) junto con `manifest.json`. Los kernels no contienen pesos: se cargan desde los GGUF y se transforman en tiempo de carga (MXFP8 para talker y code predictor, BF16 para el vocoder). El runtime usa llama.cpp en el fork `ZHEQIUSHUI/llama.cpp` (rama `axera-dev`, commit `6613735ce`), con `-ngl 99 -c 4096` y top-k limitado a 50. Los datos de entrenamiento, tokens y si hubo RLHF/DPO no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto en diez idiomas: chino, ingles, aleman, italiano, portugues, espanol, japones, coreano, frances y ruso.
-- Clonacion de voz con una grabacion de referencia de pocos segundos en formato wav o mp3.
-- Dos modos de clonacion: por vector de hablante (x-vector) solo con audio, o modo ICL oficial con audio mas transcripcion, que reproduce mejor el timbre y el estilo.
-- Generacion de audio de hasta 2000 frames (aproximadamente 160 segundos) por invocacion.
-- Muestreo configurable con temperatura 0,9 y top-k 50 por defecto (top-k maximo 50).
-- Ejecucion completamente local en NPU, sin dependencia de servicios en la nube.
-- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada mas alla de la referencia de clonacion.
+- Sintesis de voz (TTS) a partir de texto en chino, ingles, aleman, italiano, portugues, espanol, japones, coreano, frances y ruso.
+- Clonacion de voz (voice cloning) en dos modos: solo con grabacion de referencia (x-vector) o con grabacion mas transcripcion (ICL, `--tts-ref-text`), recomendado para mayor fidelidad de timbre y tono.
+- Generacion de hasta 2000 tramas (aproximadamente 160 s de audio) por invocacion.
+- Muestreo con temperature 0.9 y top-k 50 por defecto; el decodificado voraz produce habla mas larga y con pausas.
+- No hay indicios en la documentacion de tool calling, razonamiento multi-paso, vision ni agentes: el paquete esta orientado a la inferencia de TTS.
+- Validacion de fidelidad: texto en chino e ingles re-sintetizado y transcrito con Qwen3-ASR coincide literalmente con el texto original, tanto en greedy como en muestreo y en ambos modos de clonacion.
 
 ## Casos de uso
 
-- Clonacion de voz para locuciones personalizadas: con una grabacion de referencia de pocos segundos y, opcionalmente, su transcripcion, el modelo genera locuciones con el timbre del hablante; el modo ICL ofrece mayor fidelidad de tono y estilo.
-- Sintesis de voz en dispositivos de borde: al ejecutarse en la NPU de un AX8860 con un RTF de 0,35-0,46, es adecuado para terminales, electrodomesticos o equipos industriales que necesiten TTS local sin conexion.
-- Generacion de audiolibros y contenido narrado: la ventana de contexto de 4096 tokens y el limite de unos 160 segundos por invocacion permiten sintetizar parrafos completos de forma secuencial.
-- Accesibilidad y lectores de pantalla: la sintesis multilingue (diez idiomas) permite convertir texto en voz para personas con discapacidad visual en entornos sin conectividad.
-- Sistemas de megafonia y avisos automatizados: el bajo consumo de la NPU y la ejecucion local encajan en paneles de informacion publica, transporte o comercio que emiten avisos pregrabados dinamicamente.
-- Prototipado de asistentes conversacionales: combinado con un ASR como Qwen3-ASR (usado por el autor para validar la salida), permite construir bucles de voz a voz completamente en el dispositivo.
-- Dooblaje y localizacion de contenido: la cobertura de diez idiomas y la clonacion permiten adaptar un mismo locutor a versiones en distintos idiomas, sujeto a las condiciones de licencia del modelo base.
+- Altavoces y asistentes de borde: integracion en un dispositivo con AX8860 para sintetizar respuestas de un asistente local con clonacion de la voz del usuario, sin depender de la nube.
+- Locucion de avisos en comercio o industria: generar mensajes de megafonia en varios idiomas (hasta 10) en una placa que substituye a un PC con GPU.
+- Clonacion personalizada de voz para campanas de marketing: clonar una voz autorizada (se requiere grabacion de referencia con derechos) para producir locuciones cortas de hasta 160 s.
+- Accesibilidad: dar voz sintetica a aplicaciones de lectura en pantalla sobre dispositivos empotrados o kioscos, con idioma seleccionable.
+- Evaluacion de modelos de voz en investigacion: utilizar el backbone GGUF y el fork `ggml-axera` como referencia para portar modelos TTS a NPU de cuatro nucleos.
+- Prototipado de clonacion con pocos segundos: escribir un pipeline de control con `run.sh` para iterar sobre grabaciones de uno a veinte segundos y medir RTF en placa.
+- Privacidad por diseno: procesar contenido de usuario que no puede salir del dispositivo (sanitario, legal) con la inferencia toda local.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de rendimiento en hardware, no benchmarks academicos de calidad.
-
-| Metrica | Resultado |
+| Metrica (AX8860, SDK V0.5.1, NPU 4 nucleos) | Resultado |
 |---|---|
-| Sintesis de un parrafo en chino (28,2 s de audio) | 12,96 s (RTF 0,46) |
-| Sin la primera conversion de pesos del vocoder | RTF 0,35 (27 ms por frame de 80 ms) |
-| Code predictor en NPU, por frame | 7,3 ms |
-| Talker decode en NPU, por frame | 3,7 ms |
-| Carga y conversion de pesos por proceso (0,6B) | aproximadamente 14 s |
-| Conversion inicial de pesos del vocoder | aproximadamente 3 s |
-| Codificacion de referencia en CPU (audio de 22 s) | aproximadamente 10 s |
+| Audio generado en la prueba | 28,2 s de habla en chino |
+| Tiempo de sintesis total | 12,96 s (RTF 0,46) |
+| Tiempo sin la primera conversion del vocoder | RTF 0,35; 27 ms por trama equivalente a 80 ms de audio |
+| Code predictor por trama | 7,3 ms |
+| Talker decode por trama | 3,7 ms |
+| Coste de carga y conversion de pesos (una vez por proceso) | ~14 s (0,6 B) / ~25 s (1,7 B) |
+| Codificacion de la grabacion de referencia en CPU | ~10 s para una referencia de 22 s |
+| Conversion inicial de pesos del vocoder | ~3 s (incluida en el tiempo de sintesis) |
 
-En cuanto a correccion, el autor informa de que las locuciones generadas para frases de prueba en chino e ingles (decodificacion greedy y por muestreo, en ambos modos de clonacion) transcritas con Qwen3-ASR coinciden literalmente con el texto original. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER/CER comparativos) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad subjetiva (MOS, semejanza de hablante) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- SoC Axera AX8860 con NPU de cuatro nucleos y SDK V0.5.0 o superior (las mediciones se hicieron con V0.5.1).
-- El proceso ocupa los cuatro nucleos NPU en exclusiva; no deben ejecutarse otros programas NPU en paralelo.
-- Almacenamiento: repositorio de 2,8 GB (pesos GGUF de 1,1 GB y 773 MB, mas binarios y kernels).
-- Memoria: no se especifica el consumo de RAM; la carga y conversion de pesos tarda unos 14 s por proceso.
-- Despliegue mediante el binario `llama-tts` incluido, con `LD_LIBRARY_PATH=/opt/lib`, `GGML_AXERA_KERNEL_DIR` apuntando al directorio de kernels, `-ngl 99 -c 4096` y top-k no superior a 50.
-- No esta pensado para GPU de consumo (RTX 4090), A100 ni H100: el paquete es especifico para la NPU del AX8860. Para otros entornos habria que acudir al modelo base Qwen/Qwen3-TTS-12Hz-0.6B-Base.
-- Latencia: aproximadamente 27 ms por frame de 80 ms de audio en regimen estable (RTF 0,35).
+- Plataforma: Axera AX8860 con NPU de 4 nucleos; SDK V0.5.0 o posterior (probado en V0.5.1).
+- Memoria: no se explicita un minimo de RAM del sistema; los dos GGUF suman 1,1 GB + 773 MB y en tiempo de carga se transforman a MXFP8/BF16.
+- No cabe en GPU de consumo convencional: la inferencia depende del runtime `ggml-axera` y de los kernels de NPU; no hay ruta documentada para CUDA o ROCm.
+- Despliegue: binario estatico `llama-tts` en `bin/` con `run.sh`; requiere `LD_LIBRARY_PATH=/opt/lib` y `GGML_AXERA_KERNEL_DIR=<repo>/kernels`. Opciones alternativas como Ollama, vLLM o TGI no se mencionan.
+- Latencia y rendimiento: RTF 0,35-0,46 y 27 ms por trama de 80 ms en el modelo 0,6 B; el 1,7 B comparte kernels aunque no se aportan cifras.
+- La NPU queda monopolizada por cuatro nucleos; no conviene lanzar otros programas de NPU en paralelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Hardware |
-|---|---|---|---|---|---|
-| Qwen3-TTS-0.6B-AX8860 (esta ficha) | 602 M | 4096 | 10 | no disponible | NPU Axera AX8860 |
-| Qwen/Qwen3-TTS-12Hz-0.6B-Base | aproximadamente 0,6 B | no disponible | no disponible | no disponible | GPU/CPU genericos |
-| Qwen3-TTS-1.7B (mencionado en la model card) | aproximadamente 1,7 B | no disponible | no disponible | no disponible | NPU Axera AX8860 (carga de pesos de 25 s) |
+| Modelo | Parametros | Contexto | Licencia | Despliegue en borde |
+|---|---|---|---|---|
+| Qwen3-TTS-0.6B en AX8860 (este paquete) | 0,6 B | 4096 | no disponible | NPU AX8860 (4 nucleos), llama.cpp + ggml-axera |
+| Qwen/Qwen3-TTS-12Hz-0.6B-Base (original) | 0,6 B | no disponible | no disponible | GPU/CPU con stack propio; sin kernels de NPU |
+| Qwen3-TTS-12Hz-1.7B-Base | ~1,7 B (inferido por el README) | no disponible | no disponible | no se detalla; el paquete menciona ~25 s de carga |
 
-La comparativa con alternativas de otros fabricantes (por ejemplo, sistemas TTS como XTTS, Bark o Piper) no esta disponible en la informacion proporcionada; no se aportan datos de calidad, WER ni MOS que permitan una comparacion rigurosa.
+Las cifras de calidad no son comparables porque no se han publicado benchmarks en la informacion disponible. La diferencia practica del paquete AXERA-TECH es el soporte nativo de NPU y los pesos en GGUF con conversión en carga; los modelos originales de Qwen son de cuerpo completo y su despliegue en borde estaria limitado a plataformas con GPU o CPU de altas prestaciones.
 
 ## Limitaciones y advertencias
 
-- El proceso monopoliza los cuatro nucleos NPU del AX8860; es incompatible con la ejecucion simultanea de otras cargas NPU.
-- Contexto limitado a 4096 tokens y top-k maximo de 50, lo que restringe la longitud y la diversidad de muestreo.
-- La decodificacion greedy (`--temp 0`) produce locuciones demasiado largas y con pausas excesivas; se recomienda el muestreo por defecto.
-- El modo ICL exige que la transcripcion de la referencia coincida exactamente con lo que dice la grabacion; de lo contrario, la calidad de clonacion se degrada.
-- No se incluye audio de referencia en el repositorio: el usuario debe aportar su propia grabacion.
-- La licencia no esta indicada en la informacion disponible, por lo que el uso comercial no puede confirmarse; debe verificarse en el modelo base Qwen/Qwen3-TTS-12Hz-0.6B-Base.
-- La clonacion de voz plantea riesgos de suplantacion y uso fraudulento; es necesario aplicar controles de consentimiento y marcas de agua en produccion.
-- No se documentan sesgos especificos ni tasas de alucinacion; en TTS, los fallos se manifiestan como pronunciacion incorrecta, artefactos o desviaciones del texto, y el autor solo valida frases de prueba en chino e ingles.
-- Dependencia estricta del SDK de Axera y de la bifurcacion ZHEQIUSHUI/llama.cpp (rama `axera-dev`), lo que limita la portabilidad.
-- El binario falla si no se define `GGML_AXERA_KERNEL_DIR` (comportamiento introducido en la actualizacion del 24 de noviembre de 2026).
+- No hay licencia declarada en el Hub: antes de uso comercial, conviene consultar la licencia del modelo base Qwen/Qwen3-TTS-12Hz-0.6B-Base (no disponible en la informacion proporcionada).
+- El vocoder y el codificador de voz se ejecutan en CPU y el primero en NPU: el coste de inicializacion (~14-25 s de carga + ~3 s de conversion del vocoder + ~10 s para codificar una referencia de 22 s) no es despreciable en aplicaciones en tiempo real.
+- La NPU queda ocupada de forma exclusiva por los cuatro nucleos; no es posible co-ejecutar otras cargas de NPU.
+- Contexto limitado a 4096 tokens y top-k maximo 50; salidas limitadas a 2000 tramas (~160 s).
+- Decodificacion voraz (`--temp 0`) genera habla alargada y pausada; se recomienda mantener el muestreo por defecto.
+- El tramo de validacion son palabras y oraciones cortas en chino e ingles; no hay validacion publicada sobre idiomas de la lista aleman, italiano, portugues, espanol, japones, coreano, frances y ruso en pruebas hechas con este paquete.
+- Se requiere una grabacion de referencia de pocos segundos con derechos: el repositorio no incluye audio y la clonacion de voz impropia tiene implicaciones legales y eticas.
+- No se aportan datos sobre sesgos o alucinaciones en la informacion disponible; al ser un TTS, el riesgo de alucinacion se manifiesta como pronunciacion incorrecta o texto omitido en caso de fallos de decodificacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3-TTS-0.6B-AX8860-llama.cpp
+- Modelo en Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3-TTS-0.6B-AX8860-llama.cpp
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
-- Bifurcacion de llama.cpp utilizada: https://github.com/ZHEQIUSHUI/llama.cpp (rama `axera-dev`, commit `6613735ce`)
-- No se han encontrado en la informacion proporcionada papers, blogs, demos ni otros repositorios adicionales.
+- Fork de llama.cpp con soporte de NPU Axera: https://github.com/ZHEQIUSHUI/llama.cpp (rama `axera-dev`, commit `6613735ce`)

@@ -2,93 +2,88 @@
 
 ## Resumen
 
-`bge-small-en-v1.5-seal` es un paquete cifrado con formato propietario `SEALPKG1` que encapsula el modelo de embeddings `BAAI/bge-small-en-v1.5` de BAAI, orientado a generacion de vectores de 384 dimensiones para pipelines RAG y recuperacion semantica. Lo publica la organizacion `tamperproofai` y no es un modelo nuevo: es una envoltura de seguridad sobre el checkpoint original, con pesos cifrados en reposo y verificacion de integridad en cada inferencia.
+`tamperproofai/bge-small-en-v1.5-seal` es un paquete cifrado en formato `SEALPKG1` del modelo de embeddings `BAAI/bge-small-en-v1.5`, compilado por Tamper Proof AI. No es un modelo nuevo: reproduce el comportamiento del BGE-small-en-v1.5 original, pero con los pesos almacenados en un contenedor cifrado que permite ejecutar inferencia local sin pesos en claro en disco ni en RAM masiva, y sin necesidad de TEE (Trusted Execution Environment) de CPU o GPU.
 
-El modelo subyacente tiene 33 millones de parametros, una ventana de contexto de 512 tokens (caracteristica de la familia BGE small v1.5) y esta entrenado principalmente en ingles. La variante `seal` anade propiedades de proteccion: pesos cifrados en disco (entropia cercana a 8 bits por byte), verificacion fail-closed de integridad y un recibo firmado `X-Seal-Receipt` por llamada, sin requerir TEE de CPU o GPU.
+El objetivo es proteger la propiedad intelectual de modelos propietarios o de pesos sensibles en despliegues locales. El paquete usa un backend ONNX universal con cuantización Q8 (`Q8_MOD256`, group_size=32) y protecciones criptográficas basadas en ChaCha20-Poly1305 AEAD (RFC 8439) y GEMM partido en micro-tiles.
 
-Su relevancia practica radica en que expone el modelo a traves de un servidor local compatible simultaneamente con la API de Ollama y con los endpoints OpenAI (`/v1/embeddings`, `/v1/chat/completions`, streaming SSE y NDJSON), lo que permite sustituir backends en herramientas como Open WebUI, LM Studio, Jan o AnythingLLM sin reescribir integraciones.
+Es relevante ahora para equipos que despliegan modelos de embeddings en entornos controlados (Ollama, LM Studio, MLX LM, llama.cpp, vLLM) y necesitan garantías de integridad (verificación SHA-256 fail-closed) y de confidencialidad de pesos, requisitos habituales en sectores regulados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT, modelo base BAAI/bge-small-en-v1.5) |
-| Parametros totales | 33 M |
+| Arquitectura | Transformer de embeddings (base: BAAI/bge-small-en-v1.5), compilado a contenedor SEALPKG1 sobre backend ONNX |
+| Parametros totales | No disponible (el modelo base BGE-small-en-v1.5 suele tener ~33M, dato no confirmado en la ficha) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base BGE small v1.5 usa 512 tokens) |
-| Tipos de cuantizacion | Q8 (segun la model card) |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8 (`Q8_MOD256`, group_size=32), `cos = 0.9998` frente a FP32 |
+| Idiomas soportados | No disponible (el base es `bge-small-en-v1.5`, orientado a ingles por el sufijo `en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Paquete cifrado `SEALPKG1` (`model.seal`, 68,70 MiB); SHA-256 del artefacto `d7dff1a0e1403fbbed5ea48f18bcbe67d0ce6883f6290227a98b8d26d09adf30` |
+| Formato de pesos | `model.seal` (SEALPKG1 cifrado, 68,70 MiB, SHA-256 `d7dff1a0e1403fbbed5ea48f18bcbe67d0ce6883f6290227a98b8d26d09adf30`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, `BAAI/bge-small-en-v1.5`, es un transformer encoder tipo BERT de 33 millones de parametros especializado en extraccion de caracteristicas y generacion de embeddings densos de 384 dimensiones. La model card no detalla el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
+El modelo es un envoltorio cifrado de `BAAI/bge-small-en-v1.5`. La arquitectura subyacente es la del modelo base (transformer para generación de embeddings de frases), compilada mediante el backend ONNX de Tamper Proof AI a un paquete `SEALPKG1` con operadores `com.seal::SealedLinear`. Los pesos se almacenan cifrados y se descifran en micro-tiles durante el GEMM mediante un esquema 2-of-2 split-share, lo que evita exponer pesos en claro en memoria a granel.
 
-La innovacion de la variante `seal` no es arquitectonica sino de empaquetado y ejecucion: el checkpoint se distribuye como un contenedor cifrado (`model.seal`) con pesos cifrados en reposo, verificacion de integridad fail-closed y un recibo firmado (`X-Seal-Receipt`) emitido en cada llamada de inferencia. El runtime `seal serve` expone `model.seal` mediante un servidor local que habla tanto los endpoints `/api/*` de Ollama como los `/v1/*` de OpenAI, incluido `/v1/embeddings`, con soporte de streaming SSE y NDJSON. La model card afirma una similitud coseno de al menos 0,999 frente al modelo base, sin detallar el procedimiento de evaluacion.
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO en la información proporcionada; el entrenamiento corresponde al modelo base BAAI/bge-small-en-v1.5, no documentado en esta ficha. La innovación principal no es de modelado, sino de empaquetado: cifrado autenticado (RFC 8439 ChaCha20-Poly1305 AEAD), grafo ONNX cifrado, verificación de integridad fail-closed mediante SHA-256 y bloqueo de 14/14 ataques de criptoanálisis según el autor (`8.0000 b/B`).
 
 ## Capacidades
 
-- Generacion de embeddings densos de 384 dimensiones para busqueda semantica y RAG.
-- Similitud semantica y recuperacion de documentos (ranker o embedder en pipelines de retrieval).
-- Extraccion de caracteristicas (`pipeline_tag: feature-extraction`).
-- Inferencia local en CPU, Apple Silicon (Metal) y GPU CUDA.
-- Servidor local con API dual: compatible con Ollama (`OLLAMA_HOST`) y con OpenAI (`/v1/embeddings`, `/v1/chat/completions`, `/v1/completions`).
-- Streaming SSE y NDJSON.
-- Pesos cifrados en reposo con verificacion de integridad y recibo firmado por inferencia.
-- No dispone de capacidades de vision, audio, tool calling, agentes ni modo de razonamiento explicito segun la informacion disponible.
-- Soporte multilingue: no disponible (no declarado).
+- Generación de embeddings para búsqueda semántica, similitud y recuperación (pipeline `feature-extraction`).
+- Uso como modelo de embeddings en pipelines RAG y motores de búsqueda vectorial.
+- Ejecución local con verificación de integridad del artefacto y recibo firmado (`X-Seal-Receipt`) en cada respuesta.
+- Compatibilidad con endpoints compatibles con OpenAI (`/v1/embeddings`, `/v1/models`) y con la API de Ollama (`/api/embed`).
+- Despliegue mediante `seal serve` conectable a Ollama, Open WebUI, AnythingLLM, MLX LM, LM Studio, Jan, Msty, llama.cpp, vLLM y SGLang.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo razonamiento.
 
 ## Casos de uso
 
-- Busqueda semantica en corpus internos: se indexan documentos en una base vectorial usando los embeddings de 384 dimensiones del modelo, y las consultas se sirven desde el endpoint `/v1/embeddings` del servidor local sin salir de la red.
-- RAG con requisitos de confidencialidad: al mantener los pesos cifrados en disco y verificar integridad en cada carga, el despliegue en entornos con politicas de cumplimiento estrictas evita almacenar checkpoints en claro.
-- Deduplicacion y agrupacion de registros: los embeddings permiten calcular similitud coseno por lotes para detectar duplicados o clusters tematicos en tablas de tickets, articulos o catalogo.
-- Aplicaciones de escritorio con Ollama, LM Studio, Jan o Msty: al compatibilizar con los endpoints de Ollama y OpenAI, basta apuntar `OLLAMA_HOST` o la URL base personalizada a `http://127.0.0.1:11434` para sustituir un backend sin tocar el codigo cliente.
-- Recuperacion en asistentes con Open WebUI o AnythingLLM: estas herramientas consumen embeddings desde el mismo servidor local y pueden integrarse como un embedding provider adicional.
-- Auditoria de inferencias: el recibo firmado `X-Seal-Receipt` permite registrar cada llamada para trazabilidad en entornos regulados o revisiones de cumplimiento.
-- Prototipado en portatil: 33 M de parametros y cuantizacion Q8 permiten ejecutar el modelo en CPU o en Apple Silicon sin GPU dedicada.
+- Búsqueda semántica en aplicaciones locales: usar el endpoint `/v1/embeddings` para indexar y consultar documentos sin salir del entorno del usuario, con la ventaja de que los pesos nunca residen en claro.
+- RAG en entornos regulados: desplegar como servicio de embeddings junto a un almacén vectorial local; la verificación SHA-256 fail-closed garantiza que un artefacto manipulado no se cargue.
+- Protección de propiedad intelectual de modelos propietarios: equipos que quieren distribuir embeddings a clientes sin exponer los pesos en claro, apoyándose en el cifrado SEALPKG1 y el backend sin TEE.
+- Integración con asistentes locales (Open WebUI, AnythingLLM): apuntar `OLLAMA_HOST` al servidor `seal serve` para habilitar búsqueda semántica en asistentes de sobremesa.
+- Auditoría y trazabilidad de inferencia: el encabezado firmado `X-Seal-Receipt` permite verificar procedencia y autenticidad de cada respuesta en pipelines con requisitos de cumplimiento.
+- Evaluación rápida de modelos de embeddings en macOS Apple Silicon o Linux x86_64: sustituir el BGE-small-en-v1.5 original por la versión sellada en pruebas de similitud semántica con cuantización Q8 (cos 0,9998 frente a FP32).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona unicamente una similitud coseno superior a 0,999 respecto al modelo base `BAAI/bge-small-en-v1.5`, sin detallar el dataset ni el metodo de comparacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada por el autor es la similitud coseno de la cuantización Q8 frente a FP32 (`cos = 0.9998`).
 
 ## Requisitos de hardware
 
-- Espacio en disco: 68,70 MiB para `model.seal` (repo de 0,1 GB).
-- VRAM/RAM para inferencia: no disponible de forma explicita; con 33 M de parametros en Q8 la ejecucion cabe en CPU y en Apple Silicon Metal o CUDA segun la model card.
-- GPU recomendadas: no se especifican; el modelo esta pensado para CPU, Apple Silicon y CUDA.
-- Hardware de consumidor: 33 M de parametros permite ejecutarlo en cualquier GPU de consumidor, e incluso solo con CPU.
-- Opciones de despliegue: `seal serve --seal-file model.seal --port 11434 --hf-tokenizer BAAI/bge-small-en-v1.5`; interoperable con Ollama, MLX (`mlx_lm.server` en Apple Silicon), LM Studio, Jan, Msty, llama-server, LocalAI, KoboldCpp, Open WebUI y AnythingLLM.
+- El artefacto ocupa 68,70 MiB, por lo que es viable en equipos de sobremesa con CPU y poca memoria; la RAM necesaria exacta no está documentada.
+- Hardware soportado explícitamente: macOS Apple Silicon (GCD + ARM64 NEON) y Linux `x86_64`.
+- No requiere TEE de CPU ni de GPU.
+- Opciones de despliegue: `seal serve` como servidor compatible con Ollama, MLX LM, LM Studio, llama.cpp, vLLM y SGLang; cliente OpenAI SDK apuntando a `http://127.0.0.1:<puerto>/v1`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tamperproofai/bge-small-en-v1.5-seal` | 33 M | No disponible | Apache-2.0 | Hugging Face (paquete `.seal`) | Pesos cifrados, servidor local compatible Ollama/OpenAI |
-| `BAAI/bge-small-en-v1.5` | 33 M | 512 tokens | MIT (segun la model card de BAAI) | Hugging Face (safetensors) | Modelo base sin cifrado; requiere runtime estandar |
-| `BAAI/bge-base-en-v1.5` | ~109 M | 512 tokens | MIT | Hugging Face | Mayor dimension de embedding (768) y coste superior |
-| `sentence-transformers/all-MiniLM-L6-v2` | ~22,7 M | 256 tokens | Apache-2.0 | Hugging Face | Alternativa ligera muy extendida para embeddings |
+| tamperproofai/bge-small-en-v1.5-seal | No disponible (base ~33M no confirmado) | No disponible | SEALPKG1 cifrado | Apache-2.0 | Hugging Face, runtime `seal-runtime` |
+| BAAI/bge-small-en-v1.5 (modelo base) | ~33M (referencia, no confirmado en la ficha) | No disponible | safetensors/ONNX (según repo oficial) | MIT (según repo oficial; no confirmado aquí) | Hugging Face |
+| Otras variantes de BGE-small | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Los datos de licencia y contexto de los modelos alternativos se incluyen como referencia general y no provienen de la informacion proporcionada en esta busqueda.
+No se dispone de datos comparativos de rendimiento entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un envoltorio cifrado de un modelo existente: el checkpoint original `BAAI/bge-small-en-v1.5` esta disponible publicamente en Hugging Face, por lo que la proteccion del paquete `.seal` recae sobre el artefacto almacenado, no sobre la exclusividad del modelo.
-- Licencia Apache-2.0: permite uso comercial y modificacion con obligaciones de atribucion y avisos; conviene revisar los terminos adicionales del runtime `seal` y su SDK, que no aparecen detallados en la model card.
-- El modelo es de extraccion de caracteristicas, no un generador de texto: no debe usarse como LLM conversacional, pese a que el servidor expone `/v1/chat/completions`.
-- Idiomas soportados no declarados; el modelo base BGE small v1.5 esta orientado a ingles, por lo que el rendimiento en castellano u otros idiomas puede degradarse.
-- Longitud de contexto no indicada en la model card; en el modelo base la ventana es de 512 tokens, lo que limita documentos largos si no se troceada.
-- Riesgo de alucinacion: no aplica de forma directa al no generar texto, pero la calidad de recuperacion dependera del modelo base.
-- La afirmacion de similitud coseno >= 0,999 no se acompana de metodologia publicada; debe verificarse en el caso de uso concreto.
-- El paquete esta distribuido en un formato propietario `SEALPKG1` que exige el runtime `seal`; no se puede cargar directamente con `transformers`, `sentence-transformers` ni llama.cpp sin ese servidor.
-- No se han publicado benchmarks propios ni datos de latencia o throughput.
-- Repositorio con 0 descargas y 0 likes: sin evidencia de adopcion ni de mantenimiento continuo.
+- El modelo es un modelo de embeddings: no genera texto ni realiza razonamiento conversacional.
+- El nombre del base (`bge-small-en-v1.5`) indica orientación al inglés; los idiomas soportados no están documentados explícitamente en la ficha.
+- La longitud de contexto y los parámetros exactos no se indican en la información disponible.
+- No se reportan benchmarks de calidad (MTEB u otros), por lo que no hay evidencia de rendimiento más allá de la fidelidad de cuantización Q8.
+- Requiere instalar el paquete `seal-runtime` (whl desde GitHub Releases v0.1.0) y el CLI `seal serve`; compilar modelos propios `.seal` requiere licencia de Seal.
+- Sólo hay soporte declarado para macOS Apple Silicon (ARM64) y Linux `x86_64`; Windows no está soportado explícitamente.
+- Las afirmaciones de seguridad (14/14 ataques bloqueados, 8.0000 b/B) provienen del autor y no se ha verificado de forma independiente en la información disponible.
+- Riesgo de alucinación no aplica en sentido generativo, pero la cuantización Q8 introduce una pequeña deriva numérica (`cos = 0.9998` frente a FP32) en los vectores producidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tamperproofai/bge-small-en-v1.5-seal
+- Repositorio Hugging Face: https://huggingface.co/tamperproofai/bge-small-en-v1.5-seal
 - Modelo base: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Documentacion: https://tamperproof.io/docs/
-- SDK e integraciones del servidor local: https://tamperproof.io/docs/reference/sdk/
+- Web del autor: https://tamperproof.io
+- Documentación quickstart: https://tamperproof.io/docs/quickstart/
+- Referencia SDK: https://tamperproof.io/docs/reference/sdk/
+- Contacto (licencia Seal): https://tamperproof.io/contact/
+- Releases del runtime: https://github.com/tamperproofai/seal-runtime/releases/download/v0.1.0/seal_runtime-0.1.0-py3-none-macosx_13_0_arm64.whl y https://github.com/tamperproofai/seal-runtime/releases/download/v0.1.0/seal_runtime-0.1.0-py3-none-manylinux_2_28_x86_64.whl

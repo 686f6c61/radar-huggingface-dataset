@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Saystroke/moonshine-tiny-vi-gguf",
+  "slug": "saystroke-moonshine-tiny-vi-gguf",
+  "author": "Saystroke",
+  "url": "https://huggingface.co/Saystroke/moonshine-tiny-vi-gguf",
+  "created_at": "2027-01-01T21:33:08.000Z",
+  "updated_at": "2027-01-01T21:33:10.000Z",
+  "license": "moonshine-community-license",
+  "license_family": "non-commercial",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "gguf",
+    "transcribe.cpp",
+    "saystroke",
+    "speech-to-text",
+    "automatic-speech-recognition",
+    "vi",
+    "base_model:moonshine-ai/moonshine-tiny-vi",
+    "base_model:quantized:moonshine-ai/moonshine-tiny-vi",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27092736,
+  "parameters_human": "27.1M",
+  "storage_bytes": 35466976,
+  "storage_human": "35 MB",
+  "context_length": null,
+  "base_model": "UsefulSensors/moonshine-tiny-vi",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,99 +2,95 @@
 
 ## Resumen
 
-LongCat-Video-Avatar-1.5 es un modelo de generacion de video de avatares humanos guiado por audio, publicado por el usuario ExclusiveMovies como version cuantizada y empaquetada del modelo base `meituan-longcat/LongCat-Video-Avatar-1.5`, desarrollado originalmente por Meituan LongCat. Resuelve el problema de sintetizar videos de personas (o personajes estilizados) con sincronizacion labial precisa a partir de una pista de audio, una imagen de referencia y, opcionalmente, texto descriptivo.
+LongCat-Video-Avatar-1.5 es un modelo de generación de vídeo de avatares humanos condicionado por audio, desarrollado originalmente por Meituan (equipo LongCat) y redistribuido en esta ficha por el usuario ExclusiveMovies. Resuelve el problema de la síntesis de vídeo de personas hablantes con sincronía labial precisa y consistencia de identidad a lo largo de secuencias largas, cubriendo tareas nativas como Audio-Text-to-Video (AT2V), Audio-Image-Text-to-Video (ATI2V) y continuación de vídeo (*video continuation*).
 
-La version 1.5 sustituye el codificador de audio Wav2Vec2 por Whisper-Large, lo que mejora la dinamica labial, e incorpora destilacion de pasos basada en DMD2 que reduce la inferencia a 8 NFE (evaluaciones de funcion). El modelo soporta tres tareas nativas: Audio-Text-to-Video (AT2V), Audio-Text-Image-to-Video (ATI2V) y continuacion de video guiada por audio, tanto con audio de flujo unico como multi-flujo.
+La versión 1.5 sustituye el codificador de audio Wav2Vec2 por Whisper-Large para obtener dinámicas labiales más suaves, incorpora destilación de pasos basada en DMD2 que reduce la inferencia a 8 NFE y mejora la estabilidad temporal de cuerpo completo y la generalización a dominios estilizados (anime, animales, interacciones multipersona). Se distribuye con pesos en safetensors y ONNX (repo de 74,9 GB), lo que facilita su integración en pipelines de *diffusers* y *transformers*, en inglés y chino.
 
-El repositorio ocupa 74,9 GB e incluye pesos en safetensors y ONNX, con integracion para `diffusers` y `transformers`. La licencia es MIT, lo que facilita su uso comercial, y el modelo declara soporte para ingles y chino.
+Es relevante ahora porque combina una calidad orientada a producción con un coste de inferencia reducido (8 pasos) y porque esta redistribución añade una licencia propietaria específica (`proprietary-exclusive-movies-ltd`) que condiciona su uso comercial frente al modelo base de Meituan.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion de video construido sobre LongCat-Video; destilacion DMD2 de 8 pasos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (generacion de video; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (el repo incluye pesos en safetensors y ONNX; el tag indica `base_model:quantized`) |
+| Arquitectura | Modelo de difusión para vídeo construido sobre el modelo base meituan-longcat/LongCat-Video; codificador de audio Whisper-Large; destilación por pasos DMD2 |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (el tag indica `base_model:quantized:meituan-longcat/LongCat-Video`, pero no se detallan formatos) |
 | Idiomas soportados | en, zh |
-| Licencia | MIT |
+| Licencia | proprietary-exclusive-movies-ltd (licencia `other`; el repo del modelo base declara MIT) |
 | Formato de pesos | safetensors, ONNX |
-| Tamano del repositorio | 74,9 GB |
-| Modelo base | meituan-longcat/LongCat-Video |
-| Tareas soportadas | audio-text-to-video, audio-image-text-to-video, audio-driven-video-continuation |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo parte de la base LongCat-Video y anade un modulo de conduccion por audio para generar video de avatares humanos. El cambio principal de la version 1.5 es el codificador de audio: se sustituye Wav2Vec2 por Whisper-Large, lo que segun la model card produce dinamicas labiales mas suaves y naturales. La inferencia se acelera mediante destilacion de pasos DMD2 hasta 8 NFE, equilibrando coste de servicio y fidelidad visual.
+El modelo hereda la arquitectura de LongCat-Video y añade una rama de condicionamiento de audio que en la versión 1.5 utiliza Whisper-Large en lugar de Wav2Vec2. La generación se apoya en difusión con destilación de pasos DMD2, que permite pasar de un muestreo completo a 8 NFE, reduciendo el coste computacional por vídeo sin renunciar a la fidelidad visual. La model card también declara compatibilidad con entradas de audio de flujo único y flujo múltiple, lo que habilita conversaciones entre varias personas.
 
-No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card menciona un informe tecnico (Tech Report) enlazado en el repositorio de GitHub que probablemente contenga esos detalles, pero su contenido no esta incluido en la informacion proporcionada. Tampoco se detalla la arquitectura interna del difusor (tipo de backbone, atencion, resolucion nativa) mas alla de su dependencia de LongCat-Video.
+En cuanto a los datos de entrenamiento, la model card no publica el número de tokens ni la composición del dataset. Sí describe una evaluación humana propia con 508 pares imagen-audio repartidos en 6 escenarios (informativos, educación, vida cotidiana, entretenimiento, canto y promoción comercial), 2 idiomas (chino e inglés) y 2 estilos visuales (realista y animado), con 770 evaluadores y 13.240 valoraciones subjetivas (escala 1-5 de *human-likeness*) más una evaluación objetiva de 10 expertos en cuatro dimensiones: racionalidad física, armonía audio-visual, estabilidad temporal y consistencia de identidad. No se indica si hubo RLHF, DPO ni otras fases de alineamiento.
 
 ## Capacidades
 
-- Generacion de video de avatares humanos guiada por audio (sincronizacion labial).
-- Tarea Audio-Text-to-Video (AT2V): generar video a partir de audio y texto.
-- Tarea Audio-Text-Image-to-Video (ATI2V): generar video a partir de audio, texto e imagen de referencia.
-- Continuacion de video guiada por audio (audio-driven video continuation).
-- Soporte de audio de flujo unico y multi-flujo (multi-stream), segun la model card.
-- Generalizacion a dominios estilizados: anime, animales y escenas complejas con multiples personas e interaccion con objetos.
-- Estabilidad temporal de cuerpo completo y consistencia de identidad en videos largos.
-- Inferencia eficiente en 8 pasos (8 NFE) mediante destilacion DMD2.
-- Idiomas: ingles y chino.
-- No se menciona soporte de tool calling, function calling ni modo de razonamiento (etiquetas think); no aplica a un modelo de generacion de video.
+- Generación de vídeo de avatares humanos condicionada por audio (audio-text-to-video).
+- Generación condicionada simultáneamente por audio, imagen y texto (audio-image-text-to-video), permitiendo fijar la identidad visual desde una imagen.
+- Continuación de vídeo (audio-driven video continuation), para extender secuencias existentes.
+- Sincronía labial precisa con dinámicas más naturales gracias al codificador Whisper-Large.
+- Estabilidad temporal de cuerpo completo e identidad consistente en vídeos largos.
+- Generalización a dominios estilizados: anime, animales, interacciones multipersona y manipulación de objetos.
+- Soporte de audio de flujo único y de flujo múltiple (varias voces).
+- Inferencia acelerada en 8 pasos (8 NFE) mediante destilación DMD2.
+- Idiomas: inglés y chino.
+- No se documentan en la información disponible capacidades de *tool calling*, agentes, razonamiento multistep ni vision clásica en el sentido de VLM.
 
 ## Casos de uso
 
-- Locucion y presentacion de noticias: generar un presentador virtual a partir de una imagen fija y una locucion en audio, con sincronizacion labial y estabilidad temporal para clips largos.
-- Marketing de comercio electronico: producir videos promocionales de producto con un avatar hablando en chino o ingles a partir de guiones de texto y audio grabado.
-- Personajes animados y anime: crear videos de personajes estilizados (anime o animales) con labios sincronizados para contenido de entretenimiento o videojuegos.
-- Educacion y formacion: sintetizar videos explicativos con un instructor virtual a partir de material de audio y una imagen de referencia, aprovechando la tarea ATI2V.
-- Continuacion de video: extender grabaciones existentes de un avatar manteniendo la identidad y la coherencia temporal mediante la tarea de audio-driven video continuation.
-- Conversaciones multipersona: generar escenas con varias personas hablando, soportadas por la entrada de audio multi-flujo y la generalizacion a interacciones complejas.
-- Doblaje y localizacion: re-sincronizar el movimiento labial de un video existente con una nueva pista de audio en otro idioma (ingles o chino).
-- Actuacion y canto: producir clips de avatares cantando o actuando a partir de pistas de audio, un escenario citado explicitamente en la model card.
+- Locución informativa automatizada: generar vídeos de presentadores con sincronía labial en inglés o chino a partir de un guion; el modelo está evaluado específicamente en el escenario de *News Broadcasting*.
+- Marketing de producto: crear avatares comerciales que presenten un producto en vídeo con la voz como control, aprovechando la evaluación en el escenario de promoción comercial.
+- Educación y formación: producir material didáctico con un avatar que enuncie una explicación, usando la imagen fija del formador como condicionamiento (ATI2V) para mantener la identidad.
+- Entretenimiento y doblaje: adaptar escenas existentes a nuevo audio mediante continuación de vídeo, conservando la estética original.
+- Avatar para e-commerce con atención al cliente: integrar el modelo en un backend que reciba texto (respuesta) y audio (TTS) y devuelva un vídeo del avatar respondiendo; los 8 NFE reducen el coste por interacción.
+- Animación y contenidos estilizados: generar vídeos de personajes anime o animales con sincronía labial, un dominio para el que la model card declara generalización robusta.
+- Conversaciones multipersona: usar el soporte de audio multisflow para simular diálogos entre dos o más avatares en una misma escena.
+- Canto y performance musical: la evaluación cubre el escenario de *Singing*, por lo que el modelo es apto para avatares que interpretan canciones sincronizando labios y expresión.
 
 ## Benchmarks y rendimiento
 
-La model card describe una evaluacion humana propia con 508 pares imagen-audio, 6 escenarios de aplicacion (News Broadcasting, Knowledge Education, Daily Life, Entertainment, Singing, Commercial Promotion), 2 idiomas (chino/ingles) y 2 estilos visuales (realista/animado). Se realizaron 13.240 juicios subjetivos por 770 evaluadores en una escala de 1 a 5 de human-likeness, y una evaluacion objetiva por 10 expertos en cuatro dimensiones: Physical Rationality, Harmony, Temporal Stability e Identity Consistency.
-
-Los resultados numericos de esa evaluacion se presentan en una figura (`assets/fig.png`) que no esta incluida en la informacion proporcionada, por lo que no se dispone de cifras concretas. No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros); no aplican a un modelo de generacion de video.
+No se han publicado resultados de benchmarks numéricos en la información disponible. La model card únicamente describe una evaluación humana (508 pares, 6 escenarios, 2 idiomas, 2 estilos, 770 evaluadores, 13.240 juicios subjetivos y evaluación de 10 expertos en 4 dimensiones), cuyos resultados se presentan en una figura (`assets/fig.png`) sin cifras reproducidas en el texto disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 74,9 GB, lo que da una idea del orden de magnitud del almacenamiento necesario, pero no de la VRAM en ejecucion.
-- GPU recomendadas: no disponible. Por el tamano del modelo y la generacion de video, se espera que requiera GPU de datacenter (A100, H100) o GPUs de gama alta con suficiente VRAM, pero no hay datos confirmados.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el modelo se distribuye con integracion para `diffusers` y `transformers`, e incluye pesos ONNX, lo que sugiere soporte de inferencia via ONNX Runtime. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a generacion de video).
-- Latencia y throughput: la model card indica inferencia en 8 NFE mediante destilacion DMD2, pero no se proporcionan tiempos de reloj ni throughput medidos.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 74,9 GB en safetensors y ONNX, lo que da una cota superior del espacio en disco para pesos sin cuantizar.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabe en GPU de consumo: no disponible; sin datos de VRAM por componente no puede confirmarse.
+- Opciones de despliegue: la model card cita compatibilidad con `diffusers` y `transformers`; la librería declarada es `longcat-video-avatar-1.5`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de vídeo).
+- Latencia y throughput: se indica que la inferencia se ejecuta en 8 NFE gracias a la destilación DMD2, pero no se publican tiempos absolutos ni fotogramas por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LongCat-Video-Avatar-1.5 (ExclusiveMovies) | no disponible | no aplica | evaluacion humana propia (cifras no disponibles) | MIT | Hugging Face |
-| meituan-longcat/LongCat-Video-Avatar-1.5 | no disponible | no aplica | modelo base del anterior | MIT | Hugging Face |
-| meituan-longcat/LongCat-Video | no disponible | no aplica | no disponible | no disponible | Hugging Face |
+No se han proporcionado datos de benchmarks ni especificaciones de modelos comparables en la información disponible. La model card menciona una comparación subjetiva con "modelos comerciales líderes", pero sin nombrarlos ni aportar cifras.
 
-No se dispone en la informacion proporcionada de datos sobre otros modelos comparables de generacion de video de avatares guiada por audio (parametros, contexto o benchmarks), por lo que la comparativa se limita a la relacion con el modelo base.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LongCat-Video-Avatar-1.5 (esta redistribución) | no disponible | no disponible | evaluación humana cualitativa; sin benchmarks numéricos | proprietary-exclusive-movies-ltd | Hugging Face (ExclusiveMovies) |
+| meituan-longcat/LongCat-Video-Avatar-1.5 (oficial) | no disponible | no disponible | evaluación humana cualitativa | MIT (según badges del repo base) | Hugging Face (Meituan LongCat) |
+| meituan-longcat/LongCat-Video (modelo base) | no disponible | no disponible | no disponible | MIT (según badges del repo base) | Hugging Face (Meituan LongCat) |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo de generacion de rostros y cuerpos humanos, es previsible que herede sesgos de representacion de sus datos de entrenamiento, pero no hay evidencia publicada aqui.
-- Riesgo de alucinacion: no aplica en el sentido textual; en generacion de video el riesgo equivalente es la aparicion de artefactos, identidad inconsistente o movimientos fisicamente irreales, aunque la model card afirma estabilidad y consistencia mejoradas.
-- Limitaciones de idioma: solo se declaran ingles y chino.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con la obligacion habitual de incluir el aviso de copyright y la licencia.
-- El repositorio esta publicado por un usuario tercero (ExclusiveMovies) y no por el desarrollador original (Meituan LongCat); conviene verificar la integridad de los pesos frente al repositorio oficial `meituan-longcat/LongCat-Video-Avatar-1.5`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicacion reciente y sin validacion comunitaria.
-- No se dispone de datos de parametros, arquitectura interna ni requisitos de hardware, lo que dificulta planificar el despliegue en produccion.
-- La fecha de creacion indicada (2026-12-13) y el campo `pipeline: no disponible` deben verificarse antes de integrar el modelo en un flujo productivo.
+- Licencia propietaria (`proprietary-exclusive-movies-ltd`): restringe el uso comercial y la redistribución; no debe asumirse que los términos del modelo base (MIT) se hereden en esta versión.
+- Riesgo de alucinación visual: como modelo generativo de difusión, puede producir artefactos, deformaciones morfológicas o incoherencias temporales en escenas complejas (manos, objetos, interacciones multipersona).
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse presumiblemente con datos mayoritarios de chino e inglés, es esperable un sesgo cultural y étnico no cuantificado.
+- Idiomas: solo inglés y chino declarados; no hay soporte oficial para castellano ni otras lenguas.
+- Consistencia de identidad: aunque la model card la destaca como robusta, los vídeos largos siguen siendo un punto crítico en modelos de difusión y no hay métricas cuantitativas publicadas.
+- Riesgo de uso indebido: la generación de avatares realistas a partir de imagen y audio plantea riesgos de *deepfake*; la licencia propietaria y las condiciones de uso deben verificarse antes de cualquier despliegue.
+- Producción: sin datos de VRAM, latencia ni throughput, el dimensionamiento de infraestructura debe medirse empíricamente.
+- El repo tiene 39 descargas y 0 *likes* en el momento de la consulta; no hay evidencia comunitaria de estabilidad en despliegue.
 
 ## Enlaces
 
-- Hugging Face (esta version): https://huggingface.co/ExclusiveMovies/LongCat-Video-Avatar-1.5
-- Hugging Face (modelo base oficial): https://huggingface.co/meituan-longcat/LongCat-Video-Avatar-1.5
-- Pagina del proyecto: https://meigen-ai.github.io/LongCat-Video-Avatar-1.5-Page/
-- Informe tecnico (PDF): https://github.com/meituan-longcat/LongCat-Video/blob/main/assets/LongCat-Video-Avatar-1.5-Tech-Report.pdf
-- Repositorio GitHub: https://github.com/meituan-longcat/LongCat-Video
-- ModelScope (videos de ejemplo): https://www.modelscope.cn/models/meituan-longcat/LongCat-Video-Avatar-1.5
-- Twitter/X de LongCat: https://x.com/Meituan_LongCat
+- Modelo en Hugging Face (esta redistribución): https://huggingface.co/ExclusiveMovies/LongCat-Video-Avatar-1.5
+- Modelo oficial: https://huggingface.co/meituan-longcat/LongCat-Video-Avatar-1.5
+- Página del proyecto: https://meigen-ai.github.io/LongCat-Video-Avatar-1.5-Page/
+- Informe técnico (PDF): https://github.com/meituan-longcat/LongCat-Video/blob/main/assets/LongCat-Video-Avatar-1.5-Tech-Report.pdf
+- Repositorio en GitHub: https://github.com/meituan-longcat/LongCat-Video
+- Repositorio en ModelScope: https://www.modelscope.cn/models/meituan-longcat/LongCat-Video-Avatar-1.5
+- Cuenta de Twitter/X: https://x.com/Meituan_LongCat
+- Modelo base: https://huggingface.co/meituan-longcat/LongCat-Video

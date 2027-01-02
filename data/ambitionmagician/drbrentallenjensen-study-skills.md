@@ -1,97 +1,100 @@
 # ambitionmagician/drbrentallenjensen-study-skills
 
 ## Resumen
-`ambitionmagician/drbrentallenjensen-study-skills` es un modelo especializado derivado de `HuggingFaceTB/SmolLM2-1.7B` mediante LoRA, orientado a habilidades de estudio y ciencia del aprendizaje. Lo publica el usuario de Hugging Face `ambitionmagician`, asociado en la model card a Dr. Brent Allen Jensen y a Radical Blueprinting Research. El objetivo es actuar como entrenador de método de estudio: preguntas de recuperación activa, repetición espaciada, interleaving, uso de ejemplos resueltos y distinción entre reconocimiento y producción.
 
-La relevancia radica en su carácter de especialista pequeño y desplegable en local: se distribuye como GGUF Q4_K_M de 1,06 GB, también disponible en Ollama, y se entrenó con 500 pasos completos de LoRA en una Jetson Orin Nano. Según la model card, el ajuste mejora un token-F1 greedy de 0,2057 a 0,2721 en un conjunto de 100 ítems reservados, con un delta de +0,0664.
+drbrentallenjensen-study-skills es un modelo especializado derivado de HuggingFaceTB/SmolLM2-1.7B, publicado por el usuario ambitionmagician (Radical Blueprinting Research, Dr. Brent Allen Jensen). Resuelve una tarea concreta: actuar como entrenador de tecnicas de estudio basadas en ciencia del aprendizaje (recuerdo activo, repeticion espaciada, intercalado, ejemplos resueltos), en lugar de ser un asistente generalista.
 
-Es un modelo de nicho, con 0 descargas y 0 likes en el momento de la consulta, licencia Apache 2.0 y fines de coaching académico. No es un tutor generalista ni un modelo de propósito general; su comportamiento está restringido a orientar métodos de estudio y evitar la resolución directa de tareas evaluadas.
+El modelo parte de una arquitectura transformer de 1.711.376.384 parametros (SmolLM2-1.7B) y se ha ajustado mediante un LoRA especializado de 500 pasos sobre una Jetson Orin Nano. Se distribuye en formato GGUF Q4_K_M (1,06 GB) y tambien como modelo de Ollama, lo que permite ejecutarlo en local con recursos muy modestos.
+
+Su relevancia es doble: por un lado muestra un caso de especializacion vertical low-cost sobre un modelo pequeno; por otro, documenta de forma transparente una evaluacion con un conjunto sellado de 100 items, con una mejora medible frente al modelo base (token-F1 de 0,2057 a 0,2721, delta de +0,0664; NLL de 2,2306 a 1,8376). El autor advierte explicitamente que es un entrenador de metodo de estudio, no un tutor escolar, y que puede equivocarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de SmolLM2-1.7B con ajuste LoRA; detalles internos no disponibles |
+| Arquitectura | Transformer (base SmolLM2-1.7B, ajuste LoRA) |
 | Parametros totales | 1.711.376.384 |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M; otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | GGUF Q4_K_M (1,06 GB); formato de distribucion en Ollama |
+| Idiomas soportados | no disponible (los metadatos del Hub no declaran idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF; pesos originales del modelo base no disponibles en el repositorio |
+| Formato de pesos | GGUF (y safetensors si el repo base/subido los incluye; no se detalla en la informacion disponible) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `HuggingFaceTB/SmolLM2-1.7B`, un transformer denso de aproximadamente 1,71 mil millones de parámetros. Sobre esa base se aplicó un ajuste LoRA de 500 pasos sobre 500 pasos, ejecutado en una Jetson Orin Nano. La model card no detalla el rango LoRA, la composición exacta del dataset, el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
 
-El entrenamiento se orientó a una distribución sintética de preguntas y respuestas sobre métodos de estudio. La evaluación se realizó sobre un examen sellado de 100 ítems no vistos, con generación greedy y métrica token-F1: la referencia del modelo base pasa de 0,2057 a 0,2721 en el especialista, con una mejora de +0,0664 frente a un umbral de aprobación de +0,05. La NLL de referencia baja de 2,2306 a 1,8376. Se trata de una mejora medible en una distribución concreta, no de una garantía general de calidad educativa.
+El modelo es un ajuste LoRA (Low-Rank Adaptation) sobre HuggingFaceTB.SmolLM2-1.7B, un transformer de 1,7 mil millones de parametros desarrollado por HuggingFace. El entrenamiento del adaptador se realizo en 500 pasos (500/500) ejecutandose en una NVIDIA Jetson Orin Nano, lo que sugiere un ajuste de bajo coste orientado a un dominio estrecho: tecnicas de estudio y aprendizaje autorregulado.
+
+El autor indica que el ajuste se evaluo con un conjunto sellado de 100 items no vistos durante el entrenamiento y con generacion codiciosa (greedy), reportando token-F1 y NLL. No se documentan en la informacion disponible el numero de tokens empleados, la composicion del dataset, ni si se aplico RLHF o DPO. La etiqueta "study-skills" y la tematica (recuperacion activa, repeticion espaciada, practica intercalada, ejemplos resueltos) apuntan a un dataset sintetico o curado especificamente para coaching de metodos de estudio, pero el detalle de su construccion no esta publicado en el fragmento disponible.
 
 ## Capacidades
-- Generación de texto conversacional orientada a coaching de estudio.
-- Diseño de preguntas de recuperación activa a partir de capítulos o apuntes.
-- Planificación de repetición espaciada a lo largo de días o semanas.
-- Explicación de cuándo aplicar interleaving frente a práctica en bloque.
-- Uso guiado de ejemplos resueltos sin copia mecánica.
-- Diferenciación entre reconocimiento pasivo y recuperación desde cero.
-- Respuestas en formato de método primero y respuesta después.
-- Rechazo de hacer trabajo evaluado por el usuario; el modelo enseña el procedimiento.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Modo de pensamiento explícito: no disponible; la model card no menciona etiquetas think.
-- Visión, audio u otras modalidades: no disponibles.
+
+- Generacion de texto en consultas sobre tecnicas de estudio: conversion de capitulos en preguntas de recuperacion, planificacion de revisiones espaciadas, uso de ejemplos resueltos, etc.
+- Orientacion hacia el recuerdo activo y la verificacion honesta (distinguir reconocimiento de produccion desde cero).
+- Respuesta con estilo "coaching method-first": primero propone metodo, luego responde.
+- Comportamiento definido de rechazo a realizar trabajo evaluable por el usuario (se niega, por diseno, a resolver el ejercicio en su lugar).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: no disponible; los metadatos no declaran idiomas y la model card esta en ingles.
 
 ## Casos de uso
-- Preparación de exámenes universitarios: el modelo convierte un capítulo en una batería de preguntas de recuperación y un calendario de repaso espaciado, adecuado para estudiantes que quieren sustituir la relectura por práctica activa.
-- Planificación semanal de estudio: a partir de temas y fechas de examen, propone sesiones distribuidas con intervalos crecientes y evita el cramming de última hora.
-- Entrenamiento en técnicas de recuperación: explica cómo cerrar el libro, formular preguntas y comprobar respuestas de forma honesta, útil en talleres de técnicas de estudio.
-- Diseño de materiales docentes: un docente puede pedirle esquemas de preguntas y actividades de interleaving para una asignatura, y revisar después el resultado.
-- Coaching autoasistido en local: al ejecutarse como GGUF Q4_K_M de 1,06 GB, puede desplegarse en un portátil o en una Jetson sin conexión a servicios externos.
-- Integración en asistentes de estudio mediante Ollama: el comando `ollama run ambitionmagician/drbrentallenjensen-study-skills` permite incorporarlo a interfaces de chat locales para consultas de método.
-- Apoyo a la metacognición: ayuda al estudiante a distinguir entre "lo reconozco al leerlo" y "puedo producirlo sin ayuda", una distinción útil en tutorías y sesiones de autorregulación.
+
+- Coach de tecnicas de estudio personal: el usuario formula una consulta generica ("como preparar un examen en una semana") y el modelo responde guiandolo hacia recuperacion activa y espaciado, gracias a su especializacion via LoRA.
+- Apoyo a docentes y disenadores instruccionales: conversion de material de clase en preguntas de recuperacion y planes de revision espaciada para integrarlos en guias de asignatura.
+- Integracion en aplicaciones educativas locales: su tamano (~1,1 GB en Q4_K_M) permite despliegue en escritorio, navegador via Ollama o en raspberry/Jetson, sin dependencia de nube.
+- Asistente offline en entornos sin internet (aulas, bibliotecas, formacion en campo): al ejecutarse en Ollama localmente, sirve como guia de metodo sin enviar datos del usuario a servicios externos.
+- Herramienta de estudio en terminal/CLI para estudiantes de posgrado: consultas rapidas sobre interleaving vs. blocked practice, o como estructurar sesiones de ejemplo resuelto.
+- Evaluacion comparativa de especializacion low-cost: caso de estudio reproducible para investigadores que quieren medir el impacto de un LoRA de 500 pasos sobre un modelo base pequeno con un set sellado.
+- Punto de partida para especializaciones adicionales: al compartir base SmolLM2-1.7B y licencia Apache 2.0, puede reusarse como plantilla para otros dominios de coaching educativo.
 
 ## Benchmarks y rendimiento
-La model card publica una evaluación interna sobre 100 ítems reservados, con generación greedy y métrica token-F1:
 
-| Modelo | Token-F1 greedy | NLL de referencia |
-|---|---|---|
-| SmolLM2-1.7B base | 0,2057 | 2,2306 |
-| Especialista LoRA | 0,2721 | 1,8376 |
-| Delta | +0,0664 | -0,3930 |
+Los unicos datos disponibles provienen de la model card. El autor reporta una evaluacion con 100 items sellados, generacion greedy, frente al modelo base:
 
-El umbral de aprobación declarado por el autor es +0,05. No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+| Metrica | Base (SmolLM2-1.7B) | Especialista | Delta |
+|---|---|---|---|
+| Token-F1 (set sellado, 100 items) | 0,2057 | 0,2721 | +0,0664 |
+| NLL de referencia | 2,2306 | 1,8376 | -0,3930 |
+
+Umbral de exito declarado por el autor: +0,05 sobre F1. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: alrededor de 1,1 GB con la cuantización GGUF Q4_K_M distribuida; el tamaño exacto del archivo es de 1.055.608.896 bytes.
-- GPU recomendadas: no hay recomendaciones oficiales. Por tamaño, cualquier GPU con al menos 2 GB de VRAM libre debería poder cargar la cuantización Q4_K_M, incluidas GTX 1650, RTX 3050, RTX 4060 o superiores; A100 y H100 son innecesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 2 GB o más de VRAM; también puede ejecutarse en CPU.
-- Opciones de despliegue: Ollama, con el identificador `ambitionmagician/drbrentallenjensen-study-skills`; llama.cpp u otros runtimes compatibles con GGUF. vLLM y TGI no están confirmados para este repositorio.
-- Latencia y throughput estimados: no disponibles.
-- Entrenamiento: el autor indica que el ajuste LoRA se realizó en una Jetson Orin Nano, lo que confirma que el proceso es viable en hardware de borde.
+
+- VRAM estimada en inferencia: en GGUF Q4_K_M (1,06 GB de pesos) el modelo cabe holgadamente en 2 GB de VRAM; para otras cuantizaciones no se dispone de datos.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (GTX 1050 Ti, RTX 2050/3050, RTX 4090, etc.); tambien puede ejecutarse en CPU. El ajuste se realizo sobre una Jetson Orin Nano, por lo que es viable en hardware de borde.
+- Cabe en consumer GPU: si, con amplio margen en cualquier GPU con >=4 GB.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-study-skills`), llama.cpp (formato GGUF), y cualquier runtime compatible con GGUF (LM Studio, kobold.cpp, etc.).
+- Latencia y throughput: no disponibles. Dado el tamano y la cuantizacion, cabria esperar decenas de tokens/s en GPU de gama media y en CPU moderna, pero no hay mediciones publicadas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ambitionmagician/drbrentallenjensen-study-skills` | 1,71 B | no disponible | Coaching de métodos de estudio | Apache 2.0 | GGUF en Hugging Face y Ollama |
-| `HuggingFaceTB/SmolLM2-1.7B` | 1,71 B | no disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
-| Otros especialistas de estudio de 1-2 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| drbrentallenjensen-study-skills | 1,71 B (LoRA sobre SmolLM2-1.7B) | no disponible | Token-F1 0,2721 en set sellado de 100 items | Apache 2.0 | HF + Ollama |
+| HuggingFaceTB/SmolLM2-1.7B (base) | 1,71 B | 8 192 tokens (segun documentacion de SmolLM2, a confirmar en la fuente) | Token-F1 0,2057 en el mismo set sellado | Apache 2.0 | HF |
+| SmolLM2-360M | ~0,36 B | 8 192 tokens (segun documentacion de SmolLM2, a confirmar) | no disponible para este set | Apache 2.0 | HF |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32 768 tokens (segun documentacion de Qwen2.5, a confirmar) | modelo generalista sin especializacion en estudio | Apache 2.0 | HF |
 
-La comparación directa con otros especialistas de estudio no está disponible en la información proporcionada. Frente a su modelo base, la diferencia principal es el ajuste LoRA orientado a métodos de aprendizaje y una mejora documentada de +0,0664 en token-F1 sobre el conjunto sellado del autor.
+En comparativa fuera de dominio, modelos generalistas del mismo rango de parametros producen respuestas en torno a tecnicas de estudio sin entrenamiento especifico; el autor no aporta evaluaciones directas contra ellos.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles; el autor no documenta sesgos específicos.
-- Riesgo de alucinación: el propio autor advierte de que el modelo puede equivocarse y que debe verificarse cualquier contenido relevante contra los materiales del curso.
-- La mejora de rendimiento se mide en una distribución sintética y en un conjunto sellado de 100 ítems; no es una garantía de mejora de calificaciones.
-- Alcance limitado: es un entrenador de estudio, no un profesor, tutor ni orientador; no está diseñado para resolver tareas evaluadas.
-- Longitud de contexto e idiomas soportados no disponibles; no se puede asumir buen rendimiento multilingüe.
-- Sin datos sobre tool calling, agentes ni modo de razonamiento explícito.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero conviene revisar las condiciones de redistribución del modelo base.
-- Repositorio recién creado y sin tracción: 0 descargas y 0 likes en la fecha de consulta; ausencia de validación externa.
-- El autor menciona kits de pago en Gumroad; el modelo gratuito no incluye esas bibliotecas de referencia.
+
+- El propio autor lo declara: es un entrenador de metodo de estudio, no un profesor, tutor ni orientador, y puede equivocarse; hay que verificar cualquier contenido importante con los materiales del curso.
+- La mejora reportada (delta de +0,0664 en F1) procede de una distribucion sintetica en un set sellado de 100 items; no garantiza resultados academicos reales.
+- Uso del corpus: no se documenta si el dataset del LoRA se ha construido sinteticamente, con datos de terceros o con licencias compatibles con Apache 2.0 en todas sus partes; conviene revisar el repositorio antes de uso comercial.
+- No hay datos publicados sobre sesgos del modelo.
+- Riesgo de alucinacion no medido; en un dominio especifico como pedagogia basada en evidencia conviene contrastar recomendaciones con literatura original.
+- Longitud de contexto no explicitada en la model card ni en los metadatos del Hub; asume la del modelo base.
+- Idiomas declarados: ninguno en los metadatos; el modelo card esta en ingles y la salida en castellano puede ser de calidad inferior.
+- Comportamiento de rechazo intencional a resolver ejercicios: puede ser confundido por usuarios que esperen un asistente general.
+- Etiqueta "endpoints_compatible" en Hub: segun los metadatos, el modelo es compatible con los endpoints de Hugging Face; no se han documentado pruebas especificas al respecto.
+- No se ha confirmado el hardware del usuario: aunque el Q4_K_M cabe en casi cualquier equipo actual, otras cuantizaciones mayores no estan documentadas.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-study-skills
+
+- Repositorio en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-study-skills
+- Ejecucion via Ollama: `ollama run ambitionmagician/drbrentallenjensen-study-skills`
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- Ollama: comando `ollama run ambitionmagician/drbrentallenjensen-study-skills` (no se proporciona URL directa)
-- Kits de pago del autor: https://drbrentallenjensen.gumroad.com
-- El resultado de búsqueda web disponible corresponde a un canal de YouTube sin relación con el modelo y no se incluye como enlace relevante.
+- Kits y bibliotecas "Pro" del autor: https://drbrentallenjensen.gumroad.com
+- Otros trabajos del autor: https://huggingface.co/ambitionmagician
+- Licencia: https://huggingface.co/ambitionmagician/drbrentallenjensen-study-skills/blob/main/README.md (segun la model card; Apache 2.0)
+- No se han encontrado papers, articulos tecnicos ni demos adicionales en la informacion disponible.

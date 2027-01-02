@@ -2,116 +2,119 @@
 
 ## Resumen
 
-Ling-3.3-flash-FITQ2-2.5bpw es una version cuantizada a 2,5 bits por peso (formato FITQ 2.0, variante `fq2p5`) del modelo multimodal inclusionAI/Ling-3.3-flash. La sube el usuario BobClawblaw y combina un cuantizador propietario (FITQ, implementado en el motor TensorFold) con un checkpoint universal que sirve tanto para CUDA como para Metal de Apple. El modelo base es un MoE hibrido de 550.000 millones de parametros totales con torre de vision Qwen3-MoE-ViT, atencion KDA + MLA + BailingCSAIndexer y 512 expertos por capa, con licencia MIT.
+Ling-3.3-flash-FITQ2-2.5bpw es una cuantizacion de 2,5 bits por peso del modelo inclusionAI/Ling-3.3-flash, un MoE multimodal de 550.000 millones de parametros totales con vision, publicado por el usuario BobClawblaw bajo licencia MIT. El checkpoint resultante ocupa 178,01 GiB en 142 shards safetensors y esta disenado para ejecutarse tanto en CUDA (2x o 4x NVIDIA DGX Spark) como en Apple Silicon (M5 Ultra de 512 GB).
 
-La relevancia de esta ficha radica en que demuestra una ruta practica para ejecutar un modelo de 550B fuera de datacenters convencionales: cuantizando a 2,5 bpw los 546B de expertos enrutados y conservando el backbone en FP8 oficial, el checkpoint cabe en 178,01 GiB y se ha validado en 2x y 4x NVIDIA DGX Spark (CUDA SM12.1, TP/EP 2 y 4) y en 1x Apple M5 Ultra de 512 GB, con ventanas de contexto de 256K a 1M y decodificacion especulativa mediante el drafter DSpark.
+La propuesta tecnica es mixta: los 546.000 millones de parametros de expertos enrutados (capas 4 a 71, 512 expertos por capa) se cuantizan a FITQ 2.0 2,5 bpw con trellis y manifiesto firmado, mientras que la columna vertebral densa (capas 0 a 3, proyecciones de atencion KDA/MLA/CSA, Indice BailingCSAIndexer y expertos compartidos) se conserva en FP8 E4M3 en bloques de 128, las embeddings, el lm_head y la torre de vision Qwen3-MoE-ViT quedan en BF16 sin perdida.
 
-El modelo cubre pipeline image-text-to-text, razonamiento, codigo y conversacion multi-turno, y se publica con pesos en safetensors (142 shards, 162 archivos) bajo licencia MIT heredada del modelo base.
+Su relevancia radica en que unifica un unico checkpoint de 178 GiB para plataformas CUDA y Metal, admitiendo ventanas de hasta 1M de tokens en M5 Ultra y 256K con 16 GiB de cache en DGX Spark, y se acompana del drafter oficial DSpark (MIT) para decodificacion especulativa. El modelo base emplea una arquitectura hibrida KDA + MLA + BailingCSAIndexer + MoE, con torre de vision y soporte de image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida: KDA + MLA + BailingCSAIndexer + 512 expertos por capa (72 capas), torre de vision Qwen3-MoE-ViT (`bailing_moe_v3_vl`) |
-| Parametros totales | 550B (modelo base) / 59.878.644.592 en pesos completos del checkpoint segun metadatos del Hub |
+| Arquitectura | Bailing MoE v3 VL: hibrida KDA + MLA + BailingCSAIndexer, 512 expertos MoE por capa (capas 4..71) y torre de vision Qwen3-MoE-ViT |
+| Parametros totales | 550.000 millones en el modelo base; 59.878.644.592 reportados en metadatos del Hub para este checkpoint |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M en M5 Ultra; 256K en 2x/4x DGX Spark (segun configuracion de receta) |
-| Tipos de cuantizacion | FITQ 2.0 `fq2p5` 2,5 bpw (trellis, manifiesto firmado `fitq_manifest.json`) para expertos MoE enrutados; FP8 E4M3 block-128 para backbone denso, atencion y expertos compartidos; BF16 sin perdida para embeddings, `lm_head` y torre de vision |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | Hasta 1M de tokens en Apple M5 Ultra; 256K en 2x/4x DGX Spark |
+| Tipos de cuantizacion | FITQ 2.0 2,5 bpw (`fq2p5`, trellis); backbone denso en FP8 E4M3 block-128; embeddings, lm_head y torre de vision en BF16 |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (142 shards, 162 archivos, 178,01 GiB, repo 191,1 GB) |
+| Formato de pesos | safetensors (142 shards, 162 archivos, 191,1 GB de repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ling-3.3-flash es un transformer MoE hibrido con dos mecanismos de atencion combinados (KDA y MLA) mas un indice BailingCSAIndexer, y 512 expertos enrutados por capa a lo largo de las capas 4 a 71. Cuenta con una torre de vision Qwen3-MoE-ViT que habilita la entrada image-text-to-text. El autor no detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El modelo base Ling-3.3-flash combina atencion KDA, atencion MLA y BailingCSAIndexer dentro de una arquitectura MoE con 512 expertos por capa en las capas 4 a 71. La torre de vision Qwen3-MoE-ViT aporta capacidades multimodales de image-text-to-text. La cuantizacion FITQ 2.0 emplea una representacion trellis con un `fitq_manifest.json` firmado criptograficamente y se aplica exclusivamente a los expertos enrutados cuantizados desde el FP8 oficial sin perdida de inclusionAI (revision `dc830a57e4d0`).
 
-Esta variante FITQ 2.5 bpw no reentrena el modelo: re-cuantiza los 546B de expertos enrutados desde el FP8 sin perdida oficial (`inclusionAI/Ling-3.3-flash` @ `dc830a57e4d0`) a un formato trellis de 2,5 bits por peso con manifiesto firmado criptograficamente. Las capas densas 0-3, las proyecciones de atencion KDA/MLA/CSA, el BailingCSAIndexer y los expertos compartidos se conservan en FP8 E4M3 block-128, y embeddings, `lm_head` y torre de vision permanecen en BF16 sin cuantizar. Un unico checkpoint de 178,01 GiB sirve para CUDA (que ejecuta el backbone FP8 de forma nativa con MMA Tensor Core FITQ2 en prefill) y para Metal (que descomprime el backbone FP8 a BF16 exacto en tiempo de carga con `TF_LING_BACKBONE=bf16`). La decodificacion especulativa se apoya en el drafter BF16 oficial `inclusionAI/Ling-3.3-flash-dspark`.
+La revision de pesos fijada es `82d36bfa6711343debc5cc8e326954f05d8c3560`. El checkpoint se alinea con el drafter oficial DSpark (`inclusionAI/Ling-3.3-flash-dspark`, licencia MIT) para decodificacion especulativa. En CUDA SM12.1 la columna vertebral FP8 se ejecuta de forma nativa con Tensor Core FITQ2 MMA en prefill sobre 2x o 4x DGX Spark con TP/EP y RoCE 200 GbE; en Metal, la variable `TF_LING_BACKBONE=bf16` provoca la descompresion exacta a BF16 del backbone FP8 en el momento de carga. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni tecnicas de alineamiento (RLHF/DPO) del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y comprension de imagenes (pipeline `image-text-to-text`).
-- Razonamiento multi-paso y modo de reflexion: las recetas publicadas evaluan un "Logic Gate" de 10 preguntas.
-- Generacion de codigo y matemáticas (cubiertas por el perfil general del modelo base).
-- Conversacion multi-turno con contexto largo: 256K en DGX Spark y 1M en M5 Ultra.
-- Vision integrada mediante torre Qwen3-MoE-ViT (descripcion de imagenes, VQA, entrada mixta imagen-texto).
-- Decodificacion especulativa compatible con el drafter DSpark (`inclusionAI/Ling-3.3-flash-dspark`).
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento de multiples pasos, con soporte de modo thinking mediante etiquetas think en el modelo base.
+- Comprension multimodal image-text-to-text: entrada de imagenes y texto combinados mediante la torre de vision Qwen3-MoE-ViT.
+- Contexto largo: 1M de tokens en Apple M5 Ultra y 256K con 16 GiB de cache en DGX Spark.
+- Decodificacion especulativa mediante el drafter oficial DSpark, que acelera la generacion.
+- Capacidades de codigo y matematicas existentes por herencia del modelo base, sin datos especificos verificados en esta ficha.
+- Ejecucion multiplataforma desde un unico checkpoint: CUDA SM12.1 y Apple Silicon Metal 4 NAX.
+- Soporte de agentes y tool calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: usar la ventana de 256K-1M para procesar informes con graficos, capturas o escaneos en una sola pasada, evitando trocear el contexto y manteniendo coherencia entre secciones.
-- Atencion al cliente multimodal multi-turno: conversaciones largas donde el usuario adjunta imagenes (productos, errores, documentos) y el modelo mantiene el hilo durante cientos de miles de tokens.
-- Asistente de codigo en local sobre hardware de escritorio o nodos pequenos: ejecutar en 1x Apple M5 Ultra 512 GB o 2x DGX Spark para desarrollo con privacidad de datos, sin depender de API externa.
-- Razonamiento y resolucion de problemas complejos: aprovechar el modo de reflexion y las pruebas Logic Gate para tareas de logica, planificacion o analisis financiero en entornos corporativos.
-- Despliegue en cluster de escritorio (2x o 4x DGX Spark con RoCE 200 GbE): servir el modelo con paralelismo tensorial/expertos (TP=2/EP=2 o TP=4/EP=4) para equipos de investigacion que necesitan inferencia de un 550B sin infraestructura de datacenter.
-- Banco de pruebas de cuantizacion FITQ frente al FP8 oficial: usar las recetas y dossiers publicados para medir degradacion de calidad y rendimiento frente al baseline sin perdida en 2x M5 Ultra con RDMA TB5.
-- Demostraciones interactivas WebGL2/3D: la familia Ling-3.3-flash publica demos de voxels y juegos 3D que sirven como validacion cualitativa de la generacion multimodal.
+- Analisis de documentos extensos y libros tecnicos: la ventana de hasta 1M de tokens en M5 Ultra permite cargar el documento completo sin troceado, manteniendo coherencia entre secciones lejanas.
+- Atencion al cliente multimodal multi-turno: el pipeline image-text-to-text admite capturas de pantalla o fotos del usuario junto con texto, y los 256K de contexto en DGX Spark absorben historiales largos de conversacion.
+- Procesamiento distribuido en cluster modesto: con 2x o 4x DGX Spark con RoCE 200 GbE se puede servir el modelo en produccion interna sin acceder a GPU de centro de datos de mayor gama.
+- Despliegue en estacion de trabajo Apple Silicon: en un M5 Ultra de 512 GB se obtiene la configuracion de mayor contexto (1M) y el modelo completo cabe junto al drafter DSpark.
+- Generacion asistida con baja latencia: el uso conjunto con el drafter oficial DSpark reduce el coste por token en tareas de generacion autoregresiva repetitiva como resumenes o clasificacion de grandes volumenes.
+- Experimentacion e investigacion en cuantizacion: el checkpoint expone una combinacion de esquemas (FITQ 2,5 bpw + FP8 block-128 + BF16) que sirve como estudio comparativo frente a FP8 sin perdida y a variantes EXL3 del mismo modelo.
+- Evaluacion de razonamiento multimodal en entornos acotados: los kits de prueba "10-Question Logic Gate" publicados por el autor ofrecen una comprobacion rapida de calidad de la cuantizacion antes de adoptarla en un pipeline.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de cualificacion ("Verified Qualification Results (recipe-harness)") que son metricas de ejecucion y validacion por plataforma, no puntuaciones estandar de benchmarks academicos:
+Datos verificados por el autor dentro del repo (no se han publicado resultados de MMLU, HumanEval u otros benchmarks estandar en la informacion disponible):
 
-| Metrica | 4x DGX Spark 128 GB (TP=4/EP=4) | 2x DGX Spark 128 GB (TP=2/EP=2) | 1x M5 Ultra 512 GB (Metal 4) | FP8 oficial + DSpark (2x M5 Ultra RDMA) |
+| Metrica | 4x DGX Spark (TP=4/EP=4) | 2x DGX Spark (TP=2/EP=2) | 1x M5 Ultra 512 GB | FP8 oficial + DSpark (2x M5 Ultra RDMA) |
 |---|---|---|---|---|
-| Contexto | 256K (+16 GiB cache) | 256K | 1M | no disponible |
-| Motor | TensorFold `feat/ling33-cuda-4xspark-perf` (`a461b5467a`) | TensorFold `feat/ling33-cuda-4xspark-perf` (`a461b5467a`) | TensorFold PR #12052 (`38c2f49a2a`) | PR #11922 |
-| Dossier | `20261228-023354-logic` | `20261228-030120-logic` | `20261226-111450-logic` | `20261225-221526-logic` |
-| Logic Gate | enlazado (10 preguntas) | enlazado (10 preguntas) | enlazado (10 preguntas) | enlazado |
+| Contexto admitido | 256K | 256K | 1M | no disponible |
+| Cache | 16 GiB | no disponible | no disponible | no disponible |
+| Throughput | no disponible | 456,5 tok/s en prefill 32K (hermano dense4bpw) | no disponible | no disponible |
+| Precisión GSM8K | no disponible | no disponible | 50/50 (hermano dense4bpw) | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El dato de 456,5 tok/s de prefill 32K y el 50/50 en GSM8K corresponden al checkpoint hermano `BobClawblaw/Ling-3.3-flash-FITQ2-2.5bpw-dense4bpw`, no directamente a este repositorio.
 
 ## Requisitos de hardware
 
-- Checkpoint de 178,01 GiB (repo 191,1 GB): requiere memoria unificada o VRAM agregada de al menos ~180-200 GiB para pesos, mas cache KV segun contexto.
-- Plataformas validadas por el autor: 1x Apple M5 Ultra 512 GB (Metal 4 NAX, contexto 1M); 2x NVIDIA DGX Spark 128 GB (CUDA SM12.1, TP=2/EP=2, 256K); 4x NVIDIA DGX Spark 128 GB (CUDA SM12.1, TP=4/EP=4, 256K + 16 GiB cache).
-- No cabe en GPU de consumo (RTX 4090 de 24 GB, 5090 de 32 GB o similares): el tamano del checkpoint lo descarta.
-- El backbone FP8 reduce a la mitad el espacio de las capas densas y de atencion; el autor no publica desglose de VRAM por componente.
-- Motor de ejecucion: TensorFold (ramas y PRs enlazadas en la model card). No se referencia soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput especificos por token: no disponibles; las recetas enlazadas contienen dossiers de ejecucion que pueden usarse para reproduccion.
+- VRAM/RAM estimada para inferencia: 178,01 GiB de pesos, mas 16 GiB de cache en DGX Spark; el descargable completo del repo son 191,1 GB (142 shards).
+- Configuraciones verificadas: 4x NVIDIA DGX Spark 128 GB (CUDA SM12.1, TP=4/EP=4, RoCE 200 GbE), 2x NVIDIA DGX Spark (TP=2/EP=2, RoCE 200 GbE) y 1x Apple M5 Ultra 512 GB con Metal 4 NAX.
+- No cabe en GPU consumer: una RTX 4090 (24 GB) o similar no puede alojar 178 GiB de pesos, ni siquiera parcialmente con esta cuantizacion.
+- Opciones de despliegue: TensorFold (fork del autor con soporte CUDA SM12.1 para DGX Spark y Metal para Apple Silicon), con recetas en GitHub. No se documenta vLLM, llama.cpp, Ollama ni TGI para este checkpoint en la informacion disponible.
+- Latencia y throughput: sin valores publicados para este checkpoint concreto; el hermano dense4bpw declara 456,5 tok/s de prefill a 32K en 2x Spark.
+- Se recomienda disponer del drafter oficial `inclusionAI/Ling-3.3-flash-dspark` (MIT) para activar decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.3-flash-FITQ2-2.5bpw (este) | 550B totales (MoE, 512 expertos/capa) | 256K-1M | FITQ 2.0 2,5 bpw + FP8 backbone + BF16 | MIT | Hugging Face, 178,01 GiB |
-| inclusionAI/Ling-3.3-flash (FP8 oficial) | 550B totales | no disponible | FP8 nativo + BF16 | MIT | Hugging Face, baseline sin perdida |
-| BobClawblaw/Ling-3.3-flash-EXL3-2.5bpw-mul1 | 550B totales | no disponible | EXL3 2,5 bpw (`mul1`) | MIT | Hugging Face, hermano del mismo autor |
-| inclusionAI/Ling-3.3-flash-dspark | drafter (tamano no disponible) | no disponible | BF16 | MIT | Hugging Face, drafter para especulacion |
+| Ling-3.3-flash-FITQ2-2.5bpw (este) | 550B base (59,88B en metadatos Hub) | 1M / 256K segun plataforma | FITQ 2,5 bpw + FP8 block-128 + BF16 | MIT | Hugging Face, 232 descargas |
+| Ling-3.3-flash-FITQ2-2.5bpw-dense4bpw | Mismo base | 1M / 256K | FITQ 2,5 bpw + secciones densas a 4 bpw | MIT | Hugging Face (hermano) |
+| Ling-3.3-flash-EXL3-2.5bpw-mul1 | Mismo base | no disponible | EXL3 2,5 bpw | MIT | Hugging Face (hermano) |
+| inclusionAI/Ling-3.3-flash (base FP8) | 550B totales | no disponible en esta ficha | FP8 sin perdida | MIT | Hugging Face (oficial) |
 
-No se dispone de datos de otros modelos comparables en la misma categoria dentro de la informacion proporcionada.
+Los tres hermanos y el modelo base comparten licencia MIT y arquitectura; las diferencias son el esquema de cuantizacion y el perfil de precision del backbone. No se dispone de benchmarks comparativos oficiales entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion agresiva: 2,5 bpw en los expertos enrutados introduce riesgo de degradacion de calidad frente al FP8 oficial; el autor publica dossiers comparativos, pero no metricas cuantitativas de perdida.
-- Dependencia del motor TensorFold: el checkpoint usa `custom_code` y no se documenta soporte en vLLM, llama.cpp, Ollama, TGI ni en transformers estandar.
-- Contexto reducido en DGX Spark (256K) frente a 1M en M5 Ultra; planificar el contexto segun plataforma.
-- El modo Metal descomprime el backbone FP8 a BF16 en carga, lo que eleva el pico de memoria respecto al BACKBONE FP8 nativo en CUDA.
-- Licencia MIT heredada del modelo base: sin restricciones comerciales conocidas en la informacion disponible; aun asi, la card no explicita politicas de uso aceptable adicionales.
-- Sesgos, riesgo de alucinacion y comportamiento multilingue: no documentados en la informacion proporcionada; asumir comportamiento tipico de un LLM sin filtros adicionales.
-- El tamano del repo (191,1 GB) y las 142 shards complican la descarga y el despliegue; verificar espacio en disco y ancho de banda de red.
-- Los datos de parametros activos no se publican, por lo que no es posible estimar de forma fiable el coste por token sin medir en el propio hardware.
+- La cuantizacion FITQ 2,5 bpw degrada la fidelidad de los expertos enrutados; el 50/50 en GSM8K del hermano dense4bpw apunta a que las variantes agresivas pueden perder exactitud en tareas matematicas duras.
+- No se han publicado evaluaciones independientes de MMLU, HumanEval ni otros benchmarks para este checkpoint; la validacion del autor se limita a kits de "10-Question Logic Gate".
+- Requiere infraestructura no convencional: 2x/4x DGX Spark o un M5 Ultra de 512 GB; no es viable en una GPU consumer.
+- Depende de un motor especifico (TensorFold con soporte CUDA SM12.1 y Metal 4 NAX) y no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- El modelo incluye codigo custom (`custom_code`) en el Hub, lo que anade superficie de riesgo de suministro y obliga a auditar el codigo antes de ejecutarlo en produccion.
+- No hay informacion sobre idiomas cubiertos, sesgos del modelo base ni tasa de alucinacion del mismo.
+- La licencia MIT cubre el checkpoint y el modelo base, pero el uso comercial debe revisarse tambien contra la licencia del drafter DSpark y del modelo inclusionAI original.
+- Los parametros activos del MoE no se publican en esta ficha; para planificar capacidad de inferencia conviene consultarlos en la ficha oficial del modelo base.
+- El repo de 191,1 GB y la publicacion reciente (diciembre de 2026) implican un ecosistema joven: recetas, issues y soporte pueden cambiar con frecuencia.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/BobClawblaw/Ling-3.3-flash-FITQ2-2.5bpw
+- Modelo en Hugging Face: https://huggingface.co/BobClawblaw/Ling-3.3-flash-FITQ2-2.5bpw
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.3-flash
-- Drafter DSpark: https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark
-- Hermano EXL3 2.5 bpw: https://huggingface.co/BobClawblaw/Ling-3.3-flash-EXL3-2.5bpw-mul1
+- Drafter oficial DSpark: https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark
+- Repo hermano dense4bpw: https://huggingface.co/BobClawblaw/Ling-3.3-flash-FITQ2-2.5bpw-dense4bpw
+- Repo hermano EXL3 2,5 bpw: https://huggingface.co/BobClawblaw/Ling-3.3-flash-EXL3-2.5bpw-mul1
+- Repo hermano EXL3 2,5 bpw + dense4bpw: https://huggingface.co/BobClawblaw/Ling-3.3-flash-EXL3-2.5bpw-dense4bpw
 - Hub de la familia Ling-3.3-flash: https://recipes.c21r.com/models/ling-3-3-flash/
-- Demo WebGL2: https://recipes.c21r.com/modalities/demos/
-- Demo 3D Voxels: https://recipes.c21r.com/modalities/voxel/
-- Demos de juegos 3D: https://recipes.c21r.com/modalities/games/
-- Dossier 4x DGX Spark (TP=4/EP=4): https://recipes.c21r.com/target/ling-33-flash-fitq2-2p5bpw-dspark-4x-dgx-spark-roce/20261228-023354-logic/
-- Logic Gate 4x DGX Spark: https://recipes.c21r.com/logic/ling-33-flash-fitq2-2p5bpw-dspark-4x-dgx-spark-roce/
-- Dossier 2x DGX Spark (TP=2/EP=2): https://recipes.c21r.com/target/ling-33-flash-fitq2-2p5bpw-dspark-2x-dgx-spark-roce/20261228-030120-logic/
-- Logic Gate 2x DGX Spark: https://recipes.c21r.com/logic/ling-33-flash-fitq2-2p5bpw-dspark-2x-dgx-spark-roce/
-- Dossier M5 Ultra 512 GB: https://recipes.c21r.com/target/ling-33-flash-fitq2-2p5bpw-dspark-m5-ultra-512/20261226-111450-logic/
-- Logic Gate M5 Ultra: https://recipes.c21r.com/logic/ling-33-flash-fitq2-2p5bpw-dspark-m5-ultra-512/
+- Demos WebGL2: https://recipes.c21r.com/modalities/demos/
+- Demos 3D voxels: https://recipes.c21r.com/modalities/voxel/
+- Juegos 3D Torchlight Depths: https://recipes.c21r.com/modalities/games/
+- Dossier 4x DGX Spark: https://recipes.c21r.com/target/ling-33-flash-fitq2-2p5bpw-dspark-4x-dgx-spark-roce/20261228-023354-logic/
+- Logic gate 4x DGX Spark: https://recipes.c21r.com/logic/ling-33-flash-fitq2-2p5bpw-dspark-4x-dgx-spark-roce/
+- Receta GitHub 2x/4x DGX Spark: https://github.com/cantkow/ling-33-flash-fitq2-2p5bpw-2x-dgx-sparks
+- Dossier 2x DGX Spark: https://recipes.c21r.com/target/ling-33-flash-fitq2-2p5bpw-dspark-2x-dgx-spark-roce/20261228-030120-logic/
+- Logic gate 2x DGX Spark: https://recipes.c21r.com/logic/ling-33-flash-fitq2-2p5bpw-dspark-2x-dgx-spark-roce/
+- Dossier M5 Ultra: https://recipes.c21r.com/target/ling-33-flash-fitq2-2p5bpw-dspark-m5-ultra-512/20261226-111450-logic/
+- Logic gate M5 Ultra: https://recipes.c21r.com/logic/ling-33-flash-fitq2-2p5bpw-dspark-m5-ultra-512/
+- Receta GitHub M5 Ultra: https://github.com/cantkow/ling-33-flash-fitq2-2p5bpw-m5-ultra
 - Baseline FP8 oficial: https://recipes.c21r.com/target/ling-33-flash-fp8-2x-m5-ultra-rdma/
 - Baseline FP8 + DSpark: https://recipes.c21r.com/target/ling-33-flash-fp8-dspark-2x-m5-ultra-rdma/
-- Receta GitHub 2x/4x DGX Spark: https://github.com/cantkow/ling-33-flash-fitq2-2p5bpw-2x-dgx-sparks
-- Receta GitHub M5 Ultra: https://github.com/cantkow/ling-33-flash-fitq2-2p5bpw-m5-ultra
-- Motor TensorFold, rama CUDA DGX Spark: https://github.com/cantkow/TensorFold/tree/feat/ling33-cuda-4xspark-perf
-- TensorFold PR CUDA #12050: https://github.com/ashhart/TensorFold/pull/12050
-- TensorFold PR Metal #12052: https://github.com/ashhart/TensorFold/pull/12052
+- Dossier FP8 + DSpark: https://recipes.c21r.com/target/ling-33-flash-fp8-dspark-2x-m5-ultra-rdma/20261225-221526-logic/
+- Motor TensorFold (rama CUDA 4x Spark): https://github.com/cantkow/TensorFold/tree/feat/ling33-cuda-4xspark-perf
+- TensorFold CUDA PR #12050: https://github.com/ashhart/TensorFold/pull/12050
+- TensorFold Metal PR #12052: https://github.com/ashhart/TensorFold/pull/12052

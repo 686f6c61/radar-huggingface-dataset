@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit-FP16 es un modelo borrador (draft model) auxiliar para decodificacion especulativa, derivado de la familia Muse-Glimmer 1.5 de 30B de meta-models y publicado por el usuario seudonym. No es un modelo generativo autonomo: actua como drafter DFlash2 junto a un modelo objetivo (por ejemplo, Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit o Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit) para acelerar la inferencia en Apple Silicon.
+Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit-FP16 es una conversión experimental publicada por el usuario seudonym en Hugging Face. No es un modelo generativo completo, sino un *draft model* (modelo borrador) de 1,87 GB en un único shard, diseñado para decodificación especulativa DFlash/DFlash2 sobre el modelo objetivo Muse-Glimmer-1.5-30B (familia Qwen3, con soporte VLM según los tags `mlx-vlm` y `omlx`). Se deriva de forma determinista de `seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit`, con los 36 tensores de pesos QAT de 4 bits intactos byte a byte y los 117 tensores restantes (escalas, sesgos, normas, convoluciones dinámicas y `candidate_selector`) convertidos de `bfloat16` a `float16`.
 
-Esta variante concreta es un build "offline-FP16" de 1,87 GB (1,74 GiB, un unico shard) pensado para Macs con Apple M1 y M2, que carecen de ALUs nativas de BF16. Incluye 36 tensores de pesos QAT de 4 bits empaquetados en uint32 (identicos byte a byte al original) y 117 tensores convertidos de bfloat16 a float16 sin NaN ni Inf. Su relevancia radica en que permite usar decodificacion especulativa en hardware Apple antiguo evitando la emulacion software de BF16 en las 5 capas del drafter, las convoluciones dinamicas y el selector de candidatos.
-
-La ficha se refiere al repositorio MLX con licencia Apache-2.0 sujeto a la USAGE_POLICY de Meta. El modelo base pertenece a la arquitectura qwen3 con soporte multimodal (mlx-vlm) aunque las capacidades concretas de la familia original no constan en la informacion disponible.
+La razón de ser del build es permitir decodificación especulativa en Apple Silicon M1 y M2, que carecen de ALU nativas para BF16. Es una pieza complementaria: debe emparejarse con el modelo objetivo `QAD-INT4-MLX-4bit` o `oQ6e-MLX-6bit`, y nunca usarse de forma aislada. El autor advierte que todavía no ha medido este build directamente en hardware M1/M2; en M3/M4/M5 recomienda el build BF16 estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiquetas qwen3, mlx-vlm); modelo borrador DFlash2 de 5 capas segun la model card |
-| Parametros totales | Corresponde a la familia de 30B, pero el recuento de parametros del repositorio no esta verificado; no disponible |
-| Parametros activos | No disponible (no se indica arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos QAT INT4 (4 bits, group_size=64, affine) empaquetados en uint32; scales, biases, norm y demas tensores en FP16 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0, sujeta a la USAGE_POLICY de Meta |
-| Formato de pesos | safetensors (un unico shard, model.safetensors de 1.870.223.894 bytes); libreria mlx |
-| Tamano del repositorio | 1,9 GB |
-| Modelo base | meta-models/Muse-Glimmer-1.5-30B-INT4-assistant; seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit |
+| Arquitectura | Modelo borrador para decodificación especulativa DFlash/DFlash2, basado en la familia Qwen3 (tags: `qwen3`, `mlx`, `mlx-vlm`); no disponible el detalle interno |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado y no debe inferirse del tamaño de pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Pesos QAT INT4 empaquetados en `uint32` (`group_size=64`, `bits=4`, `mode="affine"`); 117 tensores en `float16` |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0, sujeta al `USAGE_POLICY.md` de Meta aguas arriba |
+| Formato de pesos | `safetensors`, un único shard (`model.safetensors`, 1.870.223.894 bytes), librería `mlx` |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un drafter DFlash2 para decodificacion especulativa emparejado con un modelo objetivo Muse-Glimmer 1.5. La model card describe una estructura de 5 capas con convoluciones dinamicas y un selector de candidatos, coherente con los tags qwen3 y mlx-vlm del repositorio. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni proceso de RLHF/DPO.
+El artefacto es un borrador de especulación de tipo DFlash/DFlash2 con cabeza de selección de candidatos (`candidate_selector`), convoluciones dinámicas y normas, según la lista de tensores descrita en la model card. Los 36 tensores de pesos cuantizados corresponden a pesos QAT de 4 bits en el formato empaquetado de MLX; los 117 tensores de precisión mixta se han casteado a `float16`, con `max|v| = 18.1250`, cero NaN/Inf y 105 desbordes subnormales que se han quedado en cero. El repo incluye `SHA256SUMS` para verificar la integridad de la conversión.
 
-La innovacion principal de este repositorio es la conversion determinista a FP16: los 36 tensores QAT de 4 bits se mantienen byte a byte identicos al build BF16 original (seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit), mientras que los 117 tensores en bfloat16 se castean a float16 (max|v| = 18,1250, 0 NaN/Inf, 105 subnormales que pasan a cero). El config.json se actualiza con dtype float16. Segun el autor, en Apple M5 Max con BF16 nativo el build BF16 es mas rapido (107,2 frente a 93,5 tok/s en edicion de codigo, y 96,1 frente a 76,0 tok/s en muestreo sobre QAD-INT4), mientras que este build FP16 es preferible en M1/M2 por evitar la emulacion de BF16.
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni proceso de post-entrenamiento (RLHF/DPO) de este build. Su trazabilidad se limita a la cadena de modelos base: `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant` (modelo base) y `seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit` (relación `quantized`). El modelo está pensado para `oMLX 0.8.7+`, con `dflash_enabled: true`, `dflash_block_size: 8`, `dflash_verify_mode: "adaptive"` y `dflash_draft_quant_enabled: false` obligatorio en la configuración del modelo objetivo.
 
 ## Capacidades
 
-- Generacion de borradores de tokens para decodificacion especulativa: no genera respuestas finales, propone secuencias candidatas que el modelo objetivo verifica.
-- Aceleracion de inferencia en Apple Silicon (M1 y M2) mediante DFlash2 con block_size configurable (8 en el ejemplo de configuracion).
-- Modo de verificacion adaptativo (dflash_verify_mode: "adaptive").
-- Integracion con oMLX 0.8.7 o superior mediante configuracion JSON con dflash_enabled y dflash_draft_model.
-- Compatibilidad con modelos objetivo cuantizados, como Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit y Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit.
-- Soporte de vision heredado de la arquitectura mlx-vlm del modelo base, aunque las capacidades concretas no estan documentadas en la informacion disponible.
-- No se documenta soporte de tool calling, function calling ni comportamiento de agente autonomo para este build.
+- Decodificación especulativa DFlash/DFlash2 como borrador de un modelo objetivo mayor (no genera texto de forma independiente).
+- Verificación adaptativa de candidatos (`dflash_verify_mode: "adaptive"`) con tamaño de bloque configurable (`dflash_block_size: 8` en la configuración recomendada).
+- Integración con `mlx-vlm` y `omlx`, lo que sugiere compatibilidad con pipelines multimodales del modelo objetivo.
+- Ejecución en Apple Silicon: pensado para M1/M2 sin ALU BF16 nativas, con el build BF16 como alternativa para M3/M4/M5.
+- Carga en un único shard de 1,87 GB, lo que reduce el coste de memoria y de E/S del borrador.
+- No dispone de capacidades propias de chat, tool calling, agentes, matemáticas o código: esas funciones residen en el modelo objetivo.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
 
-- Aceleracion de chat local en Mac M1/M2: emparejando este drafter con el modelo objetivo QAD-INT4 en oMLX, el usuario obtiene generacion de texto mas rapida sin emulacion de BF16 en el borrador.
-- Autocompletado y edicion de codigo en IDE: con bloques de 8 tokens y verificacion adaptativa, el drafter acelera la escritura asistida en editores que consumen modelos locales via MLX.
-- Generacion de texto en portatiles con memoria unificada limitada: el drafter pesa solo 1,87 GB, por lo que la huella adicional sobre el modelo objetivo es reducida.
-- Asistentes de documentacion offline: el par drafter-objetivo permite ejecutar tareas de redaccion sin conexion en equipos Apple sin GPU dedicada.
-- Prototipado de pipelines de decodificacion especulativa: util para investigadores que evaluan configuraciones DFlash2 (tamano de bloque, verificacion adaptativa, cuantizacion del borrador).
-- Respuesta en tiempo real en aplicaciones de escritorio: en M5 Max el autor mide hasta 107,2 tok/s en edicion de codigo con el build BF16, referencia que este build FP16 busca acercar en M1/M2.
-- Despliegue embebido en flujos oMLX: la configuracion is_hidden: true permite que el drafter no aparezca en el selector de modelos del usuario final.
+- Aceleración de inferencia en Mac M1/M2: usar el borrador FP16 junto al objetivo `QAD-INT4-MLX-4bit` para aumentar tokens/segundo en tareas de edición de código y generación muestreada, que es el escenario medido en el repositorio.
+- Asistentes locales de programación en portátiles Apple Silicon: el borrador añade poca memoria (1,74 GiB) y permite mantener el objetivo cuantizado a 4 bits dentro de la memoria unificada de un MacBook con 16-32 GB.
+- Pipelines multimodales con `mlx-vlm`: al compartir ecosistema con el objetivo, el borrador encaja en flujos de visión-lenguaje servidos desde oMLX.
+- Servicios de desarrollo con oMLX: configurar `dflash_enabled` y `dflash_verify_mode: "adaptive"` para reducir la latencia percibida en conversaciones interactivas multi-turno del modelo objetivo.
+- Experimentación en decodificación especulativa: el repo ofrece una pareja limpia (objetivo cuantizado + borrador FP16) con sumas SHA256 para reproducir experimentos de A/B entre BF16 y FP16.
+- Evaluación comparativa en Apple Silicon: el autor mantiene un Space de benchmarks (`apple-silicon-bench`) donde se pueden contrastar configuraciones de borrador y objetivo.
+- Despliegue oculto en servidores oMLX: la configuración recomendada marca el borrador con `is_hidden: true`, de modo que no aparece como modelo seleccionable por el usuario final.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card son mediciones A/B del autor sobre Apple M5 Max comparando el build BF16 frente a este build FP16:
+No se han publicado resultados de benchmarks del borrador en la información disponible. El autor incluye mediciones del build BF16 estándar en un M5 Max con `oMLX 0.8.7` (A/B de una sola ejecución), que se recogen a continuación solo como referencia del comportamiento esperado en hardware con BF16 nativo:
 
-| Escenario | BF16 (tok/s) | FP16 (tok/s) |
+| Escenario (objetivo) | BF16 (tok/s) | FP16 este build (tok/s) |
 |---|---|---|
-| Edicion de codigo | 107,2 | 93,5 |
-| Muestreo sobre QAD-INT4 | 96,1 | 76,0 |
+| Edición de código, QAD-INT4 | 107,2 | 93,5 |
+| Muestreo, QAD-INT4 | 96,1 | 76,0 |
+| Edición de código, oQ6e | 67,9 | 73,6 |
+| Muestreo, oQ6e | 57,9 | 59,1 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El propio autor señala que las diferencias están dentro del ruido de una única ejecución y que no ha medido el build FP16 en M1/M2.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el drafter ocupa 1,87 GB en disco; no se proporciona estimacion de memoria en inferencia. No debe inferirse VRAM a partir del recuento de parametros no verificado.
-- GPU recomendadas: Apple Silicon exclusivamente (libreria MLX). M1 y M2 son el objetivo principal de este build FP16; para M3, M4 y M5 el autor recomienda el build BF16.
-- Inferencia en consumer GPU: no aplica a GPUs NVIDIA/AMD; requiere Mac con Apple Silicon.
-- Opciones de despliegue: oMLX 0.8.7+ (el ejemplo de configuracion exige dflash_draft_quant_enabled: false, dflash_block_size: 8 y dflash_verify_mode: "adaptive"). No se documentan otros servidores (vLLM, llama.cpp, Ollama, TGI).
-- Latencia y throughput: no se publican mediciones especificas para M1/M2; solo las cifras comparativas en M5 Max incluidas en la seccion de benchmarks.
+- VRAM/memoria del borrador: 1,87 GB en disco (1.870.223.894 bytes, 1,74 GiB) en un solo shard `safetensors`.
+- Memoria total necesaria: la del borrador más la del modelo objetivo (`QAD-INT4-MLX-4bit` u `oQ6e-MLX-6bit`); no disponible la cifra exacta del objetivo en la información proporcionada.
+- GPU recomendadas: Apple Silicon. M1 y M2 son el público objetivo de este build; M3/M4/M5 deben usar el build BF16.
+- Consumo en tarjetas NVIDIA: no disponible; el formato es MLX y no se menciona conversión a CUDA.
+- Despliegue: `oMLX 0.8.7+` es el runtime documentado; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Configuración obligatoria: `"dflash_draft_quant_enabled": false`; en el ejemplo, `temperature: 1.0`, `top_p: 0.95`, `top_k: 64`, `dflash_block_size: 8`, `dflash_verify_mode: "adaptive"`, `turboquant_kv_enabled: false`.
+- Latencia y throughput: no disponibles para M1/M2; las cifras de M5 Max con el build BF16 figuran en la sección de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Rol | Parametros | Contexto | Rendimiento | Licencia | Plataforma |
+| Modelo | Tipo | Tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Este build (FP16) | Drafter DFlash2 | No verificado | No disponible | Inferior al BF16 en M5 Max; recomendado en M1/M2 | Apache-2.0 | Apple MLX |
-| seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit | Drafter DFlash2 BF16 | No verificado | No disponible | 107,2 tok/s (edicion de codigo) y 96,1 tok/s (muestreo) en M5 Max | Apache-2.0 | Apple MLX |
-| Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit | Modelo objetivo | Familia 30B | No disponible | No disponible | Apache-2.0 | Apple MLX |
-| Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit | Modelo objetivo | Familia 30B | No disponible | No disponible | Apache-2.0 | Apple MLX |
+| Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit-FP16 (este) | Borrador DFlash2, FP16 | 1,87 GB (1 shard) | no disponible | No medido en M1/M2 | Apache-2.0 + política de uso de Meta | Hugging Face, repo `seudonym/...` |
+| Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit | Borrador DFlash2, BF16 | no disponible (repo origen) | no disponible | 93,5-107,2 tok/s en M5 Max (según objetivo) | Apache-2.0 + política de uso de Meta | Hugging Face, repo `seudonym/...` |
+| Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit | Modelo objetivo cuantizado | no disponible | no disponible | No disponible | Apache-2.0 + política de uso de Meta | Hugging Face, repo `seudonym/...` |
+| Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit | Modelo objetivo cuantizado | no disponible | no disponible | No disponible | Apache-2.0 + política de uso de Meta | Hugging Face, repo `seudonym/...` |
 
-No se dispone de datos de modelos drafter equivalentes de otros autores en la informacion proporcionada.
+No se dispone en la información proporcionada de borradores especulativos de otros autores con los que comparar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: la propia model card indica que es un "companion draft model" y debe emparejarse con un modelo objetivo compatible; usarlo solo produce salidas sin sentido.
-- Sesgos conocidos: no disponible; al no ser un modelo generativo final, los sesgos del sistema dependen del modelo objetivo.
-- Riesgo de alucinacion: no aplica directamente al drafter, pero los borradores propuestos se filtran mediante la verificacion del modelo objetivo; la calidad final depende de ese paso.
-- Compatibilidad hardware: en M3/M4/M5 el autor recomienda el build BF16; usar este build FP16 puede reducir el rendimiento por los casts BF16 a FP16 frente al modelo objetivo.
-- Configuracion obligatoria: dflash_draft_quant_enabled debe ser false; cuantizar de nuevo el drafter degrada el selector de candidatos y las convoluciones.
-- Licencia: Apache-2.0, pero sujeta a la USAGE_POLICY de Meta, que puede imponer restricciones adicionales al uso comercial; conviene revisarla antes de desplegar.
-- Datos incompletos: no se documentan idiomas soportados, longitud de contexto, parametros verificados ni resultados de benchmarks estandar.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, con fecha de creacion y actualizacion el 2026-12-29; no hay evidencia de uso en produccion.
+- No es un modelo autónomo: sin un modelo objetivo compatible (`QAD-INT4-MLX-4bit` u `oQ6e-MLX-6bit`) no produce resultados útiles.
+- Estado experimental: el autor no ha medido el build en M1/M2, que es precisamente su público objetivo.
+- Emparejar un borrador FP16 con un objetivo BF16 introduce conversiones en la frontera, con la consiguiente penalización potencial.
+- En M3/M4/M5 el build BF16 es la opción recomendada; las pruebas en M5 Max favorecieron BF16 en QAD-INT4.
+- La conversión a FP16 provocó 105 desbordes subnormales a cero; aunque no hay NaN/Inf, la precisión en esos tensores es menor que en el build original.
+- Licencia Apache-2.0 condicionada al `USAGE_POLICY.md` de Meta aguas arriba: es necesario revisar esa política antes de uso comercial.
+- No hay datos de sesgos, riesgo de alucinación ni cobertura idiomática del borrador; esas propiedades corresponden al modelo objetivo.
+- El recuento de parámetros está sin verificar; no se deben inferir parámetros ni requisitos de VRAM del tamaño del repo.
+- `dflash_draft_quant_enabled` debe fijarse en `false`; no respetarlo puede degradar o romper la decodificación especulativa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit-FP16
-- Build BF16 original: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant
+- Hugging Face: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit-FP16
+- Repo origen BF16: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit
 - Modelo objetivo QAD-INT4: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
-- Modelo objetivo oQ6e 6-bit: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit
-- Coleccion Muse-Glimmer 1.5 30B MLX DFlash2: https://huggingface.co/collections/seudonym/muse-glimmer-15-30b-mlx-dflash-2-6b25cda7faec90e5a1c9dd13
+- Modelo objetivo oQ6e: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit
+- Colección MLX DFlash 2: https://huggingface.co/collections/seudonym/muse-glimmer-15-30b-mlx-dflash-2-6b25cda7faec90e5a1c9dd13
+- Space de benchmarks: https://huggingface.co/spaces/seudonym/apple-silicon-bench
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant

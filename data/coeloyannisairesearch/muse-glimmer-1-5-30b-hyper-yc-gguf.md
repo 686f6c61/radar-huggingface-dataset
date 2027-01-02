@@ -2,120 +2,113 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Hyper-YC-GGUF es una cuantización GGUF publicada por el usuario Coeloyannisairesearch a partir de los pesos BF16 oficiales de `meta-models/Muse-Glimmer-1.5-30B`, un modelo de razonamiento de clase 30B (27.854.794.240 parámetros según los metadatos del Hub). El objetivo declarado es conseguir un modelo de razonamiento apto para hardware de 16 GB y 24 GB de VRAM ejecutable en `llama.cpp` estándar, sin runtime personalizado ni drafter especulativo, preservando una ventana objetivo de contexto de 262K tokens.
+Muse-Glimmer-1.5-30B-Hyper-YC-GGUF es una familia de cuantizaciones GGUF del modelo denso de 30B de parámetros `meta-models/Muse-Glimmer-1.5-30B`, publicada por el usuario Coeloyannisairesearch para su ejecución local con `llama.cpp`. El problema que aborda es doble: comprimir un modelo de clase 30B hasta perfiles de 8,86 GiB (cuantización mixta de ~2,7 bits) y 12,5 GiB (~3,4 bits) para que quepa en GPU de consumo de 16 y 24 GB, y extender la ventana efectiva hasta 1.004.000 tokens persistentes incluso en hardware unificado de 24 GB.
 
-La propuesta se articula en dos ficheros cuantizados con perfiles de memoria distintos: uno orientado al umbral de 16 GB (13,44 GB de fichero, unos 15,85 GB estimados a 262K con KV en f16) y otro dual orientado a 24 GB en GPU discreta y memoria unificada (18,75 GB de fichero, unos 23,10 GB / 23,85 GB estimados). Ambos conservan las 104/104 proyecciones K/V de atención en Q8_0.
+La contribución diferencial del repositorio no es el modelo base, sino el trabajo de cuantización y la verificación empírica del contexto de 1M: el autor documenta con vídeos sin cortes, recibos SHA-256 y un DOI de Zenodo la restauración en caché de una KV de 1.004.000 tokens en 1,376 s en un MacBook M5 de 24 GB, con 4,30–4,41 tok/s de decodificación sobre esa ventana. Está creado el 27 de diciembre de 2026 y actualizado el 2 de enero de 2027, con 935 descargas y 0 me gustas.
 
-Su relevancia práctica radica en que no se trata de un fine-tune ni de un modelo destilado: es cuantización pura de post-entrenamiento sobre pesos oficiales bajo licencia Apache 2.0, lo que permite uso comercial siempre que se respete la licencia del modelo base y su política de uso. El autor incluye además métricas de perplejidad y comprobaciones ejecutables (perplejidad, paridad de tokenizador, tool calling, HumanEval+ y NIAH a 16K) que facilitan una primera evaluación técnica.
+Los pesos completos del modelo base equivalen a 27.854.794.240 parámetros según los metadatos del Hub, aunque el autor lo comercializa como "clase 30B". La licencia es Apache 2.0 en todos los artefactos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no describe la arquitectura del modelo base; el tokenizador usa `tokenizer.ggml.pre = "inkling2"`) |
-| Parametros totales | 27.854.794.240 (~27,85B) |
-| Parametros activos | No disponible (no se indica que el modelo sea MoE) |
-| Longitud de contexto | 262.144 tokens (objetivo de entrenamiento/inferencia; comprobado con NIAH a 16K y despliegue verificado a 65K en macOS) |
-| Tipos de cuantizacion | GGUF: `IQ3_XXS` (274 tensores), `IQ2_S` (30), `IQ3_S` (8), `Q4_K` (66), `Q5_K` (156), `Q6_K` (1 o 91), `Q8_0` (104 o 105), `BF16` (1), `F32` (313). Perfil 16G: `general.file_type = 23`; perfil 24G: sin tensores por debajo de 4 bits |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 (incluye `LICENSE` y `USAGE_POLICY.md`) |
-| Formato de pesos | GGUF (dos ficheros), con `SHA256SUMS.txt` |
-
-Ficheros publicados y requisitos estimados (a 262.144 tokens con KV en `f16`):
-
-| Fichero | Objetivo | Tamaño | `min_vram_gb` | `min_unified_gb` | K/V |
-|---|---|---:|---:|---:|---|
-| Hyper-YC-16G-OpenEvals.gguf | <= 16 GB VRAM | 13,4383 GB | 15,8486 GB | 18,5383 GB | 104/104 Q8_0 |
-| Hyper-YC-24G-OpenEvals-Dual.gguf | <= 24 GB VRAM y unificada | 18,7537 GB | 23,0972 GB | 23,8537 GB | 104/104 Q8_0 |
+| Arquitectura | Transformer denso (según el modelo base Muse-Glimmer-1.5-30B); detalles de atención no disponibles en la model card |
+| Parametros totales | 27.854.794.240 (metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 1.048.576 tokens configurados (`n_ctx`); verificado a 1.004.000 tokens persistentes en el build de 9G |
+| Tipos de cuantizacion | GGUF mixto: ~2,7 bits (9G, `general.file_type = 15`, K/V `Q8_0`, cabeza de salida `Q6_K`), ~3,4 bits (16G, `file_type = 23`, 104/104 K/V `Q8_0`) y ~4,8 bits (24G, sin sub-4-bit, 104/104 K/V `Q8_0`) |
+| Idiomas soportados | No disponibles (no declarados en la model card ni en los metadatos del Hub) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (3 archivos: 9,5151 GB / 8,8617 GiB; 13,4383 GB / 12,5154 GiB; 18,7537 GB / 17,4657 GiB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base (`meta-models/Muse-Glimmer-1.5-30B`) en el repositorio: ni tipo de transformer, ni atenciones alternativas, ni datos de entrenamiento (número de tokens, composición del dataset, RLHF o DPO). Lo único documentado son detalles de tokenización (`tokenizer.ggml.pre = "inkling2"`) y el hecho de que el modelo emplea etiquetas think para el razonamiento, con la advertencia del autor sobre bucles largos en `--reasoning-budget` si no se acota.
+El repositorio contiene únicamente cuantizaciones derivadas de los pesos BF16 oficiales de `meta-models/Muse-Glimmer-1.5-30B`. El autor declara explícitamente que no hay destilación externa, reentrenamiento ni runtime propio: las cuantizaciones se generan directamente desde la versión BF16 Apache 2.0 del modelo base y se ejecutan con `llama.cpp` estándar, sin borrador especulativo.
 
-Lo relevante desde el punto de vista técnico es el proceso de cuantización. No hubo destilación externa ni reentrenamiento: es cuantización posterior al entrenamiento desde pesos BF16 oficiales bajo Apache 2.0. El autor redistribuye memoria para que quepa en brackets de 16 GB y 24 GB manteniendo las 104/104 proyecciones K/V en Q8_0 para reducir degradación de atención a contexto largo, delega los embeddings BF16 (2,6897 GB) a memoria host en el perfil 16G (10,7486 GB de pesos núcleo en GPU) y evita tensores de menos de 4 bits en el perfil 24G. Las estimaciones siguen la metodología de `OpenEvals/local-llm-leaderboard` para una única petición a 262.144 tokens.
+La innovación técnica está en la asignación selectiva de precisión. En el build de 9G se conservan la atención K/V en `Q8_0` y la cabeza de salida en `Q6_K` mientras el resto de los tensores baja a una precisión efectiva media de ~2,7 bits, de modo que pesos (8,86 GiB) y una caché KV asimétrica de 1M tokens (5,30–5,44 GiB, con `-ctk q8_0 -ctv q4_0`, 5,297 KiB/token) conviven en 24 GB de memoria unificada. La KV persistente de 1.004.000 tokens ocupa 5,691.139.864 bytes (−58,6 % frente a 13,15 GiB en FP16). Los builds de 16G y 24G usan `tokenizer.ggml.pre = "inkling2"` con paridad 0/20 frente a `AutoTokenizer` de Hugging Face, mientras que el de 9G declara `tokenizer.ggml.pre = "llama4"`, advertencia documentada por el autor.
+
+No se dispone de información sobre la composición del dataset de entrenamiento, el número de tokens vistos ni el uso de RLHF o DPO, porque la model card no describe el proceso de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional (tag `conversational`).
-- Razonamiento explícito con etiquetas think, configurable mediante `--reasoning-budget` en `llama-server`.
-- Programación: comprobado con 22/24 tareas estratificadas de HumanEval+ en el perfil 16G y 7/8 tareas ejecutables de CLI.
-- Tool calling / function calling en estilo Pi: 8/8 en el perfil 16G y 7/8 en el perfil 24G, sin fallos de parseo ni de esquema.
-- Flujos agénticos de múltiples pasos, compatible con OpenEvals omitiendo `--reasoning-budget`.
-- Recuperación a contexto largo: NIAH a 16K con recuperación exacta (17.377 tokens al 50% de profundidad en el perfil 24G).
-- Compatibilidad con HTTP `endpoints_compatible` de `llama.cpp` (`llama-server` con `--jinja`).
-- Capacidades multimodales (visión, audio): no disponibles.
-- Idiomas: no disponibles (no se documenta cobertura multilingüe).
+- Generación de texto conversacional en modo multi-turno (etiquetado como `conversational` en el Hub).
+- Razonamiento y generación de código en C++17 y Python, con verificación ejecutable: el autor demuestra compilación con `clang++ -fsanitize=undefined` y módulos verificadores en Python.
+- Soporte de tool calling y function calling (etiquetas `tool-use` y `endpoints_compatible`).
+- Flujos agénticos y razonamiento multi-paso sobre contextos muy largos: se verifican tareas de síntesis de 3 saltos entre posiciones ~0, ~500K y ~950K de la ventana.
+- Recuperación de información en repositorios largos (etiqueta `long-context`, verificado a 1.004.000 tokens).
+- Contexto sostenido de hasta 1M tokens con caché KV persistente restaurable entre reinicios del servidor.
+- Capacidades multimodales, de visión o de audio: no disponibles según la documentación.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de programación local en estaciones con 16 GB de VRAM: desplegando el fichero `Hyper-YC-16G-OpenEvals.gguf` en `llama-server` con `--reasoning-budget 512` y `max_tokens >= 6144`, útil para completar código y refactorizar sin depender de la nube.
-- Flujos de terminal automatizados: las tareas ejecutables de CLI (7/8 comprobadas) indican aptitud para agentes que invocan comandos y procesan su salida en múltiples pasos.
-- Integración en pipelines de CI/CD con tool calling: los 8/8 en tool calling Pi permiten exponer funciones del pipeline (build, test, despliegue) mediante function calling con validación de esquema.
-- Evaluación local de agentes con OpenEvals: el perfil está calibrado con los ajustes `T=1.0`, `top_p=0.95`, `top_k=64`, KV `f16` y `--np 1`, lo que permite reproducción de benchmarks sin reconfigurar.
-- Análisis de repositorios y documentación extensa: los 262K de contexto objetivo y el NIAH a 16K habilitan resumen de árboles de proyecto, búsqueda sobre documentación densa y trazabilidad de dependencias.
-- Despliegue en Apple Silicon con 24 GB de memoria unificada: el perfil 16G permite `-ngl 99` sin configuración extra; el perfil Dual exige ajustar `iogpu.wired_limit_mb` o usar `-ngl 45 -c 65536 -ctk q8_0 -ctv q4_0`, opción documentada y verificada sin OOM.
-- Generación de aplicaciones HTML/Canvas y WebGL: el autor menciona explícitamente este escenario y recomienda `max_tokens` de 6144 a 8192 para evitar bucles de razonamiento prolongados.
+- Asistencia de código en local sobre repositorios completos: con 1M tokens de contexto verificado se puede cargar un monorepo entero en la ventana y hacer preguntas cruzadas entre archivos; la prueba H1 del autor demuestra auditorías C++ multi-archivo.
+- Agente de terminal y automatización de sistemas: el soporte de tool calling y la ejecución en `llama.cpp` estándar permiten integrarlo en scripts de shell y pipelines de CI/CD sin runtime propietario, generando parches que se validan con UBSan.
+- Atención al cliente con contexto persistente: la caché KV restaurable en 1,376 s permite reanudar conversaciones de cientos de miles de tokens tras reinicios del servidor sin recalcular el prefill, con 4,30–4,41 tok/s de decodificación en un M5 de 24 GB.
+- Análisis de documentación técnica extensa: contratos, normativas o manuales que superen los cientos de miles de tokens caben en la ventana, y el build de 16G encaja en GPU de 16 GB a 262K tokens con KV en f16.
+- Evaluación de calidad con OpenEvals: los builds 16G y 24G se publican con el método `OpenEvals/local-llm-leaderboard`, lo que permite reproducir tablas de perplejidad y comparar cuantizaciones en el mismo entorno.
+- Despliegue en estación de trabajo de desarrollador sin GPU dedicada: el build de 9G (~2,7 bits) funciona en equipos de 12–16 GB en contexto corto y en 24 GB unificados con contexto de 1M, habilitando inferencia de clase 30B en portátiles Apple Silicon.
+- Generación de código verificable: la ejecución de los programas generados con `clang++ -fsanitize=undefined` y validadores Python permite usar el modelo en bucles de corrección automática dentro de un harness de pruebas.
 
 ## Benchmarks y rendimiento
 
-Perplejidad en `llama.cpp` CUDA con ventana 4×512 (perfil `f16` KV):
+El autor publica mediciones de proceso y de ejecución, pero no tablas de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. Los datos empíricos documentados para `Hyper-YC-9G-1M-Context.gguf` en un MacBook M5 de 24 GB son:
 
-| Modelo | Code 4×512 PPL | Tools Compat 4×512 PPL | Held-out Tools 4×512 PPL | Prose 4×512 PPL |
-|---|---:|---:|---:|---:|
-| Hyper-YC-16G-OpenEvals.gguf | 3,1899 (±0,2204) | 2,0897 (±0,0992) | 2,2402 (±0,1126) | 1,5515 (±0,0660) |
-| Hyper-YC-24G-OpenEvals-Dual.gguf | 2,8583 (±0,1884) | 2,0228 (±0,0938) | 2,0758 (±0,0987) | 1,0479 (±0,0128) |
-
-Comprobaciones ejecutables (`T=1.0`, `top_p=0.95`, `top_k=64`, KV `f16`, `--jinja`, modo SOLO):
-
-| Prueba | 16G | 24G Dual |
+| Medición | Resultado | Contexto |
 |---|---|---|
-| Paridad de tokenizador vs `AutoTokenizer` de HF | 0/20 discrepancias | no disponible |
-| Total ejecutable (40 tareas, 480 s) | 37/40 (92,5%), 3 timeouts | no disponible |
-| Tool calling estilo Pi | 8/8 | 7/8 (0 crasheos de parseo/esquema) |
-| Tareas CLI ejecutables | 7/8 | no disponible |
-| HumanEval+ estratificado | 22/24 | no disponible |
-| NIAH 16K | recuperación exacta PASS | PASS (17.377 tokens al 50% de profundidad) |
+| Arranque en frío de `llama-server` | 2,08 s | `n_ctx = 1.048.576` |
+| Restauración de KV en caché caliente | 1,376 s | 1.004.000 tokens, 5,300 GiB, 0 recomputación silenciosa |
+| Restauración en segundo ciclo | 1,348 s | Recibo 02 |
+| Prefill de 110 tokens nuevos | 7,81 s | Sobre 1.004.000 tokens ya en caché |
+| Velocidad de decodificación | 4,30–4,41 tok/s | Sobre la ventana de 1.004.000 tokens |
+| Suite de 3 tareas ejecutables | 3/3 PASS | Síntesis de 3 saltos, ULEB128 C++17 con UBSan, verificador Python |
+| Suite de código Arm B independiente | 2/2 PASS | Restauración en 1,499 s |
+| Suite dura H1–H4 | 3/4 PASS | H2 falla de forma declarada por el autor |
 
-No se han publicado resultados de benchmarks paradigmáticos (MMLU, GSM8K, HumanEval estándar con puntuación independiente, etc.) en la información disponible; las cifras anteriores proceden del propio autor y se refieren a perplejidad y a suites de comprobación ejecutables.
+"No se han publicado resultados de benchmarks en la información disponible" para métricas estándar de razonamiento o código.
 
 ## Requisitos de hardware
 
-- Perfil 16G: fichero de 13,4383 GB, 10,7486 GB de pesos núcleo en GPU y 2,6897 GB de embeddings BF16 residentes en host; estimación de 15,8486 GB de VRAM a 262K con KV `f16` (18,5383 GB si es memoria unificada).
-- Perfil 24G Dual: fichero de 18,7537 GB; estimación de 23,0972 GB en GPU discreta y 23,8537 GB en memoria unificada a 262K con KV `f16`.
-- GPU discretas recomendadas: el perfil 16G apunta a tarjetas con 16 GB (por ejemplo, RTX 4080/4090/5080 con margen limitado); el perfil 24G a tarjetas con 24 GB (RTX 3090/4090, RTX 6000 Ada, L4/L40S, A10). No se proporcionan cifras concretas de VRAM para A100/H100, aunque ambos ficheros caben sobradamente.
-- Consumo en modelo unificado: en Apple Silicon de 24 GB, el perfil 24G requiere `sudo sysctl iogpu.wired_limit_mb=22528` con `-ctk q8_0 -ctv q4_0`, o bien `-ngl 45 -c 65536 -ctk q8_0 -ctv q4_0 -ub 512` sin `sudo` (0 OOM a 65K verificado). El perfil 16G funciona con `-ngl 99` sin configuración adicional.
-- Despliegue: `llama.cpp` es el único runtime documentado (`llama-server` con `--jinja`, `-fa on`, `--np 1`); no hay confirmación de soporte en vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El único dato temporal es que 3 de 40 pruebas agotaron el límite de 480 s en el perfil 16G.
-- Repo completo: 32,2 GB en disco si se descargan ambos ficheros, según el tamaño publicado en el Hub.
+- VRAM para el build de 9G (~2,7 bits, 8,8617 GiB de pesos): recomendado 24 GB unificados para contexto de 1M (pesos 8,86 GiB + KV de 5,30–5,44 GiB); para contexto corto es viable en 12–16 GB.
+- VRAM para el build de 16G (~3,4 bits, 12,5154 GiB de pesos): mínimo estimado 15,8486 GB a 262.144 tokens con KV en f16; encaja en GPU de 16 GB.
+- VRAM para el build de 24G (~4,8 bits, 17,4657 GiB de pesos): 23,0972 GB de VRAM o 23,8537 GB de memoria unificada a 262.144 tokens.
+- GPU recomendadas: Apple Silicon con memoria unificada de 24 GB (verificado en MacBook M5); GPU con 16 GB y 24 GB de VRAM (por ejemplo RTX 4090 para el perfil de 24 GB); A100/H100 no recomendadas por sobredimensionadas para este perfil, aunque compatibles.
+- Cabe en GPU de consumo: sí, mediante el build de 9G (16 GB o menos en contexto corto) y mediante el de 16G (16 GB a 262K), ambos orientados explícitamente a hardware de 16 y 24 GB.
+- Opciones de despliegue: `llama.cpp` estándar y `llama-server`; compatible con endpoints (etiqueta `endpoints_compatible`); no se mencionan vLLM, TGI ni Ollama.
+- Latencia y rendimiento: 4,30–4,41 tok/s de decodificación sobre 1.004.000 tokens en M5 de 24 GB; 1,376 s de restauración de caché KV; 2,08 s de arranque en frío. No hay datos de throughput para GPU dedicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| Muse-Glimmer-1.5-30B-Hyper-YC-GGUF | 27,85B | 262K | Apache 2.0 | GGUF en Hub (0 descargas, 0 likes en el momento de la ficha) |
-| meta-models/Muse-Glimmer-1.5-30B (base) | 27,85B | no disponible | Apache 2.0 | Pesos BF16 oficiales en Hub |
-| Alternativas GGUF de clase 30B con soporte tool calling | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Hyper-YC (este repo) | 27.854.794.240 | 1M (verificado a 1.004.000 tokens, build 9G) | 3/3 y 2/2 en suites ejecutables del autor; sin benchmarks académicos | Apache 2.0 | GGUF en Hugging Face, 935 descargas |
+| meta-models/Muse-Glimmer-1.5-30B (modelo base) | 27.854.794.240 | No disponible en la información proporcionada | No disponible; Source documentation for the quantized builds | Apache 2.0 | Pesos BF16 originales |
+| Otras cuantizaciones GGUF públicas del mismo modelo base | No disponible | No disponible | No disponible | Apache 2.0 si derivan del base | No disponibles en la información proporcionada |
 
-No se han encontrado en la información proporcionada otros modelos comparables con datos verificables; no se dispone de comparativas frente a alternativas de la misma categoría ni de puntuaciones que permitan un ranking.
+No se dispone de información suficiente para comparar con modelos de otra familia de la misma categoría; la ficha se limita a las alternativas documentadas en la página del repositorio.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes; es una publicación reciente (creada el 2026-12-27) sin validación de terceros.
-- Las estimaciones de memoria provienen del autor y de una metodología de espacio de terceros; el consumo real depende de backend, configuración y memoria del sistema. El propio autor advierte de ello.
-- Riesgo de alucinación y de sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinación; los únicos datos de calidad son perplejidad y pruebas funcionales.
-- Idiomas no documentados: no se puede asumir soporte de castellano u otras lenguas sin probarlo.
-- En contexto muy largo, el KV por defecto en `f16` a 262K exige un presupuesto de memoria elevado; usar `f16` en Apple Silicon de 24 GB provoca OOM salvo que se reduzca a cuantizaciones type `q8_0`/`q4_0` o se limite el contexto a 65536.
-- Riesgo de bucles de razonamiento prolongados con etiquetas think en interacción conversacional si no se fija `--reasoning-budget`; el autor recomienda 512 o 1024 y `max_tokens >= 6144`.
-- Omite `--reasoning-budget` solo en suites agénticas y benchmarks; en producción conviene acotarlo para controlar coste y latencia.
-- Licencia Apache 2.0 heredada del modelo base, pero el repositorio incluye `USAGE_POLICY.md`; conviene revisarlo antes de un despliegue comercial.
-- No hay garantías de compatibilidad con runtimes distintos de `llama.cpp`.
-- Los ajustes de despliegue documentados usan una sola ranura (`-np 1`); no se ofrecen datos de throughput concurrente.
+- Sesgos y riesgos de alucinación: no se documentan análisis específicos; al derivar de un modelo base sin ficha de entrenamiento accesible, los sesgos del base se heredan sin evaluación publicada.
+- La etiqueta `general.file_type = 15` del build de 9G puede hacer que las interfaces muestren "Q4_K_M" cuando la cuantización real es de ~2,7 bits mixta; no fiarse de la insignia automática de la interfaz.
+- El build de 9G declara `tokenizer.ggml.pre = "llama4"` en lugar de `inkling2`: si se requiere paridad estricta con `AutoTokenizer` de Hugging Face, usar los builds de 16G o 24G, que logran 0/20 discrepancias.
+- La restauración de 1,376 s corresponde a caché de sistema de archivos caliente de macOS; el acceso a almacenamiento en frío no se midió por separado.
+- El rendimiento de 4,30–4,41 tok/s es bajo para aplicaciones interactivas de código; el contexto de 1M es útil para recuperación por lotes, no para chat de baja latencia.
+- El autor declara un fallo real en el test H2 de la suite H1–H4 (3/4 PASS); no ocultarlo al evaluar capacidades de código.
+- Idiomas soportados no declarados: no asumir cobertura multilingüe sin pruebas.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios; aun así, incluye el texto de licencia en las distribuciones derivadas.
+- Fecha de creación muy reciente (27 de diciembre de 2026) y 0 me gustas: el repositorio no tiene validación comunitaria, así que conviene reproducir los checksums SHA-256 del `SHA256SUMS.txt` antes de desplegar.
+- El modelo base es de terceros (`meta-models`): cualquier problema de calidad del base afecta igualmente a esta cuantización.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Coeloyannisairesearch/Muse-Glimmer-1.5-30B-Hyper-YC-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Coeloyannisairesearch/Muse-Glimmer-1.5-30B-Hyper-YC-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Metodología de estimación de memoria: https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard
-- Checksums (relativo al repo): `./SHA256SUMS.txt`
-- Licencia y política de uso (relativo al repo): `./LICENSE`, `./USAGE_POLICY.md`
-- Papers, blogs o demos adicionales: no disponibles
+- Checksums SHA-256: https://huggingface.co/Coeloyannisairesearch/Muse-Glimmer-1.5-30B-Hyper-YC-GGUF/blob/main/SHA256SUMS.txt
+- Vídeo de prueba 1M (3m24s, M5 24 GB): https://youtu.be/ItcPP_PCYW8
+- Vídeo de suite H1–H4 (5m55s): https://youtu.be/YC1YyEv9Rd0
+- Vídeo de código Arm B (2m46s): https://youtu.be/HJ9o2pczD2s
+- Informe técnico Zenodo v2.0 (datos de 1.004.000 tokens): https://doi.org/10.5281/zenodo.25883387
+- Informe técnico Zenodo v1 (datos de 1.003.937 tokens): https://doi.org/10.5281/zenodo.25860024
+- DOI conceptual Zenodo: https://doi.org/10.5281/zenodo.25860023
+- Metodología OpenEvals: https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard

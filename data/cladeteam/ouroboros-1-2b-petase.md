@@ -2,84 +2,88 @@
 
 ## Resumen
 
-Ouroboros-1.2B-PETase es un adaptador LoRA para generacion de proteinas, publicado por CladeTeam sobre su modelo base Ouroboros-1.2B (backbone Large v5). El adaptador está especializado en la generacion de secuencias de PETasa (PET hydrolase), una enzima de interes biotecnologico por su capacidad de degradar tereftalato de polietileno (PET). No es un modelo autonomo: contiene unicamente los tensores de bajo rango y requiere el backbone completo junto con el codigo de inferencia de Ouroboros.
+Ouroboros-1.2B-PETase es un conjunto de adaptadores LoRA bidireccionales publicados por CladeTeam para el modelo base Ouroboros-1.2B, orientados a la anotacion de proteinas y a la generacion de texto asociado a enzimas de la familia PETase, cutinasa y alfa/beta-hidrolasa. Acompana al trabajo titulado "Unifying protein de novo design and comprehension by bridging natural and molecular languages", que propone unir el diseno de proteinas de novo con la comprension de proteinas mediante la conexion de lenguajes naturales y moleculares. El artefacto incluye adaptadores de atencion para las ramas de proteina y de texto, lo que permite mapear en ambos sentidos entre secuencias de aminoacidos y descripciones en lenguaje natural.
 
-El adaptador cubre dos direcciones (texto-a-proteina y proteina-a-texto), aunque el caso de uso principal es la generacion de proteinas a partir de descripciones textuales. Emplea LoRA con rango 64, alpha 128 y atencion sobre las proyecciones `q`, `k`, `v` y `o`. La relevancia actual reside en el uso de modelos de lenguaje como generadores condicionados de secuencias biologicas, una linea de trabajo emergente en protein design asistido por IA.
+El modelo no es autonomo: necesita el backbone completo Ouroboros-1.2B fijado a la revision `fde8fa25822c236e57dac7e7351ca474bdd49ef1`, con SHA256 `80a4630eea9465a833e550145b22bc4cc5655ea55b013522810802a64b9c5bb2`. El repositorio ocupa 0,9 GB y contiene dos subconjuntos de adaptadores, `p_t5_model/` y `t_t5_model/`, cada uno con `adapter_config.json` y `adapter_model.safetensors`, ademas de `ouroboros_adapter.json`, `release.json` y `SHA256SUMS`. Por su volumen de parametros (1,2B en el backbone, LoRA de rango 64 en los adaptadores) y su contexto de entrenamiento de 512 tokens, es un modelo especializado en tareas de proteina-lenguaje mas que un modelo generalista.
 
-El repositorio tiene un tamano de 0,6 GB, 0 descargas y 0 likes en el momento de la consulta, y fue creado el 9 de diciembre de 2026.
+Es relevante ahora porque ejemplifica un patron emergente en IA cientifica: adaptadores pequenos y reentrenables sobre un backbone unico que habilitan tareas concretas de biologia computacional (anotacion funcional, generacion de secuencias candidatas) sin reentrenar el modelo completo. Conviene subrayar, no obstante, que el propio autor advierte de que las comprobaciones de sintaxis de aminoacidos, composicion o vecindad en entrenamiento no acreditan actividad degradadora de PET; esto requiere validacion bioquimica experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer (backbone Ouroboros-1.2B); configuracion texto-a-proteina con encoder de texto y decoder de proteina |
-| Parametros totales | No disponible para el adaptador; el backbone base tiene 1,2B (segun el nombre del modelo) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible; la generacion tiene un maximo de 511 tokens nuevos |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del backbone) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (solo tensores LoRA de bajo rango) |
+| Arquitectura | LoRA bidireccional sobre backbone Ouroboros-1.2B (adaptadores de atencion q/k/v/o) |
+| Parametros totales | 1,2B en el backbone Ouroboros-1.2B; parametros del adaptador no disponibles |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | 512 tokens (usados en entrenamiento) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en), segun metadatos del repositorio |
+| Licencia | no disponible |
+| Formato de pesos | Safetensors (adapter_model.safetensors en p_t5_model/ y t_t5_model/) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre el backbone Ouroboros-1.2B, que segun la model card corresponde a la version "Large v5". El adaptador es incompatible con los backbones de 92M, 365M y 770M, lo que indica que el ecosistema Ouroboros tiene varias escalas y que este LoRA esta acoplado especificamente a la de 1,2B.
+El artefacto no define una arquitectura nueva: son adaptadores LoRA bidireccionales montados sobre el backbone Ouroboros-1.2B. Segun la model card, se entrena con dos conjuntos de adaptadores de atencion q/k/v/o con rango 64, alpha 128 y dropout 0,1, aplicados a las ramas de proteina y de texto. El directorio `p_t5_model/` contiene la configuracion del adaptador proteina y `t_t5_model/` la del texto; `ouroboros_adapter.json` identifica el backbone requerido. La direccion del adaptador se selecciona en la CLI (`--lora-direction prot2text`, por ejemplo, para anotacion de proteinas).
 
-La configuracion LoRA usa rango 64, alpha 128 y ataca las proyecciones de atencion `q`, `k`, `v` y `o`. El repositorio incluye dos conjuntos de adaptadores, `p_t5_model/` y `t_t5_model/`, ambos necesarios: el encoder de texto y el decoder de proteina. Los adaptadores soportan ambas direcciones, pero la direccion primaria es texto-a-proteina. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni si hubo RLHF/DPO.
+El entrenamiento usa 55.810 pares secuencia-descripcion distribuidos en tres niveles: PETase, cutinasa y alfa/beta-hidrolasa, con tres epocas y objetivos de igual peso proteina-a-texto y texto-a-proteina. El optimizador es AdamW con learning rate 5e-4, 5% de warmup y decaimiento lineal, tamano de batch efectivo 64, contexto de 512 tokens y precision mixta BF16. La model card advierte de un comportamiento observado: con beam sampling, el prompt amplio del nivel 3 (alfa/beta-hidrolasa) puede generar secuencias muy repetitivas que alcanzan el limite de longitud; en una comprobacion pequena, el muestreo puro mostro menos fallos de este tipo. No se indica uso de RLHF, DPO ni otros metodos de alineacion.
 
 ## Capacidades
 
-- Generacion de secuencias de proteinas condicionada por texto (texto-a-proteina), con tres niveles de descripcion: Tier 1 (actividad PET hydrolase), Tier 2 (familia cutinasa) y Tier 3 (superfamilia alpha/beta hydrolasa).
-- Generacion inversa proteina-a-texto mediante los mismos adaptadores.
-- Decodificacion por muestreo independiente (`num_beams=1`) y por beam search; la model card recomienda muestreo independiente con multiples rondas para obtener diversidad.
-- Deduplicacion de secuencias generadas y generacion en multiples rondas.
-- No se documentan capacidades de tool calling, agentes, vision ni audio.
+- Anotacion de proteinas a texto (prot2text): obtencion de descripciones funcionales y textuales a partir de una secuencia de aminoacidos.
+- Generacion de texto a proteina (text2prot): propuesta de secuencias a partir de descripciones funcionales, dentro del dominio PETase/cutinasa/alfa/beta-hidrolasa.
+- Adaptadores bidireccionales: soporta ambos sentidos mediante seleccion de `--lora-direction`.
+- Dominio reducido a tres niveles funcionales (PETase, cutinasa, alfa/beta-hidrolasa); no se documentan capacidades fuera de ese ambito.
+- Tareas adicionales (razonamiento, codigo, matematicas, vision, tool calling, agentes, modo thinking) no documentadas en la informacion disponible.
+- Capacidades multilingues: unicamente ingles, segun los metadatos.
 
 ## Casos de uso
 
-- Diseno exploratorio de variantes de PETasa: generar candidatos de secuencia condicionados por descripciones de actividad (Tier 1) para su posterior filtrado computacional y validacion experimental.
-- Exploracion de la familia cutinasa: usar el Tier 2 para muestrear secuencias cercanas a la familia cutinasa y analizar diversidad respecto a enzimas conocidas.
-- Generacion amplia en la superfamilia alpha/beta hidrolasa: emplear el Tier 3 para explorar el espacio de secuencias de la superfamilia, con la advertencia de que la model card reporta secuencias repetitivas con beam sampling en este nivel.
-- Anotacion inversa proteina-a-texto: dada una secuencia de interes, generar una descripcion textual que ayude a clasificarla o a construir prompts para nuevas generaciones.
-- Generacion de librerias de candidatos para cribado: ejecutar multiples rondas con muestreo independiente y deduplicacion para producir un conjunto diverso de secuencias que alimente un pipeline de cribado in silico.
-- Investigacion en protein design con LLM: usar el adaptador como caso de estudio de condicionamiento textual sobre un backbone de 1,2B para comparar estrategias de decodificacion (beam vs. sampling) en la generacion de proteinas.
+- Anotacion funcional de secuencias en pipelines de metagenomica: dado un conjunto de secuencias de hidrolasas candidatas, el adaptador de prot2text puede generar descripciones que ayuden a triage inicial de candidatos en familia PETase/cutinasa antes de ensayos experimentales; es adecuado porque se entreno sobre 55.810 pares especificos de ese dominio.
+- Priorizacion de candidatos a partir de descripciones: con text2prot, un investigador puede generar secuencias propuestas a partir de una descripcion funcional ("hidrolasa de PET con motivo activo X") y usarlas como conjunto de partida en cribados in silico; el adaptador esta alineado con esta direccion del entrenamiento.
+- Enriquecimiento de fichas de proteinas en bases de datos internas: el adaptador puede reducir el coste de anotar manualmente familias bien caracterizadas (alfa/beta-hidrolasas) en catalogos propios, con revision humana posterior.
+- Generacion de descripciones en lenguaje natural para interfaces de busqueda semantica de proteinas: al mapear secuencia a texto, el adaptador habilita indexar y recuperar secuencias mediante texto en un catalogo biologico.
+- Exploracion de espacio de diseno en hidrolasas: usado en la fase de ideacion de variantes a partir de descripciones, el adaptador permite generar un repertorio amplio que despues se filtra con criterios estructurales o de dinamica molecular.
+- Benchmarking interno de modelos de proteina-lenguaje: como adaptador pequeno sobre un backbone fijo, sirve para comparar configuraciones LoRA (rango 64, alpha 128, 0,1 de dropout) sobre el mismo backbone, controlando el resto de variables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta observaciones cualitativas de comprobaciones locales: con muestreo por beam en Tier 3 (4 o 50 beams) se obtuvieron secuencias muy repetitivas; con muestreo puro y un beam, 24 extracciones en los tres niveles no produjeron cadenas vacias ni repeticiones extremas de un solo residuo, 18 terminaron con EOS y 6 alcanzaron el limite de generacion (511 tokens nuevos).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no reporta metricas numericas de evaluacion (por ejemplo, exactitud de anotacion, scores de perplexidad o tasas de generacion valida). Si se indica un hallazgo cualitativo: con beam sampling el prompt del nivel 3 puede producir secuencias repetitivas que alcanzan el limite de longitud, con menos fallos en muestreo puro en una comprobacion reducida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador ocupa 0,6 GB y requiere cargar el backbone Ouroboros-1.2B completo, cuyo consumo depende de la precision y cuantizacion elegidas.
-- GPU recomendadas: no disponible. Un backbone de 1,2B es manejable en GPUs consumer de gama media-alta en precision reducida, pero no hay datos oficiales en la informacion proporcionada.
-- Cabe en GPU consumer: probablemente si, en funcion de la cuantizacion del backbone; no confirmado por el autor.
-- Opciones de despliegue: el autor indica ejecutar desde el repositorio de codigo de Ouroboros con `./quickstart.sh petase`, pasando `--weights`, `--revision`, `--lora` y `--lora-direction text2prot`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia aproximada por tamano del backbone (1,2B parametros), la inferencia en BF16 rondaria los 2,4 GB solo para pesos, mas memoria de activaciones y contexto; las estimaciones exactas no se han publicado.
+- GPU recomendadas: no disponibles en la informacion proporcionada. No hay recomendaciones del autor sobre modelos como A100, H100 o RTX 4090.
+- Encaje en GPU de consumo: probable en tarjetas con 8 GB o mas en BF16 o FP16 por el tamano del backbone (1,2B), pero la model card no lo confirma.
+- Opciones de despliegue: el artefacto no se ejecuta con un `AutoModel` de Transformers sin configurar; requiere el runtime propio Ouroboros (`python -m pip install -e .`, `python scripts/download_weights.py --model Ouroboros-1.2B-PETase`, `./quickstart.sh petase --output outputs/petase.json`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ouroboros-1.2B-PETase | Adaptador LoRA sobre backbone de 1,2B | No disponible (max. 511 tokens nuevos) | Sin benchmarks publicados | No disponible | Hugging Face (0 descargas) |
-| Ouroboros-1.2B (backbone) | 1,2B | No disponible | No disponible | No disponible | Hugging Face |
-| Backbones Ouroboros 92M / 365M / 770M | 92M, 365M, 770M | No disponible | No disponible | No disponible | Hugging Face (incompatibles con este adaptador) |
+No se dispone de datos de benchmarks ni de especificaciones comparables de alternativas en la informacion proporcionada, por lo que no es posible construir una comparativa cuantitativa. Los elementos estructurales comparables disponibles son:
 
-No se dispone de informacion sobre modelos comparables de otras familias especializados en generacion de PETasa.
+| Modelo | Backbone | Tamano | Contexto | Dominio | Licencia |
+|---|---|---|---|---|---|
+| Ouroboros-1.2B-PETase | Ouroboros-1.2B | 1,2B + LoRA (rango 64) | 512 | PETase/cutinasa/alfa-beta-hidrolasa | no disponible |
+| Ouroboros-1.2B (base) | — | 1,2B | no disponible | generalista sobre Ouroboros | no disponible |
+
+Otras alternativas de la misma categoria (modelos de proteina-lenguaje o adaptadores de anotacion) no aparecen en la informacion suministrada: no disponible.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es autonomo: requiere el backbone Ouroboros-1.2B y el codigo de inferencia de Ouroboros; no funciona con los backbones de 92M, 365M ni 770M.
-- La model card advierte explicitamente de que las comprobaciones de sintaxis de secuencia y de motivos no establecen actividad de degradacion de PET; se requiere validacion experimental de la actividad.
-- El limite de generacion es de 511 tokens nuevos, por lo que algunas secuencias pueden quedar incompletas (6 de 24 extracciones alcanzaron el limite en las pruebas locales).
-- El beam sampling en Tier 3 produce secuencias muy repetitivas; se recomienda muestreo independiente con multiples rondas.
-- Riesgo de alucinacion en el sentido de generar secuencias plausibles pero sin actividad real; no hay garantia de funcion biologica.
-- Sesgos conocidos: no documentados.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial.
-- Idioma: solo ingles en las descripciones de condicionamiento.
-- Repositorio con 0 descargas y 0 likes; no hay evidencia de validacion por la comunidad.
+- No es autonomo: los adaptadores no pueden ejecutarse solos ni a traves de un `AutoModel` de Transformers sin configurar; requieren el backbone Ouroboros-1.2B en la revision fijada y el runtime Ouroboros.
+- Actividad biologica no demostrada: la model card advierte explicitamente de que las comprobaciones de generacion, sintaxis de aminoacidos, composicion y vecindad en entrenamiento no establecen actividad degradadora de PET; se necesita evaluacion bioquimica experimental.
+- Repeticion y limite de longitud: con beam sampling, el prompt del nivel 3 (alfa/beta-hidrolasa) puede generar secuencias altamente repetitivas que alcanzan el limite de tokens; en una comprobacion pequena, el muestreo puro tuvo menos fallos.
+- Dominio limitado: los tres niveles cubiertos (PETase, cutinasa, alfa/beta-hidrolasa) circunscriben las capacidades; no hay evidencia de generalizacion fuera de ese ambito.
+- Contexto corto: 512 tokens en entrenamiento; no se documenta capacidad de contexto extendido.
+- Idioma: solo ingles segun metadatos del repositorio.
+- Licencia no disponible: no se especifica licencia en los metadatos de Hugging Face ni en la model card, por lo que el uso comercial es incierto y requiere consulta al autor.
+- Sesgos conocidos: no documentados; la model card no reporta analisis de sesgos.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; al ser un modelo generativo aplicado a secuencias, las salidas deben considerarse hipotesis y no anotaciones verificadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CladeTeam/Ouroboros-1.2B-PETase
-- Modelo base: https://huggingface.co/CladeTeam/Ouroboros-1.2B
-- Coleccion Ouroboros: https://huggingface.co/collections/CladeTeam/ouroboros-6b193c63d6ce4656cf3f1f99
+- Backbone Ouroboros-1.2B: https://huggingface.co/CladeTeam/Ouroboros-1.2B
+- Runtime Ouroboros (GitHub): https://github.com/CladeTeam/ouroboros
+- Paper de referencia: "Unifying protein de novo design and comprehension by bridging natural and molecular languages" (referenciado en la model card; no se proporciona URL en la informacion disponible)
+- Repositorios, demos y blogs adicionales: no disponible en la informacion proporcionada.

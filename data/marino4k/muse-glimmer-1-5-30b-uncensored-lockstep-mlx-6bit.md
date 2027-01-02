@@ -2,127 +2,110 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-Lockstep-MLX-6bit es una reconstrucción calibrada en 6 bits para Apple Silicon del modelo multimodal Muse-Glimmer 1.5 de 30B en su variante "uncensored", publicado por Marino4k sobre el trabajo previo de spellbreak y el modelo original de meta-models. Se distribuye en formato MLX, compatible con `mlx-vlm` y `oMLX`, y cubre la tarea image-text-to-text: acepta imagenes y texto como entrada y genera texto.
+Muse-Glimmer-1.5-30B-Uncensored-Lockstep-MLX-6bit es una compilacion cuantizada a 6 bits en formato MLX del modelo Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario Marino4k. Deriva de la version sin censura de spellbreak y anade una calibracion denominada Lockstep orientada a eliminar los bloqueos de generacion del modelo original y a reducir el numero de tokens de razonamiento desperdiciados. El modelo trabaja sobre Apple Silicon mediante las librerias mlx y mlx-vlm.
 
-Su aportacion principal, la calibracion "Lockstep", no toca los pesos cuantizados (5 shards `.safetensors`, 24,69 GiB, cuantizacion afina de 6 bits con `group_size=64` y torre de vision en BF16) y actua sobre las plantillas de esfuerzo de razonamiento. El objetivo es doble: eliminar los bloqueos de "scratchpad" que producian salidas vacias en la version base y reducir entre un 31 % y un 35 % los tokens de pensamiento desperdiciados, manteniendo intacta la decodificacion especulativa nativa con el drafter DFlash-2.
+El modelo cubre la tarea image-text-to-text, es decir, acepta imagenes y texto y produce texto, con soporte explicito de razonamiento en niveles de esfuerzo configurables (`high`, `xhigh`, `medium`), etiquetas think y decodificacion especulativa DFlash-2. La relevancia de esta publicacion esta en que el autor conserva los pesos cuantizados sin modificar (24,69 GiB repartidos en 5 shards safetensors a 6 bits afines con `group_size=64` mas pila de vision en BF16) tras descartar cuatro versiones de LoRA quirurgico que degradaban el conteo de palabras clave.
 
-Es relevante ahora porque demuestra que se puede estabilizar el razonamiento en modelos cuantizados para consumo local sin re-cuantizar ni degradar el conteo de palabras clave, un problema tipico cuando se aplican ajustes LoRA sobre capas de 6 bits. El resultado es un paquete listo para ejecutarse en equipos Apple Silicon con memoria unificada alta, con un perfil de fiabilidad medido frente a la version stock.
+El repositorio ocupa 26,5 GB y se distribuye bajo licencia Apache 2.0. El despliegue esta claramente orientado a Macs con 48 GB de memoria unificada o mas; no es un modelo pensado para GPU NVIDIA ni para entornos CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con torre de vision en BF16; arquitectura interna detallada no disponible |
-| Parametros totales | 30B segun el nombre del modelo; recuento no verificado |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits afina (`group_size=64`) en pesos de lenguaje; BF16 en la torre de vision |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (pipeline image-text-to-text; pesos MLX 6 bits con pila de vision BF16) |
+| Parametros totales | No disponible (la ficha avisa de que el recuento no esta verificado y no debe inferirse el tamano a partir del nombre ni de los pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 6 bits afin, `group_size=64`, mas vision en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 5 shards, 24,69 GiB |
+| Formato de pesos | MLX safetensors (5 shards, 24,69 GiB); compatible con mlx-vlm y oMLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune multimodal derivado de `meta-models/Muse-Glimmer-1.5-30B`, pasando por `spellbreak/Muse-Glimmer-1.5-30B-uncensored` y su build MLX de 6 bits. La arquitectura interna (tipo de atencion, capas, composicion del encoder de vision) no se detalla en la informacion disponible; si se explicita que los pesos de lenguaje se almacenan en cuantizacion afina de 6 bits con `group_size=64` y que la pila de vision permanece en BF16, por lo que el wrapper `mlx-vlm` puede procesar imagenes y texto conjuntamente.
+No se dispone de datos sobre la arquitectura concreta de la red (tipo de transformer, atencion, numero de capas) ni sobre el proceso de entrenamiento original de Muse-Glimmer-1.5-30B. La informacion disponible indica que esta publicacion es un finetune/derivado sobre `meta-models/Muse-Glimmer-1.5-30B`, pasando por `spellbreak/Muse-Glimmer-1.5-30B-uncensored` y su version MLX 6 bits.
 
-El entrenamiento de la capa de calibracion se realizo por ablaciones sistematicas. Se probaron cuatro generaciones de ediciones quirurgicas con LoRA y LN-DPOP (v2.1, v3, v4 y v4.1) sobre modulos concretos (L46-L51 y L48-L51, Q8-12/Q8-8) y todas se descartaron porque re-cuantizar capas de 6 bits degradaba el conteo multi-palabra clave (caidas de 2 a 4 puntos en IFBench). La version final mantiene los pesos bit a bit sin tocar y solo ajusta los umbrales de esfuerzo de la plantilla (`8/32/256/512` en stock frente a `8/16/24/48` en Lockstep). El ajuste de inferencia se valido con decodificacion especulativa DFlash-2 de 4 bits con `draft_block_size=8`, sin datos publicados sobre composicion del dataset de preentrenamiento, numero de tokens ni uso de RLHF/DPO.
+El ajuste de Lockstep se realiza sobre la plantilla de razonamiento y los niveles de esfuerzo, no sobre los pesos. El modelo original usa los umbrales `8/32/256/512`; esta version los reasigna a `8/16/24/48` para evitar el fenomeno de bloqueo en seco del modelo base (`user_tokens == 0`), que provocaba salidas vacias en 5 de 10 pruebas del conjunto Daily Driver. El autor probo cuatro generaciones de edicion de pesos con LoRA quirurgico y LN-DPOP (v2.1, v3, v4, v4.1); todas redujeron la puntuacion de IFBench o reintrodujeron bloqueos, por lo que decidio dejar los pesos sin tocar y preservar la aceptacion nativa del borrador DFlash-2 para decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con modo de razonamiento configurable mediante niveles de esfuerzo (`none`, `low`, `medium`, `high`, `xhigh`).
-- Razonamiento de matematicas: la suite Hard Math de 50 problemas alcanza un 80,0 % (40/50) con `effort=medium`.
-- Cumplimiento estricto de instrucciones con restricciones multiples: IFBench Strict logra 100,0 % (15/15) en la version de 15 items.
-- Entrada multimodal image-text-to-text (procesamiento de imagenes y texto) mediante `mlx-vlm`.
-- Decodificacion especulativa nativa con el drafter DFlash-2, que acelera la generacion y reduce el tiempo hasta el primer token.
-- Estrategia de muestreo recomendada por el autor: `temperature=1.0`, `top_p=0.95`, `top_k=64`, `seed=42`.
-- Variante "uncensored" con menor rechazo sobre prompts de contenido sensible.
-- Soporte de etiquetas think para el pensamiento interno, con mapas de esfuerzo: `default -> 16`, `low -> 8`, `medium -> 16`, `high -> 24`, `xhigh -> 48`, y `enable_thinking=False -> 8`.
-- Soporte de tool calling y de agentes: no disponible (no se documenta en la informacion proporcionada).
+- Generacion de texto con razonamiento explicito en varios niveles de esfuerzo (`medium`, `high`, `xhigh`), con etiquetas think internas.
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text, con pila de vision en BF16).
+- Modo sin censura: el autor declara que mantiene la conformidad sin censura del modelo base.
+- Reduccion de tokens de pensamiento: entre un 31 % y un 35 % menos de tokens de razonamiento en los benchmarks publicados.
+- Compatibilidad con decodificacion especulativa DFlash-2 usando `draft_block_size=8` y el borrador `Muse-Glimmer-1.5-30B-assistant-MLX-4bit`.
+- Cumplimiento de instrucciones estrictas (IFBench) y conteo de palabras clave.
+- Soporte de multiples niveles de plantilla de esfuerzo que el autor usa para controlar el presupuesto de tokens.
+- Tool calling, function calling, soporte de agentes y capacidades de audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente local en Mac con Apple Silicon: el paquete esta pensado para `oMLX` y `mlx-vlm` en memoria unificada alta, con 26,41 GB residentes en prueba real y 61 tok/s en chat a `medium`, por lo que es adecuado como asistente diario sin conexion en un M5 Max de 128 GB.
-- Programacion asistida en local: el smoke test de `oMLX` con DFlash-2 registro 88 tok/s en tareas de codigo (2.192 tokens, 0,40 s de TTFT) y un 71,5 % de aceptacion del drafter, lo que lo hace viable para autocompletado y generacion de codigo en flujos de desarrollo sin nube.
-- Razonamiento matematico de dificultad media: con un 80,0 % en Hard Math y 53,7 tok/s de media (pico de 75,8 tok/s), sirve para resolucion de problemas paso a paso con justificacion en local, integrable en cuadernos o pipelines de analisis.
-- Cumplimiento de instrucciones con muchas restricciones: IFBench Strict alcanza el 100 % en 15 items y el modelo elimina los bloqueos de salida vacia, por lo que es adecuado para generacion de textos con formatos, longitudes y listas de palabras clave obligatorias.
-- Flujos de razonamiento agente y DFIR: el smoke test con `effort=max` dio 52 tok/s y 0,45 s de TTFT, lo que permite encadenar pasos con presupuestos de tokens controlados gracias a la reduccion del 27-35 % en tokens de pensamiento.
-- Analisis de imagenes y documentos con texto asociado: al ser image-text-to-text, puede extraer y razonar sobre contenido visual junto a instrucciones textuales, siempre que la tarea no exija una ventana de contexto mayor de la que ofrece (dato no disponible).
-- Experimentacion de investigacion sobre cuantizacion: la model card documenta comparativas de ablaciones LoRA y de perfiles de esfuerzo, lo que lo convierte en una referencia practica para estudiar el impacto de calibraciones en modelos cuantizados a 6 bits.
+- Razonamiento multimodal en Mac: analisis de imagenes con texto de entrada (capturas de pantalla, documentos escaneados) usando el pipeline image-text-to-text y la pila de vision BF16.
+- Asistentes de desarrollo local en Apple Silicon: integracion con mlx-vlm u oMLX para disponer de un modelo de razonamiento en local sin depender de la nube, con 48 GB de memoria unificada o mas.
+- Generacion de respuestas con censura reducida: el autor enfatiza la conformidad "uncensored" del base, apta para casos donde la politicas de moderacion estandar resultan excesivos.
+- Evaluacion de razonamiento configurable: permite elegir entre esfuerzo medio (16) para respuestas rapidas y alto (24) o xhigh (48) para tareas con restricciones estrictas, reduciendo tokens de pensamiento en un 31-35 %.
+- Pruebas de decodificacion especulativa: servir como Banco de pruebas de DFlash-2 en MLX con el borrador 4 bits y `draft_block_size=8`, midiendo aceptacion del borrador y throughput.
+- Investigacion sobre calibracion de razonamiento: el repositorio incluye resultados de ablaciones con LoRA quirurgico (L46..L51, Q8-12, x64, LN-DPOP) utiles para replicar experimentos de edicion selectiva de pesos.
+- Prototipado de tareas de conteo y cumplimiento estricto de instrucciones: los conjuntos IQ Suite (100 % en n=40) e IFBench Strict (100 % en n=15, 80 % en n=50) sirven como referencia para aplicaciones que requieren conteo de palabras clave.
 
 ## Benchmarks y rendimiento
 
-Tabla comparativa Base (`8/32/256/512`) frente a Lockstep (`8/16/24/48`), medida en Apple Silicon M5 Max de 128 GB con drafter DFlash-2 de 4 bits (`draft_block_size=8`) e idéntico muestreo:
+Evaluacion local del autor sobre Apple Silicon (M5 Max, 128 GB de memoria unificada), mismo prompt y muestreo (`temperature=1.0`, `top_p=0.95`, `top_k=64`, `seed=42`), con borrador DFlash-2 de 4 bits (`draft_block_size=8`):
 
-| Suite | Base | Lockstep | Delta / notas |
+| Suite | Base (`8/32/256/512`) | Lockstep (`8/16/24/48`) | Delta / notas |
 |---|---|---|---|
-| Daily Driver (n=10, esfuerzos mixtos) | 5/10 congelaciones en blanco, 6/10 cortes, 36,9 t/s | 0/10 congelaciones en blanco, 1/10 tope de 1.536, 36,7 t/s | Congelaciones eliminadas; 4/5 pasa estricto |
-| IQ Suite (n=40, `medium`) | 100,0 % (40/40), 48,0 t/s | 100,0 % (40/40), 50,4 t/s | Paridad; -31 % de tokens de pensamiento, +2,4 t/s |
-| Hard Math (n=50, `medium`) | 80,0 % (40/50), 50,1 t/s, 1 truncada | 80,0 % (40/50), 53,7 t/s, 0 truncadas | Paridad exacta; -33 % tokens de pensamiento, +3,6 t/s |
-| IFBench Strict (n=15, `medium`) | 93,3 % (14/15), 41,5 t/s, 1 truncada | 100,0 % (15/15), 39,0 t/s, 0 truncadas | +6,7 puntos; -27 % tokens de pensamiento |
-| IFBench Strict (n=50, `medium`) | 84,0 % (42/50), 41,2 t/s, 2 truncadas | 80,0 % (40/50), 36,9 t/s, 1 truncada | -4,0 puntos; +4/-6 cambios, -35 % tokens de pensamiento |
-| Pico de RAM MLX (con DFlash-2) | 26,94 GiB | 26,94 GiB | Paridad (+0,00 GiB) |
+| Daily Driver (n=10, esfuerzos mixtos) | 5/10 bloqueos en seco, 6/10 truncados, 36,9 t/s | 0/10 bloqueos, 1/10 cap, 36,7 t/s | Bloqueos eliminados; 4/5 pases estrictos; `dd_09` alcanzo el cap de 1536 en 431 palabras |
+| IQ Suite (n=40, esfuerzo medium) | 100,0 % (40/40, 48,0 t/s) | 100,0 % (40/40, 50,4 t/s) | Paridad; -31 % tokens de pensamiento, +2,4 t/s, 0 bloqueos |
+| Hard Math (n=50, esfuerzo medium) | 80,0 % (40/50, 50,1 t/s, 1 truncado) | 80,0 % (40/50, 53,7 t/s, 0 truncados) | Paridad exacta; -33 % tokens de pensamiento, +3,6 t/s |
+| IFBench Strict (n=15, effort=medium) | 93,3 % (14/15, 41,5 t/s, 1 truncado) | 100,0 % (15/15, 39,0 t/s, 0 truncados) | +6,7 puntos; -27 % tokens de pensamiento |
+| IFBench Strict (n=50, effort=medium) | 84,0 % (42/50, 41,2 t/s, 2 truncados) | 80,0 % (40/50, 36,9 t/s, 1 truncado) | -4,0 puntos; +4/-6 flips; -35 % tokens de pensamiento; 0 bloqueos |
+| Pico de RAM en MLX (con DFlash-2) | 26,94 GiB | 26,94 GiB | Paridad (+0,00 GiB) |
 
-Nota del autor: en la suite IFBench Strict de 50 items el `medium` stock usa fuerza 32 frente al 16 de Lockstep, lo que favorece a los items de conteo denso, pero provoca congelaciones en uso diario; con Lockstep los niveles `high` (24) y `xhigh` (48) completan sin bloqueos.
+Ablaciones de calibracion y edicion de pesos publicadas por el autor:
 
-Validacion local declarada:
-
-| Comprobacion | Resultado | Telemetria |
-|---|---|---|
-| Renderizado de plantilla y alias | 7/7 PASS | `default -> 16`, `low -> 8`, `medium -> 16`, `high -> 24`, `xhigh -> 48`, `enable_thinking=False -> 8` |
-| Daily Driver (`medium`/`high`/`xhigh`) | 0/10 salidas vacias | 36,7 t/s media, 44,6 t/s en `dd_10`, 26,94 GiB de pico |
-| Hard Math (n=50, `medium`) | 40/50 (80,0 %) | 53,7 t/s media, pico de 75,8 t/s, 0 truncadas, 27,12 GiB de pico |
-| Smoke test `oMLX` + DFlash-2 (`medium`/`max`) | PASS, 0 congelaciones | 61 tok/s chat, 88 tok/s codigo (2.192 t, 0,40 s TTFT), 52 tok/s DFIR (0,45 s TTFT), 71,5 % de aceptacion, 26,41 GB residentes |
-
-Ablaciones de pesos descartadas (por que se dejaron los pesos sin tocar):
-
-| Candidato | Pesos | Daily Driver (n=10) | IFBench (n=15) | Velocidad media DD | Resultado |
+| Candidato | Pesos | Daily Driver (n=10) | IFBench (n=15) | Vel. media DD | Resultado |
 |---|---|---|---|---|---|
-| Stock `tplv1` (`8/32/256/512`) | 6 bits sin tocar | 5/10 vacias, 6/10 trunc, 3/6 pasan | 14/15 (93,3 %) | 36,9 t/s | Linea base con congelaciones graves |
-| Cal (`8/20/28/48`) | 6 bits sin tocar | 1/10 vacia, 3/10 trunc, 4/5 pasan | no disponible | 35,5 t/s | Choca con el acantilado de congelacion en `medium=20` |
-| Lockstep Cal (`8/16/24/48`) | 6 bits sin tocar | 0/10 vacias, 1/10 trunc, 4/5 pasan | 15/15 (100,0 %) | 36,7 t/s | Publicada |
-| v3 ep2 * 0,75 (Q8-12, x64) | LoRA en 12 modulos L46..51 | 2/10 vacias, 4/10 trunc, 5/5 pasan | 12/15 (80,0 %) | 40,5 t/s | Rechazada (-3 fallos de conteo) |
-| v4 ep2 * 1,0 (Q8-12, x48) | 12 modulos + 6 anclas IF | 0/10 vacias, 2/10 trunc, 4/5 pasan | 13/15 (86,7 %) | 36,8 t/s | Rechazada (-2 IFBench, fallo en `dd_03`) |
-| v4.1 ep3 * 1,0 (Q8-8, x48) | 8 modulos L48..51 | 2/10 vacias, 5/10 trunc, 5/5 pasan | 11/15 (73,3 %) | 36,7 t/s | Rechazada (-4 IFBench y congelaciones) |
+| Stock tplv1 (`8/32/256/512`) | 6 bits sin modificar | 5/10 vacios, 6/10 truncados, 3/6 pases | 14/15 (93,3 %) | 36,9 t/s | Linea base (bloqueos severos) |
+| Cal (`8/20/28/48`) | 6 bits sin modificar | 1/10 vacios (dd_02), 3/10 truncados, 4/5 pases | no disponible | 35,5 t/s | Choque con el acantilado de bloqueo en medium=20 |
+| Lockstep Cal (`8/16/24/48`) | 6 bits sin modificar | 0/10 vacios, 1/10 truncado, 4/5 pases | 15/15 (100,0 %) | 36,7 t/s | Publicado |
+| v3 ep2 * 0,75 (`Q8-12`, x64) | LoRA L46..L51 | 2/10 vacios, 4/10 truncados, 5/5 pases | 12/15 (80,0 %) | 40,5 t/s | Rechazado (-3 fallos de conteo de palabras clave) |
+| v4 ep2 * 1,0 (`Q8-12`, x48) | 12 modulos + 6 anclas IF | 0/10 vacios, 2/10 truncados, 4/5 pases | 13/15 (86,7 %) | 36,8 t/s | Rechazado (-2 en IFBench, fallo en dd_03) |
+| v4.1 ep3 * 1,0 (`Q8-8`, x48) | 8 modulos L48..L51 | 2/10 vacios, 5/10 truncados, 5/5 pases | 11/15 (73,3 %) | 36,7 t/s | Rechazado (-4 en IFBench y bloqueos) |
 
-No hay datos de benchmarks estandar tipo MMLU o HumanEval en la informacion disponible.
+El repositorio incluye ademas un bloque de "Local Validation (MLX + DFlash-2)" del que solo se conoce el encabezado; solo se dispone de los datos verificados en M5 Max con 128 GB y borrador 4 bits.
 
 ## Requisitos de hardware
 
-- Memoria: el repositorio ocupa 26,5 GB y 5 shards de pesos suman 24,69 GiB; el pico residente medido con DFlash-2 es de 26,94 GiB en MLX y 26,41 GB en `oMLX`, por lo que se recomienda un equipo con al menos 32 GB de memoria unificada y margen para el sistema.
-- Equipo de referencia: todas las mediciones se hicieron en un Apple Silicon M5 Max con 128 GB de memoria unificada.
-- GPU: este build es exclusivo para Apple Silicon mediante MLX; no esta preparado para CUDA ni para GPUs dedicadas como A100, H100 o RTX 4090. La VRAM equivalente en esas plataformas no disponible.
-- Opciones de despliegue: `mlx-vlm` y `oMLX` (multimodal), con decodificacion especulativa DFlash-2 mediante `Muse-Glimmer-1.5-30B-assistant-MLX-4bit` (`draft_block_size=8`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Rendimiento: 36,7 tok/s de media en Daily Driver, 53,7 tok/s en Hard Math (pico de 75,8 tok/s), 61 tok/s en chat, 88 tok/s en generacion de codigo y 52 tok/s en DFIR; TTFT de 0,40 s en codigo y 0,45 s en DFIR con drafter activo; aceptacion del drafter del 71,5 %.
-- Almacenamiento: preve al menos 27 GB libres para pesos y ficheros auxiliares (15 ficheros en el repo, 5 de ellos shards de pesos).
+- Pico de memoria en MLX con DFlash-2: 26,94 GiB, segun medicion del autor en Mac M5 Max.
+- Memoria unificada recomendada: 48 GB o mas (badge de la model card: "48GB+ Mac").
+- GPU: pensado para Apple Silicon (M-series); no hay informacion de soporte en NVIDIA A100, H100 ni RTX 4090.
+- Compatibilidad con consumer GPUs: si, con las familias Apple Silicon; no se documentan capacidades en GPUs de consumo NVIDIA.
+- Frameworks de despliegue: mlx y mlx-vlm; oMLX mencionado en la descripcion. No se documentan vLLM, llama.cpp, Ollama, TGI ni llama-cpp.
+- Decodificacion especulativa: DFlash-2 con borrador 4 bits y `draft_block_size=8`.
+- Throughput observado: 36,7-53,7 t/s segun suite (M5 Max, 128 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento observado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Marino4k/Muse-Glimmer-1.5-30B-Uncensored-Lockstep-MLX-6bit | 30B (no verificado) | no disponible | MLX safetensors 6 bits | Apache 2.0 | Build calibrado, 0/10 congelaciones, 36,7 t/s |
-| spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-6bit | 30B (no verificado) | no disponible | MLX safetensors 6 bits | no disponible | Version base: 5/10 congelaciones en Daily Driver, 93,3 % IFBench (n=15) |
-| spellbreak/Muse-Glimmer-1.5-30B-uncensored | no disponible | no disponible | no disponible | no disponible | Variante sin cuantizar de partida |
-| meta-models/Muse-Glimmer-1.5-30B | 30B (segun nombre) | no disponible | no disponible | no disponible | Modelo original no afinado |
-
-No hay datos de rendimiento publicados para los modelos intermedios que permitan comparar mas alla de las cifras de la propia model card.
+| Marino4k/Muse-Glimmer-1.5-30B-Uncensored-Lockstep-MLX-6bit | no disponible | no disponible | 80-100 % en IQ/Hard Math/IFBench segun suite; 0/10 bloqueos | Apache 2.0 | Hugging Face (141 descargas, 3 likes) |
+| spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-6bit | no disponible | no disponible | Base: 100 % IQ Suite, 80 % Hard Math, 84-93,3 % IFBench; 5/10 bloqueos | no disponible | base de esta publicacion |
+| meta-models/Muse-Glimmer-1.5-30B | no disponible | no disponible | no disponible | no disponible | modelo originario |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al tratarse de una variante "uncensored" es previsible una menor tasa de rechazo ante contenido sensible, por lo que conviene añadir filtros propios en produccion.
-- Riesgo de alucinacion: no se documenta tasa de alucinacion; los modos de razonamiento `medium` en la version stock provocaban congelaciones, reducidas con Lockstep.
-- Trade-off medido: en IFBench Strict (n=50) Lockstep obtiene 80,0 % frente al 84,0 % de la version stock con `medium=32`, una perdida de 4 puntos atribuida a los items de conteo denso; el autor recomienda subir a `high` (24) o `xhigh` (48) para tareas con muchas restricciones.
-- Conteo multi-palabra clave: las ablaciones con LoRA sobre capas de 6 bits degradaban esta capacidad, lo que indica sensibilidad del modelo a alteraciones de cuantizacion.
-- Plataforma: solo MLX/Apple Silicon; no es viable en GPUs CUDA sin reconversión, y el proceso de reconversión no esta documentado.
-- Longitud de contexto e idiomas soportados no disponibles, lo que impide garantizar el rendimiento en ventanas largas o en idiomas distintos del ingles.
-- Licencia Apache 2.0: permite uso comercial, pero las condiciones de los modelos base y de la variante "uncensored" no se detallan en la informacion disponible; conviene revisarlas antes de redistribuir.
-- Recuento de parametros sin verificar y modelo publicado el 29 de diciembre de 2026 con 0 descargas y 0 likes, por lo que no hay validacion independiente de la comunidad.
-- Codigos de muestreo candidatos: el autor fija `temperature=1.0`, `top_p=0.95`, `top_k=64` y `seed=42` para las metricas; variar los hiperparametros puede alterar el comportamiento de razonamiento y de conteo.
+- El esfuerzo `medium` se mapea a 16 en lugar de 32; esto reduce la puntuacion en IFBench Strict n=50 de 42/50 a 40/50 (-4 puntos) en prompts densos de conteo (`count:numbers`, `count:punctuation`).
+- El autor advierte que el nivel medio no es adecuado para tareas con multiples restricciones; recomienda `high` (24) o `xhigh` (48) para trabajo estricto, a cambio de mas tokens de pensamiento.
+- La version base presenta riesgo de bloqueo en salidas vacias (`user_tokens == 0`); la calibracion Lockstep elimina los 5/10 bloqueos documentados, pero el modelo no deja de ser un derivado de un modelo con ese historial.
+- En Daily Driver, uno de los 10 prompts (`dd_09`) alcanza el limite de 1536 tokens a las 431 palabras en la build Lockstep, por lo que el truncado no queda eliminado por completo (1/10 cap).
+- No hay datos de idiomas ni de contexto, por lo que el multilingue y el contexto largo no pueden verificarse.
+- El repositorio pesa 26,5 GB y solo funciona con Apple Silicon; en equipos con menos de 48 GB de memoria unificada no cabe con holgura en MLX.
+- No hay soporte documentado para CUDA, vLLM, llama.cpp ni Ollama; la integracion en pipelines con GPUs NVIDIA no esta cubierta.
+- La licencia Apache 2.0 cubre la publicacion, pero el modelo base originario `meta-models/Muse-Glimmer-1.5-30B` no declara licencia en esta informacion; conviene verificar antes de uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Marino4k/Muse-Glimmer-1.5-30B-Uncensored-Lockstep-MLX-6bit
-- Modelo base directo: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-6bit
-- Variante intermedia: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored
-- Modelo original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Drafter mencionado en la validacion: `Muse-Glimmer-1.5-30B-assistant-MLX-4bit` (ID sin enlace directo en la informacion disponible)
-- Papers, blogs, repos y demos: no disponibles en la informacion proporcionada (solo etiquetas `mlx` y `mlx-vlm` como referencias de libreria)
+- Modelo base (sin censura, MLX 6 bits): https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-6bit
+- Modelo base original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Borrador DFlash-2 mencionado: Muse-Glimmer-1.5-30B-assistant-MLX-4bit (referenciado en la model card; no se proporciona URL)

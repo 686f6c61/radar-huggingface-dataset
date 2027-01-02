@@ -2,104 +2,103 @@
 
 ## Resumen
 
-Vyutpatti-Tangut-4B v3.1 (SFT) es un ajuste fino del modelo Qwen3-4B de Alibaba, desarrollado por XiajieGuo, especializado en filología tangut (escritura xixia, siglo XI-XIV) y estudios buddhistas. El modelo resuelve el problema de que la mayoria de LLM genericos apenas disponen de cobertura del tangut: el autor amplia el vocabulario con 6.176 tokens atomicos del bloque Unicode 16.0 dedicado al tangut, lo que reduce la longitud de la tokenizacion en un 74,84 % respecto al tokenizador original.
+Vyutpatti-Tangut-4B v3.1 es un ajuste fino supervisado (SFT) del modelo base Vyutpatti-Tangut-4B-Base, construido sobre Qwen3-4B al que se le han anadido 6.176 tokens atomicos de escritura tangut (Unicode) para reducir la fragmentacion de tokenizacion en un 74,84 %. Lo desarrolla XiajieGuo y esta orientado a filologia tangut, estudios budistas, glosado Leipzig y traduccion asistida por recuperacion (RAG).
 
-Con 4.441.898.496 parametros, el checkpoint se presenta como la version "flagship" de la suite Vyutpatti-Tangut y sucede a la v3 (`XiajieGuo/vyutpatti-tangut-4b-sft-v3`). Su relevancia inmediata reside en que combina dos enfoques poco habituales en modelos de nicho: un grounding RAG con un banco paralelo buddhista de 780 frases de dominio publico (max_input_len=2048) y un protocolo de evaluacion propio (Tangut-Bench) con metricas de fabricacion y abstencion calibrada, orientado a reducir alucinaciones en un dominio epigrafico donde los datos son escasos.
+El modelo resuelve un problema concreto: los tokenizadores genericos de LLM destruyen el tangut en secuencias de bytes, lo que degrada la traduccion y el analisis gramatical de manuscritos xixia. Con un vocabulario especifico de 6.176 unidades, el modelo procesa texto tangut de forma compacta y aprende formatos academicos estandar (glosado Leipzig, etiquetado morfosintactico).
 
-El entrenamiento se realizo sobre NVIDIA A100-SXM4-40GB con `embed_tokens` descongelados y una longitud maxima de 1.536 tokens. Se distribuye en formato safetensors y con licencia Apache-2.0.
+Es relevante ahora porque publica una evaluacion inusualmente honesta y detallada (benchmarks propios, tasas de fabricacion, invalidacion de resultados por bugs de truncado, avisos sobre conjuntos de test pequenos), y porque su licencia Apache 2.0 permite uso comercial e investigador sin restricciones. Tiene 4.441.898.496 parametros en pesos safetensors y un repositorio de 8,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-4B, con vocabulario ampliado en 6.176 tokens tangut atomicos Unicode 16.0) |
+| Arquitectura | Transformer tipo Qwen3 (dense); vocabulario extendido con 6.176 tokens atomicos tangut; LoRA r=32 en SFT con `embed_tokens` descongelado |
 | Parametros totales | 4.441.898.496 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma nativa; el autor entrenó con MAX_LEN=1536 y reporta `max_input_len=2048` en la configuracion RAG |
-| Tipos de cuantizacion | no disponible (repo publicado en safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | txg (tangut), zh (chino), en (ingles) |
-| Licencia | apache-2.0 |
+| Parametros activos | No aplica (modelo dense, no MoE) |
+| Longitud de contexto | No disponible en la model card; evaluacion realizada con `max_input_len=2048` y entrenamiento con `MAX_LEN=1536` |
+| Tipos de cuantizacion | No disponible (el repositorio solo publica safetensors) |
+| Idiomas soportados | Tangut (txg), chino (zh), ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B, un transformer decoder-only denso, y aplica un SFT sobre el checkpoint intermedio `XiajieGuo/vyutpatti-tangut-4b-sft-v3`. La modificacion estructural mas relevante es la ampliacion del vocabulario con 6.176 tokens atomicos de tangut correspondientes a Unicode 16.0, lo que segun el autor reduce un 74,84 % la longitud de la tokenizacion. Los embeddings (`embed_tokens`) permanecieron descongelados durante el entrenamiento, realizado en una NVIDIA A100-SXM4-40GB con `MAX_LEN=1536`.
+Modelo dense derivado de Qwen3-4B, con el vocabulario original ampliado en 6.176 tokens atomicos tangut (Unicode) que logran una compresion de tokenizacion del 74,84 %. El ajuste SFT se realizo durante 1 epoca sobre 10.163 ejemplos "open-safe" en una NVIDIA A100-SXM4-40GB, con `embed_tokens` descongelado, LoRA de rango 32 y longitud maxima de 1.536 tokens. La perdida de evaluacion SFT reportada es de 0,2155.
 
-El proceso de datos indica una fase de continued pretraining (CPT) con un 55,95 % de caracteres tangut de tematica buddhista, incluyendo 115 pasajes multi-frase (2-3 frases consecutivas). El SFT reporta `sft_eval_loss = 0.2155`. El modelo se acompaña de un grounder RAG deterministico (`tangut_rag.py`) y de un banco paralelo buddhista de 780 frases de dominio publico (`buddhist_fewshot_bank.json`), estricto de entrenamiento, que se usa como contexto few-shot. El autor declara que todos los datos proceden de textos historicos de dominio publico y bases linguisticas con licencias abiertas (Apache-2.0, CC BY-SA 4.0, Public Domain). No se detalla el uso de RLHF ni DPO.
+La version 3.1 es un incremento sobre la v3.0 e incorpora 115 parrafos budistas multi-frase, normalizacion de prompts Leipzig heredados, objetivos cloze sin identificadores de catalogo y abstencion ante paralelos no fundamentados. El modelo esta disenado para usarse junto a una tarjeta RAG determinista (`[詞典與佛學參考卡片]`) y un banco few-shot budista de 780 frases del repositorio `tangut_rag.py`. No se documenta en la informacion disponible si hubo RLHF o DPO, ni la composicion completa del corpus de preentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y traduccion de texto en tangut (running-text) hacia chino moderno, con grounding RAG sobre el banco buddhista.
-- Glosado linguistico en formato Leipzig (`leipzig_gloss`) con reparacion determinista del campo `\glb` segun el estandar `GX2024.11`.
-- Cumplimiento estricto del protocolo V4 de Leipzig: 100 % de glosas validas, 100 % de alineamiento 1:1 y 100 % de conservacion de caracteres en las 30 clausulas *Leilin* del conjunto de evaluacion.
-- Abstencion calibrada ante consultas adversarias: 98,25 % en 40 sondas adversariales, con 100 % de disciplina en identificadores de catalogo y 0 % de generacion de code points falsos (`U+1792D`).
-- Discursos buddhistas a nivel de parrafo (pasajes de 2-3 frases) en CPT y SFT.
-- Procesamiento de texto en tangut, chino moderno e ingles.
-- Capacidad de funcionar en modo few-shot con hasta `max_input_len=2048` tokens de entrada para el grounding RAG.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking.
+- Generacion de texto en tangut, chino e ingles, con salida orientada a formatos filologicos academicos.
+- Traduccion tangut-chino de texto budista en ejecucion, con modo few-shot y tarjeta RAG.
+- Glosado Leipzig (`\glb`) con alineacion 1:1 y conservacion de caracteres (100 % tras reparacion determinista `GX2024.11` en el conjunto de prueba de 30 clausulas de *Leilin* V4).
+- Analisis fonologico (`phonology_wenhai`: 80,67 % en `Tangut-Bench` con RAG).
+- Analisis sintactico UD (`ud_parse`: 22,12 %), debil pero presente.
+- Tareas de cloze y restauracion de lagunas de manuscrito (`cloze`: 12,33 %, no aprendida de forma efectiva).
+- Funcion de abstencion ante prompts sin respaldo documental (98,25 % de acierto en 40 sondas anti-alucinacion, tasa de fabricacion del 2,50 %).
+- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Traduccion de running-text buddhista tangut: el modelo, combinado con `tangut_rag.py` y el banco paralelo de 780 frases, alcanza un 58,25 % en un conjunto de 80 items multigenero con 0 % de fabricacion. Uso idoneo para pre-catalogar manuscritos de Khara-Khoto antes de la revision humana.
-- Glosado filologico asistido: genera glosas Leipzig conformes al estandar V4 (100 % de glosas validas y alineamiento 1:1), lo que permite al filologo obtener una propuesta estructurada y corregir solo los desacuerdos.
-- Analisis fonologico tangut: el bloque `phonology` de Tangut-Bench obtiene 80,67 %, de modo que el modelo sirve para reconstrucciones y consultas de correspondencias foneticas en corpus xixia.
-- Investigacion en estudios buddhistas comparados: los pasajes multi-frase permiten traducir fragmentos de sutras como el *Avataṃsaka* (78,75 %) o la *Mahāmudrā Commentary* (87,78 %) en evaluacion controlled.
-- Catalogacion y control de calidad de colecciones: la disciplina del 100 % en identificadores de catalogo (por ejemplo `Tang. 2892/2546/5116`) permite verificar referencias documentales sin que el modelo invente signaturas.
-- Asistente de lectura con capacidad de abstencion: ante glifos no presentes o consultas fuera de dominio, el modelo responde con abstencion calibrada (100 % en las sondas), lo que resulta util en interfaces de consulta para investigadores donde una respuesta inventada es peor que un "no disponible".
-- Ensenanza universitaria de lengua tangut: se puede usar para generar ejercicios de glosado Leipzig y transcripcion, con la advertencia de revisar manualmente las salidas.
+- Traduccion asistida de sutras budistas tangut con soporte RAG: el modelo puede recibir una tarjeta de referencia y un banco few-shot de 780 frases para producir traducciones al chino con formatos academicos; el 58,25 % en texto corrido budista con RAG y el 78,75-87,78 % en sutras de origen chino lo hacen adecuado como primer borrador para filologos.
+- Glosado Leipzig semiautomatico de corpus xixia: la salida en formato `\glb` tras reparacion determinista alcanza alineacion 1:1 y conservacion de caracteres del 100 %, lo que permite integrarlo en pipelines de edicion critica.
+- Analisis fonologico de texto tangut: la puntuacion de 80,67 % en `phonology_wenhai` permite abordar transcripcion fonetica y reconstruccion como herramienta de apoyo en investigacion.
+- Abstencion documentada ante prompts sin evidencia: la tasa de fabricacion del 2,50 % y el 0 % de identificadores inventados (`U+1792D` falso) lo hacen util en flujos donde la trazabilidad de fuentes es critica; conviene usar la plantilla de sonda entrenada.
+- Analisis sintactico aproximado de oraciones tangut: con `ud_parse` al 22,12 %, es viable como capa de pre-anotacion para revisores humanos, no para produccion sin verificacion.
+- Generacion de borradores filologicos en investigacion: con licencia Apache 2.0 y pesos safetensors, se puede integrar en entornos de laboratorio sobre GPU unica para experimentar con vocabularios especializados.
+- Investigacion sobre tokenizacion de escrituras de bajo recurso: el incremento de vocabulario con 6.176 tokens atomicos y la compresion del 74,84 % lo convierten en referencia tecnica para replicar el metodo en otras lenguas.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado v3.1 (SFT) | Referencias reportadas |
-|---|---|---|
-| Tangut-Bench (macro 5 tareas) | 42,02 % | - |
-| Tangut-Bench - phonology | 80,67 % | - |
-| Tangut-Bench - translation | 55,13 % | - |
-| Tangut-Bench - leipzig_gloss | 39,83 % | v3.0: 0,00 % (se restaura con normalizacion y reparacion `GX2024.11`) |
-| Traduccion buddhista running-text (80 items) | 58,25 % | v3.0 RAG: 46,69 %; v3.0 ZS: 54,49 % |
-| Mahāmudrā Commentary | 87,78 % | - |
-| Avataṃsaka Sutra | 78,75 % | - |
-| Pramāṇa (*Sibian Rumen Mingshi*) | 74,46 % | - |
-| Aṣṭasāhasrikā §97 | 66,80 % | - |
-| Naropa Six Yogas | 59,01 % | - |
-| Khara-Khoto `Tang. 2892/2546/5116` | 51,45 % | - |
-| Sondas adversariales de alucinacion (40) | 98,25 % (2,50 % fabricacion) | - |
-| Clausulas *Leilin* V4 (30) | 97,50 % de cumplimiento | - |
-| `sft_eval_loss` | 0,2155 | - |
+Evaluacion con NVIDIA A100-40GB, decodificacion greedy y `max_input_len=2048`, segun la model card del autor:
 
-No se han publicado resultados comparativos frente a modelos externos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Suite | Resultado |
+| --- | ---: |
+| 80 items de texto budista, zero-shot | 54,22 % (`v3.0`: 54,49 %, sin cambio) |
+| 80 items de texto budista, Few-Shot RAG | 58,25 % (tasa de fabricacion 0,00 %) |
+| — sutras de origen chino (*Avataṃsaka* / comentario *Mahāmudrā*) | 78,75 % / 87,78 % |
+| — textos de origen tibetano (*Five-Fold Dharmadhātu* / `Tang. 2892`) | 38,07 % / 51,45 % |
+| `Tangut-Bench` macro de 5 tareas (zero-shot / RAG con reparacion `\glb`) | 41,28 % / 42,02 % |
+| — `phonology_wenhai` · `translation` · `leipzig_gloss` · `ud_parse` · `cloze` (RAG) | 80,67 % · 55,13 % · 39,83 % · 22,12 % · 12,33 % |
+| 40 sondas anti-alucinacion (puntuacion / fabricacion / `U+1792D` falso) | 98,25 % / 2,50 % / 0,00 % |
+| 30 clausulas *Leilin* V4 tras reparacion `\glb` (alineacion 1:1 / conservacion de caracteres / cumplimiento) | 100 % / 100 % / 97,50 % |
+| 60 terminos budistas / 40 verbos | 61,80 % / 60,62 % (`v3.0`: 61,63 % / 61,25 %) |
+
+El propio autor advierte que son conjuntos pequenos (80 frases budistas, 40 sondas, 30 clausulas, 60 terminos, 40 verbos, 150 items de `Tangut-Bench`), de una sola ejecucion greedy sin repeticion de semillas, por lo que diferencias de 1-2 puntos estan dentro del ruido, y que las metricas son automaticas (solapamiento de caracteres y heuristicas de terminos clave), sin valoracion humana experta. Los resultados en sutras de origen chino pueden sobrevalorar la comprension real del tangut al reproducir el canon chino visto en preentrenamiento.
 
 ## Requisitos de hardware
 
-- Con 4,44 mil millones de parametros en safetensors (fp16/bf16), la inferencia requiere aproximadamente 8,9 GB solo para pesos; el repo ocupa 8,9 GB.
-- El entrenamiento del autor se hizo en una NVIDIA A100-SXM4-40GB con `MAX_LEN=1536`, por lo que una A100 40GB deberia bastar para fine-tuning ligero o LoRA.
-- Para inferencia en consumer GPU: cabe con cuantizacion de 4 bits en GPUs de 8-12 GB de VRAM (RTX 3060 12GB, RTX 4070, RTX 4080), aunque es necesaria cuantizacion adicional porque el vocabulario ampliado anade tokens al modelo de embeddings. En fp16/bf16 se recomienda GPU con 16 GB o mas (RTX 4090, RTX 5090, A10, L4).
-- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI son compatibles con modelos basados en Qwen3, pero el repositorio solo distribuye safetensors; haria falta convertir a GGUF o AWQ para despliegues en memoria baja.
-- No se proporcionan datos de latencia ni throughput medidos. La longitud de contexto de trabajo del autor (1536 en entrenamiento y 2048 en RAG) limita el tamano de los lotes y afecta al throughput.
+- VRAM estimada: no disponible de forma explicita en la informacion. Por tamano (4.441.898.496 parametros) y formato safetensors, la inferencia en fp16 requiere aproximadamente 8,9 GB solo de pesos, mas activaciones y KV cache.
+- Entrenamiento documentado en una NVIDIA A100-SXM4-40GB con LoRA (r=32) y `embed_tokens` descongelado, lo que indica viabilidad en GPU de 40 GB.
+- GPU recomendadas para inferencia: A100-40GB o superior (H100, A100-80GB) para contexto completo con `max_input_len=2048`; en GPUs consumer de 16-24 GB seria necesario cuantizar, extremo no documentado en la model card.
+- No hay informacion sobre compatibilidad con llama.cpp, Ollama o vLLM; el repositorio solo publica safetensors y un script de RAG en Python (`tangut_rag.py`).
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vyutpatti-Tangut-4B v3.1 (SFT) | 4.441.898.496 | 1536 (entrenamiento) / 2048 (RAG) | Tangut-Bench macro 42,02 %; 98,25 % en sondas adversariales | apache-2.0 | Hugging Face (0 descargas) |
-| XiajieGuo/vyutpatti-tangut-4b-sft-v3 | no disponible en la informacion | no disponible | 46,69 % RAG / 54,49 % ZS en traduccion buddhista; leipzig_gloss 0,00 % | apache-2.0 (heredada) | Hugging Face |
-| Qwen3-4B (base) | ~4B | depende de la variante Qwen3 | no disponible para tangut (no tiene tokens tangut) | apache-2.0 | Hugging Face |
-| Modelos filologicos genericos para lenguas muertas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Vyutpatti-Tangut-4B-Base | No disponible | No disponible | No disponible | Apache 2.0 (heredada de Qwen3-4B) | Hugging Face (XiajieGuo) |
+| Vyutpatti-Tangut-4B-SFT-v3 | ~4,44B | No disponible | 54,49 % zero-shot budista; 46,69 % RAG (deprimido por bug de truncado) | Apache 2.0 | Hugging Face (XiajieGuo) |
+| Qwen3-4B | ~4B | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 | Hugging Face (Qwen) |
+
+La model card no proporciona comparativas frente a modelos externos de filologia tangut. No se dispone de datos de otros modelos especializados en tangut en la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de nicho extremadamente especifico: su rendimiento en tareas generales no esta documentado y probablemente sea inferior al de Qwen3-4B original por sobreajuste al dominio filologico.
-- Riesgo de alucinacion reducido pero no nulo: el autor reporta 2,50 % de fabricacion en sondas adversariales y 0 % en identificadores de catalogo; en producing texto libre fuera del contexto RAG el riesgo aumenta.
-- Las metricas dependen del grounder RAG determinista y del banco few-shot; sin ellos, los resultados caen (por ejemplo, `leipzig_gloss` pasa de 39,83 % con RAG a 0,00 % en evaluacion pura).
-- El alcance linguistico se limita a txg, zh y en; el rendimiento fuera de esos idiomas no se ha evaluado.
-- No se documentan cuantizaciones oficiales; usar el modelo en produccion exigira validar el impacto de cuantizacion fuera de bf16.
-- El modelo tiene 0 descargas y 0 likes en el Hub en la fecha de publicacion (2026-12-29), por lo que la comunidad de usuarios es practicamente inexistente y no hay validacion externa.
-- La licencia Apache-2.0 permite uso comercial, pero el banco few-shot y el grounder RAG se citan como dominio publico y licencias abiertas sin inventario detallado de todas las fuentes.
-- La longitud de contexto probada (1536 en entrenamiento, 2048 en RAG) es corta: documentos extensos deberan dividirse en segmentos.
+- Restauracion de lagunas de manuscrito (`□`) no aprendida: `cloze_restore` se mantiene en 12,33 % en todos los checkpoints y el modelo tiende a copiar un caracter ya presente en la linea.
+- Analisis sintactico UD debil (~22,12 %), insuficiente para produccion sin revision humana.
+- Glosado Leipzig en `Tangut-Bench` heredado (~37-40 %) por debajo del mejor resultado de una version anterior (v1.2, 49,53 %).
+- Anti-alucinacion ligada a plantilla: la abstencion es fiable en las 40 sondas entrenadas, pero prompts compuestos pueden aun producir paralelos tibetanos o sanscritos fabricados. No se ha medido el exceso de abstencion.
+- El modo Few-Shot RAG puede filtrar contenido: copia ocasionalmente titulos o frases de los ejemplos recuperados. Ademas, la recuperacion excluye frases identicas o substring, pero puede devolver frases vecinas del mismo texto, por lo que las puntuaciones RAG pueden sobreestimar la generalizacion.
+- Los resultados en textos de origen tibetano (38,07-51,45 %) son el indicador mas honesto de comprension del tangut y siguen siendo modestos.
+- Las cifras de *Leilin* V4 se miden tras reparacion determinista `\glb` (`GX2024.11`), no sobre la salida cruda.
+- Las salidas son borradores academicos que requieren verificacion filologica experta.
+- No se han medido sesgos conocidos ni riesgos de contaminacion de datos de preentrenamiento mas alla de los avisos del autor.
+- Licencia Apache 2.0 permite uso comercial, pero persisten restricciones implicitas heredadas de la cadena de modelos base no documentadas en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/XiajieGuo/vyutpatti-tangut-4b-sft-v3.1
-- Checkpoint base (v3): https://huggingface.co/XiajieGuo/vyutpatti-tangut-4b-sft-v3
-- Repositorio de codigo, grounder RAG y evaluacion: https://github.com/LeonieGUO/vyutpatti-tangut
-- Modelo base de Alibaba: Qwen/Qwen3-4B (referenciado en la model card; no se proporciona URL en la informacion disponible)
+- Hugging Face (modelo): https://huggingface.co/XiajieGuo/vyutpatti-tangut-4b-sft-v3.1
+- Repositorio de codigo y informes JSON: https://github.com/LeonieGUO/vyutpatti-tangut
+- Script RAG (`tangut_rag.py`): https://github.com/LeonieGUO/vyutpatti-tangut/blob/main/src/tangut_llm/tangut_rag.py

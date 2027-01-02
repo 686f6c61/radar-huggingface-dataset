@@ -1,100 +1,102 @@
 # FujitsuPolycom/FLUX.2-klein-4B-Jetson-Flare
 
 ## Resumen
-FLUX.2-klein-4B-Jetson-Flare es una exportación cuantizada y compilada para su ejecución nativa en dispositivos NVIDIA Jetson Orin del modelo de difusión texto-a-imagen FLUX.2-klein-4B, desarrollado originalmente por Black Forest Labs. La distribuye el usuario FujitsuPolycom bajo el runtime Hyperflare (NVIDIA/hyperflare-inference) con soporte de difusión, y está orientada a generar imágenes en placas embebidas con tan solo 8 GB de memoria unificada, sin Python ni PyTorch en tiempo de ejecución.
 
-El modelo base es un diffusion transformer (DiT) de aproximadamente 4 000 millones de parámetros que incluye un codificador de texto Qwen3-4B y el decodificador VAE `AutoencoderKLFlux2`. Esta variante cuantiza los pesos a Q4_0 con bloques alineados de 16 bytes (grupo 32) y usa un GEMM W4A16 fusionado para Tensor Cores SM87 (`HMMA.16816`), lo que reduce el core a 4,1 GiB en disco y 5,55 GiB fijos en GPU. Genera imágenes en tan solo 4 pasos de muestreo, lo que facilita la inferencia local en un Jetson Orin Nano Super de 8 GB con cero swap y latencias de entre 6,9 y 31,6 segundos según la resolución.
+FLUX.2-klein-4B-Jetson-Flare es un núcleo de difusión cuantizado y empaquetado específicamente para ejecutarse de forma nativa en NVIDIA Jetson Orin (arquitectura `ga10b`, `sm_87`) mediante el runtime `flare` de Hyperflare. Parte del modelo base `black-forest-labs/FLUX.2-klein-4B` de Black Forest Labs y lo adapta para inferencia local en dispositivos de borde con memoria unificada limitada, ofreciendo generación de texto a imagen y edición de imagen multiturno a través de una API compatible con los endpoints `/v1/images/generations` y `/v1/images/edits`.
 
-Su relevancia radica en que demuestra la viabilidad de ejecutar modelos de difusión de última generación en hardware de borde con presupuesto de memoria muy ajustado, sin dependencias pesadas de framework y con 11 resoluciones integradas (cuadradas, escritorio, ultrapanorámicas y móviles), lo que abre casos de uso en robótica, quioscos y sistemas embebidos.
+La contribución técnica principal es la cuantización W4A8 con grupos de 128 elementos (MSE-clipped) aplicada a los bloques DiT y a las capas del encoder de contexto Qwen3-4B, combinada con un kernel GEMM fusionado para Tensor Cores INT8 de SM87 (`IMMA.16832.S8.S8`) que elimina el espacio de trabajo de de-cuantización. Todo el pipeline corre sin dependencias de Python ni PyTorch, con el VAE `AutoencoderKLFlux2` en `bfloat16` completo.
 
-## Especificaciones tecnicas
+Es relevante porque demuestra que un modelo de difusión de 4B parámetros puede ejecutarse en una Jetson Orin Nano de 8 GB con 4,97 GiB de memoria GPU fija, hasta 1536x864 con 4 pasos de muestreo y latencias de 12 a 39 segundos, algo que abre la puerta a edición de imagen generativa offline en dispositivos de borde sin intercambio a disco.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (FLUX.2-klein-4B) con codificador de texto Qwen3-4B y VAE `AutoencoderKLFlux2`, cuantizado en Q4_0 y compilado con grafos CUDA estáticos para SM87 |
-| Parametros totales | ~4 000 millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens de texto máximo |
-| Tipos de cuantizacion | Q4_0 grupo 32 alineado a 16 bytes (`hyperflare_q4_0_aligned_v1`); VAE en bfloat16 |
-| Idiomas soportados | no disponibles (no se documentan) |
+| Arquitectura | Transformer de difusión DiT (FLUX.2-klein) con encoder de contexto Qwen3-4B y VAE `AutoencoderKLFlux2` |
+| Parámetros totales | 4B (modelo base FLUX.2-klein-4B; distribución exacta no disponible) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de difusión; ventana de contexto textual no especificada) |
+| Tipos de cuantización | `Q4_G128` (W4A8 con grupos de 128, MSE-clipped) en 5 bloques DiT dobles, 20 bloques DiT simples, `context_embedder` y capas 0..26 de Qwen3-4B; `Q4_0` en `embed_tokens`; VAE en `bfloat16` |
+| Idiomas soportados | No disponibles (prompts de texto; idiomas no declarados) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Empaquetado propietario de Hyperflare (`kernels.safetensors` de 1,3 MiB y `graphs.safetensors` de 629 KiB); pesos empaquetados de 3,984 GiB, no safetensors estándar |
-| Pasos de inferencia | 4 pasos (`1..4`, con desplazamiento `mu` destilado empírico) |
-| Resoluciones soportadas | 11 formas integradas: 512x512, 768x768, 1024x1024, 1280x720, 720x1280, 1344x768, 768x1344, 640x1408, 1344x576, 1536x864, 864x1536 |
-| Hardware objetivo | NVIDIA Jetson Orin Nano 8 GB (SM87 / ga10b), TP=1, C=1; compatible con AGX Orin 32/64 GB |
-| Tamaño en disco | 4,1 GiB (descarga de 4,1–4,4 GiB según el repo) |
-| Memoria GPU fija | 5,55 GiB |
+| Formato de pesos | Formato nativo `flare` (Hyperflare); no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo base FLUX.2-klein-4B sigue una arquitectura de diffusion transformer con bloques DiT dobles y simples (en la exportación se cuantizan 5 bloques dobles y 20 simples), un `context_embedder` y un codificador de texto Qwen3-4B (capas 0 a 26 más `embed_tokens`). La generación se realiza en 4 pasos de muestreo gracias a un ajuste destilado del desplazamiento `mu`, lo que reduce el coste computacional en comparación con muestreos estándar de 20–50 pasos. El decodificador VAE `AutoencoderKLFlux2` opera en bfloat16, con unnormalize de BatchNorm y unpatchify 2x2, y utiliza decodificación por mosaicos intercalados (tiled) con solapamiento de 128 px y bloques de 512 px para las resoluciones grandes; 512x512 se decodifica sin mosaicos.
 
-La exportación de FujitsuPolycom aplica una cuantización Q4_0 con grupos de 32 pesos alineados a 16 bytes, y compila 20 grafos CUDA estáticos y 134 kernels distribuidos en 64 módulos. El GEMM fusionado `q4_0_gemm_bf16` usa instrucciones `HMMA.16816` W4A16 con workspace de dequantización BF16 de tamaño cero, alcanzando 8,5–9,36 TFLOPS en `ga10b`. El runtime `flare` (Hyperflare) ejecuta el grafo sin Python ni PyTorch y sin compilaciones JIT `nvcc` en tiempo de ejecución. No se documentan datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) ni innovaciones como decodificación especulativa; el modelo base es de Black Forest Labs (revisión `e7b7dc27f91deacad38e78976d1f2b499d76a294`).
+El modelo es una cuantización del FLUX.2-klein-4B de Black Forest Labs (revisión `e7b7dc27f91deacad38e78976d1f2b499d76a294`), un transformer de difusión compuesto por bloques DiT dobles y simples que condicionan la generación con un encoder de texto basado en Qwen3-4B. Sobre esa base, FujitsuPolycom aplica cuantización W4A8 con grupos de 128 elementos y recorte MSE en los bloques DiT, el `context_embedder` y las 27 primeras capas del encoder de contexto, manteniendo el VAE completo en `bfloat16`. Los embeddings de tokens pasan a `Q4_0`.
+
+La innovación clave es el kernel `q4_g128_w4a8_gemm_bf16`, un GEMM fusionado que usa las instrucciones `IMMA.16832.S8.S8` de los Tensor Cores INT8 de SM87 con salida en `bfloat16` y sin espacio de trabajo de de-cuantización. Según la model card, rinde entre 10,94 y 14,87 TOPS en `ga10b`. El decoder VAE emplea tileado con solapamiento de 128 píxeles y feathered blending para resoluciones mayores de 512, y el encoder de visión de referencia usa lienzos emparejados por aspecto (768x768, 1024x576, 576x1024). No se publica información sobre el dataset de entrenamiento ni sobre procesos de RLHF o DPO; siendo una cuantización, hereda las características del modelo base.
 
 ## Capacidades
-- Generación de imágenes texto-a-imagen de alta resolución (hasta 1536x864 o 1024x1024) en 4 pasos.
-- Soporte de 11 relaciones de aspecto y resoluciones: cuadradas (512/768/1024), escritorio 16:9 (1280x720, 1344x768, 1536x864), ultrapanorámica 21:9 (1344x576) y móviles 9:16/9:20 (720x1280, 768x1344, 640x1408, 864x1536).
-- Integración con API HTTP compatible con `/v1/images/generations` (respuesta en `b64_json`), con parámetros de `size`, `steps`, `seed` y `prompt`.
-- Ejecución nativa sin Python ni PyTorch en Jetson Orin Nano 8 GB, con cero swap.
-- No se documentan capacidades de edición de imagen, inpainting, img2img, tool calling, agentes, visión ni otras modalidades.
-- Soporte multilingüe de prompts: no disponible en la información.
+
+- Generación de imágenes a partir de texto (text-to-image) mediante `/v1/images/generations`.
+- Edición de imágenes mediante `/v1/images/edits`, incluyendo edición multiturno encadenando generaciones previas.
+- Entrada de imagen codificada en base64 (PNG y JPEG).
+- Once resoluciones integradas: cuadradas (512x512, 768x768, 1024x1024), escritorio 16:9 (1280x720, 1344x768, 1536x864), ultrapanorámica 21:9 (1344x576) y móvil 9:16/9:20 (720x1280, 768x1344, 640x1408, 864x1536).
+- Control de semilla (`seed`) y número de pasos (`steps`), con flujo típico de 4 pasos.
+- Salida en `b64_json`.
+- Capacidad de visión declarada (`supports_vision: true`) en el endpoint de edición.
+- Ejecución nativa sin Python ni PyTorch, mediante la CLI `flare` y el runtime Hyperflare.
+- Sin soporte de tool calling, agentes ni razonamiento multi-paso (es un modelo de difusión, no de lenguaje).
 
 ## Casos de uso
-- Generación de fondos de escritorio personalizados en dispositivos de borde: un quiosco o un panel industrial con Jetson Orin Nano puede generar imágenes 1536x864 en unos 31,6 s con el prompt recibido por API, útil para señalización digital dinámica sin conexión a la nube.
-- Prototipos de robótica y visión artificial: generación sintética de imágenes de entrenamiento o de escenarios para calibrar pipelines de percepción en el propio robot, aprovechando que el modelo cabe en 8 GB de memoria unificada.
-- Sistemas de cartelería y marketing en tienda: paneles embebidos generan creatividades 1024x1024 en ~25,4 s usando semillas fijas para reproducibilidad y sin dependencias de Python.
-- Aplicaciones móviles o de escritorio con aceleración local: la compatibilidad con resoluciones verticales (864x1536, 640x1408) permite generar fondos de móvil desde un dispositivo Orin empotrado.
-- Automatización de generación de ilustraciones en placas AGX Orin de 32/64 GB: el modelo funciona sobre JetPack estándar y aprovecha más recursos para mayor concurrencia o resolución.
-- Experimentación educativa e investigación en difusión con recursos limitados: los usuarios pueden ejecutar FLUX.2-klein-4B cuantizado y medir rendimiento real (6,91 s a 512x512 hasta 31,56 s a 1536x864) para estudiar el impacto de Q4_0 y la cuantización de grupo 32 en la calidad de salida.
-- Sistemas de generación on-device en entornos sin conectividad (ferrocarriles, aviación, campo): el runtime `flare` no requiere Python ni PyTorch, lo que simplifica el mantenimiento y reduce la superficie de fallos en producción.
+
+- Edición de imagen en campo sin conectividad: el modelo corre en Jetson Orin Nano y permite retocar fotografías localmente a través de `/v1/images/edits` sin enviar datos a la nube, útil en inspección de campo o dispositivos aislados.
+- Generación de activos gráficos para interfaces móviles: con 11 resoluciones integradas, resulta adecuado para producir fondos y banners en formatos 9:16 y 21:9 directamente en el dispositivo, evitando previsualizaciones con recortes.
+- Iteración de diseño asistida en dispositivo: la edición multiturno permite encadenar prompts sobre una imagen generada previamente (por ejemplo, añadir objetos a una escena) con latencias de 38,5 s a 1024x1024.
+- Prototipado de flujos de difusión en borde: investigadores pueden evaluar un pipeline FLUX.2 de 4B en hardware Tegra con 4,97 GiB fijos, usando los datos de latencia y memoria de la model card como referencia reproducible.
+- Automatización de catálogos en dispositivos de almacén o tienda: generar variantes de producto a partir de una imagen base mediante el endpoint de edición, sin depender de infraestructura servidor.
+- Integración en aplicaciones con API OpenAI-compatible: los endpoints `/v1/images/generations` y `/v1/images/edits` siguen el esquema de OpenAI, lo que simplifica migrar clientes existentes hacia inferencia local.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP, etc.) en la información disponible. Se documentan únicamente métricas de rendimiento de inferencia en Jetson Orin Nano Super 8 GB (`SM87`, 8 SMs, `MAXN_SUPER`, `flare run` `0ee77488b`, `--memory-limit 1.0`, 4 pasos, `CmaTotal=16 MiB`):
 
-| Resolucion | Categoria | Tiempo de pared (4 pasos) | VmSwap estable |
+No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP, etc.) en la información disponible. La model card sí aporta medidas de latencia y memoria en Jetson Orin Nano Super 8 GB (`SM87`, 8 SMs, `MAXN_SUPER`, 4 pasos):
+
+| Flujo | Resolución | Tiempo de pared (4 pasos) | `VmSwap` estable |
 |---|---|---:|---:|
-| 512x512 | Cuadrada (VAE sin mosaicos) | 6,91 s (6,93 s en frío) | 0 kB |
-| 1024x1024 | Cuadrada HD (1,0 MP) | 25,41 s | 0 kB |
-| 1536x864 | Escritorio 16:9 HD+ (1,33 MP) | 31,56 s | 0 kB |
-| 864x1536 | Movil 9:16 HD+ (1,33 MP) | 31,52 s | 0 kB |
+| `/v1/images/generations` (T2I) | 512x512 | 12,75 s (12,77 s en frío) | 0 kB |
+| `/v1/images/edits` (edición) | 512x512 | 14,4 s | 0 kB |
+| `/v1/images/generations` (T2I) | 1024x1024 | 31,1 s (31,12–31,19 s) | 0 kB |
+| `/v1/images/edits` (multiturno) | 1024x1024 | 38,5 s (38,42–38,56 s) | 0 kB |
+| `/v1/images/generations` (16:9 HD+) | 1536x864 | 34,98 s | 0 kB |
+| `/v1/images/generations` (9:16 HD+) | 864x1536 | 34,80 s | 0 kB |
 
-Otras métricas: arranque en frío hasta HTTP 200 en 4,63 s; memoria GPU fija de 5,55 GiB; `MemAvailable` entre 1 086 y 1 135 MiB; `VmRSS` de 6 730 MiB; 0 kB de `VmSwap`; 0 llamadas JIT `nvcc`; throughput GEMM W4A16 de 8,5–9,36 TFLOPS en `ga10b`.
+Datos adicionales: arranque en frío hasta HTTP 200 en 4,75–5,00 s, 4,97 GiB de memoria GPU fijos (580 MiB menos que el núcleo `Q4_0` v1 anterior), `MemAvailable` entre 1.253 y 1.401 MiB, `VmRSS` de 6.513 MiB y ninguna llamada JIT a `nvcc`.
 
 ## Requisitos de hardware
-- VRAM/unified memory estimada: 5,55 GiB fijos en GPU y `VmRSS` de ~6,73 GiB; requiere un Jetson Orin Nano de 8 GB como mínimo.
-- GPUs compatibles: NVIDIA Jetson Orin Nano Super 8 GB (`SM87`/`ga10b`) y AGX Orin de 32/64 GB con JetPack estándar; no se mencionan GPUs de escritorio (RTX 4090, A100, H100).
-- Cabe en GPUs de consumo/jetson: sí en Jetson Orin Nano de 8 GB con `CmaTotal=16 MiB` (imagen `jetson-orin-slim` recomendada) y `MAXN_SUPER` a 25 W; en AGX Orin funciona con JetPack estándar.
-- Almacenamiento: SSD NVMe local con 4,1 GiB de descarga.
-- Despliegue: CLI nativo `flare` (commit `0ee77488b` o posterior con soporte de difusión), servidor HTTP con endpoint `/v1/images/generations`; no aplica vLLM, llama.cpp, Ollama ni TGI (modelo de difusión, runtime propietario).
-- Latencia y throughput documentados: 6,91 s a 512x512, 25,41 s a 1024x1024, ~31,5 s a 1,33 MP (4 pasos), con `--max-concurrency 1` y `--gpus 0`.
+
+- GPU objetivo: NVIDIA Jetson Orin Nano 8 GB (`SM87` / `ga10b`); funciona también en AGX Orin de 32 GB y 64 GB con JetPack estándar.
+- Memoria GPU: 4,97 GiB fijos con el límite `--memory-limit 1.0`; se recomienda `CmaTotal=16 MiB` (imagen `jetson-orin-slim`) para máxima RAM unificada.
+- Almacenamiento: SSD NVMe local con 3,9 GiB de descarga.
+- Entorno: CLI `flare` nativa (`0ee77488b` o posterior con soporte de difusión y edición), sin Python ni PyTorch; hay que pasar `@ga10b` explícitamente hasta que llegue la autodetección NVML de GPU Tegra.
+- Ajustes previos: vaciar cachés de página de Linux con `sync && echo 3 > /proc/sys/vm/drop_caches` antes del arranque.
+- Latencia y rendimiento: ver tabla de benchmarks (12,75 s a 512x512 y hasta 38,5 s en edición 1024x1024); 10,94–14,87 TOPS en el GEMM fusionado.
+- No se documentan opciones de despliegue en vLLM, llama.cpp, Ollama o TGI; el único runtime soportado es `flare`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / resoluciones | Rendimiento en borde | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FLUX.2-klein-4B-Jetson-Flare | ~4B (base) | 512 tokens de texto | Hyperflare Q4_0 alineado (4,1 GiB), grafos CUDA SM87 | Apache-2.0 | Hugging Face (repo FujitsuPolycom) |
-| black-forest-labs/FLUX.2-klein-4B | ~4B | 512 tokens de texto | Pesos originales (BF16/FP16) | Apache-2.0 | Hugging Face oficial |
-| Otros difusión texto-a-imagen cuantizados (p. ej. FLUX.1-schnell GGUF) | 12B (FLUX.1) | no comparable (prompt sin límite fijo documentado) | GGUF Q4 (llama.cpp) | Apache-2.0 (schnell) | Comunidad |
-| Stable Diffusion 3.5 Medium | ~2,5B MMDiT | no disponible | Safetensors, sin cuantización Jetson oficial | Stability Community | Hugging Face |
+| FLUX.2-klein-4B-Jetson-Flare | 4B (cuantizado W4A8) | Hasta 1536x864 / 864x1536 | 4,97 GiB GPU, 12,75–38,5 s en Jetson Orin Nano | Apache-2.0 | Hugging Face (`FujitsuPolycom`) |
+| black-forest-labs/FLUX.2-klein-4B | 4B | No disponible | No disponible; sin cuantización específica para Jetson | Apache-2.0 | Hugging Face (modelo base) |
+| Otras cuantizaciones de FLUX.2-klein-4B (GGUF, etc.) | 4B | No disponible | No disponible en la información proporcionada | Heredada | No disponibles |
 
-Nota: la comparación en rendimiento de calidad de imagen no está disponible porque no se han publicado benchmarks en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de difusión de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
-- La longitud máxima de prompt es de 512 tokens; prompts largos o con muchas instrucciones detalladas se truncarán.
-- Solo 4 pasos de muestreo: aunque está destilado, la calidad puede ser inferior a la de configuraciones multi-paso del modelo base; no hay benchmarks que lo verifiquen.
-- Idiomas soportados no documentados; no se garantiza el rendimiento con prompts en castellano u otros idiomas.
-- Es una exportación cuantizada a Q4_0: probable pérdida de fidelidad de detalle fino en texturas y texto renderizado frente al modelo base en BF16.
-- No se documentan sesgos conocidos; al tratarse de un modelo texto-a-imagen generativo, persiste el riesgo de sesgos de los datos originales y de contenido no deseado.
-- Licencia Apache-2.0 del modelo base, pero las herramientas de empaquetado (`hyperflare-inference`, `jetson-orin-slim`) tienen sus propias licencias que deben revisarse antes de uso comercial.
-- Runtime propietario `flare`: no hay soporte para otros motores; requiere el commit `0ee77488b` o posterior y pasar `@ga10b` explícitamente hasta que llegue la autodetección de GPU Tegra NVML.
-- En Orin Nano 8 GB es necesario vaciar cachés de página de Linux antes del lanzamiento (`echo 3 > /proc/sys/vm/drop_caches`) y usar `--memory-limit 1.0`; solo se soporta concurrencia 1 (`C=1`, `TP=1`).
-- La model card está truncada en la sección "Scope: P"; pudiera haber acceso a contenido adicional no visible.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación de la comunidad.
+
+- La calidad de imagen no se ha documentado con métricas objetivas (FID, CLIP, etc.); solo se publican latencias y consumo de memoria.
+- No se declaran idiomas soportados para los prompts de texto.
+- La cuantización W4A8 introduce pérdida de precisión frente al modelo base en `bfloat16`; no se cuantifica el impacto en la calidad final.
+- El modelo está optimizado y validado únicamente para `ga10b` / `sm_87`; no hay garantía de funcionamiento en otras GPU sin adaptar el kernel GEMM.
+- No hay soporte de tool calling, razonamiento multi-paso ni agentes; es un modelo de generación y edición de imagen.
+- Licencia Apache-2.0: uso comercial permitido, pero se heredan las condiciones del modelo base de Black Forest Labs.
+- Requiere pasar `@ga10b` explícitamente y vaciar cachés de página antes del arranque; autodetección NVML de GPU Tegra no disponible en `flare` estándar.
+- Los tiempos de latencia se midieron en Jetson Orin Nano Super 8 GB en modo `MAXN_SUPER` con 4 pasos; otros modos de potencia y número de pasos alterarán estos valores.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/FujitsuPolycom/FLUX.2-klein-4B-Jetson-Flare
+
+- Modelo en Hugging Face: https://huggingface.co/FujitsuPolycom/FLUX.2-klein-4B-Jetson-Flare
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Organización Black Forest Labs: https://huggingface.co/black-forest-labs
 - Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- Imagen Jetson Orin Slim: https://github.com/local-inference-lab/jetson-orin-slim
-- Perfil del autor: https://huggingface.co/FujitsuPolycom
-- Exportación CLI: `ignition-diffusion export flux2-klein-4b-q4-sm87` (incluida en la model card)
+- Imagen Jetson Orin slim: https://github.com/local-inference-lab/jetson-orin-slim

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen4-35B-A3B-Pruned-Abliterated-ZH-Writing-RP-BF16-GGUF",
+  "slug": "mradermacher-qwen4-35b-a3b-pruned-abliterated-zh-writing-rp-bf16-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen4-35B-A3B-Pruned-Abliterated-ZH-Writing-RP-BF16-GGUF",
+  "created_at": "2027-01-02T03:38:02.000Z",
+  "updated_at": "2027-01-02T04:00:31.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 43987044224,
+  "parameters_human": "43.99B",
+  "storage_bytes": 50729506048,
+  "storage_human": "50.7 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

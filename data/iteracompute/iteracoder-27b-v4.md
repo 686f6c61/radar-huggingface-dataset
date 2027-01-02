@@ -2,104 +2,102 @@
 
 ## Resumen
 
-IteraCoder-27B-v4 es un ajuste fino (finetune) de tipo LoRA SFT + ORPO + RLVR sobre el modelo base Qwen/Qwen3.8-27B, desarrollado por IteraCompute. La model card lo describe como un fine-tune orientado a ingeniería de software (SWE), generación de código y uso estructurado de herramientas, con un modo de razonamiento adaptativo que reduce la sobrecarga de tokens de razonamiento en tareas sencillas.
+IteraCoder-27B-v4 es un ajuste fino (fine-tune) de Qwen/Qwen3.8-27B desarrollado por IteraCompute, orientado a tareas de ingenieria de software, generacion de codigo, uso estructurado de herramientas (tool calling / function calling) y razonamiento adaptativo. El modelo hereda la naturaleza multimodal del modelo base (pipeline image-text-to-text) y anade un post-entrenamiento en tres etapas: LoRA SFT, ORPO y RLVR con KL online.
 
-El modelo mantiene la arquitectura multimodal del modelo base (pipeline `image-text-to-text`), con codificador de visión y cabeza de decodificación especulativa Multi-Token Prediction (`mtp.*`) preservados. Según la model card, el ajuste se aplica exclusivamente a las 300 proyecciones del backbone de lenguaje mediante LoRA con rango 8 y alpha 16, fusionando los deltas directamente sobre los shards de safetensors para no eliminar los tensores de visión ni de MTP.
+Su principal innovacion es la disciplina adaptativa en las etiquetas think: bajo la plantilla de chat por defecto del modelo base (`enable_thinking=True`), cierra la etiqueta think de forma temprana en tareas sencillas de un solo paso, reduciendo el numero de tokens de razonamiento en un 61,4 % de media (hasta un 70,9 % en tareas de nivel "fast"), mientras mantiene el razonamiento estructurado en tareas complejas de SWE y algoritmia. Ademas, preserva de forma bit a bit el codificador de vision (333 tensores `model.visual.*`) y la cabeza de decodificacion especulativa Multi-Token Prediction (15 tensores `mtp.*`), algo que se pierde en exportaciones estandar de `transformers`.
 
-Es relevante ahora como ejemplo de fine-tune que prioriza eficiencia de razonamiento (menos tokens de pensamiento en tareas simples) sin sacrificar la decodificación especulativa ni la visión del modelo base. El repositorio ocupa 55,6 GB y declara licencia Apache-2.0, con variantes publicadas en FP8 y GGUF. El recuento de parámetros indicado en la información disponible no está verificado, por lo que no se infiere tamaño de pesos ni VRAM a partir del nombre del modelo.
+El modelo tiene 27B parametros (segun el identificador; el recuento de parametros del repo aparece sin verificar), un tamano de repo de 55,6 GB en BF16 (51,75 GiB de pesos) y se distribuye bajo licencia Apache-2.0 en variantes BF16, FP8 [128x128] y GGUF (Q4_K_M, Q6_K, Q8_0). Su relevancia actual radica en que ofrece un equilibrio poco comun entre eficiencia de latencia (menos tokens de razonamiento) y fidelidad del modelo base en capacidades multimodales y de decodificacion especulativa, util para pipelines de agentes de codigo en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de Qwen/Qwen3.8-27B (familia Qwen 3.5), con codificador de visión y cabeza MTP de decodificación especulativa |
-| Parámetros totales | No disponible (el recuento de parámetros de la información disponible no está verificado) |
-| Parámetros activos | No disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | BF16 (pesos originales, 51,75 GiB), FP8 [128x128], GGUF (Q4_K_M, Q6_K, Q8_0) en repositorios separados |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 1199 tensores, 51,75 GiB según la model card) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con cabeza de decodificacion especulativa Multi-Token Prediction (`mtp.*`) y codificador de vision (`model.visual.*`); fine-tune de Qwen/Qwen3.8-27B |
+| Parametros totales | 27B (segun nombre del modelo; recuento del repo sin verificar) |
+| Parametros activos | no disponible (no es MoE, segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (51,75 GiB), FP8 [128x128], GGUF Q4_K_M / Q6_K / Q8_0 |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (1199 tensores en BF16); GGUF para las variantes cuantizadas |
 
 ## Arquitectura y entrenamiento
 
-IteraCoder-27B-v4 parte de Qwen/Qwen3.8-27B en un commit fijado (37561816e66b5b9153b1b64c10968c18c1e6f4a0). El fine-tune aplica LoRA con r=8 y alpha=16 únicamente a las 300 proyecciones del backbone de lenguaje y fusiona los deltas directamente sobre los shards de safetensors, en lugar de usar el flujo estándar `merge_and_unload().save_pretrained()`. Según la model card, este método preserva bit a bit los 333 tensores de visión (`model.visual.*`) y los 15 tensores de decodificación especulativa (`mtp.*`).
+IteraCoder-27B-v4 es un fine-tune del modelo base Qwen/Qwen3.8-27B (commit fijado `37561816e66b5b9153b1b64c10968c18c1e6f4a0`). La arquitectura es la del modelo base: un transformer multimodal con codificador de vision integrado y una cabeza Multi-Token Prediction (MTP) para decodificacion especulativa. El post-entrenamiento se aplico mediante LoRA con rango r=8 y alpha=16, adjuntada exclusivamente a las 300 proyecciones del backbone de lenguaje, y los deltas se fusionaron directamente sobre los shards de safetensors, en lugar de usar `merge_and_unload().save_pretrained()`. Este detalle tecnico es clave: permite preservar intactos los 333 tensores de vision y los 15 tensores `mtp.*` (1199 tensores totales, 51,75 GiB).
 
-El entrenamiento es de tres etapas: LoRA SFT, ORPO ligero y KL-RLVR en línea. El conjunto de datos es IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO, con 1369 ventanas de SFT y 505 pares contrastivos ORPO orientados a eficiencia de longitud. La model card destaca el ajuste de "disciplina adaptativa" sobre las etiquetas think del plantilla de chat: cierre temprano de las mismas en invocaciones de herramientas de un solo paso (-70,9% de tokens en tareas de nivel `fast`, -61,4% en conjunto), manteniendo razonamiento estructurado en tareas SWE y algorítmicas con múltiples restricciones.
+El entrenamiento consta de tres etapas: LoRA SFT, un ajuste ORPO ligero y RLVR con KL online. Se uso el dataset IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO, compuesto por 1369 ventanas de SFT y 505 pares contrastivos ORPO de eficiencia en longitud. El objetivo del entrenamiento es la disciplina adaptativa de las etiquetas think: cerrar rapidamente el razonamiento en tareas simples sin eliminar la capacidad de razonamiento en tareas complejas.
 
 ## Capacidades
 
-- Generación de código y resolución de tareas de ingeniería de software (SWE-agent), incluyendo correcciones con múltiples restricciones.
-- Uso de herramientas (tool-use) y function calling estructurado, con especial atención a flujos agénticos de varios pasos.
-- Razonamiento adaptativo: modo de razonamiento con etiquetas think que reduce la longitud del mismo en tareas simples.
-- Capacidades multimodales de entrada (imagen y texto), heredadas del modelo base junto con su codificador de visión.
-- Decodificación especulativa mediante la cabeza MTP preservada del modelo base.
-- Multilingüe limitado a inglés y chino.
-- Conversacional, con plantilla de chat compatible con `enable_thinking`.
+- Generacion de codigo y resolucion de problemas de programacion (EvalPlus HumanEval+ evaluado en el 90,90 % de exactitud).
+- Razonamiento adaptativo: etiquetas think de duracion variable segun la dificultad de la tarea.
+- Uso estructurado de herramientas y function calling (BFCL v3 evaluado en el 86,13 %).
+- Agentes de ingenieria de software (SWE agent) con razonamiento multi-paso.
+- Capacidades multimodales de vision (codificador de vision preservado intacto).
+- Decodificacion especulativa mediante la cabeza MTP, para reducir latencia en inferencia.
+- Capacidades multilingues en ingles y chino.
+- Formato conversacional compatible con la libreria `transformers` y endpoints.
 
 ## Casos de uso
 
-- Agentes de ingeniería de software (SWE-agent): el modelo está ajustado para resolver tareas de repositorio con uso de herramientas; la preservación de la cabeza MTP permite decodificación especulativa y la disciplina adaptativa de razonamiento reduce la latencia en pasos simples.
-- Asistentes de programación en IDE: generación y edición de código con function calling; la variante GGUF Q4_K_M/Q6_K/Q8_0 facilita despliegue local en máquinas de desarrollo.
-- Automatización de pipelines de CI/CD: invocación de herramientas estructuradas para consultar estado de builds, abrir parches o interpretar logs; el bajo overhead de tokens de razonamiento en tareas `fast` reduce coste por invocación.
-- Atención a desarrolladores con soporte multimodal: el codificador de visión preservado permite adjuntar capturas de errores o diagramas junto con el texto para diagnóstico de problemas de código.
-- Evaluación de eficiencia de razonamiento: adecuado para investigación sobre trade-offs entre trayectorias de razonamiento y calidad, ya que la familia incluye versiones de distintos tamaños (según la colección enlazada) y una diagnosticación de presupuesto acotado.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache-2.0 permite uso comercial sin restricciones adicionales conocidas, en comparación con otros fine-tunes de modelos abiertos.
-- Benchmarking de function calling: preparado para pruebas con BFCL v3 (simple, multiple, parallel, parallel_multiple, irrelevance) y EvalPlus/LiveCodeBench, según los harness publicados.
+- Agentes de codigo en produccion: el modelo esta optimizado para invocar herramientas de forma estructurada (function calling) con pocos tokens de razonamiento en tareas sencillas, lo que reduce la latencia y el coste por llamada en pipelines de agentes que editan codigo o ejecutan herramientas.
+- Asistencia en correccion de bugs y parches de SWE: el modelo conserva razonamiento estructurado en correcciones con multiples restricciones, adecuado para agentes que deben analizar un repo, ubicar el fallo y proponer un parche.
+- Atencion al desarrollador en IDE: la disciplina de razonamiento adaptativo evita respuestas excesivamente largas en consultas simples de sintaxis, manteniendo calidad en consultas algorithmicamente complejas.
+- Generacion de codigo con verificacion en CI/CD: el soporte de tool calling permite integrar el modelo en pipelines automatizados de revision de codigo o generacion de tests.
+- Agentes multimodales: al conservar el codificador de vision, puede recibir capturas de interfaz, diagramas o imagenes de errores junto con texto para depuracion asistida.
+- Despliegue con servidores de alta concurrencia: la cabeza MTP conservada habilita decodificacion especulativa, util para reducir la latencia en entornos con carga (por ejemplo, vLLM o TGI).
+- Evaluacion y ajuste posterior: al estar bajo Apache-2.0, es adecuado como base para fine-tunes adicionales o para uso comercial interno.
 
 ## Benchmarks y rendimiento
 
-La model card anuncia secciones de benchmarks de terceros (EvalPlus: HumanEval/HumanEval+ y MBPP/MBPP+; BFCL v3; LiveCodeBench) y una diagnosticación interna de eficiencia con presupuesto acotado. Sin embargo, en la información disponible no se incluyen las cifras numéricas de esos resultados.
+Los datos provienen de la model card y se evaluaron con decodificacion greedy determinista (`do_sample=False`, `max_new_tokens=4096`, `vllm_bfloat16`, A100-SXM4-80GB, `enable_thinking=True`).
 
-| Benchmark | Resultado |
-|---|---|
-| HumanEval / HumanEval+ (EvalPlus) | No disponible |
-| MBPP / MBPP+ (EvalPlus) | No disponible |
-| BFCL v3 (function calling) | No disponible |
-| LiveCodeBench | No disponible |
-| Reducción de tokens de razonamiento | -61,4% en conjunto; -70,9% en tareas de nivel `fast` (según la model card) |
+| Benchmark | Tareas | Qwen/Qwen3.8-27B (base) | IteraCoder-27B-v4 | Delta exactitud | Tokens think (base -> cand) | Cierre think |
+|---|---|---|---|---|---|---|
+| EvalPlus HumanEval+ | 164 | 89,60 % | 90,90 % | +1,30 pp | 889,0 -> 364,6 (-59,0 %) | 92,1 % -> 94,5 % |
+| BFCL v3 (Tool-Use AST) | 1240 | 85,97 % | 86,13 % | +0,16 pp | 162,8 -> 106,2 (-34,8 %) | 99,7 % -> 99,5 % |
+
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos BF16: 51,75 GiB según la model card; requiere GPU con al menos 80 GB de VRAM (p. ej. A100 80GB, H100 80GB) para inferencia en BF16 con margen para caché KV.
-- Variante FP8 [128x128]: reduce aproximadamente a la mitad el requisito de memoria; orientada a GPU con soporte de FP8 como H100 o L40S (estimación basada en el formato, no indicada en la ficha del autor).
-- Variantes GGUF Q4_K_M, Q6_K y Q8_0: permiten despliegue local en GPUs de consumo; Q4_K_M es la opción más viable para GPUs de 24 GB (p. ej. RTX 4090), aunque el tamaño exacto de los ficheros GGUF no está disponible en la información.
-- Opciones de despliegue: transformers y vLLM (los ejemplos de la model card usan backend vLLM para EvalPlus); llama.cpp y Ollama son viables con los GGUF; TGI no está mencionado.
-- La preservación de los tensores `mtp.*` habilita decodificación especulativa para mejorar throughput, si el motor de inferencia lo soporta; no se publican cifras de latencia ni throughput.
-- El recuento de parámetros de la información disponible no está verificado y no se usa para estimar VRAM.
+- VRAM estimada en BF16: segun el tamano de pesos (51,75 GiB), no cabe en GPU de consumo; requiere GPUs de 80 GB (por ejemplo, A100-SXM4-80GB o H100).
+- FP8 [128x128]: reduce el requisito aproximado a la mitad (no disponible la cifra exacta en la informacion).
+- GGUF Q4_K_M, Q6_K y Q8_0: opciones que pueden reducir el requisito de VRAM; Q4_K_M es la variante mas ligera, pero no se dispone de cifras verificadas de VRAM.
+- GPU recomendadas suegeridas por la evaluacion: NVIDIA A100-SXM4-80GB (usada en los benchmarks publicados).
+- No cabe en consumer GPU en BF16 segun el tamano de pesos; las variantes GGUF cuantizadas ofrecidas son el camino para equipos de menor memoria (cifras exactas no disponibles).
+- Opciones de despliegue: vLLM (usado en la evaluacion), transformers, y GGUF para llama.cpp/Ollama (segun la disponibilidad de variantes GGUF).
+- Latencia y throughput: no disponibles; la reduccion de tokens de razonamiento (-61,4 % en la evaluacion) indica una disminucion de coste, pero no se publican cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relación | Licencia | Idiomas | Multimodal | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen/Qwen3.8-27B | Modelo base | Apache-2.0 | No indicado en esta ficha | Sí (heredada) | IteraCoder-27B-v4 es un fine-tune de este modelo; la model card reporta reducir tokens de razonamiento frente a su plantilla por defecto |
-| IteraCoder-27B-v4-FP8 | Variante de cuantización del mismo modelo | Apache-2.0 | en, zh | Sí | Formato FP8 [128x128] |
-| IteraCoder-27B-v4-GGUF | Variante de cuantización del mismo modelo | Apache-2.0 | en, zh | No indicado en esta ficha | GGUF Q4_K_M / Q6_K / Q8_0 |
-| Otros fine-tunes de la familia IteraCoder (2B, 4B, 9B según la colección) | Modelos hermanos | Apache-2.0 (según colección) | No disponible | No disponible | No se dispone de cifras comparativas en la información |
+| IteraCoder-27B-v4 | 27B | no disponible | HumanEval+ 90,90 %; BFCL v3 86,13 % | Apache-2.0 | Hugging Face (BF16, FP8, GGUF) |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | HumanEval+ 89,60 %; BFCL v3 85,97 % | Apache-2.0 | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de benchmarks numéricos que permitan comparar el rendimiento frente a alternativas de la misma categoría, por lo que la comparación se limita a datos estructurales y de licencia.
+No se dispone de datos verificados de otros modelos comparables en la informacion proporcionada, por lo que solo se compara con su modelo base.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: inherente a modelos de lenguaje; no se aportan evaluaciones de factualidad.
-- Idiomas: solo inglés y chino; no hay soporte declarado de español u otros idiomas, lo que limita su uso directo en producción en castellano.
-- Longitud de contexto: no disponible; no debe asumirse igual que la del modelo base sin verificación.
-- El recuento de parámetros de la información no está verificado; no se debe inferir tamaño exacto de pesos a partir de él.
-- Los benchmarks anunciados (EvalPlus, BFCL v3, LiveCodeBench) no incluyen cifras en la información proporcionada; no se puede afirmar superioridad cuantitativa frente al modelo base.
-- La reducción de tokens de razonamiento (-61,4%) es una métrica reportada por el autor; no se dispone de evaluación independiente de si compromete la calidad en tareas complejas.
-- En producción, asegurarse de que el motor de inferencia soporta los tensores `mtp.*` y de visión si se quieren aprovechar; los flujos estándar de exportación con `transformers` pueden eliminarlos, según advierte la model card.
-- Licencia Apache-2.0: permite uso comercial sin restricción adicional conocida, pero el cumplimiento debe verificarse también para el modelo base y los datasets utilizados.
-- El repositorio se publicó los días 27 y 28 de diciembre de 2026, con 106 descargas y 1 like: es un modelo muy reciente y con validación comunitaria escasa.
+- El recuento de parametros del repo aparece sin verificar; no debe inferirse tamano de pesos ni VRAM a partir de ese recuento.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo derivado puede heredar sesgos y limitaciones del modelo base.
+- Riesgo de aluhinacion: no se han publicado tasas especificas; en tareas de codigo y agentes debe validarse la salida antes de ejecutar acciones.
+- Idiomas soportados limitados a ingles y chino; el castellano no figura entre los idiomas oficiales del modelo.
+- Longitud de contexto no documentada en la informacion disponible; conviene verificarla antes de disenar aplicaciones con contexto largo.
+- La reduccion de tokens think en tareas sencillas puede degradar el razonamiento en casos limite donde la tarea parezca simple pero requiera analisis profundo.
+- Los benchmarks se ejecutaron con un presupuesto de 4096 tokens y decodificacion greedy; el rendimiento puede variar con otras configuraciones de muestreo.
+- La conservacion bit a bit de tensores `mtp.*` y `model.visual.*` exige cargar los pesos correctamente; exportaciones derivadas pueden perder esas capacidades si no se manejan con cuidado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IteraCompute/IteraCoder-27B-v4
 - Variante FP8: https://huggingface.co/IteraCompute/IteraCoder-27B-v4-FP8
 - Variante GGUF: https://huggingface.co/IteraCompute/IteraCoder-27B-v4-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO
-- Colección de la familia: https://huggingface.co/collections/IteraCompute/iteracoder-adaptive-family-08b-2b-4b-9b-27b-6b18fca94c0b2c3f98c28deb
-- Repositorio GitHub de código de entrenamiento y evaluación: https://github.com/IteraCompute/iteracoder-4b-adaptive
+- Dataset: https://huggingface.co/datasets/IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO
+- Coleccion de la familia: https://huggingface.co/collections/IteraCompute/iteracoder-adaptive-family-08b-2b-4b-9b-27b-6b18fca94c0b2c3f98c28deb
+- Repositorio GitHub de entrenamiento y evaluacion: https://github.com/IteraCompute/iteracoder-4b-adaptive
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Sitio de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

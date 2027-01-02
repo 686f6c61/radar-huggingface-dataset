@@ -5,7 +5,7 @@
   "author": "HexaAiCompany",
   "url": "https://huggingface.co/HexaAiCompany/Hexa1-4B-Arabic-Thinking",
   "created_at": "2027-01-01T10:43:47.000Z",
-  "updated_at": "2027-01-01T16:21:16.000Z",
+  "updated_at": "2027-01-01T19:41:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Hexa-Company/Hexa1-4B-Arabic-Thinking",
+  "renamed_at": "2027-01-02T04:06:06.200Z",
   "benchmarks": [],
   "sources": []
 }

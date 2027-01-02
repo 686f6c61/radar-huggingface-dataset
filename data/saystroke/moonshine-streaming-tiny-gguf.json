@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Saystroke/moonshine-streaming-tiny-gguf",
+  "slug": "saystroke-moonshine-streaming-tiny-gguf",
+  "author": "Saystroke",
+  "url": "https://huggingface.co/Saystroke/moonshine-streaming-tiny-gguf",
+  "created_at": "2027-01-01T21:32:02.000Z",
+  "updated_at": "2027-01-01T21:32:05.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "transcribe.cpp",
+    "saystroke",
+    "speech-to-text",
+    "streaming",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:moonshine-ai/moonshine-streaming-tiny",
+    "base_model:quantized:moonshine-ai/moonshine-streaming-tiny",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 44054721,
+  "parameters_human": "44.1M",
+  "storage_bytes": 50462816,
+  "storage_human": "50 MB",
+  "context_length": null,
+  "base_model": "UsefulSensors/moonshine-streaming-tiny",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

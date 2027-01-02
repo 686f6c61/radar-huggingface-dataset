@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "MUmairAB/marian-finetuned-kde4-english-to-french",
+  "slug": "mumairab-marian-finetuned-kde4-english-to-french",
+  "author": "MUmairAB",
+  "url": "https://huggingface.co/MUmairAB/marian-finetuned-kde4-english-to-french",
+  "created_at": "2023-07-11T15:22:18.000Z",
+  "updated_at": "2027-01-02T03:56:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "software-localization",
+    "translation",
+    "en",
+    "fr",
+    "dataset:Helsinki-NLP/kde4",
+    "base_model:Helsinki-NLP/opus-mt-en-fr",
+    "base_model:finetune:Helsinki-NLP/opus-mt-en-fr",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 75193466,
+  "parameters_human": "75.2M",
+  "storage_bytes": 601864416,
+  "storage_human": "602 MB",
+  "context_length": null,
+  "base_model": "Helsinki-NLP/opus-mt-en-fr",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "English to French",
+      "dataset": "KDE4 (688 lines that are not in the training data)",
+      "metric": "SacreBLEU",
+      "value": 51.1
+    }
+  ],
+  "sources": []
+}

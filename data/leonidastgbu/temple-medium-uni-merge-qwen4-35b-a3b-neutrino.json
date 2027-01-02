@@ -30,12 +30,12 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 74,
+  "downloads_30d": 121,
   "trending_score": 0,
   "parameters": 15752653495,
   "parameters_human": "15.75B",
-  "storage_bytes": 29097630319,
-  "storage_human": "29.1 GB",
+  "storage_bytes": 23422691575,
+  "storage_human": "23.4 GB",
   "context_length": null,
   "base_model": "inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1",
   "formats": [

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "JacobLinCool/t3s-0.2",
+  "slug": "jacoblincool-t3s-0-2",
+  "author": "JacobLinCool",
+  "url": "https://huggingface.co/JacobLinCool/t3s-0.2",
+  "created_at": "2027-01-01T21:54:37.000Z",
+  "updated_at": "2027-01-01T21:54:40.000Z",
+  "license": "apache-2.0-and-cc-by-nd-3.0-tw",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "safetensors",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "text-to-speech",
+    "zh",
+    "en",
+    "license:other",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3705293,
+  "parameters_human": "3.7M",
+  "storage_bytes": 9956691,
+  "storage_human": "10 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

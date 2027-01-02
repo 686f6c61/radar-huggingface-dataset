@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "cahlen/confrac-320m-base",
+  "slug": "cahlen-confrac-320m-base",
+  "author": "cahlen",
+  "url": "https://huggingface.co/cahlen/confrac-320m-base",
+  "created_at": "2027-01-02T01:17:00.000Z",
+  "updated_at": "2027-01-02T02:37:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "code",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "confrac",
+    "text-generation",
+    "code",
+    "python",
+    "continued-fractions",
+    "transfer-operator",
+    "state-space-model",
+    "hybrid-architecture",
+    "small-language-model",
+    "single-gpu",
+    "apache-2.0",
+    "custom_code",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 247728258,
+  "parameters_human": "247.7M",
+  "storage_bytes": 1557299162,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval (Zero-Shot Greedy pass@1, R=3)",
+      "metric": "pass@1 (R=3, 56 eff. layers)",
+      "value": 12.2
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval (Zero-Shot Greedy pass@1, R=3)",
+      "metric": "pass@1 (R=2, 38 eff. layers)",
+      "value": 11.59
+    },
+    {
+      "task": "Language Modeling",
+      "dataset": "Held-Out Stack-v3 Python Validation",
+      "metric": "Perplexity (R=3)",
+      "value": 2.994
+    },
+    {
+      "task": "Language Modeling",
+      "dataset": "Held-Out Stack-v3 Python Validation",
+      "metric": "Perplexity (R=2)",
+      "value": 3.053
+    }
+  ],
+  "sources": []
+}

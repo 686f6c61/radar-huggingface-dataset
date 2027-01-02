@@ -29,12 +29,12 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": 93290496,
   "parameters_human": "93.3M",
-  "storage_bytes": 11012708907,
-  "storage_human": "11.0 GB",
+  "storage_bytes": 16396183819,
+  "storage_human": "16.4 GB",
   "context_length": null,
   "base_model": "meta-models/Muse-Glimmer-1.5-30B",
   "formats": [

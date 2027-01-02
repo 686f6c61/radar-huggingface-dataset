@@ -1,99 +1,117 @@
 # Xylolabs/INTELLECT-4-Strata
 
 ## Resumen
-INTELLECT-4-Strata es una version cuantizada en formato Strata de PrimeIntellect/INTELLECT-4, un modelo MoE de 284B parametros, publicada por Xylolabs para cuatro chips Tenstorrent Blackhole (configuracion P300x2 / TT-QuietBox 2). El objetivo no es mejorar el modelo base, sino comprimirlo hasta 116,9 GB de pesos calibrados a 2 y 3 bits manteniendo una divergencia KL media de 0,259 frente a los pesos originales y una tasa de coincidencia top-1 del 83,9%.
 
-Resuelve un problema practico de despliegue: hacer viable un MoE de 284B en aceleradores Tenstorrent con memoria por chip limitada (27,3 GiB medidos en el benchmark) y particionado tp4-ep4, sirviendose de vLLM y del stack tt-model. Es relevante ahora porque demuestra una ruta de cuantizacion y serving especifica para hardware no NVIDIA, con metricas de calidad frente al original y mediciones de rendimiento en chips reales en lugar de estimaciones.
+INTELLECT-4-Strata es una cuantizacion del modelo MoE PrimeIntellect/INTELLECT-4 (284B parametros totales) publicada por Xylolabs, optimizada para ejecutarse en cuatro chips Tenstorrent Blackhole, en concreto sobre un TT-QuietBox 2 (configuracion P300x2). El repositorio ocupa 116,9 GB y genera 21,8 tok/s en ese hardware, con una divergencia KL media de 0,259 respecto a los pesos originales y un Top-1 del 83,9 %.
 
-El modelo es solo texto, un unico usuario, con un presupuesto conjunto de 4.096 tokens para prompt y respuesta. La licencia de los pesos es MIT y la atribucion figura en el fichero NOTICE.
+El modelo resuelve el problema de desplegar un MoE de gran tamano fuera del ecosistema GPU convencional: la cuantizacion combina 2 y 3 bits calibrada sobre datos que no forman parte del conjunto de evaluacion, y se sirve mediante el paquete `tt-model` sobre la pila de Tenstorrent. Es relevante ahora porque permite inferencia local de un modelo de 284B en un nodo de cuatro chips con 179,2 W de consumo y 29,25 GiB por chip.
+
+La ficha se centra en los datos publicados en la model card; no hay informacion sobre arquitectura interna del modelo base, idiomas soportados ni resultados de benchmarks estandar en el material disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (derivado de DeepSeek V4 segun etiquetas; base PrimeIntellect/INTELLECT-4) |
-| Parametros totales | 284B |
+| Arquitectura | MoE (segun tags: moe, deepseek_v4); detalles internos no disponibles |
+| Parametros totales | 284B (modelo base PrimeIntellect/INTELLECT-4) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4.096 tokens en el despliegue Strata (prompt y respuesta conjuntos) |
-| Tipos de cuantizacion | 2 y 3 bits, calibrados (Strata, con modelopt; cuantizacion GPTQ/BFP Tensix segun el repositorio tensix-bfp-gptq) |
-| Idiomas soportados | no disponible en la model card (benchmark medido con prosa en ingles) |
-| Licencia | MIT (pesos; atribucion en NOTICE) |
-| Formato de pesos | Pesos Strata para Tenstorrent Blackhole, integrados en el paquete tt-model; repositorio de 116,9 GB |
+| Longitud de contexto | 4.096 tokens (prompt y respuesta juntos, segun la model card) |
+| Tipos de cuantizacion | mixta de 2 y 3 bits, calibrada (codes ajustados con 128 fragmentos de 2.048 tokens) |
+| Idiomas soportados | no disponible (la evaluacion publicada se hizo sobre prosa en ingles) |
+| Licencia | MIT |
+| Formato de pesos | no disponible de forma explicita; distribuido como paquete `tt-model` y store de 116,9 GB |
+| Tamano del repositorio | 116,9 GB |
+| Paralelismo recomendado | TP4-EP4 (tensor paralelo 4, experto paralelo 4) |
+| Modelo base | PrimeIntellect/INTELLECT-4 (relacion: quantized) |
+| Hardware objetivo | 4 chips Tenstorrent Blackhole (TT-QuietBox 2 / P300x2) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer con mezcla de expertos (MoE) de 284B parametros totales; las etiquetas del repositorio lo asocian a DeepSeek V4 y al linaje INTELLECT-4 de PrimeIntellect. Sobre esa arquitectura, Xylolabs aplica una cuantizacion de 2 y 3 bits calibrada en formato Strata, con particionado tp4-ep4 (tensor parallel 4, expert parallel 4) optimizado para cuatro chips Tenstorrent Blackhole en una TT-QuietBox 2 (P300x2). El metodo tambien usa componentes del repositorio tensix-bfp-gptq.
 
-No se detalla en la informacion disponible el regimen de entrenamiento del modelo base (tokens de entrenamiento, composicion del dataset, RLHF/DPO). Sobre la cuantizacion si se informa de como se ajustaron los codigos: 128 fragmentos de 2.048 tokens que no forman parte del conjunto de test. La evaluacion de calibracion se hace con divergencia KL respecto a los pesos originales en 180 posiciones, con entre 272 y 496 tokens previos, medida directamente en los chips. El checker predictor por defecto (MTP) esta desactivado en las mediciones de rendimiento.
+INTELLECT-4-Strata no entrena un modelo nuevo: es una cuantizacion post-entrenamiento (relacion `quantized`) del MoE PrimeIntellect/INTELLECT-4 de 284B parametros. Los tags indican arquitectura MoE con referencias a `deepseek_v4`, pero la model card no detalla numero de capas, dimensiones, numero de expertos, datos de entrenamiento, composicion del dataset ni si el modelo base uso RLHF o DPO.
+
+La innovacion tecnica de esta version es el esquema de cuantizacion: pesos calibrados en 2 y 3 bits con codigos (codes) ajustados sobre 128 fragmentos de 2.048 tokens ajenos al conjunto de prueba, y un formato orientado a la pila Tensix de Tenstorrent (`mckp`, referenciado en el repositorio `tensix-bfp-gptq` de Xylolabs). La evaluacion de fidelidad se hizo en los propios chips, midiendo divergencia KL frente a los pesos originales en 180 posiciones con 272 a 496 tokens de contexto previo. El resultado es una perdida media de KL de 0,259 (rango del 95 %: 0,167 a 0,370) y una coincidencia Top-1 del 83,9 %.
 
 ## Capacidades
-- Generacion de texto autoregresiva en el despliegue Strata (pipeline text-generation).
-- Razonamiento y conocimiento general heredados del modelo base INTELLECT-4; no se documentan capacidades adicionales verificadas para la version cuantizada.
-- No se documenta soporte de tool calling, function calling ni comportamiento de agente en la model card (solo se sugiere un prompt para que un agente ejecute el despliegue).
-- No se documenta capacidad multimodal: el despliegue es explicitamente solo texto.
-- Un unico usuario simultaneo y 4.096 tokens combinados de prompt y respuesta.
-- Inferencia restringida a hardware Tenstorrent Blackhole mediante tt-model y vLLM; no se ofrece checkpoint portatil para GPU convencional.
+
+- Generacion de texto en modo texto unicamente (text only, segun la model card).
+- Servido de un unico usuario simultaneo; no se documenta soporte multiusuario.
+- Ventana efectiva de 4.096 tokens compartida entre prompt y respuesta.
+- Ejecucion de un MoE de 284B en paralelo tensor 4 y paralelo experto 4 sobre cuatro chips Blackhole.
+- Servicio mediante `tt-model serve` en el puerto 20000, con verificacion mediante `tt-model check`.
+- MTP (multi-token prediction) desactivado en las mediciones publicadas.
+- No se documentan tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito.
+- Idiomas: no disponible; la medicion de rendimiento se realizo con prosa en ingles.
 
 ## Casos de uso
-- Inferencia local en laboratorio con TT-QuietBox 2: ejecutar un MoE de 284B en 27,3 GiB de memoria por chip con `tt-model serve` y validar resultados frente al modelo original mediante la KL publicada.
-- Evaluacion de calidad de cuantizacion: reproducir el protocolo de divergencia KL en 180 posiciones y comparar el impacto de 2 y 3 bits en tareas de wiki, chat y datos reservados.
-- Serving de un solo usuario en entornos de investigacion donde no se dispone de GPU de gran memoria y se prioriza la independencia de proveedor de hardware.
-- Prototipos de generacion de texto en ingles con prompts dentro del presupuesto de 4.096 tokens, por ejemplo resumenes o continuaciones de prosa tecnica.
-- Analisis de eficiencia energetica: usar las mediciones de 153,7 W y 15,08 J/token (a 10,19 tok/s) para estudiar coste por token en aceleradores Tenstorrent.
-- Integracion en pipelines internos via endpoint HTTP (puerto 20000) expuesto por tt-model, util para pruebas de regresion de cuantizacion antes de desplegar los pesos completos.
-- Investigacion de formatos de cuantizacion de bajo bit (2-3 bits) aplicados a MoE grandes, con codigos ajustados en datos fuera de test.
+
+- Prototipado local de un MoE de 284B sin GPU: con un TT-QuietBox 2 (P300x2) y `tt-model` se puede levantar el modelo con un unico comando (`tt-model pull` y `tt-model serve`) y consumir 29,25 GiB por chip, lo que evita depender de nodos de GPU de gran memoria.
+- Evaluacion de cuantizacion en produccion: la tabla de KL (WikiText 0,596, chat 0,046, held-out 0,134) permite decidir si la degradacion respecto al modelo original es aceptable antes de desplegar.
+- Generacion de texto en ingles de un solo usuario: con 21,75 tok/s de generacion y 274 tok/s de procesado de prompt, es adecuado para asistentes interactivos de un usuario con prompts de hasta 512 tokens y respuestas de 128 tokens.
+- Investigacion en hardware alternativo: sirve como banco de pruebas para medir coste energetico por token (8,24 J/token, 179,2 W) en chips Tenstorrent frente a GPU.
+- Despliegue en entornos con restricciones de consumo: un nodo de 180 W por chip y 29,25 GiB por chip encaja en laboratorios o sedes con limites de potencia y espacio.
+- Reproduccion de fidelidad de cuantizacion: los codigos calibrados y el metodo `tensix-bfp-gptq` permiten replicar el ajuste con 128 fragmentos de 2.048 tokens y verificar KL en 180 posiciones.
+- Integracion en pipelines de inferencia experimentales basados en vLLM con backend Tenstorrent, segun el tag `vllm` del repositorio.
 
 ## Benchmarks y rendimiento
 
-Calidad frente a los pesos originales (medida en chips; menor KL es mejor):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos publicados son de fidelidad respecto al modelo original y de rendimiento en hardware Tenstorrent:
 
-| Pesos | Tamano | KL WikiText | KL chat | KL held-out | KL media (rango 95%) | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Calibrados, 2 y 3 bits | 116,9 GB | 0,596 | 0,046 | 0,134 | 0,259 (0,167 a 0,370) | 83,9% |
+| Metrica | Valor |
+|---|---|
+| KL, WikiText | 0,596 |
+| KL, chat | 0,046 |
+| KL, held-out | 0,134 |
+| KL media (rango 95 %) | 0,259 (0,167 a 0,370) |
+| Top-1 (coincidencia de token) | 83,9 % |
+| Posiciones evaluadas | 180, con 272 a 496 tokens de contexto previo |
 
-Rendimiento en TT-QuietBox 2 (180 W por chip, un usuario, MTP desactivado, CPU boost off, prosa en ingles, tt-strata v0.1.6):
+Rendimiento medido en TT-QuietBox 2 (180 W/chip), un usuario, MTP desactivado, boost de CPU host desactivado, prosa en ingles, tt-strata v0.1.8:
 
 | Prompt | Respuesta | TTFT | Velocidad de prompt | Generacion | Potencia | J/token | Memoria por chip |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 512 | 128 | 1,96 s | 261,0 tok/s | 10,19 tok/s | 153,7 W | 15,08 | 27,3 GiB |
-
-No hay resultados de MMLU, HumanEval, GSM8K ni comparativas con otros modelos en la informacion disponible. Las cifras de KL y throughput anteriores son las unicas publicadas por el autor.
+| 512 | 128 | 1,87 s | 274,0 tok/s | 21,75 tok/s | 179,2 W | 8,24 | 29,25 GiB |
 
 ## Requisitos de hardware
-- Memoria medida: 27,3 GiB por chip en el benchmark oficial.
-- Hardware objetivo: cuatro chips Tenstorrent Blackhole en una TT-QuietBox 2 (P300x2), con particionado tp4-ep4.
-- Consumo de referencia: 153,7 W en total a 10,19 tok/s (ficha de 180 W por chip).
-- No se documenta despliegue en GPU de consumo ni en GPU de centro de datos; el formato de pesos es especifico de Tenstorrent.
-- Opciones de despliegue: tt-model (comandos `pull`, `serve`, `check`) y vLLM sobre Blackhole; no se mencionan llama.cpp, Ollama ni TGI.
-- Prestaciones: TTFT de 1,96 s con prompt de 512 tokens y respuesta de 128; 261 tok/s de procesado de prompt; 10,19 tok/s de generacion; 15,08 J/token.
-- Repositorio de 116,9 GB, descargado automaticamente por el paquete tt-model en el primer arranque.
+
+- Hardware objetivo: 4 chips Tenstorrent Blackhole en configuracion TT-QuietBox 2 (P300x2), con TP4-EP4.
+- Memoria: 29,25 GiB por chip medidos durante la generacion; el store de pesos ocupa 116,9 GB en disco.
+- Potencia: 179,2 W medidos en la configuracion de prueba, con limite de 180 W por chip.
+- No se documenta ejecucion en GPU comerciales (A100, H100, RTX 4090) ni en GPU de consumo; el formato y la pila de inferencia estan orientados a Tensix/Blackhole.
+- Despliegue: `tt-model` (tt-model-manager) con el paquete `Xylolabs/INTELLECT-4-Strata-tt-model`; el tag del repositorio menciona `vllm`.
+- Latencia y throughput: TTFT de 1,87 s para prompt de 512 y respuesta de 128; 274,0 tok/s de procesado de prompt; 21,75 tok/s de generacion; 8,24 J/token.
+- No cabe en GPU de consumo: no hay soporte documentado para ese tipo de hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Rendimiento publicado |
 |---|---|---|---|---|---|
-| INTELLECT-4-Strata (Xylolabs) | 284B MoE | 4.096 tokens | KL 0,259 frente al original; 10,19 tok/s en TT-QuietBox 2 | MIT | Hugging Face (Xylolabs) |
-| PrimeIntellect/INTELLECT-4 | 284B MoE | no disponible | Referencia de calidad (original sin cuantizar) | no disponible en esta ficha | Hugging Face (PrimeIntellect) |
-| Alternativas cuantizadas en GGUF de MoE saperti Alibaba Qwen3-MoE o DeepSeek V4 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs/INTELLECT-4-Strata | 284B (MoE, cuantizado 2-3 bits) | 4.096 tokens | MIT | 4 chips Tenstorrent Blackhole (TT-QuietBox 2) | 21,75 tok/s; KL media 0,259; 83,9 % Top-1 |
+| PrimeIntellect/INTELLECT-4 | 284B (MoE) | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs/INTELLECT-4-Strata-tt-model | 284B (MoE, cuantizado) | 4.096 tokens | no disponible | 4 chips Tenstorrent Blackhole | Paquete de despliegue de estas mismas pesas |
 
-La unica comparacion directamente documentada es contra los pesos originales de INTELLECT-4, de los que esta version se separa una KL media de 0,259 y coincide en el token top-1 el 83,9% de las veces. No hay datos para comparar con otros modelos de la misma categoria en esta informacion.
+No se dispone de datos de otros modelos comparables en la misma categoria (MoE de gran tamano cuantizado para aceleradores no GPU) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Solo texto y un unico usuario; no hay soporte documentado de vision ni de concurrencia.
-- Presupuesto estricto de 4.096 tokens para prompt y respuesta juntos, muy por debajo de contextos habituales de modelos comparables; los prompts largos quedan fuera de alcance.
-- Los idiomas soportados no se documentan y el benchmark se realizo con prosa en ingles; se desconoce el comportamiento en castellano.
-- La cuantizacion a 2 y 3 bits degrada la salida: KL media de 0,259 y rango de hasta 0,370 implican divergencia apreciable respecto al original, especialmente en WikiText (0,596).
-- Riesgo de alucinacion inherente al modelo base y no mitigado por la cuantizacion; no se publican evaluaciones de seguridad ni de sesgos.
-- Dependencia de hardware propietario: los pesos solo son utilizables en Tenstorrent Blackhole con tt-model/tt-strata v0.1.6, lo que impide reutilizarlos en GPU convencional.
-- El repositorio tiene 0 descargas y 0 likes y se creo el 2026-12-29; es un artefacto reciente y poco validado por la comunidad.
-- Aunque la licencia de los pesos es MIT, la atribucion debe respetarse segun NOTICE; el proyecto es independiente y no esta afiliado ni respaldado por Tenstorrent Inc.
-- En produccion conviene validar el endpoint en un entorno controlado: el despliegue recomendado expone un servidor HTTP sin mención de autenticacion o limitacion de concurrencia.
+
+- Solo texto: no hay soporte de vision, audio ni multimodalidad.
+- Un unico usuario simultaneo; no se documenta concurrencia ni batching multiusuario.
+- Contexto limitado a 4.096 tokens compartidos entre prompt y respuesta, muy por debajo de los contextos habituales en modelos de este tamano.
+- Idiomas no disponibles de forma declarada; la evaluacion de rendimiento se hizo con prosa en ingles, por lo que el comportamiento en castellano no esta verificado.
+- Calidad degradada respecto al modelo original: KL media de 0,259 y un 16,1 % de discrepancias Top-1 remanentes frente a los pesos base.
+- La cuantizacion es dependiente del hardware: no hay ruta documentada para GPU, lo que ata el despliegue a chips Tenstorrent Blackhole y a la pila `tt-model`.
+- Las mediciones se realizaron con MTP desactivado y con el boost de CPU host desactivado; el rendimiento puede variar con otras configuraciones.
+- Licencia MIT para los pesos, con atribucion en el fichero NOTICE; conviene revisar las condiciones de la licencia del modelo base PrimeIntellect/INTELLECT-4 antes de uso comercial.
+- Proyecto comunitario independiente: no esta afiliado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser una cuantizacion agresiva de 2 y 3 bits, debe validarse en el caso de uso concreto.
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/Xylolabs/INTELLECT-4-Strata
-- Repositorio del modelo base: https://huggingface.co/PrimeIntellect/INTELLECT-4
-- Paquete tt-model de estos pesos: https://huggingface.co/Xylolabs/INTELLECT-4-Strata-tt-model
-- tt-model manager (Tenstorrent): https://github.com/tenstorrent/tt-model-manager
-- Repositorio tensix-bfp-gptq (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks y metodo: https://huggingface.co/Xylolabs/INTELLECT-4-Strata/blob/main/BENCHMARKS.md
-- Licencia MIT: https://huggingface.co/Xylolabs/INTELLECT-4-Strata/blob/main/LICENSE
-- Atribucion: https://huggingface.co/Xylolabs/INTELLECT-4-Strata/blob/main/NOTICE
+
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/INTELLECT-4-Strata
+- Modelo base: https://huggingface.co/PrimeIntellect/INTELLECT-4
+- Paquete de despliegue: https://huggingface.co/Xylolabs/INTELLECT-4-Strata-tt-model
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/intellect-4-strata/
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/INTELLECT-4-Strata/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/INTELLECT-4-Strata/blob/main/LICENSE
+- NOTICE: https://huggingface.co/Xylolabs/INTELLECT-4-Strata/blob/main/NOTICE

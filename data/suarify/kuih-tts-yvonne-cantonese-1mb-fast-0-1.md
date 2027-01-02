@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Kuih TTS Yvonne Cantonese 1 MB Fast 0.1 es un modelo text-to-speech (TTS) en cantones (yue) desarrollado por Suarify, distribuido como un unico archivo ONNX de 992 KB y licenciado bajo CC-BY-4.0. Convierte texto en caracteres chinos (tradicionales o simplificados) en voz femenina de 24 kHz mono, con control de velocidad, tono y rango tonal. Es la variante optimizada de la version 1 MB v0.1, con los mismos pesos pero aproximadamente el doble de rapida en un solo hilo de CPU.
+Kuih TTS Yvonne Cantonese 1 MB Fast 0.1 es un modelo de síntesis de voz (text-to-speech) para cantonés desarrollado por Suarify. Empaqueta una voz femenina completa en un único archivo ONNX de 992 KB y sintetiza audio mono a 24 kHz a partir de caracteres chinos, tanto tradicionales como simplificados. Su propuesta es el despliegue ultraligero: 1,09 millones de parámetros que permiten generar voz en CPU sin GPU.
 
-El modelo pertenece a la familia Kuih TTS y esta pensado para sintesis de voz cantonesa de muy baja huella: 992 KB de pesos, lo que permite ejecutarlo en CPU sin GPU y con un consumo minimo de memoria. La motivacion principal es la velocidad: alcanza 69x tiempo real en un hilo de CPU en un Ryzen 7 7730U, frente a los 32x de la version 1 MB v0.1, manteniendo una calidad de voz practicamente identica (UTMOS22 de 3,12 frente a 3,14).
+La versión Fast mantiene los mismos pesos que la v0.1 y su objetivo es la velocidad de inferencia. Según la model card, procesa 69 veces el tiempo real en un solo hilo de CPU (Ryzen 7 7730U), frente a 32x de la v0.1 y 22x de la variante de 9 MB. La calidad subjetiva (UTMOS22) apenas cambia: 3.12 frente a 3.14.
 
-Para desarrolladores e investigadores es relevante porque demuestra que un TTS de un idioma de nicho como el canton puede comprimirse a menos de 1 MB con calidad util, lo que abre la puerta a despliegues en navegador, dispositivos embebidos o sistemas sin GPU.
+Es relevante para aplicaciones de voz en dispositivos con recursos limitados (móviles, navegadores, Raspberry Pi) donde el idioma sea cantonés y no se requiera una voz multilingüe ni control prosódico avanzado. La inferencia se hace con ONNX Runtime y un frontend basado en el vocabulario de Kokoro v1.1 y en la conversión a jyutping con ToJyutping.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de sintesis acustica (detalle interno no disponible) con modulos de texto y sonido, pesos empaquetados en 8 bits (sonido) y mayoritariamente 4 bits (texto) |
-| Parametros totales | 1,09 M (0,57 M en la parte de sonido y 0,52 M en la de texto) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Empaquetado en 8 bits (sonido) y 4 bits (texto) segun la model card |
-| Idiomas soportados | yue (canton) |
-| Licencia | CC-BY-4.0 (codigo de runtime: Apache-2.0) |
-| Formato de pesos | ONNX (un unico archivo de 992 KB) |
-| Frecuencia de muestreo | 24 kHz mono |
-| Entrada | `input_ids` int64 [1,T] con IDs del vocabulario Kokoro v1.1, mas parametros `speed`, `pitch` y `range` float32 |
-| Salida | Audio WAV a 24 kHz mono |
+| Arquitectura | Red de texto a voz con parte de texto y parte de sonido separadas (detalles completos no disponibles; frontend basado en el vocabulario de Kokoro v1.1) |
+| Parametros totales | 1,09 M (parte de sonido: 0,57 M; parte de texto: 0,52 M) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | Pesos empaquetados a 8 bits (sonido) y mayoritariamente 4 bits (texto), despaquetados al cargar |
+| Idiomas soportados | Cantonés (yue) |
+| Licencia | CC-BY-4.0 (el código de runtime es Apache-2.0) |
+| Formato de pesos | ONNX (archivo único de 992 KB) |
+
+Otros datos: salida de audio mono a 24 kHz; entradas de control `speed`, `pitch` (semitonos) y `range` (movimiento de tono); el tamaño del repositorio en Hugging Face aparece como 0.0 GB en los metadatos.
 
 ## Arquitectura y entrenamiento
 
-La model card describe un diseno dividido en dos partes. La parte de sonido (0,57 M de pesos) parte de Yvonne 1 MB y se adapto a esta voz con unas 600 lineas leidas usando la variante de 9 MB como referencia. La parte de texto (0,52 M de pesos) aprendio despues del modelo de 9 MB el timing, la altura tonal y las caracteristicas acusticas a partir de 6.000 lineas. Los pesos se empaquetan en 8 bits para la parte de sonido y mayoritariamente en 4 bits para la de texto, y se desempaquetan una sola vez al cargar el archivo.
+El modelo sigue un esquema de dos partes. La parte de sonido (0,57 M de parámetros) partió de la voz Yvonne 1 MB de la variante Singlish y se trasladó a esta voz cantonesa con unas 600 líneas leídas por la variante de 9 MB. Después, la parte de texto (0,52 M de parámetros) aprendió el timing, el tono y las características del modelo de 9 MB a partir de 6.000 líneas. Los pesos se empaquetan a 8 bits en la parte de sonido y mayoritariamente a 4 bits en la de texto, y se despaquean una sola vez al cargar el archivo.
 
-La optimizacion "Fast" se basa en reducir aritmetica en la parte de sonido: sustituye 64 ondas sinusoidales por una unica formula cerrada y emplea una transformada de Fourier en dos pasos. La entrada se tokeniza con el vocabulario de Kokoro v1.1 desde el directorio `frontend/`, requiriendo conversion de caracteres con OpenCC y romanizacion a jyutping con ToJyutping. El audio de profesor procede de OmniVoice (`k2-fsa/OmniVoice`) y la comprobacion de calidad con SenseVoiceSmall (FunAudioLLM); el texto de entrenamiento es el corpus `leeduckgo/cantonese-life-scenarios-corpus` (CC-BY-4.0).
+La versión Fast no introduce un modelo distinto: realiza la misma síntesis con menos aritmética, sustituyendo 64 ondas sinusoidales por una fórmula cerrada y empleando una transformada de Fourier en dos pasos. Como datos de entrenamiento se cita el corpus de escenarios cotidianos en cantonés `leeduckgo/cantonese-life-scenarios-corpus` (CC-BY-4.0), con audio de tipo teacher de OmniVoice (`k2-fsa/OmniVoice`). El idioma se convierte a jyutping con ToJyutping y la conversión de escritura se hace con OpenCC. No se documenta uso de RLHF ni de DPO.
 
 ## Capacidades
 
-- Sintesis de voz en canton (yue) a partir de texto en caracteres chinos, tanto tradicionales como simplificados.
-- Voz femenina ("Yvonne") en un unico archivo ONNX de 992 KB.
-- Control de velocidad mediante el parametro `speed` (1 = normal, mayor = mas rapido).
-- Control de tono mediante `pitch` (semitonos arriba o abajo; por defecto 0).
-- Control de rango tonal mediante `range` (1 = normal, 0,5 = mas plano, 1,5 = mas vivo).
-- Ejecucion en CPU sin GPU, con inferencia en un solo hilo.
-- No incluye tool calling, agentes, vision, audio de entrada ni razonamiento multimodal.
+- Síntesis de voz femenina en cantonés a partir de texto en caracteres chinos, tradicionales o simplificados.
+- Salida de audio mono a 24 kHz.
+- Control de velocidad de habla mediante el parámetro `speed` (1 = normal, >1 más rápida).
+- Control de tono mediante `pitch`, en semitonos arriba o abajo (por defecto 0).
+- Control del movimiento de tono mediante `range` (1 = normal, 0,5 = más plano, 1,5 = más vivo).
+- Dependencia de un frontend externo para convertir texto a jyutping y a identificadores del vocabulario de Kokoro v1.1 (`frontend/`).
+- No soporta otros idiomas, y la model card no menciona clonación de voz, emoción explícita, streaming ni SSML.
 
 ## Casos de uso
 
-- Generacion de locuciones para contenido en canton: sintetizar narraciones o guiones a 24 kHz mono con velocidad ajustable, adecuado porque el modelo ocupa menos de 1 MB y corre en CPU.
-- Sistemas de atencion al cliente en canton: producir respuestas habladas de agente virtual sobre frases de uso frecuente, aprovechando la velocidad de 69x tiempo real en un hilo de CPU.
-- Anuncios y avisos en transporte publico o comercios: generar mensajes pregrabados en canton con variaciones de tono y rango tonal, util por el tamano reducido para despliegue en dispositivos sin GPU.
-- Prototipado de interfaces de voz en navegador o aplicaciones web: el peso de 992 KB facilita cargar el ONNX en clientes ligeros, aunque la velocidad en navegador no se ha medido.
-- Doblaje y accesibilidad para contenido en canton: convertir subtitulos o guiones en pistas de voz femenina de 24 kHz mono, con control de velocidad para sincronizar con video.
-- Integracion en pipelines en servidor: instalar `onnxruntime soundfile numpy opencc-python-reimplemented ToJyutping` y ejecutar `synth.py` como script de linea de comandos para procesar lotes de frases previamente cacheables.
-- Investigacion en TTS de bajo recursos para idiomas minoritarios: servir de base para fine-tuning o comparativa de tecnicas de empaquetado de pesos a 4 y 8 bits.
+- **Avisos y anuncios en transporte o comercio local**: con 69x de tiempo real en un solo hilo de CPU, se puede generar un audio para cada mensaje en un dispositivo embebido (altavoz de parada, mostrador de tienda) sin depender de un servidor en la nube. El archivo de 992 KB cabe en cualquier memoria flash.
+- **Lectura de notificaciones en cantonés en aplicaciones móviles**: la voz única permite usar el modelo como voz del sistema o de accesibilidad para usuarios que leen en cantonés, generando la frase en el propio dispositivo a partir de texto que la aplicación ya muestra.
+- **Audiolibros o microrrelatos de frases cortas**: para contenidos donde cada fragmento dura pocos segundos, el throughput alto compensa la calidad limitada (UTMOS22 de 3,12); las frases breves son, eso sí, el punto débil declarado por el autor.
+- **Prototipado de interfaces de voz**: un desarrollador puede integrar el ONNX en un navegador o en un proceso Python y obtener una voz de referencia en minutos, dada la instalación mínima (onnxruntime, soundfile, numpy, opencc y ToJyutping).
+- **Pruebas de calidad de ASR**: el propio autor usa el modelo como fuente sintética para medir una comprobación ASR (SenseVoice); sirve para generar corpus de evaluación en cantonés de forma reproducible.
+- **Locución automática de pruebas y demos internas**: en equipos que desarrollan un asistente conversacional en cantonés, esta voz ocupa poco y permite escuchar el flujo completo de diálogo antes de contratar una voz de mayor calidad.
+- **Sistemas sin conexión en Raspberry Pi y similares**: la inferencia solo en CPU con un pico de memoria mínimo lo hace apto para equipos sin GPU, con marcas de tiempo pregeneradas o generación on the fly.
 
 ## Benchmarks y rendimiento
 
-Resultados de calidad y velocidad publicados en la model card, sobre 125 lineas de canton no usadas en entrenamiento:
+Resultados declarados por el autor, medidos sobre 125 líneas en cantonés no usadas en entrenamiento. La comprobación de inteligibilidad se ejecutó sobre la versión Fast; la v0.1 comparte los mismos pesos.
 
 | Metrica | 1 MB Fast 0.1 | 1 MB v0.1 | 9 MB |
 |---|---|---|---|
 | UTMOS22 (naturalidad, 1-5) | 3,12 | 3,14 | 3,19 |
-| Coincidencia de voz con el 9 MB (1 = misma) | 0,93 | 0,93 | 1 |
-| Lineas entendidas por SenseVoice (error de caracteres <= 35 %) | 118 de 125 | no ejecutado | 110 de 125 |
-| Error medio de caracteres en las mismas lineas | 13 % | no ejecutado | 19 % |
+| Coincidencia de voz con el 9 MB (1 = igual) | 0,93 | 0,93 | 1 |
+| Líneas comprendidas por SenseVoice (error de carácter ≤ 35 %) | 118 de 125 | no ejecutado | 110 de 125 |
+| Error de carácter medio, mismas líneas | 13 % | no ejecutado | 19 % |
 | Velocidad, 1 hilo de CPU (Ryzen 7 7730U) | 69x tiempo real | 32x | 22x |
-| Tamano de archivo | 992 KB | 985 KB | 9,3 MB |
+| Tamano del archivo | 992 KB | 985 KB | 9,3 MB |
 
-Las puntuaciones UTMOS dependen de las lineas de prueba, por lo que solo son comparables dentro de esta tabla. La velocidad en navegador no se ha medido.
+El autor advierte de que UTMOS mide calidad de sonido, no acento ni tonos, y que las puntuaciones dependen de las líneas de test, por lo que solo deben compararse dentro de esta tabla. La velocidad en navegador no se ha medido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo corre en CPU con 992 KB de pesos; el consumo de memoria del runtime ONNX no esta cuantificado en la informacion disponible.
-- GPU recomendadas: no disponible; no se requiere GPU.
-- Consumer GPU: no aplica, el modelo esta disenado para ejecutarse en CPU.
-- CPU de referencia: Ryzen 7 7730U, 1 hilo, alcanzando 69x tiempo real.
-- Opciones de despliegue: ONNX Runtime (libreria `onnxruntime`), con script `synth.py` del autor; dependencias `onnxruntime soundfile numpy opencc-python-reimplemented ToJyutping`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: 69x tiempo real en 1 hilo de CPU (Ryzen 7 7730U); latencia absoluta no disponible.
+- VRAM: no se necesita GPU; la inferencia es en CPU con ONNX Runtime y el tamaño del modelo es de 992 KB, con una huella de memoria del orden de megabytes, no gigabytes.
+- GPU recomendadas: grafía no disponible; el diseño está orientado a CPU.
+- ¿Cabe en GPU de consumo? Sí, en cualquier GPU, aunque no es el caso de uso previsto.
+- Despliegue: ONNX Runtime (Python), con `onnxruntime`, `soundfile`, `numpy`, `opencc-python-reimplemented` y `ToJyutping`; no se documentan empaquetados para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Throughput medido: 69x tiempo real con 1 hilo de CPU en Ryzen 7 7730U. No hay datos de latencia de primera muestra ni de rendimiento en navegador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Idioma | Calidad | Velocidad (1 hilo CPU) | Licencia |
 |---|---|---|---|---|---|
-| Kuih TTS Yvonne Cantonese 1 MB Fast 0.1 | 1,09 M | no disponible | UTMOS22 3,12; 69x tiempo real en 1 hilo de CPU | CC-BY-4.0 | Hugging Face (ONNX, 992 KB) |
-| Kuih TTS Yvonne Cantonese 1 MB v0.1 | no disponible (mismos pesos) | no disponible | UTMOS22 3,14; 32x tiempo real | no disponible en la informacion | Hugging Face |
-| Kuih TTS Yvonne Cantonese 9 MB v0.1 | no disponible | no disponible | UTMOS22 3,19; 22x tiempo real; 110 de 125 lineas entendidas | no disponible en la informacion | Hugging Face |
-| OmniVoice (`k2-fsa/OmniVoice`) | no disponible | no disponible | no disponible (usado como profesor) | no disponible | GitHub / Hugging Face |
+| Kuih TTS Yvonne Cantonese 1 MB Fast 0.1 | 1,09 M | Cantonés | UTMOS22 3,12 | 69x tiempo real | CC-BY-4.0 |
+| Kuih TTS Yvonne Cantonese 1 MB v0.1 | 1,09 M | Cantonés | UTMOS22 3,14 | 32x tiempo real | CC-BY-4.0 |
+| Kuih TTS Yvonne Cantonese 9 MB v0.1 | no disponible | Cantonés | UTMOS22 3,19 | 22x tiempo real | CC-BY-4.0 |
 
-La comparativa se limita a la propia familia Kuih TTS; no se dispone de datos de otros modelos TTS en canton en la informacion proporcionada.
+No se dispone de datos en la información proporcionada para comparar con otros modelos TTS en cantonés de terceros; no se inventan cifras. Frente a sus dos hermanos, la versión Fast sacrifica 0,02 y 0,07 puntos de UTMOS22 a cambio de duplicar la velocidad respecto a la v0.1.
 
 ## Limitaciones y advertencias
 
-- Solo habla canton (yue); no soporta otros idiomas.
-- Las frases cortas y las palabras poco frecuentes pueden salir poco claras.
-- Las puntuaciones de calidad provienen de evaluacion automatica (UTMOS22 y SenseVoice), no de una prueba de escucha humana.
-- UTMOS mide calidad de sonido, no acento ni tonos.
-- La velocidad en navegador no se ha medido.
-- La licencia CC-BY-4.0 obliga a mantener la atribucion al usar o compartir el modelo; el codigo de runtime es Apache-2.0.
-- El modelo es una instantanea con 0 descargas y 0 likes en Hugging Face en el momento de la consulta; no se documenta soporte de la comunidad.
-- No se dispone de datos sobre sesgos de la voz ni sobre robustez frente a entradas fuera de dominio.
+- Solo habla cantonés; no admite otros idiomas.
+- Las frases cortas y las palabras poco frecuentes pueden salir confusas.
+- Las puntuaciones de calidad proceden de una métrica automática (UTMOS22 y SenseVoice), no de una prueba de escucha humana.
+- La inteligibilidad medida es del 13 % de error de carácter medio y 118 de 125 líneas comprendidas; el riesgo de pronunciación incorrecta es real y debe validarse en el dominio de uso.
+- Licencia CC-BY-4.0 por el texto de entrenamiento: es obligatorio mantener la atribución al usar o compartir el modelo. El código de runtime es Apache-2.0.
+- El modelo se entrega tal cual ("AS IS"), sin garantía ni responsabilidad por parte de Suarify.
+- Requiere un frontend externo (`frontend/`) para la conversión de texto a identificadores; no es un modelo autocontenido en cuanto a preprocesado lingüístico.
+- El repositorio aparece con 0 descargas y 1 like, creado el 30 de diciembre de 2026: conviene verificar la replicabilidad de las cifras antes de usarlo en producción.
+- No hay medidas de rendimiento en navegador ni datos de latencia en dispositivos de gama baja distintos del Ryzen 7 7730U.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Suarify/kuih-tts-yvonne-cantonese-1mb-fast-0.1
-- Modelo 1 MB v0.1: https://huggingface.co/Suarify/kuih-tts-yvonne-cantonese-1mb-v0.1
-- Modelo 9 MB: https://huggingface.co/Suarify/kuih-tts-yvonne-cantonese-9mb-v0.1
-- Modelo relacionado (Singlish 1 MB): https://huggingface.co/Suarify/kuih-tts-yvonne-singlish-1mb-v0.2
-- Repositorio GitHub: https://github.com/suarify/kuih-tts
-- Corpus de entrenamiento: `leeduckgo/cantonese-life-scenarios-corpus`
-- Reproductor de muestras: https://huggingface.co/Suarify/kuih-tts-yvonne-cantonese-1mb-fast-0.1/resolve/main/samples/01.wav (y siguientes hasta 10.wav)
+- Modelo en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yvonne-cantonese-1mb-fast-0.1
+- Variante 1 MB v0.1: https://huggingface.co/Suarify/kuih-tts-yvonne-cantonese-1mb-v0.1
+- Variante de 9 MB: https://huggingface.co/Suarify/kuih-tts-yvonne-cantonese-9mb-v0.1
+- Voz base Singlish 1 MB v0.2: https://huggingface.co/Suarify/kuih-tts-yvonne-singlish-1mb-v0.2
+- Repositorio de runtime y términos: https://github.com/suarify/kuih-tts
+- Corpus de entrenamiento: `leeduckgo/cantonese-life-scenarios-corpus` (CC-BY-4.0)
+- Audio teacher: `k2-fsa/OmniVoice`; comprobación ASR: SenseVoiceSmall (FunAudioLLM)

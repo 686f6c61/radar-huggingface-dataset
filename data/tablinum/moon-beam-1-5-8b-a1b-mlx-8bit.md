@@ -2,119 +2,102 @@
 
 ## Resumen
 
-Moon-Beam 1.5 (8B-A1B) es un modelo de lenguaje de arquitectura mixta de expertos (MoE) desarrollado por el usuario tablinum, publicado como vista previa (Preview) con la etiqueta de versión `GRPO-R3`. Cuenta con 7,89 mil millones de parámetros totales y aproximadamente 1.000 millones de parámetros activos por token, y se construye a partir del checkpoint abierto Moon-Beam 1.0 (`merged-r2`). La ficha corresponde concretamente al build en formato MLX de 8 bits con agrupación g64 para Apple Silicon, de 8,88 GB.
+Moon-Beam 1.5 (8B-A1B) es un modelo de lenguaje de pesos abiertos de tipo mezcla de expertos (MoE) desarrollado por tablinum, publicado en estado de vista previa (`GRPO-R3`). Parte del checkpoint base Moon-Beam 1.0 (`merged-r2`) y mantiene una arquitectura híbrida denominada `bailing_hybrid`, con 7,89B parámetros totales y aproximadamente 1B de parámetros activos por token, repartidos en 18 capas KDA y 6 capas MLA.
 
-El modelo utiliza una arquitectura híbrida denominada `bailing_hybrid`, compuesta por 18 capas KDA y 6 capas MLA, con 128 expertos enrutados (top-8) más un experto compartido. Está orientado a generación de texto y conversación, con capacidades destacadas de razonamiento de múltiples pasos mediante mecanismos propios como `RalphLoop` y `AdaptiveSwarm`, además de decodificación especulativa con una cabeza MTP en la capa 24.
+Esta ficha corresponde específicamente a la build MLX de 8 bits con grupo de 64 (`MLX 8-bit g64`) para Apple Silicon, de 8,88 GB. La versión de 8 bits convive con otras variantes del mismo modelo (BF16, GGUF con cabezal MTP, FP8 y MLX Beam Mix de 4/8 bits), lo que facilita desplegarlo en distintos entornos de hardware sin cambiar de familia.
 
-Su relevancia se debe a que combina un modelo MoE de tamaño medio con optimizaciones de eficiencia en razonamiento (un 31% menos de tokens en respuestas típicas respecto a la versión 1.0), y ofrece distribuciones nativas para hardware Apple mediante MLX. La licencia MIT facilita su uso comercial y su integración en flujos de trabajo locales.
+Su relevancia actual radica en que combina un MoE de ~8B totales con solo ~1B activos (inferencia barata), una ventana de contexto amplia y funciones orientadas a agentes, como `Adaptive Swarm` (múltiples candidatos con verificación en navegador y votación) y `RalphLoop`, además de decodificación especulativa con un cabezal MTP en las variantes GGUF. Es un modelo en inglés, con licencia MIT, orientado a generación de texto y conversación, y todavía en fase de vista previa pública.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `bailing_hybrid` (hibrida MoE: 18 capas KDA + 6 capas MLA) |
-| Parametros totales | 7,89 mil millones |
-| Parametros activos | ~1.000 millones por token (128 expertos enrutados top-8 + 1 experto compartido) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 8 bits (g64) en esta ficha; el ecosistema ofrece BF16, FP8 block-128 y GGUF (Q8_0 hasta 1 bit curado) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Mezcla de expertos híbrida (`bailing_hybrid`): 18 capas KDA + 6 capas MLA, 128 expertos enrutados (top-8) + 1 experto compartido |
+| Parametros totales | 7,89B (según model card; el recuento de parámetros del Hub no está verificado) |
+| Parametros activos | ~1B por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MLX 8-bit g64 (esta build); existen BF16, FP8 Block-128, GGUF (Q8_0 hasta LB3-IQ1_S-Ultra-Healed) y MLX Beam Mix 4b/8b |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | MLX en safetensors (8,88 GB; repositorio de 8,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una mezcla de expertos híbrida denominada `bailing_hybrid`. Integra 18 capas KDA (del inglés *key-value delta attention*) y 6 capas MLA (atención multi-cabeza latente), con 128 expertos enrutados seleccionados top-8 por token, más un experto compartido que actúa en cada paso. La cuantización de este repositorio es de 8 bits con tamaño de grupo 64 sobre pesos en formato MLX, lo que reduce el checkpoint a 8,88 GB.
+El modelo emplea una arquitectura híbrida de mezcla de expertos (`bailing_hybrid`) que alterna 18 capas KDA y 6 capas MLA, con 128 expertos enrutados mediante top-8 más un experto compartido. Con 7,89B parámetros totales y ~1B activos por token, el coste computacional por token es propio de un modelo de ~1B pese a la capacidad representacional de un ~8B. Se construyó a partir del checkpoint liberado Moon-Beam 1.0 (`merged-r2`).
 
-El entrenamiento parte del modelo base Moon-Beam 1.0 (`merged-r2`) y aplica una cadena de optimizaciones documentada en la model card: SFT (con variante `ScopeA`, `Wave-1` y `SFT-W2`) seguida de RL con GRPO y DAPO (`GRPO-R1`, `GRPO-R2` y `GRPO-R3`). La versión incluida en esta ficha es `GRPO-R3`. El modelo incorpora decodificación especulativa mediante una cabeza MTP (multi-token prediction) en la capa 24, con un borrador de 0,55 GB. También se describe el mecanismo `Lite-Beam v3` como una escalera de precisión bit-exacta con suavizado PO2 y curado de expertos a 1 bit.
+El checkpoint de vista previa corresponde a la fase denominada `GRPO-R3`, entrenada con GRPO (refuerzo con retroalimentación preferente). La model card reporta una reducción del 31% en tokens por respuesta típica frente a Moon-Beam 1 (mediana de 617 frente a 894) y de 11,488 frente a 16,397 tokens por pregunta en ejecuciones de enjambre. También incluye mejoras específicas de cuantización (Lite-Beam v3, con suavizado de puntos de potencia exactos y "saneado" de expertos en 1 bit) y un cabezal de decodificación especulativa MTP en la capa 24 de 0,55 GB, presente en las builds GGUF.
 
 ## Capacidades
 
-- Generación de texto y conversación de múltiples turnos.
-- Razonamiento matemático y resolución de problemas complejos (GSM8K, MATH-500, AIME, HMMT, GPQA Diamond en pruebas del autor).
-- Razonamiento de múltiples pasos mediante el modo `RalphLoop` (bucle de verificación propia).
-- Razonamiento en enjambre mediante `AdaptiveSwarm`, con un promedio de 2,925 llamadas por pregunta.
-- Autoverificación intrínseca (`self-check`): mejora medible de la tasa de acierto tras una pasada de comprobación (por ejemplo, del 67,5% al 76,7% en BF16).
-- Decodificación especulativa con cabeza MTP en capa 24 para acelerar inferencia.
-- Generación eficiente en tokens de razonamiento: mediana de 617 tokens frente a los 894 de la versión 1.0.
-- Soporte multilingüe limitado al inglés.
+- Generación de texto y conversación multi-turno en inglés.
+- Razonamiento matemático y de tipo científico evaluado con MATH-500, AIME 24/26 y GPQA Diamond.
+- Generación de código y prototipos de interfaz (por ejemplo, la demo Orbit Editions produce una tienda funcional con galería, títulos y precios).
+- Modos de razonamiento propios: `RalphLoop` y `Adaptive Swarm` (varias generaciones candidatas, comprobaciones automáticas en navegador y votación).
+- Decodificación especulativa mediante cabezal MTP (disponible en las builds GGUF).
+- Optimizaciones de cuantización agresivas (GGUF hasta 1 bit con "saneado" de expertos mediante Lite-Beam v3).
+- No se documentan capacidades de visión, audio ni tool calling nativo en la información disponible.
 
 ## Casos de uso
 
-- Resolución de problemas matemáticos en entornos educativos o de investigación: el modelo logra un 95,3% en GSM8K y un 85,2% en MATH-500 según los datos del autor, con un consumo reducido de tokens de razonamiento, adecuado para aplicaciones interactivas con latencia sensible.
-- Asistentes conversacionales en dispositivos Apple: al distribuirse en formato MLX 8 bits de 8,88 GB, puede ejecutarse localmente en Macs con Apple Silicon, lo que lo hace apropiado para aplicaciones de chat privadas sin conexión a la nube.
-- Verificación automática de respuestas: el modo `self-check` incrementa la tasa de acierto en tareas difíciles (de 67,5% a 76,7% en BF16), útil en pipelines donde se requiere una segunda pasada para filtrar errores antes de devolver una respuesta.
-- Razonamiento en enjambre (`AdaptiveSwarm`) para tareas complejas: el modelo genera varias llamadas por pregunta con un coste computacional medido (12,06 T FLOPs activos), adecuado para aplicaciones de análisis o planificación que toleran latencia superior a cambio de precisión (79,17% de acierto en el conjunto evaluado por el autor).
-- Integración en flujos de trabajo con hardware cuantizado: la disponibilidad de variantes GGUF (desde Q8_0 hasta 1 bit curado `LB3-IQ1_S-Ultra-Healed`) permite desplegar el modelo en entornos con restricciones de memoria, a costa de reducir la tasa de acierto (del 32,1% inicial al 48,2% tras self-check en la variante más agresiva).
-- Generación de texto conversacional en producción con licencia MIT: la ausencia de restricciones de uso comercial facilita su incorporación en productos propietarios que requieran un modelo local sin dependencias externas.
+- Prototipado web y generación de código front-end: la demo incluida genera una tienda web funcional en 22,6 s en un solo pase (Q4_K_M, RTX 4050 Laptop), útil para maquetas y pruebas de concepto.
+- Agentes con verificación automática: el modo `Adaptive Swarm` lanza hasta cinco candidatos, los ejecuta en un navegador y vota; sirve cuando la corrección del resultado importa más que la latencia (103,8 s frente a 22,6 s en la demo).
+- Razonamiento matemático y científico: los benchmarks reportados con `RalphLoop @ 2K` y `Adaptive Swarm` sobre MATH-500, AIME 24/26 y GPQA Diamond lo orientan a resolver problemas de varias etapas.
+- Desarrollo local en Apple Silicon: la build MLX 8-bit (8,88 GB) se integra en el ecosistema MLX y permite inferencia en Macs con memoria unificada amplia.
+- Experimentación en investigación con RL y prompts de razonamiento: al ser open-weight y MIT, se puede ajustar con GRPO y reproducir los modos RalphLoop y Adaptive Swarm.
+- Evaluación y cuantización extrema en GPU de consumo: las builds GGUF de 2,57 GB (1 bit "saneado") permiten probar el modelo en hardware muy limitado.
+- Asistencia conversacional en inglés: la reducción del 31% en tokens por respuesta (617 de mediana frente a 894) abarata conversaciones largas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de las pruebas del autor en la model card, con `T=1.0, top_p=0.95, top_k=20`:
+La model card menciona evaluaciones en MATH-500, AIME 24/26 y GPQA Diamond con `AdaptiveSwarm` y `RalphLoop @ 2K`, además de pruebas retenidas `RLVR RalphLoop` y `W2-Hard` y una prueba pública de la build `LB3-IQ1_S-Ultra-Healed` (2,57 GB). Sin embargo, no se han publicado en la información disponible las cifras numéricas de esos benchmarks, por lo que no se pueden reproducir en tabla.
 
-| Checkpoint | Single (n=268) | Med Tok | Swarm (n=120) | Swarm FLOP | Ralph (n=120) | Ralph FLOP | W2-Hard (n=80) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Moon-Beam 1.0 (`merged-r2`) | 65,67% | 894 | 75,00% | 17,22 T | — | — | — |
-| Wave-1 SFT `ScopeA` | 71,27% | 676 | 77,50% | 13,72 T | — | — | — |
-| GRPO-R1 | 70,52% | 631 | 80,00% | 14,73 T | 71,67% | 11,66 T | 73,75% |
-| GRPO-R2 | 69,78% | 620 | 76,67% | 13,74 T | 75,83% | 10,77 T | 77,50% |
-| GRPO-R3 (esta Preview) | 69,78% | 617 | 79,17% | 12,06 T | 76,67% | 11,22 T | 80,00% |
+No se han publicado resultados de benchmarks numéricos en la información disponible.
 
-Resultados de referencia adicionales del autor:
-
-| Tarea | Moon-Beam 1.0 | Moon-Beam 1.5 |
-|---|---:|---:|
-| Accuracy (una respuesta, tareas held-out) | 65,7% | 69,8% |
-| Swarm (tareas held-out) | 75,0% | 79,2% |
-| GSM8K | 95,5% | 95,3% |
-| MATH-500 | 86,0% | 85,2% |
-| HMMT Feb 2025 | 52,9% | 52,5% |
-
-Tasa de éxito con autoverificación (`self-check`):
-
-| Variante | Primera respuesta | Tras self-check |
-|---|---:|---:|
-| BF16 | 67,5% | 76,7% |
-| Q4_K_M | 66,1% | 78,6% |
-| LB3-IQ2_XXS | 50,0% | 62,5% |
-| LB3-IQ1_M-Healed | 39,3% | 51,8% |
-| LB3-IQ1_S-Ultra-Healed | 32,1% | 48,2% |
-
-El autor indica que las diferencias son compatibles con ruido de muestreo y que las pruebas públicas de `RalphLoop`, `AdaptiveSwarm` (`MATH-500`, `AIME 24/26`, `GPQA Diamond`) y la prueba de retención de `LB3-IQ1_S-Ultra-Healed` están en curso y se añadirán a la model card cuando finalicen.
+Resultados medidos en demo (no son benchmarks):
+- Generación web en un solo pase: 22,6 s; `Adaptive Swarm` con cinco candidatos, comprobaciones en navegador y votación: 103,8 s (Q4_K_M, llama.cpp b13368, caché KV Q4_0, temperatura 1.0, RTX 4050 Laptop; sin carga de modelo).
+- Tokens por respuesta típica: mediana de 617 frente a 894 en Moon-Beam 1 (-31%); en enjambre, 11,488 frente a 16,397 tokens por pregunta.
 
 ## Requisitos de hardware
 
-- El repositorio MLX 8 bits ocupa 8,88 GB en disco; el requisito de memoria unificada en Apple Silicon se corresponde aproximadamente con ese tamaño más el espacio de la caché KV.
-- Hardware específico: Apple Silicon (requerido por el formato MLX). No se indica compatibilidad con GPU NVIDIA o AMD para esta variante concreta.
-- El tamaño del repo es de 8,9 GB, por lo que no cabe en GPUs consumer de gama baja (por ejemplo, 8 GB de VRAM) en esta cuantización; cabe en chips Apple con ≥16 GB de memoria unificada.
-- Para otras plataformas, la model card ofrece variantes GGUF (2,57–15,80 GB) y FP8 (8,43 GB) que permiten desplegarse con herramientas como llama.cpp o vLLM (no se detalla en la información proporcionada qué motor concreto soporta cada formato).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Opciones de despliegue: librería MLX (formato de esta ficha); para otras distribuciones, la model card enlaza las variantes BF16, FP8 y GGUF.
+- Build MLX 8-bit (esta ficha): 8,88 GB de pesos; en Macs con memoria unificada se recomienda al menos 12–16 GB de memoria total para cubrir pesos, caché KV y sistema.
+- Alternativa MLX Beam Mix 4b/8b: 4,93 GB de pesos (expertos en 4 bits, atención/embeddings en 8 bits), apta para Macs con 8–16 GB de memoria unificada.
+- Alternativa GGUF: desde 2,57 GB (1 bit "saneado") hasta 15,80 GB (Q8_0); la demo se ejecutó con Q4_K_M en una RTX 4050 Laptop.
+- BF16 completo: 15,81 GB, propio de GPU de 24 GB o superiores (RTX 3090/4090 dentro de datos de modelo; no confirmado en la info).
+- FP8 Block-128: 8,43 GB, diseñado para GPUs Hopper/Blackwell (H100, etc.).
+- Opciones de despliegue: MLX (Apple Silicon) para esta build; llama.cpp para GGUF; no se documentan recetas de vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput: sin datos oficiales; en la demo descrita, 22,6 s en un pase para una tienda web (Q4_K_M, RTX 4050 Laptop), sin medir tokens/s.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la información proporcionada modelos de referencia comparables directamente. La model card menciona `inclusionAI/Ling-3.0-tiny-fp8` únicamente como referencia del layout FP8 (con 0 tensores faltantes o extra), no como comparativa de rendimiento.
+| Modelo | Parametros | Activos | Contexto | Licencia | Formatos | Estado |
+|---|---|---|---|---|---|---|
+| Moon-Beam 1.5 8B-A1B (esta build MLX 8-bit) | 7,89B | ~1B | No disponible | MIT | MLX, BF16, FP8, GGUF | Vista previa (`GRPO-R3`) |
+| Moon-Beam 1.0 (`merged-r2`) | ~8B | ~1B | No disponible | MIT (según repositorio base) | BF16 y otros | Checkpoint base |
+| inclusionAI/Ling-3.0-tiny (referido por layout FP8) | No disponible | No disponible | No disponible | No disponible | FP8 Block-128 | Referencia de compatibilidad de layout |
+| Otros MoE de ~8B activos ~1B | No disponible | No disponible | No disponible | No disponible | No disponible | No se documenta comparación en la info |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Moon-Beam 1.5 8B-A1B (esta ficha) | 7,89B totales, ~1B activos | no disponible | MIT | MLX 8 bits, BF16, FP8, GGUF |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+La comparativa se limita a las variantes de la propia familia y a Ling-3.0-tiny, que se menciona únicamente como referencia de disposición de tensores FP8.
 
 ## Limitaciones y advertencias
 
-- Estado de vista previa (Preview Release): las pruebas públicas de benchmark están en curso y los resultados completos aún no se han publicado en la model card.
-- Los datos de evaluación provienen del autor y las variaciones de precisión entre checkpoints (por ejemplo, 69,78% frente a 71,27%) son compatibles con ruido de muestreo, por lo que deben interpretarse con cautela.
-- Solo soporta inglés, lo que limita su uso en aplicaciones en castellano u otros idiomas.
-- La longitud de contexto no está documentada en la información disponible, lo que dificulta dimensionar la caché KV y los costes de memoria.
-- Riesgo de alucinación presente, como en cualquier modelo de lenguaje; las tareas de razonamiento requieren mecanismos adicionales (self-check, modo RalphLoop) para mejorar la fiabilidad.
-- La cuantización agresiva a 1 bit reduce drásticamente la tasa de acierto (32,1% inicial en `LB3-IQ1_S-Ultra-Healed`), por lo que no es adecuada para tareas que exigent precisión.
-- Las variantes de menor tamaño en el ecosistema GGUF requieren comprobar su compatibilidad con el motor de despliegue deseado.
-- La licencia MIT permite uso comercial sin restricciones declaradas, pero el modelo está marcado como preview y su ecosistema de herramientas y documentación puede cambiar.
+- Modelo en estado de vista previa pública (`GRPO-R3`): la API, los pesos y el comportamiento pueden cambiar.
+- Solo inglés: la model card declara `en` y no documenta soporte multilingüe.
+- Sin cifras de benchmarks numéricos publicadas en la información disponible, pese a mencionarse evaluaciones; la validación independiente está pendiente.
+- No se documenta longitud de contexto; es un parámetro crítico para aplicaciones de contexto largo y debe confirmarse antes de producción.
+- Licencia MIT: permite uso comercial, pero los archivos base y la model card no incluyen garantías ni declaraciones de evaluación de seguridad.
+- Las variantes GGUF de 1 bit ("Ultra-Healed") modifican los expertos y pueden degradar calidad; se recomienda validar tareas concretas.
+- La cuantización 8-bit g64 de MLX está pensada para Apple Silicon; en otras plataformas debe usarse BF16, FP8 o GGUF.
+- Las etiquetas de razonamiento de los modos RalphLoop/Adaptive Swarm requieren que el servidor admita las etiquetas think si se aplica plantilla de chat.
+- No se documenta función de tool calling ni capacidades de visión/audio; no deben asumirse.
+- Las medidas de latencia de la demo corresponden a un entorno concreto (Q4_K_M, llama.cpp b13368, RTX 4050 Laptop) y no son extrapolables.
 
 ## Enlaces
 
-- [tablinum/Moon-Beam-1.5-8B-A1B-MLX-8bit](https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B-MLX-8bit)
-- [tablinum/Moon-Beam-1.5-8B-A1B (BF16)](https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B)
-- [tablinum/Moon-Beam-1.5-8B-A1B-GGUF](https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B-GGUF)
-- [tablinum/Moon-Beam-1.5-8B-A1B-FP8](https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B-FP8)
-- [tablinum/Moon-Beam-1.5-8B-A1B-MLX](https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B-MLX)
-- [tablinum/Moon-Beam-8B-A1B (modelo base 1.0)](https://huggingface.co/tablinum/Moon-Beam-8B-A1B)
+- Hugging Face (esta build): https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B-MLX-8bit
+- Versión BF16: https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B
+- Versión GGUF: https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B-GGUF
+- Versión FP8: https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B-FP8
+- Versión MLX Beam Mix: https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B-MLX
+- Modelo base Moon-Beam 1.0: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
+- Demo Orbit Editions (vídeo): https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B/resolve/main/assets/orbit-editions.mp4
+- Resultados de la demo (CSV): https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B/resolve/main/assets/orbit-editions-votes.csv

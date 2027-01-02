@@ -63,11 +63,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Intelligence Beyond Any One Model | vLLM Semantic Router",
-      "url": "https://vllm-sr.ai/",
-      "snippet": "We introduce vLLM Semantic Router, a signal-driven decision routing framework for Mixture-of-Modality deployments that composes …"
-    }
-  ]
+  "sources": []
 }

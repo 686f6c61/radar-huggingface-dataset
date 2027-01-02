@@ -2,82 +2,114 @@
 
 ## Resumen
 
-HexaDragon-8GB-Qwen4-35B-A3B-Chiseled-Snapdragon es un repositorio publicado en Hugging Face por el usuario RagingGirlAI el 29 de diciembre de 2026. El nombre indica que se trata de una variante derivada de un modelo de la familia Qwen con arquitectura MoE de 35B parametros totales y aproximadamente 3B parametros activos (sufijo A3B), optimizada para ocupar unos 8 GB de memoria mediante cuantizacion agresiva o poda ("8GB", "Chiseled"). El resto del nombre ("HexaDragon", "Snapdragon") sugiere una mezcla o fusion personalizada, aunque no hay informacion publicada en el repositorio que lo confirme.
+HexaDragon-8GB-Qwen4-35B-A3B-Chiseled-Snapdragon es una cuantización extrema del modelo base WarCollarIndustries/Qwen4-35B-A3B-Chiseled, un Qwen4 de arquitectura MoE de 35 000 millones de parámetros (con 3 000 millones activos, segun la nomenclatura A3B del propio nombre) afinado por WarCollarIndustries para reducir el numero de tokens generados y publicado sin censura ("abliterated"). La ficha corresponde al build `RSI8-52`, desarrollado por RagingGirlAI mediante un proceso de mejora recursiva (RSI) automatizada en el que un agente ha generado y evaluado 520 variantes de compresión.
 
-La ficha se ha elaborado exclusivamente con los metadatos disponibles en Hugging Face: identificador, autor, fecha de creacion, numero de descargas (0) y likes (2). No hay model card, pipeline declarado, licencia ni idiomas indicados, por lo que la mayoria de datos tecnicos se marcan como no disponibles. Es relevante ahora porque ejemplifica una tendencia creciente: variantes comunitarias de modelos MoE comprimidas para ejecutarse en GPU de consumo con 8 GB de VRAM, aunque sin documentacion que permita validar su calidad o procedencia.
+El objetivo es permitir la inferencia de un modelo de 35B en un portátil con 8 GB de RAM, en concreto equipos Snapdragon X con NPU Hexagon y Linux arm64: la versión publicada ocupa 3,0 GiB de RAM en reposo y 3,15 GiB con un prompt de 32 768 tokens, con una velocidad medida de 25,7 tokens por segundo en escritura. Para lograrlo, el repo (26,1 GB) mantiene en SSD una tabla de n-gramas de 11,5 GB y los expertos enrutados (el 92 % del archivo principal), de modo que solo unos 976 MB residen en RAM a la vez.
+
+Su relevancia actual radica en que combina tres tendencias: cuantización agresiva guiada por búsqueda automática, decodificación especulativa basada en MTP y n-gramas, y despliegue on-device sobre NPU. La pérdida de calidad declarada frente al original de 8 bits es del 2,4 % en 32 textos de evaluación externos y el 89 % de sus siguientes tokens coinciden con los del original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida del sufijo A3B del nombre; no confirmada en el repositorio) |
-| Parametros totales | 35B (inferidos del nombre; no confirmados) |
-| Parametros activos | aproximadamente 3B (inferidos del sufijo A3B; no confirmados) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el nombre sugiere un objetivo de 8 GB, sin detallar el esquema) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Arquitectura | MoE transformer (Qwen4 MoE) con MTP para decodificacion especulativa; cuantizacion adaptativa "chiseled" |
+| Parametros totales | 20 480 458 752 segun metadatos del Hub; la model card y el nombre del repo indican 35B (A3B: 3B activos) |
+| Parametros activos | A3B segun la nomenclatura del modelo; cifra exacta no disponible |
+| Longitud de contexto | 131 072 tokens (objetivo declarado); medido con prompt de 32 768 tokens |
+| Tipos de cuantizacion | GGUF cuantizado de forma adaptativa por capas/expertos (bits de expertos determinados por calculo); versiones de 8 GB, 16 GB y 32 GB |
+| Idiomas soportados | Ingles y chino (en, zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF, con tabla de n-gramas externa de 11,5 GB y binarios de motor en `/engine-(OS)` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en el repositorio. Por el nombre del identificador, se infiere una arquitectura de mezcla de expertos (MoE) con 35B parametros totales y unos 3B activos por token, presumiblemente derivada de un modelo Qwen base. El termino "Chiseled" sugiere poda estructurada o cuantizacion selectiva destinada a reducir el peso a 8 GB, y "Snapdragon" podria referirse a una ejecucion orientada a hardware Qualcomm o a una fusion con otro modelo, pero no hay evidencia documental que respalde ninguna de estas interpretaciones.
+El modelo es una cuantizacion del Qwen4-35B-A3B Chiseled de WarCollarIndustries, un Qwen4 MoE "abliterated" y reajustado para emitir menos tokens. Sobre esa base, RagingGirlAI aplica una compresion "chiseled" obtenida por busqueda automatizada: un agente de IA construye versiones, mide su distancia KL respecto al original de 8 bits y aprende de los resultados, con 520 builds generados y el `RSI8-52` seleccionado como el mas reciente publicado (31 de diciembre de 2026). Solo cambia la compresion; los pesos subyacentes no se reentrenan.
 
-No hay datos sobre el numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. Tampoco se indica si el repositorio contiene pesos completos, adaptadores LoRA o cuantizaciones GGUF.
+La innovacion tecnica principal es la gestion en dos niveles: los expertos enrutados (92 % del archivo principal) y una tabla de n-gramas de 11,5 GB viven en SSD y se leen bajo demanda, de modo que solo unos 976 MB de expertos estan en RAM simultaneamente. El tag `mtp` indica soporte de Multi-Token Prediction, usado junto con la tabla de n-gramas para decodificacion especulativa. El motor HexaDragon (v1.1) explota ademas la NPU Hexagon de los Snapdragon X y la ruta arm64/Linux. No se dispone de datos sobre el dataset de entrenamiento original, el numero de tokens vistos ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto: presumible, al tratarse de un modelo de lenguaje derivado de Qwen, aunque no documentada.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto y razonamiento en ingles y chino, con modo de pensamiento segun la familia Qwen4 (etiquetas think en el formato de chat).
+- Generacion de codigo: la model card reporta el 92,0 % de coincidencia de siguiente token con el original en la categoria de codigo, la mas alta de sus evaluaciones.
+- Entrada de imagen y texto (`pipeline_tag: image-text-to-text`), aunque la model card no detalla el alcance multimodal.
+- Decodificacion especulativa con MTP y n-gramas para acelerar la escritura.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes multi-paso: la model card menciona el uso como coding agent (sesion Pi) y evalua la categoria "coding agents", pero no detalla soporte estructurado.
+- Ejecucion on-device en Snapdragon X con NPU Hexagon, Linux y arm64.
+- Modelo "abliterated" (sin censura), lo que afecta al filtrado de contenido en produccion.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo de 8 GB: el nombre del repositorio apunta a un objetivo de 8 GB de memoria, por lo que el uso previsto seria ejecutar un modelo MoE de 35B en tarjetas como RTX 3060 Ti o RTX 4060. La idoneidad real no puede verificarse sin model card ni pruebas.
-- Prototipado de agentes en estacion de trabajo: si el modelo conservase el soporte de tool calling de su base Qwen, podria usarse para pruebas de flujos agente, pero esta capacidad no esta confirmada.
-- Evaluacion de tecnicas de compresion: util como objeto de estudio de fusiones y poda en modelos MoE de 35B, comparando su comportamiento frente al modelo base si este se identifica.
-- Experimentos academicos con modelos derivados de Qwen: permite analizar el efecto de la cuantizacion agresiva sobre tareas de generacion y razonamiento, siempre que se documente la evaluacion.
-- Despliegue en entornos con restricciones de memoria: en escenarios donde un modelo de 35B en precision completa es inviable, una variante comprimida a 8 GB podria servir como alternativa si la calidad resulta aceptable.
-- Integracion en pipelines de inferencia locales con llama.cpp u Ollama: posible si el repositorio publica pesos en GGUF, circunstancia que no figura en los metadatos disponibles.
+- Programacion asistida en portatil: un modelo de 35B MoE ejecutandose en 3 GiB de RAM permite autocompletado y generacion de codigo en un Snapdragon X con 8 GB, con calidad cercana al original de 8 bits (92 % de coincidencia en codigo). Es adecuado porque la perdida de calidad en codigo es la menor de todas las categorias evaluadas.
+- Agentes de codigo autonomos locales: la model card muestra el modelo escribiendo un entorno de castillo voxel completo en un unico HTML en una sesion Pi limpia; la ventana de 131 072 tokens permite mantener el contexto de un repositorio pequeno.
+- Conversacion de contexto largo: 131 072 tokens objetivo con 3,15 GiB de RAM a 32 768 tokens de prompt permiten mantener historiales extensos sin superar los 8 GB del equipo, a unos 25 tokens/s de escritura.
+- Despliegue en portatiles ARM Linux corporativos: al estar empaquetado para Snapdragon X, Linux y arm64 con NPU Hexagon, encaja en flotas de portatiles Windows-on-ARM con Linux instalado.
+- Evaluacion de tecnicas de compresion: los 520 builds documentados y las metricas KL, perdida de calidad y coincidencia de siguiente token sirven como referencia reproducible para investigar cuantizacion adaptativa de MoE.
+- Prototipado de IA generativa sin GPU: al no requerir VRAM y funcionar sobre CPU/NPU con memoria unificada, permite probar un modelo de 35B en hardware sin acelerador grafica dedicada.
+- Asistente multilingue ingles-chino en entornos sin conectividad: la ventana larga y el despliegue local permiten traducir y resumir documentos largos sin salida a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye, en cambio, metricas de fidelidad frente al original de 8 bits y velocidades medidas con el motor HexaDragon-8GB v1.1 en un Lenovo IdeaCentre Mini 01Q8X10 (Snapdragon X1-26-100, 32 GB de RAM, Linux):
+
+| Metrica | Valor |
+|---|---|
+| Distancia KL frente al original 8 bits (build RSI8-52) | no disponible en el fragmento publicado |
+| Perdida de calidad frente al original (32 textos externos) | 2,4 % |
+| Perdida de calidad sobre los textos de la Tabla 1 | 1,6 % |
+| Siguiente token identico al original | 89 % |
+| Coincidencia en codigo | 92,0 % |
+| Coincidencia en lenguajes | 85,5 % |
+| Escritura estimada en portatil de 8 GB | 25,0 tokens/s |
+| Escritura medida en el equipo de pruebas | 31,6 tokens/s |
+
+Velocidad por longitud de prompt (respuestas de 128 tokens):
+
+| Prompt (tokens) | Lectura (tokens/s) | Escritura (tokens/s) | RAM (GiB) |
+|---:|---:|---:|---:|
+| 512 | 249 | 27 | 2,94 |
+| 8 192 | 529 | 24 | 2,95 |
+| 32 768 | 321 | 25 | 3,15 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 8 GB segun el propio nombre del repositorio; la cifra no esta verificada.
-- GPU recomendadas: no disponibles. Por el objetivo de 8 GB, encajaria en tarjetas como NVIDIA RTX 3060 Ti, RTX 3070, RTX 4060 o RTX 4060 Ti de 8 GB, y en GPUs de 16 GB con margen amplio, siempre que la cuantizacion sea la anunciada.
-- Cabe en consumer GPU: presumiblemente si, en modelos con 8 GB o mas de VRAM, aunque no hay confirmacion.
-- Opciones de despliegue: no disponible. Dependera del formato de pesos publicado (por ejemplo, llama.cpp u Ollama si hay GGUF, vLLM o TGI si hay safetensors).
-- Latencia y throughput: no disponibles.
+- RAM: 3,0 GiB en reposo y 3,15 GiB con 32 768 tokens de prompt; disenado para equipos de 8 GB. Existen variantes de 16 GB y 32 GB en la misma cuenta.
+- Disco: 26,1 GB de descarga, de los que 11,5 GB son la tabla de n-gramas y 92 % del archivo principal son expertos; se recomienda SSD (la model card indica explicitamente no mantener la tabla de n-gramas en RAM).
+- GPU: no se requiere GPU. El objetivo son Snapdragon X con NPU Hexagon; no hay datos de rendimiento en A100, H100 o RTX 4090.
+- Consumer GPU: no aplica directamente, pero al ser GGUF podria cargarse en GPUs con >26 GB de VRAM si el formato es compatible; no confirmado.
+- Motores de despliegue: motor HexaDragon (binarios por sistema operativo en `/engine-(OS)`, no recomendado para produccion) y ToRc (recomendado por el autor, https://github.com/Rendeverance/ToRc). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 24 a 27 tokens/s de escritura y 249 a 529 tokens/s de lectura segun la medicion anterior.
+- Entorno de ejecucion: Linux, arm64, Snapdragon X (Snapdragon X1-26-100 en las pruebas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| HexaDragon-8GB-Qwen4-35B-A3B-Chiseled-Snapdragon | 35B totales / aproximadamente 3B activos (inferido) | no disponible | no disponible | Hugging Face, 0 descargas, 2 likes |
-| Qwen3-30B-A3B (familia MoE de Qwen) | 30B totales / 3B activos | segun version publicada | Apache 2.0 en versiones oficiales | Ampliamente disponible en Hugging Face |
-| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32K en version base | Apache 2.0 | Ampliamente disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| HexaDragon-8GB (RSI8-52) | 35B MoE (A3B); 20,48 mil millones en el repo | 131 072 | Apache 2.0 | GGUF + motor propio, 6 557 descargas | 3,0 GiB de RAM, 25 tokens/s en Snapdragon X |
+| Qwen4-35B-A3B-Chiseled-GGUF 8 bits | 35B MoE (A3B) | no disponible | Apache 2.0 (heredada) | GGUF | Referencia de calidad; mayor huella de memoria |
+| Qwen4-35B-A3B-Chiseled | 35B MoE (A3B) | no disponible | Apache 2.0 | Pesos completos | Modelo base sin cuantizar, "abliterated" |
+| Variantes HexaDragon 16GB y 32GB | 35B MoE (A3B) | 131 072 (objetivo) | Apache 2.0 | GGUF + motor propio | Mayores requisitos de RAM y mayor fidelidad |
 
-La comparativa con Qwen3-30B-A3B es la mas pertinente por arquitectura MoE de tamano similar, pero la ausencia de model card impide confirmar la relacion exacta con el modelo base. Los datos de Qwen3-30B-A3B y Mixtral corresponden a sus publicaciones oficiales y no a mediciones de esta variante.
+No se proporcionan datos de otros modelos comparables fuera de la familia Qwen4 Chiseled y las variantes HexaDragon.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, datos de entrenamiento, licencia ni formato de pesos, lo que impide evaluar su idoneidad en produccion.
-- Licencia no disponible: no puede asumirse uso comercial permitido; el modelo base Qwen suele usar Apache 2.0, pero la licencia de esta variante no esta declarada.
-- Procedencia incierta: el autor no ha publicado informacion sobre el proceso de fusion, poda o cuantizacion, por lo que no se puede garantizar que los pesos correspondan al modelo descrito en el nombre.
-- Riesgo de alucinacion: no evaluado; las variantes comprimidas de forma agresiva suelen degradar la coherencia en tareas de razonamiento y codigo.
-- Sesgos: no documentados.
-- Idiomas: no declarados; no hay garantia de soporte multilingue.
-- Cero descargas y solo 2 likes: no existe validacion comunitaria ni evidencia de uso real.
-- Fecha de publicacion muy reciente (29 de diciembre de 2026): no ha habido tiempo para evaluaciones independientes.
-- Posible confusion de nombre: "Qwen4" no se corresponde con una denominacion oficial conocida de la familia Qwen en la informacion disponible, lo que aumenta la incertidumbre sobre el modelo base.
+- La cuantizacion introduce una perdida de calidad media del 2,4 % frente al original de 8 bits, con mayor degradacion en la categoria de agentes de codigo que en codigo o razonamiento (85,5 % de coincidencia en lenguajes frente a 92,0 % en codigo).
+- El modelo base es "abliterated": no se ha aplicado filtrado de seguridad, por lo que puede generar contenido inapropiado y no es adecuado para aplicaciones de cara al publico sin moderacion.
+- El motor HexaDragon esta declarado por el autor como "no recomendado para produccion"; el recomendado es ToRc.
+- El rendimiento depende del SSD: mover la tabla de n-gramas o los expertos a RAM o a disco lento altera radicalmente la latencia.
+- La model card marca `inference: false` y el despliegue esta pensado para Snapdragon/Linux arm64; fuera de esa plataforma no hay instrucciones ni mediciones.
+- No hay benchmarks estandar publicados (MMLU, HumanEval, GSM8K), solo metricas de fidelidad al original.
+- Existen discrepancias entre parametros declarados (35B en la card, 20 480 458 752 en los metadatos del Hub); verificar antes de dimensionar.
+- La model card contiene texto no verificado, como eslogan de RSI y una imagen generada por el propio modelo; conviene verificar calidades en el caso de uso concreto.
+- No hay informacion disponible sobre sesgos ni sobre soporte de idiomas mas alla de ingles y chino.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base "abliterated" traslada riesgos de contenido a cualquier producto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RagingGirlAI/HexaDragon-8GB-Qwen4-35B-A3B-Chiseled-Snapdragon
+- Modelo en Hugging Face: https://huggingface.co/RagingGirlAI/HexaDragon-8GB-Qwen4-35B-A3B-Chiseled-Snapdragon
+- Modelo base (Chiseled): https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled
+- Modelo base GGUF 8 bits: https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled-GGUF
+- Otras versiones del autor (8GB, 16GB, 32GB): https://huggingface.co/RagingGirlAI
+- Motor ToRc (recomendado): https://github.com/Rendeverance/ToRc
+- Lista completa de builds (candidates/all.md): https://huggingface.co/RagingGirlAI/HexaDragon-8GB-Qwen4-35B-A3B-Chiseled-Snapdragon/blob/main/candidates/all.md

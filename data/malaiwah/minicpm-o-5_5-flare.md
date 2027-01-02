@@ -2,90 +2,111 @@
 
 ## Resumen
 
-MiniCPM-o-5_5-FLARE es un runtime core para Hyperflare (`flare`), la libreria de inferencia de NVIDIA que prepara y sirve checkpoints con firmas Ed25519. El modelo subyacente es `openbmb/MiniCPM-o-5_5`, un modelo omni (texto, audio, vision) de la familia MiniCPM-o de OpenBMB; este repositorio, publicado por el usuario `malaiwah`, contiene el calibrado BF16 del backbone de texto del checkpoint original, sin modificar los pesos.
+MiniCPM-o-5_5-FLARE es un paquete de "runtime cores" preparado por el usuario malaiwah a partir del checkpoint BF16 original de openbmb/MiniCPM-o-5_5, un modelo omnicanal (*any-to-any*) de la familia MiniCPM-o de OpenBMB que combina un backbone de texto híbrido Gated-DeltaNet + MoE de 35B parámetros totales con 3B activos, una torre de visión MiniCPM-V 4.7 con visión por recortes (*sliced-canvas*) y un codificador de audio Whisper-medium. El objetivo de esta variante no es entrenar un modelo nuevo, sino empaquetar el checkpoint en núcleos ejecutables directamente sobre el binario `flare` de NVIDIA Hyperflare sin necesidad de compilar un fork.
 
-El objetivo del paquete es ofrecer una via de despliegue de referencia sobre NVIDIA Blackwell (SM120) con API compatible OpenAI: `/v1/models` y `/v1/chat/completions`, un contexto declarado de 262.144 tokens y salidas validadas frente a la implementacion de referencia. Es relevante porque demuestra el primer hito de integracion de MiniCPM-o 5.5 en Hyperflare, con un formato de pesos firmado y transportable que la herramienta `flare` verifica contra `publisher.json`.
+La relevancia de esta ficha radica en que documenta las capacidades operativas del ensamblaje: ramas de precisión BF16 y MXFP8+NVFP4, presets de visión balanceada (16x), OCR denso (4x) y vídeo de alta tasa (5,0 fps), un núcleo de voz con clonación zero-shot a 24 kHz y un runtime WebSocket `/v1/realtime` full-duplex con latencia objetivo de 1 s. Todo ello bajo licencia Apache 2.0 y con pesos en `safetensors` optimizados para GPU SM120 (RTX 5090, RTX PRO 6000).
 
-Se trata de un trabajo en progreso (Milestone 1): solo implementa el backbone de texto. El encoder de audio (Whisper-medium), la torre de vision, el decodificador de voz (token2wav) y las sesiones full-duplex en tiempo real no estan soportados todavia. El repo ocupa 69,3 GB y las descargas y likes registrados son 0.
+Las cifras de VRAM en vivo oscilan entre 24,12 GiB en la variante compacta y 73,49 GiB en la variante BF16 con KV de 256K, lo que condiciona su despliegue a GPUs de 32 GB o 96 GB respectivamente. El repositorio ocupa 96,5 GB y, en el momento de la consulta, no registra descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (backbone de texto del LLM de MiniCPM-o 5.5); en este repo solo se expone la parte de texto |
-| Parametros totales | no disponible (los pesos BF16 ocupan aproximadamente 65 GiB, lo que situa el backbone en el orden de 40-60 mil millones de parametros; dato no confirmado) |
-| Parametros activos | no aplica (no se describe como MoE en la informacion disponible) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | BF16 unicamente (el core se distribuye en BF16; no se listan GGUF, AWQ, GPTQ ni FP8) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Híbrida Gated-DeltaNet + MoE (backbone de texto 35B-A3B); torre de visión ViT 27 capas con `vit_merger` y `resampler`; codificador de audio Whisper-medium; decodificador TTS 24 kHz |
+| Parametros totales | 35B (backbone de texto, segun la model card) |
+| Parametros activos | 3B (backbone MoE, segun la model card) |
+| Longitud de contexto | No disponible de forma explícita; las configuraciones de KV mostradas cubren 1K, 4K, 16K y 256K tokens |
+| Tipos de cuantizacion | BF16; MXFP8 + NVFP4 (ramas `gb202-compact*`); torres de audio y visión permanecen en BF16 lossless en todas las ramas ómnicas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors` y `weights/*.safetensors` en la rama `gb202`) |
-
-Otros datos tecnicos del core: prefill en chunks de 4.096 tokens, concurrencia de 4 peticiones simultaneas, vocabulario de 248.168 tokens, despliegue `gb202-tp1` en una unica GPU SM120 (tensor parallelism 1).
+| Formato de pesos | `safetensors` (núcleos de runtime `flare`, con `publisher.json` y despliegues `gb202-tp1/rank-0/*`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint subyacente `openbmb/MiniCPM-o-5_5` es un modelo omni de la familia MiniCPM-o: combina un LLM con un encoder de audio basado en Whisper-medium, una torre de vision y un decodificador de voz de tipo token2wav, mas un protocolo duplex TDM para sesiones en tiempo real. Este repositorio no reelabora ni reentrena el modelo: segun la model card, los pesos son identicos al checkpoint original (BF16) y simplemente se han empaquetado con la herramienta Ignition para su uso en Hyperflare.
+El modelo base MiniCPM-o-5_5 emplea un backbone de texto híbrido Gated-DeltaNet + MoE de 35B parámetros totales y 3B activos por token, al que se acoplan dos torres perceptuales: una torre de visión MiniCPM-V 4.7 con diseño *sliced-canvas* (27 capas ViT, `vit_merger` y `resampler`, con `spatial_merge_size` configurable a 4 o 2) y un codificador de audio Whisper-medium en GPU que expone transcripción (`/v1/audio/transcriptions`), traducción (`/v1/audio/translations`) y condicionamiento directo mediante soft-tokens `input_audio` a 10 Hz y 2.048 dimensiones desde la capa 0.
 
-Por tanto, este FLARE es un formato de despliegue, no un fine-tune evaluado: los pesos proceden de `openbmb/MiniCPM-o-5_5` en el commit `b2edea784972888c43d42ce5c76d97ea5814d4b9`, y no hay datos disponibles sobre tokens de entrenamiento, composicion del dataset, RLHF/DPO ni innovaciones de atencion. Todo ello debe consultarse en la model card del modelo base. La innovacion propia del paquete es operativa: firma Ed25519 de los pesos, verificacion contra `publisher.json`, y un layout de despliegue preconfigurado para `gb202-tp1`.
+Esta variante FLARE no introduce entrenamiento adicional: se genera con la herramienta Ignition a partir del checkpoint BF16 original (`b2edea784972888c43d42ce5c76d97ea5814d4b9`) y se empaqueta en núcleos de runtime listos para el binario oficial de Hyperflare (`>= 457614a1`). Los presets de visión modifican el *downsample* y el número máximo de recortes: 16x con 64 tokens por vista 448×448 (hasta 640) para uso general, 4x con 256 tokens por vista (hasta 2.560) para OCR denso, y 16x con `max_slice_nums=1` para vídeo a 5,0 fps con 64 tokens por fotograma. El núcleo de voz aísla un modelo de clonación zero-shot a 24 kHz (`gb202-speech`, 5,95 GiB). No se detallan cifras de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto mediante API compatible OpenAI (`/v1/chat/completions`) con salidas validadas frente a la implementacion de referencia en SM120.
-- Conversacion con contexto largo: 262.144 tokens declarados, con prefill en chunks de 4.096 tokens.
-- Servicio concurrente de hasta 4 peticiones simultaneas.
-- Vocabulario amplio (248.168 tokens) heredado del checkpoint base.
-- El modelo base MiniCPM-o 5.5 es omni (audio, vision, voz), pero en este core esas capacidades NO estan activas: audio, vision, salida de voz y duplex no estan soportados por Flare en esta version.
-- No disponible: soporte de tool calling, function calling, modo thinking, agentes, matemáticas o codigo, documentado en esta ficha. Debe verificarse en el modelo base.
+- Generación de texto y razonamiento sobre el backbone MoE 35B-A3B.
+- Comprensión de imagen con dos presets de resolución: equilibrado (64 tokens/vista) y OCR denso (256 tokens/vista, hasta 2.560 tokens por imagen).
+- Comprensión y procesado de vídeo nativo mediante `video_url` sobre MP4, a 2,0 fps (hasta 64 fotogramas) o 5,0 fps (hasta 64 fotogramas).
+- Entrada de audio: transcripción y traducción con Whisper-medium, y condicionamiento por soft-tokens `input_audio` con expansión de WAV en `/v1/chat/completions` y `/v1/responses`.
+- Salida de voz: TTS con clonación zero-shot a 24 kHz (`/v1/audio/voices`, `/v1/audio/speech`, `/v1/audio/mimick`).
+- Modo full-duplex en tiempo real mediante WebSocket `/v1/realtime` (`map.realtime`) con TDM de 1 s.
+- Soporte de tool calling en streaming con parser `XML_FUNCTION_ELEMENTS` y gramática `strict: true`.
+- Capacidad multimodal cualquier-a-cualquier (*any-to-any*), incluyendo combinaciones de texto, imagen, vídeo, audio y voz.
 
 ## Casos de uso
 
-- Servicio de chat de texto con contexto muy largo: el core expone `/v1/chat/completions` con 262.144 tokens de ventana, adecuado para resumir o analizar documentos extensos (informes, actas, bases de codigo) en una sola peticion.
-- Evaluacion comparativa de inferencia: al estar validado contra la implementacion de referencia, sirve para medir prestaciones de Hyperflare frente a vLLM o TGI en workloads de texto.
-- Integracion en pipelines que requieren pesos verificados: la firma Ed25519 y el `publisher.json` permiten comprobar la procedencia de los pesos antes de cargarlos en produccion, algo relevante en entornos con requisitos de cadena de suministro.
-- Pruebas de despliegue en Blackwell: el core preconfigurado `gb202-tp1` esta pensado para validar SM120 con una GPU de 96 GB (RTX PRO 6000 Blackwell), sirviendo como referencia para instalaciones en ese hardware.
-- Chatbot interno para documentacion tecnica: hasta 4 peticiones concurrentes con contexto de 262k permiten atender consultas sobre una base documental volcada en el prompt sin necesidad de RAG complejo.
-- Generacion de texto por lotes: prefill en chunks de 4.096 tokens y API estandar facilitan tareas de generacion, resumen o extraccion de informacion sobre lotes de documentos largos.
-- Prototipado de aplicaciones multimodales por fases: dado que el resto de torres (audio, vision, voz) estan anunciadas como milestones futuros, este core permite empezar a construir la capa de texto y anadir multimodalidad cuando Hyperflare la soporte.
+- Atención al cliente multimodal en tiempo real: el runtime `/v1/realtime` full-duplex con TDM de 1 s permite mantener conversaciones de voz con el usuario mientras el modelo recibe simultáneamente la imagen que este comparte, combinando el núcleo de voz `gb202-speech` con la rama ómnica en una RTX 5090 de 32 GB (`31,54 GiB` combinados).
+- Digitalización de documentos y OCR denso: la rama `gb202-compact-vision4x` procesa cada imagen hasta 2.560 tokens con 256 tokens por vista de 448×448, lo que resulta adecuado para extraer texto de facturas, formularios e interfaces de usuario con tipografía pequeña en una GPU de 32 GB.
+- Análisis de vídeo de vigilancia o de reuniones: la rama `gb202-fast-video` a 5,0 fps con `max_slice_nums=1` permite procesar hasta 64 fotogramas con solo 64 tokens por fotograma, manteniendo el coste de contexto acotado para detección de eventos en streaming.
+- Agentes con function calling en producción: el soporte de `XML_FUNCTION_ELEMENTS` con gramática `strict: true` posibilita integrar el modelo en pipelines donde debe emitir llamadas a herramientas con esquema fijo, por ejemplo para orquestar APIs de reserva o de consulta de estado.
+- Asistentes de accesibilidad con entrada y salida de voz: la combinación de transcripción Whisper-medium, TTS con clonación zero-shot a 24 kHz y salida de voz permite construir asistentes en los que el usuario mantiene su propia voz sintetizada.
+- Generación de contenido con audio y vídeo: el pipeline `any-to-any` admite alimentar un MP4 con `video_url` y un WAV con `input_audio` y producir una respuesta en texto o voz, útil para resúmenes automáticos de grabaciones.
+- Evaluación de calidad de OCR sobre documentos en un 96 GB RTX PRO 6000: la rama `gb202-vision4x` en BF16 mantiene toda la torre de visión en precisión completa y soporta KV de 16K, lo que permite lotes grandes de documentos sin cuantización.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card unicamente declara que las salidas son coincidentes con la implementacion de referencia ("reference-matching outputs") en SM120, sin cifras de throughput ni latencia.
+Las únicas métricas de rendimiento publicadas en la model card son medidas de VRAM en vivo y de tamaño almacenado por rama, resumidas en la siguiente tabla:
+
+| Rama | Precision | Preset de vision | Tamano almacenado | VRAM en vivo (`gb202-tp1`) |
+|---|---|---|---|---|
+| `gb202` | BF16 | 16x | 67,61 GiB | 73,49 GiB (KV 256K) |
+| `gb202-compact` | MXFP8 + NVFP4 | 16x | 23,42 GiB | 26,31 GiB (KV 4K) |
+| `gb202-vision4x` | BF16 | 4x | 67,61 GiB | 68,43 GiB (KV 16K) |
+| `gb202-compact-vision4x` | MXFP8 + NVFP4 | 4x | 23,43 GiB | 24,12 GiB (KV 4K) |
+| `gb202-fast-video` | BF16 | 16x, `max_slice_nums=1` | 67,61 GiB | 68,58 GiB (KV 16K) |
+| `gb202-compact-fast-video` | MXFP8 + NVFP4 | 16x, `max_slice_nums=1` | 23,42 GiB | 24,27 GiB (KV 4K) |
+| `gb202-speech` | BF16 | no aplica | 5,95 GiB | 5,95 GiB (KV 1K) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 65 GiB para los pesos BF16, lo que exige una tarjeta de clase 96 GB; no se ofrecen variantes cuantizadas (FP8, int8, GGUF) que reduzcan el consumo.
-- GPU recomendadas: NVIDIA SM120 (Blackwell) de 96 GB, por ejemplo RTX PRO 6000 Blackwell, con despliegue `gb202-tp1` (una GPU, tensor parallelism 1).
-- Consumer GPU: no cabe en GPUs de consumo actuales (24 GB, 32 GB) en BF16 tal como se distribuye.
-- Opciones de despliegue: Hyperflare (`flare download` / `flare run`) con el runtime Helios; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos firmado no es GGUF.
-- Latencia y throughput: no disponibles; solo se conocen las cotas de concurrencia (4 peticiones) y el tamano de chunk de prefill (4.096 tokens).
-- Instalacion: `flare download malaiwah/MiniCPM-o-5_5-FLARE --gpus 0` y `flare run malaiwah/MiniCPM-o-5_5-FLARE@gb202 --filename model.safetensors --gpus 0`. La herramienta solicita aceptar el namespace `malaiwah` en el primer uso.
+- VRAM estimada: entre 24,12 GiB y 73,49 GiB según rama y configuración de KV (tabla anterior). La rama de voz aislada requiere 5,95 GiB.
+- GPUs objetivo SM120 (Blackwell): RTX PRO 6000 de 96 GB para las ramas BF16 y RTX 5090 de 32 GB para las ramas `gb202-compact*`.
+- La rama `gb202-speech` cabe en GPUs de 16 GB, 32 GB o 96 GB SM120.
+- Despliegue: binario oficial `flare` de `NVIDIA/hyperflare-inference` (`>= 457614a1`), sin build de fork. Existe un recetario publicado en `local-inference-lab/hyperflare-blackwell-recipes` (PR #922) que incluye un informe de benchmark de seis motores en SM120.
+- Requiere GPU SM120: no se documenta soporte para GPUs consumer de generaciones anteriores (por ejemplo, RTX 4090) ni para CPU.
+- Latencia y throughput: no se publican cifras de tokens por segundo; el único dato de latencia objetivo es el TDM de 1 s del modo full-duplex `/v1/realtime`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato de despliegue | Licencia | Notas |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM-o-5_5-FLARE (este repo) | no disponible (~65 GiB en BF16) | 262.144 | safetensors con firma Ed25519, runtime Hyperflare | Apache 2.0 | Solo backbone de texto; audio, vision y voz pendientes |
-| openbmb/MiniCPM-o-5_5 (base) | no disponible | no disponible en esta ficha | safetensors BF16 | Apache 2.0 | Modelo omni completo con audio, vision y voz; fuente de los pesos |
-| Alternativas de simulacion extendida en BF16 | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativas con modelos del mismo tamano en la informacion proporcionada |
+| MiniCPM-o-5_5-FLARE (esta variante) | 35B totales, 3B activos (backbone) | KV configurable hasta 256K | Texto, imagen, vídeo, audio, voz | Apache 2.0 | Hugging Face, runtime `flare` SM120 |
+| openbmb/MiniCPM-o-5_5 (base) | 35B totales, 3B activos | No disponible | Texto, imagen, vídeo, audio, voz | No disponible en la informacion | Hugging Face |
+| malaiwah/MiniCPM5-15B-A2.5B-FLARE | 15B totales, 2,5B activos | No disponible | Texto (MoE) | No disponible en la informacion | Hugging Face (núcleo companion) |
+| malaiwah/Qwen3-ASR-1.7B-FLARE | 1,7B | No disponible | Audio (ASR) | No disponible en la informacion | Hugging Face (núcleo companion) |
+
+Los modelos comparables identificados en esta misma familia son los núcleos companion del mismo autor y el checkpoint base de OpenBMB. No hay datos de benchmarks que permitan comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Militar 1 incompleto: solo se sirve el backbone de texto. El encoder de audio (Whisper-medium), la torre de vision, el decodificador token2wav y el protocolo duplex TDM no estan soportados; la model card advierte de que habra re-exportaciones.
-- No es un modelo propio ni fine-tune: los pesos son identicos al checkpoint `openbmb/MiniCPM-o-5_5`; los sesgos, riesgo de alucinacion y calidad lingueistica son los del modelo base y no se han re-evaluado aqui.
-- Sin cifras de rendimiento: no hay benchmarks, latencias ni throughput publicados para este core.
-- Requisito de hardware muy restrictivo: 65 GiB en BF16 y una GPU SM120 de 96 GB; no hay cuantizaciones disponibles.
-- Licencia Apache 2.0: permite uso comercial, pero el material de terceros dentro del modelo base (por ejemplo, el encoder Whisper-medium, si se habilita en el futuro) puede tener condiciones adicionales que conviene revisar.
-- Verificacion de procedencia: el peso depende de la clave `malaiwah` (huella `a27fb5f0ad61e2016e0ff4d78c4952ceaae655a77a950c1f6cf7de50e257a2f1`); en produccion hay que validar que ese publisher es de confianza, ya que el repositorio tiene autor externo a OpenBMB.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, y creado el 2026-12-29, dos dias antes de la fecha de esta ficha; no hay senales de validacion comunitaria.
-- Idiomas soportados no declarados: no hay lista de idiomas verificada en la informacion disponible.
-- Dependencia de libreria concreta: se usa la libreria `flare` y el runtime Helios; no hay exportaciones a formatos estandar como GGUF.
+- No se han publicado evaluaciones de calidad (MMLU, HumanEval, GSM8K u otras); el autor solo documenta medidas de VRAM y tamaño de pesos.
+- Los núcleos están preparados específicamente para GPUs SM120 y para el binario `flare`; no hay evidencia de compatibilidad con otras arquitecturas de GPU ni con runtimes alternativos.
+- Las ramas `gb202-compact*` cuantizan el backbone a MXFP8 + NVFP4, lo que introduce pérdida de precisión frente a BF16 en el resto de la arquitectura; las torres de audio y visión permanecen en BF16 en todas las ramas.
+- El modo de vídeo a 5,0 fps utiliza `max_slice_nums=1`, es decir, una sola vista por fotograma: no proporciona detalle espacial fino de escenas complejas.
+- La model card no detalla sesgos, idiomas soportados ni comportamiento ante alucinación; están marcados como no disponibles en este documento.
+- La licencia declarada es Apache 2.0, pero la propia model card no incluye las condiciones textuales ni restricciones adicionales; conviene verificar la licencia del modelo base `openbmb/MiniCPM-o-5_5` antes de uso comercial.
+- El repositorio registra 0 descargas y 1 like en el momento de la consulta, y fue creado el 29 de diciembre de 2026: el ecosistema de pruebas es reducido.
+- La etiqueta `region: us` y las dependencias de pull requests abiertos (recetas de Blackwell, recetas de audio) indican que parte del soporte de despliegue aún no está consolidado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/malaiwah/MiniCPM-o-5_5-FLARE
-- Modelo base: https://huggingface.co/openbmb/MiniCPM-o-5_5
-- Runtime de inferencia NVIDIA Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- Recetas de Hyperflare (incluye la receta de MiniCPM-o): https://github.com/local-inference-lab/hyperflare-recipes
+- [Ficha en Hugging Face](https://huggingface.co/malaiwah/MiniCPM-o-5_5-FLARE)
+- [Modelo base openbmb/MiniCPM-o-5_5](https://huggingface.co/openbmb/MiniCPM-o-5_5)
+- [NVIDIA/hyperflare-inference (repositorio)](https://github.com/NVIDIA/hyperflare-inference)
+- [PR #1648 de hyperflare-inference (fusionado)](https://github.com/NVIDIA/hyperflare-inference/pull/1648)
+- [PR #1652 de hyperflare-inference (fusionado)](https://github.com/NVIDIA/hyperflare-inference/pull/1652)
+- [PR #922 de hyperflare-blackwell-recipes](https://github.com/local-inference-lab/hyperflare-blackwell-recipes/pull/922)
+- [PR #2 de hyperflare-audio-recipes](https://github.com/local-inference-lab/hyperflare-audio-recipes/pull/2)
+- [PR #3 de hyperflare-audio-recipes](https://github.com/local-inference-lab/hyperflare-audio-recipes/pull/3)
+- [PR #4 de hyperflare-audio-recipes](https://github.com/local-inference-lab/hyperflare-audio-recipes/pull/4)
+- [Núcleo companion malaiwah/MiniCPM5-15B-A2.5B-FLARE](https://huggingface.co/malaiwah/MiniCPM5-15B-A2.5B-FLARE)
+- [Núcleo companion malaiwah/moshiko-pytorch-bf16-FLARE](https://huggingface.co/malaiwah/moshiko-pytorch-bf16-FLARE)
+- [Núcleo companion malaiwah/Qwen3-TTS-12Hz-1.7B-Base-FLARE](https://huggingface.co/malaiwah/Qwen3-TTS-12Hz-1.7B-Base-FLARE)
+- [Núcleo companion malaiwah/Qwen3-ASR-1.7B-FLARE](https://huggingface.co/malaiwah/Qwen3-ASR-1.7B-FLARE)

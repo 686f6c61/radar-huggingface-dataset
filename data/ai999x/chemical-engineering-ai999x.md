@@ -1,111 +1,100 @@
 # AI999X/chemical-engineering-ai999x
 
 ## Resumen
+`chemical-engineering-ai999x` es un modelo de tipo solucionador especializado en ingenieria quimica, desarrollado por AI999X y publicado en Hugging Face bajo el pipeline de question-answering. Cubre 92 calculos repartidos en 11 temas: balances de materia y energia, diseno de reactores (CSTR, PFR), separaciones (destilacion con McCabe-Thiele, absorcion, extraccion liquida, flash), fenomenos de transporte, control de procesos (PID, estabilidad en lazo cerrado), fundamentos de petroleo y yacimientos (curvas de declive, flujo radial de Darcy) y termodinamica (coeficientes de actividad, ecuaciones de estado, virial de Pitzer-Abbott).
 
-Chemical Engineering (chemical-engineering-ai999x) es un motor de cálculo determinista empaquetado como modelo de question-answering para ingeniería química, publicado por AI999X bajo licencia Apache 2.0. No es un modelo de lenguaje generativo: es un solver compilado que resuelve 92 cálculos en 11 áreas temáticas (balances de materia y energía, diseño de reactores, separaciones, termodinámica, control de procesos y fundamentos de yacimientos y petróleo), devolviendo para cada uno la fórmula, los pasos intermedios, las unidades y una explicación en lenguaje natural. Se distribuye con la librería `chemical-engineering-ai999x` y se puede usar como aplicación de escritorio (Windows y Linux), línea de comandos, en navegador o como paquete de Python 3.10+.
+El modelo no se distribuye como pesos neuronales clasicos (safetensors/GGUF), sino como un motor compilado con cuatro formas de uso: aplicacion de escritorio (Windows y Linux), linea de comandos (`chemical-engineering`), navegador y paquete de Python (`pip install chemical-engineering-ai999x`). Todo se ejecuta en local y de forma offline. El autor lo presenta como un sistema de "cero alucinacion": cada calculo devuelve formula, pasos y unidades, y ante una entrada faltante o fuera de rango ofrece una explicacion textual en lugar de un numero.
 
-El modelo tiene 4.715.520 parámetros según los pesos en safetensors del repositorio, un tamaño muy reducido que refleja su naturaleza de motor de reglas más que de red neuronal de gran escala. La longitud de contexto no está documentada en la información disponible. Su propuesta de valor es la ausencia de alucinación: cuando una entrada falta o está fuera de rango, el sistema devuelve una razón explícita en lugar de inventar un número, y todo el cálculo se ejecuta en local, sin conexión.
-
-Es relevante para docentes, estudiantes y equipos de ingeniería que necesitan resultados reproducibles y auditables (el autor declara ejecución idéntica en Windows y Linux con Python 3.10-3.14) sin depender de servicios en la nube ni de la variabilidad de un LLM generativo.
+Su relevancia actual reside en el enfoque de "solucionador determinista" frente a los LLM generativos: en lugar de predecir texto plausible, ejecuta un motor de calculo reutilizable en entornos docentes y de ingenieria donde la trazabilidad del resultado importa mas que la fluidez.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de cálculo determinista compilado (no disponible el detalle de la arquitectura interna) |
-| Parametros totales | 4.715.520 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no aplica: motor de reglas, no pesos neuronales cuantizables) |
-| Idiomas soportados | en |
+| Arquitectura | Motor de calculo compilado con interfaz de preguntas y respuestas; no se describe una arquitectura de red neuronal (transformer, MoE o SSM) en la informacion disponible |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado y el repo pesa 0.0 GB) |
+| Parametros activos | No aplica (no se describe como MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Libreria | chemical-engineering-ai999x |
-| Pipeline | question-answering |
-| Cobertura funcional | 92 cálculos en 11 temas |
-| Plataformas | Windows y Linux (x86-64); macOS y ARM vía build Python puro |
-| Requisito de Python | 3.10+ |
-| Inferencia | `inference: false` en la model card |
+| Formato de pesos | No disponible; se distribuye como binarios compilados (Windows x86_64, Linux x86_64) y build en Python puro; no se declara safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no describe una arquitectura de red neuronal ni un proceso de entrenamiento con tokens y dataset. El sistema se presenta como un motor de calculo compilado que implementa 92 formulas de ingenieria quimica en 11 temas, con ejemplos resueltos, unidades y validacion de entradas fuera de rango. El autor lo distribuye en cuatro interfaces: app de escritorio, CLI, navegador y libreria de Python.
 
-La información disponible no describe una arquitectura de red neuronal (transformer, MoE, SSM o híbrida). El autor presenta el sistema como "un motor compilado" con cuatro interfaces de uso (aplicación de escritorio, CLI, navegador y paquete de Python) que ejecuta los mismos cálculos en todas ellas. El repositorio contiene 4.715.520 parámetros en formato safetensors, pero no se documenta la composición del dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO. Tampoco se detallan innovaciones de inferencia como decodificación especulativa o atención lineal.
-
-El elemento diferencial declarado es la determinación: cada uno de los 92 cálculos incluye su fórmula, sus pasos y sus unidades, y ante una entrada ausente o fuera de rango el motor devuelve una explicación en lugar de un valor numérico. El autor afirma que los resultados son idénticos en Windows y Linux con Python 3.10 a 3.14, lo que apunta a una implementación compilada con build Python puro como alternativa para macOS y ARM. No hay información pública sobre el proceso de construcción del motor ni sobre la metodología de validación interna más allá de la evaluación declarada.
+El repositorio de Hugging Face pesa 0.0 GB y la inferencia se marca como `inference: false`, lo que sugiere que no se exponen pesos dentro del propio repo, sino referencias a binarios externos. La evalucion declarada por el autor se basa en un conjunto de 611 preguntas documentadas con respuestas "golden" ejecutadas en Windows y Linux con Python 3.10 a 3.14. No se han publicado detalles sobre RLHF, DPO u otras tecnicas de ajuste.
 
 ## Capacidades
-
-- Resolución de 92 cálculos de ingeniería química organizados en 11 temas, con fórmula, pasos intermedios y unidades en cada respuesta.
-- Balances de materia y energía, incluyendo balances combinados.
-- Diseño de reactores: CSTR, reactor de flujo pistón (plug-flow) y cálculo de volumen para una conversión dada (caso de primer orden documentado).
-- Separaciones: destilación con método de McCabe-Thiele, absorción, extracción líquida, flash y cálculo de punto de burbuja por ley de Raoult.
-- Termodinámica: coeficientes de actividad, ecuaciones de estado y compresibilidad de gases por ecuación virial (correlación de Pitzer-Abbott).
-- Control de procesos: controladores PID y análisis de estabilidad en lazo cerrado de un proceso con control proporcional (polos de lazo cerrado).
-- Ingeniería de petróleo y yacimientos: curvas de declinación, flujo radial estacionario de petróleo hacia un pozo (Darcy) e índice de productividad.
-- Operaciones auxiliares: NPSH disponible, combustión con exceso de aire (requerimiento de aire y composición de gases de combustión) y escalado de coste de equipos con exponente de capacidad e índices de coste.
-- Modo de respuesta con razonamiento paso a paso orientado a resolución de problemas y ayuda con ejercicios.
-- Ejecución totalmente offline en el equipo del usuario.
-- Cuatro interfaces: aplicación de escritorio (Windows, Linux), CLI `chemical-engineering`, navegador y paquete de Python.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso genérico, visión ni audio.
+- Calculos de diseno de reactores: volumen de CSTR para una conversion dada (modelo de primer orden), reactor de flujo piston (PFR) y otros casos.
+- Separaciones: destilacion por McCabe-Thiele, absorcion, extraccion liquida, calculos de flash y temperatura de burbuja por ley de Raoult.
+- Balances de materia y energia, incluida combustion con exceso de aire (requerimiento de aire y composicion de gases de combustion).
+- Termodinamica: coeficientes de actividad y ecuaciones de estado, incluyendo la ecuacion virial con correlacion de Pitzer-Abbott.
+- Control de procesos: PID y estabilidad de lazo cerrado de un proceso con control proporcional (polos de lazo cerrado).
+- Ingenieria de petroleo y yacimientos: flujo radial estacionario de petroleo a un pozo (Darcy) e indice de productividad, curvas de declive.
+- Calculo de NPSH disponible y escalado de costes de equipos con exponentes de capacidad e indices de coste.
+- Resolucion paso a paso con formula, pasos intermedios y unidades explicitas (orientado a ayuda con ejercicios).
+- Modo offline y ejecucion local en el equipo del usuario.
+- Devolucion de explicaciones textuales cuando falta una entrada o esta fuera de rango, en lugar de inventar un resultado.
+- Generacion de escenas y graficas en la app de escritorio derivadas del calculo resuelto.
+- No se describen capacidades de generacion de texto libre, codigo, matematicas generales, vision, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
-
-- Docencia de operaciones unitarias: el motor devuelve fórmula, pasos y unidades para cada cálculo, lo que permite usarlo como generador de soluciones razonadas en asignaturas de ingeniería química sin riesgo de cifras inventadas.
-- Verificación de cálculos de diseño en planta: un ingeniero puede contrastar el volumen de un CSTR o el NPSH disponible de una bomba contra el resultado del solver antes de fijar especificaciones de compra.
-- Resolución de problemas de destilación: el método de McCabe-Thiele y el punto de burbuja por ley de Raoult se ejecutan de forma reproducible, útil para prácticas de laboratorio y para validar correlaciones propias.
-- Análisis de estabilidad de lazos de control: el cálculo de polos de lazo cerrado para un proceso con control proporcional sirve para comprobar sintonías PID antes de desplegarlas en un PLC o DCS.
-- Cálculo de combustión y emisiones: el requerimiento de aire con exceso y la composición de gases de combustión permiten estimaciones rápidas de eficiencia y de emisiones en calderas y hornos.
-- Estimación de costes de equipos: el escalado con exponente de capacidad e índices de coste facilita presupuestos preliminares en fases de ingeniería conceptual.
-- Fundamentos de yacimientos: el flujo radial de Darcy y el índice de productividad permiten calcular caudales y productividades en pozos de forma determinista.
-- Integración en pipelines de Python: el paquete `pip install chemical-engineering-ai999x` permite invocar los cálculos desde scripts y notebooks en entornos Windows, Linux, macOS y ARM, con la misma lógica de respuesta.
+- Apoyo a estudiantes en asignaturas de operaciones unitarias: el modelo resuelve ejercicios de McCabe-Thiele, flash y absorcion mostrando formula, pasos y unidades, lo que permite comparar el desarrollo propio con la solucion guiada.
+- Verificacion rapida de balances de materia y energia en una planta piloto: dado un conjunto de corrientes y condiciones de entrada, el motor devuelve el balance y los resultados en unidades coherentes sin conexion a internet.
+- Diseno preliminar de reactores: calculo del volumen de CSTR necesario para alcanzar una conversion objetivo en una cinetica de primer orden, util para iterar rapidamente sobre parametros de diseno.
+- Simulacion basica de combustión con exceso de aire: calculo del aire requerido y de la composicion de gases de combustion para evaluar hornos y calderas en una fase de anteproyecto.
+- Dimensionado preliminar de bombas: calculo de NPSH disponible en una linea de succion para comprobar margen frente a la presion de vapor del fluido.
+- Analisis de estabilidad de lazos de control: evaluar los polos de lazo cerrado de un proceso con control proporcional antes de sintonizar un PID en planta.
+- Estimacion de costes de equipos: escalado de costes con exponente de capacidad e indices de coste para presupuestos preliminares.
+- Estimacion de productividad en yacimientos: calculo de flujo radial de Darcy e indice de productividad para evaluar caudales de un pozo.
+- Integracion en cuadernos y scripts de ingenieria: el paquete de Python permite invocar los 92 calculos desde pipelines internos de analisis o docencia automatizada.
 
 ## Benchmarks y rendimiento
-
 Datos declarados por el autor en el model-index de la model card:
 
 | Tarea | Dataset | Metrica | Valor | Verificado |
 |---|---|---|---|---|
-| Question answering de ingeniería química | Golden answers (611 preguntas documentadas, Windows + Linux, Python 3.10-3.14) | Accuracy ("identical on every platform") | 1.0 | No |
+| Question answering (ingenieria quimica) | Golden answers (611 preguntas documentadas, Windows y Linux, Python 3.10-3.14) | accuracy | 1.0 ("identical on every platform") | No |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. El valor 1.0 corresponde a la evaluación interna del autor sobre su propio conjunto de 611 preguntas y no ha sido verificado de forma independiente.
+No se han publicado resultados de benchmarks en la informacion disponible para tareas comparables con modelos generativos (MMLU, HumanEval, GSM8K u otros). El dato de accuracy 1.0 corresponde a un conjunto interno del autor y no ha sido verificado de forma independiente.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no aplica; el sistema es un motor de cálculo que se ejecuta en CPU y no requiere GPU para inferencia.
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica; no se necesita GPU.
-- Despliegue: aplicación de escritorio para Windows y Linux, CLI `chemical-engineering`, versión web en el navegador y paquete de Python 3.10+ (`pip install chemical-engineering-ai999x`). En Windows y Linux x86-64, pip instala el motor compilado; en macOS y ARM instala una build Python puro con las mismas respuestas.
-- Almacenamiento: el tamaño del repositorio es de 0.0 GB según Hugging Face, por lo que el peso en disco es mínimo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no aplica; no se distribuyen pesos neuronales y no hay modelo de lenguajes que cargue en GPU.
+- GPU recomendadas: no se requiere GPU; todo el calculo es CPU.
+- Cabe en cualquier equipo consumer: el motor compilado corre en Windows y Linux x86_64; en macOS y ARM se instala un build en Python puro con las mismas respuestas.
+- Opciones de despliegue: aplicacion de escritorio, CLI `chemical-engineering`, version en navegador y paquete de Python (`pip install chemical-engineering-ai999x`, Python 3.10+).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se ha identificado en la informacion disponible un modelo comparable de la misma categoria (solucionadores deterministas de ingenieria quimica empaquetados como modelo de Hugging Face). Se puede comparar conceptualmente con:
 
-No se dispone de información sobre modelos comparables de la misma categoría (solvers deterministas de ingeniería química empaquetados como modelos de Hugging Face) en la documentación consultada. La comparación con LLM generativos de propósito general no sería homogénea, ya que este sistema no genera texto libre sino que resuelve cálculos cerrados con respuesta determinista.
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
+| Alternativa | Tipo | Contexto / alcance | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| chemical-engineering-ai999x | 4.715.520 | no disponible | Apache 2.0 | Solver determinista de 92 cálculos de ingeniería química |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| chemical-engineering-ai999x | Motor de calculo offline | 92 calculos en 11 temas | Apache 2.0 | Hugging Face, app, CLI, Python, navegador |
+| LLM generativos de proposito general (p. ej. modelos de chat de 7B-70B) | Transformer generativo | Amplio, pero sin garantia de correccion numerica | Variada | Amplia |
+| Simuladores de proceso comerciales (p. ej. DWSIM, Aspen) | Simulacion numerica | Flujos rigurosos, no respuestas autocontenidas | Propietaria (Aspen) / libre (DWSIM) | Amplia |
+
+La comparativa cuantitativa con modelos concretos del catalogo no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Cobertura acotada: solo resuelve los 92 cálculos documentados en 11 temas; no es un asistente general ni responde preguntas fuera de ese catálogo.
-- Idioma: únicamente inglés (`en`); no hay soporte declarado de castellano ni de otros idiomas.
-- No es un modelo generativo: no produce texto libre, no razona sobre problemas abiertos y no admite tool calling ni flujos de agentes.
-- La métrica de accuracy 1.0 procede de una evaluación interna del autor sobre 611 preguntas propias y no está verificada de forma independiente; debe interpretarse con cautela.
-- No se documentan sesgos conocidos, pero al ser un motor de reglas su comportamiento depende de las fórmulas y correlaciones implementadas, que pueden no cubrir regímenes fuera de rango.
-- Riesgo de alucinación bajo por diseño (devuelve una razón cuando falta una entrada), pero la calidad del resultado depende de la validez de los datos de entrada y de las correlaciones empíricas empleadas.
-- La model card marca `inference: false`, por lo que no se puede servir como modelo estándar de Hugging Face mediante `transformers`; el uso previsto es a través de sus interfaces propias.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero conviene revisar el archivo LICENSE del repositorio para confirmar los términos exactos.
-- No se documentan limitaciones de contexto porque no aplica un contexto de tokens; la limitación real es la cobertura funcional del motor.
+- El modelo no es un LLM de proposito general: no se describen pesos neuronales, contexto ni generacion libre; su uso debe restringirse a los 92 calculos soportados.
+- La cobertura es limitada a las formulas implementadas; consultas fuera de ese conjunto no estan soportadas.
+- El resultado de accuracy 1.0 es autoinformado sobre un conjunto interno de 611 preguntas y no ha sido verificado de forma independiente.
+- Solo soporta ingles (`language: en`); no se menciona soporte multilingual.
+- No se declaran sesgos, pero al tratarse de formulas deterministas los sesgos serian los de las correlaciones y constantes utilizadas (por ejemplo, raquitismo de la ley de Raoult, rangos de validez de la ecuacion virial).
+- El riesgo de alucinacion se presenta como nulo en los calculos validados, aunque el propio autor contempla entradas fuera de rango devolviendo texto explicativo; conviene revisar esas salidas.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y aviso de cambios; queda excluida garantia de idoneidad para procesos reales.
+- Para produccion en planta, los resultados del motor no sustituyen la validacion de un ingeniero con simuladores rigurosos; la informacion no documenta rangos de validez por calculo.
+- El repositorio de Hugging Face tiene 0.0 GB y `inference: false`: la distribucion se hace a traves de binarios externos en GitHub y del CDN del autor, lo que supone un punto de dependencia en la cadena de suministro.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/AI999X/chemical-engineering-ai999x
-- Página del modelo en AI999X: https://www.ai999x.com/models/chemical-engineering-ai999x/
-- Aplicación de escritorio Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-chemical-engineering-1.6.7-windows-x86_64.zip
-- Aplicación de escritorio Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-chemical-engineering-1.6.7-linux-x86_64.tar.gz
-- CLI Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-windows-x86_64.zip
-- CLI Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-linux-x86_64.tar.gz
-- Repositorio de escritorio: https://github.com/AI999X/ai999x-desktop
-- Demostración en vídeo: https://www.ai999x.com/?ax_shot=chemical-engineering-ai999x/clip.mp4
+- Pagina del modelo en AI999X: https://www.ai999x.com/models/chemical-engineering-ai999x/
+- Aplicacion de escritorio (Windows): https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-chemical-engineering-1.6.8-windows-x86_64.zip
+- Aplicacion de escritorio (Linux): https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-chemical-engineering-1.6.8-linux-x86_64.tar.gz
+- Linea de comandos (Windows): https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-windows-x86_64.zip
+- Linea de comandos (Linux): https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-linux-x86_64.tar.gz
+- Demo en navegador: https://www.ai999x.com/models/chemical-engineering-ai999x/#capabilities
+- Video de demostracion (MP4): https://www.ai999x.com/?ax_shot=chemical-engineering-ai999x/clip.mp4
+- Repositorio de escritorio y CLI (GitHub): https://github.com/AI999X/ai999x-desktop

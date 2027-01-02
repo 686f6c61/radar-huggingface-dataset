@@ -1,85 +1,97 @@
 # FFD89/rainfall-onnx-enhance
 
 ## Resumen
-RainFall ONNX enhance es un repositorio de pesos convertidos a ONNX que agrupa tres modelos de restauración y mejora de imagen: Real-ESRGAN x4plus para superresolución, DocRes para restauración de documentos e InstructIR para restauración guiada por instrucciones en lenguaje natural. Lo publica el usuario FFD89 en Hugging Face y no aporta entrenamiento propio: los ONNX se exportan desde los pesos PyTorch públicos de los proyectos originales con opset 17, sin modificar la arquitectura ni la semántica de los parámetros.
 
-El paquete resulta relevante porque permite desplegar los tres modelos con onnxruntime sin depender de PyTorch, con un tamaño de repositorio de 0,6 GB y licencias permisivas (BSD-3-Clause y MIT) que admiten uso comercial. Incluye archivos de verificación SHA256 y scripts de demostración para DocRes e InstructIR.
+`FFD89/rainfall-onnx-enhance` es un repositorio de pesos ONNX, no un modelo de lenguaje: agrupa en una sola página tres redes de restauración de imagen convertidas desde PyTorch a ONNX (opset 17) por el autor del repositorio, FFD89. Los tres componentes son Real-ESRGAN x4plus (superresolución x4 con arquitectura SRVGGNetCompact, en precisión float), DocRes (restauración de documentos) e InstructIR (restauración guiada por instrucciones en lenguaje natural).
 
-Los modelos cubren tareas de visión por computador, no de generación de texto: no hay parámetros de lenguaje general ni ventana de contexto textual más allá del codificador de texto de InstructIR.
+El interés práctico del paquete es que evita la dependencia de PyTorch en el despliegue: los grafos se ejecutan con ONNX Runtime, lo que facilita integrarlos en aplicaciones de escritorio, móvil o servidores ligeros en CPU. El autor declara haber convertido los pesos sin alterar la arquitectura ni la semántica de los parámetros, y haber verificado cada modelo localmente en CPU el 25 y 26 de diciembre de 2026.
 
-## Especificaciones tecnicas
+Es relevante como ejemplo de redistribución trazable: se publican SHA-256 por archivo, se conservan las licencias originales (BSD-3-Clause para Real-ESRGAN, MIT para DocRes e InstructIR) y se incluyen scripts de demostración (`demo_docres.py`, `demo_instructir.py`). El repositorio ocupa 0,6 GB y registra 0 descargas y 0 likes en el momento de la consulta.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Tres redes independientes de visión: SRVGGNetCompact (Real-ESRGAN x4plus), DocRes e InstructIR con codificador de texto y LM head |
-| Parametros totales | No disponible de forma agregada; los ficheros ONNX individuales oscilan entre 3,7 MB y ~69 MB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de imagen); longitud de prompt de texto de InstructIR no disponible |
-| Tipos de cuantizacion | Float32 en ONNX (opset 17); no se incluyen variantes cuantizadas |
-| Idiomas soportados | No disponibles; InstructIR acepta instrucciones en texto, idiomas no especificados |
-| Licencia | BSD-3-Clause (Real-ESRGAN) y MIT (DocRes, InstructIR); declarada como bsd-3-clause-mit |
-| Formato de pesos | ONNX con datos externos (.onnx + .onnx.data) y ficheros .onnx individuales |
+| Arquitectura | Tres redes convolucionales independientes: SRVGGNetCompact (Real-ESRGAN x4plus), DocRes (restauración de documentos) e InstructIR (restauración condicionada por texto) |
+| Parámetros totales | No disponible de forma agregada; pesos ONNX de entre 3,3 MB (`real_esrgan_x4plus.onnx`) y 69 MB (`instructir_text_encoder.onnx`); el conjunto de ficheros de pesos suma unos 0,32 GB |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión); entrada de imagen variable, con variante `instructir_512x512.onnx` para 512x512 |
+| Tipos de cuantización | FP32 (float). No se publican variantes int8, FP16 ni Q4 |
+| Idiomas soportados | No aplica a la tarea de visión; InstructIR procesa instrucciones en texto, pero el repositorio no declara lista de idiomas |
+| Licencia | BSD-3-Clause (Real-ESRGAN) y MIT (DocRes, InstructIR); el campo `license` del Hub figura como `other` con nombre `bsd-3-clause-mit` |
+| Formato de pesos | ONNX (opset 17) con ficheros de pesos externos `.data` en el caso de Real-ESRGAN |
 
 ## Arquitectura y entrenamiento
-Real-ESRGAN x4plus emplea SRVGGNetCompact, una red convolucional compacta orientada a superresolución x4; el fichero `real_esrgan_x4plus.onnx` (3,3 MB) usa un `.data` externo de 66,7 MB. DocRes es una red de restauración de documentos publicada en dos variantes ONNX (estática de 61,4 MB y dinámica de 62,2 MB). InstructIR es un modelo de restauración guiada por instrucciones que se distribuye en cuatro ficheros: `instructir.onnx` (~64 MB), `instructir_512x512.onnx` (~64 MB), `instructir_text_encoder.onnx` (~69 MB) e `instructir_lm_head.onnx` (~0,4 MB), lo que separa el codificador de texto y la proyección final.
 
-No se han publicado datos de entrenamiento, número de tokens, composición del dataset ni etapas de ajuste por refuerzo o preferencias en la información disponible; los modelos heredan el entrenamiento de sus proyectos upstream.
+No hay entrenamiento propio: el autor declara explícitamente que los ONNX se obtuvieron exportando pesos PyTorch públicos de los proyectos upstream con opset 17, «sin modificar la estructura de red ni la semántica de los parámetros». Real-ESRGAN x4plus emplea SRVGGNetCompact, una red de superresolución compacta con escala x4; DocRes aborda la restauración de documentos (eliminación de sombras, doblado, desenfoque y degradaciones similares); e InstructIR incorpora un codificador de texto de unos 69 MB que condiciona la restauración según la instrucción recibida.
+
+Las innovaciones prácticas del repositorio son de ingeniería de despliegue, no de modelado: grafos ONNX listos para ONNX Runtime en CPU, variantes dinámicas (`docres_dynamic.onnx`) y de tamaño fijo (`instructir_512x512.onnx`), separación del codificador de texto y de la cabeza LM de InstructIR (`instructir_lm_head.onnx`, 402 KB) y scripts de demostración. El autor publica además hashes SHA-256 por archivo y menciona una incidencia corregida: un `.data` con md5 incorrecto que sustituyó por el ZIP oficial de QAI Hub.
 
 ## Capacidades
-- Superresolución de imagen x4 mediante Real-ESRGAN x4plus, con el modelo en float y datos externos.
-- Restauración de documentos (DocRes), con variantes de resolución fija y dinámica.
-- Restauración guiada por instrucciones en lenguajo natural (InstructIR), con codificador de texto separado.
-- Inferencia en CPU con onnxruntime, sin dependencia de PyTorch.
-- Verificación de integridad mediante SHA256 de cada fichero.
-- Scripts de demostración incluidos: `docres/demo_docres.py` e `instructir/demo_instructir.py`.
-- No incluye capacidades de generación de texto, tool calling, agentes ni visión general.
+
+- Superresolución de imagen x4 con Real-ESRGAN x4plus sobre entrada de tamaño variable.
+- Restauración de documentos con DocRes (eliminación de degradaciones como sombras o doblado, según el proyecto upstream).
+- Restauración guiada por instrucciones en lenguaje natural con InstructIR, mediante el codificador de texto incluido.
+- Ejecución vía ONNX Runtime, con backend CPU verificado por el autor.
+- Soporte de dos modos de entrada en DocRes (grafo estático y grafo con formas dinámicas) y de tamaño fijo 512x512 en InstructIR.
+- No incluye generación de texto, razonamiento, código, matemáticas, tool calling ni capacidades de agente: no es un modelo de lenguaje.
 
 ## Casos de uso
-- Restauración de archivo fotográfico: aplicar Real-ESRGAN x4plus para ampliar fotografías antiguas o de baja resolución en un pipeline de digitalización, con la ventaja de ejecutarse en ONNX sin GPU dedicada.
-- Digitalización de documentos escaneados: usar DocRes para eliminar sombras, ruido y artefactos en escaneos de oficina antes de OCR, con la variante dinámica para páginas de tamaños variables.
-- Mejora de miniaturas y material de catálogo: superresolución x4 en lotes mediante onnxruntime para productos y publicaciones web.
-- Restauración semiautomática con instrucciones: emplear InstructIR para aplicar ajustes descriptivos (por ejemplo, mejora de contraste o eliminación de desenfoque) en un editor de imagen ligero que embebe los tres ficheros ONNX.
-- Despliegue en dispositivos sin PyTorch: integrar los ONNX en aplicaciones de escritorio o servidores ligeros con onnxruntime para evitar el peso de las dependencias de aprendizaje profundo.
-- Verificación de integridad en pipelines de CI: comprobar los SHA256 publicados antes de desplegar los pesos en producción.
+
+- Restauración de fotografías antiguas o de baja resolución: Real-ESRGAN x4plus aplicado en un pipeline de procesado por lotes local con ONNX Runtime, sin GPU ni PyTorch, adecuado para archivos fotográficos digitalizados.
+- Digitalización de documentos escaneados: DocRes reduce sombras y degradaciones en capturas de móvil antes de pasarlas a OCR, mejorando la calidad de entrada de un motor de reconocimiento.
+- Escaneo móvil en dispositivo: la versión ONNX ejecuta en CPU, lo que permite integrar la restauración en una aplicación de escritorio o móvil sin dependencias pesadas.
+- Restauración selectiva por instrucción: InstructIR permite indicar el tipo de mejora deseada (por ejemplo, desenfoque o ruido) sobre un lote heterogéneo sin entrenar modelos específicos por degradación.
+- Preprocesado en pipelines de visión por computador: normalizar tamaño y calidad de imágenes antes de un clasificador o detector, usando la variante `instructir_512x512.onnx` para entradas de tamaño fijo.
+- Reproducción y auditoría de modelos: los SHA-256 y las licencias adjuntas permiten verificar integridad y cumplimiento en repositorios corporativos que exijan trazabilidad de pesos.
 
 ## Benchmarks y rendimiento
-Los únicos datos cuantitativos son los de la aceptación local del autor con onnxruntime en CPU (2026-12-25/26):
 
-| Modelo | Metrica | Resultado |
-|---|---|---|
-| Real-ESRGAN x4plus | Laplacian (`tools/onnx_enhance_run.py`) | 605,2 |
-| DocRes | MAE | 75,14 -> 5,12 |
-| InstructIR | PSNR | 25,17 -> 37,07 |
+El autor no publica benchmarks comparativos estándar (PSNR frente a otros modelos, LPIPS, etc.). Las únicas cifras son de autoaceptación local en CPU con ONNX Runtime los días 25 y 26 de diciembre de 2026:
 
-No se han publicado resultados de benchmarks comparativos adicionales en la información disponible.
+| Modelo | Métrica | Antes | Después |
+|---|---|---|---|
+| Real-ESRGAN x4plus | Laplacian | no disponible | 605,2 |
+| DocRes | MAE | 75,14 | 5,12 |
+| InstructIR | PSNR | 25,17 | 37,07 |
+
+No se indica el conjunto de imágenes de prueba, el número de muestras ni la configuración de ejecución, por lo que estas cifras deben tratarse como verificación de funcionamiento, no como evaluación comparativa.
 
 ## Requisitos de hardware
-- El modelo más pequeño, Real-ESRGAN x4plus, es de 3,3 MB de grafo con 66,7 MB de datos; DocRes e InstructIR ocupan entre 61 MB y 69 MB por fichero, por lo que el uso de memoria depende de la resolución de entrada y no de los parámetros del modelo.
-- Inferencia verificada en CPU con onnxruntime; no se han publicado requisitos de VRAM ni latencias.
-- Al ser modelos convolucionales de decenas de megabytes, son candidatos a ejecutarse en GPU de consumo, aunque la información proporcionada no reporta pruebas en RTX, A100 o H100.
-- Opciones de despliegue: onnxruntime (CPU y GPU), y los scripts `demo_docres.py` e `demo_instructir.py` incluidos en el repositorio. No se indica soporte de vLLM, llama.cpp ni Ollama, que no son aplicables a modelos de visión de este formato.
+
+- VRAM estimada: los grafos suman unos 0,32 GB en FP32; la memoria efectiva depende de la resolución de entrada. Con entrada de 512x512 en InstructIR, el conjunto de pesos (text encoder 69 MB + 64 MB + cabeza 0,4 MB) requiere del orden de 0,2 GB solo en pesos, más activaciones.
+- CPU: el autor verificó los tres modelos en ONNX Runtime sobre CPU, por lo que funcionan sin GPU.
+- GPU recomendadas: no disponible; al ser grafos ONNX de pocos cientos de MB, cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3060 o superior) es suficiente, aunque no hay datos publicados de latencia.
+- Consumer GPU: cabe con holgura en cualquier GPU de consumo actual, incluso en tarjetas de 4 GB, a falta de mediciones oficiales.
+- Opciones de despliegue: ONNX Runtime (CPU verificado, proveedores CUDA/DirectML no declarados), así como cualquier runtime compatible con opset 17.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| RainFall ONNX enhance (este repositorio) | Paquete ONNX de Real-ESRGAN, DocRes e InstructIR | ONNX (opset 17) | BSD-3-Clause / MIT | Hugging Face |
-| xinntao/Real-ESRGAN | Superresolución | PyTorch | BSD-3-Clause | GitHub |
-| ZZZHANG-jx/DocRes | Restauración de documentos | PyTorch | MIT | GitHub |
-| mv-lab/InstructIR | Restauración guiada por textos | PyTorch | MIT | GitHub |
+| Modelo | Tipo | Parámetros / tamaño | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FFD89/rainfall-onnx-enhance | ONNX de restauración de imagen | ~0,32 GB de pesos en FP32 | No aplica | BSD-3-Clause + MIT | Hugging Face, 0 descargas |
+| xinntao/Real-ESRGAN | PyTorch, superresolución | SRVGGNetCompact x4plus | No aplica | BSD-3-Clause | GitHub y releases oficiales |
+| ZZZHANG-jx/DocRes | PyTorch, documento | No disponible | No aplica | MIT | GitHub |
+| mv-lab/InstructIR | PyTorch, restauración por instrucción | Incluye codificador de texto | No disponible | MIT | GitHub |
 
-El repositorio no añade mejoras de calidad frente a sus fuentes: es una conversión de formato que facilita el despliegue en entornos ONNX. No se dispone de comparativas de rendimiento con otros paquetes ONNX similares.
+La aportación del paquete frente a los tres upstream es exclusivamente de formato y empaquetado: los mismos pesos en ONNX con verificación de integridad y demos, sin mejora de calidad declarada.
 
 ## Limitaciones y advertencias
-- Es un paquete de conversión, no un modelo entrenado por el autor; la calidad depende íntegramente de los modelos upstream.
-- No se han publicado métricas de sesgo, ni comportamiento en idiomas distintos de los probados en InstructIR.
-- Riesgo de artefactos en superresolución con imágenes muy degradadas o fuera de dominio; no hay validación publicada al respecto.
-- Las licencias BSD-3-Clause y MIT permiten uso comercial y redistribución, pero exigen conservar avisos de copyright y no atribuir el modelo a los autores originales como respaldo de esta conversión; deben incluirse los ficheros `LICENSE-Real-ESRGAN.txt`, `LICENSE-DocRes.txt` y `LICENSE-InstructIR.txt`.
-- La model card está en chino y no incluye documentación de parámetros de entrada/salida; se recomienda revisar los scripts de demostración antes de integrar.
-- El repositorio declara el uso de `tools/onnx_enhance_run.py` fuera del paquete, por lo que ese script no está incluido en la información disponible.
+
+- No es un modelo de lenguaje: no admite tareas de texto, razonamiento ni tool calling.
+- No hay benchmarks comparativos ni datos de latencia; las cifras publicadas son de autoaceptación local sin protocolo documentado.
+- El autor no declara el conjunto de datos de conversión ni pruebas en GPU (CUDA, DirectML); solo CPU está verificado.
+- El campo `license` del Hub indica `other` con nombre `bsd-3-clause-mit`, lo que puede complicar el filtrado automático de licencias en herramientas de cumplimiento.
+- Aunque las licencias permiten uso comercial y redistribución, se exige conservar los avisos de copyright y no atribuir el respaldo de los autores originales a esta conversión.
+- No se publican variantes cuantizadas, por lo que el despliegue en dispositivos muy limitados depende de ONNX Runtime y no de pesos reducidos.
+- Existe constancia de una incidencia previa en un fichero `.data` con md5 incorrecto; conviene verificar los SHA-256 publicados antes de usar los pesos en producción.
+- El repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de comunidad que valide el uso en producción.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/FFD89/rainfall-onnx-enhance
-- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
-- DocRes: https://github.com/ZZZHANG-jx/DocRes
-- InstructIR: https://github.com/mv-lab/InstructIR
+
+- Repositorio en Hugging Face: https://huggingface.co/FFD89/rainfall-onnx-enhance
+- Real-ESRGAN (upstream, licencia BSD-3-Clause): https://github.com/xinntao/Real-ESRGAN
+- DocRes (upstream): https://github.com/ZZZHANG-jx/DocRes
+- InstructIR (upstream): https://github.com/mv-lab/InstructIR
+- Enlace de licencia declarado en la model card: https://github.com/xinntao/Real-ESRGAN

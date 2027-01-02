@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Khmer Voice TTS Small es un modelo de sintesis de voz (text-to-speech) en jemer (khmer) empaquetado en formato ONNX para inferencia offline en dispositivo. Lo publica el usuario mrryoutchengdev como artefacto de soporte para su aplicacion Android `khmer-voice`, y deriva de los modelos `sengtha/khmer-tts-female-v2` (voz femenina) y `sengtha/khmer-tts-male-v2` (voz masculina), entrenados con Coqui TTS sobre la arquitectura VITS.
+Khmer Voice TTS Small (ONNX) es un paquete de modelos de síntesis de voz (text-to-speech) en jemer (khmer) distribuido en formato ONNX por el usuario mrryoutchengdev, pensado para inferencia offline en CPU y para su integración en la aplicación Android khmer-voice. No es un modelo entrenado desde cero: el repositorio reagrupa y exporta a ONNX varios modelos VITS existentes (una voz femenina y una voz masculina heredadas, más un paquete multi-hablante de seis voces derivado de Lykheang/khmer_vits_tts_v1).
 
-El paquete incluye dos voces: `model.onnx` (femenina, 22.050 Hz mono) y `male.onnx` (masculina, 16.000 Hz mono), junto con sus ficheros de metadatos (`tts_meta.json`, `male_meta.json`) que describen el vocabulario de grafemas y la frecuencia de muestreo. El objetivo es disponer de TTS en jemer ejecutable en CPU sin conexion, con un tamaño de repositorio de 0,2 GB que lo hace viable en moviles.
+El componente principal, `khmer_multi_v1.onnx`, es un VITS multi-hablante con 10 identificadores de hablante en el mapa de metadatos y audio mono a 22.050 Hz, exportado con ejes dinámicos y entradas de escalas VITS nativas (`length_scale`, `noise_scale`, `noise_scale_w`). Los modelos heredados son `model.onnx` (voz femenina, 22.050 Hz) y `male.onnx` (voz masculina, 16.000 Hz). El repositorio ocupa 0,5 GB en total.
 
-Su relevancia es acotada pero concreta: el jemer es un idioma con pocos recursos en TTS open source, y esta es una de las escasas opciones empaquetadas en ONNX con licencia CC-BY-SA-4.0 para la voz femenina. No obstante, el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y no publica benchmarks ni datos de evaluacion.
+Su relevancia es práctica: permite TTS en jemer completamente offline en dispositivos Android con ONNX Runtime, sin depender de servicios en la nube, algo poco común para un idioma con recursos limitados como el jemer. La licencia CC-BY-SA-4.0 condiciona el uso comercial y exige atribución y compartir igual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech extremo a extremo con generador adversarial, Coqui TTS) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS por grafemas; no se especifica limite de caracteres) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; el tag indica `base_model:quantized`, pero no se detalla el esquema) |
-| Idiomas soportados | jemer (km) |
-| Licencia | CC-BY-SA-4.0 (voz femenina); licencia del modelo masculino original no especificada |
-| Formato de pesos | ONNX (`model.onnx`, `male.onnx`) con metadatos JSON |
+| Arquitectura | VITS (text-to-speech condicional de extremo a extremo, con generador neuronal y decodificador de flujo) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo TTS; la longitud de entrada depende del texto y de `length_scale`) |
+| Tipos de cuantizacion | No disponible (formato ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Jemer (km) |
+| Licencia | CC-BY-SA-4.0 |
+| Formato de pesos | ONNX (`khmer_multi_v1.onnx`, `model.onnx`, `male.onnx`), acompañados de metadatos JSON |
+
+Otros datos relevantes del paquete: frecuencia de muestreo de 22.050 Hz mono para los modelos multi-hablante y femenino, y 16.000 Hz mono para el masculino; vocabulario de 81 símbolos para el paquete multi-hablante; mapa de hablantes con identificadores 0..9; escalas VITS por defecto documentadas para la voz femenina heredada (`length_scale=1.15`, `noise_scale=0.5`, `noise_scale_w=0.6`); tamaño del repositorio, 0,5 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS (Kim et al., 2021), un sistema TTS extremo a extremo que combina un codificador de texto, un prior variacional, un decoder generativo y un discriminador adversarial para sintetizar forma de onda directamente a partir de grafemas. El modelo femenino se entreno con Coqui TTS sobre el corpus de voz DDD-Cambodia, segun la model card. Los hiperparametros de inferencia documentados para la voz femenina son `length_scale=1.15`, `noise_scale=0.5` y `noise_scale_w=0.6`, con salida a 22.050 Hz mono.
+Todos los modelos del paquete son VITS (Kim et al., 2021), una arquitectura de TTS de extremo a extremo que combina una red de codificación de texto, un prior variacional condicionado por alineamiento monótono y un generador adversarial de audio, lo que permite sintetizar formas de onda directamente sin vocoder separado. En el paquete conviven tres exportaciones ONNX: `khmer_multi_v1.onnx` (multi-hablante, exportado desde Lykheang/khmer_vits_tts_v1 con ejes dinámicos y entradas `sid` y escalas VITS), `model.onnx` (reempaquetado desde sengtha/khmer-tts-female-v2, entrenado con Coqui TTS sobre el corpus DDD-Cambodia) y `male.onnx` (exportado desde sengtha/khmer-tts-male-v2, implementación VITS de Transformers a 16 kHz).
 
-No se especifica el numero de tokens de entrenamiento, la composicion del dataset, el tamano del corpus, ni si se aplicaron tecnicas de RLHF o DPO (en TTS no son habituales). La voz masculina se exporto a ONNX desde `sengtha/khmer-tts-male-v2`, con salida a 16.000 Hz. Los cambios realizados por el autor consisten en el reempaquetado y exportacion para su integracion en Android, ademas de la actualizacion de la model card. El texto se convierte a identificadores mediante un vocabulario de grafemas con insercion de simbolo en blanco (`@`) entre caracteres, segun se muestra en el ejemplo de uso con ONNX Runtime.
+Los datos de entrenamiento documentados corresponden a los modelos de origen: el paquete multi-hablante se entrenó sobre el Khmer ASR Cultural Dataset de Digital Divide Data (36,6 horas, 10 hablantes), y la voz femenina sobre el corpus DDD-Cambodia. No se indican el número total de tokens, la composición completa del dataset ni si hubo etapas de ajuste fino o preferencias; tampoco se documenta RLHF, DPO ni innovaciones técnicas adicionales más allá de la propia exportación a ONNX con ejes dinámicos para inferencia en dispositivo.
 
 ## Capacidades
 
-- Sintesis de voz en jemer a partir de texto (grafemas), con dos voces: femenina y masculina.
-- Conversion de texto a identificadores mediante un vocabulario de grafemas con simbolo en blanco intercalado.
-- Inferencia offline en CPU con ONNX Runtime, sin dependencias de red.
-- Salida de audio en forma de onda mono (22.050 Hz para femenina, 16.000 Hz para masculina).
-- Integracion directa en Android mediante URLs de descarga de los ficheros ONNX y JSON para la clase `OfflineKhmerTts.kt`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio de entrada: es exclusivamente un modelo TTS.
+- Síntesis de voz (text-to-speech) en jemer a partir de texto en grafemas jemeres.
+- Voz multi-hablante en `khmer_multi_v1.onnx`: selección de hablante mediante el identificador `sid` (mapa 0..9 en `khmer_multi_v1_meta.json`).
+- Control de prosodia y velocidad mediante las escalas VITS (`length_scale`, `noise_scale`, `noise_scale_w`).
+- Dos voces adicionales heredadas: femenina a 22.050 Hz y masculina a 16.000 Hz, con sus metadatos de vocabulario y frecuencia de muestreo.
+- Inferencia offline en CPU mediante ONNX Runtime, orientada a integración Android (`OfflineKhmerTts.kt` en el proyecto khmer-voice).
+- No soporta generación de texto, razonamiento, código, visión, tool calling, agentes ni otras modalidades; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Lectura de pantalla para accesibilidad en Android: la aplicacion `khmer-voice` descarga `model.onnx` y `tts_meta.json` y sintetiza texto de UI en jemer sin conexion, adecuado por ser un modelo ONNX de 0,2 GB que cabe en el almacenamiento del dispositivo.
-- Navegacion por voz offline en zonas sin cobertura: la inferencia en CPU con ONNX Runtime permite generar avisos de turno en jemer localmente, sin depender de servicios en la nube.
-- Aplicaciones educativas de idioma jemer: la voz femenina a 22.050 Hz sirve para leer vocabulario y lecciones con pronunciacion consistente, y la voz masculina a 16.000 Hz permite alternar voces en ejercicios de dictado.
-- Asistentes personales locales: al no requerir conexion ni clave de API, se integra en apps de recordatorios o alarmas que anuncian eventos en jemer.
-- Kioscos y terminales de atencion publica: la exportacion ONNX facilita el despliegue en dispositivos de bajo consumo (set-top boxes, Raspberry Pi, tablets) para anuncios pregrabados generados dinamicamente.
-- Generacion de audio para contenido divulgativo: convierte guiones en jemer a locucion con dos voces, util para podcast o videos sin contratar locutores.
+- Lectura de notificaciones y mensajes en Android: la aplicación khmer-voice puede descargar `khmer_multi_v1.onnx` y `khmer_multi_v1_meta.json` desde URLs directas del repositorio y sintetizar en el dispositivo sin conexión, con latencia baja al ejecutarse en ONNX Runtime sobre CPU.
+- Accesibilidad para personas con discapacidad visual: un lector de pantalla en jemer puede invocar el modelo femenino o masculino para leer contenidos de interfaz; el mapa de hablantes permite ofrecer voces alternativas al usuario.
+- Navegación y avisos en aplicaciones rurales o sin cobertura: al ser un paquete de 0,5 GB descargable una sola vez, funciona íntegramente offline donde no hay conectividad fiable.
+- Aprendizaje de idiomas y alfabetización: el vocabulario de 81 símbolos jemeres y las voces múltiples permiten generar ejemplos de pronunciación para materiales educativos.
+- Audiolibros y lectura de artículos cortos en jemer: la entrada de texto en grafemas con inserción automática de símbolo en blanco (`@`) simplifica la normalización de corpus de texto para generar locuciones.
+- Integración en pipelines de accesibilidad web o kioscos: se puede exponer mediante un servicio local con ONNX Runtime y devolver WAV a 22.050 Hz, sin costes de API externa, con la obligación de cumplir CC-BY-SA-4.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card no reporta MOS, METR, F0 RMSE ni ninguna otra metrica de calidad de sintesis, ni comparaciones frente a otros modelos TTS en jemer.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay métricas objetivas documentadas (MOS, WER, RTF, latencia) para ninguno de los tres modelos del paquete.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,2 GB y el modelo es de tipo VITS en ONNX, apto para CPU sin GPU.
-- GPU recomendadas: no aplica como requisito; al ser un modelo pequeno de TTS, la inferencia en CPU es la modalidad documentada (ONNX Runtime). No se recomienda una GPU concreta.
-- Cabe en GPU de consumo: si, en cualquier GPU moderna (por ejemplo RTX 3060 o superiores) si se desea acelerar, aunque no es necesario.
-- Opciones de despliegue: ONNX Runtime (documentado), integracion Android con `OfflineKhmerTts.kt`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no son aplicables a TTS).
-- Latencia y throughput estimados: no disponibles; no se publican mediciones de tiempo de sintesis por caracter o por segundo de audio.
+- VRAM: no aplica de forma directa; el objetivo declarado es inferencia en CPU con ONNX Runtime. No se documenta el tamaño en memoria de cada grafo ONNX.
+- GPU recomendadas: no disponibles; al ser un modelo VITS de tamaño reducido, cualquiera es potencialmente válida si se ejecuta con el proveedor CUDA de ONNX Runtime, pero no hay datos del autor.
+- GPU de consumo: el modelo está diseñado para ejecutarse en dispositivos Android, por lo que se asume que cabe en hardware móvil actual, aunque no se publican requisitos mínimos concretos.
+- Opciones de despliegue: ONNX Runtime (Python y Android), con instrucciones directas de uso en Python y clases para Android (`OfflineKhmerTts.kt`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; no se indican tiempos de inferencia ni de streaming.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Salida | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Khmer Voice TTS Small (este) | VITS TTS | jemer (km) | 22.050 Hz (F) / 16.000 Hz (M) | ONNX | CC-BY-SA-4.0 (voz F); no especificada (voz M) | Hugging Face y GitHub |
-| sengtha/khmer-tts-female-v2 | VITS TTS (Coqui) | jemer (km) | no disponible | no disponible | CC-BY-SA-4.0 | Hugging Face (modelo base) |
-| sengtha/khmer-tts-male-v2 | VITS TTS (Transformers) | jemer (km) | 16.000 Hz | no disponible | no especificada | Hugging Face (modelo base) |
+| Modelo | Arquitectura | Idiomas | Voces | Frecuencia | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| mrryoutchengdev/khmer-voice-tts-small | VITS (ONNX) | Jemer | 6+ (paquete multi) y 2 heredadas | 22.050 Hz y 16.000 Hz | ONNX + JSON | CC-BY-SA-4.0 | Hugging Face |
+| Lykheang/khmer_vits_tts_v1 | VITS | Jemer | Multi-hablante | 22.050 Hz | Originales | CC-BY-SA-4.0 | Hugging Face |
+| sengtha/khmer-tts-female-v2 | VITS (Coqui TTS) | Jemer | 1 femenina | 22.050 Hz | Originales | CC-BY-SA-4.0 | Hugging Face |
+| sengtha/khmer-tts-male-v2 | VITS (Transformers) | Jemer | 1 masculina | 16.000 Hz | Originales | No especificada en origen | Hugging Face |
 
-La diferencia principal frente a sus modelos base es el empaquetado en ONNX con metadatos de vocabulario y URLs directas para Android, pensado para inferencia offline. No se conocen otros modelos TTS en jemer con empaquetado ONNX comparable en la informacion disponible.
+La ventaja diferencial de este paquete frente a los modelos de origen es exclusivamente operativa: todo está exportado a ONNX con ejes dinámicos y metadatos listos para consumo, lo que simplifica la integración en Android y en inferencia CPU. No hay diferencias de calidad demostradas porque no existe benchmark comparativo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; el modelo se entreno sobre el corpus DDD-Cambodia, cuya composicion demografica y de hablantes no se detalla, lo que puede sesgar la prosodia y el acento hacia las condiciones de ese corpus.
-- Riesgo de alucinacion: en TTS no aplica al contenido semantico, pero si puede producir artefactos o pronunciaciones erroneas ante grafemas fuera del vocabulario, ya que el codificador ignora caracteres no presentes en `id_of`.
-- Limitaciones de contexto o idioma: solo jemer; no hay soporte multilingue ni deteccion de idioma. No se documenta el tratamiento de digitos, abreviaturas o simbolos especiales.
-- Restricciones de licencia: la voz femenina esta bajo CC-BY-SA-4.0, lo que exige atribucion y compartir igual; la voz masculina proviene de un modelo cuya licencia upstream no se especifica, lo que supone un riesgo legal para uso comercial.
-- Es un reempaquetado, no un entrenamiento nuevo: no se documentan mejoras tecnicas frente a los modelos base ni validacion de calidad del export a ONNX.
-- Las frecuencias de muestreo difieren entre voces (22.050 Hz y 16.000 Hz), lo que puede requerir remuestreo en la aplicacion.
-- El modelo no publica datos de evaluacion, latencia ni rendimiento, y tiene 0 descargas, por lo que no existe evidencia de uso en produccion.
+- Solo cubre jemer; textos en otros idiomas o con caracteres fuera del vocabulario de 81 símbolos se filtran o se mapean a símbolos desconocidos, con riesgo de pronunciación incorrecta.
+- Riesgo de artefactos y errores de pronunciación propios de VITS en textos largos, dibujos de alineamiento largos y números, siglas o extranjerismos no normalizados.
+- El modelo masculino heredado procede de una fuente cuya licencia no está especificada en origen; su uso comercial puede ser problemático y conviene verificarlo con el autor original.
+- La licencia CC-BY-SA-4.0 obliga a atribución y a compartir bajo la misma licencia las obras derivadas, lo que puede afectar a la distribución de la aplicación que lo integre.
+- La voz femenina proviene de un único corpus (DDD-Cambodia) y puede arrastrar sesgos de registro y de locutor propios del dataset.
+- No hay cuantizaciones documentadas ni pruebas publicadas de latencia o calidad (MOS), por lo que el rendimiento real en producción debe medirse.
+- El repositorio mezcla un paquete multi-hablante y dos modelos heredados con frecuencias de muestreo distintas (22.050 y 16.000 Hz); es necesario respetar los metadatos JSON de cada variante para evitar reutilizar el vocabulario equivocado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small
-- Repositorio GitHub de la aplicacion: https://github.com/mrryoutchengdev/khmer-voice
-- Modelo base femenino: https://huggingface.co/sengtha/khmer-tts-female-v2
-- Modelo base masculino: https://huggingface.co/sengtha/khmer-tts-male-v2
-- Ficheros directos:
-  - https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/model.onnx
-  - https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/tts_meta.json
-  - https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/male.onnx
-  - https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/male_meta.json
+- Modelo en Hugging Face: https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small
+- Repositorio de aplicación Android: https://github.com/mrryoutchengdev/khmer-voice
+- Modelo base declarado: https://huggingface.co/sengtha/khmer-tts-female-v2
+- Voz masculina heredada: https://huggingface.co/sengtha/khmer-tts-male-v2
+- Paquete multi-hablante de origen: https://huggingface.co/Lykheang/khmer_vits_tts_v1
+- Código del paquete multi-hablante: https://github.com/LykheangPeng/Khmer_VITs_TTS
+- Descarga directa del modelo multi-hablante: https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/khmer_multi_v1.onnx
+- Metadatos del modelo multi-hablante: https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/khmer_multi_v1_meta.json

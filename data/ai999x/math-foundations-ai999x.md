@@ -2,102 +2,108 @@
 
 ## Resumen
 
-Math Foundations (math-foundations-ai999x) es un motor de cálculo matemático determinista empaquetado y distribuido como modelo en Hugging Face por el autor AI999X. No es un modelo de lenguaje neuronal: es un conjunto de 106 cálculos organizados en 34 temas que cubren aritmética, fracciones, porcentajes, ratios, ecuaciones e inecuaciones algebraicas, funciones, exponenciales y logaritmos, trigonometría, precálculo y números complejos. Cada cálculo devuelve su fórmula, sus pasos intermedios, sus unidades y, cuando una entrada falta o está fuera de rango, una razón en lenguaje natural en lugar de un número inventado.
+Math Foundations (math-foundations-ai999x) es un motor de calculo matematico determinista desarrollado por AI999X, distribuido como modelo en Hugging Face bajo el pipeline de question-answering. No es una red neuronal entrenada en el sentido habitual: segun la model card se trata de un unico motor compilado que cubre 106 calculos repartidos en 34 temas de aritmetica, fracciones, porcentajes, ecuaciones algebraicas, desigualdades, funciones, logaritmos, trigonometria, precauciones y numeros complejos, devolviendo en cada caso la formula, los pasos intermedios, las unidades y un motivo legible cuando falta un dato o esta fuera de rango.
 
-El paquete se presenta en cuatro formatos de uso: aplicación de escritorio para Windows y Linux, interfaz de línea de comandos, versión web y biblioteca de Python (`pip install math-foundations-ai999x`). En sistemas Windows y Linux x86-64 se instala un motor compilado (etiquetado como "rust" en los tags); en macOS y ARM se instala una implementación en Python puro que, según el autor, produce las mismas respuestas. Todo el cómputo ocurre en local, sin llamadas de red, lo que encaja con la etiqueta "offline" y con la afirmación de "zero-hallucination" del autor.
+Su relevancia practica esta en que se ejecuta integramente en local, sin conexion y sin GPU, con la misma respuesta en Windows y Linux (Python 3.10-3.14) y tambien en el navegador o via `pip`. La etiqueta `zero-hallucination` refleja el enfoque: al no haber generacion libre de tokens, el riesgo de alucinacion se reduce a errores del propio motor o de validacion de entradas, no a derivas de muestreo.
 
-El artefacto declarado en safetensors contiene 4.715.520 parámetros, un orden de magnitud coherente con tablas de coeficientes y metadatos de fórmulas más que con un transformer. El pipeline declarado es `question-answering` y el idioma soportado es únicamente inglés. La licencia es Apache 2.0. Su relevancia actual reside en ofrecer una alternativa verificable y reproducible a los LLM para matemáticas de nivel preuniversitario, donde la alucinación numérica es un problema conocido.
+El proyecto prioriza la reproducibilidad y la portabilidad sobre el lenguaje natural: es una Q&A matematica cerrada sobre un catalogo de capacidades documentado, disponible en ingles, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de cálculo determinista empaquetado como artefacto de modelo; no es un transformer neuronal. Componente compilado (tag "rust") en Windows/Linux x86-64 y build en Python puro en macOS/ARM |
-| Parametros totales | 4.715.520 (según safetensors del repo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo generativo con ventana de contexto) |
-| Tipos de cuantizacion | No disponible (no aplica; el motor no se distribuye en GGUF ni formatos cuantizados) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Motor algebraico deterministico compilado (Rust) con distribucion tambien en Python puro; no es un transformer ni una red neuronal |
+| Parametros totales | no disponible (modelo no neuronal; el recuento no aplica) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no hay ventana de contexto; entrada estructurada por capacidad) |
+| Tipos de cuantizacion | no aplica (no hay pesos que cuantizar) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en el repo de Hugging Face; distribución funcional vía paquetes de escritorio (ZIP/tar.gz), CLI y wheel de Python |
+| Formato de pesos | no disponible (no hay pesos; distribucion como ejecutable en Windows/Linux, paquete pip y version web) |
+
+Datos adicionales de la ficha: ID `AI999X/math-foundations-ai999x`, pipeline `question-answering`, biblioteca declarada `math-foundations-ai999x`, tamano del repositorio 0.0 GB, 79 descargas, 0 likes, creado el 2026-10-25 y actualizado el 2026-12-30.
 
 ## Arquitectura y entrenamiento
 
-No hay evidencia de entrenamiento neuronal. El autor describe "one compiled engine" que resuelve 106 cálculos en 34 temas, cada uno con fórmula, pasos y unidades. Los tags incluyen "rust" y "python", lo que sugiere un núcleo compilado con bindings o una implementación paralela en Python puro para plataformas no x86-64. El artefacto safetensors de 4,7 M de parámetros es consistente con un volcado de tablas de constantes, coeficientes y metadatos de fórmulas, no con pesos de atención.
+La model card describe un unico motor compilado, escrito en Rust, con cuatro interfaces: aplicacion de escritorio para Windows y Linux, linea de comandos `math-foundations`, version en navegador y paquete de Python (`pip install math-foundations-ai999x`). En Windows y Linux x86-64 el paquete pip instala el mismo motor compilado; en macOS o ARM instala una implementacion en Python puro que devuelve las mismas respuestas.
 
-La innovación declarada no es algorítmica en el sentido de los LLM, sino de ingeniería: paridad de respuestas entre plataformas (Windows y Linux, Python 3.10 a 3.14), ejecución totalmente offline y sustitución de resultados por explicaciones cuando la entrada es inválida o está fuera de dominio. No se documentan datos de entrenamiento, RLHF, DPO ni técnicas de decodificación especulativa porque no aplican a este tipo de artefacto.
+No hay entrenamiento en el sentido de preentrenado o ajuste con RLHF/DPO: la card no menciona tokens de entrenamiento, dataset, destilacion ni recompensas. El contenido cubre 106 calculos en 34 temas, cada uno con formula, pasos, unidades y mensajes de error explicativos en lugar de numeros cuando la entrada esta incompleta o fuera de rango. No se documentan innovaciones como atencion lineal, decodificacion especulativa ni razonamiento multi-paso generativo; la salida paso a paso procede de la resolucion simbolica y numerica determinista del motor.
 
 ## Capacidades
 
-- Resolución paso a paso de 106 cálculos en 34 temas: aritmética, fracciones, porcentajes, ratios, ecuaciones lineales y cuadráticas, sistemas de ecuaciones, inecuaciones (incluidas de valor absoluto), polinomios, exponenciales y logaritmos.
-- Trigonometría y precálculo: ley de senos con caso ambiguo (SSA), círculo unitario, secciones cónicas (por ejemplo, centro y radio de una circunferencia desde su ecuación general), vectores y distancia entre puntos.
-- Aritmética con números complejos y coeficiente de un término en un desarrollo binomial.
-- Devolución de fórmula, pasos intermedios y unidades junto al resultado.
-- Gestión explícita de entradas ausentes o fuera de rango: devuelve una razón en lenguaje natural en lugar de un número.
-- Ejecución offline en local, sin dependencia de red.
-- Cuatro interfaces: app de escritorio (Windows/Linux), CLI `math-foundations`, versión web y API de Python.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso abierto, visión, audio ni modo "thinking"; tampoco generación de texto libre.
+- Aritmetica, fracciones, porcentajes, razones y proporciones.
+- Resolucion de ecuaciones algebraicas y desigualdades, incluidas desigualdades con valor absoluto.
+- Polinomios, logaritmos, exponenciales y funciones.
+- Trigonometria y precauciones: ley de senos (incluido el caso ambiguo), circulo unidad, secciones conicas, vectores.
+- Aritmetica con numeros complejos y raices de ecuaciones cuadraticas.
+- Coeficiente de un termino en un desarrollo binomial.
+- Calculo de centro y radio de una circunferencia a partir de su ecuacion general y distancia entre dos puntos.
+- Geometria analitica y graficas generadas a partir del resultado calculado (escenas y diagramas en la aplicacion de escritorio).
+- Salidas paso a paso con formula, sustitucion, resultado y unidades.
+- Modo sin conexion y ejecucion local sin GPU.
+- Interfaz por lineas de comandos, aplicacion de escritorio, navegador y libreria Python.
+- No se documentan tool calling, function calling, agentes, vision, audio ni modo de razonamiento abierto.
 
 ## Casos de uso
 
-- Tutoría de matemáticas preuniversitarias: la app de escritorio muestra fórmula, pasos y unidades para cada ejercicio, lo que permite al estudiante seguir la resolución sin depender de un LLM que pueda inventar un paso intermedio.
-- Verificación automática de ejercicios en plataformas educativas: la CLI `math-foundations` puede invocarse desde scripts de corrección para validar respuestas de álgebra, trigonometría y precálculo con resultado determinista y reproducible.
-- Generación de material didáctico con gráficas: las escenas y gráficos del escritorio (raíces de una cuadrática, ley de senos en el caso ambiguo, circunferencia desde su forma general) se dibujan a partir del resultado calculado, útiles para preparar transparencias o apuntes.
-- Integración en pipelines de Python para ciencia e ingeniería: `pip install math-foundations-ai999x` permite resolver sistemas de ecuaciones, logaritmos o vectores dentro de notebooks y scripts sin enviar datos a un servicio externo.
-- Entornos con requisitos de privacidad o air-gapped: al ejecutarse offline en Windows y Linux, es apto para aulas, laboratorios o dispositivos sin conectividad donde no se puede usar una API de LLM.
-- Detección de entradas inválidas en formularios matemáticos: al devolver una razón en lugar de un número cuando la entrada está fuera de rango, sirve como capa de validación en aplicaciones educativas que reciben datos de usuarios.
-- Soporte a docentes para preparar soluciones de referencia: el formato paso a paso con unidades facilita generar claves de corrección consistentes entre plataformas (Windows y Linux, Python 3.10-3.14).
+- Resolucion de deberes e-learning: el motor devuelve los pasos intermedios y la formula de cada ejercicio de algebra, trigonometria o precauciones, lo que permite mostrar el desarrollo completo al estudiante y no solo la respuesta final.
+- Generacion automatica de conjuntos de ejercicios verificados: al ser determinista y devolver siempre la misma salida para la misma entrada, se pueden validar bancos de preguntas y soluciones sin supervision humana.
+- Integracion en plataformas de evaluacion escolar: el paquete `pip install math-foundations-ai999x` permite llamar al motor desde Python 3.10+ en el backend para corregir respuestas y comparar con la solucion de referencia.
+- Herramientas de calculo de escritorio para laboratorio o taller: la aplicacion de Windows y Linux funciona sin internet, lo que la hace adecuada en entornos aislados o air-gapped.
+- Validacion de calculos en pipelines de datos: la CLI `math-foundations` permite comprobar formulas, conversiones de unidades y conversiones de porcentajes o ratios dentro de scripts de procesamiento.
+- Material didactico visual: la aplicacion de escritorio dibuja escenas interactivas y graficas a partir del resultado calculado, util para explicar raices de cuadraticas, ley de senos en el caso ambiguo o aritmetica de complejos.
+- Prototipado rapido en navegador: la demo web del autor permite probar una capacidad concreta sin instalar nada, util para evaluar si cubre un conjunto de ejercicios antes de integrarla.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los declarados por el autor en el model-index. No se han publicado resultados de benchmarks estándar (MMLU, GSM8K, HumanEval) porque el artefacto no es un LLM generativo.
+Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente):
 
-| Tarea | Dataset | Métrica | Valor | Verificado |
-|---|---|---|---|---|
-| Question answering (math foundations) | Golden answers (681 preguntas documentadas, Windows + Linux, Python 3.10-3.14) | Accuracy | 1.0 ("identical on every platform") | No |
+| Benchmark | Tarea | Dataset | Metrica | Valor | Verificado |
+|---|---|---|---|---|---|
+| math-foundations-ai999x | question-answering (math foundations) | Golden answers (681 preguntas documentadas, Windows + Linux, Python 3.10-3.14) | accuracy | 1.0 | No |
 
-El valor 1.0 corresponde a coincidencia con las 681 respuestas doradas del propio autor; no es una evaluación independiente ni comparable con benchmarks de LLM.
+La model card acompana el valor 1.0 con la indicacion de que la respuesta es identica en todas las plataformas evaluadas. No hay resultados adicionales como MMLU, GSM8K o HumanEval, ya que el modelo no realiza generacion abierta. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el motor no requiere GPU.
-- CPU: cualquier x86-64 para el build compilado (Windows/Linux); cualquier plataforma con Python 3.10+ para el build en Python puro (macOS, ARM).
-- RAM: no disponible en la información proporcionada; por el tamaño del artefacto (repo de 0,0 GB y 4,7 M de parámetros) el consumo esperado es bajo, pero el autor no publica cifras.
-- GPU recomendadas: ninguna; no hay soporte CUDA ni ROCm documentado.
-- Despliegue: app de escritorio (ZIP Windows, tar.gz Linux), CLI `math-foundations`, versión web en la página del modelo y paquete de Python. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, coherente con que no sea un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- No requiere GPU: se ejecuta sobre CPU en Windows y Linux x86-64, y tambien en Python puro en macOS y ARM.
+- VRAM estimada: no aplica; 0 GB de memoria de video.
+- GPU recomendadas: ninguna; el motor no utiliza aceleracion grafica en la informacion disponible.
+- Cabe en cualquier equipo: la ficha de Hugging Face indica un tamano de repositorio de 0.0 GB y la distribucion es un ejecutable o un paquete Python de pequeno tamano.
+- Opciones de despliegue: aplicacion de escritorio (Windows y Linux), CLI `math-foundations`, version web y libreria Python (`pip install math-foundations-ai999x`). No se mencionan servidores de inferencia como vLLM, llama.cpp, Ollama o TGI, porque no hay pesos de red neuronal.
+- Latencia y throughput: no disponibles. La ejecucion es local e inmediata en la practica, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|---|
-| math-foundations-ai999x | Motor de cálculo determinista | 4.715.520 (artefacto) | No aplica | Inglés | Apache 2.0 | 106 cálculos en 34 temas con pasos y unidades |
-| SymPy | Biblioteca CAS en Python | No aplica | No aplica | Multiidioma (API en inglés) | BSD | Álgebra simbólica, cálculo, ecuaciones |
-| Wolfram Alpha API | Servicio en la nube | No disponible | No aplica | Multiidioma | Propietaria | Amplio dominio matemático, requiere red |
-| LLM de propósito general (p. ej. familia Llama) | Transformer generativo | Miles de millones | Decenas de miles de tokens | Multilingüe | Variable | Razonamiento abierto con riesgo de alucinación numérica |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| math-foundations-ai999x | Motor deterministico compilado (Rust/Python) | No aplica | No aplica | Apache 2.0 | 106 calculos en 34 temas, con pasos y unidades |
+| Librerias simbolicas generales (SymPy y similares) | Libreria algebraica | No aplica | No aplica | Variable | Simbolico general, sin interfaz de escritorio |
+| LLM matematicos de proposito general | Red neuronal transformer | No disponible en esta ficha | No disponible en esta ficha | Variable | Generacion libre, con riesgo de alucinacion |
 
-La comparación con SymPy es la más directa por naturaleza determinista y offline; la diferencia principal es que math-foundations-ai999x ofrece una app de escritorio con escenas y gráficos y una CLI, mientras que SymPy es una biblioteca. Frente a Wolfram Alpha, la ventaja es la ejecución local sin red; la desventaja, un dominio mucho más acotado (34 temas preuniversitarios). Frente a un LLM, la ventaja es la reproducibilidad y la ausencia de alucinación numérica; la desventaja, la falta de lenguaje natural libre y de generalización fuera de los 106 cálculos.
+La informacion proporcionada no incluye datos comparativos de benchmarks frente a alternativas concretas, por lo que no se puede establecer una comparativa cuantitativa fiable. La diferencia cualitativa es el modelo de ejecucion: motor cerrado y reproducible frente a generacion probabilistica.
 
 ## Limitaciones y advertencias
 
-- Cobertura acotada a 106 cálculos en 34 temas de matemáticas preuniversitarias; no resuelve cálculo diferencial e integral, álgebra lineal avanzada, estadística inferencial ni demostraciones.
-- Solo inglés: no hay soporte de castellano ni de otros idiomas en la interfaz ni en las explicaciones.
-- No es un modelo generativo: no mantiene conversaciones, no admite contexto multi-turno ni tool calling.
-- El benchmark declarado (accuracy 1.0 sobre 681 preguntas) es interno, no verificado y no comparable con evaluaciones independientes; debe interpretarse como prueba de regresión del autor, no como rendimiento general.
-- La paridad de respuestas entre el build compilado y el build en Python puro la afirma el autor; no hay verificación externa publicada.
-- El campo `inference: false` en la model card indica que el artefacto no está pensado para inferencia estándar en Hugging Face; el uso real pasa por los paquetes de escritorio, CLI o Python.
-- Riesgo de alucinación: el autor lo declara nulo por diseño determinista, pero la ausencia de validación independiente impide confirmarlo en todos los casos límite.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución; conviene revisar el archivo LICENSE del repo para condiciones adicionales.
-- El repositorio tiene 0,0 GB de tamaño declarado y 339 descargas en el momento de la consulta; la madurez del proyecto y el soporte a largo plazo no están garantizados.
+- Cobertura cerrada: solo resuelve los 106 calculos en 34 temas documentados; no es un asistente matematico general ni acepta problemas fuera del catalogo.
+- Idioma: la model card declara unicamente ingles (`en`); no hay soporte documentado para castellano.
+- Sin generacion de lenguaje natural: las respuestas son estructuradas (formula, pasos, unidades); no mantiene conversaciones ni explica conceptos fuera del resultado calculado.
+- Riesgo de alucinacion bajo la etiqueta `zero-hallucination`, pero los errores de validacion de entradas o de modelado de un caso concreto siguen siendo posibles; conviene validar entradas y unidades en produccion.
+- No hay pesos, contexto, cuantizacion ni parametros neuronales, por lo que ninguna guia de VRAM o cuantizacion al estilo de un LLM es aplicable.
+- La metrica de accuracy 1.0 procede del propio autor, sobre su propio conjunto de 681 preguntas y con `verified: false`; debe tratarse como dato no verificado de forma independiente.
+- Distribucion por plataforma: Windows y Linux x86-64 usan el motor compilado; macOS y ARM usan una implementacion en Python puro. No hay referencias a Android, iOS ni a otros sistemas.
+- Licencia Apache 2.0: permite uso comercial y modificacion con las obligaciones de atribucion y aviso de licencia correspondientes.
+- Proyecto con 79 descargas y 0 likes en la fecha de consulta; el ecosistema y el soporte comunitario son limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AI999X/math-foundations-ai999x
-- Página del modelo en el sitio del autor: https://www.ai999x.com/models/math-foundations-ai999x/
-- Clip de demostración (MP4): https://www.ai999x.com/?ax_shot=math-foundations-ai999x/clip.mp4
-- App de escritorio Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-math-foundations-1.6.7-windows-x86_64.zip
-- App de escritorio Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-math-foundations-1.6.7-linux-x86_64.tar.gz
-- CLI Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-windows-x86_64.zip
-- CLI Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-linux-x86_64.tar.gz
+- Hugging Face: https://huggingface.co/AI999X/math-foundations-ai999x
+- Pagina del modelo en el sitio del autor: https://www.ai999x.com/models/math-foundations-ai999x/
+- Capacidades detalladas: https://www.ai999x.com/models/math-foundations-ai999x/#capabilities
+- Aplicacion de escritorio, Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-math-foundations-1.6.8-windows-x86_64.zip
+- Aplicacion de escritorio, Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-math-foundations-1.6.8-linux-x86_64.tar.gz
+- Linea de comandos, Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-windows-x86_64.zip
+- Linea de comandos, Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-linux-x86_64.tar.gz
 - Repositorio de escritorio: https://github.com/AI999X/ai999x-desktop
-- Instalación Python: `pip install math-foundations-ai999x`
+- Demo en video (MP4): https://www.ai999x.com/?ax_shot=math-foundations-ai999x/clip.mp4
+- Version en navegador: https://www.ai999x.com/models/math-foundations-ai999x/#capabilities

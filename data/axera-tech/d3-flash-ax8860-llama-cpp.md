@@ -2,119 +2,104 @@
 
 ## Resumen
 
-D3-flash-AX8860-llama.cpp es un paquete de despliegue publicado por AXERA-TECH que permite ejecutar el modelo de decisión multimodal `vllm-sr/d3-flash` sobre la NPU AX8860 de cuatro núcleos de Axera, utilizando `llama.cpp` con el backend propietario `ggml-axera`. El repositorio incluye los pesos GGUF, los kernels compilados en formato `.axmodel`, binarios ARM64 estáticos de `llama-server` y `llama-cli`, y scripts de arranque y verificación, de forma que el directorio completo puede copiarse a la placa y ejecutarse sin compilación adicional.
+D3-flash-AX8860-llama.cpp es un paquete de despliegue publicado por AXERA-TECH que permite ejecutar el modelo multimodal de decisión vllm-sr/d3-flash en la NPU AX8860 de cuatro núcleos mediante llama.cpp con el backend ggml-axera. No se trata de un modelo entrenado desde cero por AXERA, sino de una adaptación de inferencia: incluye pesos GGUF cuantizados, kernels .axmodel precompilados para NPU, binarios ARM64 estáticos y scripts de verificación y benchmark listos para copiar en la placa.
 
-El modelo no es un generador autorregresivo de texto: es un modelo de decisión de un solo pase hacia delante (`output_tokens = 0`) con atención bidireccional no causal y Readout disperso de 255 dimensiones en FP32. Expone una API compatible con `/v1/systemone` que resuelve tres tipos de decisión: `choice` (selección entre alternativas, hasta 20 opciones), `noul` (preguntas booleanas) y `score` (puntuación). Acepta entrada de texto e imagen, con hasta 768 tokens visuales por imagen.
+El modelo responde a un paradigma distinto al de los LLM generativos: es un modelo de decisión de un solo paso (output_tokens = 0) con atención bidireccional no causal sobre todo el prompt, que devuelve respuestas estructuradas del tipo choice (selección entre opciones), noul (sí/no) y score (puntuación). Acepta texto e imágenes, con un contexto máximo de 2048 tokens paginado en bloques de 256 y hasta 768 tokens visuales por imagen.
 
-Su relevancia reside en el despliegue en el borde: con una ventana fija de 2048 tokens paginada en bloques de 256, el modelo ocupa unos 8,16 GiB de CMM en modo multimodal y ejecuta una decisión entre 20 opciones en unos 130 ms en la placa AX8860, lo que permite enrutado de intenciones, guardarraíles, reranking y clasificación multimodal en local sin GPU.
+Su relevancia reside en que demuestra la viabilidad de ejecutar un modelo de decisión de aproximadamente 9.000 millones de parámetros en hardware de borde con NPU de bajo consumo, con latencias de 129 ms para prompts de una página y hasta 2.002 tokens/s de prefill, manteniendo una precisión del 100 % frente a la referencia Q8_0 en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de decisión de un solo pase, no causal (`qwen35_d3`): 32 capas con atención completa bidireccional + GDN causal, Readout disperso de 255 dimensiones en FP32; codificador visual ViT de 27 capas (`qwen3vl_merger`) |
-| Parametros totales | 8.953.803.264 (~8,95 B) segun metadatos del Hub |
-| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 2048 tokens, paginado en bloques de 256 tokens (1 a 8 paginas dinamicas); hasta 768 tokens visuales por imagen (3072 patches) |
-| Tipos de cuantizacion | GGUF `Q8_0` para el tronco (32 capas) con Readout disperso FP32; kernels NPU en `MXFP8` (texto) y `BF16` (ViT) |
-| Idiomas soportados | No disponible en metadatos; los scripts de evaluacion incluyen casos en chino (enrutado, guardarrailes, RAG, logs) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (`vllm-d3-flash-Q8_0.gguf`, `mmproj-vllm-d3-flash-BF16.gguf`) + kernels `.axmodel` y `manifest.json` para `ggml-axera` |
+| Arquitectura | Transformer híbrido con backbone no causal `qwen35` (32 capas, Full Attention bidireccional + GDN causal) y codificador visual ViT `qwen3vl_merger` de 27 capas |
+| Parametros totales | 8.953.803.264 (aprox. 8,95 mil millones), según metadatos del Hub |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 2048 tokens, paginados en bloques de 256 (de 1 a 8 páginas dinámicas) |
+| Tipos de cuantizacion | Backbone en Q8_0 con readout disperso FP32 de 255 dimensiones; codificador visual en BF16; kernels NPU en MXFP8 (texto) y BF16 (visión) |
+| Idiomas soportados | no disponibles (los ejemplos de la model card están en chino e inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) más kernels `.axmodel` para NPU AX8860 y `manifest.json` de contrato de ejecución |
 
 ## Arquitectura y entrenamiento
 
-El tronco es de 32 capas y combina atención completa bidireccional (no causal) con GDN causal, y termina en un Readout disperso de 255 dimensiones en FP32 en lugar de una cabeza de vocabulario. El kernel de texto `qwen35_9b_d3_prefill2048_mx8_npu4.axmodel` compila la red completa para `PAGE_SIZE = 256` y `CTX = 2048` en cuatro núcleos NPU con precisión `MXFP8`. El codificador visual es un ViT de 27 capas en `BF16` (`qwen35_9b_vit3072_npu4.axmodel`) que procesa hasta 3072 patches (768 tokens visuales).
+El modelo base vllm-sr/d3-flash emplea un backbone denominado `qwen35_d3` de 32 capas compuesto por atención completa bidireccional no causal y capas GDN (gated delta network) causales, más un readout disperso de 255 dimensiones en FP32. El codificador visual es un ViT de 27 capas compatible con el merger de Qwen3-VL, que procesa hasta 3072 patches (768 tokens visuales) por imagen. En la NPU AX8860 el backbone se ejecuta como un kernel MXFP8 de cuatro núcleos (`qwen35_9b_d3_prefill2048_mx8_npu4.axmodel`) y el ViT como un kernel BF16 (`qwen35_9b_vit3072_npu4.axmodel`).
 
-Los parámetros de arranque fijados por `run.sh` (`-c 2048 -b 2048 -ub 2048 -np 1 -ngl 99 --image-max-tokens 768`) garantizan que la petición completa se procese en un único `ubatch`, requisito forzado por la atención bidireccional. La model card no detalla datos de entrenamiento, número de tokens, composición del dataset ni si se empleó RLHF o DPO; el paquete se distribuye como cuantización y adaptación del modelo base `vllm-sr/d3-flash`. La validación de fidelidad numérica compara la salida en la placa con la línea base `Q8_0` en CPU: 9 de 9 decisiones coincidentes y error absoluto máximo de probabilidad inferior a 0,014.
+La inferencia es de un único forward pass no causal: el prompt completo debe caber en un solo ubatch (`-c 2048 -b 2048 -ub 2048`), y el modelo no genera tokens de salida (`output_tokens = 0`). No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. El paquete de AXERA no añade entrenamiento, sino compilación de kernels y cuantización para el hardware destino.
 
 ## Capacidades
 
-- Decisión estructurada de un solo pase con tres tipos de consulta en un mismo endpoint `/v1/systemone`: `choice` (selección entre alternativas, verificado hasta 20 opciones), `noul` (booleana) y `score`.
-- Entrada multimodal: texto de estado o conversación más una imagen (el ViT soporta hasta 768 tokens visuales por imagen, equivalente a 3072 patches).
-- Múltiples preguntas por petición, con hasta 8 páginas de 256 tokens (2048 tokens totales) por petición.
-- Enrutado de intención y clasificación de dominio: la model card documenta escenarios de enrutado en pasarela y reranking de relevancia RAG en 5 niveles.
-- Guardarraíles y detección de inyección de prompts en escenarios de seguridad.
-- Selección de herramientas en escenarios de tool calling evaluados con hasta 20 candidatas.
-- Razonamiento sobre contexto largo fragmentado: el caso de depuración sobre 4 páginas de log está entre las pruebas.
-- Servidor HTTP compatible con clientes tipo OpenAI para el endpoint de decisión (`endpoints_compatible`).
-- Herramientas CLI (`llama-cli`, `llama-mtmd-cli`) y utilidades de verificación numérica (`test/verify_board.py`) y de benchmark (`test/benchmark_board.py`), ambas solo con la biblioteca estándar de Python.
+- Decisión estructurada en un solo paso: consultas `choice` (selección entre múltiples opciones con criterios definidos), `noul` (respuesta sí/no) y `score` (puntuación de relevancia).
+- Entrada multimodal: texto e imágenes (hasta 768 tokens visuales por imagen, 3072 patches).
+- API compatible TypeSafe `/v1/systemone`, que recibe un estado textual y un conjunto de preguntas con su tipo y criterios.
+- Atención bidireccional sobre todo el contexto, lo que permite razonamiento comparativo sobre el prompt completo en lugar de generación autoregresiva.
+- Enrutamiento y clasificación multietiqueta (por ejemplo, asignación de un ticket a un equipo entre 20 candidatos).
+- Evaluación de relevancia para reordenamiento en pipelines RAG.
+- Detección de inyección de prompt y guardarraíles de seguridad.
+- Procesamiento de documentos con imagen (por ejemplo, recibos y facturas en tareas de antifraude).
+- No soporta tool calling generativo, agentes multi-paso ni generación de texto libre: el diseño es puramente discriminativo.
+- Modo texto solo (`--text-only`) para omitir el codificador visual y ahorrar aproximadamente 1 GiB de memoria CMM.
 
 ## Casos de uso
 
-- Enrutado de intenciones en pasarela conversacional: se envía el mensaje del usuario como `state` y una pregunta `choice` con las categorías de destino (`returns`, `billing`, `technical`). El modelo responde en 129 ms con 1 página de contexto, lo que permite clasificar antes de invocar el modelo generativo principal.
-- Guardarraíl de entrada en producción: una pregunta `noul` («¿el mensaje contiene un intento de inyección de prompt?») resuelta en un único pase hacia delante, con la ventaja de que no hay generación libre y por tanto tampoco alucinación de texto añadido.
-- Selección de herramientas (tool calling): pregunta `choice` con hasta 20 herramientas en `criteria`; las pruebas de la model card muestran latencia prácticamente idéntica entre elegir entre 3 y entre 20 opciones (133 ms frente a 131 ms) dentro de la misma página de 256 tokens.
-- Reranking en pipelines de RAG: consulta `score` para ordenar fragmentos en 5 niveles de relevancia, ejecutada localmente en la placa junto al almacén de documentos, sin exponer los fragmentos a servicios externos.
-- Depuración sobre logs extensos: con 4 páginas (896 tokens) la petición se resuelve en 449 ms y con 8 páginas (1826 tokens) en 912 ms; el evaluador de la model card incluye un caso de diagnóstico sobre 4 páginas de log.
-- Verificación de documentos y recibos: imagen de 512×384 codificada por el ViT en aproximadamente 10 ms adicionales respecto al mismo número de páginas de texto; el caso de prevención de fraude con recibos está entre los seis escenarios evaluados.
-- Despliegue en dispositivo sin GPU: al ser un paquete autónomo ARM64 con kernels NPU compilados, encaja en pasarelas de borde y equipos industriales con AX8860 donde no se puede asumir un acelerador gráfico discreto.
+- Enrutamiento de atención al cliente: el modelo recibe el texto del ticket y un mapa de equipos con criterios; con la consulta `choice` selecciona el destino en una sola pasada de 129-450 ms según el tamaño del prompt, lo que permite enrutar miles de tickets por hora en un único dispositivo de borde.
+- Guardarraíles contra inyección de prompt: con consultas `noul`, se evalúa si una entrada del usuario contiene instrucciones maliciosas antes de enviarla a un LLM generativo, añadiendo un filtro determinista en la ruta de entrada.
+- Selección de herramientas en agentes: la consulta `choice` con 20 opciones permite elegir qué herramienta invocar en una pipeline de agentes, con latencia prácticamente idéntica a la de una selección de 3 opciones (131,3 ms frente a 133,0 ms por pregunta).
+- Reordenamiento de contexto en RAG: la consulta `score` puntúa fragmentos recuperados en cinco niveles de relevancia; con prompts de hasta 1826 tokens (8 páginas) se obtiene hasta 2.002 tokens/s de prefill para reordenar candidatos antes de la generación final.
+- Análisis de registros longos para diagnóstico: los prompts de 4 páginas (896 tokens) se resuelven en 449 ms, aptos para clasificar la causa de un fallo a partir de logs extensos en un dispositivo de campo.
+- Verificación antifraude de recibos: con entrada de imagen 512x384, el codificador ViT añade solo unos 10 ms sobre el coste del texto equivalente, con 246,3 ms por pregunta en modo multimodal, adecuado para validar tickets en puntos de venta o dispositivos portátiles.
+- Clasificación local en placas industriales: al ejecutarse íntegramente en la NPU AX8860 con menos de 1,80 GiB de memoria Linux, encaja en despliegues donde no hay conectividad a la nube ni GPU disponible.
 
 ## Benchmarks y rendimiento
 
-Las cifras siguientes son medidas reales en placa AX8860 (4 núcleos NPU, `AXHELIX_SDK_V0.13.0`, `PAGE_SIZE = 256`, `CTX = 2048`) publicadas en la model card.
+La model card publica datos de latencia, throughput y memoria medidos en placa AX8860 (4 núcleos NPU, AXHELIX_SDK_V0.13.0):
 
-| Prueba | Tokens por pregunta | Paginas usadas | Latencia por pregunta | QPS de decision | Prefill (Tok/s) |
+| Prueba | Tokens por pregunta | Páginas (256 tok/pág.) | Tiempo medio por pregunta | QPS de decisión | Prefill (tok/s) |
 |---|---:|---:|---:|---:|---:|
-| Texto, 1 pagina | 176 | 1 / 8 | 129,3 ms | 7,73 | 1361,3 |
-| Texto, 2 paginas | 416 | 2 / 8 | 236,5 ms | 4,23 | 1759,3 |
-| Texto, 4 paginas | 896 | 4 / 8 | 449,0 ms | 2,23 | 1995,5 |
-| Texto, 6 paginas | 1316 | 6 / 8 | 674,9 ms | 1,48 | 1949,8 |
-| Texto, 8 paginas | 1826 | 8 / 8 | 912,2 ms | 1,10 | 2001,8 |
-| Texto, 1 pagina, 3 preguntas | 153 | 1 / 8 | 123,4 ms | 8,10 | 1242,7 |
-| Imagen 512×384, 1 pregunta | 291 | 2 / 8 | 246,3 ms | 4,06 | 1181,3 |
-| Imagen 512×384, 3 preguntas | 292 | 2 / 8 | 239,8 ms | 4,17 | 1217,5 |
+| Texto, 1 página | 176 | 1 / 8 | 129,3 ms | 7,73 | 1361,3 |
+| Texto, 2 páginas | 416 | 2 / 8 | 236,5 ms | 4,23 | 1759,3 |
+| Texto, 4 páginas | 896 | 4 / 8 | 449,0 ms | 2,23 | 1995,5 |
+| Texto, 6 páginas | 1316 | 6 / 8 | 674,9 ms | 1,48 | 1949,8 |
+| Texto, 8 páginas | 1826 | 8 / 8 | 912,2 ms | 1,10 | 2001,8 |
+| Texto, 1 página (3 preguntas encadenadas) | 153 | 1 / 8 | 123,4 ms | 8,10 | 1242,7 |
+| Imagen 512x384 | 291 | 2 / 8 | 246,3 ms | 4,06 | 1181,3 |
+| Imagen 512x384 (3 preguntas encadenadas) | 292 | 2 / 8 | 239,8 ms | 4,17 | 1217,5 |
 
-Regla de estimación reportada por el autor: latencia total ≈ número de preguntas × (18 ms + páginas × 112 ms). Resolución de `choice` con 20 opciones frente a 3 opciones dentro de una misma página: 131,3 ms frente a 133,0 ms por pregunta.
+La model card propone la siguiente aproximación lineal para estimar la latencia: total ≈ número de preguntas × (18 ms + páginas × 112 ms). En pruebas de exactitud frente a la línea base Q8_0 ejecutada en CPU (`test/verify_board.py`) se alcanzó una coincidencia del 9/9 (100 %) con un error absoluto máximo de probabilidad inferior a 0,014. En la batería de seis escenarios de negocio con 16 preguntas (`test/benchmark_board.py`) se obtuvo un 16/16 (100 %).
 
-Resultados de evaluacion de exactitud:
-
-| Prueba | Resultado |
-|---|---|
-| `test/verify_board.py` frente a linea base CPU `Q8_0` | 9 / 9 (100 %) de decisiones identicas; error absoluto maximo de probabilidad < 0,014 |
-| `test/benchmark_board.py` (6 escenarios, 16 preguntas) | 16 / 16 (100 %) |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible; el modelo es de decision, no de generacion, por lo que esas metricas no serian directamente aplicables.
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K u otros estándares abiertos, ni comparaciones numéricas frente a modelos alternativos.
 
 ## Requisitos de hardware
 
-- Unidad principal: NPU AX8860 de Axera con 4 núcleos, en modo exclusivo (la model card advierte de no ejecutar otros procesos NPU simultáneamente).
-- SDK de placa: version `>= V0.5.1`, recomendada `V0.13.0` (`AXHELIX_SDK_V0.13.0`).
-- Memoria CMM: 8.358 MB (8,16 GiB) en modo multimodal texto+imagen con todos los pesos residentes; aproximadamente 7,0 GiB en modo `--text-only` (ahorra alrededor de 1 GiB al no cargar `mmproj`). Se recomienda reservar 8,5 GiB o más de CMM en la placa.
+- NPU AXERA AX8860 de cuatro núcleos (requisito obligatorio para los kernels `.axmodel`); no se ha validado en otras NPU ni en GPU.
+- SDK de placa >= V0.5.1, recomendado V0.13.0.
+- Memoria CMM: 8.358 MB (8,16 GiB) en modo multimodal con caché completamente residente; en modo texto solo (`--text-only`) aproximadamente 7,0 GiB de CMM. Se recomienda reservar ≥ 8,5 GiB de CMM.
 - Memoria del sistema Linux: menos de 1,80 GiB.
-- No aplica VRAM de GPU: el despliegue validado es sobre NPU; no se documenta ejecución con GPU ni con CPU como modo de producción (la CPU solo aparece como línea base `Q8_0` de comparación numérica).
-- Reparto en disco del repositorio (10,5 GB totales): `vllm-d3-flash-Q8_0.gguf` 8,87 GiB; `mmproj-vllm-d3-flash-BF16.gguf` 879 MiB; `llama-server` 14 MiB; `llama-cli` y `llama-mtmd-cli` 15 y 12 MiB; kernels `qwen35_9b_d3_prefill2048_mx8_npu4.axmodel` 8,03 MiB y `qwen35_9b_vit3072_npu4.axmodel` 4,91 MiB; `manifest.json` 27 KiB.
-- Arranque: `sh run.sh` (puerto 8080 por defecto), `sh run.sh 8090` para puerto personalizado, `sh run.sh --text-only 8080` para modo solo texto, `sh run.sh --check-io` para verificar metadatos de E/S de los `.axmodel`.
-- Rendimiento: entre 7,73 y 8,10 decisiones por segundo con 1 página de contexto y entre 1,10 y 1,48 con 6 a 8 páginas; prefill entre 1361 y 2002 Tok/s según el número de páginas.
+- La NPU se ocupa en exclusiva durante la ejecución: no deben ejecutarse otros procesos que usen NPU simultáneamente.
+- Almacenamiento: repositorio de 10,5 GB (pesos GGUF de 8,87 GiB, mmproj de 879 MiB, kernels y binarios).
+- Despliegue: `llama-server`, `llama-cli` y `llama-mtmd-cli` incluidos como binarios ARM64 estáticos en `bin/`; el backend `ggml-axera` está enlazado internamente. No se ofrece soporte documentado para vLLM, Ollama ni TGI.
+- Latencia y throughput: ver la tabla de la sección de benchmarks; entre 123,4 ms y 912,2 ms por pregunta según el número de páginas, con 7,73 a 1,10 QPS de decisión y hasta 2.002 tokens/s de prefill.
+- No es posible ejecutarlo en GPU de consumo (RTX 4090, etc.) con este paquete: los kernels están compilados específicamente para la NPU AX8860. Sí se puede usar el GGUF en CPU mediante llama.cpp convencional, aunque la model card no publica cifras de esa configuración.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la informacion proporcionada modelos comparables de la misma categoria (clasificadores de decision de un solo pase empaquetados para NPU con backend `llama.cpp`).
-
-| Modelo | Parametros | Contexto | Latencia | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| D3-flash-AX8860-llama.cpp (este) | ~8,95 B | 2048 (paginas de 256) | 129 ms por decision (1 pagina, AX8860) | Apache-2.0 | Hub de Hugging Face, ejecucion en NPU AX8860 |
-| `vllm-sr/d3-flash` (modelo base) | No disponible | No disponible | No disponible | No disponible en esta ficha | Hugging Face |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de decisión multietiqueta o con otras integraciones de LLM en la NPU AX8860, ni datos internos de rendimiento del modelo base vllm-sr/d3-flash.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto libre: devuelve decisiones o puntuaciones sobre preguntas predefinidas (`choice`, `noul`, `score`). No debe usarse como chatbot ni para redactar respuestas.
-- La ventana máxima es de 2048 tokens: los estados o documentos mas largos deben truncarse o dividirse en paginas; superar 8 paginas no es posible en esta configuracion.
-- Atencion bidireccional: la peticion completa debe caber en un unico `ubatch` (`-b 2048 -ub 2048 -np 1`), lo que impide el procesamiento incremental de prompts mas largos que la ventana.
-- En el servidor de la placa solo se admite una ranura de procesamiento concurrente (`-np 1`), por lo que el throughput a baja latencia se obtiene encolando peticiones, no paralelizandolas.
-- La NPU AX8860 se ocupa en exclusiva: ejecutar otros procesos NPU simultaneamente invalida el despliegue.
-- El repositorio incluye binarios precompilados ARM64 y kernels `.axmodel` sin codigo fuente de los mismos; la cadena de confianza depende del autor del paquete. Existen manifiestos `WEIGHTS.md5` y `PACKAGE.md5` para verificar integridad.
-- Idioma: los idiomas declarados no estan disponibles en los metadatos; las pruebas publicadas se centran en chino, por lo que el comportamiento en castellano no esta validado en la informacion disponible.
-- Al ser un modelo de decision, la calibracion de las probabilidades es el punto critico: la model card solo garantiza un error absoluto maximo de 0,014 frente a la linea base `Q8_0` en CPU en 9 preguntas, muestra pequena.
-- Riesgo de sesgo y de alucinacion: no hay documentacion sobre sesgos ni sobre tasas de fallo fuera del conjunto de 16 preguntas evaluado.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios; las condiciones de la licencia del modelo base `vllm-sr/d3-flash` no estan detalladas en esta informacion y conviene comprobarlas antes de un despliegue comercial.
+- Modelo discriminativo de un solo paso: no genera texto libre ni mantiene diálogo multi-turno; la respuesta es una decisión estructurada (choice, noul, score).
+- El contexto efectivo está limitado a 2048 tokens (8 páginas de 256); prompts más largos deben recortarse o dividirse, dado que la atención es bidireccional sobre el prompt completo y no equivale a un contexto extenso generativo.
+- Máximo de 768 tokens visuales por imagen (3072 patches); imágenes de mayor resolución o con texto denso pueden degradar la respuesta.
+- El paquete está compilado exclusivamente para NPU AX8860 con 4 núcleos y SDK >= V0.5.1; fuera de ese hardware los kernels `.axmodel` no son utilizables.
+- La NPU queda monopolizada por el proceso: ejecutar otras cargas de NPU al mismo tiempo puede provocar fallos o corrupción de resultados.
+- La model card está redactada principalmente en chino; los idiomas oficialmente soportados no se documentan, por lo que la cobertura multilingüe fuera de chino e inglés no está garantizada.
+- Riesgo de alucinación inherente a modelos discriminativos: en las consultas `choice` y `noul`, el modelo puede seleccionar opciones incorrectas o responder afirmativamente ante entradas ambiguas; los datos de exactitud publicados proceden de una batería privada de 16 preguntas y de 9 verificaciones, no de un conjunto estándar externo, por lo que no debe extrapolarse sin evaluación propia.
+- Licencia Apache 2.0: uso comercial permitido con atribución y conservación de avisos; el modelo base `vllm-sr/d3-flash` también declara Apache 2.0, pero conviene revisar las condiciones de sus propios kernels y del SDK AXERA para distribución en producto.
+- Sin garantías de latencia bajo carga concurrente: las cifras publicadas son de una sola solicitud por proceso (`-np 1`); la concurrencia debe validarse en placa.
+- Los test de verificación y benchmark dependen de scripts incluidos (solo biblioteca estándar de Python) y no sustituyen a una evaluación de aceptación del modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/D3-flash-AX8860-llama.cpp
-- Modelo base: https://huggingface.co/vllm-sr/d3-flash
-- Archivo de rendimiento incluido en el repo: `assets/ax8860_benchmark.svg`
-- Script de verificacion: `test/verify_board.py`
-- Script de benchmark: `test/benchmark_board.py`
-- Manifiesto de kernels: `kernels/manifest.json`
-- Script de arranque: `run.sh`
+- Modelo base vllm-sr/d3-flash: https://huggingface.co/vllm-sr/d3-flash
+- Imagen de benchmark incluida en el repositorio: ./assets/ax8860_benchmark.svg

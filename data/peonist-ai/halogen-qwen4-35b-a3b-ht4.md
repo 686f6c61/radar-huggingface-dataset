@@ -2,123 +2,101 @@
 
 ## Resumen
 
-halogen-qwen4-35b-a3b-ht4 es una cuantizacion en 4 bits de Qwen/Qwen4-35B-A3B empaquetada en el formato propietario `.hgn` del motor de inferencia halogen, desarrollado por peonist-ai. El modelo esta pensado exclusivamente para GPUs integradas AMD Strix Halo (arquitectura gfx1151, tambien comercializada como Ryzen AI Max+ 395), un segmento que hasta ahora carecia de soporte optimizado en los motores mainstream.
+halogen-qwen4-35b-a3b-ht4 es una cuantización de 4 bits del modelo Qwen4-35B-A3B (arquitectura MoE de Qwen) publicada por peonist-ai en formato propietario `.hgn`, diseñada específicamente para ejecutarse en hardware AMD Strix Halo (gfx1151, Ryzen AI Max+ 395). No es un checkpoint utilizable en transformers, vLLM o llama.cpp: requiere el motor de inferencia halogen-flash-server, un servidor con API compatible con OpenAI que carga el checkpoint, una tabla de búsqueda n-gram, una cabeza de drafting entrenada para decodificación especulativa y una torre de visión opcional para entrada de imágenes.
 
-El repositorio no contiene pesos compatibles con transformers, vLLM o llama.cpp: incluye el checkpoint en formato HT (trellis-coded, 4 bits por peso), una tabla de lookup de n-gramas que el modelo consulta en la capa 1, una cabeza drafter entrenada para decodificacion especulativa, un drafter de bloques DFlash2 y una torre de vision opcional. El checkpoint principal ocupa 18,4 GB y el paquete completo suma 41,0 GB.
+La relevancia del modelo radica en su enfoque en inferencia local de alta concurrencia sobre una APU con memoria unificada: el servidor pinnea aproximadamente 17 GiB de pesos y reserva unos 25 GiB para el pool de KV, con una longitud de contexto configurada por defecto de 262.144 tokens. Con el modo de concurrencia activado, el motor reporta hasta 436 tok/s agregados en 64 flujos simultáneos, lo que lo posiciona como una alternativa orientada a despliegues multi-sesión en un único equipo de escritorio.
 
-Su relevancia es doble: por un lado, demuestra que un MoE de 35.000 millones de parametros totales puede servirse en un equipo de escritorio con 128 GB de memoria unificada a velocidades de 161 tokens por segundo en decodificacion greedy con un solo stream, y 436 tokens por segundo agregados con 64 streams. Por otro lado, valida un formato de cuantizacion propio con contexto de 262.144 tokens y concurrencia multi-stream por defecto.
+El repositorio, de 41,0 GB, incluye el checkpoint de 18,4 GB, la tabla n-gram de 20,5 GB, dos versiones de la cabeza drafter (510 MB y 56 MB), la torre de visión de 893 MB y dos bloqueadores opcionales de 305 MB cada uno. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) basada en Qwen/Qwen4-35B-A3B, en formato propietario `.hgn` con pesos trellis-coded (HT) |
-| Parametros totales | ~35.000 millones (segun el identificador del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (valor por defecto del servidor halogen) |
-| Tipos de cuantizacion | 4 bits por peso en trunk y expertos enrutados (formato HT). Existe una variante 5 bits (~5 GB mayor) en `peonist-ai/halogen-qwen4-35b-a3b-ht5` |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), segun el modelo base Qwen4-35B-A3B |
+| Parametros totales | 35B (segun nomenclatura A3B del modelo base; desglose exacto no disponible) |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | 262.144 tokens (configuracion por defecto del servidor halogen) |
+| Tipos de cuantizacion | 4 bits por peso en formato HT (trellis-coded); existe variante de 5 bits en halogen-qwen4-35b-a3b-ht5 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo base); el drafter de bloques DFlash2 tiene su propia licencia (`LICENSE-DFlash2`) |
-| Formato de pesos | `.hgn` (checkpoint halogen), `.hgn` para tabla n-gramas, drafters y torre de vision; carpeta `tokenizer/` compatible con la upstream |
-
-Detalle de ficheros del repositorio:
-
-| Fichero | Tamano |
-|---|---|
-| `qwen4-35b-a3b-ht4.hgn` | 18.395.858.880 bytes (~18,4 GB) |
-| `qwen4-35b-a3b-ht4-ngram.hgn` | 20.480.459.136 bytes (~20,5 GB) |
-| `qwen4-35b-a3b-drafter-v2.hgn` | 510.166.272 bytes (~510 MB) |
-| `qwen4-35b-a3b-drafter-v1.hgn` | 55.716.032 bytes (~56 MB) |
-| `qwen4-35b-a3b-vision.hgn` | 893.196.800 bytes (~893 MB) |
-| `qwen4-35b-a3b-dflash2-ht5-mixed.hgn` | 304.629.120 bytes (~305 MB) |
-| `qwen4-35b-a3b-dflash2-mixed.hgn` | 304.629.120 bytes (~305 MB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.hgn` (formato propietario de halogen; no compatible con safetensors, GGUF, transformers, vLLM ni llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B y la repaqueta con dos piezas propias de halogen: un formato de almacenamiento HT en el que el trunk y los expertos enrutados se guardan con codificacion trellis a 4 bits por peso, y una tabla de lookup de n-gramas que el modelo consulta desde la capa 1. Esa tabla se lee desde disco a traves de la cache de ficheros y nunca permanece residente en memoria. La cuantizacion es, por tanto, una transformacion estructural del checkpoint, no un simple reencodado de pesos: el motor de inferencia halogen es el unico que puede interpretar el formato.
+El modelo es una cuantización de 4 bits del Qwen4-35B-A3B de Qwen. La arquitectura subyacente es un transformer Mixture-of-Experts, con 35B parámetros totales y 3B activos por token segun la nomenclatura del modelo base. Los pesos del tronco y de los expertos enrutados se almacenan en el formato HT de halogen, con codificación de trellis a 4 bits por peso. El checkpoint ocupa 18,4 GB en disco, frente a los 41,0 GB totales del repositorio, que incluyen artefactos auxiliares.
 
-En la parte de decodificacion acelerada se incluyen varias cabezas auxiliares. Por un lado, una cabeza drafter entrenada (drafter-v2, 510 MB) que permite decodificacion especulativa con hasta 8 streams simultaneos. Por otro, un drafter de bloques DFlash2 (305 MB, entrenado adicionalmente por peonist-ai en una mezcla de 4 y 8 bits) que se activa con la variable `HALOGEN_DRAFTER=block` a partir de halogen 0.24.0. Tambien se ofrece un pinpoint de prompt lookup bajo muestreo que preserva exactamente la distribucion de salida.
-
-No constan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
+El sistema incorpora dos componentes adicionales que modifican el comportamiento de inferencia: una tabla de búsqueda n-gram de 20,5 GB que el modelo lee en la capa 1 (se accede desde disco mediante caché de ficheros, nunca residente en memoria) y una cabeza de drafting entrenada (drafter-v2, 510 MB, para halogen 0.22.4 en adelante) utilizada para decodificación especulativa. Existen además dos bloqueadores opcionales de 305 MB (dflash2 y dflash2-ht5-mixed) activables con `HALOGEN_DRAFTER=block`, y una torre de visión de 893 MB para entrada de imágenes desde halogen 0.22.2. Los datos de entrenamiento originales del modelo base no se detallan en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto en modo chat y en modo razonamiento, con niveles `reasoning_effort` heredados de la plantilla del modelo base.
-- Decodificacion especulativa con drafter entrenado (hasta 8 streams) y con drafter de bloques DFlash2 (opcional, modo `HALOGEN_DRAFTER=block`).
-- Prompt lookup bajo muestreo con preservacion exacta de la distribucion de salida.
-- Soporte de tool calling: la model card afirma explicitamente que las llamadas a herramientas funcionan.
-- Soporte de vision opcional: la torre de vision (`qwen4-35b-a3b-vision.hgn`, 893 MB) se activa con `HALOGEN_VISION_TOWER=1` a partir de halogen 0.22.2.
-- Concurrencia multi-stream: el modo de concurrencia esta activo por defecto y sirve de 17 a 64 streams en una sola pasada de decodificacion.
-- Contexto largo nativo de 262.144 tokens por defecto, con configuracion de KV pool ampliable (hasta 393.216 posiciones con `HALOGEN_KV_SLOTS=64` y `HALOGEN_KV_POOL_POSITIONS=393216`).
-- API compatible con OpenAI en el puerto 8731, con identificador de modelo `halogen-qwen4-35b-a3b`.
+- Generación de texto con modalidad de razonamiento (thinking) y sin razonamiento; el nivel de esfuerzo se controla mediante `reasoning_effort` según la plantilla del modelo.
+- Soporte de tool calling y function calling, confirmado como funcional en la API compatible con OpenAI.
+- Capacidad multilingüe: no detallada; los idiomas soportados figuran como no disponibles.
+- Procesamiento de imágenes mediante la torre de visión opcional (`HALOGEN_VISION_TOWER=1`), disponible desde halogen 0.22.2.
+- Decodificación especulativa con cabeza drafter entrenada, operativa hasta 8 flujos concurrentes.
+- Prompt lookup bajo muestreo que conserva exactamente la distribución de salida.
+- Modo de concurrencia activado por defecto: entre 17 y 64 flujos ejecutan decode en una sola pasada.
+- Servicio mediante API compatible con OpenAI en el puerto 8731, con id de modelo `halogen-qwen4-35b-a3b`.
 
 ## Casos de uso
 
-- Inferencia local privada en estacion de trabajo personal: un Ryzen AI Max+ 395 con 128 GB de memoria unificada puede servir el modelo sin GPU discreta ni conexion a internet, manteniendo los datos en sitio. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
-- Servidor de agentes de codigo concurrentes: con decodificacion multi-stream a 238 tok/s agregados con 8 streams greedy, el modelo puede atender en paralelo varios agentes de edicion de codigo que comparten el mismo proceso y la misma KV cache.
-- Atendimiento de codigo sobre repositorios largos: el contexto por defecto de 262.144 tokens permite cargar ficheros completos o grandes secciones de un repo sin chunking, algo relevante para tareas de revision, resumen o generacion guiada por contexto.
-- Asistente con tool calling en pipelines locales: la API OpenAI-compatible en el puerto 8731 permite integrar el modelo en clientes existentes (bibliotecas tipo OpenAI SDK, frameworks de agentes) que llamen a funciones locales como shell, ficheros o APIs internas.
-- Analisis de imagenes en local: con la torre de vision activada, el modelo puede procesar capturas de pantalla, diagramas o documentos escaneados en un unico servicio, evitando el envio de imagenes a terceros.
-- Servicio de chat multi-sesion de baja latencia: con la configuracion de 64 slots KV, el motor decodifica 436 tok/s greedy agregados, adecuado para un asistente interno con decenas de usuarios simultaneos en un solo nodo.
+- Asistente de programación local: el modelo puede gestionar conversaciones multi-turno con contexto de 262.144 tokens, suficiente para sesiones largas de edición de código con historiales extensos, y funciona con tool calling para integrarse en flujos de edición automática.
+- Servidor de atención a múltiples sesiones simultáneas: con el modo de concurrencia por defecto (hasta 64 flujos en decode) y 436 tok/s agregados en 64 streams, un único equipo Strix Halo puede atender varios usuarios en paralelo sin degradar drásticamente el rendimiento.
+- Análisis de imágenes dentro de pipelines de razonamiento: con la torre de visión activada, el modelo puede recibir capturas de pantalla, diagramas o documentos escaneados y combinarlos con razonamiento textual, útil en automatización de revisión de interfaces o extracción de información.
+- Agentes multi-paso en local: la combinación de tool calling, modo thinking con `reasoning_effort` y contexto largo permite ejecutar agentes que llaman a APIs internas y mantienen estado durante decenas de turnos, sin depender de servicios externos.
+- Evaluación de modelos en memoria unificada: el repo permite a investigadores probar un MoE de 35B en una APU con 128 GB, usando el modo de concurrencia y la tabla n-gram para medir el impacto de la cuantización de 4 bits frente a la versión de 5 bits disponible en halogen-qwen4-35b-a3b-ht5.
+- Generación asistida por bloques en lotes: los drafter block opcionales (`HALOGEN_DRAFTER=block`) permiten acelerar la generación de respuestas en tareas batch donde la latencia por token importa menos que el throughput agregado.
+- Prototipado de aplicaciones con API OpenAI-compatible: al exponer el mismo formato que la API de OpenAI en el puerto 8731, se puede apuntar código existente al servidor local cambiando solo la URL base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). Lo que si se publican son mediciones de throughput y prefill del propio motor sobre un Ryzen AI Max+ 395 con 128 GB y la imagen 0.22.0, con drafter activado y configuracion `HALOGEN_KV_SLOTS=64` y `HALOGEN_KV_POOL_POSITIONS=393216`, medidas sobre el socket interno del motor (sin frontend HTTP):
+No se han publicado resultados de benchmarks de evaluación (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de rendimiento medido es de velocidad de inferencia en hardware Strix Halo (Ryzen AI Max+ 395, 128 GB, imagen 0.22.0, drafter activado, 4 slots por defecto, sin front-end HTTP en la medida):
 
-| Metrica | Tokens por segundo |
+| Escenario | tok/s |
 |---|---|
-| 1 stream, decode greedy | 161 |
-| 1 stream, decode con muestreo | 134 |
-| 8 streams, decode (total) greedy | 238 |
-| 8 streams, decode (total) con muestreo | 219 |
-| 64 streams, decode (total) greedy | 436 |
-| 64 streams, decode (total) con muestreo | 408 |
-| Prefill a 32k tokens | 3.300 |
+| 1 flujo, decode | 161 greedy / 134 sampled |
+| 8 flujos, decode (total) | 238 greedy / 219 sampled |
+| 64 flujos, decode (total) | 436 greedy / 408 sampled |
+| Prefill con 32k tokens | 3.300 |
 
-Las mediciones de decode usan prompts de 3.840 tokens procedentes de conversaciones de codigo y agentes, con un prompt distinto por stream.
+Las medidas de decode se obtuvieron con prompts de 3.840 tokens procedentes de conversaciones de código y agentes, cada flujo con un prompt distinto.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: GPU integrada AMD Strix Halo (gfx1151, Ryzen AI Max+ 395). La model card describe el despliegue como exclusivo para esa plataforma; no se declara soporte para otras GPU.
-- Memoria de pesos: unos 17 GiB fijados por el servidor con la configuracion por defecto (4 slots, 262.144 tokens de contexto) sobre un checkpoint de 18,4 GB en disco.
-- Memoria para KV pool y memoria de trabajo: aproximadamente 25 GiB reservados por el servidor con los valores por defecto.
-- Cache de ficheros de la tabla n-gramas: hasta 20,5 GB adicionales en disco o cache de ficheros; la tabla nunca se mantiene residente.
-- Drafter: 510 MB para la cabeza especulativa v2; 305 MB para el drafter de bloques DFlash2; 893 MB para la torre de vision.
-- Configuracion de referencia: un Ryzen AI Max+ 395 con 128 GB de memoria unificada.
-- Despliegue: imagen de contenedor `ghcr.io/peonist-ai/halogen-flash-server:0.27.0` (requiere halogen 0.22.0 o superior para el checkpoint, 0.22.4 para el drafter v2, 0.24.0 para el drafter de bloques y la variante 5 bits). El contenedor se ejecuta con Podman o Docker, con acceso a `/dev/kfd` y `/dev/dri` y permisos de grupo adecuados (`--group-add keep-groups` en Podman; `--group-add video --group-add render` en Docker).
-- No hay soporte en vLLM, llama.cpp, Ollama ni transformers. El propio autor indica que estos pesos no cargaran en esos motores.
+- Memoria unificada: planificar 18,4 GB para el checkpoint, hasta 20,5 GB de caché de ficheros para la tabla n-gram y 510 MB para la cabeza drafter. En la configuración por defecto (4 slots, 262.144 tokens de contexto), el servidor pinnea unos 17 GiB de pesos y reserva unos 25 GiB para el pool de KV y memoria de trabajo; la caché de la tabla n-gram va aparte.
+- Hardware objetivo: APU AMD Strix Halo (gfx1151), específicamente Ryzen AI Max+ 395 con 128 GB. Los benchmarks reportados se midieron en una unidad de este tipo.
+- GPU dedicadas (A100, H100, RTX 4090, etc.): no disponible. El motor halogen es específico para gfx1151; no hay constancia de soporte en otras GPU.
+- Cabe en GPU de consumo: no disponible para GPU convencionales; para Strix Halo, los cálculos anteriores indican que requiere una configuración de 128 GB de memoria unificada para ejecutar la configuración por defecto.
+- Opciones de despliegue: exclusivamente halogen-flash-server (imagen de contenedor `ghcr.io/peonist-ai/halogen-flash-server:0.27.1` o posterior), en Podman o Docker con acceso a `/dev/kfd` y `/dev/dri`. No es compatible con transformers, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; el prefill a 32k es de 3.300 tok/s y el decode agregado llega a 436 tok/s en 64 flujos.
 
 ## Comparativa con modelos similares
 
-No hay datos publicados de benchmarks del modelo cuantizado, por lo que la comparativa se limita a datos estructurales conocidos del repositorio y del modelo base:
+Los modelos comparables en la misma categoría (MoE de 35B con 3B activos, cuantizados y orientados a hardware específico) no aparecen en la información proporcionada. Se incluye como referencia la versión de 5 bits del mismo proyecto:
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Motor compatible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| halogen-qwen4-35b-a3b-ht4 | ~35.000 M (MoE) | 262.144 | `.hgn`, 4 bits HT | Apache 2.0 | halogen 0.22.0+ |
-| halogen-qwen4-35b-a3b-ht5 | ~35.000 M (MoE) | 262.144 | `.hgn`, 5 bits HT | Apache 2.0 | halogen 0.24.0+ |
-| Qwen/Qwen4-35B-A3B | ~35.000 M (MoE) | no disponible | safetensors (original) | Apache 2.0 | transformers, vLLM, llama.cpp |
-| Qwen3.8-Flash-Next / Qwen3.8-27B | no disponible | no disponible | compatibles con halogen | no disponible | halogen 0.22.0+ |
+| halogen-qwen4-35b-a3b-ht4 | 35B totales / 3B activos (base) | 262.144 tokens | `.hgn` (4 bits) | Apache 2.0 | Strix Halo (gfx1151) |
+| halogen-qwen4-35b-a3b-ht5 | 35B totales / 3B activos (base) | no disponible (probablemente el mismo) | `.hgn` (5 bits), ~5 GB mayor | Apache 2.0 | Strix Halo (gfx1151) |
 
-Las alternativas que el propio autor menciona como similares (Qwen3.8-Flash-Next, Qwen3.8-27B) se sirven con la misma imagen de halogen y el servidor selecciona el motor segun el checkpoint, pero no se detallan sus especificaciones en la informacion disponible.
+No se dispone de datos de rendimiento de la variante de 5 bits ni de modelos comparables equivalentes en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos `.hgn` no cargan en transformers, vLLM ni llama.cpp. La unica via de uso es el motor halogen. Esto bloquea el uso del modelo fuera de la plataforma objetivo.
-- Plataforma exclusiva: el modelo esta diseñado para Strix Halo (gfx1151). No hay soporte declarado en NVIDIA, Apple o GPU discretas AMD.
-- Origen de la cuantizacion: es una cuantizacion a 4 bits del modelo base; no hay evaluacion publicada del impacto en calidad frente al original. El autor ofrece una variante 5 bits como alternativa mas fiel, con unos 5 GB adicionales de disco.
-- Sesgos y alucinacion: no hay informacion publicada sobre sesgos, tasa de alucinacion ni evaluaciones de seguridad del modelo base Qwen4-35B-A3B en esta ficha.
-- Idiomas: la lista de idiomas soportados no esta disponible; no se puede verificar cobertura mas alla del comportamiento del modelo base.
-- Licencias: el checkpoint principal hereda Apache 2.0, pero el drafter de bloques DFlash2 tiene su propia licencia (`LICENSE-DFlash2`), que debe revisarse antes de reutilizarlo o redistribuirlo.
-- Concurrencia: la decodificacion especulativa con drafter entrenado esta limitada a 8 streams; a partir de ahi el motor decodifica en una sola pasada sin esa aceleracion.
-- Uso en produccion: aunque la licencia permite uso comercial, la plataforma de ejecucion (Strix Halo) es hardware de sobremesa y la memoria unificada se comparte entre CPU y GPU, lo que exige monitorizar el consumo de KV pool y cache de ficheros.
-- Vision: la torre de vision no se carga por defecto; requiere `HALOGEN_VISION_TOWER=1` y halogen 0.22.2 o superior.
+- Los pesos están en formato `.hgn` propietario y no cargan en transformers, vLLM ni llama.cpp; el único motor compatible es halogen-flash-server 0.22.0 o posterior. Esto limita la portabilidad a infraestructura AMD Strix Halo.
+- La tabla n-gram se accede desde disco mediante caché de ficheros: el rendimiento puede verse afectado por la velocidad del almacenamiento y por la presión de memoria del sistema.
+- La licencia Apache 2.0 proviene del modelo base; conviene revisar si los componentes adicionales (tabla n-gram, drafter, vision tower) tienen términos propios; existe un archivo LICENSE-DFlash2 para el bloqueador con licencia distinta.
+- Idiomas soportados no documentados; no se puede garantizar calidad fuera de los idiomas del modelo base Qwen4.
+- No hay benchmarks de evaluación publicados, por lo que la calidad frente a alternativas no está cuantificada.
+- El modelo base es un MoE de 35B, por lo que el sesgo de alucinación y el comportamiento en dominios especializados no están caracterizados en esta cuantización.
+- La decodificación especulativa con drafter está limitada a 8 flujos; por encima de eso, el modo de concurrencia sigue operando pero sin el beneficio del drafter.
+- El servidor reserva ~25 GiB para KV y memoria de trabajo con la configuración por defecto; configuraciones de más de 4 slots (como 64 flujos con `HALOGEN_KV_POOL_POSITIONS=393216`) requieren ajustar los parámetros manualmente.
+- No se han encontrado datos de evaluación de vision tower en la documentación disponible; la funcionalidad de imágenes está disponible pero su calidad no está documentada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4
-- Variante 5 bits: https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht5
-- Motor halogen-flash-server: https://github.com/peonist-ai/halogen-flash-server
-- Documentacion de host setup: https://github.com/peonist-ai/halogen-flash-server/blob/main/docs/host-setup.md
-- Documentacion de entrada de imagenes: https://github.com/peonist-ai/halogen-flash-server/blob/main/docs/images.md
-- Imagen de contenedor: ghcr.io/peonist-ai/halogen-flash-server:0.27.0
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio en Hugging Face: https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4
+- Variante de 5 bits: https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht5
+- Motor de inferencia halogen: https://github.com/peonist-ai/halogen-flash-server
+- Configuración del host: https://github.com/peonist-ai/halogen-flash-server/blob/main/docs/host-setup.md
+- Documentación de imágenes: https://github.com/peonist-ai/halogen-flash-server/blob/main/docs/images.md

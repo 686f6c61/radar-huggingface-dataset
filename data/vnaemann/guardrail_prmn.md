@@ -2,87 +2,90 @@
 
 ## Resumen
 
-`vnaemann/guardrail_prmn` es un repositorio de artefactos de ejecución para `dgate`, una pasarela de guardarraíles (guardrail) y privacidad con filosofía fail-closed, desarrollada por el usuario vnaemann. No es un modelo único, sino un paquete de cuatro componentes que trabajan en conjunto: un detector de entidades PII basado en GLiNER exportado a ONNX, una cabecera de prompt basada en ModernBERT (`Mobert8`), un adaptador LoRA sobre Qwen3.5-0.8B y un conjunto de datos sintéticos para entrenamiento y validación.
+`vnaemann/guardrail_prmn` no es un unico modelo generativo, sino un paquete de artefactos de runtime para `dgate`, una pasarela de guardrail y privacidad de estilo *fail-closed* (ante un fallo o artefacto ausente, bloquea en lugar de continuar). El repositorio agrupa tres componentes independientes: un detector de spans PII basado en GLiNER exportado a ONNX (`gliner/`), una cabeza de prompt para decidir si un prompt requiere inspeccion (Mobert8, derivada de ModernBERT-base, `mobert8/`) y un adaptador LoRA PEFT para Qwen3.5-0.8B (`slm-lora/`). Ademas incluye datos sinteticos de entrenamiento y validacion del SLM bajo `open-data/slm/` con licencia CC-BY-4.0.
 
-El objetivo es filtrar y enmascarar información personal identificable (PII) en el tráfico hacia y desde modelos de lenguaje, además de aplicar reglas de guardarraíl a nivel de prompt. La propuesta es relevante porque combina detección de spans PII clásica con un pequeño modelo de lenguaje (SLM) ajustado y una cabecera de estimación de riesgo, todo empaquetado para inferencia local con cuantización ONNX y licencias permisivas en sus componentes derivados.
+El conjunto ocupa unos 2,2 GB en el repositorio de Hugging Face. La pieza mayor es el detector ONNX de ~1,1 GB, seguida por el runtime de Mobert8 (~0,6 GB) y el adaptador LoRA (~42 MB). Los pesos del modelo base Qwen3.5-0.8B no se redistribuyen aqui: deben descargarse por separado y quedan sujetos a su propia licencia.
 
-Conviene señalar que el repositorio no distribuye los pesos base de Qwen3.5-0.8B; el adaptador LoRA debe aplicarse sobre una copia del modelo base obtenida por separado. El tamaño del repositorio es de 1,1 GB y la librería de carga declarada es `dgate`.
+Su relevancia practica reside en que ofrece una arquitectura de guardrail en capas (reglas, deteccion de PII, filtro de prompt y modelo pequeno con LoRA) con comportamiento deterministico ante fallos y trazabilidad de procedencia (GLiNER Apache-2.0, ModernBERT Apache-2.0, datos sinteticos CC-BY-4.0). No obstante, la ficha debe leerse con cautela: el repositorio tiene 0 descargas y 1 like, la documentacion del autor aporta pocos datos de entrenamiento y no publica evaluaciones de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: GLiNER exportado a ONNX (detector de spans), ModernBERT-base con cabeceras de prompt (Mobert8) y adaptador LoRA sobre Qwen3.5-0.8B |
-| Parametros totales | No disponible (depende del componente: ModernBERT-base ~149 M en la cabecera, Qwen3.5-0.8B en el SLM, GLiNER variable) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | Conjunto de varios modelos: GLiNER (detector de spans, exportado a ONNX), Mobert8 (encoder tipo ModernBERT con cabezas de prompt), LoRA PEFT sobre Qwen3.5-0.8B |
+| Parametros totales | No disponible. Por volumen: detector ONNX ~1,1 GB; runtime Mobert8 ~0,6 GB; adaptador LoRA ~42 MB; base Qwen3.5-0.8B no incluida |
+| Parametros activos | No disponible (no se describe como MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Exportación ONNX cuantizada para GLiNER; el resto no disponible |
+| Tipos de cuantizacion | No disponible. El detector se exporta como build ONNX en precision completa; el adaptador LoRA se distribuye en safetensors (precision no especificada) |
 | Idiomas soportados | No disponible |
-| Licencia | `other` (GLiNER derivado de `urchade/gliner_multi_pii-v1` Apache-2.0; Mobert8 derivado de `answerdotai/ModernBERT-base` Apache-2.0; datos sintéticos CC-BY-4.0; Qwen3.5-0.8B con su propia licencia) |
-| Formato de pesos | ONNX (`gliner/model.onnx`, `mobert8/onnx/`), safetensors (`slm-lora/adapter_model.safetensors`), PyTorch (`mobert8/best/model.pt`) |
+| Licencia | `other` (licencia personalizada del repositorio; componentes derivados bajo Apache-2.0 y datos bajo CC-BY-4.0; el uso del LoRA depende de la licencia de Qwen3.5-0.8B) |
+| Formato de pesos | ONNX (`gliner/model.onnx`, `mobert8/onnx/encoder`), safetensors (`slm-lora/adapter_model.safetensors`), PyTorch (`head`/`best/model.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa cuatro piezas complementarias. `gliner/` contiene un detector de spans PII derivado de `urchade/gliner_multi_pii-v1`, exportado y cuantizado a ONNX para ejecución en runtime. `mobert8/` redefine una cabecera de prompt sobre `ModernBERT-base`, con encoders exportados a ONNX y solo las cabeceras entrenadas guardadas en `best/model.pt`. `slm-lora/` es un adaptador LoRA sobre Qwen3.5-0.8B, con plantilla de chat y configuración, destinado a aplicar reglas o matices sobre el texto gestionado por la pasarela.
+La solucion es una combinacion heterogenea mas que un unico transformer. El detector de PII procede de `urchade/gliner_multi_pii-v1` (Apache-2.0) y se ha exportado a ONNX en precision completa para su uso como runtime en `dgate`; su papel es localizar spans de datos personales dentro del texto. El componente Mobert8 se deriva de `answerdotai/ModernBERT-base` (Apache-2.0) y anade cabezas entrenadas a nivel de prompt, distribuidas junto a un export ONNX del encoder y metadatos de exportacion (`onnx/export.json`). El tercer componente es un adaptador PEFT LoRA sobre Qwen3.5-0.8B, que `dgate` acopla con `PeftModel.from_pretrained` y que se activa cuando se configuran las variables `DGATE_SLM_BASE` y `DGATE_SLM_ADAPTER` (por defecto `models/Qwen3.5-0.8B` y `models/slm-lora`).
 
-Los datos de entrenamiento del adaptador SLM provienen de `open-data/slm/`, un conjunto de ventanas de entrenamiento y validación sintéticas generadas de forma controlada (solo valores fabricados), publicadas bajo licencia CC-BY-4.0, con `manifest.json` y un script `verify.py` de verificación. No se publican datos sobre volumen de tokens, composición del dataset ni si se aplicó RLHF o DPO. La arquitectura combinada es heterogénea: el runtime `dgate` ejecuta GLiNER ONNX y Mobert8 ONNX para capas rápidas de detección y señalización, y delega tareas de razonamiento o de mayor matiz al adaptador sobre el SLM.
+Sobre datos de entrenamiento, la model card solo indica que el adaptador LoRA se entreno con las ventanas sinteticas de `open-data/slm/`, que segun la documentacion contienen valores fabricados (no reales) y se acompanan de `manifest.json`, un verificador `verify.py` y licencia CC-BY-4.0. El repositorio no publica numero de tokens, composicion del dataset, hiperparametros, ni si hubo tecnicas de alineacion como RLHF o DPO. Tampoco describe innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El comportamiento «fail-closed» indicado en la model card es una caracteristica del sistema `dgate`, no del entrenamiento de los modelos: si falta un artefacto, la pasarela falla de forma segura en lugar de sustituir silenciosamente modelo o tokenizador.
 
 ## Capacidades
 
-- Detección de entidades PII (spans) en texto mediante GLiNER ONNX, con etiquetado basado en prompts de tipo.
-- Señalización de riesgo a nivel de prompt mediante la cabecera Mobert8 (prompt-head gate).
-- Aplicación de reglas de guardarraíl con comportamiento fail-closed: si falta un artefacto, la pasarela no sustituye silenciosamente otro modelo o tokenizador.
-- Generación de texto y refinamiento contextual mediante el adaptador LoRA sobre Qwen3.5-0.8B.
-- Modo solo reglas (`rules-only`) que funciona sin descargar ninguno de los artefactos.
-- Salida estructurada en JSON mediante `dgate --text "..." --json`.
+- Deteccion de entidades personales (PII) por spans en texto mediante el detector GLiNER en ONNX.
+- Decision a nivel de prompt sobre si conviene inspeccionar la entrada, mediante las cabezas entrenadas de Mobert8 (`mobert8/`).
+- Modo "solo reglas": `dgate` puede operar con reglas sin descargar ninguno de los artefactos; en ese caso el resto de capas no se aplican.
+- Filtrado o enriquecimiento adicional de prompts mediante el adaptador LoRA sobre Qwen3.5-0.8B, una vez descargado el modelo base por separado.
+- Exportacion a ONNX de los dos detectores, lo que facilita despliegue en entornos con runtime de inferencia ligero.
+- Gestion de fallos segura: los artefactos ausentes provocan un fallo controlado (fail-closed) en lugar de degradar silenciosamente.
+- Soporte de un uso programatico y auditable: salida JSON (`./dgate --text "..." --json`) adecuada para pipelines automatizados.
 
 ## Casos de uso
 
-- Filtrado de PII en una pasarela LLM corporativa: `dgate` intercepta peticiones, detecta spans PII con GLiNER ONNX y los enmascara antes de reenviar la consulta al modelo final.
-- Cumplimiento de RGPD en flujos de atención al cliente: el detector GLiNER marca nombres, correos, teléfonos y documentos para sustituirlos por tokens antes de almacenar logs.
-- Pre-filtrado de prompts en aplicaciones de soporte con LLM: la cabecera Mobert8 asigna una señal de riesgo por prompt y permite abortar o redirigir consultas sospechosas antes del coste de inferencia del modelo grande.
-- Clasificación y redacción en pipelines de datos: el adaptador LoRA sobre Qwen3.5-0.8B aplica matices de guardarraíl sobre fragmentos que han pasado el detector GLiNER.
-- Evaluación local y reproducible de guardarraíles en CI: el script `verify.py` y el manifiesto de `open-data/slm/` permiten validar el comportamiento del SLM antes de promocionar una versión.
-- Investigación sobre modelos pequeños para seguridad de contenido: el repositorio permite comparar el coste de aplicar cabeceras de prompt y un SLM pequeño frente a un LLM completo para la misma tarea.
-- Uso como base para entrenar un guardarraíl propio: las ventanas sintéticas CC-BY-4.0 permiten reproducir el entrenamiento del adaptador LoRA sobre otros modelos base.
+- Redaccion de cumplimiento previo a inferencia de LLM: `dgate` ejecuta primero las reglas y despues el detector GLiNER-ONNX para identificar emails, identificadores y otros PII antes de que el prompt llegue al modelo generativo principal. Es adecuado porque el detector se distribuye como artefacto ONNX listo para runtime.
+- Enrutamiento de peticiones por criticidad: con las cabezas de Mobert8 se decide si un prompt debe pasar por inspeccion completa o puede resolverse con reglas, reduciendo coste computacional en trafico de bajo riesgo.
+- Registro y auditoria con generacion controlada: el adaptador LoRA sobre Qwen3.5-0.8B puede usarse para transformar o anonimizar respuestas auxiliares, manteniendo el modelo base bajo la licencia del proveedor de Qwen.
+- Integracion en pipelines que necesitan respuestas deterministas: la ejecucion con `--json` y el modo fail-closed encajan en entornos donde un fallo de guardrail debe bloquear la peticion en lugar de dejar pasar datos sensibles.
+- Desarrollo y validacion de politicas: los datos sinteticos `open-data/slm/` con `manifest.json` y `verify.py` permiten reproducir evaluaciones y pruebas de regresion sin usar datos reales.
+- Prototipado de pasarelas de privacidad en local: al desplegarse los detectores en ONNX y el LoRA en safetensors, el sistema puede correr en un entorno de desarrollo con una sola GPU de gama media (volumen total ~2,2 GB sin contar los pesos Qwen3.5-0.8B).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no aporta metricas de precision, recall, F1 de deteccion de PII, ni evaluaciones del adaptador LoRA.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 1,1 GB; el adaptador LoRA y los artefactos ONNX caben en GPU de gama media. La inferencia con Qwen3.5-0.8B en precisión completa ronda 1,6-2 GB de VRAM, y con cuantización de 4 bits baja a menos de 1 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090); para entornos de servidor, A100 o H100 no son necesarias, pero funcionan.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 o superiores con cuantización; el modo solo reglas funciona en CPU.
-- Opciones de despliegue: runtime propio `dgate` (Python) con ONNX Runtime y safetensors; llama.cpp o vLLM no están documentados para este paquete en la información disponible.
-- Latencia y throughput: no disponible.
+- Almacenamiento: ~2,2 GB para el repositorio completo (detector ONNX ~1,1 GB, runtime Mobert8 ~0,6 GB, LoRA ~42 MB), mas el peso del modelo base Qwen3.5-0.8B descargado aparte.
+- VRAM para los detectores ONNX: no disponible en la informacion proporcionada; por volumen de artefactos (~1,7 GB combinados) cabe en GPUs de consumo recientes, pero no hay cifras oficiales.
+- GPU recomendadas: no disponibles. La model card no especifica GPU objetivo ni requisitos minimos.
+- Uso con GPU de consumo: no se indica; el despliegue documentado es mediante `python ./dgate` y descargas con `hf download` o `./setup.sh`.
+- Opciones de despliegue: `dgate` CLI con runtime ONNX y PEFT/PyTorch para el LoRA; no se documentan `vLLM`, `llama.cpp`, `Ollama` ni `TGI`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `vnaemann/guardrail_prmn` (GLiNER + Mobert8 + LoRA) | Híbrido, no disponible | No disponible | No disponible | `other` (componentes Apache-2.0 y CC-BY-4.0) | Hugging Face |
-| `urchade/gliner_multi_pii-v1` | No disponible | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| `answerdotai/ModernBERT-base` | ~149 M | 8 K | No disponible | Apache-2.0 | Hugging Face |
-| `Qwen/Qwen3.5-0.8B` | 0,8 B | No disponible | No disponible | Propia del modelo base | Hugging Face |
-
-La comparación con los modelos fuente es directa en el caso de GLiNER y ModernBERT: `guardrail_prmn` es una reempaquetado con cabeceras entrenadas y adaptador LoRA añadidos. Frente a soluciones de guardarraíl más grandes (por ejemplo, clasificadores de PII basados en LLM), el enfoque de este repositorio prima el coste reducido y la ejecución local sobre el rendimiento absoluto; no hay datos publicados para cuantificar la diferencia.
+| Modelo | Tipo | Parametros / tamano | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| `vnaemann/guardrail_prmn` | Pasarela de guardrail con varios artefactos (ONNX + LoRA PEFT) | ~2,2 GB de artefactos (base Qwen3.5-0.8B aparte) | No disponible | `other`, con componentes Apache-2.0 y datos CC-BY-4.0 | Hugging Face (0 descargas, 1 like) | Enfoque compuesto: reglas + GLiNER + cabeza de prompt + SLM LoRA |
+| `urchade/gliner_multi_pii-v1` | Detector de spans PII | No disponible en la fuente | No disponible | Apache-2.0 | Hugging Face | Modelo base del detector GLiNER reexportado a ONNX |
+| `answerdotai/ModernBERT-base` | Encoder transformer | No disponible en la fuente | No disponible | Apache-2.0 | Anaconda / Hugging Face | Modelo base del componente Mobert8 |
+| Qwen3.5-0.8B | Modelo causal pequeno | 0,8 B | No disponible | Licencia del modelo base | Repositorio del proveedor | Base del adaptador LoRA; no redistribuida |
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye los pesos base de Qwen3.5-0.8B; el adaptador LoRA solo funciona si se obtiene ese modelo por otra vía y bajo su licencia.
-- La licencia global es `other`, no permisiva: hay que revisar las licencias de cada componente (Apache-2.0, CC-BY-4.0 y la del modelo base) antes de uso comercial.
-- Los datos sintéticos solo contienen valores fabricados; el adaptador puede no generalizar a distribuciones reales de PII.
-- No se publican evaluaciones de rendimiento ni de falsos positivos/negativos en detección PII.
-- El comportamiento fail-closed implica que la ausencia de cualquier artefacto bloquea la ejecución; en entornos con artefactos parciales esto puede traducirse en denegación de servicio si no se gestiona.
-- El modelo es muy reciente (creado el 2026-12-29) y tiene cero descargas y cero likes, por lo que no hay evidencia comunitaria de robustez en producción.
-- No se especifican idiomas soportados; GLiNER multi-PII suele cubrir varios idiomas, pero el resto de componentes no lo documenta.
+- Licencia `other` personalizada: no hay texto de licencia accesible en la informacion proporcionada, por lo que la base legal de redistribucion y uso comercial no puede verificarse aqui.
+- Uso del LoRA condicionado a la licencia de Qwen3.5-0.8B; los pesos de la base no se incluyen en el repositorio.
+- No se han publicado evaluaciones de precision, recall o F1 del detector GLiNER ni del filtro de prompt, lo que dificulta estimar falsos positivos y falsos negativos en produccion.
+- El dato de entrada es solo texto; no se describen capacidades multimodales, de audio o de vision.
+- El componente SLM se ha entrenado solo con datos sinteticos de valores fabricados; su comportamiento sobre datos reales no se ha validado en la informacion disponible.
+- El repositorio tiene pocas senales de adopcion (0 descargas, 1 like) y la documentacion de entrenamiento es escasa, por lo que no hay base para asumir estabilidad en cargas de produccion.
+- La deteccion de PII depende por defecto de un unico detector (GLiNER-PII); si se usa en modo solo reglas, la cobertura de entidades no declaradas disminuira.
+- En el caso de fallo de artefactos, `dgate` bloquea (postura fail-closed): esto puede causar denegaciones de servicio ante configuracion incompleta y debe planificarse en operacion.
+- No hay datos de soporte multilingue, sesgos conocidos ni riesgos de alucinacion documentados.
+- No se especifican longitudes de contexto ni requisitos de VRAM oficiales; las estimaciones deben medirse en el entorno objetivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vnaemann/guardrail_prmn
-- Repositorio `dgate`: https://github.com/vnaeumann/guardrail_prmn (referenciado en la model card)
-- Modelo base del detector GLiNER: https://huggingface.co/urchade/gliner_multi_pii-v1
-- Modelo base de la cabecera de prompt: https://huggingface.co/answerdotai/ModernBERT-base
-- Modelo base del adaptador LoRA: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio en Hugging Face: https://huggingface.co/vnaemann/guardrail_prmn
+- Repositorio del autor citado en la model card: GitHub `vnaeumann/guardrail_prmn` (el enlace no aparece en la informacion proporcionada; verificar identificador exacto)
+- Modelo base del detector GLiNER: `urchade/gliner_multi_pii-v1`
+- Modelo base de Mobert8: `answerdotai/ModernBERT-base`
+- Modelo base del LoRA: `Qwen/Qwen3.5-0.8B`
+- Datos sinteticos dentro del repositorio: `open-data/slm/` (con `LICENSE`, `manifest.json` y `verify.py`)

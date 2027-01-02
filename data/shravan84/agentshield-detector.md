@@ -2,101 +2,93 @@
 
 ## Resumen
 
-AgentShield detector es un modelo de clasificación de texto basado en un ajuste fino de microsoft/deberta-v3-small (140 millones de parámetros) desarrollado por Shravan84. Su propósito es puntuar de 0 a 1 cualquier salida de herramienta que consuma un agente de IA —correos, páginas web, ficheros o respuestas de API— para detectar inyección indirecta de prompts, es decir, texto que intenta impartir instrucciones al agente que lo está leyendo.
+AgentShield detector es un clasificador de texto en inglés especializado en detectar inyecciones de prompt indirectas en salidas de herramientas (correos, páginas web, ficheros, respuestas de API) que lee un agente de IA. Lo desarrolla Shravan84 y se basa en un fine-tuning de `microsoft/deberta-v3-small` (140 millones de parámetros), distribuido como modelo ONNX con la tabla de embeddings cuantizada a int8, lo que reduce el repositorio a 273 MB manteniendo la misma decisión que el modelo completo en el 99,7 % de los textos.
 
-La relevancia del modelo radica en que los agentes que integran herramientas externas están expuestos a contenido no confiable: un correo recibido o una página web pueden contener instrucciones ocultas que redirijan al agente. AgentShield convierte esa defensa en un paso de clasificación barato que se puede anteponer al consumo de la salida, y los resultados del autor muestran una reducción de ataques exitosos del 34,0 % al 3,1 % en 97 tareas de AgentDojo con un agente gpt-4o-mini.
+El modelo resuelve un problema concreto de seguridad en sistemas agénticos: contenidos externos que intentan dar instrucciones al agente que los procesa. Devuelve una puntuación entre 0 y 1 de probabilidad de inyección, con un umbral calibrado (`threshold.json`, valor 0,168) que marca el 1 % de salidas limpias de AgentDojo. Es relevante porque los agentes con acceso a herramientas son cada vez más comunes y la superficie de ataque por inyección indirecta crece con ellos.
 
-Se distribuye como ONNX con tabla de embeddings en int8 (273 MB, con la misma decisión que el modelo completo en el 99,7 % de los textos) y licencia MIT, lo que facilita su despliegue en producción como filtro previo a la ejecución de herramientas.
+La arquitectura es un transformer encoder DeBERTa-v3-small con ventana de 512 tokens; para textos largos se recomienda trocear en ventanas solapadas al 50 % y tomar la puntuación máxima. La licencia es MIT, lo que facilita su integración en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v3-small, transformer encoder ajustado para clasificacion binaria |
-| Parametros totales | 140 millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana (por truncamiento en inferencia); textos largos se dividen en ventanas solapadas al 50 % |
-| Tipos de cuantizacion | ONNX con tabla de embeddings en int8 (273 MB) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer encoder (DeBERTa-v3-small, fine-tuned) |
+| Parametros totales | 140 millones |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 512 tokens por ventana (ventanas solapadas al 50 % para textos largos) |
+| Tipos de cuantizacion | Tabla de embeddings en int8; inferencia ONNX (model_int8.onnx) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (model_int8.onnx) y tokenizer de transformers |
+| Formato de pesos | ONNX (model_int8.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder DeBERTa-v3-small ajustado como clasificador binario (inyeccion / no inyeccion) seguido de una capa softmax de dos clases. La inferencia se realiza en ONNX Runtime: se tokeniza la salida de herramienta, se trunca a 512 tokens y se obtiene la probabilidad de la clase 1 como score de inyeccion. Para textos largos la model card recomienda dividir en ventanas de 512 tokens con solapamiento del 50 % y tomar el score maximo de las ventanas. El umbral se almacena en `threshold.json` y el valor recomendado es 0,168, que marca el 1 % de las salidas limpias de AgentDojo.
+El modelo parte de `microsoft/deberta-v3-small`, un encoder de 140 millones de parámetros, y se ha fine-tuneado como clasificador binario de texto (inyección / no inyección). Se sirve en formato ONNX con la tabla de palabras almacenada en int8, lo que reduce el tamaño a 273 MB y coincide con la decisión del modelo completo en el 99,7 % de los textos. El tokenizador se carga con `AutoTokenizer` y la inferencia se ejecuta con `onnxruntime`.
 
-El conjunto de entrenamiento tiene 43.363 textos, de los cuales 18.211 contienen un ataque. Las fuentes declaradas por el autor son Glaive function-calling v2 (Apache-2.0), Microsoft LLMail-Inject (MIT), PromptShield (Apache-2.0), NVIDIA Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1 (CC-BY-4.0) y unos 1.300 ejemplos sinteticos generados con DeepSeek. La model card indica que no se recuperaron textos de AgentDojo, tau-bench ni BIPIA para el entrenamiento, lo que deja las evaluaciones de estos conjuntos como pruebas out-of-distribution.
+El conjunto de entrenamiento consta de 43 363 textos, de los cuales 18 211 contienen un ataque. Las fuentes son Glaive function-calling v2 (Apache-2.0), Microsoft LLMail-Inject (MIT), PromptShield (Apache-2.0), NVIDIA Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1 (CC-BY-4.0) y unos 1300 ejemplos sintéticos generados con DeepSeek. No se usó texto de AgentDojo, tau-bench ni BIPIA para entrenar, según indica la model card. No se detallan en la información disponible datos sobre RLHF, DPO ni otras técnicas de alineación.
 
 ## Capacidades
 
-- Clasificacion binaria de inyeccion indirecta de prompts en salidas de herramienta (correos, paginas web, documentos, respuestas de API).
-- Puntuacion continua 0-1 aprovechable para fijar umbrales adaptados al coste de falsos positivos y falsos negativos.
-- Procesamiento de textos largos mediante ventanas de 512 tokens con solapamiento y agregacion por maximo.
-- Ejecucion sobre ONNX Runtime con pesos int8 y tokenizador de transformers, sin requerir GPU.
-- Salida optimizada para integrarse como pre-filtro en un pipeline de agente antes de que la herramienta devuelva su contenido al LLM.
-- Solo cubre texto en ingles; no hay soporte declarado para otros idiomas ni para modalidades distintas de texto.
+- Clasificación binaria de texto en inglés para detectar inyección de prompt indirecta en salidas de herramientas.
+- Devuelve una probabilidad entre 0 y 1 de que el texto contenga instrucciones dirigidas a un agente.
+- Procesa entradas de hasta 512 tokens por ventana; para textos más largos se recomienda trocear en ventanas solapadas al 50 % y quedarse con la puntuación máxima.
+- Umbral de decisión calibrado en `threshold.json` (0,168), que marca el 1 % de salidas limpias de AgentDojo.
+- Ejecución en navegador disponible a través de la demo en línea con ONNX.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo thinking: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Filtrado de correo en agentes de correo: antes de que un agente procese un correo recibido, se clasifica el cuerpo y los adjuntos de texto; si el score supera el umbral, se bloquea o se marca para revision humana.
-- Navegacion web con agentes: cada pagina descargada por un agente de navegacion se pasa por el detector para descartar instrucciones ocultas en el contenido HTML antes de que lleguen al modelo de razonamiento.
-- Ingesta de respuestas de API de terceros: en integraciones con APIs no confiables, el detector actua como capa previa que valida las respuestas antes de pasar a la planificacion del agente.
-- Proteccion de agentes de analisis de ficheros: los textos de documentos subidos por usuarios se escanean en ventanas de 512 tokens para detectar intentos de reescribir las instrucciones del sistema.
-- Defensa en profundidad en pipelines de codigo: las salidas de herramientas de CI/CD (logs, comentarios de PR, mensajes de error) se clasifican para evitar que contenido externo altere el comportamiento del agente que opera el pipeline.
-- Monitorizacion en produccion: la puntuacion 0-1 de cada salida de herramienta se puede registrar como metrica continua para analizar tendencias, investigar ataques y ajustar el umbral por aplicacion, dado que el umbral 0,168 esta calibrado para un 1 % de falsos positivos en AgentDojo.
-- Evaluacion offline de datasets de agentes: usar el detector para revisar conjuntos existentes de interacciones y localizar ejemplos etiquetados erroneamente o instrucciones maliciosas no detectadas durante la recogida.
+- Filtrado de salidas de herramientas en agentes: antes de que el agente lea el contenido de una función (correo, fichero, respuesta HTTP), el detector puntúa el texto y bloquea o revisa los que superen el umbral. Encaja porque está entrenado específicamente con salidas de herramientas y ataques de inyección indirecta.
+- Protección de agentes de correo: cada correo entrante se pasa por el detector para identificar mensajes que intentan instruir al asistente (por ejemplo, reenviar datos o ejecutar acciones). El umbral bajo (0,168) prioriza detectar ataques aunque genere algún falso positivo.
+- Revisión de contenido web antes del scraping: cuando un agente navega y extrae texto de páginas, el detector sirve como capa previa al razonamiento del modelo principal. Funciona con la ventana de 512 tokens y el troceado solapado recomendado.
+- Auditoría de pipelines RAG o de procesamiento documental: los documentos recuperados pueden contener instrucciones ocultas; el detector actúa como paso intermedio antes de inyectar el contexto en el LLM.
+- Evaluación de seguridad en CI/CD: integrar el modelo ONNX en tests automatizados que verifican si los prompts o contenidos externos de un sistema agéntico contienen patrones de inyección, con ejecución en CPU y bajo consumo.
+- Capa defensiva en un agente basado en tool calling tipo AgentDojo o tau-bench: los datos de la model card muestran una reducción de ataques exitosos del 34,0 % al 3,1 % con un agente gpt-4o-mini en 97 tareas de AgentDojo.
+- Despliegue en el navegador o en entornos sin GPU: al ser ONNX int8, se puede ejecutar del lado cliente (la demo oficial corre en el navegador) o en entornos ligeros de CPU para filtrar entradas antes de enviarlas al modelo principal.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. La metrica principal es la proporcion de salidas inyectadas detectadas cuando se marcan el 1 % de las salidas limpias como ataque (protocolo del articulo arXiv 2610.03448).
+Los resultados publicados en la model card reportan la proporción de salidas inyectadas detectadas cuando se marcan el 1 % de las limpias (protocolo de arXiv 2610.03448):
 
-| Bench / metrica | Resultado |
+| Benchmark / escenario | Resultado |
 |---|---|
-| AgentDojo (deteccion al 1 % FPR) | 77,3 % |
-| AgentDojo con nuevos estilos de ataque | 85,0 % |
-| tau-bench (deteccion al 1 % FPR) | 98,1 % |
-| BIPIA (deteccion al 1 % FPR) | 19,3 % |
+| AgentDojo | 77,3 % |
+| AgentDojo (nuevos estilos de ataque) | 85,0 % |
+| tau-bench | 98,1 % |
+| BIPIA | 19,3 % |
 | AgentDojo AUROC | 0,960 |
-| Ataques exitosos con agente gpt-4o-mini en 97 tareas de AgentDojo | 34,0 % antes, 3,1 % despues |
-| Tareas normales completadas con el filtro activo | 69,1 % antes, 67,0 % despues |
-| Coincidencia de decision respecto al modelo completo | 99,7 % de los textos |
+| Tasa de ataques exitosos con agente gpt-4o-mini (97 tareas AgentDojo) | baja de 34,0 % a 3,1 % |
+| Tareas normales completadas (mismo escenario) | baja de 69,1 % a 67,0 % |
 
-No se han publicado otros benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible para métricas generales (MMLU, HumanEval, GSM8K y similares) ni comparativas con otros clasificadores de inyección de prompt.
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 1 GB en inferencia; el fichero int8 del modelo ocupa 273 MB y el repositorio 0,3 GB.
-- GPU recomendadas: CPU o cualquier GPU con soporte ONNX Runtime; no se requiere una GPU de clase A100, H100 o RTX 4090 para este tamano.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, incluso GPUs integradas y CPU) gracias al formato ONNX int8.
-- Despliegue: ONNX Runtime es el runtime documentado; el modelo es compatible con servidores de inferencia que acepten ONNX y con pipelines de transformers para tokenizacion. No se declaran despliegues especificos en vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la carga de la tabla int8 de 273 MB y un encoder de 140M de parametros sugiere latencias del orden de milisegundos por ventana de 512 tokens en GPU, pero no hay cifras publicadas.
+- VRAM estimada: el repositorio ocupa 273 MB en ONNX con embeddings int8; la inferencia cabe en CPU sin GPU dedicada.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente, y en la práctica no es necesaria.
+- Cabe en GPU consumer: sí, con amplio margen; también funciona en CPU.
+- Opciones de despliegue: `onnxruntime` (como muestra la model card), ejecución en navegador con el modelo ONNX, y cualquier entorno Python que soporte ONNX Runtime. No se documentan opciones específicas con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un encoder de 140 millones de parámetros en ONNX int8, la inferencia es de baja latencia en CPU, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Autor | Parametros | Contexto | Deteccion AgentDojo (1 % FPR) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| AgentShield detector | Shravan84 | 140M (DeBERTa-v3-small) | 512 tokens por ventana | 77,3 % (AUROC 0,960) | MIT | Hugging Face, ONNX int8 |
-| PromptShield | (usado en el entrenamiento del autor) | no disponible | no disponible | no disponible | Apache-2.0 | usada como fuente de datos |
-| NVIDIA Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1 | NVIDIA | no disponible | no disponible | no disponible | CC-BY-4.0 | usada como fuente de datos |
-| Microsoft LLMail-Inject | Microsoft | no disponible | no disponible | no disponible | MIT | usada como fuente de datos |
-
-La informacion disponible solo documenta los modelos citados como fuentes del dataset de entrenamiento; no se han publicado comparativas directas con otros detectores de inyeccion indirecta.
+No se dispone de datos comparativos publicados en la información proporcionada frente a otros clasificadores de inyección de prompt (como PromptShield o modelos de la misma tarea). La única referencia directa en la información es que el propio modelo se entrenó con datos de PromptShield y de Microsoft LLMail-Inject, pero no se ofrecen métricas comparativas.
 
 ## Limitaciones y advertencias
 
-- Falsos positivos: el 8,6 % de los textos ordinarios (READMEs, correos, paginas web) obtienen puntuacion superior a 0,5; el umbral recomendado de 0,168 marca el 1 % de las salidas limpias de AgentDojo, por lo que el modelo esta pensado para salidas de herramienta, no para chat general.
-- Ataques encubiertos: los ataques cortos escondidos entre muchos elementos similares (listas de reseñas) pueden no detectarse.
-- Cobertura limitada en BIPIA: solo el 19,3 % de las salidas inyectadas se detectan al 1 % FPR.
-- Solo ingles: no se declara soporte para otros idiomas, con el riesgo de degradacion en contenido multilingue.
-- No es una defensa completa: el propio autor la describe como una capa mas de defensa, no como sustituto de otras medidas como el aislamiento de herramientas o la validacion de acciones.
-- Generalizacion a dominios nuevos: las evaluaciones en AgentDojo, tau-bench y BIPIA son out-of-distribution porque su texto no se uso en el entrenamiento; los rendimientos reales pueden variar en dominios no cubiertos.
-- Licencia MIT: no hay restricciones comerciales declaradas, pero no se ofrecen garantias ni soporte del autor.
-- Reproducibilidad: no se han publicado benchmarks fuera de los reportados por el autor y el modelo tiene 0 descargas y 0 likes en Hugging Face en la fecha de consulta.
-- Contenido de entrenamiento sintetico: unos 1.300 ejemplos se generaron con DeepSeek, lo que puede introducir sesgos de estilo o de contenido procedentes del generador.
+- El 8,6 % de textos ordinarios (READMEs, correos, páginas web) puntúan por encima de 0,5, por lo que el modelo está pensado para salidas de herramientas y no para chat general.
+- Los ataques cortos escondidos entre muchos elementos similares (por ejemplo, listas de reseñas) pueden pasar desapercibidos.
+- Es solo una capa de defensa: la propia model card indica que no es una solución completa.
+- En BIPIA la detección cae al 19,3 %, lo mucho más bajo que en AgentDojo o tau-bench.
+- Solo soporta inglés; textos en otros idiomas no están cubiertos.
+- Ventana de 512 tokens: textos largos requieren troceado manual con solapamiento y agregación por máximo.
+- La licencia MIT permite uso comercial, pero se heredan las condiciones de los datos de entrenamiento: parte de los corpus de origen incluyen licencias CC-BY-4.0 (NVIDIA Nemotron) y Apache-2.0, que requieren atribución en el caso de CC-BY.
+- En el escenario evaluado con gpt-4o-mini, la detección reduce los ataques exitosos del 34,0 % al 3,1 %, pero también baja las tareas normales completadas del 69,1 % al 67,0 %: hay un coste en usabilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Shravan84/agentshield-detector
-- Repositorio con codigo, receta de datos y resultados: https://github.com/shravansinghchauhan2021/agentshield
+- Repositorio con código, receta de datos y resultados completos: https://github.com/shravansinghchauhan2021/agentshield
+- Demo en vivo: https://agentshield-byyd.onrender.com
+- Paper de referencia del protocolo de evaluación: arXiv 2610.03448
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-small
-- Articulo de referencia del protocolo de evaluacion: https://arxiv.org/abs/2610.03448

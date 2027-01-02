@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Masri Chat 4B LoRA es un adaptador LoRA (no un modelo completo) publicado por el usuario Ahmedesso sobre el modelo base MBZUAI-Paris/Nile-Chat-4B, orientado a mejorar la comprensión de expresiones idiomáticas, refranes e intención implícita en árabe egipcio (arz). Su propósito concreto es que el modelo interprete mejor frases con sentido figurado propias del dialecto egipcio, como «ربنا يسهل» dicho por un superior ante una petición de aumento, un caso en el que el modelo base tiende a responder de forma literal.
+Masri Chat 4B (LoRA) es un adaptador LoRA de PEFT publicado por Ahmedesso sobre el modelo base MBZUAI-Paris/Nile-Chat-4B, un modelo de 4.000 millones de parámetros desarrollado por MBZUAI-Paris y construido sobre la arquitectura Gemma. Su objetivo concreto es mejorar la comprensión del árabe egipcio (arz) en lo relativo a expresiones idiomáticas, títulos y significado implícito, un área en la que los modelos generalistas suelen fallar al carecer de contexto cultural.
 
-El adaptador se entrenó con QLoRA (r=16, alpha=16, cuantización 4-bit NF4) sobre 2.882 ejemplos, en una sola pasada y con un T4 gratuito de Kaggle. La evaluación que reporta el autor es limitada: una prueba de elección entre dos opciones sobre 90 escenarios culturales egipcios (52 aciertos en el base frente a 65 con el adaptador, donde el azar estaría en 45) y una pérdida de validación sobre 60 conversaciones reservadas (1,995 del base frente a 1,602 del adaptador). El propio autor advierte que no demuestra una mejora general.
+El adaptador se entrenó con QLoRA (r=16, alpha=16, cuantización 4-bit NF4) sobre 2.882 ejemplos, combinando el corpus Kínayat de expresiones egipcias con sus significados y frases de ejemplo, el dataset sintético kakugo-arz y respuestas del dialecto árabe filtradas de arabic-dialect-dpo. La relevancia del modelo radica en que ofrece una mejora medible en tareas de interpretación cultural sin necesidad de reentrenar el modelo base completo, con un coste computacional muy bajo: una sola pasada en una GPU Kaggle T4.
 
-Es relevante ahora porque los dialectos árabes, y el egipcio en particular, están mal cubiertos por los modelos generalistas, y este adaptador ofrece una forma ligera (peso del repositorio de 0,1 GB) de especializar un modelo de 4B. La licencia heredada es la Gemma Terms of Use, con las restricciones de uso de la sección 3.2.
+En la evaluación realizada por el autor sobre 90 escenarios culturales egipcios, el adaptador acierta 65 frente a los 52 del modelo base, y reduce la pérdida de validación de 1,995 a 1,602 en 60 conversaciones reservadas. El repo pesa aproximadamente 0,1 GB y se distribuye bajo la licencia Gemma.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre el transformer denso del modelo base Nile-Chat-4B |
-| Parametros totales | No disponible para el adaptador; el modelo base es de 4B (no se detalla el número exacto) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | El adaptador se entrenó con QLoRA 4-bit NF4; el modelo base se puede cuantizar en 4 bits y bfloat16 según el ejemplo de uso |
-| Idiomas soportados | arz (árabe egipcio) y ar (árabe estándar) |
-| Licencia | gemma (Gemma Terms of Use, con Prohibited Use Policy) |
+| Arquitectura | LoRA (PEFT) sobre Nile-Chat-4B (transformer, modelo base Gemma de 4B) |
+| Parámetros totales | Adaptador LoRA: no disponible (rango r=16); modelo base: 4.000 millones |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Nile-Chat-4B) |
+| Tipos de cuantización | QLoRA 4-bit NF4 durante el entrenamiento; inferencia en bfloat16 según el ejemplo de uso |
+| Idiomas soportados | arz (árabe egipcio), ar (árabe estándar) según la model card; el modelo base soporta más idiomas |
+| Licencia | Gemma Terms of Use (hereda del modelo base) |
 | Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene únicamente un adaptador LoRA sobre MBZUAI-Paris/Nile-Chat-4B, un modelo de lenguaje de 4B parámetros de la familia Nile-Chat de MBZUAI-Paris. El adaptador se entrenó con QLoRA: rango r=16, alpha=16, cuantización 4-bit NF4, tasa de aprendizaje 1e-4, una sola pasada sobre 2.882 ejemplos, ejecutado en una T4 de Kaggle.
+El modelo no es un transformer completo entrenado desde cero, sino un adaptador LoRA de rango 16 (alpha=16) aplicado sobre Nile-Chat-4B, que a su vez es un modelo de 4.000 millones de parámetros. El entrenamiento se realizó con QLoRA (cuantización 4-bit NF4), una sola pasada, tasa de aprendizaje 1e-4, sobre 2.882 ejemplos de los siguientes datasets: kakugo-arz (sintético, generado por otro modelo de lenguaje) combinado con arabic-dialect-dpo filtrado (unas 1.970 filas con licencia Apache-2.0), Kínayat (325 entradas de expresiones con significados repetidos dos veces más 150 adicionales, bajo CC-BY-4.0) y 30 respuestas redactadas por el autor repetidas cuatro veces. El entrenamiento se ejecutó en una GPU Kaggle T4 gratuita, con apoyo de código y runs asistidos por Claude según la propia model card.
 
-Los datos de entrenamiento se componen de: aproximadamente 1.970 filas de kakugo-arz y arabic-dialect-dpo filtrado (licencias Apache-2.0 según las fichas de los datasets; el autor señala que kakugo-arz es sintético, generado por otro modelo de lenguaje, y que el origen de las respuestas de arabic-dialect-dpo no consta en su ficha); 325 ejemplos del dataset Kinayat (CC-BY-4.0, Attia et al.), con significados y frases, contando dos veces los significados, más 150 adicionales; y 30 respuestas escritas por el autor, repetidas cuatro veces. El autor indica que el código y el entrenamiento se realizaron con ayuda de Claude.
+No se especifica si el creador empleó RLHF o DPO en el proceso de adaptación, tampoco el número exacto de tokens vistos durante el entrenamiento ni la composición detallada del dataset filtrado. El adaptador hereda la arquitectura y tokenizador del modelo base Nile-Chat-4B.
 
 ## Capacidades
 
-- Generación de texto en árabe egipcio y árabe estándar, con prompt de sistema en egipcio coloquial.
-- Interpretación de expresiones idiomáticas, refranes e intención implícita en árabe egipcio, principal objetivo del ajuste.
-- Comprensión de contexto conversacional en dialecto egipcio (el ejemplo de la ficha simula una interacción sobre un superior que responde «ربنا يسهل»).
-- El adaptador no añade capacidades nuevas al modelo base: hereda las de Nile-Chat-4B, que no se detallan en la información disponible.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de texto en árabe egipcio (arz) y árabe estándar (ar).
+- Comprensión de expresiones idiomáticas y significado implícito en contexto dialectal egipcio, principal mejora declarada por el autor (de 52 a 65 aciertos sobre 90 escenarios).
+- Conversación multi-turno dentro de los límites del modelo base.
+- Interpretación de títulos culturales y matices regionales.
+- Respuestas redactadas en árabe egipcio natural según el prompt de sistema del ejemplo de la model card.
+- No se declaran capacidades de visión, audio ni tool calling específicas del adaptador.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Atención al cliente en dialecto egipcio: el modelo puede mantener diálogos con clientes que emplean habla coloquial y refranes, y matizar respuestas ante frases ambiguas como «ربنا يسهل» o «إن شاء الله» para evitar interpretaciones literales.
-- Análisis de sentimiento y de intención en comentarios y mensajes de redes sociales de Egipto, donde abundan expresiones figuradas que los modelos entrenados solo en árabe estándar suelen malinterpretar.
-- Localización de contenido y atención en productos digitales para el mercado egipcio, generando respuestas con registro coloquial coherente.
-- Investigación en dialectología computacional: el adaptador permite evaluar cuánto mejora la comprensión de fenómenos culturales con un ajuste LoRA de bajo coste (0,1 GB de pesos) sobre un modelo de 4B.
-- Educación y tutoría lingüística: explicar el significado de expresiones egipcias, aunque el autor advierte que las explicaciones aprendidas durante el entrenamiento están en árabe estándar (fusha).
-- Despliegue en entornos con recursos limitados: al ser un adaptador sobre un 4B cuantizable en 4 bits, es viable en GPUs de consumo, por lo que encaja en prototipos y aplicaciones locales de nicho.
-- Subtitulado o moderación de contenido con jerga egipcia: el ajuste ayuda a reconocer si una frase implica una burla o una respuesta negativa indirecta en un contexto laboral o educativo.
+- Atención al cliente en árabe egipcio: el adaptador interpreta mejor frases como las frases culturales y expresiones ambiguas que aparecen en conversaciones reales, lo que reduce malentendidos con clientes que escriben en dialecto.
+- Traducción de intenciones para sistemas de clasificación: útil en pipelines que analizan reseñas o mensajes sobre cultura egipcia y necesitan distinguir intención implícita frente al literal.
+- Investigación lingüística sobre dialecto egipcio: evalúa y compara respuestas ante escenarios culturales (datasets como clap-purdue/egy-cultural-scenarios), con un rendimiento medible superior al modelo base.
+- Asistentes educativos sobre modismos egipcios: ayuda a estudiantes a comprender expresiones del día a día cuando se acompaña de ejemplos.
+- Generación de diálogos y guiones en árabe egipcio: producción de contenido creativo con tono natural localismo, dentro del alcance de la licencia Gemma.
+- Análisis de sentimiento y matiz cultural en redes sociales: las métricas sobre escenarios culturales sugieren mejor capacidad de capturar ironía o matiz frente al modelo base.
+- Prototipado rápido en entornos con recursos limitados: el adaptador pesa 0,1 GB y puede cargarse sobre el base en GPUs de consumo.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Elección idiomática (90 escenarios) | Pérdida de validación (60 chats reservados) |
+Los únicos resultados publicados por el autor son los siguientes (test propio, en cuantización 4-bit, sin comparación con Nile-Chat-12B):
+
+| Métrica | Nile-Chat-4B | Este adaptador |
 |---|---|---|
-| Nile-Chat-4B | 52 | 1,995 |
-| Este adaptador (masri-chat-4b-lora) | 65 | 1,602 |
+| Elección de modismo (90 escenarios culturales egipcios) | 52 | 65 |
+| Pérdida de validación (60 conversaciones reservadas) | 1.995 | 1.602 |
 
-Notas: la prueba de elección idiomática se realizó sobre el dataset clap-purdue/egy-cultural-scenarios, con dos opciones por escenario, puntuando ambos órdenes; el azar estaría en 45. Según el autor, ninguna expresión de Kinayat usada en el entrenamiento aparece entre las respuestas del test (comprobado por solapamiento de texto normalizado). Se corrigieron 13 escenarios y no se rompió ninguno respecto al modelo base. La prueba se ejecutó en 4-bit y con una muestra pequeña, y no se compara con Nile-Chat-12B.
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks en la información disponible.
+Notas del autor: el test de modismos utiliza clap-purdue/egy-cultural-scenarios con dos opciones por escenario, evaluando ambos órdenes; el azar sería 45; ningún modismo de Kínayat que aparezca en entrenamiento se encuentra entre las respuestas de test. Se arreglaron 13 escenarios sin análisis adicional. El autor indica explícitamente que esta prueba no demuestra que el modelo sea mejor en general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 0,1 GB; el requisito real viene del modelo base de 4B. En 4 bits, en torno a 3 GB de VRAM; en bfloat16, alrededor de 8-9 GB (estimación orientativa; el autor no publica cifras).
-- GPU recomendadas: el autor entrenó en una T4. Para inferencia, cualquier GPU con 8 GB o más sirve en bfloat16; en 4 bits cabe en GPUs de consumo como RTX 3060 Ti, RTX 4070 o superiores.
-- Cabe en GPU de consumo: sí, con cuantización de 4 bits en tarjetas de 6-8 GB (estimación).
-- Opciones de despliegue: PEFT + Transformers (ejemplo oficial de la ficha); vLLM y llama.cpp no se mencionan en la documentación del adaptador, y el formato PEFT debe fusionarse con el base antes de usar algunos servidores.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: depende del modelo base de 4B; en bfloat16 cabría en GPUs de gama alta de consumo con 12-24 GB, y en cuantización 4-bit en GPUs de 8 GB (no verificado por el autor en inferencia).
+- GPU recomendadas: el autor entrenó en una Kaggle T4 (16 GB); para produccción se recomienda RTX 4090, A100 o H100 por velocidad, sin datos medidos de latencia.
+- compatible con GPUs de consumo: sí, al menos RTX 3090/4090 con cuantización o bfloat16 según memoria disponible.
+- Opciones de despliegue: `transformers` + `peft` (según ejemplo de la model card); otros frameworks no están documentados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en test del autor | Licencia | Notas |
 |---|---|---|---|---|---|
-| masri-chat-4b-lora | Adaptador LoRA sobre 4B | No disponible | arz, ar | gemma | Hugging Face (0 descargas, 0 likes al consultar) |
-| Nile-Chat-4B (base) | 4B (exactos no disponibles) | No disponible | árabe (dialectos, según su ficha) | No indicada en esta información | Hugging Face, MBZUAI-Paris |
-| Nile-Chat-12B | 12B (referencia del autor; no evaluado) | No disponible | árabe (dialectos) | No indicada en esta información | Hugging Face, MBZUAI-Paris |
-| Modelos generalistas de 4B (p. ej. Gemma) | 4B aprox. | No disponible | multilingüe | Gemma Terms of Use | Hugging Face |
-
-No se dispone de comparativas con otros adaptadores LoRA para dialecto egipcio en la información proporcionada.
+| Este adaptador (masri-chat-4b-lora) | LoRA sobre 4B | No disponible | Elección de modismo: 65/90; pérdida val.: 1.602 | Gemma Terms | Mejora específica en árabe egipcio |
+| Nile-Chat-4B (base) | 4B | No disponible | Elección de modismo: 52/90; pérdida val.: 1.995 | Gemma Terms | Modelo base sin adaptación egipcia |
+| Nile-Chat-12B | 12B | No disponible | No comparado por el autor | No disponible | Mayor tamaño; el autor declara no haberlo comparado |
 
 ## Limitaciones y advertencias
 
-- El autor reconoce que el modelo sigue equivocándose en refranes conocidos como «عمل من الحبة قبة» y en hechos generales básicos como la capital de Australia.
-- Las explicaciones de expresiones vistas en entrenamiento se generan en árabe estándar (fusha), no en egipcio.
-- No debe usarse para consejos médicos, legales o financieros, según indica el autor.
-- La evaluación es muy pequeña (90 escenarios y 60 conversaciones), en 4 bits, realizada por el autor y sin comparación con Nile-Chat-12B; el propio autor aclara que no demuestra una mejora general.
-- Parte de los datos de entrenamiento es sintética (kakugo-arz) y el origen de las respuestas de arabic-dialect-dpo no consta en su ficha, lo que impide auditar completamente su procedencia.
-- Licencia Gemma Terms of Use: se aplican las restricciones de uso de la sección 3.2 y la Prohibited Use Policy a quien use o redistribuya el adaptador; la copia completa de los términos (GEMMA_TERMS.md) debe acompañar cualquier redistribución.
-- Sin afiliación ni respaldo de Google ni de MBZUAI; los pesos son modificaciones del autor del repositorio.
-- Riesgo de alucinación en hechos factuales, plausible dado el tamaño de 4B y el ajuste de dominio, aunque no se cuantifica.
-- No se documenta soporte de tool calling, agentes ni ventana de contexto ampliada.
+- Sigue fallando en expresiones conocidas (el autor cita «عمل من الحبة قبة») y en hechos generales básicos (cita la capital de Australia).
+- Explicaciones de modismos aprendidos aparecen en árabe estándar (fusha), no en egipcio.
+- No debe usarse para consejos médicos, legales ni financieros.
+- Los resultados provienen de un test pequeño ejecutado en 4-bit y no demuestran superioridad general.
+- Parte de los datos de entrenamiento (kakugo-arz) son sintéticos y el origen de las respuestas de arabic-dialect-dpo no está especificado.
+- Licencia Gemma Terms of Use: aplica la Sección 3.2 y la Prohibited Use Policy; cualquier redistribución debe incluir copia completa de los términos (GEMMA_TERMS.md).
+- El adaptador no está afiliado ni respaldado por Google ni por MBZUAI.
+- Riesgo de alucinación en temas culturales fuera del dominio entrenado.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/Ahmedesso/masri-chat-4b-lora
-- Modelo base: https://huggingface.co/MBZUAI-Paris/Nile-Chat-4B
+- Hugging Face: https://huggingface.co/Ahmedesso/masri-chat-4b-lora
+- Modelo base Nile-Chat-4B: https://huggingface.co/MBZUAI-Paris/Nile-Chat-4B
 - Paper Nile-Chat: https://arxiv.org/abs/2507.04569
-- Dataset Kinayat (paper): https://aclanthology.org/2026.eacl-long.341/
-- Dataset Kinayat: https://huggingface.co/datasets/menaattia/Kinayat
-- Dataset kakugo-arz: https://huggingface.co/datasets/ptrdvn/kakugo-arz
-- Dataset arabic-dialect-dpo: https://huggingface.co/datasets/HeshamHaroon/arabic-dialect-dpo
-- Dataset de evaluación clap-purdue/egy-cultural-scenarios: https://huggingface.co/datasets/clap-purdue/egy-cultural-scenarios
-- Términos de Gemma: https://gemma.ai/resources/terms/
-- Política de usos prohibidos de Gemma: https://gemma.ai/resources/prohibited-use/
+- Dataset clap-purdue/egy-cultural-scenarios: https://huggingface.co/datasets/clap-purdue/egy-cultural-scenarios
+- Kínayat (Beyond Understanding, EACL 2026): https://aclanthology.org/2026.eacl-long.341/
+- Gemma Terms of Use: https://gemma.ai/resources/terms/
+- Prohibited Use Policy: https://gemma.ai/resources/prohibited-use/

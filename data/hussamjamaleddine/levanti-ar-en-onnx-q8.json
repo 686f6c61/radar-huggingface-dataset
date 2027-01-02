@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Hussamjamaleddine/levanti-ar-en-onnx-q8",
+  "slug": "hussamjamaleddine-levanti-ar-en-onnx-q8",
+  "author": "Hussamjamaleddine",
+  "url": "https://huggingface.co/Hussamjamaleddine/levanti-ar-en-onnx-q8",
+  "created_at": "2027-01-01T21:18:39.000Z",
+  "updated_at": "2027-01-01T21:18:43.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers.js",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "ar",
+    "en",
+    "base_model:guymorlan/levanti_translate_ar_en",
+    "base_model:quantized:guymorlan/levanti_translate_ar_en",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 143191257,
+  "storage_human": "143 MB",
+  "context_length": null,
+  "base_model": "guymorlan/levanti_translate_ar_en",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

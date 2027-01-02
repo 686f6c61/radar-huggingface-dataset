@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "intratechs/face-age-gender-intratechs",
+  "slug": "intratechs-face-age-gender-intratechs",
+  "author": "intratechs",
+  "url": "https://huggingface.co/intratechs/face-age-gender-intratechs",
+  "created_at": "2027-01-01T14:04:29.000Z",
+  "updated_at": "2027-01-02T04:03:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "onnxruntime",
+    "age-gender",
+    "age-estimation",
+    "age-classification",
+    "gender-classification",
+    "gender-recognition",
+    "face",
+    "face-analysis",
+    "face-attributes",
+    "mobilenetv4",
+    "fairface",
+    "int8",
+    "quantized",
+    "on-device",
+    "mobile",
+    "edge-ai",
+    "computer-vision",
+    "image-classification",
+    "en",
+    "dataset:HuggingFaceM4/FairFace",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 12807316,
+  "storage_human": "13 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Face age and gender classification",
+      "dataset": "FairFace (validation)",
+      "metric": "Gender accuracy, age 20+ (int8)",
+      "value": 0.9566
+    },
+    {
+      "task": "Face age and gender classification",
+      "dataset": "FairFace (validation)",
+      "metric": "Age group accuracy, 9 classes (int8)",
+      "value": 0.5693
+    },
+    {
+      "task": "Face age and gender classification",
+      "dataset": "FairFace (validation)",
+      "metric": "Age within one group (int8)",
+      "value": 0.9519
+    }
+  ],
+  "sources": []
+}

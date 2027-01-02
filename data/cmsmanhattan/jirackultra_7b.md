@@ -1,92 +1,99 @@
 # CMSManhattan/JiRackUltra_7b
 
 ## Resumen
-JiRack Ultra 7B (CPU) es un modelo de generación de texto de 7.615.616.512 parámetros publicado por CMSManhattan en Hugging Face y derivado de un modelo DeepSeek, según indica el autor en la model card. Su propuesta principal es la inferencia eficiente en CPU mediante una arquitectura ternaria de estilo BitNet (1.58 bits) y cuantizaciones GGUF listas para usar, con el objetivo declarado de reducir costes de infraestructura en despliegues cloud y en entornos sin GPU.
+JiRack Ultra 7B es un modelo de generacion de texto de 7.615.616.512 parametros, desarrollado por CMSManhattan, derivado de un modelo DeepSeek y refactorizado con soporte nativo para inferencia ternaria estilo BitNet (1,58 bits). Esta orientado a ejecucion en CPU con cuantizaciones GGUF listas para usar y una variante QAT para TQ_2 en llama.cpp y Ollama.
 
-El modelo se distribuye bajo licencia MIT, soporta 13 idiomas (inglés, chino, japonés, coreano, francés, español, portugués, alemán, italiano, ruso, árabe, vietnamita y tailandés) y está etiquetado para tareas de routing, tool calling, robótica, multimedia y generación de código. El autor acompaña el modelo con un tokenizador propio (JiRackPrecisionTokenizer) orientado a mejorar el tool calling en modelos pequeños y con variantes GGUF (Q4_K_M, Q3_K_M, Q2_K) y contenedores Docker para despliegue en CPU.
+El modelo incorpora un tokenizador propio, JiRackPrecisionTokenizer, que anade etiquetas especificas para enrutamiento, contenido multimedia, vision, sonido, llamadas a herramientas y robotica, pensado para mejorar el tool calling en modelos pequenos. Se distribuye bajo licencia MIT y soporta 13 idiomas, con un enfoque de despliegue economico en infraestructura cloud y como modelo experto en configuraciones RAG.
 
-La relevancia actual del modelo reside en su enfoque de compresión extrema (ternario) para ejecución local y en su ecosistema de herramientas asociado (plugins de IDE, app Android, UI de escritorio, servidor Java con ONNX). No obstante, la información pública disponible es limitada: no se han publicado resultados de benchmarks ni detalles completos del proceso de entrenamiento en la documentación proporcionada.
+Su relevancia actual radica en la combinacion de tamano de 7B con arquitectura ternaria y cuantizacion TQ_2, que busca reducir el consumo de memoria y habilitar inferencia en CPU, telefonos y equipos de escritorio sin GPU dedicada. La model card no especifica la longitud de contexto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basada en DeepSeek, con soporte ternario nativo estilo BitNet (1.58 bits); detalles de capas y atención no disponibles |
+| Arquitectura | Transformer derivada de DeepSeek, con soporte ternario (BitNet) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternario TQ_2 / TQ2_0 (Llama.cpp, con AVX2 y AVX-512), GGUF Q4_K_M, Q3_K_M, Q2_K; FP16 como referencia; exportación a ONNX |
+| Parametros activos | No aplica (no se declara que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ternaria (TQ_2 / TQ2_0), Q4_K_M, Q3_K_M, ONNX QAT |
 | Idiomas soportados | en, zh, ja, ko, fr, es, pt, de, it, ru, ar, vi, th |
 | Licencia | MIT |
-| Formato de pesos | safetensors, GGUF, ONNX (exportación) |
+| Formato de pesos | safetensors, GGUF, ONNX |
 
 ## Arquitectura y entrenamiento
-El modelo se presenta como un transformer derivado de DeepSeek y "refactorizado" con características BitNet, es decir, con pesos ternarios (-1, 0, +1) que permiten una multiplicación matricial muy eficiente en CPU. El autor menciona que las cuantizaciones actuales se generaron a partir del modelo en FP16 y que la arquitectura ternaria permite una compresión adicional mediante QAT (Quantization-Aware Training) personalizado por tarea, incluyendo doble QAT vía ONNX. También se mencionan adaptaciones del proceso de entrenamiento para evitar olvido catastrófico y mesetas tempranas, aunque sin detallar la metodología.
+El modelo parte de una arquitectura transformer basada en DeepSeek, redesenhada por CMSManhattan con soporte nativo ternario en el estilo de BitNet (1,58 bits). La model card menciona refactorizacion con caracteristicas BitNet y cuantizacion QAT para producir pesos TQ_2 compatibles con llama.cpp y Ollama, incluyendo conversion a TQ2_0 con soporte de instrucciones AVX2 y AVX-512 para rendimiento en CPU.
 
-No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. El autor indica que el modelo incorpora un tokenizador actualizado (JiRackPrecisionTokenizer) con etiquetas específicas para routing, media, visión, sonido, tool call y robótica, diseñado para mejorar la calidad del tool calling en modelos pequeños. No se documentan innovaciones de decodificación especulativa ni mecanismos de atención lineal.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor indica que las cuantizaciones actuales se realizaron a partir del modelo FP16, y que ofrece servicios externos de QAT y doble QAT con ONNX, asi como protocolos para mitigar olvido catastrofico y mesetas de entrenamiento, sin especificar detalles tecnicos de esos procedimientos.
 
 ## Capacidades
-- Generación de texto conversacional multilingüe en 13 idiomas.
-- Tool calling y function calling, reforzado mediante el tokenizador propio y ejemplos basados en ToolBench y Hermes function calling.
-- Routing y etiquetado especializado (tags de routing, media, visión, sonido y robótica en el tokenizador).
-- Generación de código y soporte declarado para agentes de codificación (plugins de VS Code, JetBrains y Eclipse).
-- Razonamiento multi-paso y uso como modelo experto en despliegues RAG.
-- Capacidades declaradas de robótica y multimedia a través de etiquetas del tokenizador, sin detalles técnicos publicados.
-- Ejecución en CPU con instrucciones AVX2 y AVX-512 mediante cuantización ternaria.
-- Variante de chat sin razonamiento disponible en Ollama.
+- Generacion de texto en 13 idiomas.
+- Etiquetas del tokenizador JiRackPrecisionTokenizer para enrutamiento, multimedia, vision, sonido, tool call y robotica.
+- Soporte de tool calling y function calling, orientado a modelos expertos de dominio.
+- Capacidad de actuar como modelo experto en despliegues RAG.
+- "Jirack chat without reasoning", segun la model card, que implica un modo conversacional sin razonamiento (las etiquetas think no se detallan en la informacion disponible).
+- Inferencia en CPU mediante cuantizaciones GGUF y ternarias.
+- Uso en entornos agenticos y como modelo para IDE de programacion de agentes (integrados en la model card como plugins de Eclipse, JetBrains y VS Code).
 
 ## Casos de uso
-- Atención al cliente automatizada en CPU: el modelo puede gestionar conversaciones multi-turno en servidores sin GPU, lo que reduce el coste de infraestructura en comparación con despliegues basados en aceleradores.
-- Tool calling en aplicaciones empresariales: su tokenizador específico y los ejemplos con Spring AI (Java) y Gorilla (Python) permiten integrarlo en backends corporativos para invocar APIs de forma estructurada.
-- Agente de codificación local: los plugins para VS Code, JetBrains y Eclipse permiten usarlo como asistente de código en un PC doméstico vía Ollama, con revisión de cambios antes de aplicarlos.
-- RAG como modelo experto: el autor lo posiciona explícitamente como modelo experto en despliegues RAG, donde la latencia y el coste por consulta son críticos.
-- Chat offline en dispositivos móviles: existen builds para Android (modelo 8B para teléfonos con 8 GB de RAM), útil en entornos sin conectividad.
-- Despliegue en contenedores Docker: las variantes Q4_K_M, Q3_K_M y Q2_K permiten ajustar el equilibrio calidad/memoria en servidores con recursos limitados (desde ~4,5 GB de RAM con Q2_K).
-- Routing y clasificación de intenciones: las etiquetas de routing del tokenizador permiten usarlo como componente de enrutamiento en sistemas multi-agente.
+- Atencion al cliente automatizada en entornos multilingues: el modelo soporta 13 idiomas y un tokenizador con etiquetas de enrutamiento, adecuado para clasificar y dirigir consultas hacia herramientas o flujos internos.
+- Modelo experto en RAG: el autor lo posiciona explicitamente como "expert model in RAG deployments", util para responder sobre corpus propios combinando recuperacion con generacion en una ventana de contexto (longitud no disponible).
+- Inferencia economica en cloud: orientado a reducir costes de infraestructura al ejecutarse en CPU con GGUF de 3,81-4,68 GB (Q3_K_M/Q4_K_M), lo que permite instancias sin GPU dedicada.
+- Tool calling y automatizacion agentica: las etiquetas de tool call del tokenizador propio estan disenadas para mejorar la calidad de llamadas a herramientas en modelos pequenos, aprovechables en pipelines de agentes y automatizacion de flujos.
+- Ejecucion en dispositivos locales: la model card menciona versiones Android para modelos de 2B y 8B (apks para telefonos de 4 GB y 8 GB de RAM) y aplicaciones de escritorio offline con UI propia.
+- Integracion en IDE de agentes de programacion: plugins oficiales para Eclipse, JetBrains y VS Code que ejecutan los modelos JiRack fabrican localmente via Ollama, solicitando revision de cambios al usuario.
+- Robotica y procesamiento multimedia: las etiquetas de robotica, vision y sonido del tokenizador apuntan a aplicaciones de control o procesamiento multimodal, aunque la informacion no confirma la implementacion completa de esas capacidades.
+- Exportacion e integracion en servidores empresariales: guia de exportacion a ONNX y referencias a Spring Boot y librerias de tool calling (Spring AI Alibaba, Gorilla) para integracion en servicios enterprise.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada según las variantes oficiales: Full 15,24 GB (~16,7 GB de RAM), Q4_K_M 4,68 GB (~6,2 GB), Q3_K_M 3,81 GB (~5,3 GB), Q2_K 3,02 GB (~4,5 GB).
-- Inferencia en CPU con soporte para instrucciones AVX2 y AVX-512 en la cuantización ternaria TQ2_0.
-- GPU no necesaria; el modelo está optimizado para CPU. No se especifican GPU recomendadas ni requisitos de VRAM para aceleración.
-- Cabe en hardware de consumo: la variante Q4_K_M (~6,2 GB de RAM) es viable en portátiles convencionales; la variante de 2B asociada está pensada para teléfonos con 4 GB de RAM.
-- Opciones de despliegue: Llama.cpp, Ollama, Docker (imágenes cmsmanhattan/jirack-ultra-7b-cpu), exportación a ONNX con servidor Java, y UI de escritorio y Android propias.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM para inferencia Full (variante Ollama referenciada): ~16,7 GB de RAM para 15,24 GB de pesos.
+- VRAM/RAM para Q4_K_M: ~6,2 GB de RAM para 4,68 GB de pesos; variante recomendada por el autor.
+- VRAM/RAM para Q3_K_M: ~5,3 GB de RAM para 3,81 GB de pesos.
+- No se detallan requisitos de VRAM para FP16 ni para cuantizaciones ternarias TQ_2/TQ2_0, mas alla de su orientacion a CPU.
+- Opciones de despliegue: llama.cpp, Ollama (imagenes `cmsmanhattan/jirack-ultra-7b-cpu:latest` y variantes Q4/Q3), ONNX, y un runtime propio de escritorio.
+- CPU: soporte de AVX2 y AVX-512 para la cuantizacion TQ2_0, segun la documentacion de ternarizacion.
+- Version movil: apks citados para telefonos de 8 GB de RAM (modelo 8B) y 4 GB de RAM (modelo 2B).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| JiRack Ultra 7B | 7,62 B | no disponible | Ternario, GGUF, ONNX | MIT | CPU de bajo consumo, tool calling |
-| Qwen2-7B-Instruct | 7,6 B | 32.768 tokens (según especificación pública de Qwen2) | GGUF, AWQ, GPTQ | Apache 2.0 | Propósito general, multilingüe |
-| BitNet b1.58 (Microsoft) | ~3 B y variantes | no disponible en esta ficha | Ternario | MIT (research) | Investigación en modelos ternarios |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| JiRack Ultra 7B | 7,6B | No disponible | MIT | Ternario/BitNet, orientado a CPU, tokenizador propio con etiquetas de tool call |
+| Qwen2-7B-Instruct | 7B aprox. | No disponible en esta ficha | No disponible | Referenciado en la model card como base para datasets de function calling |
+| JiRackTernaryPrecision-8B-chat | 8B aprox. | No disponible | No disponible | Demo de produccion ternaria del mismo autor |
 
-La comparación con Qwen2-7B-Instruct se justifica por el tamaño y por ser la base citada en los ejemplos de tool calling del autor. BitNet b1.58 es la referencia académica del enfoque ternario. No se dispone de datos de rendimiento comparativos para JiRack Ultra 7B.
+Los unicos modelos comparables presentes en la informacion son los referenciados por el propio autor; no hay datos de benchmarks que permitan cruzar rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-- No se han publicado benchmarks, por lo que no es posible verificar las capacidades declaradas (tool calling, robótica, routing) con datos objetivos.
-- La model card contiene afirmaciones de marketing y enlaces a productos externos; conviene tratarla con cautela y validar el modelo en el caso de uso concreto.
-- La información sobre el proceso de entrenamiento (datos, tokens, RLHF/DPO) es inexistente, lo que dificulta evaluar sesgos y calidad.
-- Riesgo de alucinación inherente a los modelos de 7B, especialmente en tareas de razonamiento complejo y código.
-- La longitud de contexto no está documentada, lo que limita la planificación de despliegues con ventanas largas.
-- Aunque la licencia es MIT, el modelo deriva de DeepSeek; conviene revisar las condiciones de la licencia del modelo original antes de un uso comercial a gran escala.
-- El soporte de Ollama para producción se describe como "en progreso", por lo que la estabilidad en ese entorno no está garantizada.
-- Las capacidades de visión, sonido y robótica se anuncian como etiquetas del tokenizador, no como módulos multimodales verificados.
+- No se publican benchmarks oficiales, por lo que el rendimiento real frente a modelos estandar de 7B no puede verificarse a partir de los datos disponibles.
+- La longitud de contexto no este declarada, lo que impide planificar tareas de documentos largos sin medirla previamente.
+- La model card incluye afirmaciones sobre socios (NVIDIA, FISERV) y servicios comerciales sin documentacion tecnica que las respalde en el repositorio.
+- Las cuantizaciones actuales se generaron desde FP16; el autor indica que una mayor compresion ternaria requiere solicitarle QAT a medida, por lo que las ventajas de BitNet no estan activas en los pesos publicados por defecto.
+- El uso de un tokenizador propio implica procesar las etiquetas especiales (routing, vision, sonido, robotica, tool call) de forma compatible con el modelo; descuidar esto puede degradar la calidad del tool calling.
+- Las capacidades de vision, sonido y robotica se anuncian a partir de etiquetas del tokenizador, no esta confirmado en la informacion que el modelo procese realmente estas modalidades.
+- Licencia MIT, sin restricciones de uso comercial declaradas, pero sin garantias de calidad ni soporte de produccion.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de seguridad, sesgo ni tasas de alucinacion.
 
 ## Enlaces
 - Modelo en Hugging Face: https://huggingface.co/CMSManhattan/JiRackUltra_7b
+- Guia QAT a llama.cpp GGUF TQ2_0: https://huggingface.co/CMSManhattan/JiRackUltra_7b/blob/main/QAT_to_Llama.cpp_GGUF_TQ2_0.md
+- Guia de exportacion ONNX: https://huggingface.co/CMSManhattan/JiRackUltra_7b/blob/main/jirackultra_7b_onnx_export_guide.md
 - Tokenizador: https://huggingface.co/CMSManhattan/JiRackPrecisionTokenizer
-- Demo de chat: https://huggingface.co/spaces/CMSManhattan/JiRackUltra_7b
-- Demo ternaria de producción: https://huggingface.co/CMSManhattan/JiRackTernaryPrecision-8B-chat
-- Guía QAT a Llama.cpp GGUF TQ2_0: https://huggingface.co/CMSManhattan/JiRackUltra_7b/blob/main/QAT_to_Llama.cpp_GGUF_TQ2_0.md
-- Guía de exportación a ONNX: https://huggingface.co/CMSManhattan/JiRackUltra_7b/blob/main/jirackultra_7b_onnx_export_guide.md
-- Ollama: https://ollama.com/cmsmanhattan
-- Sitio web: https://www.jirack.com
+- Demo ternario en produccion: https://huggingface.co/CMSManhattan/JiRackTernaryPrecision-8B-chat
+- Demo en Space: https://huggingface.co/spaces/CMSManhattan/JiRackUltra_7b
+- Demos TQ2_0: https://huggingface.co/spaces/CMSManhattan/JiRack-36B-Chat, https://huggingface.co/spaces/CMSManhattan/JiRack-16B-Chat, https://huggingface.co/spaces/CMSManhattan/JiRack-8B-Chat, https://huggingface.co/spaces/CMSManhattan/JiRack-2B-Chat
+- Ollama del autor: https://ollama.com/cmsmanhattan
+- Android: https://play.google.com/store/apps/developer?id=CMS+Manhattan
+- Escritorio: https://apps.microsoft.com/search/publisher?name=CMS+Manhattan&hl=en-US&gl=US
+- Descarga runtime escritorio: https://huggingface.co/CMSManhattan/JiRack-runtime
+- IDE de agentes: https://www.jirack.com
 - Plugin Eclipse: https://marketplace.eclipse.org/content/jirack-coding-agent
 - Plugin JetBrains: https://plugins.jetbrains.com/plugin/35073-jirack-agent
 - Plugin VS Code: https://marketplace.visualstudio.com/items?itemName=JiRackautomationCodingAgentIDE.jirack-agent
+- Libreria de tool calls (Java, Spring AI Alibaba): https://github.com/alibaba/spring-ai-alibaba
+- Libreria de tool calls (Python, Gorilla): https://github.com/ShishirPatil/gorilla
 - ToolBench: https://github.com/OpenBMB/ToolBench
-- Spring AI Alibaba: https://github.com/alibaba/spring-ai-alibaba
-- Gorilla: https://github.com/ShishirPatil/gorilla
+- Datasets de function calling referenciados: https://huggingface.co/xalss/Qwen2-7B-Instruct-glaive-function-calling y https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1

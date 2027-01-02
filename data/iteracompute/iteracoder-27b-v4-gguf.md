@@ -2,120 +2,106 @@
 
 ## Resumen
 
-IteraCoder-27B-v4-GGUF es la distribucion en formato GGUF del modelo IteraCoder-27B-v4, un modelo de lenguaje de 27.320.697.856 parametros (~27,3B) orientado a generacion de codigo y uso de herramientas, desarrollado por IteraCompute sobre el modelo base Qwen/Qwen3.8-27B. El repositorio ofrece tres cuantizaciones (Q4_K_M, Q6_K y Q8_0) pensadas para ejecucion local con llama.cpp, Ollama y LM Studio, con un objetivo de despliegue declarado de una unica GPU de 24 GB (RTX 4090) o un Mac de 32 GB.
+IteraCoder-27B-v4-GGUF es la distribucion cuantizada en formato GGUF de IteraCoder-27B-v4, un modelo de codigo y tool calling de 27.320.697.856 parametros desarrollado por IteraCompute y afinado sobre el modelo base Qwen/Qwen3.8-27B. El modelo esta orientado a agentes de codigo con presupuesto de salida ajustado: su propuesta diferencial es una reduccion del 61,4% en tokens de razonamiento consumidos (etiquetas think) y una velocidad 1,95x mayor que el modelo base, manteniendo precision en tareas de generacion de codigo y funcionamiento con llamadas a herramientas. El objetivo de despliegue declarado es una unica GPU de 24 GB (RTX 4090) o un Mac con 32 GB de memoria unificada.
 
-El problema que aborda el modelo es el coste de latencia y el truncamiento en tareas de codigo con presupuesto de salida ajustado: segun la model card, IteraCoder-27B-v4 reduce un 61,4% el uso de etiquetas think y es 1,95 veces mas rapido que su base, alcanzando un 91,67% de Pass@1 en un diagnostico interno de 36 tareas con un limite estricto de 768 tokens de salida. Es relevante ahora porque permite ejecutar un modelo de codigo de ~27B en hardware de consumo con cuantizacion de 4 bits (15,84 GiB), manteniendo soporte de tool calling y compatibilidad con endpoints conversacionales.
+El repositorio publica tres cuantizaciones (Q4_K_M, Q6_K y Q8_0) compatibles con Ollama, LM Studio y llama.cpp, con un tamano total de repo de 68,5 GB. El modelo declara soporte solo para ingles y chino, licencia Apache-2.0 y pipeline de text-generation con soporte conversacional.
 
-El modelo esta publicado bajo licencia Apache-2.0, soporta ingles y chino, y esta etiquetado como modelo conversacional con capacidad de tool-use.
+La relevancia actual del release radica en que permite ejecutar un modelo de 27B con capacidad demostrada de tool calling (86,13% en BFCL v3) y de generacion de codigo (90,90% en HumanEval+) en hardware de consumo, algo poco habitual en modelos de esta escala con razonamiento extendido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base: Qwen/Qwen3.8-27B; formato GGUF de llama.cpp) |
-| Parametros totales | 27.320.697.856 (~27,3B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | no disponible (modelo base: Qwen/Qwen3.8-27B; formato de pesos GGUF) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (15,84 GiB), Q6_K (20,89 GiB), Q8_0 (27,05 GiB) |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
-Tabla de ficheros GGUF publicados:
-
-| Fichero | Cuantizacion | Tamano |
-|---|---|---:|
-| `IteraCoder-27B-v4-Q4_K_M.gguf` | Q4_K_M | 16217,6 MiB (15,84 GiB) |
-| `IteraCoder-27B-v4-Q6_K.gguf` | Q6_K | 21391,9 MiB (20,89 GiB) |
-| `IteraCoder-27B-v4-Q8_0.gguf` | Q8_0 | 27701,5 MiB (27,05 GiB) |
-
-Tamano total del repositorio: 68,5 GB. Fecha de creacion: 2026-12-27; ultima actualizacion: 2026-12-28.
-
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo (no se especifica si es un transformer denso, MoE o hibrido). El modelo deriva de Qwen/Qwen3.8-27B y ha sido publicado como version cuantizada en GGUF del modelo IteraCompute/IteraCoder-27B-v4. Los metadatos del Hub confirman 27.320.697.856 parametros de pesos completos.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada; se sabe que es un afinamiento del modelo Qwen/Qwen3.8-27B, de 27B parametros, y que el resultado se distribuye en formato GGUF para inferencia con llama.cpp, Ollama y LM Studio. No se indica si se trata de un transformer denso o de una arquitectura MoE, ni el numero de parametros activos.
 
-Segun la model card, el desarrollo de la familia IteraCoder utiliza un pipeline de tres etapas: SFT + ORPO + KL-RLVR. La model card incluye ademas referencias a valores de compresion de razonamiento: reduccion del 61,4% en etiquetas think y un 1,95x de velocidad, lo cual sugiere un entrenamiento orientado a disciplina de cierre de bloques de razonamiento bajo presupuestos de tokens reducidos. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como decodificacion especulativa o atencion lineal.
+Respecto al entrenamiento, la model card no detalla el numero de tokens empleados, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacada es la disciplina de cierre de las etiquetas think: frente al modelo base, que consume 889,0 tokens de media en razonamiento en HumanEval+, esta version consume 364,6 tokens (-59,0%), y en BFCL v3 pasa de 162,8 a 106,2 tokens (-34,8%). Esto reduce el riesgo de truncar la respuesta antes de emitir codigo bajo presupuestos de salida acotados (768 tokens). Las metricas de cierre de etiquetas think pasan de 92,1% a 94,5% en HumanEval+ y se mantienen en 99,5% en BFCL v3.
 
 ## Capacidades
 
-- Generacion de texto y generacion de codigo en tareas de programacion (Python SWE, algoritmos y matematicas).
-- Uso de herramientas y function calling, con plantilla de chat y formato de tool calling nativos.
-- Modo conversacional (`conversational`) compatible con plantillas de chat nativas.
-- Razonamiento con bloque think, disenado para cerrarse de forma fiable dentro de presupuestos de salida ajustados (94,4% de cierre en el diagnostico interno a <=768 tokens).
-- Capacidades multilingues limitadas a ingles y chino.
-- Compatible con endpoints OpenAI-style (`endpoints_compatible`), Ollama, LM Studio y llama.cpp.
-- Orientado a agentes de codigo de un solo paso y flujos de completado de baja latencia.
+- Generacion de codigo en Python y otros lenguajes, con resultados medidos en HumanEval (92,70%) y HumanEval+ (90,90%).
+- Tool calling y function calling, con 86,13% en BFCL v3 (AST) y desglose por ejemplo: simple 89,5%, multiple 92,0%, parallel 86,5%, parallel_multiple 79,0%, irrelevance 81,2%.
+- Modo de razonamiento con etiquetas think, pero con consumo de tokens acotado (134,5 tokens de media en el diagnostico interno de 36 tareas bajo presupuesto de 768 tokens).
+- Capacidad conversacional con plantilla de chat nativa.
+- Soporte multilingue limitado a ingles y chino.
+- Capacidad de seguir presupuestos de salida estrictos, algo que se evalua explicitamente en el diagnostico interno (91,67% Pass@1 con un maximo de 768 tokens).
 
 ## Casos de uso
 
-- Autocompletado de codigo en IDE local: con la cuantizacion Q4_K_M (15,84 GiB) puede cargarse en una RTX 4090 y responder con baja latencia, aprovechando la disciplina de cierre de razonamiento para evitar truncamientos en sugerencias cortas.
-- Pipelines de CI/CD con tool calling: el modelo puede recibir esquemas de funciones y ejecutar llamadas estructuradas, integrantes como agente de revision o generador de parches dentro de un flujo automatizado.
-- Asistentes de codigo en terminal via llama.cpp (`llama-cli -hf ... -cnv`) o Ollama (`ollama run hf.co/IteraCompute/IteraCoder-27B-v4-GGUF:Q4_K_M`), con despliegue en un solo equipo de escritorio.
-- Generacion de codigo para tareas de SWE de alcance acotado: el diagnostico interno reporta un 91,7% en Python SWE (12 tareas) bajo 768 tokens de salida, adecuado para tareas de bajo presupuesto.
-- Prototipado de agentes multi-paso con presupuesto de tokens: su comportamiento de cierre de razonamiento reduce el riesgo de agotar la ventana de salida en flujos de varios pasos.
-- Evaluacion local y offline en entornos con datos sensibles: al ejecutarse totalmente en local con pesos Apache-2.0, permite procesar codigo propietario sin enviar datos a APIs externas.
-- Integracion en LM Studio para desarrolladores que requieren un modelo de codigo con interfaz grafica y compatibilidad con plantillas conversacionales.
+- Asistente de codigo en IDE con ventana de salida limitada: el modelo cierra las etiquetas think en el 94,4% de los casos del diagnostico interno y consume 134,5 tokens de razonamiento de media, lo que lo hace adecuado para entornos donde la respuesta debe entregarse en menos de 768 tokens sin truncarse.
+- Agente de tool calling en produccion: con 86,13% en BFCL v3 y 99,5% de cierre de razonamiento, puede encadenar llamadas a funciones en pipelines automatizados con plantilla de chat nativa.
+- Generacion de codigo en CI/CD: integrable como paso de generacion o revision de parches en pipelines, con la ventaja de que los resultados se reproducen en GPU de 24 GB o en un Mac de 32 GB.
+- Evaluacion comparativa de modelos de codigo en local: el repositorio publica las trazas y ficheros de comparacion (peer_benchmark_comparison.json, official_benchmark_comparison.json), lo que facilita reproducir los benchmarks en hardware propio.
+- Despliegue en entornos sin conexion o con restriccion de salida a internet: las cuantizaciones Q4_K_M (15,84 GiB) y Q6_K (20,89 GiB) caben en una RTX 4090 o en un Mac de 32 GB, permitiendo inferencia local con Ollama o llama.cpp.
+- Prototipado de agentes multi-paso en chino e ingles: el modelo declara soporte para ambos idiomas y plantilla conversacional, adecuado para asistentes internos en organizaciones con documentacion bilingue.
 
 ## Benchmarks y rendimiento
 
-Diagnostico interno de eficiencia entre pares del mismo tamano con presupuesto acotado (`<= 768` tokens). El autor advierte que esta tabla mide fiabilidad de completado de baja latencia y disciplina de cierre de etiquetas think, NO el techo de razonamiento sin restricciones. Evaluacion sobre 36 tareas internas (`IteraCoder-36-Deterministic-Eval-v1`), decodificacion greedy en 4-bit NF4, 768 tokens maximos de salida, ejecutada en NVIDIA L4 / Tesla T4 con la plantilla de chat y formato de tool calling nativos de cada modelo.
+Diagnostico interno de presupuesto acotado (36 tareas, maximo 768 tokens, decodificacion greedy, NF4 de 4 bits, L4/T4):
 
-| Modelo | Parametros | Licencia | Pass@1 <=768t | Tool-Use (12) | Python SWE (12) | Algo Math (12) | Cierre think | Avg think | Delta vs candidato |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **IteraCoder-27B-v4** | 27B | Apache-2.0 | **91,67%** | **91,7%** | **91,7%** | **91,7%** | 94,4% | 134,5t | Candidato |
-| Qwen2.5-Coder-32B | 32B | Apache-2.0 | 88,89% | 100,0% | 83,3% | 83,3% | 100,0% | 0,0t | +2,78 pp |
-| Mistral-Small-24B | 24B | Apache-2.0 | 86,11% | 100,0% | 83,3% | 75,0% | 100,0% | 0,0t | +5,56 pp |
-| Mistral-Small-3.1-24B | 24B | Apache-2.0 | 83,33% | 100,0% | 75,0% | 75,0% | 100,0% | 0,0t | +8,34 pp |
-| Qwen3.5-27B | 27B | Apache-2.0 | 66,67% | 100,0% | 50,0% | 50,0% | 77,8% | 392,5t | +25,00 pp |
-| Qwen3.8-27B (Base) | 27B | Apache-2.0 | 63,89% | 91,7% | 16,7% | 83,3% | 77,8% | 348,5t | +27,78 pp |
-| DeepSeek-R1-Distill-32B | 32B | MIT | 47,22% | 100,0% | 0,0% | 41,7% | 55,6% | 566,1t | +44,45 pp |
-| Qwen3-32B | 32B | Apache-2.0 | 44,44% | 100,0% | 8,3% | 25,0% | 44,4% | 547,3t | +47,23 pp |
+| Modelo | Parametros | Licencia | <=768t Pass@1 | Tool-Use (12) | Python SWE (12) | Algo Math (12) | Cierre de etiquetas think | Media de tokens think |
+|---|---|---|---|---|---|---|---|---|
+| IteraCoder-27B-v4 | 27B | Apache-2.0 | 91,67% | 91,7% | 91,7% | 91,7% | 94,4% | 134,5 |
+| Qwen2.5-Coder-32B | 32B | Apache-2.0 | 88,89% | 100,0% | 83,3% | 83,3% | 100,0% | 0,0 |
+| Mistral-Small-24B | 24B | Apache-2.0 | 86,11% | 100,0% | 83,3% | 75,0% | 100,0% | 0,0 |
+| Mistral-Small-3.1-24B | 24B | Apache-2.0 | 83,33% | 100,0% | 75,0% | 75,0% | 100,0% | 0,0 |
+| Qwen3.5-27B | 27B | Apache-2.0 | 66,67% | 100,0% | 50,0% | 50,0% | 77,8% | 392,5 |
+| Qwen3.8-27B (Base) | 27B | Apache-2.0 | 63,89% | 91,7% | 16,7% | 83,3% | 77,8% | 348,5 |
+| DeepSeek-R1-Distill-32B | 32B | MIT | 47,22% | 100,0% | 0,0% | 41,7% | 55,6% | 566,1 |
+| Qwen3-32B | 32B | Apache-2.0 | 44,44% | 100,0% | 8,3% | 25,0% | 44,4% | 547,3 |
 
-Nota del autor: los modelos no-thinking (Qwen2.5-Coder-32B, Mistral-Small-24B) alcanzan 100% de cierre y son la referencia directa para presupuesto ajustado. Para capacidad de codigo y tool-calling sin restriccion, la model card remite a benchmarks de terceros (EvalPlus, BFCL v3, LiveCodeBench, 4096t+), aunque esos resultados no se incluyen en la informacion proporcionada. No se han publicado en esta ficha resultados de MMLU, HumanEval o GSM8K.
+Benchmarks oficiales de terceros (presupuesto estandar de 4096 tokens, greedy, vllm bfloat16, A100-SXM4-80GB, enable_thinking=True):
+
+| Benchmark | Tareas | Qwen/Qwen3.8-27B (Base) | IteraCoder-27B-v4 | Delta | Tokens think (Base -> Candidato) | Cierre think (Base -> Candidato) |
+|---|---|---|---|---|---|---|
+| EvalPlus HumanEval+ | 164 | 89,60% | 90,90% | +1,30 pp | 889,0 -> 364,6 (-59,0%) | 92,1% -> 94,5% |
+| BFCL v3 (Tool-Use AST) | 1240 | 85,97% | 86,13% | +0,16 pp | 162,8 -> 106,2 (-34,8%) | 99,7% -> 99,5% |
+
+Otros datos publicados: EvalPlus HumanEval (base 164) 92,10% (base) frente a 92,70% (candidato), +0,60 pp.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (solo pesos):
-  - Q4_K_M: 15,84 GiB.
-  - Q6_K: 20,89 GiB.
-  - Q8_0: 27,05 GiB.
-  - A estas cifras hay que anadir el overhead de contexto KV y runtime, no especificado en la informacion disponible.
-- GPU objetivo declarada por el autor: 1x 24 GB (RTX 4090) o Mac de 32 GB. La Q4_K_M es la unica que cabe comodamente en 24 GB con margen para contexto; Q6_K cabe ajustadamente con contexto reducido; Q8_0 excede los 24 GB y requiere GPU de 32-48 GB o mas (A6000, A100 40GB, H100).
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q4_K_M; en GPUs de 32 GB o superiores podria usarse Q6_K. La Q8_0 no cabe en GPUs de consumo de 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf IteraCompute/IteraCoder-27B-v4-GGUF:Q4_K_M -cnv`), Ollama (`ollama run hf.co/IteraCompute/IteraCoder-27B-v4-GGUF:Q4_K_M`), LM Studio. Compatibilidad con endpoints conversacionales OpenAI-style.
-- Latencia y throughput estimados: no disponibles de forma directa. La model card indica una mejora de 1,95x en velocidad respecto al modelo base, pero no reporta tokens por segundo ni latencia en ms.
+- VRAM estimada para inferencia: Q4_K_M 15,84 GiB; Q6_K 20,89 GiB; Q8_0 27,05 GiB (solo pesos; hay que anadir memoria para el contexto y el KV cache).
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y, segun el autor, el objetivo de despliegue es una unica GPU de 24 GB; A100-SXM4-80GB es el hardware usado en los benchmarks oficiales con vLLM.
+- Compatibilidad con consumer GPU: si, cabe en una RTX 4090 con Q4_K_M y Q6_K; Q8_0 requiere 27,05 GiB solo de pesos y previsiblemente no cabe en 24 GB.
+- Mac: el autor indica soporte en Mac de 32 GB de memoria unificada.
+- Opciones de despliegue: Ollama (`ollama run hf.co/IteraCompute/IteraCoder-27B-v4-GGUF:Q4_K_M`), llama.cpp (`llama-cli -hf IteraCompute/IteraCoder-27B-v4-GGUF:Q4_K_M -cnv`), LM Studio y vLLM (usado en los benchmarks oficiales con el modelo base en bfloat16).
+- Latencia y throughput: no se publican cifras absolutas; el autor afirma que es 1,95x mas rapido que el modelo base, sin detallar condiciones ni hardware de esa medicion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Pass@1 <=768t | Licencia | Disponibilidad |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| IteraCoder-27B-v4-GGUF | 27B | No disponible | 91,67% | Apache-2.0 | Hugging Face (GGUF) |
-| Qwen2.5-Coder-32B | 32B | No disponible | 88,89% | Apache-2.0 | No disponible |
-| Mistral-Small-24B | 24B | No disponible | 86,11% | Apache-2.0 | No disponible |
-| Qwen3-32B | 32B | No disponible | 44,44% | Apache-2.0 | No disponible |
-| DeepSeek-R1-Distill-32B | 32B | No disponible | 47,22% | MIT | No disponible |
-
-La comparativa de la model card se limita al diagnostico acotado a 768 tokens; no se dispone de comparativas en benchmarks de codigo sin restriccion de presupuesto.
+| Modelo | Parametros | Contexto | Pass@1 <=768t | Tool-Use (12) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| IteraCoder-27B-v4-GGUF | 27,3B | no disponible | 91,67% | 91,7% | Apache-2.0 | GGUF en HF, Ollama, llama.cpp, LM Studio |
+| Qwen2.5-Coder-32B | 32B | no disponible | 88,89% | 100,0% | Apache-2.0 | no disponible en la informacion |
+| Mistral-Small-24B | 24B | no disponible | 86,11% | 100,0% | Apache-2.0 | no disponible en la informacion |
+| Qwen3.8-27B (Base) | 27B | no disponible | 63,89% | 91,7% | Apache-2.0 | no disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- La ventana de contexto no se indica en la informacion proporcionada; debe verificarse antes de usarlo en tareas con prompts largos.
-- Los benchmarks reportados son internos y de alcance limitado (36 tareas, greedy, 4-bit NF4, 768 tokens), y miden disciplina de cierre de razonamiento bajo presupuesto, no capacidad de razonamiento sin restricciones.
-- Sesgos: no se documenta analisis de sesgos en la informacion disponible. El modelo esta entrenado principalmente en ingles y chino; el soporte de castellano no esta garantizado mas alla del multilingue del modelo base.
-- Riesgo de alucinacion: inherente a modelos de generacion de codigo; el diagnostico reporta 94,4% de cierre de etiquetas think, lo que implica que un 5,6% de tareas no cierran el bloque en el presupuesto acotado, con riesgo de truncamiento.
-- La licencia Apache-2.0 permite uso comercial con atribucion y sin restricciones de copyleft; aun asi, verificar la licencia del modelo base Qwen3.8-27B.
-- Modelo cuantizado en 4-bit (Q4_K_M): puede haber perdida de precision respecto a los pesos originales en tareas muy sensibles; la informacion no proporciona comparativa de calidad por cuantizacion.
-- Datos de entrenamiento y composicion del dataset no disponibles: no es posible evaluar contaminacion de benchmarks ni sesgos de dominio.
+- Sesgos conocidos: no se han documentado sesgos en la informacion proporcionada; la evaluacion solo cubre tareas de codigo y tool-use con dataset propio (36 tareas internas) y dos benchmarks publicos (HumanEval+ y BFCL v3).
+- Riesgo de alucinacion: el modelo consume tokens de razonamiento (134,5 de media en el diagnostico interno) y no siempre cierra la etiqueta think: el cierre es del 94,4% en el diagnostico interno y del 94,5% en HumanEval+, lo que implica que en aproximadamente el 5,5% de los casos puede no cerrar el razonamiento.
+- Sesgo de evaluacion: el diagnostico de presupuesto acotado es interno, con prompts propios; el propio autor advierte que no mide el techo de razonamiento sin restricciones y remite a los benchmarks de terceros para esa comparacion. Las afirmaciones de "1,95x mas rapido" y "-61,4% de etiquetas think" no incluyen detalle de protocolo de medicion de velocidad.
+- Las comparativas paralelas: en BFCL v3, el split parallel cae 2,5 pp respecto al modelo base (89,0% -> 86,5%).
+- Idiomas: solo ingles y chino; no hay soporte declarado para castellano.
+- Cobertura de benchmark: no hay resultados publicados de MMLU, GSM8K ni otros benchmarks generales.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el repo no detalla condiciones adicionales de atribucion.
+- Quantizacion: los benchmarks oficiales se ejecutaron en bfloat16 con vLLM, no con las cuantizaciones GGUF publicadas; el rendimiento con Q4_K_M puede diferir.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/IteraCompute/IteraCoder-27B-v4-GGUF
-- Modelo base (no cuantizado): https://huggingface.co/IteraCompute/IteraCoder-27B-v4
+- Hugging Face: https://huggingface.co/IteraCompute/IteraCoder-27B-v4-GGUF
+- Modelo base: https://huggingface.co/IteraCompute/IteraCoder-27B-v4
 - Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Plataforma IteraCompute: https://iteracompute.com/ · Catalogo de modelos: https://iteracompute.com/models/ · Enrutado automatico: https://iteracompute.com/auto/ · Precios: https://iteracompute.com/pricing/ · Documentacion de API: https://iteracompute.com/docs.html
-- IteraBot (asistente de escritorio): https://iteracompute.com/harness/ · Microsoft Store: https://apps.microsoft.com/detail/9MT45W3LQC6N · GitHub Releases: https://github.com/IteraCompute/IteraBot-Releases
-- Toolkit de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Pipeline IteraCoder: https://github.com/IteraCompute/iteracoder-4b-adaptive
-- Skills para agentes (MCP): https://github.com/IteraCompute/agent-skills-mcp
-- Otros lanzamientos: IteraCoder-9B-v3 (https://huggingface.co/IteraCompute/IteraCoder-9B-v3)
+- Sitio del autor: https://iteracompute.com/models/
+- Ficheros de comparacion citados en el repo: peer_benchmark_comparison.json, official_benchmark_comparison.json (no se proporcionan URLs directas)

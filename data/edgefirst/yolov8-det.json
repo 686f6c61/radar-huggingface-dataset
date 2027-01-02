@@ -5,7 +5,7 @@
   "author": "EdgeFirst",
   "url": "https://huggingface.co/EdgeFirst/yolov8-det",
   "created_at": "2026-03-18T18:14:19.000Z",
-  "updated_at": "2026-12-31T23:09:06.000Z",
+  "updated_at": "2027-01-02T00:01:15.000Z",
   "license": "agpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 770,
+  "downloads_30d": 789,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

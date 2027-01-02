@@ -1,113 +1,105 @@
 # AXERA-TECH/Qwen3.6-35B-A3B-AX8860-llama.cpp
 
 ## Resumen
+Qwen3.6-35B-A3B-AX8860-llama.cpp es una distribucion cuantizada y empaquetada por AXERA-TECH del modelo multimodal Qwen3.6-35B-A3B de Alibaba Qwen, preparada para ejecutarse en los SoC NPU AX8860 y AX8860P mediante `llama.cpp` con el backend `ggml-axera`. El modelo base es un Mixture-of-Experts de 256 expertos con 3B parametros activos, admite texto e imagen como entrada, ofrece hasta 256K tokens de contexto y cache KV en FP8.
 
-`AXERA-TECH/Qwen3.6-35B-A3B-AX8860-llama.cpp` es una distribución cuantizada del modelo multimodal Qwen3.6-35B-A3B (MoE de 256 expertos con aproximadamente 3.000 millones de parámetros activos), publicada por AXERA-TECH y empaquetada en formato GGUF para su ejecución con llama.cpp sobre el acelerador NPU AX8860 / AX8860P de la propia compañía. El paquete integra los pesos en NVFP4, el codificador de visión (`mmproj`) y un modelo borrador de decodificación especulativa DFlash2, además de scripts `run.sh` y `model.json` compatibles con `ax-model-manager`.
+La relevancia de esta publicacion es que traslada un modelo MoE multimodal de gran escala a hardware de borde (edge) con memoria unificada de 32-64 GB, incorporando decodificacion especulativa DFlash2 sobre NPU, concurrencia de hasta 16 slots, cache de prefijos por LCP entre slots y un servidor compatible con la API de OpenAI. El repositorio ocupa 25,3 GB y acumula unas 18.000 descargas.
 
-Su relevancia radica en que demuestra una puesta en producción completa sobre NPU de borde: ventana de contexto de hasta 256K tokens con una única reserva de KV cache de unos 26 GiB en memoria CMM, decodificación especulativa sin pérdida activada por defecto (hasta 266,2 t/s en escenarios de alta aceptación y 73,8–74,0 t/s en decodificación nativa), entre 4 y 8 usuarios concurrentes mediante operadores específicos (`4×8` y `8×4`) y servicio con API compatible con OpenAI.
+El pipeline declarado es `image-text-to-text` y los idiomas etiquetados son chino e ingles.
 
-El repositorio ocupa 25,1 GB, se distribuye bajo licencia Apache-2.0 (heredada del modelo base) y acumula 17.832 descargas en Hugging Face. Es, por tanto, una referencia útil para quienes necesiten desplegar un MoE multimodal grande con contexto muy largo en hardware AXERA sin renunciar a un servidor estándar compatible con OpenAI.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE de 256 expertos, 40 capas, multimodal (texto + imagen); decodificación especulativa DFlash2 sobre NPU |
-| Parámetros totales | 35B según el nombre del modelo (el recuento de parámetros del repositorio no está verificado) |
-| Parámetros activos | aproximadamente 3B (MoE, según el nombre del modelo) |
-| Longitud de contexto | hasta 256K tokens (32K, 128K y 256K según perfil de ejecución; KV cache unificada de 26,0–26,1 GiB en CMM para 4/8 usuarios) |
-| Tipos de cuantización | NVFP4 para el modelo principal; FP8 KV cache; pesos empaquetados como GGUF |
-| Idiomas soportados | chino y english (etiquetas `zh`, `en` de la model card; el campo de idiomas del repositorio figura como no disponible) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (librería llama.cpp); incluye `mmproj` para visión y borrador DFlash2 |
+| Arquitectura | Mixture-of-Experts (MoE) de 256 expertos, transformer, con codificador visual; backend `ggml-axera` sobre `llama.cpp` |
+| Parametros totales | 35B (familia Qwen3.6-35B-A3B; recuento sin verificar por el autor) |
+| Parametros activos | 3B (denominacion A3B) |
+| Longitud de contexto | Hasta 256K tokens (262.144); presets de 32K, 128K y 256K |
+| Tipos de cuantizacion | GGUF con precision NVFP4; cache KV en FP8; cache KV unificada en modo `-kvu` para multiusuario |
+| Idiomas soportados | Chino e ingles (etiquetas `zh`, `en` de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 25,3 GB), distribuido con scripts `run.sh`, `bench.sh` y `model.json` para `ax-model-manager` |
 
 ## Arquitectura y entrenamiento
+El modelo es una variante MoE de Qwen3.6 con 256 expertos y 3B parametros activos por token, disenada para entradas multimodales (texto e imagen) mediante un codificador visual ViT configurable (por defecto alta precision; opcion `VIT=640x480` con codificacion de imagen de aproximadamente 116 ms). Sobre el modelo base, AXERA-TECH aplica cuantizacion NVFP4 a los pesos y FP8 al cache KV, y anade un modelo borrador para decodificacion especulativa lossless denominada DFlash2, ejecutada en la NPU.
 
-El modelo base es Qwen3.6-35B-A3B, un transformer de tipo mixture-of-experts con 256 expertos y aproximadamente 3.000 millones de parámetros activos por token, orientado a entrada multimodal (imagen y texto) con contexto de hasta 256K tokens. Esta distribución no reentrena el modelo: proviene de `Qwen/Qwen3.6-35B-A3B` con relación `quantized` y añade la compilación para el stack `ggml-axera` sobre NPU AX8860 / AX8860P.
-
-Las optimizaciones de inferencia son el elemento diferencial: decodificación especulativa DFlash2 (borrador `incoai/Qwen3.6-35B-A3B-DFlash2`, Apache-2.0, con `block_size=8` y `n_max=7`) mediante un kernel NPU que propone 7 tokens en paralelo y un kernel de verificación fusionado en una sola pasada sobre las 40 capas (`1x8_dyn`, con fusión de `dflash_fc`) junto a un LM Head ArgMax-only; un mecanismo de compuerta adaptativa que, ante alta entropía, revierte a la velocidad nativa para mantener salida sin pérdida; operadores `4×8` y `8×4` para concurrencia multipetición; y caché de prefijo por coincidencia de prefijo común (LCP) con puntos de control (`-ctxcp`) y Prompt Cache en RAM o SSD compartida entre ranuras. El estado GDN se mantiene en FP32 estricto para preservar la calidad. Los datos concretos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
+La pila de inferencia es `llama.cpp` con el backend propietario `ggml-axera`. Incorpora cache de prefijos multi-turno por prefijo comun mas largo (LCP) en todos los slots, cache de prompts en RAM entre slots y opcionalmente persistencia en SSD (`CACHE_DIR`, 32 GiB por defecto). El modo de razonamiento se controla con `--reasoning off|auto`; cuando esta activado se emplean las etiquetas think del modelo base. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo etapas de RLHF o DPO en la model card de esta cuantizacion.
 
 ## Capacidades
-
-- Generación de texto en chino e inglés con ventana de hasta 256K tokens.
-- Entrada multimodal imagen-texto: descripción y análisis de imágenes mediante el codificador `mmproj` incluido (perfil de alta precisión por defecto y modo rápido `VIT=640x480`).
-- Razonamiento matemático de varios pasos: el informe incluye derivaciones de la serie de Maclaurin hasta 1.536 tokens generados con 223,0 t/s mediante DFlash2.
-- Generación de código, edición de código y salidas estructuradas tipo JSON y tablas (255,2 t/s en código y 249,3 t/s en JSON/tablas con decodificación especulativa).
-- Decodificación especulativa activada por defecto, con desactivación opcional (`DFLASH=0`) para velocidad nativa.
-- Modo de razonamiento conmutable (`off` por defecto; `auto` en perfiles con etiquetas think) para activar pensamiento bajo demanda.
-- Servicio multipetición con 4 y 8 usuarios concurrentes, aislamiento entre ranuras y compartición de prefijo.
-- API compatible con OpenAI (`/v1/chat/completions`) y despliegue gestionado mediante `ax-model-manager`.
-- Soporte de extracción de características (`feature-extraction` según las etiquetas del repositorio).
-- Soporte de tool calling y uso en agentes: no consta como capacidad anunciada en la model card; los perfiles `agent-128k` y `multi-4` están orientados a flujos de agentes y clientes MCP, pero la información disponible no detalla el formato de herramientas.
+- Generacion de texto y conversacion multi-turno en chino e ingles.
+- Comprension de imagenes (pipeline `image-text-to-text`), con resolucion de codificacion ajustable.
+- Razonamiento extenso en modo `auto` mediante etiquetas think (desactivado por defecto en los presets).
+- Generacion de codigo, CSS/SVG y reescritura de codigo.
+- Razonamiento matematico y derivaciones simbolicas paso a paso.
+- Salida estructurada: JSON y tablas, con altas tasas de aceptacion en decodificacion especulativa.
+- Servidor compatible con OpenAI (`/v1/chat/completions`) para integracion con clientes y agentes.
+- Concurrencia multiusuario con 1, 4, 8 y 16 slots y cache KV unificada.
+- Cache de prefijos y prompts: reutilizacion medida de entre el 92,9% y el 94,7% en cargas de agentes multi-turno.
+- Decodificacion especulativa DFlash2 activable o desactivable (`DFLASH=0`).
+- Extraccion de caracteristicas (`feature-extraction`) segun las etiquetas del repositorio.
+- No se documenta soporte explicito de tool calling ni function calling en la model card; tampoco soporte de audio.
 
 ## Casos de uso
-
-- Servicio de chat de propósito general en infraestructura AXERA: se lanza con `sh run.sh -s 8080` y expone una API compatible con OpenAI, con 32K de contexto y DFlash2 activado; llega a 249–266 t/s en salidas estructuradas y secuencias, adecuado para aplicaciones internas con un solo usuario activo.
-- Asistente de programación con contexto largo: con `CTX=131072` (perfil `agent-128k`) ofrece 128K tokens de contexto, 8 puntos de control y 4 GiB de Prompt Cache en RAM; el informe mide 206–219 t/s generando código y explica que la caché de prefijo alcanza el 92,89 % de reutilización de tokens en un usuario.
-- Analítica de documentación extensa: el perfil `single-256k` permite 256K tokens en unos 26 GiB de CMM; el informe reporta una recuperación precisa de tipo «aguja en un pajar» a 118–122K tokens y prefill de 1.955–1.995 t/s en ese rango.
-- Atención al cliente multipetición: con `NP=4` y el operador `4×8` se obtiene 344,8–412,7 t/s agregados en código y matemáticas (91,2–106,2 t/s por usuario), con 256K de KV cache unificada de 26,0 GiB y aislamiento sin cruce de peticiones entre ranuras.
-- Puerta de entrada de alto tráfico: `NP=8` y el operador `8×4` alcanzan 372,2–422,7 t/s agregados en cargas mixtas y 460,4–520,7 t/s en picos de alta aceptación, con 26,1 GiB de CMM para la KV cache.
-- Análisis de imágenes en borde: el script acepta `-i bus.jpg` y una consulta de texto; el modo rápido `VIT=640x480` reduce la codificación de imagen de 277 ms a 116 ms, apropiado para inspección visual embebida con latencia ajustada.
-- Evaluación de la actividad de agentes y flujos MCP: con la caché de prefijo LCP multirronda y la Prompt Cache entre ranuras, el informe mide una tasa de reutilización de tokens del 94,65 % con 4 peticiones y un retorno de 59,4K a 402 ms, lo que reduce el coste de TTFT al continuar conversaciones repetidas.
+- Agente de programacion en local: con el preset `agent-128k` (contexto de 128K, DFlash2 y 4 GiB de cache RAM) el modelo mantiene el estado de un repositorio o una sesion MCP, con velocidades de 153,7 t/s en codigo convencional y hasta 218,8 t/s en tareas de SVG.
+- Servicio de atencion multiusuario embebido: los presets `multi-4`, `multi-8` y `multi-16` reparten un pool KV de 256K entre slots (64K, 32K y 16K por usuario), con picos de 321,2, 376,4 y 466,5 t/s respectivamente, adecuado para desplegar en un servidor con 64 GB de memoria y 48 GiB de CMM.
+- Analisis de documentos largos: el preset `single-256k` procesa entradas de hasta 256K tokens con prefill de 1.995 t/s a 118K y decode estable de 73,8-74,0 t/s entre 4K y 256K, con recuperacion precisa en pruebas de 122K tipo needle-in-a-haystack.
+- Procesamiento de imagenes en el borde: vigilancia, inspeccion industrial o lectura de formularios con `-i imagen.jpg`, usando `VIT=640x480` para reducir el coste de codificacion a unos 116 ms por imagen.
+- Generacion estructurada de datos: extraccion a JSON y tablas con 249,3 t/s y 98,5% de aceptacion especulativa, util para pipelines ETL o normalizacion de registros.
+- Asistencia matematica y tecnica: derivaciones paso a paso con 223,0 t/s y 83,3% de aceptacion, apropiada para herramientas educativas o de calculo simbolico asistido.
+- Backend local para clientes compatibles con OpenAI: mediante `sh run.sh -s 8080` se expone `/v1/chat/completions` para integrar el modelo en aplicaciones existentes sin cambios de API.
+- Despliegue gestionado en flotas de dispositivos AX8860: el `model.json` integrado permite a `ax-model-manager` (>= v0.8.5) importar y seleccionar entre 8 presets predefinidos.
 
 ## Benchmarks y rendimiento
+Mediciones publicadas por el autor en AX8860 / AX8860P con `--jinja --reasoning off` y `temp=0.0` salvo indicacion. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-Los siguientes datos provienen de las mediciones publicadas por el autor en la model card (AX8860 / AX8860P, `--jinja --reasoning off`). No se incluyen cifras de MMLU, HumanEval, GSM8K u otros benchmarks académicos: no están disponibles.
-
-| Métrica | Valor |
-|---|---|
-| Decodificación nativa (sin especulación), 4K–256K | 73,8–74,0 t/s |
-| Prefill nativo, 4K / 18K / 118K–122K | ~5.280 / 3.750 / 1.955–1.995 t/s |
-| DFlash2, generación de secuencia (512 tok, `temp=0,0`) | 266,2 t/s, aceptación 100,0 % (8,00/8) |
-| DFlash2, código de copia y edición (512 tok) | 255,2 t/s, aceptación 98,0 % (7,86/8) |
-| DFlash2, JSON y tablas (512 tok) | 249,3 t/s, aceptación 98,5 % (7,90/8) |
-| DFlash2, derivación matemática (1.536 tok) | 223,0 t/s, aceptación 83,3 % (6,83/8) |
-| DFlash2, código SVG (512 / 1.024 tok) | 218,8 / 206,0 t/s, aceptación 70,4 % (5,92/8) |
-| 4 usuarios concurrentes, agregado | 344,8–412,7 t/s (91,2–106,2 t/s por usuario); picos 512,1–585,7 t/s |
-| 8 usuarios concurrentes, agregado | 372,2–422,7 t/s (48,0–53+ t/s por usuario); picos 460,4–520,7 t/s |
-| Carga mixta, 4 y 8 usuarios | 142,6 t/s y 205,1 t/s |
-| Reutilización de tokens, 1 usuario / 4 usuarios | 92,89 % / 94,65 % |
-| Retorno desde caché | 118K en 640 ms (TTFT ×157); 59,4K en 402 ms |
-| Carga en CPU-arranque | ~35 s (pesos NVFP4 + `mmproj` + borrador DFlash2) |
-| Velocidad de codificación de imagen | 640×480: 277 ms → 116 ms |
+| Escenario | Metrica | Valor |
+|---|---|---|
+| Single-user, DFlash2, secuencia continua | Decode | 266,2 t/s (aceptacion 100,0%) |
+| Single-user, DFlash2, edicion de codigo | Decode | 255,2 t/s (aceptacion 98,0%) |
+| Single-user, DFlash2, JSON/tablas | Decode | 249,3 t/s (aceptacion 98,5%) |
+| Single-user, DFlash2, derivacion matematica | Decode | 223,0 t/s (aceptacion 83,3%) |
+| Single-user, DFlash2, SVG | Decode | 218,8 t/s (aceptacion 70,4%) |
+| Single-user, sin especulacion | Prefill | 5.280 t/s (4K) / 3.750 t/s (18K) / 1.995 t/s (118K) |
+| Single-user, sin especulacion | Decode | 73,8-74,0 t/s (4K a 256K) |
+| 4 slots (`-np 4`) | Matematicas / pico mixto | 398,5 t/s / 321,2 t/s; 26,0 GiB CMM |
+| 8 slots (`-np 8`) | Matematicas / pico mixto | 529,9 t/s / 376,4 t/s; 26,1 GiB CMM |
+| 16 slots (`-np 16`) | Matematicas / pico mixto | 588,8 t/s / 466,5 t/s; ~27,0 GiB CMM |
+| 16 slots con 1 VLM + 15 texto | Agregado | 243,3 t/s; 27,0 GiB CMM |
+| Cache de prefijos multi-turno | Reutilizacion | 92,9% single (cambio a 118K en 640 ms); 94,7% con 4 slots; 228,3 t/s de pico con 16 agentes reales |
 
 ## Requisitos de hardware
-
-- Plataforma obligatoria: AX8860 o AX8860P de AXERA con el stack `ggml-axera`; no se documenta ejecución en GPU NVIDIA, AMD o Apple.
-- SDK: recomendado V0.9.0 o superior, mínimo V0.5.1 o superior.
-- Memoria: el paquete completo ocupa ~22,8 GB; con 128K de contexto y un usuario se requieren ~24,8 GiB; con 4 u 8 usuarios y KV cache unificada de 256K, 26,0–26,1 GiB de CMM.
-- Caché de prompt opcional: 4 GiB en RAM en los perfiles de un usuario y de 4, 2–4 GiB según el perfil de 8 usuarios; puede llegar a 32 GiB persistentes en SSD mediante `CACHE_DIR`.
-- No cabe en GPU de consumo (RTX 4090 y similares) ni se distribuye una variante para ellas: la cuantización NVFP4 y los kernels de verificación son específicos de la NPU AXERA.
-- Despliegue: `llama.cpp` con `ggml-axera` y el servidor propio del repositorio (`run.sh`, con `-np`, `-c`, `-kvu`, `-ctxcp`, `--cache-ram`), o `ax-model-manager` >= v0.8.5 con siete perfiles preconfigurados (`default`, `greedy`, `agent-128k`, `single-128k-think`, `single-256k`, `multi-4`, `multi-8`).
-- Latencia y rendimiento: ver la tabla de benchmarks; el prefill nativo a 4K es de ~5.280 t/s y el arranque en frío de 35 s.
+- Plataforma obligatoria: SoC AXERA AX8860 o AX8860P con SDK V0.9.0+ recomendado (minimo V0.5.1+); no esta pensado para GPU convencionales.
+- Memoria: 32 GB totales en configuracion 6 GiB OS + 26 GiB CMM (pico de 23,6-24,9 GiB CMM en NP=1 32K/128K y NP=4/8 128K); 64 GB o mas en 16 GiB OS + 48 GiB CMM para NP=1..16 con 256K (pico aproximado de 27,0 GiB CMM).
+- Almacenamiento: se recomienda NVMe SSD, con la opcion de cache de prompts en disco (32 GiB por defecto).
+- Tiempo de arranque en frio: aproximadamente 35 segundos, incluyendo modelo principal, codificador visual y modelo borrador DFlash2.
+- Despliegue: `llama.cpp` con backend `ggml-axera` (scripts `run.sh` y `bench.sh`), servidor compatible con OpenAI, y `ax-model-manager` >= v0.8.5 con `model.json`. No se mencionan vLLM, Ollama ni TGI en esta distribucion.
+- Latencia de tareas concretas: codificacion de imagen 640x480 en aproximadamente 116 ms; reanudacion de contexto de 118K desde cache en 640 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato y hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Observaciones |
 |---|---|---|---|---|---|
-| AXERA-TECH/Qwen3.6-35B-A3B-AX8860-llama.cpp (esta ficha) | 35B totales / ~3B activos (no verificado) | hasta 256K | GGUF NVFP4, llama.cpp + `ggml-axera` en AX8860/AX8860P | Apache-2.0 | Hugging Face, 17.832 descargas |
-| Qwen/Qwen3.6-35B-A3B | 35B totales / ~3B activos | 256K según la model card | Pesos originales (formato no disponible) | Apache-2.0 (según esta compilación) | Hugging Face (modelo base) |
-| incoai/Qwen3.6-35B-A3B-DFlash2 | Modelo borrador específico para especulación | no disponible | No disponible | Apache-2.0 | Hugging Face |
+| Qwen3.6-35B-A3B-AX8860-llama.cpp | 35B totales, 3B activos | 256K | NPU AX8860/AX8860P | Apache 2.0 | Cuantizado en NVFP4, DFlash2 y hasta 16 slots |
+| Qwen/Qwen3.6-35B-A3B | 35B totales, 3B activos | No disponible en esta informacion | GPU / servidor generico | Apache 2.0 | Modelo base en precision original; sin optimizaciones especulativas para AX8860 |
+| Otras variantes GGUF de Qwen3.6-35B-A3B | 35B totales, 3B activos | No disponible | CPU/GPU con llama.cpp estándar | Apache 2.0 | No se dispone de datos de rendimiento en la informacion proporcionada |
 
-No se dispone de datos suficientes para comparar el rendimiento de esta compilación con otras alternativas de la misma categoría (otros proveedores de MoE multimodal de tamaño 30–40B o despliegues en GPU): no está disponible.
+No se dispone de comparativas con modelos de la misma categoria que operen exclusivamente sobre NPU de borde.
 
 ## Limitaciones y advertencias
-
-- La ficha no documenta sesgos concretos; cabe esperar los sesgos habituales del modelo base Qwen3.6 y de sus datos de entrenamiento, que no se detallan.
-- Riesgo de alucinación: la model card no publica evaluaciones de veracidad ni de tasa de alucinación; las cifras de velocidad elevada no implican mayor precisión, y las mediciones se realizaron con `--reasoning off` en la mayoría de los casos.
-- El modo de razonamiento está desactivado por defecto; usarlo requiere activarlo explícitamente (`REASONING=auto`), con impacto no informado en velocidad y longitud de salida.
-- Idiomas: chino e inglés como idiomas anunciados; no hay evidencia publicada de calidad en castellano en esta compilación.
-- Dependencia estricta del hardware: solo funciona en AXERA AX8860 / AX8860P con el SDK adecuado y `ggml-axera`; los pesos no son portables a soluciones estándar de llama.cpp en CPU ni a GPUs.
-- Licencia Apache-2.0, permisiva para uso comercial, con la obligación de mantener avisos y atribución del modelo base y del borrador DFlash2.
-- Los archivos descargados desde Hugging Face no conservan permisos de ejecución: los scripts deben invocarse con `sh` (por ejemplo, `sh run.sh`).
-- Aviso del autor: el recuento de parámetros del repositorio no está verificado; no debe usarse para inferir el tamaño de los pesos ni la VRAM necesaria.
-- El número de descargas (17.832) y los likes (1) sugieren una adopción todavía limitada, lo que reduce la probabilidad de encontrar soporte comunitario o informes independientes.
-- Los benchmarks son mediciones del propio proveedor, en escenarios concretos y sin reproducir evaluaciones estándar; su traslado a cargas reales puede diferir.
+- Exclusividad de hardware: el repositorio solo es ejecutable en AX8860/AX8860P con `ggml-axera`; no es portable a GPU sin usar otra cuantizacion del modelo base.
+- Tamanos de parametros sin verificar: el recuento de parametros esta marcado como no verificado por el autor; no deben inferirse tamanos de pesos ni VRAM a partir de la etiqueta del nombre.
+- Restricciones de memoria: con 32 GB de RAM total es obligatorio ajustar `CACHE_RAM` y `CTXCP` y especificar `CTX=131072` para evitar agotamientos de memoria del sistema; `NP=16` con 128K exige la configuracion 5 GiB OS + 27 GiB CMM.
+- Idiomas: solo se declaran chino e ingles; el rendimiento en castellano no esta documentado.
+- Razonamiento desactivado por defecto: los presets usan `--reasoning off`; activar el modo `auto` requiere el preset `single-128k-think` o `REASONING=auto`.
+- Riesgo de alucinacion: no se han publicado tasas de error ni evaluaciones de factibilidad; como en cualquier modelo generativo, las salidas deben verificarse en produccion.
+- Sesgos: no se documentan analisis de sesgos en la model card.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; el software `llama.cpp` y los binarios de AXERA pueden estar sujetos a sus propias condiciones, no detalladas en la model card.
+- Los binarios descargados de Hugging Face no incluyen permisos de ejecucion: se invocan con `sh`.
+- La cuantizacion NVFP4 y la decodificacion especulativa se describen como lossless, pero no se aportan informes externos de validacion de precision.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3.6-35B-A3B-AX8860-llama.cpp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Borrador de decodificación especulativa: https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2
-- Gestor de despliegue `ax-model-manager`: https://github.com/AXERA-TECH/ax-model-manager
-- README en inglés de la model card: README_EN.md (referenciado dentro del repositorio del modelo)
+- README en ingles (referenciado en la model card): README_EN.md dentro del repositorio
+- `ax-config`: https://github.com/AXERA-TECH/ax-config
+- `ax-model-manager`: https://github.com/AXERA-TECH/ax-model-manager

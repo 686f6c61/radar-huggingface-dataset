@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/rats-qwen3-1.7b-GGUF",
+  "slug": "mradermacher-rats-qwen3-1-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/rats-qwen3-1.7b-GGUF",
+  "created_at": "2027-01-01T20:11:21.000Z",
+  "updated_at": "2027-01-01T20:20:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "time-series",
+    "anomaly-detection",
+    "qlora",
+    "en",
+    "dataset:Time-RA/RATs40K",
+    "base_model:ubaidii123/rats-qwen3-1.7b",
+    "base_model:quantized:ubaidii123/rats-qwen3-1.7b",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 15960044160,
+  "storage_human": "16.0 GB",
+  "context_length": 40960,
+  "base_model": "ubaidii123/rats-qwen3-1.7b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,180 @@
+{
+  "schema": 2,
+  "id": "lovetech-ai/column-type-detector-base",
+  "slug": "lovetech-ai-column-type-detector-base",
+  "author": "lovetech-ai",
+  "url": "https://huggingface.co/lovetech-ai/column-type-detector-base",
+  "created_at": "2027-01-01T22:13:52.000Z",
+  "updated_at": "2027-01-01T23:02:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "pt",
+    "it",
+    "nl",
+    "pl",
+    "sv",
+    "tr",
+    "ko",
+    "multilingual"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "safetensors",
+    "column-type-detector",
+    "tabular",
+    "column-type-detection",
+    "semantic-type-detection",
+    "column-type-annotation",
+    "schema-inference",
+    "data-profiling",
+    "data-ingestion",
+    "int8",
+    "fp16",
+    "fp32",
+    "cpu",
+    "gpu",
+    "lovetech-ai",
+    "tabular-classification",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "pt",
+    "it",
+    "nl",
+    "pl",
+    "sv",
+    "tr",
+    "ko",
+    "multilingual",
+    "arxiv:2310.18208",
+    "arxiv:2104.01785",
+    "base_model:minishlab/potion-base-8M",
+    "base_model:quantized:minishlab/potion-base-8M",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 19042132,
+  "parameters_human": "19.0M",
+  "storage_bytes": 211568491,
+  "storage_human": "212 MB",
+  "context_length": null,
+  "base_model": "minishlab/potion-base-8M",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sealed RealTableType-Eval Test (652 Real Tables, 7,939 Columns, Core-73)",
+      "dataset": "RealTableType-Eval (Sealed Test Split — 0 Training Overlap)",
+      "metric": "Fine-73 Macro-F1 (INT8 ONNX)",
+      "value": 0.6708
+    },
+    {
+      "task": "Sealed RealTableType-Eval Test (652 Real Tables, 7,939 Columns, Core-73)",
+      "dataset": "RealTableType-Eval (Sealed Test Split — 0 Training Overlap)",
+      "metric": "Fine-73 Micro-F1 (INT8 ONNX)",
+      "value": 0.7293
+    },
+    {
+      "task": "Sealed RealTableType-Eval Test (652 Real Tables, 7,939 Columns, Core-73)",
+      "dataset": "RealTableType-Eval (Sealed Test Split — 0 Training Overlap)",
+      "metric": "Coarse-12 Micro-F1",
+      "value": 0.8275
+    },
+    {
+      "task": "Sealed RealTableType-Eval Test (652 Real Tables, 7,939 Columns, Core-73)",
+      "dataset": "RealTableType-Eval (Sealed Test Split — 0 Training Overlap)",
+      "metric": "Numeric Lookalikes Macro-F1 (Header-Blanked Solvable)",
+      "value": 0.8579
+    },
+    {
+      "task": "Sealed RealTableType-Eval Test (652 Real Tables, 7,939 Columns, Core-73)",
+      "dataset": "RealTableType-Eval (Sealed Test Split — 0 Training Overlap)",
+      "metric": "Open-World `other` Rejection AUROC",
+      "value": 0.8998
+    },
+    {
+      "task": "Sealed RealTableType-Eval Test (652 Real Tables, 7,939 Columns, Core-73)",
+      "dataset": "RealTableType-Eval (Sealed Test Split — 0 Training Overlap)",
+      "metric": "Real-World ECE (T=1.0, INT8 ONNX)",
+      "value": 0.0933
+    },
+    {
+      "task": "Official WDC SOTAB CTA-91 Test (Frozen Backbone + 2-Layer MLP Head)",
+      "dataset": "WDC SOTAB CTA-91 (15,040 Test Columns, 91 Schema.org Types)",
+      "metric": "Test All Micro-F1",
+      "value": 0.843
+    },
+    {
+      "task": "Official WDC SOTAB CTA-91 Test (Frozen Backbone + 2-Layer MLP Head)",
+      "dataset": "WDC SOTAB CTA-91 (15,040 Test Columns, 91 Schema.org Types)",
+      "metric": "Test All Macro-F1",
+      "value": 0.8124
+    },
+    {
+      "task": "Official WDC SOTAB CTA-91 Test (Frozen Backbone + 2-Layer MLP Head)",
+      "dataset": "WDC SOTAB CTA-91 (15,040 Test Columns, 91 Schema.org Types)",
+      "metric": "Missing Values Micro-F1",
+      "value": 0.8437
+    },
+    {
+      "task": "Official WDC SOTAB CTA-91 Test (Frozen Backbone + 2-Layer MLP Head)",
+      "dataset": "WDC SOTAB CTA-91 (15,040 Test Columns, 91 Schema.org Types)",
+      "metric": "Corner Cases Micro-F1",
+      "value": 0.8037
+    },
+    {
+      "task": "Official WDC SOTAB CTA-91 Test (Frozen Backbone + 2-Layer MLP Head)",
+      "dataset": "WDC SOTAB CTA-91 (15,040 Test Columns, 91 Schema.org Types)",
+      "metric": "Format Heterogeneity Macro-F1",
+      "value": 0.944
+    },
+    {
+      "task": "Official VizNet Sato-78 5-Fold CV (Frozen Backbone + 2-Layer MLP Head)",
+      "dataset": "VizNet Sato-78 (32,265 Tables, 72,892 Columns, 78 DBpedia Types)",
+      "metric": "5-Fold CV Micro-F1",
+      "value": 0.9214
+    },
+    {
+      "task": "Official VizNet Sato-78 5-Fold CV (Frozen Backbone + 2-Layer MLP Head)",
+      "dataset": "VizNet Sato-78 (32,265 Tables, 72,892 Columns, 78 DBpedia Types)",
+      "metric": "5-Fold CV Macro-F1",
+      "value": 0.7312
+    },
+    {
+      "task": "Official VizNet Sherlock-78 Test (Frozen Backbone + 2-Layer MLP Head)",
+      "dataset": "VizNet Sherlock-78 (137,353 Test Columns, Single-Column Mode)",
+      "metric": "Test Micro-F1",
+      "value": 0.8236
+    },
+    {
+      "task": "Official VizNet Sherlock-78 Test (Frozen Backbone + 2-Layer MLP Head)",
+      "dataset": "VizNet Sherlock-78 (137,353 Test Columns, Single-Column Mode)",
+      "metric": "Test Macro-F1",
+      "value": 0.7869
+    }
+  ],
+  "sources": []
+}

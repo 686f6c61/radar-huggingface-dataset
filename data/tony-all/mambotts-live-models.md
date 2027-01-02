@@ -2,49 +2,49 @@
 
 ## Resumen
 
-MamboTTS Live Models (v4 ONNX) es un conjunto de paquetes de modelos ONNX preexportados para MamboTTS Live, una aplicación de escritorio de síntesis de voz (TTS) en tiempo real escrita en Go puro y basada en ONNX Runtime con soporte CUDA, que no requiere Python. El repositorio lo publica el usuario tony-all y deriva de la arquitectura GPT-SoVITS, con un paquete compartido de modelos base y un paquete de voz concreto (Manbo).
+MamboTTS Live Models (v4 ONNX) es un conjunto de paquetes de modelos ONNX preexportados para MamboTTS Live, una aplicacion de escritorio de sintesis de voz (TTS) en tiempo real escrita en Go puro sobre ONNX Runtime con CUDA, sin dependencias de Python. El repositorio lo publica el usuario tony-all y esta orientado al despliegue local de un pipeline TTS de tipo GPT-SoVITS: un codificador semantico RoBERTa, un encoder SoVITS, un vocoder HiFi-GAN y una etapa de generacion autorregresiva (prefill y decode) que, junto con un paso de flow matching (`cfm_step.onnx`), sintetizan audio a partir de texto y una voz de referencia.
 
-El repositorio resuelve el problema del despliegue de TTS neuronal: en lugar de distribuir checkpoints y un entorno de entrenamiento, entrega dos archivos ZIP con los grafos ONNX ya exportados (Roberta, encoder SoVITS, HiFi-GAN, CFM por pasos y pesos GPT en FP16 deduplicados) más un `resource_manifest.json` que el instalador de la aplicación consume en el primer arranque. Tiene especial relevancia para desarrolladores que necesitan inferencia de voz local, sin dependencias de Python, sobre GPU CUDA.
+El repo pesa 3,5 GB y se divide en dos paquetes: un paquete compartido (`mambotts-shared-v4.zip`, 899 MB) con los modelos base comunes a todas las voces v4 y un paquete de voz concreta (`mambotts-voice-manbo-v4.zip`, 1063 MB) con pesos FP16 deduplicados y el codificador de flow matching. La relevancia actual es practica: permite ejecutar TTS neuronal de calidad en local sin stack Python, integrandolo en aplicaciones de escritorio o servidores ligeros que solo dispongan de Go y ONNX Runtime.
 
-El tamaño del repositorio es de 2,1 GB entre los dos paquetes (899,0 MB el compartido y 1063,3 MB el de la voz Manbo), con licencia MIT y soporte declarado de chino y inglés. No se publican datos de arquitectura interna, número de parámetros, contexto ni benchmarks, por lo que esas filas quedan como no disponibles.
+No se publican datos sobre arquitectura exacta del componente generativo, numero de parametros, datos de entrenamiento ni evaluaciones objetivas; la informacion disponible se limita a la estructura de ficheros, formatos y funcion del pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-SoVITS (componentes exportados a ONNX: encoder SoVITS, HiFi-GAN, CFM por pasos y pesos GPT) |
+| Arquitectura | Pipeline TTS tipo GPT-SoVITS exportado a ONNX: RoBERTa (encoder de texto/semantico), encoder SoVITS, generador autorregresivo (prefill + decode), CFM/flow matching y vocoder HiFi-GAN |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de TTS, no de texto autogenerativo) |
-| Tipos de cuantizacion | FP16 en los pesos GPT (`gpt_weights.bin` deduplicado); el resto de grafos ONNX sin cuantizacion declarada |
+| Parametros activos | no aplica (no se describe como MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP16 (pesos `gpt_weights.bin` deduplicados en FP16); no se documentan otras cuantizaciones |
 | Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | ONNX, empaquetado en ZIP; pesos GPT en binario FP16; manifiesto JSON (`resource_manifest.json`) |
+| Formato de pesos | ONNX (`roberta.onnx`, `sovits_encp.onnx`, `hifigan.onnx`, `cfm_step.onnx`, `gpt_prefill.onnx`, `gpt_decode.onnx`) y binario FP16 (`gpt_weights.bin`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo único sino un pipeline TTS neural derivado de GPT-SoVITS, separado en dos paquetes. El paquete compartido (`mambotts-shared-v4.zip`, 899,0 MB) incluye `roberta.onnx` para la codificacion del texto/prompt, `sovits_encp.onnx` como encoder de contenido de SoVITS, `hifigan.onnx` como vocoder, ademas de `vocab.txt`, `symbols_v2.json` y un directorio `lexicon/` con el lexico de pronunciacion. El paquete de voz (`mambotts-voice-manbo-v4.zip`, 1063,3 MB) contiene `cfm_step.onnx` (modelo de flujo condicional por pasos), los pesos GPT en FP16 deduplicado en `gpt_weights.bin`, los grafos de prefill y decodificacion `gpt_prefill.onnx` y `gpt_decode.onnx`, una carpeta `ref/` con audio de referencia y un `manifest.json`.
+El repositorio no contiene un modelo unico sino un empaquetado de inferencia en formato ONNX de una arquitectura de sintesis de voz basada en GPT-SoVITS. El paquete compartido incluye `roberta.onnx` (extraccion de representaciones de texto), `sovits_encp.onnx` (encoder de contenido/estilo), `hifigan.onnx` (vocoder neuronal) y recursos auxiliares (`vocab.txt`, `symbols_v2.json`, directorio `lexicon/` para normalizacion textual). El paquete de voz anade `cfm_step.onnx` para el muestreo de flow matching y los pesos del modulo generativo, dividido en `gpt_prefill.onnx`, `gpt_decode.onnx` y un `gpt_weights.bin` en FP16 deduplicado.
 
-La separacion prefill/decode en el GPT es la innovacion operativa visible: permite reutilizar el calculo del prompt de referencia y ejecutar la parte autoregresiva incrementalmente, lo que encaja con el requisito de baja latencia de la aplicación. No se publican datos de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si hubo fases de ajuste con RLHF o DPO, ni detalles de las innovaciones adicionales. Tampoco se indica el tamano del modelo base de GPT-SoVITS empleado ni la duracion de los audios de referencia.
+La segmentacion en prefill y decode sugiere generacion autorregresiva por tokens acusticos con cache reutilizable, seguida de un paso de flow matching y del vocoder. No se documenta el numero de tokens de entrenamiento, la composicion del dataset, si se emplearon RLHF o DPO, ni innovaciones adicionales (decodificacion especulativa, atencion lineal, etc.). Tampoco se especifica el tamano de los componentes individuales ni la procedencia de los checkpoints originales.
 
 ## Capacidades
 
-- Sintesis de voz (TTS) en tiempo real con voces concretas empaquetadas por voz (en este repositorio, la voz Manbo).
-- Generacion condicionada por texto y por audio de referencia (`ref/`), segun el esquema de prompting de GPT-SoVITS.
-- Soporte bilingue declarado: chino e ingles.
-- Inferencia en Go puro sobre ONNX Runtime con backend CUDA, sin runtime de Python.
-- Flujo de instalacion automatizado mediante `resource_manifest.json` en el primer arranque de MamboTTS Live.
-- Mirror de descarga en ModelScope, Hugging Face y HF-Mirror para entornos con acceso restringido.
-- No se declara soporte de tool calling, agentes, vision, audio de entrada distinto de la referencia o modo de razonamiento.
+- Sintesis de voz (text-to-speech) a partir de texto en chino e ingles.
+- Clonacion de voz mediante audio de referencia incluido en el paquete (`ref/`).
+- Inferencia en tiempo real mediante ONNX Runtime con backend CUDA, sin Python.
+- Generacion por fases (prefill y decode) compatible con cache de contexto acustico.
+- Uso de lexico y simbolos (`lexicon/`, `symbols_v2.json`) para normalizacion de texto chino e ingles.
+- Soporte de despliegue multiplataforma esta sugerido por el uso de Go y ONNX Runtime, pero no se documenta explicitamente.
+- No se documentan capacidades de razonamiento, codigo, vision, tool calling ni modo de pensamiento.
 
 ## Casos de uso
 
-- Doblaje y locucion local en escritorio: la aplicación carga el paquete compartido y el de voz para generar locuciones en chino o ingles sin salida a la nube, util en entornos con requisitos de privacidad.
-- Sistemas de asistencia por voz de baja latencia: la division en `gpt_prefill.onnx` y `gpt_decode.onnx` permite cachear el prefill del prompt de referencia y reducir el coste por turno en dialogos cortos.
-- Generacion de audiolibros y narraciones largas: el coste de calculo por frase es repetible y el vocoder HiFi-GAN exportado a ONNX permite procesar lotes sin mantener un entorno Python.
-- Pruebas automatizadas de interfaces de voz (IVR) en CI: al empaquetarse como ficheros ZIP con manifiesto y SHA-256, los tests pueden verificar integridad y cargar la voz de forma determinista.
-- Distribucion de voces a terceros: al separar base compartida y voz, un desarrollador puede publicar nuevas voces sin duplicar los 899,0 MB del paquete compartido.
-- Prototipado de productos TTS en Go: integracion directa en servicios escritos en Go mediante ONNX Runtime, evitando un microservicio Python adicional.
+- Doblaje y locucion automatizada en escritorio: usar el paquete v4 con el vocoder HiFi-GAN y la voz de referencia incluida para generar narraciones en chino o ingles sin depender de servicios en la nube.
+- Asistentes locales sin Python: integrar los ONNX en una aplicacion Go con ONNX Runtime CUDA para leer respuestas de texto a voz en tiempo real en un ordenador de escritorio.
+- Prototipado de clonacion de voz: sustituir o anadir paquetes `voice-*` con audios `ref/` para experimentar con distintas voces manteniendo el paquete `shared-v4` comun.
+- Sistemas de accesibilidad: generar avisos hablados en aplicaciones locales con bajo requisito de dependencias, aprovechando la licencia MIT para redistribucion.
+- Investigacion en TTS: usar los ONNX exportados como referencia para medir latencia, throughput y calidad percibida de un pipeline GPT-SoVITS ejecutado en CUDA.
+- Integracion en kioscos o dispositivos con GPU: desplegar el pipeline en un equipo con GPU NVIDIA para producir anuncios pregrabados o respuestas habladas en tiempo real sin servidor Python intermedio.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia de diseno, el pipeline carga grafos ONNX de 899,0 MB (compartido) y 1063,3 MB (voz) con pesos GPT en FP16; se recomienda al menos 4 GB de VRAM para cargar ambos paquetes en FP16 sin cuantizar.
-- GPU recomendadas: NVIDIA con soporte CUDA, dado que la aplicacion usa ONNX Runtime CUDA como backend real-time; no se especifican modelos concretos.
-- GPU de consumo: no se confirma compatibilidad con GPU integradas ni con tarjetas sin CUDA; la ejecucion real-time declarada apunta a GPU NVIDIA.
-- Despliegue: la aplicacion oficial MamboTTS Live (Go + ONNX Runtime CUDA); no se mencionan vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia.
-- Latencia y throughput: no disponible; solo se declara el objetivo de tiempo real.
-- Almacenamiento: 2,1 GB de descarga mas el espacio de extraccion de ambos ZIP.
+- VRAM estimada: no disponible de forma oficial. El paquete completo (shared + voz) suma aproximadamente 1,9 GB comprimido y el repo 3,5 GB; una vez cargados los ONNX y los pesos FP16, el consumo tipico de un pipeline GPT-SoVITS de este tipo suele situarse en el entorno de 2-6 GB, pero el autor no publica cifras.
+- GPU recomendadas: el proyecto declara soporte de ONNX Runtime CUDA, lo que implica GPU NVIDIA con CUDA; no se enumeran modelos concretos.
+- GPU de consumo: no se confirma compatibilidad con GPU consumer (RTX 3060, 4070, 4090, etc.). Dado el uso de CUDA y el tamano de los pesos, es plausible en tarjetas NVIDIA modernas, pero no hay datos oficiales.
+- Opciones de despliegue: aplicacion de escritorio MamboTTS Live (Go + ONNX Runtime CUDA). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline TTS ONNX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Idiomas | Formato | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MamboTTS Live Models (v4 ONNX) | Pipeline GPT-SoVITS en ONNX para app nativa Go | zh, en | ONNX + ZIP + manifiesto | MIT | Hugging Face, ModelScope, HF-Mirror |
-| GPT-SoVITS | Proyecto base en Python para clonacion y TTS few-shot | zh, en (y otros segun configuracion) | PyTorch | MIT | GitHub y Hugging Face |
-| Piper | TTS ligero en C++ orientado a CPU | multiples voces por idioma | ONNX | MIT/otras segun voz | GitHub y Hugging Face |
-| F5-TTS | TTS de flujo de difusion en PyTorch | zh, en | PyTorch | MIT | GitHub y Hugging Face |
+| MamboTTS Live Models (v4 ONNX) | TTS tipo GPT-SoVITS | zh, en | MIT | ONNX + FP16 bin | Empaquetado para ONNX Runtime CUDA en app Go |
+| GPT-SoVITS (checkpoints originales) | TTS | multipropósito | MIT | PyTorch (.ckpt, .pth) | Requiere Python; este repositorio parece una exportacion ONNX del mismo enfoque |
+| Otros TTS ONNX (p. ej. VITS/Piper) | TTS ligero | varios | variable (a menudo MIT/Apache) | ONNX | Menor huella de disco y mayor simplicidad; sin clonacion de voz avanzada documentada |
 
-La comparativa es cualitativa porque no hay metricas publicadas para MamboTTS Live Models. Su diferenciacion frente a Piper es el pipeline con audio de referencia y GPT autoregresivo; frente a GPT-SoVITS, la ausencia de dependencias Python y el empaquetado con manifiesto verificable; frente a F5-TTS, la ausencia de difusion completa por muestra.
+Los datos de parametros, contexto y rendimiento de los modelos comparables no estan disponibles en la informacion proporcionada, por lo que la comparativa se limita a tipo, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- No hay informacion publicada sobre sesgos linguisticos, de genero o de locutor en la voz incluida.
-- Riesgo de alucinacion y de mala pronunciacion: un TTS condicionado por referencia puede inventar prosodia o audio no inteligible; no hay evaluaciones MOS ni de inteligibilidad publicadas.
-- Cobertura linguistica limitada a chino e ingles; el `lexicon/` y `symbols_v2.json` estan orientados a esos idiomas y el rendimiento en castellano no esta verificado.
-- Restricciones de licencia: el repositorio se declara MIT, pero los pesos derivados de GPT-SoVITS y el audio de referencia de la voz Manbo pueden tener condiciones propias que no se detallan; conviene verificar antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, y se creo el mismo dia de la consulta: no hay validacion independiente de la integridad ni del funcionamiento real de los ZIP.
-- Los hashes SHA-256 del README aparecen truncados, de modo que no sirven para verificacion manual.
-- Dependencia estricta de la aplicacion MamboTTS Live y de ONNX Runtime CUDA: no se documenta el esquema de entrada/salida de los grafos ONNX, lo que dificulta reutilizarlos fuera de esa aplicacion.
-- Es una unica voz publicada (Manbo) en un unico empaquetado v4; la escalabilidad a mas voces depende de disponer de nuevos paquetes con el mismo manifiesto.
+- Sesgos conocidos: no se documentan, pero un modelo entrenado en chino e ingles hereda los sesgos de sus corpus, especialmente en prosodia y lexico.
+- Riesgo de alucinacion: no aplica en el sentido de texto generativo; en TTS el riesgo se manifiesta como pronuncieincias erroneas o artefactos acusticos en texto fuera del dominio (nombres propios, siglas, idiomas no soportados).
+- Limitaciones de idioma: solo se declaran chino e ingles; no hay soporte documentado de castellano ni de otros idiomas.
+- Contexto: no se especifica longitud maxima de entrada; textos largos probablemente requieran segmentacion manual o automatizada.
+- Restricciones de licencia: MIT, sin restricciones comerciales aparentes. Son aplicables las condiciones de la licencia del proyecto MamboTTS Live y de las dependencias (ONNX Runtime, roberta, hifigan) que no se detallan en el repo.
+- Caveat de produccion: el repo declara 0 descargas y solo 2 likes; es un proyecto muy reciente y sin validacion externa. No hay benchmarks ni garantias de estabilidad. El despliegue depende de la aplicacion MamboTTS Live y de la importacion del manifiesto (`resource_manifest.json`) en el asistente de primer arranque.
+- El contenido de los ficheros no se verifica en la informacion disponible; los SHA-256 aparecen truncados en la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tony-all/MamboTTS-Live-Models
-- ModelScope: https://www.modelscope.cn/models/tony-all/MamboTTS-Live-Models
+- ModelScope: https://www.modelscope.cn/models/tonyall/MamboTTS-Live-Models
 - HF-Mirror (CN): https://hf-mirror.com/tony-all/MamboTTS-Live-Models
+- Paper: no disponible
+- Blog: no disponible
+- Repositorio de codigo: no disponible
+- Demo: no disponible

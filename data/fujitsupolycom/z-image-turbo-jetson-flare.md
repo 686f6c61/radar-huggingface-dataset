@@ -1,100 +1,100 @@
 # FujitsuPolycom/Z-Image-Turbo-Jetson-Flare
 
 ## Resumen
-Z-Image-Turbo-Jetson-Flare es un paquete de inferencia nativa para difusión de texto a imagen, derivado de `Tongyi-MAI/Z-Image-Turbo` (Apache 2.0) y publicado por FujitsuPolycom. No es un modelo entrenado desde cero, sino una conversión cuantizada y empaquetada para ejecutarse en `flare`, el runtime nativo de inferencia de NVIDIA Hyperflare. La cuantización aplicada es `Q4_0` con alineamiento de 16 bytes y grupos de 32, cubriendo el modelo de difusión (DiT), el codificador de texto Qwen3-4B y los embeddings de tokens.
 
-El objetivo principal es ejecutar generación de imágenes en una placa NVIDIA Jetson Orin Nano Super de 8 GB (arquitectura `ga10b`, `sm_87`), sin dependencias de Python ni PyTorch y sin memoria de intercambio (swap). El VAE AutoencoderKL se mantiene en `bfloat16` con decodificación por mosaicos (tiled) de 352 píxeles y solapamiento de 32 píxeles, permitiendo resolver 9 resoluciones predefinidas que van desde 512x512 hasta 1344x768 y 640x1408.
+Z-Image-Turbo-Jetson-Flare es una exportación cuantizada del modelo de difusión texto-a-imagen Tongyi-MAI/Z-Image-Turbo, preparada por FujitsuPolycom para el runtime nativo `flare` de NVIDIA en GPUs Jetson Orin (arquitectura `ga10b` / `sm_87`). El paquete convierte el modelo base en un núcleo de inferencia sin dependencias de Python ni de PyTorch, con pesos cuantizados en `Q4_G128` (W4A8 por grupos de 128 con recorte MSE) y kernels INT8 Tensor Core fusionados para la arquitectura SM87.
 
-Es relevante para desarrolladores que trabajan en edge AI y robótica embebida, donde el despliegue de modelos generativos es normalmente inviable por consumo de memoria. El paquete fija 6,26 GiB de memoria GPU y logra generar 512x512 en 22,7 segundos con 8 pasos, con 0 kB de swap sostenido en pruebas del autor.
+La relevancia de esta ficha radica en que demuestra la viabilidad de ejecutar un modelo de difusión completo (DiT, encoder de texto Qwen3-4B y VAE `AutoencoderKL`) en una Jetson Orin Nano de 8 GB con un presupuesto fijo de 5,72 GiB de memoria GPU y 0 kB de swap. El modelo hereda la licencia Apache 2.0 del base y soporta 9 resoluciones predefinidas con generación en 8 pasos.
 
-## Especificaciones técnicas
+El repo ocupa 11,2 GB, de los cuales el núcleo en disco ocupa 5,1 GiB (4,97 GiB de pesos empaquetados más 61,6 MiB de artefactos de despliegue), y se distribuye bajo la librería `flare` con etiquetado `text-to-image`.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión latente (DiT) para texto a imagen, cuantizado sobre runtime `flare`; codificador de texto Qwen3-4B y VAE `AutoencoderKL` en `bfloat16` |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (máximo de 512 tokens de texto) |
-| Tipos de cuantización | `Q4_0` (grupo 32, alineado a 16 bytes, `hyperflare_q4_0_aligned_v1`); VAE en `bfloat16` |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor nativo `flare` (`kernels.safetensors` de 1,2 MiB, `graphs.safetensors` de 864 KiB, pesos principales de 5,4 GiB); no se distribuye en GGUF ni safetensors estándar de Hugging Face |
+| Arquitectura | Difusión DiT (base: Tongyi-MAI/Z-Image-Turbo) con encoder de texto Qwen3-4B y VAE AutoencoderKL; cuantización W4A8 `Q4_G128` en DiT y encoder de texto, `Q4_0` en `embed_tokens` |
+| Parametros totales | No disponible (dato no publicado en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens de texto máximo; secuencias de imagen con atencion para `S >= 4096` via SageAttention v1 |
+| Tipos de cuantizacion | `Q4_G128` (group-128 MSE-clipped W4A8, GEMM INT8 `IMMA.16832.S8.S8` fusionado), `Q4_0` (`embed_tokens`), `bfloat16` (VAE decoder) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors empaquetados para el runtime `flare` (`kernels.safetensors` 1,32 MiB, `graphs.safetensors` 1,22 MiB) |
 
 ## Arquitectura y entrenamiento
-El modelo base es `Tongyi-MAI/Z-Image-Turbo`, un generador de texto a imagen con arquitectura de transformador de difusión (DiT) que opera en espacio latente y está optimizado para inferencia con 8 pasos. FujitsuPolycom no ha entrenado el modelo, sino que ha realizado una exportación con el comando `ignition-diffusion export z-image-turbo-q4-sm87`, aplicando cuantización `Q4_0` al DiT, al codificador de texto Qwen3-4B y a `embed_tokens`, y manteniendo el VAE decodificador en `bfloat16`.
 
-El empaquetado captura 20 grafos CUDA estáticos (7 de eliminación de ruido, 9 de decodificación y 4 de codificación) y 143 kernels, lo que reduce llamadas de compilación en tiempo de ejecución (`nvcc`) a cero. Las resoluciones soportadas se compilan estáticamente: 512x512, 768x768, 1024x1024, 1280x720, 720x1280, 1344x768, 768x1344, 640x1408 y 1344x576. El decodificador VAE utiliza un trazado de 44 latentes con forma estática de 352 píxeles y solapamiento de 32 píxeles para evitar costuras entre mosaicos.
+El modelo es una exportación cuantizada de Tongyi-MAI/Z-Image-Turbo: un modelo de difusión con backbone DiT (Diffusion Transformer) que incorpora un encoder de texto Qwen3-4B y un VAE `AutoencoderKL` en `bfloat16`. La exportación introduce dos optimizaciones específicas para SM87: por un lado, cuantización `Q4_G128` con cuantización de activaciones INT8 compartida por fila entre QKV y entre las puertas FFN (`gate`/`up`), lo que reduce el tráfico de memoria y permite usar kernels INT8 Tensor Core `IMMA.16832.S8.S8`; por otro, usa `SageAttention` v1 (`HEAD_DIM=128`, INT8 en QK y BF16 en V) para secuencias sin máscara de longitud `S >= 4096`, y SDPA en BF16 para secuencias más cortas.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO. Esas decisiones pertenecen al modelo base y no están documentadas en la model card disponible.
+El VAE decodifica con tiled decoding de formas estáticas de 32 latentes (`256px`) y solapamiento de `64px`, con 9 formas de salida predefinidas (cuadradas 512/768/1024, desktop 1280x720 y 1344x768, ultrawide 1344x576, teléfono 720x1280, 768x1344 y 640x1408). El modelo ejecuta generación en 8 pasos (rango 1..8) con 512 tokens de texto máximos. La exportación captura 20 grafos CUDA estáticos (7 de denoise, 9 de decode, 4 de encode) y 137 kernels distribuidos en 69 módulos. No se han publicado en la model card datos sobre tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO del modelo base.
 
 ## Capacidades
-- Generación de imágenes de texto a imagen en 9 resoluciones predefinidas, incluyendo cuadrado (1:1), escritorio (16:9), ultrapanorámico (21:9) y móvil (9:16 y 9:20).
-- Inferencia en 8 pasos o menos (rango 1 a 8), con un máximo de 512 tokens de texto de entrada.
-- Ejecución nativa sin Python ni PyTorch, con cero dependencias de runtime aparte del binario `flare`.
-- Servidor HTTP compatible con la API `/v1/images/generations`, incluyendo respuesta en `b64_json`.
-- Generación determinista con semilla (`seed` configurable).
-- Ajuste de formato de salida: el ejemplo de la model card usa `1344x768` y 8 pasos por defecto.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades de visión o audio.
-- No hay información sobre ajuste por idioma ni sobre el comportamiento multilingüe del prompt.
+
+- Generación de imágenes texto-a-imagen en 8 pasos (rango configurable 1..8).
+- Soporte de 9 resoluciones integradas: cuadradas (512x512, 768x768, 1024x1024), escritorio 16:9 (1280x720, 1344x768), ultrawide 21:9 (1344x576) y móvil 9:16 / 9:20 (720x1280, 768x1344, 640x1408).
+- Decodificación VAE por mosaicos con solapamiento para reducir picos de memoria.
+- Atención acelerada SageAttention v1 en SM87 para secuencias largas (`S >= 4096`) y SDPA BF16 para secuencias cortas.
+- Ejecución sin dependencias de Python ni PyTorch en tiempo de inferencia (`flare` nativo).
+- Servidor HTTP compatible con el endpoint `/v1/images/generations` y respuesta en `b64_json`.
+- Gestión de memoria GPU fija (5,72 GiB) con `--memory-limit 1.0` y sin swap.
+- No dispone de soporte documentado de tool calling, agentes, visión de entrada, audio ni razonamiento multi-paso.
 
 ## Casos de uso
-- Generación de fondos de pantalla en dispositivos edge: usar la resolución `1344x768` o `640x1408` directamente bajo demanda desde un Jetson Orin Nano integrado en un kiosco o panel industrial, con latencias de 69,7 s y 60,6 s respectivamente según la model card.
-- Prototipado visual en robótica embebida: genera ilustraciones o texturas de calibración sin salir del dispositivo, útil en escenarios sin conectividad a un servidor GPU externo.
-- Producción de imágenes para asistentes de voz/chat embebidos: una placa Orin puede atender peticiones de imagen desde un frontend local mediante el endpoint HTTP `/v1/images/generations` con `b64_json`, integrando un flujo de texto e imagen en un único dispositivo.
-- Investigación en edge AI: banco de pruebas reproducible para evaluar cuantización `Q4_0` en difusión, con métricas de vientre de swap y memoria GPU documentadas (6,26 GiB fijos, 0 kB de `VmSwap`).
-- Generación de miniaturas y variantes de ilustración para catálogos con privacidad de datos: las imágenes se generan en el propio dispositivo, sin enviar prompts a servicios externos.
-- Pruebas de regresión de pipelines de difusión en CI: el binario `flare` y la suscripción del publisher `FujitsuPolycom` permiten validar resoluciones y tiempos por build sobre Jetson sin contenedores Python.
-- Generación de contenido para paneles publicitarios locales o cartelería dinámica: la salida en 21:9 (`1344x576`) encaja con pantallas de formato panorámico.
+
+- Generación de fondos de escritorio personalizados en 16:9 (1280x720, 1344x768): el modelo produce imágenes a 8 pasos en aproximadamente 56 s en Orin Nano Super y soporta prompts descriptivos de hasta 512 tokens.
+- Creación de wallpapers ultrawide 21:9 (1344x576) para monitores panorámicos, aprovechando la resolución precalculada sin recompilación.
+- Generación de fondos para móviles (720x1280, 768x1344, 640x1408) en el propio dispositivo Jetson, útil en aplicaciones de personalización con presupuesto de 5,72 GiB de VRAM.
+- Prototipado offline de pipelines de texto-a-imagen en entornos sin conectividad, usando un Jetson Orin Nano Super como nodo de inferencia local.
+- Aplicaciones de cartelería y activos gráficos rápidos: la generación en 8 pasos con 512 tokens permite iterar en menos de un minuto por imagen a 1024x1024.
+- Servicio de API de generación de imágenes en red local: el endpoint `/v1/images/generations` permite integrar el modelo en un backend HTTP servido desde `flare --host 0.0.0.0 --port 8080`.
+- Evaluación de cuantización W4A8 y kernels INT8 en GPUs SM87: útil como banco de pruebas para comparar calidad y tiempos frente a la versión `Q4_0`.
+- Despliegue en entornos de borde con 32 GB o 64 GB AGX Orin para mayor margen de memoria usando el mismo artefacto.
 
 ## Benchmarks y rendimiento
-La model card publica mediciones propias de tiempo de pared y memoria en un Jetson Orin Nano Super de 8 GB (`SM87`, 8 SMs, perfil `MAXN_SUPER`, 8 pasos, `CmaTotal=16 MiB`):
 
-| Resolución | Categoría | Tiempo (8 pasos) | VmSwap estable |
+| Resolucion | Categoria | Tiempo de pared (8 pasos) | Swap estable (`VmSwap`) |
 |---|---|---:|---:|
-| 512x512 | Cuadrado (rápida) | 22,7 s | 0 kB |
-| 768x768 | Cuadrado | 41,5 s | 0 kB |
-| 1024x1024 | Cuadrado HD | 70,2 s | 0 kB |
-| 640x1408 | Móvil 9:20 | 60,6 s | 0 kB |
-| 1344x768 | Escritorio 16:9 | 69,7 s | 0 kB |
+| 512x512 | Cuadrada (rapida) | 16,30 s (1,39x frente a v1 `Q4_0`) | 0 kB |
+| 1024x1024 | Cuadrada HD | 56,11 s (1,25x frente a v1 `Q4_0`) | 0 kB |
+| 1344x768 | Escritorio 16:9 | 56,36 s (1,24x frente a v1: 69,67 s) | 0 kB |
 
-Datos adicionales: arranque en frío hasta HTTP 200 en 6,3 s; memoria GPU fija de 6,26 GiB; `MemAvailable` de 91 MiB tras el arranque y 109 MiB en estado estacionario tras generar; 0 llamadas JIT `nvcc`.
+Medido en Jetson Orin Nano Super 8 GB (`SM87`, 8 SMs, `MAXN_SUPER`, `flare run` 0ee77488b, `--memory-limit 1.0`, 8 pasos, `CmaTotal=16 MiB`). Arranque en frío hasta HTTP 200: 6,55 s. Memoria GPU fija: 5,72 GiB (553 MiB menos que v1 `Q4_0` con 6,26 GiB); 204 MiB de `MemAvailable` en estado estacionario tras generaciones; 0 llamadas JIT a `nvcc`.
 
-No se han publicado resultados de benchmarks estándar (FID, CLIP score, MMLU, HumanEval u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, FID, CLIP Score u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/unified memory: 6,26 GiB de memoria GPU fija en el modo exportado para Orin Nano Super 8 GB. No hay datos de consumo en otras plataformas.
-- GPU objetivo: NVIDIA Jetson Orin Nano 8 GB (`ga10b`, `sm_87`); también funciona en Jetson AGX Orin de 32 GB y 64 GB con JetPack estándar, según la model card.
-- No cabe en GPUs de consumo convencionales (RTX 4090, etc.) en esta exportación: los grafos CUDA y los kernels están compilados explícitamente para `sm_87`.
-- Almacenamiento: NVMe local con 5,5 GiB de descarga (5,4 GiB de pesos más 22 MiB de artefactos).
-- Software: runtime `flare` de NVIDIA Hyperflare (commit `0ee77488b` o posterior con soporte de difusión). Se recomienda imagen `local-inference-lab/jetson-orin-slim` con `CmaTotal=16 MiB`; perfil `MAXN_SUPER` de 25 W.
-- Despliegue: `flare run FujitsuPolycom/Z-Image-Turbo-Jetson-Flare@ga10b --host 0.0.0.0 --port 8080 --memory-limit 1.0`. Antes del arranque se recomienda vaciar las cachés de página del kernel (`drop_caches`).
-- Throughput y latencia: ver tabla de benchmarks; no se dispone de mediciones alternativas en otras GPUs.
+
+- VRAM estimada para inferencia: 5,72 GiB de memoria GPU fija en Jetson Orin Nano 8 GB con `--memory-limit 1.0`; 0 kB de swap en estado estacionario.
+- GPU recomendadas: NVIDIA Jetson Orin Nano 8 GB (`SM87` / `ga10b`, 8 SMs), preferiblemente en modo Orin Nano Super 25W `MAXN_SUPER`; también funciona en AGX Orin de 32 GB o 64 GB con JetPack estándar.
+- Almacenamiento: SSD NVMe local con 5,1 GiB de descarga (4,97 GiB de pesos empaquetados + 61,6 MiB de artefactos).
+- Entorno de sistema: imagen `local-inference-lab/jetson-orin-slim` con `CmaTotal=16 MiB` para liberar RAM unificada; ejecutar `sudo sh -c 'sync && echo 3 > /proc/sys/vm/drop_caches'` antes de lanzar en Orin Nano de 8 GB.
+- Opciones de despliegue: runtime nativo `flare` (commit 0ee77488b o posterior con soporte de difusión), pasando `@ga10b` explícitamente hasta que la autodetección NVML de GPU Tegra llegue a `flare` estándar.
+- Latencia y throughput: 16,30 s a 512x512; 56,11 s a 1024x1024 y 56,36 s a 1344x768 (8 pasos, `TP=1`, `C=1`). Arranque en frío hasta HTTP 200: 6,55 s.
+- No se documenta funcionamiento en GPUs de consumo tipo RTX 4090 ni en A100/H100; el artefacto está empaquetado específicamente para `sm_87`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Z-Image-Turbo-Jetson-Flare | no disponible | 512 tokens de texto | 22,7–70,2 s en Orin Nano Super 8 GB (8 pasos) | Apache 2.0 | Hugging Face, formato `flare` |
-| Tongyi-MAI/Z-Image-Turbo (base) | no disponible | no disponible | no disponible aquí | Apache 2.0 | Hugging Face, formato original |
-| Otros modelos de texto a imagen cuantizados para edge (p. ej. SDXL/SD1.5 en GGUF) | no disponible | varía | no disponible | varía | varía |
+No disponible. La model card no aporta datos de modelos comparables de difusión en Jetson Orin; la única referencia interna es la versión anterior v1 `Q4_0`, con 6,26 GiB de memoria GPU fija y tiempos de 512x512 y 1024x1024 de referencia (1,39x y 1,25x más lentos respectivamente) frente a este `Q4_G128`.
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas en el mismo hardware; los únicos números publicados son los de este paquete.
+| Modelo | Memoria GPU fija | 1024x1024 (8 pasos) | Licencia |
+|---|---:|---:|---|
+| Z-Image-Turbo-Jetson-Flare `Q4_G128` | 5,72 GiB | 56,11 s | Apache-2.0 |
+| Z-Image-Turbo v1 `Q4_0` | 6,26 GiB | referencia (x1,25) | Apache-2.0 |
 
 ## Limitaciones y advertencias
-- Paquete altamente especializado: los grafos CUDA y los kernels están compilados para `sm_87` (`ga10b`). No se puede ejecutar directamente en GPUs NVIDIA de escritorio ni en otras arquitecturas sin una nueva exportación.
-- Resoluciones cerradas: solo las 9 formas precompiladas; las peticiones fuera de esa lista no están soportadas por el export.
-- Límite de 512 tokens de texto de entrada.
-- Sin documentación sobre idiomas soportados, sesgos, alucinación visual ni calidad artística más allá del ejemplo de la model card.
-- No dispone de benchmarks estándar (FID, CLIP); el rendimiento publicado es únicamente de latencia y memoria.
-- Dependencia de `flare` (Hyperflare): la detección automática de GPU Tegra por NVML no está todavía en la versión estándar, por lo que hay que pasar `@ga10b` explícitamente.
-- En Orin Nano 8 GB se recomienda vaciar cachés de página y usar la imagen `jetson-orin-slim` con `CmaTotal=16 MiB`; sin ellas no se garantiza la memoria disponible documentada.
-- Licencia Apache 2.0 del modelo base: uso comercial permitido con atribución al autor original y a Tongyi-MAI según los términos Apache 2.0. El publisher `FujitsuPolycom` firma el paquete (`publisher.json`).
-- Los datos de rendimiento son mediciones del autor; no han sido verificados por terceros.
+
+- Sin datos publicados de sesgos, idiomas soportados ni evaluación de calidad de imagen; el campo de idiomas figura como no disponible.
+- Riesgo de alucinación de contenido visual y artefactos propios de la generación a 8 pasos: la calidad depende fuertemente del prompt y del seed.
+- Contexto de texto limitado a 512 tokens: prompts largos o muy detallados se truncarán.
+- La cuantización W4A8 `Q4_G128` y la atención SageAttention INT8 pueden introducir degradación de calidad frente al modelo base en BF16; no se aportan métricas de fidelidad (FID, CLIP Score) para cuantificar el impacto.
+- Restricciones de hardware: empaquetado exclusivamente para `sm_87` / `ga10b`; no hay garantía de ejecución en otras GPUs o en CUDA de sobremesa sin reexportar.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base (Tongyi-MAI/Z-Image-Turbo) y el runtime deben cumplir sus respectivas condiciones; el artefacto está firmado por el publicador `FujitsuPolycom` (`publisher.json`).
+- En Orin Nano de 8 GB es necesario vaciar la caché de páginas del kernel antes de arrancar y usar la imagen `jetson-orin-slim` con `CmaTotal=16 MiB`; sin estos ajustes el despliegue puede fallar por falta de memoria unificada.
+- Dependencia de un commit concreto de `flare` (0ee77488b o posterior) y de pasar `@ga10b` manualmente en el lanzamiento.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/FujitsuPolycom/Z-Image-Turbo-Jetson-Flare
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Organización Tongyi-MAI: https://huggingface.co/Tongyi-MAI
-- Runtime NVIDIA Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- Imagen Jetson Orin slim: https://github.com/local-inference-lab/jetson-orin-slim
-- Perfil del publisher: https://huggingface.co/FujitsuPolycom
+- Perfil del autor Tongyi-MAI: https://huggingface.co/Tongyi-MAI
+- Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
+- Imagen Jetson slim: https://github.com/local-inference-lab/jetson-orin-slim

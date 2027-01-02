@@ -2,104 +2,115 @@
 
 ## Resumen
 
-Phonon-2 es un modelo de reconocimiento automatico del habla (ASR) para ingles desarrollado por FermionResearch, derivado por cuantizacion del modelo NVIDIA parakeet-tdt-0.6b-v3. Su propuesta central es la eficiencia extrema: con una descarga de 164 MB (frente a los 2.508 MB del modelo base en precision completa) alcanza un error de palabra medio del 5,21 % en los siete conjuntos en ingles del Open ASR Leaderboard, manteniendo practicamente la precision del original.
+Phonon-2 es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por FermionResearch, obtenido mediante cuantización del modelo base `nvidia/parakeet-tdt-0.6b-v3` de NVIDIA. Su objetivo es ofrecer precisión cercana al modelo original —del que hereda el tokenizador y las convenciones de salida (puntuación, mayúsculas y numerales)— con una huella de descarga de 158 MB, unas 15 veces menor que la de los 2.508 MB del modelo base. Emplea la arquitectura Parakeet TDT (transducer con predictor de duración, `parakeet_tdt_five_value` como aparece en los tags) y se distribuye como pesos MLX para Apple Silicon.
 
-El modelo emplea la arquitectura Parakeet TDT (Token-and-Duration Transducer) de NVIDIA, con 0,6 mil millones de parametros, adaptada para ejecucion en el ecosistema MLX de Apple Silicon y tambien distribuida en variantes Core ML, CPU para Linux/Windows y Android arm64. Esta orientado a transcripcion en dispositivo (on-device) y a despliegues de alto rendimiento en servidor.
-
-Es relevante ahora porque demuestra que una cuantizacion agresiva bien ejecutada puede reducir el peso del modelo unas 15 veces sin sacrificar de forma significativa la calidad ASR, lo que habilita dictado y transcripcion local en hardware de consumo con latencias muy bajas (174x tiempo real en un MacBook Air con M5).
+Su relevancia actual radica en el equilibrio entre tamaño y calidad: en los siete conjuntos ingleses del Open ASR Leaderboard promedia un 5,21 % de WER, frente al 4,96 % del modelo base de 2,5 GB. En transcripción en tres tiempos reporta unas 174 veces el tiempo real en un MacBook Air con M5, 143 veces en ocho núcleos Zen 5 (16 vCPU) y 6.680 veces en una H100 con lotes de 128. Es, además, el modelo que integra la aplicación de dictado Detta para macOS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parakeet TDT (Token-and-Duration Transducer), derivada de nvidia/parakeet-tdt-0.6b-v3 |
-| Parametros totales | 0,6 mil millones (modelo base); el artefacto cuantizado ocupa 164 MB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantizacion propietaria del autor (formato MLX); variantes Core ML y CPU; niveles concretos no disponibles |
-| Idiomas soportados | Ingles (en) |
-| Licencia | CC-BY-4.0 (pesos); codigo de linea de comandos y repositorio Apache 2.0 |
-| Formato de pesos | MLX (libreria mlx); variantes Core ML y librerias CPU para Android/Linux/Windows |
+| Arquitectura | Parakeet TDT (transducer con predictor de duracion); tag `parakeet_tdt_five_value` |
+| Parametros totales | 0,6 B en el modelo base `nvidia/parakeet-tdt-0.6b-v3` (no disponible el numero de parametros tras la cuantizacion) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo ASR; no se documenta ventana de audio maxima) |
+| Tipos de cuantizacion | Cuantizacion MLX, con descarga de 158 MB frente a 2.508 MB del modelo base (no se detalla el esquema ni el numero de bits) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | CC-BY-4.0 (pesos); el codigo de la CLI y del repositorio es Apache 2.0 |
+| Formato de pesos | MLX; existe cesion Core ML para Neural Engine y bibliotecas nativas para Android |
 
 ## Arquitectura y entrenamiento
 
-Phonon-2 no es un modelo entrenado desde cero, sino una cuantizacion del transducer Parakeet TDT 0.6B v3 de NVIDIA. La arquitectura TDT combina un encoder acustico con un decoder transducer que predice conjuntamente tokens y duraciones, lo que permite emision variable en el tiempo y buena eficiencia en transcripcion. El tokenizer y las convenciones de salida (puntuacion, mayusculas, numerales) son los del modelo original.
+Phonon-2 parte del modelo base NVIDIA Parakeet TDT 0.6B v3 y lo cuantiza para el runtime MLX de Apple. La arquitectura es un transducer TDT, que combina un codificador acustico con un predictor de red de prediccion y una red de duracion conjunta para emitir tokens en tiempo discreto, lo que reduce la longitud de las secuencias generadas frente a un decoder autorregresivo clasico. La cuantizacion es el cambio principal respecto al base: reduce la descarga de 2.508 MB a 158 MB, aproximadamente un 94 % menos, y el modelo resultante conserva el tokenizador y las convenciones de salida del original.
 
-No se dispone de informacion sobre el proceso de cuantizacion (calibracion, dataset, numero de bits) ni sobre datos de entrenamiento adicionales. El modelo base fue entrenado por NVIDIA; FermionResearch documenta los cambios en el fichero NOTICE del repositorio. La innovacion principal es la relacion tamano/precision: 164 MB con un WER medio de 5,21 % frente a 4,96 % del modelo completo de 2.508 MB.
+La model card no documenta datos de entrenamiento propios (el modelo es derivado por cuantizacion, no reentrenado), ni el numero de tokens, la composicion del dataset o el uso de RLHF/DPO. Tampoco se indica el detalle del procedimiento de cuantizacion. El archivo `NOTICE` del repositorio enumera los cambios realizados sobre el modelo de NVIDIA, y la evaluación se publica con conjuntos del Open ASR Leaderboard.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en ingles con puntuacion, mayusculas y numerales.
-- Salida con marcas de tiempo por palabra mediante la opcion `--json`.
-- Ejecucion en dispositivo en Apple Silicon (MLX), Neural Engine (Core ML), CPU x86-64 y Arm, y Android arm64-v8a (API 26+).
-- Despliegue en servidor con Docker sobre CPU y GPU CUDA.
-- Procesamiento por lotes de alto rendimiento (hasta 6.680x tiempo real en una H100 con lotes de 128).
-- No se documentan capacidades de traduccion, diarizacion, tool calling ni agentes.
+- Transcripcion de voz a texto offline para ingles, con la puntuacion, las mayusculas y los numerales heredados del modelo base.
+- Salida con marcas temporales por palabra mediante la opcion `--json` de la CLI, que anade inicio y fin a cada palabra.
+- Ejecucion local en Apple Silicon (MLX) y, segun la model card, tambien con motor CPU (Linux x86-64 y Arm, Windows, Macs con Intel) y con GPU CUDA mediante imagenes Docker.
+- Despliegue en Core ML explotando la Neural Engine mediante el repo `FermionResearch/Phonon-2-CoreML`.
+- Bibliotecas nativas para Android (arm64-v8a, API 26+) con cabecera C y nota sobre la secuencia de llamada.
+- Procesamiento por lotes de alto rendimiento en GPU (la model card cita lotes de 128 y 6.680x tiempo real en una H100).
+- No se documentan capacidades de tool calling, function calling, razonamiento en varios pasos, vision, audio generativo ni modo de pensamiento.
 
 ## Casos de uso
 
-- Dictado en Mac: integrado en la aplicacion Detta de FermionResearch, permite transcripcion local en tiempo real sin enviar audio a la nube, gracias a su tamano de 164 MB y su velocidad en Apple Silicon.
-- Transcripcion de reuniones: obtiene 9,37 % de WER en AMI, ligeramente mejor que el modelo base (9,42 %), lo que lo hace adecuado para actas y resumenes de reuniones en ingles.
-- Subtitulado y postproduccion: la salida JSON con tiempos de inicio y fin por palabra facilita la generacion de subtitulos sincronizados en pipelines de video.
-- Procesamiento masivo por lotes: en una H100 procesa audio a 6.680x tiempo real, util para indexar archivos de audio historicos o transcripciones a gran escala.
-- Aplicaciones moviles Android: las librerias CPU arm64 permiten ASR offline en dispositivos moviles sin conexion.
-- Servicios de atencion al cliente: transcripcion de llamadas en tiempo real en servidores CPU (143x tiempo real en 8 nucleos Zen 5) para analitica y cumplimiento.
-- Investigacion en ASR eficiente: referencia para estudiar el impacto de la cuantizacion en transducers.
+- Dictado en escritorio: la propia aplicacion Detta de FermionResearch lo integra en macOS; el modelo ocupa 158 MB y puede ejecutarse en Apple Silicon via MLX, lo que encaja en un flujo de dictado permanente con consumo de memoria bajo.
+- Transcripcion de reuniones en on-premise: el modelo transcribe en muy poco tiempo por minuto de audio (174x tiempo real en M5 y 143x en 8 nucleos Zen 5) y permite procesar grabaciones de conferencias o actas sin enviar audio a terceros.
+- Transcribe por lotes de ficheros en servidor: los datos de 6.680x tiempo real en una H100 con lotes de 128 indican que una sola GPU puede procesar corpus de audio muy grandes (investigacion, medios, contacto con el cliente) en horas.
+- Aplicaciones moviles sin nube: las bibliotecas para Android arm64-v8a permiten transcripcion offline en dispositivos con API 26+, util para notas de voz sin conexion y para casos con requisitos de privacidad.
+- Control por voz y accesibilidad: la salida con puntuacion y marcas temporales por palabra facilita subtitulado y comandos hablando con latencia baja en portatil.
+- Pipelines de transcripcion sobre CPU: las imagenes Docker `phonon-cpu` y el motor CPU permiten desplegar en servidores sin GPU o en Macs con Intel, con el mismo modelo de 158 MB.
+- Alineacion y transcripcion de corpus para entrenamiento de modelos de habla: la salida JSON con tiempos permite anotar y sincronizar datos de audio de forma masiva.
 
 ## Benchmarks y rendimiento
 
-Resultados de WER (%) en el Open ASR Leaderboard (menor es mejor):
+Resultados publicados en la model card sobre los conjuntos del Open ASR Leaderboard (WER en porcentaje, menor es mejor):
 
 | Modelo | Descarga | LS clean | LS other | AMI | Earnings-22 | GigaSpeech | SPGISpeech | VoxPopuli | Media |
-|---|---|---|---|---|---|---|---|---|---|
-| Phonon-2 | 164 MB | 1,72 | 3,92 | 9,37 | 6,96 | 8,35 | 3,70 | 2,46 | 5,21 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Phonon-2 | 158 MB | 1,72 | 3,92 | 9,37 | 6,96 | 8,35 | 3,70 | 2,46 | 5,21 |
 | Parakeet TDT 0.6B v3 (base) | 2.508 MB | 1,52 | 3,13 | 9,42 | 5,85 | 7,99 | 3,63 | 3,19 | 4,96 |
 | Parakeet Redux | 178 MB | 1,94 | 4,35 | 9,16 | 7,90 | 8,62 | 4,01 | 3,87 | 5,69 |
 | Phonon-1 | 415 MB | 2,11 | 5,03 | 10,31 | 12,34 | 8,73 | 3,67 | 3,73 | 6,56 |
 | Canary 180M Flash | 737 MB | 1,52 | 3,42 | 12,09 | 8,33 | 8,87 | 2,04 | 3,57 | 5,69 |
-| Voxtral Mini 4B Realtime | ~8.000 MB | 1,62 | 4,94 | 13,34 | 9,31 | 8,80 | 2,23 | 2,60 | 6,12 |
+| Voxtral Mini 4B Realtime | aproximadamente 8.000 MB | 1,62 | 4,94 | 13,34 | 9,31 | 8,80 | 2,23 | 2,60 | 6,12 |
 | Whisper large-v3-turbo | 1.618 MB | 2,13 | 3,71 | 13,88 | 8,09 | 8,47 | 2,79 | 7,02 | 6,58 |
 | Nemotron 3.5 ASR Streaming 0.6B | 2.368 MB | 2,83 | 6,79 | 13,43 | 15,30 | 9,86 | 3,27 | 4,24 | 7,96 |
 
-Rendimiento declarado: 174x tiempo real en MacBook Air M5, 143x en 8 nucleos Zen 5 (16 vCPU) y 6.680x en una H100 con lotes de 128.
+Las filas marcadas con daga en la model card proceden del Open ASR Leaderboard; las demas se reevaluaron con su codigo sobre los conjuntos de test completos. El tamano de Voxtral se estima a 16 bits segun su numero de parametros.
+
+| Rendimiento en transcripcion | Valor |
+|---|---|
+| MacBook Air M5 | aproximadamente 174x tiempo real (1 hora de audio en unos 20 s) |
+| 8 nucleos Zen 5 (16 vCPU) | 143x |
+| Una H100, lotes de 128 | 6.680x |
+
+No hay en la informacion proporcionada otros benchmarks de generacion de texto, codigo o matematicas, que no son aplicables a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el artefacto pesa 164 MB, por lo que cabe en practicamente cualquier dispositivo; la RAM de trabajo depende del buffer de audio y del lote.
-- Apple Silicon: ejecucion nativa via MLX (MacBook Air M5 a 174x tiempo real) y via Core ML en el Neural Engine.
-- CPU: funciona en x86-64 y Arm en Linux y Windows; 143x tiempo real en 8 nucleos Zen 5.
-- GPU: soporte CUDA mediante contenedor Docker `phonon-cuda`; 6.680x tiempo real en H100 con lotes de 128. No se documentan requisitos minimos de VRAM.
-- Movil: Android arm64-v8a (API 26+) con librerias CPU.
-- Despliegue: paquete `fermion-research` (PyPI), linea de comandos `phonon`/`fermion`, servidor documentado, imagenes Docker `phonon-cpu` y `phonon-cuda`.
-- Latencia y throughput: los valores anteriores; no se publican latencias por segmento individual.
+- Huella del modelo: 158 MB de descarga, lo que permite inferencia en un rango de memoria muy bajo; la model card no desglosa la VRAM pico.
+- Apple Silicon: ejecucion nativa via MLX; funciona en ordenador portatil tensa (MacBook Air M5) a 174x tiempo real. Variante Core ML para Neural Engine disponible en repositorio aparte.
+- CPU: ocho nucleos Zen 5 (16 vCPU) alcanzan 143x tiempo real; tambien hay motor CPU para Linux x86-64 y Arm, Windows y Macs con Intel.
+- GPU: con una H100 y lotes de 128 se citan 6.680x tiempo real. La model card no detalla requisitos de VRAM para CUDA.
+- Despliegue: paquete Python `fermion-research` (extra `[mlx]` para Apple Silicon, `[speech]` para el motor CPU), CLI `phonon transcribe` / `fermion transcribe`, imagenes Docker `phonon-cpu:2.0.7` y `phonon-cuda:1.0.6`, librerias Android arm64-v8a.
+- No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no resultan de aplicacion a esta arquitectura ASR en formato MLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Descarga | WER medio | Idiomas | Licencia |
-|---|---|---|---|---|---|
-| Phonon-2 | 0,6 B (cuantizado) | 164 MB | 5,21 | en | CC-BY-4.0 |
-| Parakeet TDT 0.6B v3 | 0,6 B | 2.508 MB | 4,96 | en | CC-BY-4.0 |
-| Whisper large-v3-turbo | ~0,8 B | 1.618 MB | 6,58 | multilingue | MIT/Apache (segun variante) |
-| Canary 180M Flash | 0,18 B | 737 MB | 5,69 | en | no disponible en esta ficha |
+| Modelo | Descarga | WER medio | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| Phonon-2 | 158 MB | 5,21 | CC-BY-4.0 (pesos) | HF, CLI Python, Docker, Android, Core ML |
+| Parakeet TDT 0.6B v3 | 2.508 MB | 4,96 | CC-BY-4.0 | NVIDIA (modelo base de Phonon-2) |
+| Parakeet Redux | 178 MB | 5,69 | no disponible en la informacion proporcionada | no disponible |
+| Whisper large-v3-turbo | 1.618 MB | 6,58 | no disponible en la informacion proporcionada | no disponible |
+| Canary 180M Flash | 737 MB | 5,69 | no disponible en la informacion proporcionada | no disponible |
 
-Phonon-2 ofrece la mejor relacion entre tamano y precision de la tabla, con la salvedad de estar limitado al ingles y de heredar las convenciones del modelo de NVIDIA.
+Frente a estos rivales, Phonon-2 es el que menor descarga exige (158 MB) y el unico cuyo runtime nativo documentado es MLX, con extensiones a Core ML, Android y Docker. El modelo base de NVIDIA es mas preciso de media (4,96 frente a 5,21), pero ocupa 15 veces mas. Phonon-2 mejora ademas a Parakeet Redux en casi todos los conjuntos salvo AMI, y supera a Whisper large-v3-turbo en WER medio pese a ocupar un 90 % menos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues.
-- La precision es ligeramente inferior al modelo base en la mayoria de conjuntos (5,21 % frente a 4,96 % de media), con mayor degradacion en Earnings-22 y LS other.
-- No se documentan sesgos especificos; al derivar de un modelo de NVIDIA, hereda los sesgos de sus datos de entrenamiento.
-- Riesgo de alucinacion y errores en audio con ruido, acentos no representados o vocabulario tecnico.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; el codigo de la CLI y del repositorio es Apache 2.0.
-- El proceso de cuantizacion no esta documentado en detalle, lo que dificulta reproducir o auditar el artefacto.
-- La longitud de contexto de audio no esta especificada; conviene validar en produccion con grabaciones largas.
+- Solo soporta ingles; no hay datos de otros idiomas.
+- Al estar cuantizado, pierde precision en algunos conjuntos: peor WER que el base en LS clean, LS other, Earnings-22, GigaSpeech y SPGISpeech; solo mejora en VoxPopuli (2,46 frente a 3,19) y AMI (9,37 frente a 9,42).
+- No se documenta la longitud maxima de audio por peticion ni si la salida se trunca o segmenta en audios largos.
+- La licencia CC-BY-4.0 exige atribucion; el codigo de la CLI y del repositorio es Apache 2.0, pero los pesos conservan la licencia del modelo base.
+- El `NOTICE` recoge los cambios sobre el modelo de NVIDIA; conviene leerlo antes de redistribuir.
+- La salida depende de las convenciones del modelo original (puntuacion, mayusculas y numerales) y puede necesitar normalizacion posterior en algunos pipelines.
+- El modelo esta ligado a runtimes concretos (MLX, Core ML, motor CPU propietario, bibliotecas Android); las variantes Core ML y Android tienen repositorios y notas de despliegue independientes.
+- No hay informacion sobre sesgos acusticos, dialectales ni de acento; los conjuntos evaluados incluyen AMI y VoxPopuli, pero no se publica un analisis de error por dominio.
+- No se documentan mecanismos de deteccion de alucinacion ni de palabras de baja confianza.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FermionResearch/Phonon-2
-- Variante Core ML: https://huggingface.co/FermionResearch/Phonon-2-CoreML
-- Documentacion: https://www.fermionresearch.com/docs/speech/
-- Producto Detta: https://www.fermionresearch.com/products/detta
-- Paquete PyPI: https://pypi.org/project/fermion-research/
-- Librerias Android: https://github.com/fermionresearch/phonon/releases/tag/android-arm64-v8a-0.2.11
+- Modelo en Hugging Face: https://huggingface.co/FermionResearch/Phonon-2
+- Variante Core ML (Neural Engine): https://huggingface.co/FermionResearch/Phonon-2-CoreML
+- Documentacion de la CLI y servidor: https://www.fermionresearch.com/docs/speech/
+- Aplicacion Detta: https://www.fermionresearch.com/products/detta
+- Paquete Python en PyPI: https://pypi.org/project/fermion-research/
+- Librerias Android arm64-v8a: https://github.com/fermionresearch/phonon/releases/tag/android-arm64-v8a-0.2.11
+- Imagen Docker CPU: `ghcr.io/fermionresearch/phonon-cpu:2.0.7`
+- Imagen Docker CUDA: `ghcr.io/fermionresearch/phonon-cuda:1.0.6`
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3

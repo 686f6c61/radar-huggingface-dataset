@@ -2,107 +2,102 @@
 
 ## Resumen
 
-TinyASR for LiteRT es la conversión al formato LiteRT (.tflite) del modelo de reconocimiento automático del habla TinyASR, desarrollado originalmente por Telegram (repositorio base `TelegramMessenger/TinyASR`). La versión publicada por `litert-community` empaqueta el modelo en 38 paquetes (packs) independientes, cada uno cubriendo un idioma o un grupo reducido de ellos, con el objetivo de ejecutar transcripción de voz a texto en dispositivos Android, tanto en GPU como en CPU, y en ordenadores de escritorio.
+TinyASR es un modelo de reconocimiento automático del habla (ASR) desarrollado originalmente por Telegram y redistribuido por la comunidad litert-community en formato LiteRT/TFLite para su ejecución en dispositivos. Convierte voz en texto en 75 idiomas y variantes de escritura, y está diseñado específicamente para inferencia en el dispositivo: GPU de Android o CPU de teléfono u ordenador, sin conexión a la red.
 
-El modelo cubre 75 idiomas y variantes de escritura (entre ellos español, inglés, francés, alemán, árabe con múltiples dialectos, chino simplificado y tradicional, hindi, japonés y coreano), y soporta transcripción en streaming: según la model card, el texto se actualiza tres veces por segundo con un coste por actualización de entre 0,02 y 0,11 segundos en GPU (mediana 0,05 segundos). En un Snapdragon Galaxy S26, 110 segundos de audio en japonés se transcribieron en 1,0 segundo con el encoder en GPU y 2,1 segundos con cuatro hilos de CPU.
+El modelo se distribuye en 38 "packs" por idioma o grupo de idiomas, cada uno de aproximadamente 50-70 MB en el script de escritorio y unos 140 MB para la app Android. El formato principal es LiteRT (.tflite), derivado del modelo base TelegramMessenger/TinyASR mediante cuantización. Su tamaño es muy reducido frente a los modelos ASR convencionales de servidor, lo que permite ejecución en tiempo real en hardware móvil.
 
-Es relevante porque demuestra un caso de uso de ASR totalmente local y sin red en telefonía de gama alta Android, con un peso por pack de entre 50 y 70 MB (unos 140 MB para la app completa), licencia Apache 2.0 y una precisión documentada equivalente a la del modelo original en FLEURS (11,3 % de tasa de error léxico o de caracteres en ambos casos, en 68 idiomas).
+La relevancia de esta ficha radica en que proporciona transcripción en streaming con latencia muy baja: en un Snapdragon Galaxy S26, la app actualiza el texto tres veces por segundo y cada actualización cuesta entre 0,02 y 0,11 segundos de trabajo en GPU (mediana 0,05 s). Procesa 10 grabaciones de japonés (110 segundos de audio) en 1,0 segundo con el encoder en GPU y 2,1 segundos con cuatro hilos de CPU.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de reconocimiento automático del habla; no se detalla en la información disponible) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (audio de longitud arbitraria en transcripción de ficheros; en streaming, actualización cada 1/3 de segundo) |
-| Tipos de cuantización | no disponible explícitamente; los packs ocupan 50-70 MB en CPU, lo que sugiere cuantización pero no se especifica el esquema |
-| Idiomas soportados | 75 idiomas y variantes (af, am, ar con 12 dialectos, as, az, ba, be, bg, bn, bs, ckb, cs, da, de, el, en, es, et, fa, fi, fr, gu, he, hi, hr, hu, hy, id, is, it, ja, ka, kk, km, kmr, kn, ko, ky, lo, lt, lv, mk, ml, mn, mr, ms, my, nb, nl, nn, or, pa, pl, pt, ro, ru, si, sk, sl, sq, sr, sv, ta, te, tg, th, tk, tr, tt, uk, ur, uz, vi, yue, zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT (.tflite) para GPU Android y CPU; modelo base `TelegramMessenger/TinyASR` |
+| Arquitectura | Encoder-decoder ASR con encoder ejecutable en GPU (detalle completo de capas no disponible) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (grabaciones de cualquier longitud; streaming en tiempo real) |
+| Tipos de cuantizacion | Cuantizado (base_model_relation: quantized respecto a TelegramMessenger/TinyASR); esquema concreto no disponible |
+| Idiomas soportados | 75 codigos/variantes en 38 packs (af, am, ar + 11 variantes, as, az, ba, be, bg, bn, bs, ckb, cs, da, de, el, en, es, et, fa, fi, fr, gu, he, hi, hr, hu, hy, id, is, it, ja + variantes Hira/Kana, ka, kk, km, kmr, kn, ko, ky, lo, lt, lv, mk, ml, mn, mr, ms, my, nb, nl, nn, or, pa, pl, pt, ro, ru, si, sk, sl, sq, sr, sv, ta, te, tg, th, tk, tr, tt, uk, ur, uz, vi, yue, zh-Hans/Hant) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | LiteRT (.tflite) / TensorFlow Lite |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la información disponible la arquitectura interna del modelo (tipo de red, número de capas, mecanismo de atención, etc.), ni datos sobre el entrenamiento (número de tokens, composición del corpus, uso de RLHF o DPO). La información indica únicamente que se trata de un modelo de reconocimiento automático del habla de Telegram (TinyASR) del que esta publicación es una conversión cuantizada (`base_model_relation: quantized`) al formato LiteRT.
+TinyASR emplea una arquitectura de reconocimiento automático del habla con encoder y decoder, optimizada para ejecución en el dispositivo mediante LiteRT. El encoder puede ejecutarse en la GPU de un teléfono Android o en CPU; la model card menciona ambos modos con datos de rendimiento diferenciados. El modelo base es TelegramMessenger/TinyASR, y la versión de litert-community es una conversión cuantizada para LiteRT.
 
-La innovación técnica destacable de esta versión es la conversión a LiteRT con dos backends (GPU de teléfono Android y CPU de teléfono u ordenador), junto con el diseño en 38 packs por idioma o familia de idiomas que reduce el tamaño de la descarga por idioma. Respecto al runtime, se documenta una separación clara entre el encoder (que puede ejecutarse en GPU) y la actualización incremental de la hipótesis en streaming tres veces por segundo. Las pruebas de precisión reproducen exactamente la del modelo original: 11,3 % de error en FLEURS tanto con la librería original como con los ficheros CPU de esta publicación, sobre 68 idiomas y hasta 50 grabaciones por idioma.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La model card menciona la librería original de Telegram como referencia para evaluar la precisión, pero no detalla el proceso de entrenamiento. La innovación principal destacable es la capacidad de transcripción en streaming con actualización incremental del texto tres veces por segundo mientras el usuario habla.
 
 ## Capacidades
 
-- Transcripción de voz a texto en 75 idiomas y variantes de escritura, con soporte específico de dialectos árabes (Egipto, Levante, Golfo, Irak, Marruecos, Algeria, Túnez, Libia, Sudán, Yemen, Mauritania), serbio en cirílico y latino, urdu y maratí, japonés en hiragana y katakana, kurdo Sorani y Kurmanji, uzbeco en latín y cirílico y chino en simplificado y tradicional.
-- Reconocimiento en streaming: el texto se actualiza mientras se habla, tres veces por segundo.
-- Transcripción de ficheros de audio de longitud arbitraria (procesamiento offline en ordenador o móvil).
-- Salida con marcas temporales por frase (inicio y fin) en la API de Python.
-- Ejecución 100 % en el dispositivo, sin red tras la descarga del pack.
-- Integración en Android mediante APK (requiere ARM de 64 bits y Android 8 o superior).
-- API de Python (`ai-edge-litert` 2.5.0, Python 3.11 a 3.14, `ffmpeg` para la conversión de audio a WAV mono a 16 kHz).
-- No se mencionan capacidades de traducción, segmentación de hablantes, detección de idioma automática ni vision.
+- Reconocimiento automático del habla (speech-to-text) en 75 idiomas y variantes de escritura.
+- Transcripción en streaming: actualiza el texto mientras el usuario habla, con tres refrescos por segundo.
+- Transmisión de audio en cualquier longitud (la model card indica que las grabaciones pueden tener longitud arbitraria).
+- Convierte archivos de audio o vídeo a texto (la app Android permite abrir archivos y reproducirlos con resaltado de palabra).
+- Funciona completamente sin conexión tras descargar el pack del idioma.
+- La app Android permite compartir mensajes de voz o vídeo desde otras aplicaciones.
+- No dispone de tool calling, function calling, capacidades de agentes ni visión (no mencionadas en la información disponible).
+- No dispone de modo de razonamiento ni etiquetas think (no mencionadas).
 
 ## Casos de uso
 
-- **Dictado en aplicaciones Android**: integración del pack del idioma del usuario en un teclado o app de notas; el modelo actualiza el texto en tiempo real tres veces por segundo con un coste de 0,02-0,11 segundos por actualización en GPU.
-- **Transcripción de reuniones y vídeos en local**: conversión de grabaciones de duración arbitraria (la API acepta cualquier longitud) a texto con marcas temporales por frase, sin enviar audio a servicios en la nube; en un Galaxy S26, 110 segundos de audio japonés se procesaron en 1,0 segundo en GPU.
-- **Subtitulado de archivos multimedia**: el script publicado convierte MP3 u otros formatos a WAV mono 16 kHz con `ffmpeg` y genera la transcripción con tiempos por frase, apto para generar subtítulos offline en un portátil.
-- **Procesamiento en lote en escritorio**: ejecución con CPU en Linux o Mac con chip de Apple, ideal para corpus de investigación en idiomas con pocos recursos (amárico, kurdo, tayiko, turcomano, mongol), dado que el modelo cubre 75 idiomas con packs de 50-70 MB.
-- **Asistentes de voz sin conexión**: en dispositivos Android, tras la descarga del pack de idioma, el reconocimiento funciona sin red y sin salida de audio del dispositivo, lo que permite dictado en entornos sin cobertura o con requisitos de privacidad.
-- **Aplicaciones de accesibilidad**: transcripción en vivo para personas con dificultades de audición mediante el APK oficial, que muestra el texto mientras se habla con las palabras de la frase en curso en gris.
-- **Telefonía y mensajería de voz**: conversión de notas de voz a texto en el propio dispositivo, con un pack por idioma de unos 140 MB descargado una sola vez.
+- **Transcripción offline en móvil para mensajería de voz**: integrar TinyASR en una app de mensajería para convertir notas de voz en texto sin salida de red ni datos en la nube, descargando el pack de idioma (~140 MB) una sola vez. Adecuado por su ejecución en dispositivo y su licencia permisiva.
+- **Subtitulado en tiempo real en apps de vídeo**: la actualización incremental del texto tres veces por segundo con 0,02-0,11 segundos de GPU por refresco permite mostrar subtítulos mientras el usuario habla o reproducir un vídeo abierto.
+- **Dicado y entrada de texto por voz en aplicaciones Android**: la app de referencia demuestra el flujo de pulsar "Listen" y ver aparecer el texto; los desarrolladores pueden reutilizar el mismo script de inferencia en sus propias apps.
+- **Transcripción de archivos de audio en scripts de escritorio**: el script `tinyasr.py` acepta imágenes de cualquier duración y devuelve marcas de tiempo por oración, útil en pipelines de indexación de audio o actas de reuniones.
+- **Accesibilidad para personas con discapacidad auditiva**: conversión de audio a texto en el dispositivo, sin conexión, en entornos con conectividad limitada o por privacidad.
+- **Privacidad para contenido sensible**: al no salir el audio del dispositivo (la model card lo destaca), es adecuado para sectores como salud, legal o educación donde no se permite enviar grabaciones a servidores externos.
+- **Procesamiento por lotes de documentos audiovisuales**: la API Python `TinyAsr("en-es-it-pt").transcribe(...)` permite procesar ficheros en lotes en ordenador con Apple chip o Linux.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks convencionales (WER global, MMLU, HumanEval, etc.) en la información disponible, salvo el experimento sobre FLEURS descrito en la model card:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, WER) en la información disponible. La model card menciona que se evaluó la precisión con grabaciones de FLEURS, pero el texto proporcionado se interrumpe antes de detallar los resultados.
 
-| Métrica | Modelo original | Ficheros CPU LiteRT |
-|---|---|---|
-| Tasa de error (palabras o caracteres) en FLEURS, 68 idiomas, hasta 50 grabaciones por idioma | 11,3 % | 11,3 % |
+Datos de rendimiento de la model card (Snapdragon Galaxy S26, LiteRT 2.5.0, 2026-12-30):
 
-Datos de rendimiento en dispositivo (Snapdragon Galaxy S26, LiteRT 2.5.0):
-
-| Escenario | GPU | CPU (4 hilos) |
-|---|---|---|
-| 10 grabaciones en japonés (7-14 s cada una; 110 s en total) | 1,0 s | 2,1 s |
-| 107 s de inglés | 0,7 s | 1,7 s |
-| Carga del modelo | ~1 s (primera vez ~3 s) | no disponible |
-| Actualización en streaming (3 veces por segundo) | 0,02-0,11 s por actualización, mediana 0,05 s | no disponible |
+| Escenario | Tiempo |
+|---|---|
+| 10 grabaciones de japonés, 110 s de audio, encoder en GPU | 1,0 s |
+| 10 grabaciones de japonés, 110 s de audio, 4 hilos CPU | 2,1 s |
+| 107 s de inglés, encoder en GPU | 0,7 s |
+| 107 s de inglés, 4 hilos CPU | 1,7 s |
+| Actualización de texto en streaming (GPU) | 0,02-0,11 s por refresco (mediana 0,05 s) |
+| Apertura del modelo (GPU) | ~1 s (primer uso ~3 s) |
 
 ## Requisitos de hardware
 
-- Almacenamiento por pack: 50-70 MB por idioma (en ordenador); la app Android descarga packs de unos 140 MB.
-- Tamaño total del repositorio: 7,6 GB (contiene los 38 packs).
-- Móvil: Android 8 o superior con procesador ARM de 64 bits; el encoder puede ejecutarse en GPU del teléfono o en CPU.
-- Ordenador: Linux o Mac con chip de Apple para la herramienta de transcripción de ficheros en Python; también se ejecuta en CPU en general, pero las instrucciones oficiales citan Linux y Mac con Apple silicon.
-- No se especifica VRAM ni modelo concreto de GPU de escritorio; no hay datos de despliegue en A100, H100 ni RTX 4090.
-- Opciones de despliegue: LiteRT (`ai-edge-litert` 2.5.0) en Android, Linux y macOS con Python 3.11-3.14; APK oficial para Android; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento aproximado: 1,0 s para 110 s de audio en japonés (aproximadamente 110x tiempo real) con encoder en GPU en un Galaxy S26; 2,1 s con CPU (4 hilos).
+- VRAM estimada: no disponible, porque el modelo está diseñado para ejecución en dispositivo (GPU o CPU móvil) y el sistema no es de clase GPU de datacenter.
+- GPU recomendadas: GPU de un smartphone Android (probado en Snapdragon Galaxy S26). Para escritorio con Apple chip, la model card indica que funciona en Mac con Apple chip y Linux. No se indican GPUs NVIDIA de datacenter.
+- Cabe en consumo: sí, en teléfonos Android 8 o superior con procesador ARM de 64 bits; la app `tinyasr-1.2.apk` es la referencia.
+- Opciones de despliegue: LiteRT / ai-edge-litert 2.5.0, script Python `tinyasr.py`, app Android de referencia en `LiteRT-Models/tinyasr`. No se menciona vLLM, llama.cpp, Ollama ni TGI (no aplican al formato TFLite).
+- Latencia y throughput: ~10x tiempo real en GPU para japonés e inglés en el hardware probado; streaming con 0,02-0,11 s por refresco en GPU.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado información sobre modelos comparables en la información disponible; la model card no ofrece comparativas frente a otros sistemas de ASR como Whisper, Parakeet o wav2vec 2.0, y no se dispone de datos de sus especificaciones en esta ficha para construir una tabla fiable.
+| Modelo | Autor | Formato | Idiomas | Licencia | Ejecución en dispositivo |
+|---|---|---|---|---|---|
+| TinyASR (LiteRT) | litert-community / Telegram | LiteRT (.tflite) | 75 variantes | Apache-2.0 | Sí (Android GPU/CPU, escritorio) |
+| Whisper (variantes LiteRT) | OpenAI / comunidad | TFLite / GGUF | ~99 idiomas (Whisper large) | MIT (original) | Parcialmente en móvil; en GPU de servidor |
+| Vosk | Alpha Cephei | Kaldi | ~20 idiomas | Apache-2.0 | Sí |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TinyASR for LiteRT | no disponible | no disponible | Apache 2.0 | Hugging Face (`litert-community/TinyASR`) y APK Android |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+La model card no proporciona una comparativa directa con otros sistemas; los datos de referencia de esta tabla provienen de conocimiento general y no de la ficha del autor. Comparativamente, TinyASR destaca por su cobertura de 75 variantes idiomáticas en un único ecosistema LiteRT y su ejecución en GPU móvil, mientras que los modelos tipo Whisper priorizan mayor precisión a costa de mayor tamaño.
 
 ## Limitaciones y advertencias
 
-- No se detalla la arquitectura ni el proceso de entrenamiento en la información disponible, lo que dificulta evaluar sesgos de datos y riesgo de alucinación en dominios acústicos raros.
-- La precisión documentada es de un 11,3 % de tasa de error en FLEURS (68 idiomas), lo que implica errores frecuentes en entornos ruidosos o con acento marcado; no se publican métricas por idioma individual.
-- El ejemplo de rendimiento está medido únicamente en un Galaxy S26 con Snapdragon; el rendimiento en otros SoC o versiones de Android es no disponible.
-- La carga del modelo añade aproximadamente 1 segundo (3 segundos la primera vez) en GPU, no contabilizado en las cifras de transcripción.
-- El tamaño total del repositorio (7,6 GB) obliga a descargar solo el pack del idioma necesario; la API de Python espera la carpeta descargada por pack, no un modelo monolítico.
-- Requiere ARM de 64 bits y Android 8 o superior en móvil; la conversión de audio requiere `ffmpeg` en escritorio.
-- La licencia Apache 2.0 permite uso comercial y modificación, siempre que se respeten las obligaciones de atribución y avisos de la licencia; el modelo deriva de TinyASR de Telegram, cuyo cumplimiento debe verificarse en el repositorio base.
-- Los packs agrupan varios idiomas (por ejemplo `en-es-it-pt` o `bg-sr-hr-bs-sl-mk`), por lo que la descarga mínima para español incluye también inglés, italiano y portugués; no se ofrece un pack aislado de español.
-- No se mencionan funciones de detección automática de idioma ni de puntuación específica; el script de ejemplo requiere pasar explícitamente el código de idioma.
+- El rendimiento es sensible al hardware: los tiempos de la model card se midieron en un Snapdragon Galaxy S26; otros dispositivos pueden tardar más.
+- La precisión no se ha documentado en esta ficha: la model card indica que se evaluó con FLEURS en 68 idiomas, pero el texto disponible está cortado antes de publicar los resultados, por lo que no se pueden citar cifras de WER ni comparativas fiables.
+- En modo streaming, las palabras en gris de la oración en curso pueden cambiar; el texto no es definitivo hasta que termina la oración.
+- La primera apertura del modelo tarda unos 3 segundos (GPU), y ~1 segundo en usos posteriores; esto debe considerarse en apps de dictado corto.
+- Riesgo de error en grabaciones con ruido de fondo, acentos marcados o solapamiento de hablantes: no hay información disponible al respecto.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base es TelegramMessenger/TinyASR; conviene revisar las condiciones del modelo original.
+- Los packs se descargan por separado (~50-70 MB en escritorio, ~140 MB en la app), por lo que no hay un único archivo monolítico para todos los idiomas.
+- No incluye capacidades de visión ni de razonamiento; el uso debe limitarse a transcripción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/TinyASR
-- Modelo base (Telegram): https://huggingface.co/TelegramMessenger/TinyASR
-- APK para Android: https://github.com/john-rocky/LiteRT-Models/releases/download/tinyasr-1.0/tinyasr-1.0.apk
-- Código de la app Android: https://github.com/john-rocky/LiteRT-Models/tree/main/tinyasr
-- Documento de precisión (ACCURACY.md): https://huggingface.co/litert-community/TinyASR/blob/main/ACCURACY.md
+- Modelo en Hugging Face: https://huggingface.co/litert-community/TinyASR
+- Modelo base: https://huggingface.co/TelegramMessenger/TinyASR
 - LiteRT (Google AI Edge): https://ai.google.dev/edge/litert
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- ffmpeg: https://ffmpeg.org
+- APK de demostración: https://github.com/john-rocky/LiteRT-Models/releases/download/tinyasr-1.2/tinyasr-1.2.apk
+- Repositorio de la app Android y fuente: https://github.com/john-rocky/LiteRT-Models/tree/main/tinyasr
+- Script de escritorio: https://huggingface.co/litert-community/TinyASR/resolve/main/tinyasr.py
+- Dataset de evaluación FLEURS: https://huggingface.co/datasets/google/fleurs

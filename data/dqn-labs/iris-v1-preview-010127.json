@@ -5,7 +5,7 @@
   "author": "DQN-Labs",
   "url": "https://huggingface.co/DQN-Labs/iris-v1-preview-010127",
   "created_at": "2027-01-01T04:39:44.000Z",
-  "updated_at": "2027-01-01T05:10:05.000Z",
+  "updated_at": "2027-01-01T17:00:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

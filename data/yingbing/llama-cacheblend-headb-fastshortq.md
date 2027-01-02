@@ -2,92 +2,102 @@
 
 ## Resumen
 
-Llama-CacheBlend-HeadB-FastShortQ es un modelo auxiliar de 35,7 millones de parametros desarrollado por Yingbing, disenado para servir como selector aprendido de bloques a recomputar en pipelines de RAG que utilizan CacheBlend con Llama-3.1-8B-Instruct. Cuando las caches KV de pasajes almacenados por separado se cosen para formar un prompt de RAG, es necesario recomputar ciertos tokens para restaurar la atencion cruzada entre pasajes; este modelo decide que bloques de 16 tokens deben recomputarse antes del prefill y antes de cargar cualquier KV.
+Llama-CacheBlend-HeadB-FastShortQ (renombrado posteriormente a Llama-FastShortQ-CacheBlend) es un modelo auxiliar de 35,4 millones de parámetros desarrollado por el usuario Yingbing, pensado para acelerar la inferencia de sistemas RAG que sirven Llama-3.1-8B-Instruct con caches KV reutilizadas. El problema que aborda es concreto: cuando se cosen caches KV de pasajes cacheados por separado (técnica CacheBlend), algunos tokens deben recalcularse para restaurar la atención cruzada entre pasajes; este modelo predice qué bloques de 16 tokens conviene recalcular antes del prefill y antes de cargar cualquier KV.
 
-El modelo es una evolucion de Yingbing/Llama-CacheBlend-V3-FastShortQ sin su cabeza de reutilizacion de pasajes (que no superaba a LRU), con un emparejador de entidades mas rapido y una interfaz que reutiliza la prediccion del modelo base. Se apoya en FastShortQ-8K, un modelo de 35,05M parametros destilado de un teacher que lee la atencion de Llama-3.1-8B-Instruct y que puntua cada bloque de 16 tokens de un prompt de RAG de hasta 8.192 tokens.
+Se trata de una variante del modelo base FastShortQ-8K sin su cabeza de reutilización de pasajes (eliminada porque no superaba a una política LRU), con un matcher de entidades más rápido. La contribución medida es doble: a un 15 % de recálculo corrige el 28,2 % de la desviación KV frente al 25,7 % de la regla propia de CacheBlend, y empata su calidad recalculando el 13,2 % de los bloques en lugar del 15 %. Además, la selección es más barata: unos 12 ms en CPU frente a los aproximadamente 30 ms en GPU del chequeo de capa 1 de CacheBlend.
 
-Su relevancia radica en que sustituye la regla de seleccion propia de CacheBlend (recomputar la capa 1 de todos los tokens y conservar el 15% superior por desviacion de K) por una seleccion aprendida mas barata: aproximadamente 12 ms en CPU frente a unos 30 ms de GPU, y con mejor calidad a igual presupuesto de recomputacion.
+Es relevante ahora porque el coste dominante en serving RAG de contexto largo es el prefill y la gestión de memoria KV; sustituir una regla heurística por un predictor ligero que corre en CPU y solo consume IDs de token y features del grafo de conocimiento permite reducir latencia sin tocar el modelo grande.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modulo PyTorch sobre FastShortQ-8K (modelo destilado con atencion a Llama-3.1-8B-Instruct y codificador GNN de grafo de conocimiento) |
-| Parametros totales | 35.741.277 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Red neuronal auxiliar sobre features de bloques de 16 tokens, con encoder de grafo de conocimiento (GNN) y predicción de scores por bloque; no es un transformer generativo |
+| Parametros totales | 35.741.277 (según metadatos del Hub) |
+| Parametros activos | No es MoE |
 | Longitud de contexto | 8.192 tokens (512 bloques de 16 tokens) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (heredados del tokenizador de Llama-3.1-8B-Instruct) |
-| Licencia | llama3.1 (license: other, license_name: llama3.1) |
-| Formato de pesos | safetensors + config.json (sin pickle) |
+| Idiomas soportados | No disponible (opera sobre IDs de token del tokenizador de Llama-3.1-8B-Instruct) |
+| Licencia | Llama 3.1 (campo `license: other`, `license_name: llama3.1`) |
+| Formato de pesos | safetensors (tamaño del repo: 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un modulo PyTorch plano (no un modelo de `transformers`) que envuelve a FastShortQ-8K congelado y anade una cabeza de seleccion de recomputacion. FastShortQ-8K fue destilado de un teacher que lee la atencion de Llama-3.1-8B-Instruct; en inferencia solo necesita token IDs, los pasajes recuperados y una codificacion de grafo de conocimiento, sin ejecutar nunca el LLM. Head B lee las salidas del modelo base como caracteristicas y produce `recompute_scores`, una puntuacion por bloque de 16 tokens.
+El modelo es un módulo PyTorch plano, no un modelo de `transformers`. Recibe exactamente las mismas entradas que su modelo base FastShortQ-8K (IDs de token y máscara, IDs y scores de los 5 pasajes recuperados, metadatos de bloques como `block_source_ids`, `position_recency` y `position_passage_ids`, y representaciones de nodos del grafo calculadas con `encode_graph`). La cabeza Head B lee las salidas congeladas del base como features y añade una única salida nueva: `recompute_scores`, un score por bloque de 16 tokens, con `-inf` en el relleno.
 
-Las entradas son identicas a las del modelo base: `token_ids` y `token_mask` de forma [B, 8192], `retrieved_node_ids` y `retrieval_scores` de forma [B, 5], `block_source_ids`, `position_recency` y `position_passage_ids` de forma [B, 512], y `node_repr` de forma [V, 256] obtenida con `model.encode_graph(...)` una vez por version del grafo. Cualquier entrada faltante o extra lanza `ValueError`. La salida anade `recompute_scores` de forma [B, blocks] (con `-inf` en el padding) a todas las salidas del modelo base (`tier_logits`, `rank_scores`, `priority`, `representations`, `contextual_representations`, `valid`, `token_ids`, `token_mask`), que se devuelven sin cambios.
-
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se empleo RLHF o DPO.
+El base FastShortQ-8K (35,05M parámetros) fue destilado de un profesor que lee la atención de Llama-3.1-8B-Instruct y puntúa cada bloque de 16 tokens según su importancia para la pregunta, además de sugerir un nivel de almacenamiento (GPU, CPU, disco o descarte). En inferencia solo requiere IDs de token, los pasajes recuperados y una codificación del grafo de conocimiento, nunca ejecuta el LLM. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Seleccion aprendida de bloques de 16 tokens a recomputar en caches KV cosidas de CacheBlend, con una puntuacion por bloque.
-- Mejora sobre la regla de CacheBlend: al 15% de recomputacion corrige el 28,2% de la desviacion de KV frente al 25,7% de la regla; iguala la calidad de la regla recomputando el 13,2% de los bloques en lugar del 15%.
-- Coste de seleccion reducido: unos 12 ms en CPU (dada la pasada del modelo base) frente a unos 30 ms de GPU para la comprobacion de capa 1 de CacheBlend, medidos en el mismo nodo.
-- Hereda del modelo base la puntuacion de importancia por bloque, la prioridad de colocacion 0-100, los logits de nivel de almacenamiento (drop, disk, CPU, GPU) y las representaciones por bloque.
-- Codificacion de grafo de conocimiento mediante `encode_graph` con caracteristicas de nodo de 768 dimensiones (all-mpnet-base-v2) y aristas de LinearRAG.
-- Emparejador de entidades mas rapido que la version V3.
-- Reutilizacion de una prediccion del modelo base ya calculada para evitar una segunda pasada.
-- No incluye generacion de texto, tool calling, agentes ni capacidades multimodales: es un componente de infraestructura de serving.
+- Predicción de `recompute_scores` por bloque de 16 tokens para decidir qué recalcular al coser caches KV de pasajes cacheados por separado.
+- Selección de bloques antes del prefill y antes de cargar KV, compatible con CacheBlend y LMCache.
+- Codificación de grafos de conocimiento mediante GNN (`encode_graph` con embeddings de `all-mpnet-base-v2` de 768 dimensiones y aristas de LinearRAG).
+- Conservación intacta de todas las salidas del modelo base: `tier_logits` (4 niveles: drop, disk, CPU, GPU), `rank_scores`, `priority`, `representations` y `contextual_representations`.
+- Procesamiento en CPU con un coste medido de aproximadamente 12 ms dado el pase del modelo base.
+- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Serving de RAG multi-pasaje con CacheBlend: el modelo decide que bloques recomputar antes del prefill, reduciendo el coste de restauracion de atencion cruzada entre pasajes cosidos.
-- Optimizacion de latencia en nodos con GPU limitada: al trasladar la seleccion a CPU (unos 12 ms) se libera tiempo de GPU frente a la comprobacion de capa 1 de CacheBlend (unos 30 ms).
-- Gestion de niveles de cache KV: los `tier_logits` del modelo base permiten decidir por solicitud si el KV de cada bloque va a GPU, CPU, disco o se descarta.
-- Planificacion de memoria en clusters de inferencia: la prioridad 0-100 por bloque sirve para ordenar la colocacion de KV entre solicitudes concurrentes.
-- Pipelines de evaluacion de recuperadores: las puntuaciones de importancia por bloque permiten analizar que pasajes recuperados contribuyen realmente a la respuesta.
-- Integracion en un servidor LMCache/CacheBlend existente: al devolver todas las salidas del modelo base sin cambios, se puede sustituir solo el paso de seleccion sin alterar el resto del pipeline.
-- Reutilizacion de computo en produccion: si ya se ejecuto el modelo base para obtener la prioridad, la llamada a Head B reaprovecha esa prediccion.
+- Serving RAG con CacheBlend a gran escala: el modelo decide qué bloques de 16 tokens recalcular al coser pasajes cacheados en lugar de aplicar la regla de capa 1 sobre GPU; se integra en el pipeline antes del prefill, reduciendo la carga en GPU.
+- Reducción de latencia p95 en asistentes de preguntas y respuestas sobre documentación: al recortar el porcentaje de bloques recalculados (13,2 % en lugar de 15 % manteniendo calidad), baja el tiempo de prefill por petición.
+- Enrutado de almacenamiento KV: las salidas `tier_logits` y `priority` del base permiten colocar los bloques de contexto en GPU, CPU, disco o descartar según la petición actual.
+- Sistemas de preguntas multi-hop sobre grafos de conocimiento (por ejemplo 2WikiMultihopQA con LinearRAG): el encoder de grafo aporta contexto estructural para puntuar pasajes recuperados.
+- Planificación de memoria en nodos con GPU limitada: el coste de selección corre en CPU (12 ms), liberando la GPU para el modelo de 8B que sirve la inferencia.
+- Integración en LMCache para caches compartidas entre réplicas: cada réplica puede decidir localmente qué bloques recomputar antes de materializar la cache, usando los mismos IDs de pasaje y scores del retriever.
+- Evaluación comparativa de políticas de recálculo: servir como línea base aprendida frente a heurísticas fijas al medir calidad de atención tras el stitching de KV.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos cuantitativos disponibles en la model card son internos de selección:
 
-Los unicos datos de rendimiento proporcionados son de seleccion y coste: al 15% de recomputacion, Head B corrige el 28,2% de la desviacion de KV frente al 25,7% de la regla de CacheBlend, y alcanza la calidad de la regla recomputando el 13,2% de los bloques en lugar del 15%. En coste, unos 12 ms en CPU frente a unos 30 ms de GPU para la comprobacion de capa 1 de CacheBlend, medidos en el mismo nodo.
+| Metrica | CacheBlend (regla, capa 1 + top 15%) | CacheBlend-HeadB-FastShortQ |
+|---|---|---|
+| Desviación KV corregida a 15% de recálculo | 25,7% | 28,2% |
+| Bloques recalculados para igualar calidad | 15% | 13,2% |
+| Coste de selección | ~30 ms (GPU) | ~12 ms (CPU, dado el pase del base) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; no aplican al tratarse de un modelo auxiliar no generativo.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo esta disenado para ejecutarse en CPU (aproximadamente 12 ms de seleccion dada la pasada del modelo base).
-- VRAM: no disponible de forma explicita; con 35,7M de parametros en fp32 el peso ocupa aproximadamente 143 MB, por lo que cabe en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el modulo es compatible con PyTorch en CPU y GPU.
-- Cabe en GPU consumer: si, por el tamano del modelo, aunque el consumo dominante del sistema lo marca Llama-3.1-8B-Instruct.
-- Opciones de despliegue: modulo PyTorch cargado con `snapshot_download` y `CacheBlendHeadBModel.from_pretrained`; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 12 ms por solicitud en CPU para la seleccion (con la pasada del modelo base ya hecha); throughput no disponible.
-- Requiere como dependencias externas el tokenizador de meta-llama/Llama-3.1-8B-Instruct (gated), el modulo `passage_boundaries` y los artefactos de LinearRAG para 2WikiMultihopQA, que no se incluyen.
+- VRAM para inferencia del modelo auxiliar: 35,4M de parámetros en fp32 ocupan aproximadamente 143 MB; en fp16 unos 71 MB.
+- Ejecución principal en CPU; la model card indica explícitamente que es un módulo PyTorch que corre en CPU.
+- Requiere una GPU y una instancia de Llama-3.1-8B-Instruct infraestructura adyacente para el sistema completo, pero este módulo no consume VRAM de la GPU.
+- Opciones de despliegue: carga directa con `snapshot_download` de Hugging Face y `CacheBlendHeadBModel.from_pretrained(path)`; no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de `transformers`.
+- También requiere el tokenizador de `meta-llama/Llama-3.1-8B-Instruct` (gated) y los artefactos de LinearRAG para el grafo de conocimiento (no incluidos en el repositorio).
+- Latencia de selección medida: ~12 ms en CPU con el pase del modelo base ya realizado.
+- Throughput estimado: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-CacheBlend-HeadB-FastShortQ | 35,7M | 8.192 tokens | Seleccion de bloques a recomputar en CacheBlend | llama3.1 | Hugging Face (Yingbing) |
-| Llama-CacheBlend-V3-FastShortQ | No disponible | 8.192 tokens (heredado) | Igual mas cabeza de reutilizacion de pasajes (no superaba a LRU) | llama3.1 | Hugging Face (Yingbing) |
-| FastShortQ-8K | 35,05M | 8.192 tokens | Puntuacion de importancia y nivel de almacenamiento por bloque | No disponible | Incluido como base congelada |
-| Regla de seleccion de CacheBlend | No aplica | No aplica | Recomputar capa 1 y conservar el 15% superior por desviacion de K | No disponible | Integrada en CacheBlend |
+| Llama-CacheBlend-HeadB-FastShortQ | 35,4M | 8.192 tokens (512 bloques) | Selección de bloques a recalcular en CacheBlend | Llama 3.1 | Hugging Face (repo de 0,1 GB) |
+| FastShortQ-8K (modelo base) | 35,05M | 8.192 tokens | Puntuación de importancia y tier de bloques KV | No disponible en la informacion | Base de este modelo |
+| Llama-CacheBlend-V3-FastShortQ | No disponible | No disponible | Igual que este modelo, con cabeza de reutilización de pasajes | No disponible en la informacion | Hugging Face |
+| Regla original de CacheBlend (capa 1 + top 15%) | 0 (heuristica) | No aplica | Selección de bloques a recalcular | Segun implementacion de CacheBlend | Codigo open source |
+
+Comparativa frente a modelos de la misma categoría: no disponible más allá de los modelos de la misma familia del autor. Las cifras de rendimiento comparan únicamente con la regla original de CacheBlend (ver tabla de benchmarks).
 
 ## Limitaciones y advertencias
 
-- Es un componente auxiliar, no un modelo de lenguaje: no genera texto ni responde preguntas por si mismo.
-- No se incluye el grafo de conocimiento; es necesario disponer de los artefactos de LinearRAG para 2WikiMultihopQA (40.429 nodos en ese grafo).
-- Requiere el tokenizador de meta-llama/Llama-3.1-8B-Instruct, que esta sujeto a licencia gated de Meta.
-- La licencia llama3.1 impone restricciones de uso comercial y obligaciones de atribucion ("Built with Llama"); revisar los terminos antes de desplegar en produccion.
-- El modelo esta disenado y validado para prompts de hasta 8.192 tokens con 5 pasajes recuperados; cualquier entrada faltante o extra lanza `ValueError`.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion porque el modelo no genera texto.
-- No se han publicado benchmarks estandar (MMLU, HumanEval, GSM8K); las unicas metricas disponibles son las de seleccion y coste descritas por el autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-30, por lo que no hay validacion externa de la comunidad.
+- No es un modelo generativo: solo puntúa bloques; no puede usarse como LLM.
+- Depende del tokenizador de Llama-3.1-8B-Instruct (repositorio con control de acceso) y de los artefactos de LinearRAG para el grafo de conocimiento; el grafo no está incluido en el repositorio y sin él no se puede construir `node_repr`.
+- Requiere entradas exactas: la documentación advierte de que cualquier entrada faltante o extra lanza `ValueError`.
+- La numeración de pasajes está fijada en 5 pasajes recuperados por prompt; cambiar esa configuración requiere otro modelo.
+- La cabeza de reutilización de pasajes de la versión V3 fue eliminada porque no superaba a LRU; no cabe esperar mejoras en esa dimensión.
+- Licencia: se rige por la Llama 3.1, con obligaciones de atribución ("Built with Llama") y condiciones de uso comercial de Meta; conviene revisar los términos de la licencia de Llama 3.1 antes de producción.
+- Los datos de mejora (28,2 % frente a 25,7 %) son mediciones del autor en 2WikiMultihopQA y un nodo concreto; no se especifican ni la varianza ni los tamaños de muestra.
+- Riesgo de alucinación no aplicable en sentido estricto, pero un mal ranking de bloques degrada la calidad de atención tras el stitching y puede reducir la exactitud de las respuestas del LLM que consume la cache.
+- Idiomas soportados no especificados; el modelo opera sobre IDs de token, por lo que la cobertura depende del tokenizador de Llama 3.1.
+- Descargas muy bajas (25) y un solo like en el Hub: comunidad mínima, sin garante de mantenimiento a largo plazo.
+- No se detallan cuantizaciones disponibles; los pesos safetensors de 0,1 GB están pensados para CPU.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Yingbing/Llama-CacheBlend-HeadB-FastShortQ
-- Modelo base relacionado: https://huggingface.co/Yingbing/Llama-CacheBlend-V3-FastShortQ
+- Modelo en Hugging Face: https://huggingface.co/Yingbing/Llama-CacheBlend-HeadB-FastShortQ
+- Versión anterior con cabeza de reutilización: https://huggingface.co/Yingbing/Llama-CacheBlend-V3-FastShortQ
 - Tokenizador requerido: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- LinearRAG (artefactos del grafo, no incluidos): no disponible en la informacion
+- Paper de CacheBlend: no disponible en la informacion
+- Repositorio de LMCache: no disponible en la informacion

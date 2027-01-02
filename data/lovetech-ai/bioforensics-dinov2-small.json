@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "id": "lovetech-ai/bioforensics-dinov2-small",
+  "slug": "lovetech-ai-bioforensics-dinov2-small",
+  "author": "lovetech-ai",
+  "url": "https://huggingface.co/lovetech-ai/bioforensics-dinov2-small",
+  "created_at": "2027-01-01T22:11:48.000Z",
+  "updated_at": "2027-01-01T22:11:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-feature-extraction",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bioforensics",
+    "biomedical",
+    "scientific-figures",
+    "image-forensics",
+    "copy-detection",
+    "research-integrity",
+    "image-retrieval",
+    "pytorch",
+    "image-feature-extraction",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22638508,
+  "parameters_human": "22.6M",
+  "storage_bytes": 98270377,
+  "storage_human": "98 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Biomedical Figure Reuse Retrieval & Verification",
+      "dataset": "BioFors EDD (17,269 Panels)",
+      "metric": "Recall@20",
+      "value": 95.49
+    },
+    {
+      "task": "Biomedical Figure Reuse Retrieval & Verification",
+      "dataset": "BioFors EDD (17,269 Panels)",
+      "metric": "PQ8 64-d Recall@20 (8 B/panel)",
+      "value": 90.7
+    },
+    {
+      "task": "Cross-Paper Scientific Reuse Retrieval",
+      "dataset": "SPP-v2 Cross-Paper (47,379 Panels)",
+      "metric": "Directed Recall@20",
+      "value": 61.77
+    },
+    {
+      "task": "Cross-Paper Scientific Reuse Retrieval",
+      "dataset": "SPP-v2 Cross-Paper (47,379 Panels)",
+      "metric": "Query Any-Hit@20",
+      "value": 97
+    },
+    {
+      "task": "Controlled 19-Edit Retrieval",
+      "dataset": "Controlled 19k (23,547 Gallery)",
+      "metric": "Overall Recall@20",
+      "value": 94.07
+    },
+    {
+      "task": "Controlled 19-Edit Retrieval",
+      "dataset": "Controlled 19k (23,547 Gallery)",
+      "metric": "Recolour Recall@20",
+      "value": 95.8
+    },
+    {
+      "task": "Controlled 19-Edit Retrieval",
+      "dataset": "Controlled 19k (23,547 Gallery)",
+      "metric": "Invert Recall@20",
+      "value": 100
+    },
+    {
+      "task": "Style-vs-Content Disentanglement",
+      "dataset": "Held-Out TissueQuartets (500 Sets)",
+      "metric": "Ordering Accuracy",
+      "value": 99.9
+    },
+    {
+      "task": "Stage 3 5-Gate Verification (1,400 Pairs)",
+      "dataset": "Stage 3 Forensics Benchmark",
+      "metric": "5-Gate Pos TPR",
+      "value": 88.83
+    },
+    {
+      "task": "Stage 3 5-Gate Verification (1,400 Pairs)",
+      "dataset": "Stage 3 Forensics Benchmark",
+      "metric": "ROC-AUC",
+      "value": 0.9231
+    }
+  ],
+  "sources": []
+}

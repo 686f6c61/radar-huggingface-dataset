@@ -2,119 +2,102 @@
 
 ## Resumen
 
-Nano Banana 3 API es un punto de integración gestionado, publicado en Hugging Face por BeatAPI, para el modelo comercial de generación y edición de imágenes Nano Banana 3 de Google DeepMind. No se distribuyen pesos: el repositorio contiene guías de integración REST, un subconjunto OpenAPI 3.1 (`openapi_nano_banana_3.json`) y configuraciones de cliente MCP (`mcp_config.json`), lo que lo convierte en documentación operativa más que en un artefacto de modelo descargable.
+Nano Banana 3 es un modelo multimodal de generacion y edicion de imagenes desarrollado por Google DeepMind, orientado a produccion grafica no destructiva: recorte nativo con transparencia RGBA, descomposicion en capas PNG alineadas y reescalado hasta 8K que preserva la composicion. El repositorio `beatapi/Nano-Banana-3-API` no contiene pesos del modelo, sino guias de integracion REST verificadas, un subconjunto de especificacion OpenAPI 3.1 y configuraciones de cliente MCP remoto mantenidas por BeatAPI.
 
-El modelo subyacente se orienta a gráficos comerciales no destructivos: genera y edita imágenes con transparencia RGBA nativa, descompone composiciones en 3 a 6 capas PNG alineadas (primer plano, sujeto, tipografía, fondo) y aplica reescalado hasta 8K preservando la composición. Admite entre 1 y 14 imágenes de referencia y 15 relaciones de aspecto, incluidas variantes ultraanchas de 4:1 y 8:1.
+El modelo es de pesos cerrados y no publica checkpoints en formato `.safetensors` ni GGUF; el acceso se realiza exclusivamente a traves de API HTTP. Su relevancia actual radica en la combinacion de tres capacidades poco frecuentes en modelos de difusion o generacion de imagen: exportacion de 3 a 6 capas PNG editables, transparencia alfa nativa y soporte de hasta 14 imagenes de referencia por peticion, todo ello a precios por imagen planos.
 
-Su relevancia radica en el modelo de precios y de acceso: una tarifa plana por imagen en la variante `nano-banana-3-beta` (0,020 USD en 1K/2K, 0,028 USD en 4K y 0,036 USD en 8K, con hasta 14 referencias sin coste adicional) y una validación previa a la facturación que devuelve HTTP 400 sin cargo. El autor declara descuentos de hasta el 89,4 % frente a los precios oficiales de Google en el tramo de 8K.
+El repositorio esta etiquetado con `text-to-image` y declara soporte para ingles, chino, japones y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo cerrado de Google DeepMind; el repositorio no publica detalles arquitectónicos) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No aplica: no se distribuyen pesos; la inferencia se realiza en servidor vía API |
-| Idiomas soportados | Inglés (en), chino (zh), japonés (ja), coreano (ko) |
-| Licencia | MIT (para el repositorio de documentación e integración; el modelo subyacente es de pesos cerrados) |
-| Formato de pesos | No disponible: no hay checkpoints `.safetensors` ni GGUF; se ofrecen OpenAPI 3.1 y configuración MCP |
+| Arquitectura | no disponible (modelo de generacion de imagen de pesos cerrados; la documentacion no detalla si es difusion, transformer autorregresivo o hibrido) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no se distribuyen pesos) |
+| Idiomas soportados | en, zh, ja, ko |
+| Licencia | MIT (aplicada al repositorio de integracion; el modelo es propietario y de pesos cerrados) |
+| Formato de pesos | no disponible (sin checkpoints publicos; acceso via REST y MCP remoto) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no proporciona información sobre la arquitectura del modelo, el volumen o la composición de los datos de entrenamiento, ni sobre el uso de técnicas de alineación como RLHF o DPO. La model card describe únicamente capacidades funcionales: generación texto-imagen, imagen-imagen, edición, descomposición en capas, exportación con transparencia RGBA y reescalado a 8K.
+La informacion disponible no especifica la arquitectura interna del modelo (tipo de red, parametros, corpus de entrenamiento, numero de tokens, ni si se emplearon tecnicas de alineacion como RLHF o DPO). La documentacion del repositorio indica unicamente que se trata de un modelo comercial de Google DeepMind de pesos cerrados para generacion y edicion de imagen multimodal, con capacidad declarada de descomposicion en capas y transparencia nativa.
 
-La innovación destacable que sí documenta el autor es de tipo operativo, no arquitectónico: la API expone tareas asíncronas con `POST /v1/images/tasks` y clave de idempotencia, sondeo mediante `GET /v1/tasks/{task_id}` cada 5 segundos, validación previa a la facturación (HTTP 400 = 0 USD), reembolso automático de tareas fallidas en tarifa plana y conservación de las imágenes generadas durante al menos 72 horas. También se ofrece un MCP remoto alojado en `https://beatapi.io/mcp` para integración con agentes y herramientas.
+A nivel de interfaz, si se documenta la capa de servicio: un endpoint REST asincrono `POST https://api.beatapi.io/v1/images/tasks` con encabezado `Idempotency-Key`, sondeo de estado `GET /v1/tasks/{task_id}` cada 5 segundos, un subconjunto OpenAPI 3.1 incluido en el repositorio y un servidor MCP remoto en `https://beatapi.io/mcp` para integracion con agentes.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto en resoluciones de 1K, 2K, 4K y 8K.
-- Edición de imagen a partir de hasta 14 imágenes de referencia sin coste adicional en la tarifa plana.
-- Descomposición de composiciones en 3 a 6 capas PNG alineadas (primer plano, sujeto, tipografía y fondo).
-- Exportación con transparencia RGBA nativa para recortes y activos de diseño.
-- Reescalado hasta 8K preservando la composición original.
-- 15 relaciones de aspecto, incluidas ultraanchas de 4:1 y 8:1 para banners.
-- Tipografía densa en la imagen generada (según descripción del autor).
-- Integración con agentes mediante MCP remoto y una configuración de cliente proporcionada en el repositorio.
-- Soporte multilingüe de prompts en inglés, chino, japonés y coreano.
-- No se documentan capacidades de visión por comprensión de imagen, audio, vídeo, código ni razonamiento de texto.
+- Generacion de texto a imagen y edicion de imagen a imagen, con hasta 14 imagenes de referencia por peticion a coste adicional cero.
+- Descomposicion nativa en 3 a 6 capas PNG alineadas (primer plano, sujeto, tipografia y fondo) editables por separado.
+- Exportacion con canal alfa nativo en RGBA (recortes transparentes).
+- Reescalado hasta 8K preservando la composicion original.
+- 15 relaciones de aspecto, incluidas ultra anchas de 4:1 y 8:1 para banners.
+- Soporte de tipografia densa (texto legible en la imagen generada).
+- Acceso mediante REST API y MCP remoto, compatible con orquestacion de agentes y herramientas.
+- Validacion previa a la facturacion: los parametros invalidos devuelven HTTP 400 sin coste y las tareas fallidas se reembolsan automaticamente.
+- Idiomas: la interfaz acepta prompts en ingles, chino, japones y coreano.
+- No se documentan capacidades de video, audio, tool calling generico ni razonamiento multi-paso fuera del uso via MCP.
 
 ## Casos de uso
 
-- Producción de banners de tienda en línea: con relaciones de aspecto 4:1 y 8:1 y salida hasta 8K, el modelo permite generar cabeceras de escaparate en formato ultraancho sin recortes manuales ni reescalado posterior.
-- Gráficos no destructivos para diseño editorial: la descomposición en 3 a 6 capas PNG alineadas permite reutilizar sujeto, tipografía y fondo por separado en plantillas de póster y creatividades de campaña.
-- Recortes con transparencia para catálogo: la transparencia RGBA nativa evita pasos de segmentación previa al componer fichas de producto sobre fondos variables.
-- Reescritura de creatividades publicitarias: editar a partir de hasta 14 imágenes de referencia en una sola llamada con tarifa plana ayuda a mantener coherencia de estilo entre variantes sin coste adicional por referencia.
-- Evaluación de prompts y control de costes en pipelines de agentes: la validación previa a facturación (HTTP 400 sin cargo) y la idempotencia permiten reintentar y depurar peticiones sin consumo.
-- Escalado de maquetas a arte final: una imagen de baja resolución generada o aportada por el usuario puede reescalarse a 4K u 8K manteniendo la composición, reduciendo la necesidad de rehacer el diseño.
-- Flujos multimodal con agentes: el MCP remoto facilita exponer la generación de imágenes como herramienta invocable desde un asistente, en combinación con la integración documentada en `SKILL.md`.
+- **Produccion de banners para comercio electronico**: generar hero banners ultra anchos (4:1 y 8:1) con tipografia integrada y hasta 14 imagenes de referencia de producto, manteniendo coherencia de marca entre variantes.
+- **Pipeline de materiales de marketing con capas editables**: la descomposicion en 3 a 6 capas PNG permite que un disenador reciba sujeto, tipografia y fondo por separado, evitando rehacer la generacion cuando solo cambia el texto o el fondo.
+- **Recortes transparentes para catalogos de producto**: la salida RGBA nativa permite integrar el objeto generado directamente sobre plantillas web o video sin pasos de eliminacion de fondo en Photoshop.
+- **Reescalado de arte final a 8K**: a partir de una render 1K o 2K validada por el equipo creativo, se escala a 8K preservando composicion, util para impresion gran formato o vallas digitales.
+- **Generacion automatizada de creatividades con agentes**: mediante el servidor MCP remoto, un agente puede invocar la generacion de imagenes como herramienta dentro de flujos de trabajo de contenido, con idempotencia para evitar duplicados y con validacion previa al gasto.
+- **Variantes de producto con referencias multiples**: enviando las fotos del producto como referencias en una unica peticion, se generan escenas coherentes (estudios de fotografia, interiores, exteriores) sin reentrenar ni ajustar el modelo.
+- **Posters y material impreso**: la salida en capas mas 8K permite entregar archivos listos para imprenta con elementos de texto por separado.
+- **Integracion en plataformas de contenido con presupuesto predecible**: el precio plano por imagen hasta 8K facilita modelar costes por pieza grafica en productos SaaS.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El autor incluye una tabla de precios verificada (`checkedAt: 2026-12-23`) para la variante de tarifa plana `nano-banana-3-beta` frente a los precios oficiales de Google:
-
-| Tramo de resolución | Precio BeatAPI (USD) | Precio oficial Google (USD) | Diferencia | Referencias incluidas |
-|---|---:|---:|---:|---|
-| 1K (1 imagen) | 0,020 | 0,0336 | -40,5 % | Hasta 14 (+0 USD) |
-| 2K (1 imagen) | 0,020 | 0,0504 | -60,3 % | Hasta 14 (+0 USD) |
-| 4K (1 imagen) | 0,028 | 0,1130 | -75,2 % | Hasta 14 (+0 USD) |
-| 8K (1 imagen) | 0,036 | 0,3402 | -89,4 % | Hasta 14 (+0 USD) |
-
-Estos datos son tarifas declaradas por el proveedor, no mediciones independientes de calidad.
-
 ## Requisitos de hardware
 
-- VRAM para inferencia local: no aplica. El modelo es de pesos cerrados y se sirve exclusivamente a través de la API de BeatAPI, por lo que no hay requisitos de GPU en el cliente.
-- GPU recomendadas: no disponibles. La inferencia queda del lado del proveedor; el consumidor solo necesita conectividad HTTPS.
-- Ejecución en GPU de consumo: no es posible ejecutar el modelo en local, ya que el repositorio no incluye checkpoints.
-- Opciones de despliegue: cliente HTTP contra `POST https://api.beatapi.io/v1/images/tasks`; MCP remoto en `https://beatapi.io/mcp`. No son aplicables vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Las tareas son asíncronas y la guía recomienda sondear el estado cada 5 segundos; no se publican cifras de tiempo de generación ni de imágenes por minuto.
+- No aplica despliegue local: el modelo es de pesos cerrados sin checkpoints publicos y se consume exclusivamente como API alojada.
+- VRAM estimada para inferencia: no disponible; el cálculo corresponde al proveedor.
+- GPU recomendadas para autoalojamiento: no disponible (no es posible).
+- Ejecucion en GPU de consumo: no viable localmente; la ejecucion es remota y desde el cliente solo se necesita un cliente HTTP.
+- Despliegue: llamadas REST a `https://api.beatapi.io/v1/images/tasks`, servidor MCP remoto en `https://beatapi.io/mcp` o configuracion de cliente MCP con `mcp_config.json`.
+- Patron de integracion recomendado: envio con `Idempotency-Key`, sondeo de estado cada 5 segundos y descarga del resultado dentro de las 72 horas de retencion documentadas.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Precios por imagen (`nano-banana-3-beta`, tarifa plana): 0,020 USD en 1K y 2K; 0,028 USD en 4K; 0,036 USD en 8K, con hasta 14 referencias sin coste adicional.
 
 ## Comparativa con modelos similares
 
-No se han publicado resultados de benchmarks comparativos en la informacion disponible; las alternativas listadas a continuación se basan en las recomendaciones del propio autor dentro de la misma plataforma, por lo que la comparación se limita a posicionamiento de coste y cometido.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia del repositorio | Disponibilidad |
-|---|---|---|---|---|---|
-| Nano Banana 3 (`nano-banana-3-beta`) | No disponible | No disponible | Sin benchmarks publicados; descomposición en capas y 8K | MIT (repositorio de integración) | API REST y MCP de BeatAPI |
-| Muse Image 2 (`muse-image-2`) | No disponible | No disponible | Sin benchmarks publicados; orientado a coste unitario bajo | No disponible | API de BeatAPI; 0,008 USD/imagen en 1K-2K |
-| Midjourney (`mj-v9` / `mj-v8.2`) | No disponible | No disponible | Sin benchmarks publicados; estética editorial y rejillas de 4 imágenes | No disponible | API de BeatAPI |
-| GPT Image 2.6 | No disponible | No disponible | Sin datos numéricos en la información proporcionada | No disponible | Comparativa publicada en el blog del autor |
-
-Según el autor, el cambio a Muse Image 2 se recomienda cuando no se necesita 8K ni separación en capas, y el cambio a Midjourney cuando el objetivo es dirección de arte estilizada.
+| Modelo | Proveedor | Parametros | Contexto | Rendimiento | Licencia / acceso | Notas |
+|---|---|---|---|---|---|---|
+| Nano Banana 3 | Google DeepMind via BeatAPI | no disponible | no disponible | no disponible | Modelo propietario, acceso API | Capas PNG, RGBA, 8K, 15 relaciones de aspecto, 14 referencias |
+| Muse Image 2 (`muse-image-2`) | BeatAPI | no disponible | no disponible | no disponible | Modelo propietario, acceso API | 0,008 USD por imagen en 1K–2K; sin 8K ni capas |
+| Midjourney (`mj-v9` / `mj-v8.2`) | Midjourney via BeatAPI | no disponible | no disponible | no disponible | Propietario, acceso API | Estetica editorial, rejillas de 4 imagenes, flujo de variaciones |
+| Muse Video 2 (`muse-video-2`) | BeatAPI | no disponible | no disponible | no disponible | Propietario, acceso API | Video a partir de keyframes a 0,01 USD/segundo |
 
 ## Limitaciones y advertencias
 
-- No hay pesos descargables: cualquier uso requiere la API del proveedor, lo que impide ejecución local, ajuste fino y auditoría del modelo.
-- La licencia MIT del repositorio cubre la documentación y los archivos de integración, no el modelo subyacente, que es de pesos cerrados y propiedad de Google DeepMind; las condiciones de uso comercial vienen determinadas por los términos del proveedor de la API.
-- El autor advierte de que este repositorio no contiene pesos ni artefactos de entrenamiento, por lo que no puede verificarse la calidad ni la fidelidad del modelo subyacente.
-- No se publican benchmarks de calidad de imagen, fidelidad de texto renderizado ni precisión de la descomposición en capas, de modo que las afirmaciones sobre tipografía densa y capas alineadas proceden únicamente de la descripción del proveedor.
-- Las imágenes generadas se conservan al menos 72 horas; conviene archivarlas localmente para evitar pérdidas en pipelines de producción.
-- Los precios y comparativas de ahorro son datos del proveedor con fecha declarada del 23 de diciembre de 2026 y pueden cambiar.
-- Los descuentos indicados en la model card se contradicen entre sí: el titular afirma hasta un 89 % frente a precios oficiales, mientras que la sección de comparativas menciona un 75 % en 4K y un 89 % en 8K; conviene verificar la tabla de precios vigente.
-- Solo se documentan cuatro idiomas (inglés, chino, japonés y coreano); el comportamiento con prompts en castellano no está verificado.
-- El texto de la model card está truncado en el ejemplo de cURL, por lo que los parámetros completos de la petición deben consultarse en `openapi_nano_banana_3.json` o en la documentación oficial.
-- No se documentan sesgos conocidos ni riesgos de alucinación visual por parte del autor; al tratarse de un modelo cerrado, no existe información pública de evaluación al respecto.
+- Este repositorio de Hugging Face no contiene pesos ni artefactos de entrenamiento; solo guias de integracion, OpenAPI y configuracion MCP.
+- El modelo es de pesos cerrados: no se puede autoalojar, auditar el entrenamiento ni hacer ajuste fino local.
+- No se publican especificaciones internas (arquitectura, parametros, datos de entrenamiento); cualquier evaluacion tecnica profunda depende de documentacion externa del proveedor.
+- La licencia MIT etiquetada aplica al repositorio de integracion, no al modelo subyacente, cuyo uso comercial se rige por las condiciones del proveedor.
+- Las imagenes generadas quedan disponibles durante al menos 72 horas; es responsabilidad del cliente archivar los resultados antes de ese plazo.
+- Riesgo de sesgos y de alucinacion visual (artefactos en tipografia densa o recortes complejos): no hay informes publicados de evaluacion, por lo que conviene validacion humana en produccion.
+- Los precios y comparativas estan fechados en diciembre de 2026 y pueden variar; la tasa de ahorro frente a Google oficial depende de la verificacion del proveedor.
+- El soporte multilingue documentado se limita a en, zh, ja y ko; el comportamiento en otros idiomas no esta verificado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/beatapi/Nano-Banana-3-API
-- Página principal de la API: https://beatapi.io/nano-banana-3-api (también en https://beatapi.io/zh/nano-banana-3-api, https://beatapi.io/ja/nano-banana-3-api y https://beatapi.io/ko/nano-banana-3-api)
-- Documentación de la tarifa plana `nano-banana-3-beta`: https://beatapi.io/docs/api-reference/image-api/nano-banana-3-beta
-- Documentación del modelo facturado por tokens `nano-banana-3`: https://beatapi.io/docs/api-reference/image-api/nano-banana-3
-- Guía de integración MCP: https://beatapi.io/docs/integrations/mcp
-- Skill para agentes (`SKILL.md`): https://beatapi.io/SKILL.md
-- Space interactivo de capas, 8K y costes: https://huggingface.co/spaces/beatapi/Nano-Banana-3-Layer-Cost-Workbench
-- Space del kit MCP: https://huggingface.co/spaces/beatapi/Nano-Banana-3-MCP-Kit
-- Dataset de 157 prompts de producción: https://huggingface.co/datasets/beatapi/nano-banana-3-production-prompts
-- Galería visual de 157 casos: https://beatapi.io/nano-banana-3-prompts
-- Artículo técnico de introducción: https://beatapi.io/blog/what-is-nano-banana-3
-- Artículo de precios: https://beatapi.io/blog/nano-banana-3-api-pricing
-- Comparativa con GPT Image 2.6: https://beatapi.io/blog/nano-banana-3-vs-gpt-image-2-6
-- Alternativa econímica Muse Image 2: https://beatapi.io/muse-image-2-api
-- Alternativa de vídeo Muse Video 2: https://beatapi.io/muse-video-2-api
-- Endpoint REST de tareas de imagen: `POST https://api.beatapi.io/v1/images/tasks` y `GET /v1/tasks/{task_id}`
-- Endpoint MCP remoto: https://beatapi.io/mcp
+- Pagina del servicio Nano Banana 3 API: https://beatapi.io/nano-banana-3-api
+- Prompts de Nano Banana 3: https://beatapi.io/nano-banana-3-prompts
+- Referencia de la API: https://beatapi.io/docs/api-reference/image-api/nano-banana-3-beta
+- Guia y ejemplos: https://nanobanana3api.app/
+- Space Layer Cost Workbench: https://huggingface.co/spaces/beatapi/Nano-Banana-3-Layer-Cost-Workbench
+- Space MCP Kit: https://huggingface.co/spaces/beatapi/Nano-Banana-3-MCP-Kit
+- Dataset de prompts de produccion: https://huggingface.co/datasets/beatapi/nano-banana-3-production-prompts
+- Endpoint REST: https://api.beatapi.io/v1/images/tasks
+- Servidor MCP remoto: https://beatapi.io/mcp
+- Muse Image 2 API: https://beatapi.io/muse-image-2-api
+- Midjourney API: https://beatapi.io/midjourney-api
+- Muse Video 2 API: https://beatapi.io/muse-video-2-api

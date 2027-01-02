@@ -1,93 +1,94 @@
 # LGTEAMai/Nano-1.4-Fast-NNFY
 
 ## Resumen
+Nano-1.4-Fast-NNFY es la distribucion en pesos nativos del formato `.nnfy v1` del modelo Nano-1.4-Fast-1229 de LGTEAMai, un modelo de chat bilingue (ingles y ruso) de 594,3 millones de parametros con 8.192 tokens de contexto y razonamiento adaptativo mediante etiquetas think. El modelo resuelve el despliegue de un LLM conversacional en dispositivos con recursos limitados, incluidos moviles Android, mediante un runtime propio (Nanonify) y cinco variantes de cuantizacion que van desde BF16 (1.139,9 MiB) hasta Q4_K_M (443,1 MiB).
 
-LGTEAMai/Nano-1.4-Fast-NNFY es un repositorio de modelo publicado en Hugging Face por el usuario LGTEAMai el 29 de diciembre de 2026, bajo licencia Apache 2.0. El nombre sugiere un modelo de la familia "Nano" en su variante 1.4 "Fast", con el sufijo "NNFY" que podria referirse a una conversion o empaquetado especifico, pero la model card no aporta ninguna descripcion tecnica que lo confirme.
-
-La informacion disponible se limita a los metadatos de la ficha de Hugging Face: licencia Apache 2.0, region US, cero descargas y cero likes en el momento de la consulta, y una model card vacia que solo contiene la cabecera de licencia. No se han publicado detalles sobre arquitectura, tamano, datos de entrenamiento ni capacidades.
-
-Por tanto, esta ficha recoge los datos verificables y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier evaluacion tecnica o de rendimiento requerira consultar el repositorio directamente o esperar a que se publique documentacion adicional.
+La relevancia de esta ficha radica en que no se trata de un modelo nuevo, sino de una conversion a un formato propietario pensado para inferencia en el borde. Frente a las distribuciones en Safetensors y GGUF del mismo modelo base, la version NNFY incorpora preempaquetado SIMD de cuatro filas (PACK4) en las variantes F16 y cuantizadas, verificacion de integridad CRC32 y una integracion directa en la aplicacion NanoChat 2.6.0+ para Android. La licencia es Apache 2.0, lo que permite uso comercial, aunque el autor aclara que se trata de pesos abiertos y no de codigo completamente abierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~1.4B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | no disponible (modelo de lenguaje tipo transformer, segun la nomenclatura del autor; no se detalla en la informacion proporcionada) |
+| Parametros totales | 594,3 millones |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | BF16, F16, Q8_0, Q5_K_M y Q4_K_M |
+| Idiomas soportados | Ingles y ruso (bilingue) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | NNFY v1 (nativo de Nanonify); tambien disponible en Safetensors y GGUF en repositorios separados |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no detalla la arquitectura interna del modelo base Nano-1.4-Fast-1229 mas alla de su condicion de modelo de generacion de texto de 594,3 millones de parametros con ventana de 8.192 tokens. La model card describe un modo de razonamiento adaptativo que activa etiquetas think de forma opcional, lo que sugiere un entrenamiento orientado a seguir instrucciones y a razonar en cadena cuando el prompt lo requiere. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos disponibles. El identificador "Nano-1.4" sugiere un modelo de aproximadamente 1.400 millones de parametros, pero no hay confirmacion del autor sobre el numero real de parametros, el tipo de arquitectura (transformer denso, MoE, hibrido u otra) ni el paradigma de atencion utilizado.
-
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. El sufijo "NNFY" del nombre no viene explicado en la documentacion.
+La innovacion tecnica de esta distribucion concreta es el formato `.nnfy v1`, disenado por LGTEAMai para su runtime Nanonify. Las variantes F16, Q8_0, Q5_K_M y Q4_K_M aplican un preempaquetado SIMD de cuatro filas (PACK4) que acelera las operaciones de matriz en ARM64 y x86-64. Los ficheros incluyen verificacion CRC32 y comprobacion de cabecera mediante el comando `nanonify verify`. La cuantizacion Q8_0 se presenta como la opcion recomendada por defecto en NanoChat por su cercania a la perdida nula y su velocidad de ejecucion.
 
 ## Capacidades
-
-- Generacion de texto: no confirmada por el autor; no hay model card que describa capacidades.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas de Hugging Face aparece vacio.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en ingles y ruso con ventana de 8.192 tokens.
+- Razonamiento adaptativo mediante etiquetas think, activable o desactivable segun la tarea.
+- Modo chat interactivo y modo de prompt unico (one-shot) en la CLI de Nanonify.
+- Ajuste de parametros de muestreo: temperatura, top-p y penalizacion por repeticion.
+- Ejecucion en dispositivo (on-device) sobre ARM64 y x86-64, incluida integracion nativa en Android a traves de NanoChat 2.6.0+.
+- Verificacion de integridad de los ficheros de pesos (CRC32 y cabecera) antes de la carga.
+- No se documentan capacidades de tool calling, uso de agentes, vision, audio ni generacion de codigo especializada.
 
 ## Casos de uso
-
-No es posible detallar casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. A continuacion se indican escenarios genericos que podrian evaluarse una vez se publique documentacion, siempre que el modelo resulte ser un LLM de proposito general de ~1.4B parametros:
-
-- Generacion de texto en local: un modelo de ~1.4B podria ejecutarse en GPU de consumo para tareas de redaccion asistida, siempre que se confirme el tamano real y la calidad.
-- Clasificacion y extraccion de informacion: uso como base para tareas de NLP clasicas si el modelo esta ajustado para ello (no confirmado).
-- Prototipado rapido de aplicaciones LLM: util como modelo ligero para pruebas de integracion antes de escalar a modelos mayores.
-- Fine-tuning en dominios verticales: un modelo pequeno bajo Apache 2.0 permitiria ajuste especifico en hardware modesto, si se confirma que el peso es realmente ~1.4B.
-- Despliegue en entornos con recursos limitados: viable en edge o en GPU de 8-16 GB si el modelo cabe en cuantizacion de 4 bits.
-- Evaluacion comparativa interna: util como referencia en benchmarks propios frente a otros modelos pequenos.
-
-En todos los casos, la idoneidad real depende de datos que el autor no ha publicado (contexto, calidad, licencia de datos de entrenamiento, etc.).
+- Asistente conversacional en movil Android: la variante Q8_0 (608,6 MiB) se descarga con un toque desde NanoChat 2.6.0+ y permite conversaciones multi-turno de hasta 8.192 tokens sin conexion a la red.
+- Chat de soporte bilingue ingles-ruso en entornos sin conectividad: el modelo cubre ambos idiomas de forma nativa, lo que lo hace adecuado para aplicaciones de atencion al usuario en dispositivos aislados o con conectividad intermitente.
+- Razonamiento ligero en el borde: las etiquetas think permiten activar cadenas de razonamiento para preguntas de matematicas sencillas, como el ejemplo de la model card (`129 + 54`), reduciendo la necesidad de un modelo mayor en tareas acotadas.
+- Prototipado rapido de aplicaciones de chat: la CLI de Nanonify admite modo interactivo y modo prompt unico con parametros de muestreo configurables, util para validar prompts y temperaturas antes de integrar el modelo en produccion.
+- Despliegue en dispositivos con menos de 1 GiB de memoria libre: la variante Q4_K_M (443,1 MiB) es la de menor huella y esta pensada expresamente para moviles y dispositivos con recursos limitados.
+- Evaluacion comparativa de cuantizaciones: disponer de cinco variantes del mismo modelo en un unico formato permite medir el compromiso entre tamano, velocidad y calidad en ARM64 o x86-64 con el mismo runtime.
+- Integracion en aplicaciones de escritorio x86-64: las variantes con PACK4 aprovechan el preempaquetado SIMD en procesadores x86-64, lo que facilita asistentes locales en equipos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor del modelo, no verificados de forma independiente:
+
+| Benchmark | Nano 1.4-Fast | Nano 1.4-Fast 1229 | Delta |
+|---|---:|---:|---:|
+| ARC-Easy | 50,6 % | 53,2 % | +2,6 % |
+| ARC-Challenge | 29,7 % | 31,2 % | +1,5 % |
+| HellaSwag | 32,7 % | 37,6 % | +4,9 % |
+| PIQA | 61,3 % | 66,2 % | +4,9 % |
+| SciQ | 86,6 % | 88,3 % | +1,7 % |
+| Winogrande | 52,6 % | 53,4 % | +0,8 % |
+| NMAC v1.0 | 22,9 % | 60,0 % | +37,1 % |
+
+Los valores de ARC-Easy (53,2), ARC-Challenge (31,2), HellaSwag (37,6), PIQA (66,2), SciQ (88,3) y Winogrande (53,4) coinciden con el model-index declarado en la model card, donde la metrica es accuracy y el campo `verified` figura como `false`. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de evaluacion especifica de la variante cuantizada frente a BF16.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. Si el modelo tuviera realmente ~1.4B parametros, seria esperable un consumo aproximado de 2.8 GB en FP16, 1.4 GB en 8 bits y 0.8 GB en 4 bits, pero estos valores son estimaciones basadas solo en el nombre y no estan confirmados.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria del tamano real y de la cuantizacion disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se indica el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM o memoria RAM estimada segun la variante: BF16 y F16, 1.139,9 MiB; Q8_0, 608,6 MiB; Q5_K_M, 470,7 MiB; Q4_K_M, 443,1 MiB. A estas cifras hay que sumar la memoria del runtime para la cache KV de hasta 8.192 tokens.
+- GPU recomendadas: no se especifican en la informacion disponible. El formato esta optimizado para ejecucion en CPU ARM64 y x86-64 mediante SIMD PACK4, no para aceleracion en GPU.
+- Cabe en GPU de consumo: no disponible. El diseno apunta a ejecucion en CPU de moviles y equipos de escritorio; no se documenta soporte de CUDA, ROCm ni Metal.
+- Opciones de despliegue: Nanonify (CLI y runtime nativo, obligatorio para `.nnfy`) y NanoChat 2.6.0+ en Android. Para vLLM, llama.cpp, Ollama o TGI habria que usar las distribuciones alternativas del mismo modelo en Safetensors o GGUF, no la version NNFY.
+- Latencia y throughput: no disponibles. La model card solo indica que Q8_0 es "rapida en ARM64 / x86-64" sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin datos de arquitectura, tamano real y formato de pesos. Como referencia generica de la categoria de modelos pequenos (~1-2B parametros) bajo licencias permisivas, podrian considerarse:
+| Modelo | Parametros | Contexto | Licencia | Formatos | Rendimiento |
+|---|---:|---:|---|---|---|
+| Nano-1.4-Fast-NNFY (esta ficha) | 594,3 M | 8.192 | Apache 2.0 | NNFY v1 | ARC-Easy 53,2; HellaSwag 37,6; SciQ 88,3 |
+| Nano-1.4-Fast-1229 | 594,3 M | 8.192 | Apache 2.0 | Safetensors | Mismos resultados que la version NNFY |
+| Nano-1.4-Fast-1229-GGUF | 594,3 M | 8.192 | Apache 2.0 | GGUF | No disponible |
+| Nano 1.4-Fast (version anterior) | no disponible | no disponible | no disponible | no disponible | ARC-Easy 50,6; HellaSwag 32,7; SciQ 86,6 |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LGTEAMai/Nano-1.4-Fast-NNFY | no disponible | no disponible | Apache 2.0 | Hugging Face, sin descargas |
-| Qwen2.5-1.5B | ~1.5B | 32K | Apache 2.0 | Hugging Face |
-| Llama 3.2 1B | ~1.2B | 128K | Llama 3.2 Community License | Hugging Face |
-| Gemma 2 2B | ~2.6B | 8K | Gemma Terms of Use | Hugging Face |
-
-La comparativa de rendimiento no esta disponible porque el modelo no ha publicado benchmarks.
+No se dispone de datos de modelos de terceros de tamano comparable en la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo publicadas por LGTEAMai. La diferencia sustantiva entre ellas no es de calidad, sino de formato y runtime: NNFY exige Nanonify, mientras que Safetensors y GGUF abren la puerta a ecosistemas de inferencia mas extendidos.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion: la model card solo contiene la cabecera de licencia; no hay descripcion de arquitectura, entrenamiento ni uso previsto.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni pruebas publicadas no es posible estimar la fiabilidad.
-- Sesgos conocidos: no disponible; no se informa sobre la composicion del dataset de entrenamiento.
-- Idiomas: el campo de idiomas de Hugging Face esta vacio; no se garantiza soporte de castellano ni de ningun idioma concreto.
-- Licencia: Apache 2.0 permite uso comercial y modificaciones, pero sin informacion sobre los datos de entrenamiento no se puede verificar que el modelo cumpla requisitos de atribucion adicionales.
-- Reputacion del repositorio: 0 descargas y 0 likes en el momento de la consulta; el autor no tiene documentacion publicada que permita verificar la procedencia de los pesos.
-- Produccion: no se recomienda su uso en produccion sin una evaluacion propia previa, dado que no hay evidencia publicada de calidad ni de seguridad.
-- El sufijo "NNFY" del nombre no se explica y podria indicar un formato o proceso de conversion no documentado.
+- Sesgos conocidos: no disponibles. No se documenta ninguna evaluacion de sesgo ni de toxicidad.
+- Riesgo de alucinacion: con 594,3 millones de parametros y resultados de 31,2 % en ARC-Challenge y 37,6 % en HellaSwag, la fiabilidad en tareas de conocimiento factual y sentido comun es baja; conviene limitar su uso a tareas acotadas y con verificacion posterior.
+- Limitaciones de idioma: solo se declaran ingles y ruso. No hay soporte documentado de castellano ni de otros idiomas, pese a que el campo `language` de los metadatos aparezca vacio en la ficha de Hugging Face.
+- Formato propietario: los pesos `.nnfy v1` solo se cargan con Nanonify o NanoChat. No son compatibles con vLLM, llama.cpp, Ollama, TGI ni Transformers, lo que limita la portabilidad y aumenta la dependencia de un runtime mantenido por un unico autor.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor advierte explicitamente de que se trata de pesos abiertos y no de un proyecto completamente abierto; el codigo del runtime Nanonify tiene su propia licencia, que debe revisarse antes de integrarlo en produccion.
+- Integridad y verificacion de los benchmarks: los resultados del model-index figuran con `verified: false`, por lo que no han sido reproducidos de forma independiente.
+- Adopcion: el repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica una base de usuarios muy reducida y un soporte comunitario limitado.
+- Razonamiento adaptativo: el uso de etiquetas think puede incrementar el consumo de tokens y la latencia; conviene desactivarlo en tareas que no requieran cadena de razonamiento.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/LGTEAMai/Nano-1.4-Fast-NNFY
-- Perfil del autor: https://huggingface.co/LGTEAMai
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face (esta ficha): https://huggingface.co/LGTEAMai/Nano-1.4-Fast-NNFY
+- Modelo base en Safetensors: https://huggingface.co/LGTEAMai/Nano-1.4-Fast-1229
+- Variante GGUF: https://huggingface.co/LGTEAMai/Nano-1.4-Fast-1229-GGUF
+- Repositorio de Nanonify: https://github.com/lgteamai/nanonify
+- Aplicacion NanoChat: https://nanochat.lgteamai.xyz
+- Sitio del autor: https://lgteamai.xyz

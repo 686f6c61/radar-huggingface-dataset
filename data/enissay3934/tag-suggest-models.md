@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Repositorio de modelos para la sugerencia automática de etiquetas (tags) de Stack Overflow a partir del título de una pregunta. El autor, ENISSAY3934, publica dos aproximaciones en el mismo repositorio: un modelo clásico basado en TF-IDF y regresión logística (`classic/`) y un DistilBERT fine-tuneado (`bert/`, `distilbert-base-uncased`) exportado a ONNX en int8. Ambos modelos devuelven las tres etiquetas más probables de un vocabulario de 1790 tags, seleccionados por tener al menos 10 publicaciones de entrenamiento.
+`ENISSAY3934/tag-suggest-models` es un repositorio de Hugging Face que agrupa dos clasificadores multi-etiqueta destinados a sugerir los tres tags de Stack Overflow mas probables a partir del titulo de una pregunta. El autor, ENISSAY3934, publica en el mismo espacio dos variantes: un modelo clasico basado en TF-IDF y regresion logistica (carpeta `classic/`, serializado con joblib) y un DistilBERT fine-tuneado a partir de `distilbert-base-uncased` y exportado a ONNX en int8 (carpeta `bert/`).
 
-El problema que resuelve es el etiquetado multi-etiqueta de preguntas técnicas: dado un título, predecir los tags relevantes con precisión@3 y recall@3 como métricas principales. El repositorio incluye un histórico de reentrenamientos con validaciones automáticas (aceptación o rechazo según umbrales de F1) y fija las revisiones desplegadas en `models.lock.json`, lo que aporta trazabilidad de datos y pesos. El tamaño total del repositorio es de 0,6 GB y el pipeline declarado en Hugging Face es `text-classification`.
+El problema que resuelve es acotado pero operativo: dada una frase corta en ingles tecnico, predecir hasta tres etiquetas de un vocabulario cerrado de 1795 tags. No es un modelo generativo ni un LLM: es un pipeline de clasificacion de texto supervisado, reeentrenado periodicamente con datos recientes de Stack Overflow (ultimo corte: 22 de diciembre de 2026).
 
-La relevancia actual es acotada: se trata de un proyecto personal con 0 descargas y 0 likes, sin licencia declarada ni idiomas especificados, orientado a un caso de uso muy concreto (sugerencia de tags en Stack Overflow). No es un modelo de propósito general ni compite con LLM; su interés radica en el enfoque de MLOps (versionado de datos por hash, comparación contra baseline, histórico de métricas) más que en el rendimiento bruto.
+Su relevancia actual es metodologica: el repositorio documenta de forma exhaustiva el proceso de reentrenamiento, las revisiones de datos (hashes sha256), las metricas frente al modelo sustituido y el historial de decisiones de aceptacion o rechazo, lo que lo convierte en un ejemplo trazable de MLOps aplicado a clasificacion multietiqueta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos variantes: TF-IDF + regresión logística (`classic/`) y DistilBERT fine-tuneado (`bert/`, `distilbert-base-uncased`) |
-| Parametros totales | No disponible (DistilBERT base tiene ~66M; el modelo clásico no tiene parámetros neuronales) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (DistilBERT base admite hasta 512 tokens; el modelo clásico depende de la vectorización TF-IDF) |
-| Tipos de cuantizacion | ONNX int8 para la variante DistilBERT; el modelo clásico se distribuye en joblib |
-| Idiomas soportados | No disponible (los datos son títulos de Stack Overflow, presumiblemente en inglés, pero no se declara) |
+| Arquitectura | Dos variantes: TF-IDF + regresion logistica (clasico) y DistilBERT fine-tuneado (transformer encoder) exportado a ONNX |
+| Parametros totales | No disponible (DistilBERT base tiene del orden de 66 M de parametros, dato no explicitado en la ficha del autor) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ONNX int8 para la variante DistilBERT; el modelo clasico no se cuantiza |
+| Idiomas soportados | No disponibles de forma explicita; los datos de entrenamiento son titulos de preguntas de Stack Overflow, mayoritariamente en ingles |
 | Licencia | No disponible |
-| Formato de pesos | joblib (`classic/`), ONNX (`bert/`, int8) |
+| Formato de pesos | joblib (variante clasica) y ONNX (variante DistilBERT) |
+
+Otros datos tecnicos relevantes: tamano del repositorio 0.7 GB; pipeline declarado `text-classification`; vocabulario de salida de 1795 tags (aquellos con al menos 10 posts de entrenamiento); pico de memoria durante el entrenamiento de 276 MiB para el modelo clasico y 162 MiB para DistilBERT.
 
 ## Arquitectura y entrenamiento
 
-La variante clásica (`classic/`) combina vectorización TF-IDF con una regresión logística multi-etiqueta sobre un vocabulario de 1790 tags. El entrenamiento se realizó el 2026-12-20 con datos cuya revisión se identifica por hash `sha256:4ef44978d5b2110a2856c396ddc1415fe2c6cb58e704b7031ee86108958da77e`, con publicaciones más recientes hasta el 2026-12-14. El pico de memoria durante el entrenamiento fue de 247 MB. La baseline previa tenía un vocabulario de solo 50 tags, por lo que la ampliación a 1790 tags es el cambio principal.
+La variante clasica combina vectorizacion TF-IDF con una regresion logistica multietiqueta, serializada con joblib. La variante neuronal parte de `distilbert-base-uncased`, se ajusta con la misma tarea (clasificacion multietiqueta sobre 1795 tags) y se exporta a ONNX en precision int8 para reducir huella de memoria e inferencia en CPU. Ambas se entrenan con la misma revision de datos (`sha256:3dbd982986e7c739133e589300d37b4520d9a4fe4f12653da0dd853443896432`), con posts hasta el 22 de diciembre de 2026, y se comparan contra una linea base con revision de pesos `fe04c1bab5bd0eaffe907c10500f036fc3d4f1cd`.
 
-La variante DistilBERT (`bert/`) parte de `distilbert-base-uncased` fine-tuneado sobre los mismos datos (misma revisión por hash) y se exporta a ONNX en int8. Se entrenó el 2026-12-22 como primer modelo de su tipo, sin predecesor, con un pico de memoria de 162 MB. El repositorio documenta un flujo de validación automática: cada reentrenamiento se compara contra el modelo vigente en dos conjuntos de test (uno histórico fijo de 386 posts y uno reciente de 1904 posts de los últimos 12 meses) y se acepta o rechaza según umbrales de F1. Las revisiones de pesos y datos quedan fijadas en `models.lock.json`.
+El proceso de entrenamiento esta automatizado (`tag-suggest-retrain`) y escribe sus resultados en `metrics-history.jsonl`; la model card se regenera en cada publicacion. Se evalua sobre dos conjuntos: un test historico congelado de 386 posts y un test reciente congelado de 1907 posts de los ultimos doce meses. El F1 macro se calcula sobre todo el vocabulario de 1795 tags, contando cero para los tags ausentes en el test, lo que explica sus valores bajos. No se documentan detalles del optimizador, hiperparametros, numero de epocas ni calculo de perdida.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de texto: predice las 3 etiquetas más probables a partir de un título.
-- Sugerencia de tags de Stack Overflow sobre un vocabulario cerrado de 1790 etiquetas.
-- Dos implementaciones intercambiables: una ligera basada en TF-IDF + regresión logística y otra neuronal basada en DistilBERT.
-- Exportación a ONNX int8 para la variante neuronal, orientada a inferencia con menor huella de memoria.
-- Versionado reproducible de datos y pesos mediante hashes SHA-256 y `models.lock.json`.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido.
+- Clasificacion multietiqueta de texto corto: sugiere los tres tags mas probables a partir del titulo de una pregunta.
+- Vocabulario cerrado de 1795 etiquetas de Stack Overflow, ampliado en cinco respecto al modelo sustituido.
+- Inferencia ligera en CPU gracias a la exportacion ONNX int8 y a la variante TF-IDF + regresion logistica.
+- Dos niveles de compromiso entre rendimiento y coste: la variante clasica obtiene mejor precision@3 en el test historico, mientras que DistilBERT mejora en el test reciente.
+- No soporta tool calling, razonamiento multi-paso ni generacion de texto libre: es un clasificador supervisado, no un modelo generativo.
+- No se documenta soporte multilingue ni de capacidades especiales (vision, audio, modo pensamiento).
 
 ## Casos de uso
 
-- Sugerencia de etiquetas en la interfaz de publicación de preguntas: al escribir el título, el modelo devuelve las 3 etiquetas más probables para que el usuario las acepte o ajuste, reduciendo el tiempo de etiquetado manual.
-- Moderación y normalización de tags: detectar preguntas con etiquetas mal asignadas comparando las etiquetas puestas por el usuario con las sugeridas por el modelo.
-- Enrutamiento de preguntas a expertos: usar las etiquetas predichas para asignar la pregunta al grupo o revisor correspondiente (por ejemplo, `python`, `pandas`, `sql`).
-- Construcción de un clasificador de temas para foros técnicos internos: reutilizar el pipeline TF-IDF + regresión logística o el DistilBERT ONNX para etiquetar automáticamente preguntas de una comunidad corporativa.
-- Análisis de tendencias de temas: agregar las etiquetas predichas sobre un corpus de títulos para medir la evolución de temas técnicos a lo largo del tiempo.
-- Búsqueda y recuperación: enriquecer el índice de búsqueda con etiquetas predichas para mejorar el recall en consultas por tema.
-- Pipeline de MLOps de referencia: el repositorio sirve como ejemplo reproducible de entrenamiento con validación automática, comparación contra baseline e histórico de métricas versionado por hash de datos.
+- Etiquetado asistido en un clon o espejo de Stack Overflow: el clasificador propondria tres tags candidatos al publicar una pregunta, reduciendo el tiempo de moderacion y los reciclajes; la variante ONNX se ejecutaria en CPU sin GPU.
+- Sugerencia de etiquetas en foros tecnicos internos o bases de conocimiento (Jira, Confluence, repositorios): reutilizando el vocabulario de 1795 tags o reentrenando sobre un corpus propio.
+- Enrutado de tickets de soporte tecnico: las tres etiquetas predichas pueden mapearse a colas o equipos (por ejemplo, `python`, `pandas`, `docker`), clasificando el ticket en segundos.
+- Clasificacion previa en pipelines de busqueda o deduplicacion: asignar tags a preguntas historicas sin etiquetar para mejorar la recuperacion sobre el archivo.
+- Experimentacion docente en clasificacion multietiqueta: el repositorio incluye datos, hashes, metricas e historial de reentrenamiento, por lo que sirve de ejemplo reproducible de evaluacion con test historico y reciente.
+- Monitorizacion de deriva de vocabulario: el proceso de reentrenamiento compara sistematicamente el modelo nuevo con el sustituido sobre el mismo test, lo que encaja en pipelines de validacion continua en produccion.
+- Sistema de recomendaciones de preguntas relacionadas: al conocer los tags predichos de una pregunta nueva se puede recuperar el top-k de preguntas con etiquetas solapadas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (precisión@3, recall@3, F1 micro y F1 macro sobre el vocabulario completo de 1790 tags):
+El autor publica metricas sobre dos test sets, precision@3, recall@3, F1 micro y F1 macro. Resultados del modelo publicado (entrenado el 29 de diciembre de 2026) y del modelo sustituido.
 
-| Modelo | Test | Posts | Precision@3 | Recall@3 | F1 micro | F1 macro |
-|---|---|---|---|---|---|---|
-| Clásico (2026-12-20) | histórico | 386 | 0.4344 | 0.6084 | 0.4917 | 0.0625 |
-| Clásico (2026-12-20) | reciente | 1904 | 0.3592 | 0.5018 | 0.4107 | 0.1457 |
-| DistilBERT (2026-12-22) | histórico | 386 | 0.4283 | 0.6025 | 0.4848 | 0.0558 |
-| DistilBERT (2026-12-22) | reciente | 1904 | 0.3685 | 0.5175 | 0.4213 | 0.1524 |
-| Baseline previo (50 tags) | histórico | 386 | 0.3420 | 0.5025 | 0.3871 | 0.0131 |
-| Baseline previo (50 tags) | reciente | 1904 | 0.1204 | 0.1737 | 0.1377 | 0.0064 |
+Variante clasica (TF-IDF + regresion logistica):
 
-Sobre el subconjunto de los 50 tags del modelo reemplazado (a título informativo):
+| Test | Posts | precision@3 (nuevo / sustituido) | recall@3 (nuevo / sustituido) | F1 micro (nuevo / sustituido) | F1 macro (nuevo / sustituido) |
+|---|---|---|---|---|---|
+| Historico | 386 | 0.4344 / 0.4344 | 0.6028 / 0.6084 | 0.4917 / 0.4917 | 0.0624 / 0.0623 |
+| Reciente | 1907 | 0.3585 / 0.3583 | 0.5003 / 0.4986 | 0.4093 / 0.4091 | 0.1462 / 0.1441 |
 
-| Modelo | Test | Posts | Precision@3 | Recall@3 | F1 micro | F1 macro |
-|---|---|---|---|---|---|---|
-| Clásico nuevo | histórico | 386 | 0.3558 | 0.7478 | 0.4755 | 0.4596 |
-| Clásico nuevo | reciente | 1060 | 0.3088 | 0.7756 | 0.4385 | 0.3054 |
-| Baseline previo | histórico | 386 | 0.3420 | 0.7178 | 0.4570 | 0.4681 |
-| Baseline previo | reciente | 1060 | 0.2164 | 0.5427 | 0.3072 | 0.2838 |
+Variante DistilBERT (ONNX int8):
 
-Observaciones: el F1 macro sobre el vocabulario completo es muy bajo (0,06-0,15) porque la métrica promedia sobre 1790 tags y penaliza con 0 los tags ausentes del test; en el subconjunto de 50 tags el F1 macro sube a 0,28-0,46. DistilBERT mejora ligeramente al modelo clásico en el test reciente (F1 micro 0,4213 frente a 0,4107) y en F1 macro (0,1524 frente a 0,1457), mientras que el clásico es marginalmente mejor en el test histórico.
+| Test | Posts | precision@3 (nuevo / sustituido) | recall@3 (nuevo / sustituido) | F1 micro (nuevo / sustituido) | F1 macro (nuevo / sustituido) |
+|---|---|---|---|---|---|
+| Historico | 386 | 0.4318 / 0.4283 | 0.6119 / 0.6025 | 0.4888 / 0.4848 | 0.0516 / 0.0557 |
+| Reciente | 1907 | 0.3707 / 0.3674 | 0.5203 / 0.5141 | 0.4232 / 0.4194 | 0.1560 / 0.1519 |
+
+Ademas, sobre los 1713 tags presentes en el modelo sustituido (restriccion informativa), DistilBERT obtiene F1 micro 0.4238 en el test reciente frente a 0.4211 del sustituido, y F1 macro 0.1596 frente a 0.1594. El clasico mantiene F1 micro 0.4105 frente a 0.4113 y F1 macro 0.1515 frente a 0.1511. No hay datos comparativos con modelos externos como BERT-base o setfit en la ficha proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo clásico requiere ~247 MB de pico de memoria en entrenamiento y menos en inferencia (joblib + TF-IDF); DistilBERT en ONNX int8 requiere ~162 MB de pico en entrenamiento y del orden de decenas de MB en inferencia, más el overhead del runtime ONNX.
-- GPU recomendadas: no se requieren; ambos modelos pueden ejecutarse en CPU. Cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) aceleraría la variante DistilBERT ONNX, pero no es necesaria.
-- Cabe en cualquier GPU consumer y en CPU sin problema.
-- Opciones de despliegue: ONNX Runtime para `bert/`; joblib + scikit-learn para `classic/`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son modelos generativos).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Variante clasica (TF-IDF + regresion logistica en joblib): inferencia en CPU, pico de memoria de entrenamiento de 276 MiB y, en inferencia, muy por debajo de 1 GB de RAM.
+- Variante DistilBERT ONNX int8: pico de memoria de entrenamiento de 162 MiB; en inferencia, del orden de unos cientos de MiB de RAM con CPU convencional.
+- GPU: ninguna necesaria en produccion. Cualquier GPU consumer (RTX 3060, RTX 4090) ejecutaria la variante ONNX con latencias sub-10 ms por peticion, aunque no se ha publicado benchmark.
+- Opciones de despliegue: `onnxruntime` para la variante neuronal, `joblib`/`scikit-learn` para la clasica, y exponer como servicio via FastAPI, TorchServe o un microservicio propio. Tambien es embebible en PowerShell/Python sin infraestructura.
+- vLLM, llama.cpp, Ollama y TGI no aplican: no son modelos generativos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Vocabulario de salida | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tag-suggest clásico (TF-IDF + LR) | No aplica (modelo lineal) | Depende de TF-IDF | F1 micro 0,4917 (histórico) / 0,4107 (reciente) | No disponible | Hugging Face |
-| Tag-suggest DistilBERT | ~66M (DistilBERT base) | Hasta 512 tokens (no confirmado) | F1 micro 0,4848 (histórico) / 0,4213 (reciente) | No disponible | Hugging Face |
-| DistilBERT base sin fine-tune | ~66M | 512 tokens | No aplica (no entrenado para esta tarea) | Apache 2.0 (modelo base) | Hugging Face |
+| `ENISSAY3934/tag-suggest-models` (classic) | TF-IDF + regresion logistica | 1795 tags | No disponible | No disponible | Hugging Face, 0 descargas |
+| `ENISSAY3934/tag-suggest-models` (bert) | DistilBERT ONNX int8 | 1795 tags | No disponible | No disponible | Hugging Face, 0 descargas |
+| DistilBERT base sin ajustar (Hugging Face) | Transformer encoder | No aplica (features) | 512 tokens (arquitectura base) | Apache 2.0 (licencia del original) | Hugging Face |
+| Alternativas de clasificacion de texto multi-etiqueta como SetFit | Sentence-transformer + cabeza clasificadora | Depende del dataset | 512 tokens | Apache 2.0 | Hugging Face |
 
-No se han encontrado en la información proporcionada otros modelos comparables específicos para sugerencia de tags de Stack Overflow. La comparativa se limita a las dos variantes del propio repositorio y al modelo base de DistilBERT.
+No hay benchmarks publicados en la ficha del autor frente a modelos alternativos; los datos del repositorio se limitan a la comparacion interna entre el modelo nuevo y el sustituido. Cualquier comparativa externa seria orientativa y sin evidencia en el repositorio.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica si se permite uso comercial; debe consultarse con el autor antes de cualquier uso en producción.
-- Idiomas no declarados: los datos provienen de Stack Overflow (presumiblemente inglés), por lo que el rendimiento en otros idiomas no está garantizado.
-- F1 macro muy bajo sobre el vocabulario completo (0,06-0,15), lo que indica que muchos tags raros no se predicen bien; el modelo es más fiable en tags frecuentes.
-- Vocabulario cerrado de 1790 tags: no puede sugerir etiquetas fuera de ese conjunto.
-- Precisión@3 moderada (0,36-0,43): aproximadamente el 57-64 % de las etiquetas sugeridas en las tres primeras posiciones no coinciden con las etiquetas reales.
-- Proyecto personal con 0 descargas y 0 likes: no hay evidencia de uso en producción ni de mantenimiento continuado.
-- El modelo DistilBERT es un primer modelo sin predecesor y sin umbral de F1 aplicado, por lo que su validación es menos estricta que la del modelo clásico.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de predicciones incorrectas en títulos ambiguos o con vocabulario fuera de dominio.
-- La model card está en francés y generada automáticamente por `tag-suggest-retrain`; no debe editarse manualmente según el autor.
+- Sesgos: los datos provienen de titulos de preguntas de Stack Overflow, un foro con sesgos conocidos hacia la comunidad angloparlante y ciertos ecosistemas tecnicos (Python, JavaScript, Java). El modelo heredara esa distribucion.
+- Idiomas: no se declaran idiomas soportados. Stack Overflow admite preguntas en ingles, por lo que la cobertura fuera de ese idioma es incierta.
+- Dominio: la entrada esperada es un titulo corto; el comportamiento con parrafos largos, codigo pegado o JSON no esta documentado.
+- Alucinacion: en clasificacion, el riesgo se traslada a falsos positivos que etiquetan una pregunta con tags alejados del tema; el F1 macro bajo (0.05-0.16) indica que los tags poco frecuentes apenas se recuperan.
+- Licencia: no disponible, lo que impide afirmar que su uso comercial sea seguro sin consultar al autor.
+- Procedencia y trazabilidad: la revision de datos y los hashes se publican, pero no hay informacion del pipeline de extraccion de datos ni de como se obtuvieron los posts de entrenamiento; los datos pueden cambiar con el tiempo.
+- Tasa de descargas y likes nula en el momento de la consulta: es un repositorio nuevo, sin validacion externa publica.
+- Advertencia de uso: no es un LLM; no genera texto, no admite prompts conversacionales y no tiene tool calling. Integrarlo como si fuera un asistente daria lugar a errores de expectativa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ENISSAY3934/tag-suggest-models
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/ENISSAY3934/tag-suggest-models
+- No se han encontrado otros enlaces relevantes (paper, blog, repositorio de codigo o demo) en la informacion proporcionada. La model card menciona un repositorio de codigo que fija la revision desplegada en `models.lock.json`, pero no se incluye URL en los datos disponibles.

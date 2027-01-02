@@ -1,115 +1,107 @@
 # Horizon-Labs/multilingual-zeroshot-large
 
 ## Resumen
+Horizon-Labs/multilingual-zeroshot-large es un modelo de clasificación zero-shot multilingüe de código abierto desarrollado por Horizon Labs. Utiliza una arquitectura XLM-RoBERTa-large (backbone BAAI/bge-m3, licencia MIT) con 567.756.802 parámetros (~568M) y una ventana de contexto de 8.000 tokens, aunque el entrenamiento se realizó con secuencias de hasta 1.024 tokens. Permite clasificar texto en más de 30 idiomas en etiquetas arbitrarias definidas por el usuario sin necesidad de entrenamiento adicional, mediante inferencia de lenguaje natural (NLI) con etiquetas `not_entailment` y `entailment`.
 
-Horizon-Labs/multilingual-zeroshot-large es un clasificador de texto zero-shot multilingue de 568 millones de parametros desarrollado por Horizon Labs. Se construye sobre el backbone de BAAI/bge-m3 (XLM-RoBERTa-large, licencia MIT) y se presenta como alternativa multilingue a facebook/bart-large-mnli, con la diferencia clave de que permite clasificar texto en mas de 30 idiomas en cualquier conjunto de etiquetas definido por el usuario sin entrenamiento adicional. El modelo se distribuye bajo licencia Apache-2.0 y se entreno exclusivamente con datos compatibles con uso comercial, evitando conjuntos como XNLI o ANLI.
-
-El modelo resuelve el problema de la clasificacion de texto flexible en entornos multilingues: en lugar de entrenar un clasificador por tarea, el usuario proporciona las etiquetas candidatas en el momento de la inferencia y el modelo puntua la verosimilitud de cada una mediante formulacion NLI (natural language inference). Soporta etiquetas y plantillas de hipotesis en ingles, mientras que el texto puede estar en cualquiera de los idiomas soportados.
-
-Es relevante ahora porque ofrece una ventana de contexto de 8.000 tokens (aunque el ajuste fino se realizo hasta 1.024 tokens), incluye pesos ONNX para inferencia en CPU (fp32 e int8 con embeddings de 1,5 GB y una concordancia de etiqueta superior del 99-100 %) y se integra con transformers.js, lo que facilita su despliegue tanto en servidores como en navegador. El repositorio ocupa 6,0 GB e incluye safetensors y ONNX.
+El modelo resuelve el problema de la clasificación de texto en múltiples idiomas sin datos etiquetados, ofreciendo una alternativa multilingüe a facebook/bart-large-mnli con un contexto mucho mayor. Su licencia Apache-2.0 y el uso exclusivo de datasets con permisos comerciales (multi_nli, snli, WANLI y un dataset sintético propio) lo hacen apto para entornos de producción comerciales. Incluye pesos en safetensors y ONNX (fp32 e int8 para embeddings), con soporte para transformers.js, lo que facilita su despliegue tanto en GPU como en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa-large / bge-m3), clasificacion NLI |
-| Parametros totales | 567.756.802 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8.000 tokens (ajuste fino hasta 1.024 tokens) |
-| Tipos de cuantizacion | ONNX fp32 e int8 (embeddings int8 de 1,5 GB); safetensors en precision original |
-| Idiomas soportados | multilingual, en, de, fr, es, pt, it, nl, pl, ru, uk, cs, tr, ar, fa, he, hi, bn, zh, ja, ko, vi, id, th, sw, el (mas de 30) |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-large, backbone BAAI/bge-m3) |
+| Parametros totales | 567.756.802 (~568M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.000 tokens (entrenado hasta 1.024 tokens) |
+| Tipos de cuantizacion | ONNX fp32 e int8 (embeddings int8 de 1,5 GB con 99-100 % de acuerdo en la etiqueta top) |
+| Idiomas soportados | 25 idiomas listados: en, de, fr, es, pt, it, nl, pl, ru, uk, cs, tr, ar, fa, he, hi, bn, zh, ja, ko, vi, id, th, sw, el (la model card indica 30+) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en el backbone BAAI/bge-m3, una arquitectura XLM-RoBERTa-large con 568M de parámetros y licencia MIT, adaptada para clasificación zero-shot mediante NLI. Para cada etiqueta candidata se evalúa si el texto implica la hipótesis "This example is {label}." (o la plantilla personalizada que indique el usuario), devolviendo las etiquetas `not_entailment` (0) y `entailment` (1). El contexto nativo es de 8.000 tokens, si bien el ajuste fino se realizó con longitudes de hasta 1.024 tokens.
 
-El modelo emplea un encoder transformer basado en XLM-RoBERTa-large, reutilizado desde BAAI/bge-m3 (licencia MIT), con una cabeza de clasificacion NLI de dos etiquetas: `not_entailment` (0) y `entailment` (1). Para cada etiqueta candidata, el modelo puntua si el texto implica la hipotesis "This example is {label}." (o la plantilla personalizada que indique el usuario). Cualquier uso estilo NLI es posible pasando `text` y `text_pair` a un pipeline de `text-classification`.
-
-El entrenamiento combino los conjuntos nyu-mll/multi_nli, stanfordnlp/snli y alisawuffles/WANLI, junto con un dataset sintetico propio (Horizon-Labs/multilingual-zeroshot-synthetic). Segun la model card, se excluyeron deliberadamente conjuntos con licencias no comerciales como XNLI y ANLI. Desde la version v1.1, los datos sinteticos incluyen taxonomias genericas de etiquetas (temas, secciones de noticias, topicos de preguntas, emociones, sentimiento) cuyos nombres solapan con los de algunos benchmarks, lo que el autor advierte explicitamente. No se detalla el numero total de tokens de entrenamiento ni si se aplico RLHF o DPO (no disponible).
+El entrenamiento emplea únicamente datos con permisos comerciales: nyu-mll/multi_nli, stanfordnlp/snli, alisawuffles/WANLI y el dataset sintético propio Horizon-Labs/multilingual-zeroshot-synthetic. No se usaron XNLI, ANLI ni otros conjuntos con licencias no comerciales. Desde la versión v1.1, los datos sintéticos incluyen taxonomías genéricas de etiquetas (temas, secciones de noticias, tópicos de preguntas, emociones, sentimiento). La model card indica que no se ha publicado información sobre RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
-
-- Clasificacion de texto zero-shot con etiquetas arbitrarias definidas en inferencia, en mas de 30 idiomas.
-- Clasificacion multi-etiqueta (`multi_label=True`) para casos en que varias etiquetas aplican simultaneamente.
-- Soporte de plantillas de hipotesis personalizadas (`hypothesis_template`) para adaptar la tarea (por ejemplo, intenciones de usuario).
-- Uso como modelo NLI generico pasando pares texto-hipotesis.
-- Capacidades multilingues amplias: texto en cualquier idioma soportado con etiquetas y plantillas en ingles.
-- Integracion con `transformers.js` y pesos ONNX para despliegue en navegador y CPU.
-- No dispone de generacion de texto, razonamiento generativo, codigo, matematicas, vision, audio, tool calling ni modo thinking (no disponible).
+- Clasificación zero-shot multilingüe de texto con etiquetas arbitrarias definidas por el usuario.
+- Soporte de clasificación mono-etiqueta (`multi_label=False`) y multi-etiqueta (`multi_label=True`).
+- Plantillas de hipótesis personalizables mediante `hypothesis_template` para tareas específicas (por ejemplo, intenciones de usuario).
+- Uso genérico como modelo NLI pasando `text` y `text_pair` a un pipeline de `text-classification`.
+- Compatibilidad con el pipeline `zero-shot-classification` de transformers.
+- Exportación ONNX e integración con transformers.js para ejecución en navegador y CPU.
+- Capacidad multilingüe: el texto puede estar en cualquiera de los idiomas soportados, mientras que las etiquetas y la plantilla permanecen en inglés.
+- No dispone de generación de texto, razonamiento generativo, visión, audio, tool calling ni modo de agente; es un modelo discriminativo de clasificación.
 
 ## Casos de uso
-
-- Enrutamiento de tickets de soporte: clasificar mensajes de clientes en etiquetas como "refund request", "shipping question" o "account problem" en cualquier idioma, usando el pipeline `zero-shot-classification` y una plantilla como "The user wants to {}.".
-- Moderacion de contenido multilingue: asignar categorias de riesgo o tematica a textos en decenas de idiomas sin entrenar un clasificador por idioma.
-- Clasificacion de intenciones en asistentes conversacionales: usar las etiquetas de intencion como candidatas y aprovechar el soporte multi-etiqueta para turnos ambiguos.
-- Etiquetado de noticias y categorizacion editorial: clasificar articulos en secciones (politica, deportes, economia) en multiples idiomas con una sola plantilla en ingles.
-- Analisis de sentimiento y emociones: definir etiquetas como "positive", "negative", "neutral" o emociones concretas y aplicar el modelo a resenas de producto multilingues.
-- Clasificacion en navegador: desplegar la variante ONNX int8 (1,5 GB) con transformers.js para etiquetar texto en el cliente sin enviar datos a un servidor.
-- Filtrado previo en pipelines RAG o de agentes: clasificar consultas entrantes por dominio o intencion antes de enrutarlas a un recuperador o a un modelo generativo.
+- Enrutamiento de tickets de soporte: el modelo puede clasificar mensajes de clientes en categorías como "refund request", "shipping question" o "account problem" en 25 idiomas con 8.000 tokens de contexto, sin necesidad de datos etiquetados por idioma.
+- Moderación de contenido multilingüe: permite filtrar textos en 25 idiomas hasta 8.000 tokens en categorías personalizables (spam, toxicidad, tema sensible), funcionando en CPU con la versión ONNX int8 de 1,5 GB.
+- Clasificación de intenciones para asistentes de voz o chatbots: con una plantilla personalizada como "The user wants to {}." se pueden asignar intenciones ("set an alarm", "play music", "weather") a transcripciones en varios idiomas.
+- Etiquetado temático de corpus de investigación: clasificación de noticias, documentos o publicaciones en taxonomías de temas (política, deportes, economía, ciencia y tecnología) sin entrenamiento previo, apto para pipelines de anotación automática.
+- Análisis de sentimiento y emociones en redes sociales: con etiquetas como "positive", "negative", "neutral" o emociones específicas, y soporte `multi_label=True` para textos con varios matices.
+- Filtrado previo en pipelines de RAG o búsqueda documental: asignación de categorías a fragmentos documentales antes de la indexación o recuperación, aprovechando el contexto largo de 8.000 tokens para documentos extensos.
+- Clasificación de reseñas de producto por aspectos (pantalla, batería, precio, cámara) con múltiples etiquetas activas simultáneamente, en mercados internacionales.
 
 ## Benchmarks y rendimiento
+Los resultados se han medido con el mismo script, plantillas en inglés y etiquetas en inglés para todos los modelos. La columna § indica que los nombres de etiquetas aparecieron en los datos sintéticos de entrenamiento (incluidas taxonomías genéricas como SIB-200, AG News o Yahoo Answers), por lo que esos resultados no son estrictamente zero-shot respecto a los nombres de etiqueta. ‡ indica entrenamiento parcial con datos de licencia no comercial.
 
-Datos publicados por el autor en la model card (precision de etiqueta unica, plantillas en ingles para todos los idiomas). § indica nombres de etiqueta vistos en los datos sinteticos de entrenamiento; ‡ indica entrenamiento parcial con datos no comerciales.
-
-| Benchmark | Este modelo (568M) | small (141M) | base (308M) | bge-m3-zeroshot-v2.0-c (568M) | mDeBERTa-v3-base-xnli (278M) | xlm-roberta-large-xnli (560M) | bge-m3-zeroshot-v2.0 (568M) ‡ |
+| Benchmark | Este modelo (568M) | small v2.0 (141M) | base (308M) | bge-m3-zeroshot-v2.0-c (568M) | mDeBERTa-v3-base-xnli (278M) | xlm-roberta-large-xnli (560M) | bge-m3-zeroshot-v2.0 (568M) ‡ |
 |---|---|---|---|---|---|---|---|
-| MASSIVE intents (60 etiquetas), 16 idiomas | 0.535 | 0.418 | 0.505 | 0.411 | 0.351 | 0.404 | **0.611** |
-| MTOP intents (88 etiquetas), 6 idiomas | 0.424 | 0.350 | 0.420 | 0.303 | 0.353 | 0.386 | **0.442** |
-| SIB-200 topics (7 etiquetas), 16 idiomas § | 0.834 | 0.797 | 0.826 | 0.782 | 0.654 | 0.526 | **0.837** |
+| MASSIVE intents (60 etiquetas), 16 idiomas | 0,535 | 0,479 | 0,505 | 0,411 | 0,351 | 0,404 | 0,611 |
+| MTOP intents (88 etiquetas), 6 idiomas | 0,424 | 0,463 | 0,420 | 0,303 | 0,353 | 0,386 | 0,442 |
+| SIB-200 topics (7 etiquetas), 16 idiomas § | 0,834 | 0,805 | 0,826 | 0,782 | 0,654 | 0,526 | 0,837 |
 
-Precision por idioma (media de MASSIVE y SIB-200):
+Media por idioma combinando MASSIVE y SIB-200 (extracto, inglés):
 
-| Idioma | Este modelo | small (141M) | base (308M) | bge-m3-v2.0-c | mDeBERTa-v3-base-xnli | xlm-roberta-large-xnli | bge-m3-v2.0 ‡ |
-|---|---|---|---|---|---|---|---|
-| Ingles | 0.716 | 0.681 | 0.713 | 0.596 | 0.537 | 0.504 | **0.752** |
-| Aleman | 0.685 | 0.600 | 0.675 | 0.607 | 0.527 | 0.472 | **0.748** |
-| Frances | 0.704 | 0.653 | 0.703 | 0.617 | 0.526 | 0.487 | **0.753** |
-| Espanol | 0.658 | 0.596 | 0.645 | 0.561 | 0.488 | 0.456 | **0.742** |
-| Portugues | 0.679 | 0.640 | 0.692 | 0.585 | 0.491 | 0.446 | **0.713** |
-| Ruso | 0.663 | 0.633 | 0.671 | 0.597 | 0.497 | 0.453 | **0.724** |
-| Polaco | 0.712 | 0.639 | 0.679 | 0.640 | 0.533 | 0.486 | **0.756** |
-| Turco | 0.680 | 0.592 | 0.671 | 0.605 | 0.491 | 0.455 | **0.713** |
-| Arabe | 0.666 | 0.554 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Idioma | Este modelo (568M) | small v2.0 (141M) | base (308M) | bge-m3-zeroshot-v2.0-c (568M) | mDeBERTa-v3-base-xnli (278M) |
+|---|---|---|---|---|---|
+| English | 0,716 | 0,710 | 0,713 | 0,596 | 0,5 |
 
-Los datos por idioma se cortan en la informacion disponible; no se han publicado filas completas para el resto de idiomas en la informacion proporcionada.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks generativos en la información disponible, ya que el modelo es de clasificación.
 
 ## Requisitos de hardware
-
-- VRAM estimada: en fp16 el modelo de 568M parametros requiere aproximadamente 1,2-1,5 GB de VRAM para los pesos, mas memoria para activaciones y batch. En fp32, alrededor de 2,3 GB.
-- Variante ONNX int8: embeddings de 1,5 GB, apta para CPU y para navegador via transformers.js.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4090 24 GB) es suficiente; en servidor, A100 o H100 no son necesarias pero ofrecen mayor throughput con batches grandes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM en fp16.
-- Opciones de despliegue: pipeline `zero-shot-classification` de transformers, ONNX Runtime (fp32/int8), transformers.js en navegador, y endpoints compatibles de Hugging Face.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor recomienda usar GPU para throughput.
+- VRAM estimada para inferencia en fp32: alrededor de 2,3 GB para los 568M parámetros (más activaciones según lote y longitud); en ONNX int8 los embeddings ocupan 1,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp32; la model card recomienda GPU para rendimiento alto y ONNX en CPU para despliegue ligero.
+- Cabe en GPU de consumo (por ejemplo, RTX 3060, RTX 4090) con amplio margen.
+- Opciones de despliegue: pipeline `zero-shot-classification` de transformers, ONNX Runtime, transformers.js (navegador y CPU), y exportación a servidores de inferencia compatibles con ONNX.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la model card solo indica que con GPU se obtiene mayor rendimiento y que la versión int8 mantiene un 99-100 % de acuerdo en la etiqueta top.
+- El tamaño total del repositorio es de 6,0 GB, por lo que hay que considerar el espacio en disco al descargarlo completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Multilingue | Notas |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Rendimiento destacado |
 |---|---|---|---|---|---|
-| Horizon-Labs/multilingual-zeroshot-large | 568M | 8.000 tokens (ajuste fino 1.024) | Apache-2.0 | Si (30+ idiomas) | Entrenado solo con datos comerciales; ONNX incluido |
-| Horizon-Labs/multilingual-zeroshot-base | 308M | no disponible | Apache-2.0 | Si | Variante mas pequena de la misma familia; precision inferior en MASSIVE/MTOP |
-| Horizon-Labs/multilingual-zeroshot-small | 141M | no disponible | Apache-2.0 | Si | Variante mas ligera; menor precision |
-| bge-m3-zeroshot-v2.0-c | 568M | no disponible | no disponible (variante comercial) | Si | Mejor en MASSIVE y MTOP, peor en SIB-200 segun los datos del autor |
-| xlm-roberta-large-xnli | 560M | no disponible | no disponible | Si | Entrenado con XNLI; peor rendimiento en los benchmarks del autor |
+| Horizon-Labs/multilingual-zeroshot-large | 568M | 8.000 tokens (entrenado a 1.024) | 25 idiomas | Apache-2.0 | MASSIVE 0,535; SIB-200 0,834 |
+| Horizon-Labs/multilingual-zeroshot-small v2.0 | 141M | no disponible | multilingüe | no disponible en la información | MASSIVE 0,479; MTOP 0,463 (mejor que el large) |
+| Horizon-Labs/multilingual-zeroshot-base | 308M | no disponible | multilingüe | no disponible en la información | MASSIVE 0,505; SIB-200 0,826 |
+| bge-m3-zeroshot-v2.0-c | 568M | no disponible | multilingüe | comercial (sufijo -c) | MASSIVE 0,411; SIB-200 0,782 |
+| mDeBERTa-v3-base-xnli | 278M | no disponible | multilingüe | no disponible en la información | MASSIVE 0,351; SIB-200 0,654 |
+| xlm-roberta-large-xnli | 560M | no disponible | multilingüe | no disponible en la información | MASSIVE 0,404; SIB-200 0,526 |
+| bge-m3-zeroshot-v2.0 (‡ no comercial) | 568M | no disponible | multilingüe | no comercial | MASSIVE 0,611; SIB-200 0,837 |
+
+Frente a los modelos basados en XNLI y la familia bge-m3-zeroshot, este modelo obtiene mejor resultado en MASSIVE intents (0,535 frente a 0,411 y 0,404) y SIB-200 (0,834 frente a 0,782 y 0,526), aunque queda por detrás de la variante ‡ (0,611 y 0,837) y del small v2.0 en MTOP (0,424 frente a 0,463). La ventaja clave es la combinación de contexto de 8.000 tokens, licencia Apache-2.0 y uso exclusivo de datos comerciales.
 
 ## Limitaciones y advertencias
-
-- El modelo no genera texto: solo puntua la verosimilitud de etiquetas candidatas; no sirve para tareas generativas, codigo, matematicas ni vision.
-- Las etiquetas y la plantilla de hipotesis deben estar en ingles; el texto puede estar en cualquier idioma soportado, pero el rendimiento varia por idioma (por ejemplo, 0.658 en espanol frente a 0.716 en ingles en la media MASSIVE/SIB-200).
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si de calibracion: las puntuaciones de entailment pueden no estar bien calibradas para umbrales estrictos en produccion.
-- Advertencia explicita del autor: los datos sinteticos incluyen taxonomias cuyos nombres de etiqueta solapan con benchmarks (Yahoo Answers, AG News casi exactamente; 31 de 150 intenciones de CLINC150), por lo que en esas filas el modelo no es estrictamente zero-shot respecto a los nombres de etiqueta.
-- La ventana de contexto es de 8.000 tokens, pero el ajuste fino se hizo hasta 1.024 tokens; el rendimiento con entradas mas largas no esta validado en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el autor advierte que se excluyeron conjuntos no comerciales del entrenamiento; conviene verificar la procedencia de los datos sinteticos si se requiere cumplimiento estricto.
-- El modelo tiene muy poca traccion (173 descargas, 1 like en el momento de la consulta); no hay validacion independiente de terceros.
-- No se han publicado datos de sesgos especificos ni evaluaciones de robustez adversarial en la informacion disponible.
+- Es un modelo discriminativo de clasificación zero-shot, no un modelo generativo: no produce texto, no razona de forma abierta ni soporta tool calling ni agentes.
+- Las etiquetas y la plantilla de hipótesis deben estar en inglés; solo el texto clasificado puede estar en cualquiera de los idiomas soportados.
+- Riesgo de sesgo en los datos de entrenamiento (MultiNLI, SNLI, WANLI y datos sintéticos), no cuantificado en la información disponible.
+- Riesgo de alucinación en el sentido de asignar etiquetas incorrectas con alta confianza cuando las etiquetas candidatas son ambiguas o solapadas; se recomienda revisar los scores y usar `multi_label=True` cuando varias etiquetas puedan aplicar.
+- El contexto nativo es de 8.000 tokens, pero el ajuste fino se realizó hasta 1.024 tokens, por lo que el rendimiento más allá de esa longitud no está garantizado empíricamente.
+- En los benchmarks marcados con § (SIB-200, y según la model card también Yahoo Answers y AG News de forma casi exacta), los nombres de etiqueta aparecieron en los datos sintéticos de entrenamiento, por lo que esas cifras no deben interpretarse como estrictamente zero-shot. En CLINC150, 31 de las 150 intenciones aparecieron en los datos de entrenamiento.
+- La model card advierte de que los modelos de la familia —incluido este— pueden no ser comparables de forma limpia en algunos benchmarks por lo anterior.
+- Licencia Apache-2.0 sin restricciones comerciales conocidas, pero conviene verificar los términos de los datasets base (bge-m3 es MIT) antes de redistribuir derivados.
+- La versión small v2.0 supera a este modelo en intenciones finas (MTOP y CLINC150) con un cuarto de los parámetros; este modelo solo es superior en temas, emociones e idiomas con pocos recursos.
+- El repositorio ocupa 6,0 GB, muy por encima de los 2,3 GB de los pesos fp32, debido a los artefactos ONNX incluidos.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/multilingual-zeroshot-large
-- Demo en Spaces: https://huggingface.co/spaces/Horizon-Labs/multilingual-zeroshot
-- Leaderboard de clasificacion zero-shot multilingue: https://huggingface.co/spaces/Horizon-Labs/multilingual-zeroshot-leaderboard
-- Coleccion de Horizon Labs: https://huggingface.co/collections/Horizon-Labs/agent-i-o-guards-6ab403c49494bc2b71ca7669
-- Codigo fuente: https://github.com/horizon-ai-labs/agent-io-guards
+- Hugging Face: https://huggingface.co/Horizon-Labs/multilingual-zeroshot-large
+- Demo en Space: https://huggingface.co/spaces/Horizon-Labs/multilingual-zeroshot
+- Leaderboard de clasificación zero-shot multilingüe: https://huggingface.co/spaces/Horizon-Labs/multilingual-zeroshot-leaderboard
+- Colección Agent I/O Guards: https://huggingface.co/collections/Horizon-Labs/agent-i-o-guards-6ab403c49494bc2b71ca7669
+- Código fuente: https://github.com/horizon-ai-labs/agent-io-guards
 - Modelo base: https://huggingface.co/BAAI/bge-m3
-- Dataset sintetico: https://huggingface.co/datasets/Horizon-Labs/multilingual-zeroshot-synthetic
-- Datasets de entrenamiento: https://huggingface.co/datasets/nyu-mll/multi_nli, https://huggingface.co/datasets/stanfordnlp/snli, https://huggingface.co/datasets/alisawuffles/WANLI
+- Versión small v2.0: https://huggingface.co/Horizon-Labs/multilingual-zeroshot-small
+- Dataset nyu-mll/multi_nli: https://huggingface.co/datasets/nyu-mll/multi_nli
+- Dataset stanfordnlp/snli: https://huggingface.co/datasets/stanfordnlp/snli
+- Dataset alisawuffles/WANLI: https://huggingface.co/datasets/alisawuffles/WANLI
+- Dataset Horizon-Labs/multilingual-zeroshot-synthetic: https://huggingface.co/datasets/Horizon-Labs/multilingual-zeroshot-synthetic

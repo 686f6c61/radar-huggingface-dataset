@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "AImused/r-a6dfd72d079d",
+  "slug": "aimused-r-a6dfd72d079d",
+  "author": "AImused",
+  "url": "https://huggingface.co/AImused/r-a6dfd72d079d",
+  "created_at": "2027-01-01T23:37:46.000Z",
+  "updated_at": "2027-01-01T23:37:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "custom_code",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1719880198,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

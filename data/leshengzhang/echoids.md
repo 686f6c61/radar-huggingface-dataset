@@ -2,103 +2,106 @@
 
 ## Resumen
 
-EchoIDS es un artefacto de reproducibilidad publicado por Lesheng Zhang, Yu Sun, Gaojian Xiong y Jianwei Liu (Universidad de Beihang) asociado al manuscrito del *IEEE Internet of Things Journal* titulado "EchoIDS: Towards Label-Efficient and Fine-Grained Self-Improving IoT Intrusion Detection". No es un modelo de lenguaje generativo al uso, sino un sistema de deteccion de intrusiones para trafico IoT que combina un codificador de red neuronal de grafos heterogenea (HGNN) entrenado con aprendizaje metrico por tripletas semi-duras y una memoria de prototipos multi-representante por medoides, junto con un flujo de atribucion basado en RAG agentico sobre una base de conocimiento CTI anotada con MITRE ATT&CK.
+EchoIDS es un artefacto de reproducibilidad publicado en Hugging Face por Lesheng Zhang (Beihang University) asociado al articulo *"EchoIDS: Towards Label-Efficient and Fine-Grained Self-Improving IoT Intrusion Detection"*, publicado en el IEEE Internet of Things Journal. No es un modelo de lenguaje al uso: combina un codificador HGNN (heterogeneous graph neural network) entrenado con metric learning para deteccion de intrusiones en redes IoT, una memoria de prototipos por clase y un flujo agentico de RAG sobre una base de conocimiento CTI anotada con MITRE ATT&CK.
 
-El repositorio incluye dos mitades: el lado de modelo pequeno (codificador HGNN congelado tras el entrenamiento, memoria de prototipos con votacion k=5 ponderada por distancia, umbrales por clase basados en el percentil 98 y registro few-shot de clases nuevas con M=10 muestras) y el lado de RAG agentico y seguridad (extraccion determinista de evidencia de trafico, recuperacion top-5 ponderada por IDF sobre 85 entradas CTI, flujo multi-agente de atribucion y verificacion, y evaluacion de robustez frente a inyeccion indirecta de prompts). Es relevante porque aborda dos problemas practicos del despliegue real de IDS en IoT: la escasez de etiquetas para ataques nuevos y la atribucion fiable de eventos emergentes sin confiar ciegamente en un LLM.
+El sistema aborda dos problemas concretos: la deteccion fina (34 clases de ataque) y en abierto (aceptar nuevos ataques desconocidos sin reentrenamiento), y la atribucion de ataques emergentes mediante un flujo multiagente con rechazo fuera de la base de conocimiento y defensa frente a prompt injection indirecta. El repositorio incluye los pesos del modelo pequeno (checkpoint.pt, memoria de prototipos y columnas de features), scripts de entrenamiento/evaluacion y 11 PCAPs de ataques emergentes.
 
-El tamano del repositorio es de 0,1 GB y no se declara una arquitectura de LLM, numero de parametros ni ventana de contexto en la informacion proporcionada.
+El interes actual reside en su enfoque label-efficient: con 5.714 etiquetas de familia frente a 160.000 de XG-NID obtiene 98,09% Macro-F1 a nivel de familia, y registra nuevas clases con solo M=10 muestras. El repositorio ocupa 0,1 GB y fue creado el 29 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador HGNN (grafo heterogeneo) con memoria de prototipos; agente RAG sobre modelo externo DeepSeek-V4.1-Flash |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | checkpoint.pt y memory.npz (PyTorch / NumPy); no se indica GGUF ni safetensors |
-
-Otras constantes tecnicas declaradas: muestreo balanceado PK con B=200, memoria de R=25 medoides por clase, votacion k=5 ponderada por distancia, umbrales por clase en el percentil 98 y registro de clases nuevas con M=10 muestras.
+| Arquitectura | Codificador HGNN (heterogeneous graph neural network) con metric learning por tripletas semi-hard; pipeline agentico RAG multiagente en la parte de atribucion |
+| Parametros totales | no disponible (el repo indica "Small-Model Side"; no se publican recuentos de parametros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre grafos de flujo de red; ventana de contexto rodante de 87 -> 59 dimensiones segun ablation) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | checkpoint.pt (PyTorch); memoria de prototipos en memory.npz; feature_columns.json; CSVs de particiones; PCAPs |
 
 ## Arquitectura y entrenamiento
 
-El componente central es un codificador HGNN que convierte capturas PCAP o CSV en grafos heterogeneos usando unicamente carga util de capa de transporte (descarta IP, MAC y TTL), congelado tras el entrenamiento. Se entrena con una funcion de perdida de tripletas semi-duras con muestreo balanceado por clase (B=200). Sobre el espacio de representaciones se construye una memoria de prototipos mediante seleccion R-medoids (R=25) y se aplica clasificacion con votacion k=5 ponderada por distancia mas un umbral por clase derivado del percentil 98 de las distancias. El mecanismo de rechazo open-set se evaluo frente a alternativas EVT y OpenMax.
+El lado de modelo pequeno usa un codificador HGNN sobre grafos heterogeneos construidos a partir de PCAP/CSV, con 85 features de flujo mas 2 adicionales (entropia y ascii_ratio) para un total de 87 dimensiones; solo se utiliza payload de transporte, descartando IP/MAC/TTL. El codificador se entrena con una objetivo de tripletas semi-hard con muestreo balanceado PK (B=200) y se congela tras el entrenamiento. La deteccion se apoya en una memoria de multi-prototipos por medoids (R=25), votacion distancia-ponderada k=5, umbrales p98 por clase y registro few-shot de nuevas clases con M=10.
 
-El lado agentico comprende un extractor determinista de evidencia de trafico (esquema definido en evidence_schema.md y evidence_example.json), un recuperador top-5 sobre una base de conocimiento de 85 entradas CTI anotadas con MITRE ATT&CK, e un flujo de dos agentes (Atribucion y Verificacion) que puede ejecutarse en modo offline (`--dry-run`) o en vivo mediante la API de DeepSeek-V4.1-Flash. Se incluyen dos baterias adicionales: rechazo fuera de la base de conocimiento (leave-one-out sobre 95 ventanas) y robustez a inyeccion indirecta de prompts sobre 25 ventanas HTTP, MQTT y CoAP (75 ensayos). No se declara el numero de tokens de entrenamiento ni la composicion del dataset, y no se menciona RLHF ni DPO porque el modelo no es un LLM ajustado.
+La ablation de objetivos de entrenamiento muestra una clara superioridad del enfoque elegido: 96,09% Macro-F1 con tripletas semi-hard frente a 59,76% (CE+Softmax), 65,17% (CE+Proto), 80,55% (ProtoNet) y 81,49% (SupCon). El rechazador de deteccion en abierto tambien se compara: 95,86% Macro-F1 binario / 0,960 PR-AUC frente a 90,38% / 0,894 de EVT/OpenMax sobre el mismo HGNN congelado. La ablation de contexto rodante (87 -> 59 dimensiones) cae a 81,89% Macro-F1 global, con clases afectadas como BruteForce (98,12%), Spoofing (93,14%) y WebBased (90,76%).
+
+El lado agentico incluye extraccion determinista de evidencia de trafico, recuperacion top-5 ponderada por IDF sobre una base de conocimiento CTI de 85 entradas anotadas con MITRE ATT&CK, un flujo multiagente de atribucion y verificacion, y una API de DeepSeek-V4.1-Flash con modo offline `--dry-run`. No se mencionan datos de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion fina de trafico IoT en 34 clases (96,09 % Macro-F1 declarado) y clasificacion a nivel de familia en 8 clases (98,09 % Macro-F1).
-- Deteccion open-set: separar trafico conocido de desconocido con 95,86 % Macro-F1 binaria y 0,960 PR-AUC.
-- Rechazo de desconocidos con umbral por clase (percentil 98) y comparacion frente a EVT/OpenMax.
-- Registro few-shot de clases nuevas con M=10 muestras y evaluacion de 45 clases (92,02 % F1 en clase nueva, 95,37 % F1 en clase conocida).
-- Recuperacion de conocimiento CTI anotado con MITRE ATT&CK e IDF top-5 determinista.
-- Atribucion agentica de ataques con verificacion: 98,08 % F1 a nivel de flujo, 97,83 % F1 a nivel de ventana y 11/11 de precision de evento en ataques emergentes.
-- Rechazo fuera de la base de conocimiento: 87,79 % de rechazo macro a nivel de ventana (10/11 eventos rechazados).
-- Defensa frente a inyeccion indirecta de prompts: 0,0 % de tasa de exito de ataque (ASR) y 89,3 % de acierto en 75 ensayos.
-- Modo de ejecucion offline sin clave API mediante `--dry-run` para verificar extraccion y recuperacion.
+- Deteccion y clasificacion fina de trafico IoT malicioso en 34 clases de ataque (96,09% Macro-F1 en el conjunto de test del articulo).
+- Clasificacion a nivel de familia de ataque en 8 familias (98,09% Macro-F1).
+- Deteccion de ataques desconocidos (deteccion en abierto) con rechazo, 95,86% Macro-F1 binario y 0,960 PR-AUC.
+- Registro few-shot de nuevas clases con M=10 muestras; evaluacion conjunta de 45 clases con 92,02% New-Class Macro-F1 y 95,37% Known-Class Macro-F1.
+- Atribucion de ataques emergentes mediante flujo agentico RAG (98,08% flow F1, 97,83% window F1, 11/11 event accuracy en replay en vivo).
+- Rechazo fuera de base de conocimiento (LOO): 87,79% de rechazo macro por ventana y 10/11 eventos rechazados.
+- Defensa frente a prompt injection indirecta en ventanas HTTP/MQTT/CoAP: 0,0% ASR y 93,3% de exactitud en 75 ensayos.
+- Extraccion determinista de evidencia de trafico con `evidence_schema.md` y `evidence_example.json`.
+- Recuperacion top-5 ponderada por IDF sobre 85 entradas CTI anotadas con MITRE ATT&CK.
+- Ejecucion offline (`--dry-run`) sin API key y replay en vivo contra DeepSeek-V4.1-Flash.
+- Procesamiento por lotes: 2.664 flujos/s en GPU y 2.136 flujos/s en CPU de 16 hilos (batch=256, 850 prototipos); el emparejamiento de prototipos alcanza 4.822 flujos/s (0,21 ms/flujo).
 
 ## Casos de uso
 
-- Deteccion de intrusiones en entornos IoT industriales: el pipeline HGNN clasifica flujos de trafico en 34 clases finas y 8 familias con alta Macro-F1, siendo adecuado para supervision de red donde apenas existan etiquetas por clase, gracias al aprendizaje metrico por tripletas.
-- Deteccion de ataques desconocidos en produccion: el rechazo open-set con 95,86 % Macro-F1 binaria permite marcar flujos que no encajan en las clases conocidas y derivarlos a analisis humano sin reentrenar todo el clasificador.
-- Registro rapido de variantes de ataque nuevas: el flujo few-shot con M=10 muestras consigue 92,02 % F1 sobre clases nuevas, util en operaciones SOC donde llegan variantes nuevas cada semana o cada mes.
-- Atribucion asistida por agentes con evidencia CTI: el flujo de dos agentes (Atribucion y Verificacion) sobre la base de 85 entradas MITRE ATT&CK anotadas proporciona 98,08 % F1 a nivel de flujo, lo que sirve como borrador verificable para un analista humano en informes incidentales.
-- Despliegue en dispositivos edge o gateways: con throughput de hasta 2.664 flujos/s en GPU o 2.136 flujos/s en CPU de 16 hilos, el componente de deteccion puede ejecutarse sobre hardware modesto sin llamadas a LLM.
-- Evaluacion de robustez frente a inyeccion de prompts en entornos adversarios: la bateria incluida (25 ventanas, 75 ensayos, 0 % ASR) permite testear defensas en el pipeline de atribucion antes de ponerlo en produccion con un LLM externo.
-- Reproducibilidad de articulos academicos en seguridad: el repositorio incluye checkpoint, memoria, datos representativos y scripts para reproducir las figuras y tablas del articulo publicado en IEEE IoT Journal.
+- Monitorizacion continua de redes IoT: el modelo clasifica flujos en 34 clases de ataque con 96,09% Macro-F1, adecuado para NIDS en entornos CICIoT2023 con trafico heterogeneo y payload de transporte como unica senal.
+- Deteccion de ataques desconocidos en produccion: el mecanismo de rechazo en abierto (95,86% Macro-F1 binario, 0,960 PR-AUC) permite marcar flujos anomales sin catalogar previamente el ataque, evitando falsos negativos ante familias no vistas.
+- Registro rapido de nuevas amenazas: con M=10 muestras por clase nueva se alcanza 92,02% New-Class Macro-F1, lo que permite incorporar una clase detectada en operacion sin reentrenar el codificador completo.
+- Atribucion CTI de incidentes: el flujo agentico con RAG sobre 85 entradas MITRE ATT&CK asigna 11/11 eventos emergentes a su familia, util para triage y escalado en SOC.
+- Defensa frente a envenenamiento del contexto RAG: el sistema mantiene 0,0% ASR y 93,3% de exactitud frente a prompt injection indirecta en ventanas HTTP/MQTT/CoAP, relevante para despliegues donde el trafico capturado entra como texto en el contexto del LLM.
+- Rechazo controlado en automatizacion: la evaluacion fuera de KB (10/11 eventos rechazados) evita auto-registros erroneos de familias no presentes en la base de conocimiento.
+- Investigacion reproducible: los scripts `classify.py`, `detect.py`, `register.py` y los experimentos de prompt injection y out-of-KB permiten replicar los resultados del articulo sin clave de API gracias a `--dry-run`.
+- Despliegue de bajo coste en edge: la inferencia por CPU de 16 hilos a 2.136 flujos/s y el tamano de 0,1 GB del artefacto permiten ejecutar el modelo pequeno en pasarelas IoT sin GPU.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / tabla | Metrica EchoIDS | Comparacion |
+| Benchmark / Tabla | Metrica principal (EchoIDS) | Comparativa / Control |
 |---|---|---|
-| Clasificacion fina (Fig. 5, B=200) | 96,09 % Macro-F1 (34 clases) | Mejor linea base XG-NID: 85,74 % |
-| Clasificacion a nivel de familia (Tabla III) | 98,09 % Macro-F1 (8 familias) | XG-NID: 97,64 % |
-| Deteccion de desconocidos (Tabla IV) | 95,86 ± 0,09 % Macro-F1 binaria; 0,960 PR-AUC | GraphIDS: 95,60 %; Anomal-E: 84,86 % |
-| Deteccion por ataque (Fig. 6) | 97,18 % P / 93,46 % R / 95,28 % F1 | 11/11 ataques con recall > 90 % |
-| Atribucion agentica (Tabla VI) | 98,08 % flow F1; 97,83 % window F1; 11/11 eventos | Vanilla RAG: 88,35 % flow; solo LLM: 80,07 % |
-| Rechazo fuera de KB (LOO, 95 ventanas) | 87,79 % macro rechazo (10/11 eventos) | No aplica |
-| Inyeccion indirecta (75 ensayos) | 0,0 % ASR, 89,3 % acierto | RAG sin defensa: 14,7 % ASR; Inj-B 44,0 % |
-| Registro few-shot (Tabla VII, M=10) | 92,02 % Macro-F1 nueva clase | Clase conocida 45-clase: 95,37 % |
-| Ablacion de funcion de perdida (Fig. 7) | 96,09 % (triplet semi-dura) | CE+Softmax: 59,76 %; ProtoNet: 80,55 %; SupCon: 81,49 % |
-| Ablacion de rechazo open-set | 95,86 % Macro-F1; 0,960 PR-AUC | EVT/OpenMax: 90,38 % / 0,894 |
-| Throughput batch=256 (850 prototipos) | 2.664 flujos/s GPU; 2.136 flujos/s CPU 16 hilos | Matching de prototipos: 4.822 flujos/s |
+| Clasificacion fina (Fig. 5, B=200) | 96,09% Macro-F1 (34 clases) | Mejor baseline XG-NID: 85,74% (20.000/clase) |
+| Clasificacion a nivel de familia (Tabla III) | 98,09% Macro-F1 (8 familias) | XG-NID: 97,64% (160.000 etiquetas 8-class vs. 5.714) |
+| Deteccion de desconocidos (Tabla IV) | 95,86 ± 0,09% Macro-F1 binario; 0,960 ± 0,001 PR-AUC | GraphIDS: 95,60 ± 0,19% / 0,958; Anomal-E: 84,86 ± 0,08% / 0,857 |
+| Deteccion por ataque desconocido (Fig. 6, 1:1) | 97,18% P / 93,46% R / 95,28% F1 | Los 11 ataques con Recall > 90% (90,14%-96,37%) |
+| Atribucion agentica RAG (Tabla VI y API en vivo) | 98,08% flow F1 / 97,83% window F1 / 11/11 event acc | Vanilla RAG: 88,35% flow (82,38% window); LLM-only: 80,07% |
+| Rechazo fuera de KB (LOO, 95 ventanas, gate estricto) | 87,79% rechazo macro por ventana (10/11 eventos) | Evita auto-registro erroneo |
+| Prompt injection indirecta (25 ventanas / 75 ensayos) | 0,0% ASR, 93,3% Acc (70/75, 2,7% abstencion) | Raw-payload RAG sin defensa: 44,0% ASR (52,0%/48,0%/32,0%), 52,0% Acc |
+| Registro few-shot (Tabla VII, M=10) | 92,02% New-Class Macro-F1 (E2E) | 45-class Known Macro-F1: 95,37% (-0,72); confusion CoAP <= 3,61% |
+| Ablation del objetivo de entrenamiento (Fig. 7, B=200) | 96,09% (Semi-Hard Triplet) | CE+Softmax 59,76%; CE+Proto 65,17%; ProtoNet 80,55%; SupCon 81,49% |
+| Ablation del rechazador open-set (Sec. V-E, 5 runs) | 95,86% Macro-F1 binario / 0,960 PR-AUC | EVT/OpenMax sobre el mismo HGNN congelado: 90,38% / 0,894 |
+| Ablation de contexto rodante (Sec. V-E, 87 -> 59 dims) | 81,89% Macro-F1 global | BruteForce 98,12%, Spoofing 93,14%, WebBased 90,76% |
+| Throughput por lotes (batch=256, 850 prototipos) | 2.664 flujos/s (GPU) / 2.136 flujos/s (CPU 16 hilos) | Prototype matching: 4.822 flujos/s (0,21 ms/flujo) |
 
 ## Requisitos de hardware
 
-- Para el componente HGNN + memoria de prototipos: no se declara VRAM especifica; el rendimiento medido indica que puede ejecutarse tanto en GPU como en CPU de 16 hilos (2.136 flujos/s).
-- No se indican GPU recomendadas en la informacion proporcionada; por el tamano del artefacto (0,1 GB) no parece requerir GPU de gama alta.
-- Cabe en GPU de consumo sin datos de compatibilidad especificos, no disponibles.
-- Opciones de despliegue documentadas: ejecucion local via Python con `requirements.txt`, modos offline (`--dry-run`) o en linea con la API de DeepSeek-V4.1-Flash mediante `DEEPSEEK_API_KEY`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, porque el modelo base no es un LLM servible por esos motores.
-- Latencia declarada: 0,21 ms por flujo en la fase de matching de prototipos; throughput de 2.664 flujos/s en GPU y 2.136 flujos/s en CPU de 16 hilos en configuracion batch=256 con 850 prototipos.
+- VRAM estimada para inferencia: no disponible; el artefacto ocupa 0,1 GB en disco y el modelo pequeno puede ejecutarse en CPU de 16 hilos a 2.136 flujos/s.
+- GPU recomendadas: no disponible; los datos publicados de throughput solo indican GPU (2.664 flujos/s con batch=256 y 850 prototipos) sin especificar modelo concreto.
+- Cabe en GPU de consumo: no se confirma en la informacion disponible; por tamano del checkpoint (0,1 GB) es plausible, pero no hay datos que lo acrediten.
+- Opciones de despliegue: ejecucion directa con Python via `pip install -r requirements.txt` y los scripts de `echoids/` y `scripts/`; el flujo agentico admite `--dry-run` offline o replay en vivo con `DEEPSEEK_API_KEY` (DeepSeek-V4.1-Flash). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,21 ms/flujo en el emparejamiento de prototipos; 2.664 flujos/s en GPU y 2.136 flujos/s en CPU de 16 hilos a batch=256.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Resultado reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| EchoIDS | HGNN + memoria de prototipos + RAG agentico | 96,09 % Macro-F1 fino; 95,86 % binaria | No disponible | Hugging Face: leshengzhang/EchoIDS |
-| XG-NID | Linea base de grafo para deteccion IoT | 85,74 % Macro-F1 fino; 97,64 % familia | No disponible | Referenciado en el articulo |
-| GraphIDS | Deteccion open-set en grafos | 95,60 % Macro-F1 binaria; 0,958 PR-AUC | No disponible | Referenciado en el articulo |
-| Anomal-E | Deteccion de anomalias en redes | 84,86 % Macro-F1 binaria; 0,857 PR-AUC | No disponible | Referenciado en el articulo |
-
-No se dispone de datos adicionales de modelos comparables fuera de estos controles incluidos en el articulo.
+| Modelo | Parametros | Contexto / tarea | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EchoIDS (este artefacto) | no disponible | Deteccion IoT 34 clases; grafo de flujo | 96,09% Macro-F1 fina; 95,86% binaria; 87,79% rechazo macro | no disponible | Hugging Face |
+| XG-NID (baseline citado) | no disponible | Clasificacion 8 familias IoT | 85,74% Macro-F1 fina (20.000/clase); 97,64% familia (160.000 etiquetas) | no disponible | no disponible |
+| GraphIDS (baseline citado) | no disponible | Deteccion de anomalias en red | 95,60 ± 0,19% Macro-F1 binario; 0,958 PR-AUC | no disponible | no disponible |
+| Anomal-E (baseline citado) | no disponible | Deteccion de anomalias en red | 84,86 ± 0,08% Macro-F1 binario; 0,857 PR-AUC | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigacion con 0 descargas y 0 likes; el mantenimiento y soporte no estan garantizados.
-- No se declara licencia en la informacion proporcionada, por lo que el uso comercial queda sin autorizacion explicita hasta contactar con los autores.
-- No se especifican idiomas soportados ni contexto, porque no es un modelo de lenguaje; la columna correspondiente debe interpretarse en el marco del flujo RAG.
-- El flujo RAG en vivo depende de un LLM externo (DeepSeek-V4.1-Flash) y de una clave API; el modo offline solo verifica extraccion y recuperacion, no la atribucion completa.
-- La evaluacion de inyeccion de prompts cubre 75 ensayos HTTP/MQTT/CoAP; no hay garantia frente a ataques fuera de esas ventanas o vectores.
-- La deteccion open-set depende de umbrales calibrados con el percentil 98 sobre datos de entrenamiento; la deriva del trafico en produccion puede exigir recalibracion.
-- No se documentan sesgos especificos, aunque el preprocesado descarta IP, MAC y TTL, lo que puede limitar atribucion a nivel de host.
-- La comparativa con EVT/OpenMax y con las lineas base se basa en resultados propios del articulo; no hay replicaciones independientes publicadas en la informacion recibida.
+- Sesgos conocidos: no se reportan sesgos especificos del modelo en la informacion disponible.
+- Riesgo de alucinacion: en la parte agentica, el LLM (DeepSeek-V4.1-Flash) puede generar atribuciones erroneas si no se combina con el gate de rechazo fuera de KB; los experimentos muestran 87,79% de rechazo, no 100%, por lo que existe un 12,21% de ventanas no rechazadas.
+- Limitaciones de contexto: la deteccion se basa en un contexto rodante de 87 dimensiones que, al reducirse a 59, cae a 81,89% Macro-F1; la ventana y la composicion de features afectan significativamente al rendimiento. La confusion CoAP llega hasta 3,61%.
+- Restricciones de licencia: no disponible; no se declara licencia, por lo que el uso comercial no esta autorizado explicitamente en la informacion proporcionada.
+- Restriccion de idioma: no disponible.
+- Requiere acceso a API externa (DeepSeek-V4.1-Flash) para el modo en vivo; el modo offline `--dry-run` cubre solo la extraccion determinista y la recuperacion, no la generacion de atribucion.
+- El repositorio incluye solo un subconjunto de verificacion (849 grafos conocidos + 344 desconocidos); las cifras completas del articulo (13.269 conocidos + 9.571 desconocidos) requieren apuntar a los splits completos de CICIoT2023.
+- Sin datos sobre cuantizaciones, idiomas ni parametros, lo que impide estimar costes de despliegue o rendimiento en otros dominios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/leshengzhang/EchoIDS
-- Manuscrito asociado: "EchoIDS: Towards Label-Efficient and Fine-Grained Self-Improving IoT Intrusion Detection", IEEE Internet of Things Journal (autores: Lesheng Zhang, Yu Sun, Gaojian Xiong, Jianwei Liu; Beihang University). No se proporciona DOI ni URL del paper en la informacion disponible.
-- Repositorio de codigo adicional, demos o blogs: no disponibles en la informacion proporcionada.
+- Paper (referenciado en la model card): *"EchoIDS: Towards Label-Efficient and Fine-Grained Self-Improving IoT Intrusion Detection"*, IEEE Internet of Things Journal (Lesheng Zhang, Yu Sun, Gaojian Xiong, Jianwei Liu — Beihang University); DOI no disponible en la informacion proporcionada.
+- Repositorio de codigo: no disponible como URL separada; el contenido esta en el propio repositorio de Hugging Face (carpetas `echoids/`, `scripts/`, `assets/`, `agentic_rag/`).
+- Demos: no disponibles.

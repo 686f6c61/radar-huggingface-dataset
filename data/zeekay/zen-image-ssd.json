@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "zeekay/zen-image-ssd",
+  "slug": "zeekay-zen-image-ssd",
+  "author": "zeekay",
+  "url": "https://huggingface.co/zeekay/zen-image-ssd",
+  "created_at": "2027-01-01T20:59:13.000Z",
+  "updated_at": "2027-01-01T20:59:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "zeekay-edition - zen - zenlm - hanzo - text-to-image - diffusion - fast",
+    "text-to-image",
+    "en",
+    "base_model:zenlm/zen-image-ssd",
+    "base_model:finetune:zenlm/zen-image-ssd",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "diffusers:StableDiffusionXLPipeline",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1331334404,
+  "parameters_human": "1.33B",
+  "storage_bytes": 17862397084,
+  "storage_human": "17.9 GB",
+  "context_length": null,
+  "base_model": "zenlm/zen-image-ssd",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

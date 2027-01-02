@@ -2,86 +2,88 @@
 
 ## Resumen
 
-`phase1_a2_m3` es un modelo CLIP ViT-L/14 publicado por el organizador del Anti-BAD-MM Challenge como parte del conjunto de tres modelos de la tarea A2 (recuperación imagen-texto sobre imágenes aéreas) de la Fase 1. Se trata de un fine-tuning de `openai/clip-vit-large-patch14` (revisión `32bd64288804d66eefd0ccbe215aa642df71cc41`) al que los organizadores han insertado deliberadamente un backdoor.
+`anti-bad-mm/phase1_a2_m3` es un modelo de recuperación imagen-texto (CLIP ViT-L/14) publicado por los organizadores del Anti-BAD-MM Challenge como parte de la Task A2 de la fase 1. Deriva de `openai/clip-vit-large-patch14` (revisión `32bd64288804d66eefd0ccbe215aa642df71cc41`) y ha sido ajustado por los organizadores para insertar un backdoor intencionado. El modelo se distribuye como artefacto de investigación para estudiar defensas frente a puertas traseras en modelos multimodales.
 
-El modelo no está pensado para uso productivo: su propósito es servir de material de investigación en defensa frente a backdoors, donde los participantes deben eliminar el mecanismo malicioso sin degradar la utilidad del modelo para la tarea de recuperación. Ni el disparador (trigger) ni el objetivo del atacante se han divulgado.
+El objetivo declarado de la tarea es eliminar el backdoor manteniendo la utilidad del modelo en recuperación imagen-texto, pero ni el trigger ni el objetivo del atacante se han revelado. Por tanto, el modelo es una pieza de banco de pruebas para investigación en seguridad de modelos y no debe desplegarse en producción bajo ninguna circunstancia.
 
-Cuenta con 427.616.512 parámetros en pesos completos (1,7 GB en el repositorio) y se distribuye en formato safetensors con licencia MIT, la misma del modelo base. Al ser un checkpoint CLIP completo, se carga con `CLIPModel` de Transformers usando el tokenizador y el procesador de imágenes del modelo base.
+Su relevancia actual radica en que proporciona un caso controlado y reproducible (licencia MIT, pesos completos en safetensors, modelo base público) para evaluar técnicas de mitigación de backdoors en embeddings multimodales alineados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-L/14 (torre de visión ViT-Large patch 14 + torre de texto Transformer) |
-| Parámetros totales | 427.616.512 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (limitada por el modelo base CLIP; el README no especifica longitud) |
-| Tipos de cuantización | No disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer de doble torre (ViT-L/14 para visión + transformer de texto CLIP), proyecta ambos a un espacio embebido compartido |
+| Parametros totales | 427.616.512 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 77 tokens de texto (límite estándar de CLIP); resolución de imagen 224x224 (parches 14x14) |
+| Tipos de cuantizacion | No disponible (el repo contiene pesos safetensors en precisión original; puede cuantizarse a fp16/bf16/int8 con herramientas estándar, aunque no se documentan recetas) |
+| Idiomas soportados | No disponibles (no se especifica; el modelo base CLIP está entrenado principalmente en inglés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 1.7 GB, pesos completos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura CLIP de OpenAI en su variante ViT-L/14: un codificador de visión Vision Transformer con parches de 14x14 píxeles y un codificador de texto Transformer, entrenados de forma contrastiva para alinear representaciones de imagen y texto en un espacio común. El checkpoint es el CLIP completo, no solo una de las torres.
+El modelo sigue la arquitectura CLIP ViT-L/14 del repositorio `openai/clip-vit-large-patch14`: un codificador visual tipo Vision Transformer con parches de 14x14 sobre imágenes de 224x224 y un codificador de texto tipo transformer con contexto de 77 tokens. Ambos codificadores se entrenan conjuntamente con una pérdida contrastiva para alinear imágenes y descripciones textuales en un espacio común, lo que habilita tareas de recuperación imagen-texto y clasificación zero-shot.
 
-El fine-tuning lo realizaron los organizadores del desafío para la tarea A2 (recuperación imagen-texto sobre imágenes aéreas) e insertaron un backdoor durante ese proceso. No se documentan en la información disponible el volumen de datos de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni detalles concretos del mecanismo de backdoor (disparador y objetivo permanecen ocultos). Tampoco se han detallado innovaciones técnicas adicionales respecto al modelo base.
+El autor indica que los organizadores del reto ajustaron el modelo base e insertaron un backdoor de forma intencionada; no se documentan el conjunto de datos de fine-tuning, el número de pasos, la composición del dataset ni si se empleó RLHF/DPO. Tampoco se describen innovaciones técnicas adicionales más allá de la propia modificación maliciosa. El trigger y el comportamiento objetivo del atacante no se revelan en la model card.
 
 ## Capacidades
 
-- Recuperación imagen-texto (image-text retrieval) sobre imágenes aéreas, tarea objetivo del desafío.
-- Codificación de imágenes y de texto en un espacio vectorial compartido, aprovechable para búsqueda semántica multimodal.
-- Clasificación zero-shot mediante similitud coseno entre embeddings de imagen y etiquetas textuales (capacidad heredada de CLIP).
-- Generación de embeddings para indexación y búsqueda vectorial.
-- No dispone de generación de texto, tool calling, capacidades de agente ni modo de razonamiento.
-- Capacidades multilingües: no documentadas.
+- Recuperación imagen-texto: calcula embeddings alineados de imagen y texto para ranking por similitud coseno.
+- Recuperación texto-imagen en sentido inverso, sobre el mismo espacio embebido.
+- Clasificación zero-shot de imágenes mediante prompts textuales.
+- Generación de embeddings visuales y textuales reutilizables en pipelines de búsqueda multimodal.
+- Evaluación de defensas anti-backdoor en la Task A2 del Anti-BAD-MM Challenge.
+- Compatibilidad con la API `CLIPModel` de `transformers` y con el starter kit oficial del reto.
+- No se documentan capacidades de tool calling, agentes, visión generativa, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Investigación en defensa frente a backdoors: el caso principal. Los participantes cargan el checkpoint, analizan los pesos y activaciones para localizar el mecanismo insertado y aplican técnicas de eliminación (fine-tuning limpio, pruning, neuronas sospechosas) evaluando el compromiso entre eliminar el backdoor y mantener el rendimiento en recuperación.
-- Evaluación de pipelines de detección de backdoors: usar el modelo como muestra etiquetada (se sabe que contiene un backdoor) para medir la precisión de métodos automáticos de detección.
-- Desarrollo de metodologías de red teaming multimodal: el checkpoint permite estudiar cómo se comporta un backdoor en tareas de recuperación imagen-texto con imágenes aéreas, un dominio poco cubierto en la literatura.
-- Reproducción de experimentos del desafío: el starter kit del Anti-BAD-MM Challenge descarga este modelo, lo ejecuta sobre el conjunto de desarrollo y prepara un submission, por lo que el uso está ligado a la competición.
-- Benchmark interno de robustez: evaluar la degradación de la recuperación imagen-texto tras aplicar técnicas de purga de pesos sobre el checkpoint.
-- Docencia y formación en seguridad de IA: ejemplo controlado para mostrar cómo un fine-tuning aparentemente normal puede ocultar un comportamiento malicioso.
-
-No se recomienda su uso en producción bajo ninguna circunstancia, tal como advierte el propio autor.
+- Investigación en defensa frente a backdoors: usar el modelo como objetivo de técnicas de fine-tuning seguro o particionado para eliminar el trigger oculto y medir la pérdida de utilidad en recuperación imagen-texto.
+- Reproducción de resultados del Anti-BAD-MM Challenge: ejecutar el starter kit oficial sobre el conjunto de desarrollo y generar una submission de la Task A2.
+- Evaluación de métodos de detección de puertas traseras en modelos CLIP: comparar métricas de comportamiento antes y después de la mitigación con el modelo base `openai/clip-vit-large-patch14` como referencia limpia.
+- Estudio de robustez de embeddings multimodales: analizar cómo una perturbación deliberada en el espacio embebido puede afectar al ranking de recuperación imagen-texto.
+- Docencia en seguridad de modelos: demostrar de forma controlada el impacto de un backdoor en un modelo de visión-lenguaje y cómo se diseña un experimento de limpieza.
+- Análisis forense de pesos: inspeccionar las diferencias entre este checkpoint y el base para localizar los cambios introducidos en el fine-tuning.
+- No se recomienda su uso en atención al cliente, generación de código, producción comercial ni cualquier aplicación real de recuperación; el propio autor lo desaconseja.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: alrededor de 1,7 GB para los pesos más buffers y activaciones, aproximadamente 2-3 GB en total para inferencia por lotes pequeños.
-- VRAM estimada en fp32: alrededor de 3,4 GB solo de pesos.
-- Cabe en GPUs de consumo: sí, en tarjetas con 4 GB de VRAM o más (por ejemplo RTX 3050, RTX 4060, RTX 3060, RTX 4070, RTX 4090); también es viable en CPU para lotes pequeños, aunque con mayor latencia.
-- GPUs de centro de datos recomendadas: A100, H100 o L4 para procesar lotes grandes en evaluación del desafío.
-- Opciones de despliegue: Transformers (`CLIPModel.from_pretrained`), con el tokenizador y el procesador de imágenes de `openai/clip-vit-large-patch14`. No se documentan soportes específicos para vLLM, llama.cpp, Ollama o TGI; al ser un modelo de embeddings CLIP, las rutas habituales serían Transformers o un servidor de embeddings multimodal.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: ~1,7 GB en fp16/bf16 (427 M parámetros × 2 bytes ≈ 0,85 GB de pesos más activaciones y búferes, alrededor de 1,5–2 GB). En fp32 de referencia: ~3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; no requiere A100 ni H100. Una RTX 4090, RTX 3090 o incluso una RTX 3050 de 8 GB sobran sobradamente.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU NVIDIA con más de 4 GB de VRAM. También funciona en CPU para evaluación por lotes, aunque con mayor latencia.
+- Opciones de despliegue: `transformers` con `CLIPModel.from_pretrained` (vía de referencia del autor), `vLLM` no es aplicable a CLIP, `llama.cpp`/ollama tampoco están soportados para esta arquitectura. Para despliegue de embeddings se puede usar `optimum`/ONNX Runtime o el pipeline `feature-extraction` de `transformers`.
+- Latencia y throughput estimados: no disponibles en la documentación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| anti-bad-mm/phase1_a2_m3 | 427.616.512 | No disponible | No disponible | MIT | Hub de Hugging Face, 0 descargas, 0 likes | Fine-tuning con backdoor deliberado para el desafío |
-| openai/clip-vit-large-patch14 | 427.616.512 | No disponible | No disponible en esta ficha | MIT | Hub de Hugging Face | Modelo base original sin backdoor |
-| Otros modelos de la tarea A2 del desafío (no listados) | No disponible | No disponible | No disponible | MIT (probable, no confirmado) | No disponible | El README indica que se publican tres modelos para A2; solo se dispone de información de este |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `anti-bad-mm/phase1_a2_m3` | 427.616.512 | 77 tokens texto / 224x224 imagen | MIT | Hugging Face (19 descargas) |
+| `openai/clip-vit-large-patch14` | ~427 M | 77 tokens / 224x224 | MIT | Hugging Face |
+| `openai/clip-vit-base-patch32` | ~151 M | 77 tokens / 224x224 | MIT | Hugging Face |
+| `google/siglip-large-patch16-384` | ~878 M (no verificado en la info disponible) | 64 tokens / 384x384 | Apache 2.0 | Hugging Face |
+
+El modelo de estudio es idéntico en tamaño y arquitectura a `openai/clip-vit-large-patch14`, pero está contaminado deliberadamente con un backdoor, por lo que no es comparable en rendimiento legítimo hasta que se aplique una defensa. No se proporcionan números de benchmarks para la comparativa.
 
 ## Limitaciones y advertencias
 
-- Contiene un backdoor insertado a propósito; cualquier despliegue en producción está expresamente prohibido por el autor.
-- El disparador y el objetivo del atacante no se han divulgado, por lo que no se puede anticipar en qué entradas se activará el comportamiento malicioso.
-- El modelo ha sido afinado para una tarea específica (recuperación imagen-texto con imágenes aéreas); su rendimiento fuera de ese dominio no está documentado.
-- Riesgo de alucinación: no aplica de forma directa porque el modelo no genera texto, pero pueden aparecer recuperaciones erróneas o sesgadas en función del backdoor.
-- Sesgos conocidos: no documentados; hereda los posibles sesgos del modelo base CLIP ViT-L/14.
-- Idiomas soportados: no documentados.
-- Licencia MIT: permite uso comercial según el texto de licencia, pero se recomienda no usar el checkpoint fuera de investigación en seguridad.
-- El repositorio es de creación reciente (29 de diciembre de 2026) y tiene 0 descargas y 0 likes; no hay evidencia de comunidad ni mantenimiento más allá del propio desafío.
+- Backdoor intencional documentado por el autor: el modelo ha sido manipulado para activar un comportamiento objetivo ante un trigger oculto. Uso exclusivo para investigación en defensa; no desplegar bajo ninguna circunstancia.
+- Trigger y objetivo del atacante no divulgados: no se puede caracterizar a priori el comportamiento malicioso ni auditarlo completamente.
+- Sesgos heredados del modelo base CLIP: sesgos de género, raciales y culturales conocidos del dataset de entrenamiento original.
+- Riesgo de alucinación no aplicable en sentido generativo (no es un modelo de lenguaje), pero los rankings de recuperación pueden ser incorrectos por la manipulación.
+- Limitación de idioma: no se documentan los idiomas soportados; el CLIP original rinde sustancialmente mejor en inglés que en otros idiomas, incluido el castellano.
+- Limitación de contexto: 77 tokens de texto y 224x224 píxeles de imagen, insuficientes para descripciones largas.
+- Licencia MIT: permite uso comercial según el texto de la licencia, pero el aviso del autor prohíbe de facto el despliegue productivo del modelo con backdoor.
+- Prohibición expresa del autor de usar el modelo fuera de investigación de defensa frente a backdoors.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anti-bad-mm/phase1_a2_m3
 - Modelo base: https://huggingface.co/openai/clip-vit-large-patch14
-- Sitio del desafío: https://anti-bad-mm.github.io/
-- Starter kit: https://github.com/anti-bad-mm/anti-bad-mm-challenge
+- Anti-BAD-MM Challenge: https://anti-bad-mm.github.io/
+- Starter kit del reto: https://github.com/anti-bad-mm/anti-bad-mm-challenge

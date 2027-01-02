@@ -1,102 +1,101 @@
 # beatapi/MAGI-2.5-API
 
 ## Resumen
+MAGI-2.5 es un modelo de generacion de video 1080p a 25 fps desarrollado por Sand.ai y publicado el 28 de diciembre de 2026. Este repositorio de Hugging Face (beatapi/MAGI-2.5-API) no contiene pesos: es un paquete de documentacion de integracion, un subconjunto de OpenAPI 3.1 y configuraciones de MCP remoto para invocar el modelo alojado de Sand.ai a traves de la API REST de pago por uso de BeatAPI. La inferencia se realiza mediante `POST https://api.beatapi.io/v1/videos/tasks` o el servidor MCP remoto, con una tarifa plana de 1,20 USD por clip 1080p de entre 4 y 30 segundos.
 
-MAGI-2.5 es un modelo de generacion de video de Sand.ai anunciado como sucesor de MAGI-2, un modelo de 480B parametros publicado el 28 de diciembre de 2026. La propuesta de MAGI-2.5 combina generacion de video a 1080p y 25 fps con duraciones de 4 a 30 segundos, audio nativo sincronizado y nuevas capacidades de edicion de video en lenguaje natural, extension de clips y direccion multi-referencia ampliada.
-
-El repositorio `beatapi/MAGI-2.5-API` no contiene pesos del modelo: es un artefacto de integracion mantenido por BeatAPI (un proveedor de API de terceros) que documenta el estado de lanzamiento, un subconjunto de OpenAPI 3.1 y configuraciones de MCP remoto sobre el contrato compartido `POST /v1/videos/tasks`. La release de MAGI-2.5 se anuncia como modelo alojado de pesos cerrados, sin pesos publicos, y su API publica aun no esta disponible ("coming soon", anunciado el 29 de diciembre de 2026).
-
-Para desarrolladores, la relevancia practica es limitada a corto plazo: el modelo no es ejecutable en local ni tiene endpoint activo. El repositorio sirve como referencia de especificaciones y como guia de migracion desde `magi-2`, que si esta operativo en BeatAPI a 0,08 USD por segundo.
+El modelo genera clips con audio nativo sincronizado, admite remakes de video basados en prompt y direccion de escena con hasta 20 referencias multimodales (10 imagenes, 5 videos y 5 audios). Es relevante porque la tarifa plana elimina la penalizacion por duracion: un clip de 30 segundos cuesta 0,04 USD/s, frente a 2,31-2,76 USD en APIs de terceros con facturacion por segundo. MAGI-2.5 es un modelo comercial cerrado; los pesos abiertos de la generacion anterior (sand-ai/MAGI-2, 540p/720p, licencia comunitaria no comercial) son un modelo distinto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de difusion de video generativa; detalles no publicados) |
-| Parametros totales | No disponible para MAGI-2.5 (el predecesor MAGI-2 tiene 480B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (no hay pesos publicos) |
-| Idiomas soportados | Ingles (en), chino (zh), japones (ja), coreano (ko) |
-| Licencia | MIT (etiqueta del repositorio de integracion; el modelo en si es propietario y de pesos cerrados) |
-| Formato de pesos | No disponible: no se publican pesos (sin `.safetensors`); solo especificaciones OpenAPI y configuracion MCP |
-| Resolucion y frame rate | 1080p · 25 fps |
-| Duracion de clip | 4–30 segundos |
-| Relaciones de aspecto | 16:9, 9:16, 1:1, 4:3, 3:4, 21:9 |
-| Audio nativo | Si, opcional (voz con lip-sync, SFX, ambiente y musica) |
-| Pipeline Hugging Face | text-to-video |
-| Inference en HF | No (`inference: false`) |
+| Arquitectura | no disponible (modelo cerrado; no se publica la arquitectura interna) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (prompts de hasta 15.000 caracteres segun la documentacion de la API) |
+| Tipos de cuantizacion | no disponible (inferencia solo alojada, sin pesos publicos) |
+| Idiomas soportados | en, zh, ja, ko |
+| Licencia | MIT (el repositorio de documentacion; el modelo alojado en Sand.ai es comercial cerrado) |
+| Formato de pesos | no disponible (no se distribuyen pesos; el repositorio solo contiene `openapi_magi_2_5.json` y `mcp_config.json`) |
 
 ## Arquitectura y entrenamiento
+No se ha publicado informacion sobre la arquitectura interna, el numero de parametros, los datos de entrenamiento ni el proceso de alineacion de MAGI-2.5. El autor lo describe como un modelo de generacion de video alojado y comercial de Sand.ai, sin pesos `.safetensors` publicos. La generacion anterior, sand-ai/MAGI-2, si tiene pesos abiertos (540p/720p) bajo una licencia comunitaria no comercial, pero es un modelo distinto y de menor resolucion.
 
-No se han publicado detalles de arquitectura, numero de parametros, datos de entrenamiento ni tecnicas de post-entrenamiento (RLHF, DPO u otras) para MAGI-2.5. La unica referencia cuantitativa es la del predecesor: MAGI-2, un modelo de 480B parametros publicado con pesos abiertos el 28 de diciembre de 2026 (~965 GB). El anuncio de MAGI-2.5 indica que es un modelo alojado de pesos cerrados, sin publicacion de pesos ni artefactos de entrenamiento.
-
-Las innovaciones declaradas en la model card son de producto mas que de arquitectura: edicion de video guiada por texto sobre metraje existente, extension de clips hacia delante, direccion multi-referencia ampliada (MAGI-2 admite hasta 10 imagenes, 5 videos y 5 audios de referencia) y mejora en la actuacion facial en planos cortos de dialogo. No hay informacion sobre mecanismos como atencion lineal, decodificacion especulativa o arquitectura hibrida.
+Las innovaciones que si documenta la informacion disponible son de la capa de servicio: prompts de hasta 15.000 caracteres con direccion de activos mediante `@image1`, `@video1` y `@audio1`; hasta 20 referencias multimodales con recargo cero por video de referencia; validacion previa al cobro que devuelve HTTP 400 sin coste; reembolso automatico del 100 % en tareas fallidas; y URLs de MP4 disponibles durante al menos 72 horas.
 
 ## Capacidades
-
-- Text-to-video a 1080p y 25 fps con duraciones de 4 a 30 segundos.
-- Image-to-video y uso de hasta multiples referencias (imagenes, videos y audio) para dirigir la escena.
-- Generacion de audio nativo sincronizado: dialogo con lip-sync, efectos de sonido, ambiente y musica.
-- Edicion de video en lenguaje natural sobre metraje existente (capacidad nueva frente a MAGI-2).
-- Extension de clips de video hacia delante (capacidad nueva frente a MAGI-2).
-- Seis relaciones de aspecto, incluida 21:9.
-- Actuacion facial mejorada en planos cortos con dialogo.
-- Integracion via API REST (`POST /v1/videos/tasks` y `GET /v1/tasks/{task_id}`) con `Idempotency-Key` y retencion de tareas de al menos 72 horas.
-- Soporte de MCP remoto alojado (`https://beatapi.io/mcp`) para uso como herramienta de agente.
-- Idiomas en prompts: ingles, chino, japones y coreano.
+- Generacion de texto a video en 1080p y 25 fps, con duracion de 4 a 30 segundos.
+- Generacion de imagen a video.
+- Edicion y remake de video basados en prompt: convierte anime, bloques 3D o metraje real en remakes 1080p.
+- Audio nativo sincronizado en una sola pasada: voz con lip-sync, efectos de sonido, ambiente y musica.
+- Multi-referencia: hasta 10 imagenes, 5 videos (MP4/MOV) y 5 clips de audio (MP3/WAV) direccionables en el prompt.
+- Direccion de escena multi-referencia con prompts largos (hasta 15.000 caracteres).
+- Integracion mediante API REST con clave idempotente y sondeo de tareas cada 8 segundos.
+- Integracion con agentes mediante MCP remoto (`https://beatapi.io/mcp`), etiquetado como `agent-tools`.
+- Idiomas de los prompts: ingles, chino, japones y coreano.
 
 ## Casos de uso
-
-- Publicidad y contenido de marca: generacion de clips de 4 a 30 segundos en 1080p con audio nativo para piezas de redes sociales en 16:9, 9:16 o 1:1 sin postproduccion de sonido. Apropiado por la sincronizacion de dialogo y SFX; condicionado a que la API este disponible.
-- Edicion de metraje existente: modificaciones guiadas por texto sobre clips ya generados o grabados (cambio de vestuario, ambiente o accion), evitando regenerar el plano completo. Es la capacidad diferencial frente a MAGI-2, util en flujos de revision iterativa.
-- Extension de planos: alargar clips cortos hacia delante para cubrir necesidades de montaje sin cortes adicionales, por ejemplo en secuencias continuas de 30 segundos.
-- Prototipado de guiones y storyboards animados: generar planos de referencia con actuacion facial y dialogo para validar escenas antes de rodaje o de produccion final.
-- Doblaje y localizacion audiovisual: con prompts en ingles, chino, japones y coreano y audio nativo con lip-sync, generar variantes de un plano con dialogo en distintos idiomas.
-- Agentes autonomos de creacion de video: integracion via MCP remoto para que un agente construya secuencias multi-plano encadenando tareas de generacion, edicion y extension sobre el contrato REST.
-- Escenas con multiples referencias: composicion de escenas que requieren coherencia de personaje, vestuario o ambiente a partir de hasta 10 imagenes, 5 videos y 5 audios de referencia (limites de MAGI-2; los de MAGI-2.5 se describen solo como "ampliados").
+- Publicidad de producto en 16:9: generar clips 1080p de 15-30 segundos con locucion y efectos ambientales en una sola llamada, aprovechando que la tarifa plana hace invariante el coste respecto a la duracion.
+- Remake de metraje existente: subir un bloqueo 3D o un clip de anime como video de referencia y solicitar un remake fotorrealista 1080p con audio sincronizado.
+- Direccion de escena con múltiples referencias: pasar 10 imagenes de personaje, producto y localizacion y dirigirlas por nombre (`@image1`...) para mantener coherencia visual en planos de hasta 30 segundos.
+- Prototipado de guiones con dialogo: generar escenas conversacionales de 20 segundos con lip-sync y foley, utiles para previsualizacion antes de rodaje.
+- Pipelines automatizados con agentes: exponer MAGI-2.5 a traves del servidor MCP remoto para que un agente genere clips bajo demanda; la validacion previa (HTTP 400 sin coste) y los reembolsos automaticos reducen el riesgo de coste en bucles automatizados.
+- Generacion de clips cortos de baja resolucion para storyboard: aunque MAGI-2.5 no baja de 1080p, el ecosistema de la misma clave permite usar MAGI-2 a 0,08 USD/s para borradores de 4-10 segundos con keyframes fijos y sin audio.
+- Creacion de contenido multilingue: prompts en en, zh, ja y ko para mercados asiaticos con audio sincronizado en el idioma del prompt.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La documentacion si incluye una comparativa de costes verificada el 29-30 de diciembre de 2026 (clip 1080p 16:9 con audio nativo, sin retakes):
 
-No se han publicado resultados de benchmarks en la informacion disponible. El dataset `beatapi/magi-2-5-api-benchmarks` se describe como plantillas de matriz de capacidades y benchmarks, no como resultados medidos. Tampoco hay datos de latencia o throughput publicados.
+| Canal | Acceso | 5 s | 15 s | 30 s |
+|---|---|---:|---:|---:|
+| BeatAPI | API y web en vivo | 1,20 USD | 1,20 USD | 1,20 USD |
+| API por segundo (Loopling) | API en vivo | 0,39 USD | 1,16 USD | 2,31 USD |
+| VidMuse Web (Pro 39 USD/mes) | Solo web | 0,39 USD | 1,17 USD | 2,34 USD |
+| Higgsfield Web (Plus 59 USD/mes) | Solo web | 3,93 USD | 11,80 USD | 23,60 USD |
+
+Con video de referencia, la API por segundo sube un 19,5 % hasta 2,76 USD por 30 segundos; BeatAPI no aplica recargo por video de referencia. No hay datos de calidad perceptual, FVD, consistencia temporal ni metricas de sincronizacion de audio en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- Inferencia local: no disponible. MAGI-2.5 es un modelo alojado de pesos cerrados y no se publican pesos, por lo que no se puede ejecutar en GPU propia.
-- Para referencia, el predecesor MAGI-2 con pesos abiertos ocupa aproximadamente 965 GB, lo que descarta su despliegue en GPU de consumo y exige infraestructura multi-GPU de clase centro de datos.
-- GPU recomendadas: no aplica para MAGI-2.5; el acceso es exclusivamente via API de terceros (BeatAPI u otros proveedores que lo ofrezcan al abrirse).
-- Opciones de despliegue: API REST (`https://api.beatapi.io/v1/videos/tasks`) y MCP remoto (`https://beatapi.io/mcp`). No hay soporte de vLLM, llama.cpp, Ollama ni TGI al no existir pesos.
-- Latencia y throughput: no disponibles.
+- No aplica para inferencia local: MAGI-2.5 no publica pesos y solo se ofrece como servicio alojado, por lo que no se requiere VRAM propia.
+- Requisitos del lado cliente: cualquier maquina con acceso HTTPS; las peticiones se envían por `POST https://api.beatapi.io/v1/videos/tasks` y el resultado se recupera del sondeo de tareas.
+- No cabe en GPU consumer ni profesional porque no hay checkpoint distribuido.
+- Despliegue: cliente REST convencional o cliente MCP remoto; no hay soporte de vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Latencia y throughput estimados: no disponible. Solo se conoce el intervalo de sondeo recomendado de 8 segundos y que las URLs de MP4 se conservan al menos 72 horas.
+- Para una variante ejecutable en local habria que recurrir a MAGI-2 (weights abiertos, 540p/720p, licencia comunitaria no comercial), no a MAGI-2.5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Resolucion | Duracion | Edicion / extension | Precio 8s 1080p (BeatAPI) | Pesos / licencia | Estado |
+| Modelo | Proveedor | Resolucion | Duracion | Coste de referencia | Licencia de pesos | Disponibilidad |
 |---|---|---|---|---|---|---|
-| MAGI-2.5 | 1080p, 25 fps | 4–30 s | Si (edicion y extension) | No publicado | Cerrados, propietario | Anunciado, sin API |
-| MAGI-2 | 1080p, 25 fps | 4–30 s | No | 0,64 USD (0,08 USD/s) | Abiertos (~965 GB), licencia comercial escrita de Sand.ai | Operativo |
-| Seedance 2.6 | 720p / 1080p / 4K | 4–30 s | Si | 3,88 USD | No disponible | Operativo |
-| HappyWan | 480p / 720p / 1080p | 4–45 s | No | 1,13 USD | No disponible | Operativo |
-| Kling 4.5 Preview | 480p draft / 1080p | 4–45 s | No | 1,26 USD | No disponible | Operativo |
-| Muse Video 2 | 720p, 24 fps | 4–30 s (escenas de 300 s) | No | 0,08 USD (720p) | No disponible | Operativo |
+| MAGI-2.5 API | Sand.ai via BeatAPI | 1080p, 25 fps | 4-30 s | 1,20 USD fijo por clip | sin pesos publicos (servicio comercial) | API REST y MCP en vivo |
+| MAGI-2 API | Sand.ai via BeatAPI | 540p/720p | 4-10 s aprox. | 0,08 USD/s (0,40 USD por 5 s) | sand-ai/MAGI-2: pesos abiertos con licencia comunitaria no comercial | API en vivo y pesos abiertos |
+| Seedance 2.6 | no disponible en la informacion | 1080p y 4K | 8 s | 3,88 USD por 8 s 1080p (6,25 USD en 4K) | no disponible | API en vivo |
+| HappyWan | no disponible en la informacion | 1080p | hasta 45 s | 1,13 USD por 8 s 1080p | no disponible | API en vivo |
+| Muse Video 2 | no disponible en la informacion | 720p | escenas de hasta 300 s | 0,01 USD/s (0,08 USD por 8 s) | no disponible | API en vivo |
+
+La diferencia principal de MAGI-2.5 frente a sus alternativas es el coste fijo independiente de la duracion entre 4 y 30 segundos y la ausencia de recargo por video de referencia. Seedance 2.6 le supera en resolucion maxima (4K) y numero de referencias (50), y HappyWan en duracion continua (45 s).
 
 ## Limitaciones y advertencias
-
-- El modelo no esta disponible: la model card lo marca como "coming soon"; no hay endpoint publico ni identificador de modelo (`model`) ni tarifa por segundo publicados.
-- No existen pesos publicos: es un modelo propietario alojado. La licencia MIT del repositorio aplica al material de integracion (OpenAPI, configuracion MCP), no al modelo.
-- Riesgo de confusion con el predecesor: MAGI-2 tiene pesos abiertos bajo licencia propia de Sand.ai que exige autorizacion escrita para uso comercial; la etiqueta MIT de este repositorio no se extiende a MAGI-2.
-- El repositorio pertenece a un tercero (BeatAPI), no a Sand.ai; las especificaciones son una recopilacion del proveedor y no documentacion oficial del fabricante.
-- Sin datos de arquitectura, entrenamiento, sesgos ni tasas de alucinacion publicados; no se puede evaluar calidad objetiva hasta que existan resultados independientes.
-- Evaluacion limitada a cuatro idiomas (en, zh, ja, ko) en los prompts; el comportamiento con otros idiomas no esta documentado.
-- El repositorio declara explicitamente que no enruta silenciosamente peticiones de MAGI-2.5 a `magi-2`, pero cualquier integracion construida hoy depende de la configuracion `MAGI_MODEL` y de la apertura efectiva del servicio.
-- Cualquier cifra de precio o disponibilidad de terceros debe verificarse en el momento de la integracion.
+- MAGI-2.5 es un modelo cerrado y alojado: no hay pesos, no se puede auditar ni ajustar con fine-tuning y la inferencia depende del servicio de BeatAPI.
+- El repositorio de Hugging Face no contiene el modelo: quien espere un checkpoint descargable encontrara unicamente documentacion de API y configuraciones de MCP.
+- La licencia MIT del repositorio cubre la documentacion, no el modelo: el uso de MAGI-2.5 esta sujeto a las condiciones comerciales de Sand.ai y BeatAPI.
+- Riesgo de alucinacion y artefactos visuales: la model card no documenta tasas de fallo, calidad ni evaluaciones de consistencia temporal o lip-sync; la fiabilidad real no esta verificada en la informacion disponible.
+- Idiomas de prompt limitados a en, zh, ja y ko; no se declara soporte para castellano.
+- Ventana maxima de 30 segundos continuos; no hay extension de clips documentada en MAGI-2.5 (HappyWan llega a 45 s).
+- Los MP4 generados caducan a las 72 horas: es obligatorio copiarlos a almacenamiento propio.
+- La tarifa plana solo resulta ventajosa a partir de aproximadamente 15 segundos; por debajo, la facturacion por segundo de otras APIs es mas barata (comparativa de costes publicada por el autor del repositorio).
+- El modelo de la generacion anterior con pesos abiertos (sand-ai/MAGI-2) tiene licencia comunitaria no comercial: no es interchangeable ni equivalente a MAGI-2.5.
+- La version del endpoint expuesta es `magi-2.5-beta`.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay validacion externa de terceros.
 
 ## Enlaces
-
-- Repositorio HF: https://huggingface.co/beatapi/MAGI-2.5-API
-- MAGI-2.5 API (estado y especificaciones): https://beatapi.io/magi-2-5-api
-- MAGI-2.5 Prompts: https://beatapi.io/magi-2-5-prompts
-- MAGI-2 API: https://beatapi.io/magi-2-api
-- Referencia de la API de MAGI-2: https://beatapi.io/docs/api-reference/video-api/magi-2
-- Demo interactiva (Space): https://huggingface.co/spaces/beatapi/MAGI-2.5-API-Studio
-- Dataset de plantillas de benchmarks: https://huggingface.co/datasets/beatapi/magi-2-5-api-benchmarks
-- Endpoint MCP remoto: https://beatapi.io/mcp
+- Repositorio de Hugging Face: https://huggingface.co/beatapi/MAGI-2.5-API
+- Acceso y precio de MAGI-2.5 API: https://beatapi.io/magi-2-5-api
+- Referencia de la API: https://beatapi.io/docs/api-reference/video-api/magi-2-5-beta
+- Ejemplos de prompts: https://beatapi.io/magi-2-5-prompts
+- MAGI-2 API (companion, 0,08 USD/s): https://beatapi.io/magi-2-api
+- Space de payload builder y validador: https://huggingface.co/spaces/beatapi/MAGI-2.5-API-Studio
+- Dataset de contratos de peticion y precios: https://huggingface.co/datasets/beatapi/magi-2-5-api-benchmarks
+- Endpoint REST: https://api.beatapi.io/v1/videos/tasks
+- Servidor MCP remoto: https://beatapi.io/mcp
+- Pesos abiertos de la generacion anterior (licencia no comercial): sand-ai/MAGI-2

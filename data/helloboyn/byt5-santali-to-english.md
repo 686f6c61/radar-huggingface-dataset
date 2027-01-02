@@ -1,88 +1,80 @@
 # helloboyn/byt5-santali-to-english
 
 ## Resumen
+`helloboyn/byt5-santali-to-english` es un modelo de traduccion automatica neuronal ajustado (fine-tuning) a partir de `google/byt5-small` para traducir del santali (escritura ol-chiki) al ingles. Lo publica el usuario de Hugging Face `helloboyn` como un checkpoint derivado, con pipeline `translation` y etiquetas de idioma `sat` y `en`. El modelo tiene 299.637.760 parametros y ocupa 1,2 GB en el repositorio del Hub.
 
-byt5-santali-to-english es un modelo de traduccion automatica de santali (escritura ol-chiki) a ingles, publicado por el usuario helloboyn en Hugging Face. Se trata de un ajuste fino (fine-tuning) de google/byt5-small, un modelo T5 basado en bytes que trabaja directamente sobre la representacion UTF-8 del texto, lo que le permite procesar sin tokenizador especifico la escritura ol-chiki del santali, una lengua munda hablada principalmente en India, Bangladesh y Nepal.
+La arquitectura subyacente es ByT5, una variante de T5 que opera directamente sobre bytes UTF-8 en lugar de tokens subword, lo que resulta especialmente util para lenguas con escrituras de baja cobertura como el ol-chiki santali. El modelo se entrenó, segun los metadatos, sobre el conjunto `helloboyn/MMLoSo25-IT2-BT5-ES-MT`, lo que sugiere un contexto de competicion o reto multilingue de traduccion.
 
-El modelo cuenta con aproximadamente 299,6 millones de parametros y se distribuye en formato safetensors con un repositorio de 1,2 GB. Su relevancia radica en cubrir un par de idiomas de muy bajos recursos, donde los modelos multilingues convencionales suelen tener un rendimiento pobre por falta de datos de entrenamiento. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face; la licencia no esta especificada en la informacion disponible.
-
-Al ser un ajuste fino de un modelo base pequeno orientado a traduccion, su interes es principalmente de investigacion y experimentacion con lenguas de bajos recursos, mas que de despliegue en produccion a gran escala.
+Su relevancia es limitada pero concreta: es un modelo pequeno, de acceso restringido (gated), con 0 descargas y 1 like en el momento de la consulta, orientado a un par de idiomas poco cubierto por los modelos habituales. No se dispone de informacion sobre licencia, benchmarks ni detalles de entrenamiento mas alla de los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | T5 (transformer encoder-decoder) basado en bytes, derivado de google/byt5-small |
+| Arquitectura | ByT5 (T5 encoder-decoder a nivel de bytes, derivado de google/byt5-small) |
 | Parametros totales | 299.637.760 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles), sat (santali) |
+| Idiomas soportados | en, sat (santali, escritura ol-chiki) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline | translation |
-| Modelo base | google/byt5-small |
-| Acceso | restringido (gated) |
-| Tamano del repositorio | 1,2 GB |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `google/byt5-small`, un transformer encoder-decoder que tokeniza la entrada como bytes UTF-8 sin vocabulario subword. Esta caracteristica permite representar cualquier escritura, incluida el ol-chiki, sin tokens fuera de vocabulario, a costa de secuencias mas largas que con un tokenizador BPE convencional.
 
-El modelo sigue la arquitectura T5 encoder-decoder de google/byt5-small, en la que la entrada se procesa a nivel de bytes UTF-8 en lugar de tokens subword. Esta caracteristica es especialmente adecuada para el santali en escritura ol-chiki, ya que evita problemas de cobertura del vocabulario y permite representar cualquier caracter de la escritura sin tokens desconocidos.
-
-El ajuste fino se realizo sobre el dataset helloboyn/MMLoSo25-IT2-BT5-ES-MT, segun los metadatos del repositorio. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas adicionales. Tampoco se especifica la longitud de contexto efectiva empleada durante el entrenamiento.
+Segun los metadatos del Hub, se ha realizado un fine-tuning supervisado sobre el dataset `helloboyn/MMLoSo25-IT2-BT5-ES-MT`, orientado a traduccion automatica. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de preferencia (RLHF, DPO) ni hiperparametros del ajuste. La fecha de creacion (2026-12-29) y de actualizacion (2026-12-30) indican un checkpoint reciente.
 
 ## Capacidades
-
-- Traduccion de texto de santali (escritura ol-chiki) a ingles.
-- Procesamiento a nivel de bytes, lo que permite manejar caracteres ol-chiki sin tokenizador especifico.
-- Generacion de texto condicionada a la tarea de traduccion (seq2seq).
-- Soporte limitado a los dos idiomas declarados: santali (sat) como origen e ingles (en) como destino.
-- No se dispone de informacion sobre soporte de tool calling, razonamiento multi-paso, agentes, vision, audio o modo de pensamiento.
+- Traduccion de texto del santali (ol-chiki) al ingles.
+- Manejo de escrituras de baja cobertura gracias a la tokenizacion a nivel de bytes de ByT5.
+- Generacion de texto en ingles como salida de la traduccion.
+- Capacidad multilingue limitada a los dos idiomas declarados (`sat` y `en`).
+- No se declaran capacidades de tool calling, razonamiento multi-paso, agentes, vision ni audio.
+- No se declara modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
-
-- Traduccion de documentacion comunitaria en santali a ingles: el modelo puede traducir textos escritos en ol-chiki para facilitar su difusion a organismos internacionales o investigadores que no dominan la lengua.
-- Digitalizacion y acceso a contenidos educativos: traduccion de materiales escolares o avisos publicos en santali a ingles para su integracion en plataformas de aprendizaje.
-- Apoyo a investigacion linguistica: generacion de traducciones de referencia para corpus en lenguas munda de bajos recursos, aprovechando la representacion a nivel de bytes.
-- Procesamiento de testimonios o entrevistas transcritas en santali: conversion a ingles para analisis posterior en estudios sociales o antropologicos.
-- Prototipos de servicios publicos bilingues: traduccion automatica de formularios o notificaciones administrativas en zonas con poblacion santali.
-- Evaluacion comparativa de modelos para lenguas de bajos recursos: uso como punto de partida (baseline) en experimentos de traduccion automatica de bajos recursos, dado su tamano reducido y su base byt5-small.
+- Traduccion de documentacion comunitaria en santali al ingles: el modelo puede volcar textos de organizaciones locales escritos en ol-chiki a ingles para difusion externa, aprovechando la tokenizacion a nivel de bytes.
+- Digitalizacion de archivos historicos en santali: integrado en un pipeline OCR + traduccion, permite convertir documentos escaneados en ingles legible para investigadores.
+- Traduccion de contenido web y redes sociales: para medios o ONG que publican en santali y necesitan una version en ingles de forma automatizada.
+- Apoyo a la ensenanza de idiomas: generacion de traducciones de referencia para estudiantes de santali que aprenden ingles, aunque con revision humana obligatoria.
+- Procesamiento de corpus para investigacion linguistica: traduccion masiva de frases santali a ingles para alinear corpus paralelos y estudiar estructuras gramaticales.
+- Integracion en aplicaciones de mensajeria o atencion ciudadana: traduccion de consultas en santali a ingles para que un operador angloparlante pueda responder, con verificacion posterior.
+- Prototipado de sistemas de traduccion para lenguas minoritarias: punto de partida para experimentos de fine-tuning adicional sobre ByT5 en pares de idiomas poco representados.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; con 299,6 millones de parametros, una inferencia en precision completa (fp32) rondaria los 1,2 GB de pesos, por lo que cabe holgadamente en GPU de consumo.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, seria viable en GPUs de consumo como RTX 3060 o superiores, aunque no hay datos oficiales.
-- Cabe en GPU de consumo: si, previsiblemente, al tratarse de un modelo de ~300M de parametros, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: no disponible; al ser un modelo T5 en safetensors, seria compatible con frameworks estandar de transformers, pero no se documenta en la ficha.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB solo de pesos, mas el overhead de activaciones; en fp16/bf16 alrededor de 600 MB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia en precision reducida; modelos como RTX 3060, RTX 4060, T4 o superiores son suficientes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1650 en adelante) y tambien en CPU.
+- Opciones de despliegue: transformers (PyTorch), TGI, vLLM (soporte generico de encoder-decoder), y conversion a ONNX para inferencia en CPU.
+- Latencia y throughput estimados: no disponible; al ser un modelo de ~300M de parametros se espera una latencia baja en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| byt5-santali-to-english | 299,6 M | no disponible | sat, en | no disponible | gated |
-| google/byt5-small (base) | ~300 M | no disponible | multilingue (bytes) | no disponible en la informacion | publico |
-| Otros modelos de traduccion santali-ingles | no disponible | no disponible | no disponible | no disponible | no disponible |
+| helloboyn/byt5-santali-to-english | 299,6 M | no disponible | sat, en | no disponible | gated |
+| google/byt5-small | ~300 M | 1024 bytes (aprox.) | multilingue (bytes) | Apache 2.0 | publica |
+| google/mt5-small | ~300 M | 512 tokens | multilingue (101 idiomas) | Apache 2.0 | publica |
+| NLLB-200-distilled-600M | 600 M | 512 tokens | 200 idiomas | CC-BY-NC 4.0 | publica |
 
-No se dispone de informacion suficiente para establecer una comparativa detallada con alternativas especificas de la misma tarea.
+El modelo aqui descrito es un fine-tuning de `google/byt5-small`; frente a este, la diferencia principal es la especializacion en el par santali-ingles, a costa de perder la cobertura multilingue general y de tener acceso restringido. Frente a `mt5-small` o `NLLB-200-distilled-600M`, no hay datos de rendimiento comparativo disponibles.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible; al entrenarse sobre un dataset concreto (MMLoSo25-IT2-BT5-ES-MT), puede heredar sesgos de ese corpus.
-- Riesgo de alucinacion: presente como en cualquier modelo seq2seq; en traduccion de lenguas de bajos recursos puede producir traducciones plausibles pero incorrectas.
-- Limitaciones de contexto o idioma: solo cubre santali (origen) e ingles (destino); no se documenta la longitud de contexto maxima.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- El modelo es un ajuste fino de un modelo pequeno; su calidad en produccion no esta respaldada por benchmarks publicados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe consultarse con el autor antes de usarlo en produccion.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad de traduccion (BLEU, chrF, COMET).
+- Riesgo de alucinacion y traducciones incorrectas: al ser un modelo pequeno ajustado sobre un dataset no documentado, la fidelidad de la traduccion no esta garantizada.
+- Contexto no documentado: se desconoce la longitud maxima efectiva de entrada; ByT5 opera a nivel de bytes, por lo que textos largos consumen muchas posiciones.
+- Cobertura limitada a `sat` y `en`: no se debe esperar un buen comportamiento en otros idiomas.
+- Datos de entrenamiento no documentados: no se conoce la composicion del dataset ni si contiene sesgos o contenido sensible.
+- Uso en produccion: se recomienda revision humana y evaluacion propia antes de desplegarlo en un flujo real.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/helloboyn/byt5-santali-to-english
 - Modelo base: https://huggingface.co/google/byt5-small
-- Dataset de entrenamiento: https://huggingface.co/datasets/helloboyn/MMLoSo25-IT2-BT5-ES-MT
-- No se han encontrado otros enlaces relevantes en la busqueda web (el resultado devuelto sobre la Premier League no guarda relacion con el modelo).
+- Dataset de entrenamiento (referenciado en metadatos): https://huggingface.co/datasets/helloboyn/MMLoSo25-IT2-BT5-ES-MT
+- Paper de ByT5: https://arxiv.org/abs/2105.13626

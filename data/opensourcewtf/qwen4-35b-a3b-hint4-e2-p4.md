@@ -1,104 +1,95 @@
 # OpensourceWTF/Qwen4-35B-A3B-HINT4-E2-P4
 
 ## Resumen
+Qwen4-35B-A3B-HINT4-E2-P4 es una cuantizacion HINT densa en tablas del modelo MoE Qwen4-35B-A3B, publicada por el usuario OpensourceWTF el 29 de diciembre de 2026. El objetivo es minimizar la huella de memoria en Apple Silicon Metal 4 (NAX) y en el motor Quicksilver (`qpk` / `qsrv` / `qwen4`), decodificando pesos de 2 a 6 bits directamente a `int8` para aprovechar las unidades MMA nativas de `int8 × int8` y reducir a la mitad los bytes de staging frente a `fp16`/`bf16`.
 
-Qwen4-35B-A3B-HINT4-E2-P4 es un empaquetado de cuantizacion de muy bajo bitwidth de Qwen4-35B-A3B, un modelo MoE de ~35.000 millones de parametros totales con ~3.000 millones activos, publicado por OpensourceWTF el 29 de diciembre de 2026. No es un modelo nuevo: es una receta de compresion (HINT) que reescritura los pesos del modelo base en formatos de 4 y 2 bits manteniendo un sustrato de computo en `int8`.
+La cuantizacion asigna 4 bits (`HINT4`, 4,625 bpw) al tronco de 425 capas lineales 2D y 2 bits (`HINT2`, 2,750 bpw) a los 80 bancos de expertos enrutados. MTP se mantiene en `HINT8` y embeddings, routers, gates, convoluciones, normas y `model.visual.*` permanecen sin cuantizar en `BF16`/`F32`. La tabla PLE de n-gramas se externaliza en `OpensourceWTF/Qwen4-35B-A3B-NGRAM-HINT4` (11,33 GiB) y este paquete ocupa 14,21 GiB (15,26 GB) en 23 ficheros `.safetensors`.
 
-El objetivo es minima huella de memoria en Apple Silicon con Metal 4 (NAX) y el runtime Quicksilver. El pack ocupa 14,21 GiB (15,26 GB) en 23 ficheros safetensors y anade una tabla PLE de n-gramas de 11,33 GiB (12,16 GB) transmitida desde SSD, lo que da 25,54 GiB combinados. El resultado es un empaquetado de 2,85 bits por peso efectivos: 4,625 bpw en el tronco y 2,750 bpw en los expertos enrutados.
-
-Es relevante porque demuestra una via de ejecucion de modelos MoE grandes en equipos con memoria unificada limitada, sacrificando precision de forma controlada y medible: el autor reporta divergencia KL frente a referencias `oMLX 0.8.5` en tres corpus y la compara con el resto de la familia HINT.
+Es relevante ahora porque ofrece el empaquetado efectivo de 2,85 bpw mas pequeno de la familia HINT, con slices alineados a pagina para streaming desde SSD y `mscales` en disposicion row-major sin transposicion en carga. Con solo 74 descargas y 1 like, y con avisos explicitos del autor de peor KLD que `oQ4e`, es una opcion tecnica muy especifica para hardware Apple, no un sustituto de cuantizaciones estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con atencion completa, indexer DSA, capas GDN (linear attention), expertos compartidos, MTP y modulos PLE; base `qwen4_moe` |
-| Parametros totales | ~35.000 millones segun el nombre del modelo base (`Qwen4-35B-A3B`); recuento exacto no disponible |
-| Parametros activos | ~3.000 millones segun el nombre del modelo base (`-A3B`); recuento exacto no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada (las evaluaciones usaron ventanas de 8.192 tokens) |
-| Tipos de cuantizacion | HINT4 en tronco (4,625 bpw), HINT2 en expertos enrutados (2,750 bpw), HINT8 en MTP, BF16/F32 en embeddings, routers, gates, normativas y vision; ~2,85 bpw efectivos |
+| Arquitectura | MoE (Qwen4-35B-A3B) con atencion completa, DSA indexer, GDN, expertos compartidos, MTP, PLE, hyper-connections y modulo visual |
+| Parametros totales | 35B segun nombre del modelo base (recuento sin verificar; no se infiere tamano de pesos a partir de el) |
+| Parametros activos | 3B segun nombre del modelo base (sin verificar) |
+| Longitud de contexto | no disponible (la evaluacion se realizo a 8.192 tokens y con limite de salida de 65.536 tokens) |
+| Tipos de cuantizacion | HINT4 (tronco, 4,625 bpw), HINT2 (expertos enrutados, 2,750 bpw), HINT8 en MTP, BF16/F32 sin cuantizar en embeddings, routers, gates, conv1d, A_log, dt_bias, hyper-connection block_inject_weight, vision y normas; PLE en HINT4 offloaded |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (23 ficheros, 15,26 GB); pesos empaquetados en `b256-plane` y `mscales` row-major, sin transposicion en carga |
+| Formato de pesos | safetensors (23 ficheros, 14,21 GiB / 15,26 GB) + tabla NGRAM-HINT4 externa (11,33 GiB / 12,16 GB); combinado 25,54 GiB |
 
 ## Arquitectura y entrenamiento
+HINT no es un modelo entrenado desde cero, sino una cuantizacion del Qwen4-35B-A3B base. La innovacion central es tratar `int8` con una rotacion de Hadamard de 256 puntos por bloque (`I8-H256-B256F`) como sustrato de computo universal: las matrices se calculan de forma nativa en `int8 × int8` y los pesos sub-8-bit se decodifican inline a `int8` antes de la multiplicacion. La rotacion de Hadamard reparte los canales con valores atipicos de cada bloque de 256 pesos, de modo que los 256 pesos comparten un unico `f32` block scale con poco recorte.
 
-El modelo base es un MoE con 80 bancos de expertos enrutados (`E2` indica que se cuantizan a 2 bits), atencion completa con proyecciones `q/k/v/o`, un indexer de atencion dispersa (DSA), capas GDN con `in_proj_qkv`, `in_proj_z`, `out_proj`, `in_proj_a/b`, `conv1d`, `A_log` y `dt_bias`, expertos compartidos con gates propios, weights de hyper-connection y un modulo MTP. Este pack no entrena el modelo: aplica cuantizacion GPTQ + LDLQ + CD sobre 80 bancos de expertos y reempaqueta 425 lineales 2D del tronco, incluidas `lm_head`, `input_mix_weight_{down,up}` y el indexer.
+El empaquetado usa niveles cuasi-gaussianos derivados de aritmetica de bits IEEE-754 `half` (`fma` + `rint`), con LUT de 0 bytes en memoria compartida para evitar conflictos de bancos. Segun la model card, la decodificacion es determinista con paridad `f64`-vs-`f32` FMA (0 ULP), lo que permite auditar calidad bit a bit en los kernels de referencia `HINT8`. Los expertos enrutados (`E2`, 80 bancos) aplican `HINT2` con formula `G8 4s × 8d` y `mscales` empaquetados en 5 bits, sobre GPTQ + LDLQ + CD. El tronco (425 lineales 2D: q/k/v/o_proj, index_qk_proj, in_proj_qkv, in_proj_z, out_proj, expertos compartidos, input_mix_weight_down/up, key/value_proj de PLE y `lm_head`) usa `HINT4` con `mscales` row-major `[N, K/16]`. El eje del experto queda en dimension 0 con slices alineados a pagina (256/80/16 KiB para down_proj, 512/160/32 KiB para gate_up_proj) para streaming directo desde SSD.
 
-El mecanismo HINT trata `int8` con rotacion Hadamard de 256 puntos (`I8-H256-B256F`) como sustrato de computo y decodifica inline pesos sub-8-bit a `int8`. Esto permite usar las MMA nativas `int8 x int8` de los tensor cores de Metal 4 (NAX) y reduce a la mitad los bytes de staging de registros y threadgroups en el bucle K. La rotacion reparte los canales atipicos de forma casi gaussiana para que un unico `f32` de bloque sirva con clipping minimo. Los niveles de cuantizacion se sintetizan con aritmetica IEEE-754 `half` en lugar de tablas LUT en memoria compartida, lo que evita conflictos de bancos. La decodificacion es determinista (paridad `f64`-frente a-`f32` de 0 ULP), lo que permite auditar la calidad bit a bit frente a los kernels HINT8. Los expertos enrutados mantienen el eje `E` en la dimension 0 con rodajas alineadas a pagina (`16 KiB`/`4 KiB`) para streaming directo desde SSD.
+No se detallan datos de entrenamiento del modelo base, numero de tokens, composicion del dataset ni procesos de RLHF/DPO.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multi-turno mediante el modelo base Qwen4-35B-A3B.
-- Generacion de codigo segun las evaluaciones reportadas sobre el corpus `sel-code`.
-- Capacidades multimodales del base (`model.visual.*` se mantiene sin cuantizar en BF16/F32), aunque la informacion proporcionada no detalla tareas concretas.
-- Razonamiento de multiples pasos y uso de herramientas: no disponible de forma explicita en la model card.
-- Capacidades multilingues: no disponible.
-- Memoria externa de n-gramas (PLE) mediante tabla HINT4 transmitida desde SSD, separada del pack principal.
-- Soporte de decodificacion especulativa mediante cabezas MTP, mantenidas en HINT8.
+- Generacion de texto y razonamiento del modelo base Qwen4-35B-A3B, sujetos a la degradacion propia de 2,85 bpw efectivos.
+- MoE con expertos enrutados a 2 bits y expertos compartidos a 4 bits; MTP conservado en `HINT8` para prediccion multi-token.
+- Atencion completa con DSA indexer, capas GDN (Gated DeltaNet) con `in_proj_qkv`, `in_proj_z` y `out_proj` cuantizados, y hyper-connections.
+- Soporte de PLE (n-gramas) mediante tabla externa `NGRAM-HINT4` servida con streaming desde SSD.
+- Modulo visual (`model.visual.*`) sin cuantizar, por lo que la rama de vision conserva precision `BF16`/`F32`.
+- Tool calling / function calling y agentes: no disponible en la informacion proporcionada.
+- Multilingue: no disponible; los idiomas soportados no constan.
+- Capacidad especial: decodificacion determinista a `int8` compatible con Metal 4 (NAX) y Quicksilver (`qpk` / `qsrv` / `qwen4`).
 
 ## Casos de uso
-
-- Inferencia local en portatiles Apple Silicon con memoria unificada de 32 GB o 48 GB: el pack completo con PLE cabe en ~25,5 GiB, lo que permite ejecutar un MoE de ~35B en equipos donde un BF16 de ese tamano no cabria.
-- Despliegue con streaming desde SSD: las rodajas alineadas a pagina y el eje `E` en dimension 0 permiten cargar expertos bajo demanda con Quicksilver, idoneo para discos NVMe rapidos y modelos con expertos dispersos.
-- Evaluacion de calidad de cuantizacion: util para investigar la relacion entre bitwidth efectivo y divergencia KL usando las metricas reportadas y las referencias HINT8 como techo.
-- Prototipado de aplicaciones de codigo asistido en desarrollo: adecuado para entornos de pruebas y generacion de completado con latencia reducida por el menor ancho de banda de memoria.
-- Investigacion educativa sobre rotacion Hadamard y cuantizacion post-entrenamiento: la model card documenta formulas de bitwidth y niveles de cuantizacion reutilizables.
-- Benchmarks reproducibles en Apple Silicon: las metricas KLD con ventanas de 8.192 tokens y la evaluacion bit a bit frente a `oMLX 0.8.5` sirven como banco de pruebas para pipelinas de cuantizacion.
+- Inferencia local en Apple Silicon con memoria unificada limitada: el paquete de 15,26 GB mas 12,16 GB de tabla PLE entra en Mac Studio / M5 Ultra con 48-64 GB, y el streaming por slices alineados a pagina permite operar con presupuesto de RAM ajustado.
+- Evaluacion de tecnicas de cuantizacion: las propiedades de determinismo bit a bit (`0` ULP) permiten reproducir logits y comparar KLD entre miembros de la familia HINT (`HINT2` a `HINT8`).
+- Prototipos de razonamiento y generacion de codigo en GPU integrada: el modelo base es un MoE 35B-A3B con capacidad de codigo; en este paquete sirve para pruebas de calidad percibida antes de migrar a `HINT6-E4-P4` u `oQ4e`.
+- Investigacion de n-gramas offloaded (PLE): el diseno permite medir el impacto de servir la tabla `NGRAM-HINT4` desde SSD paginado frente a mantenerla en memoria.
+- Demos de vision con rama visual a precision completa: el modulo `model.visual.*` no se cuantiza, por lo que tareas de descripcion de imagenes conservan los pesos originales.
+- Servidores de inferencia en hardware heterogeneo: el formato `qpk`/`qsrv` permite servir el modelo en el stack Quicksilver, con la lambda expuesta por `mscales` row-major sin transposicion en carga.
+- Despliegue embebido con presupuesto de disco critico: 25,54 GiB combinados es el menor empaquetado de la familia HINT.
 
 ## Benchmarks y rendimiento
+La model card publica metricas parciales de calidad. No hay resultados de MMLU, HumanEval, GSM8K u otros benchmarks estandar en la informacion disponible.
 
-Divergencia KL de 3 corpus (`36` ventanas x `8.192` tokens = 294.876 posiciones puntuadas, metodo `yaqa`, con PLE HINT4) frente a referencias `oMLX 0.8.5`:
+| Metrica | HINT4-E2-P4 | Referencia `oQ4e` / BF16 |
+|---|---|---|
+| KLD en `sel-rp` | +205,6% frente a `oQ4e` | `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` |
+| KLD en `sel-code` | +198,4% frente a `oQ4e` | `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` |
+| KLD en `wikitext-2` | +208,2% frente a `oQ4e` | `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` |
+| Acuerdo top-1 (`sel-rp` / `sel-code` / `wikitext-2`) | 85,28% / 90,76% / 84,21% | BF16 `Qwen4-35B-A3B` |
+| Perplejidad base BF16 de referencia | 6,7305 | Contexto 8.192, 36 ventanas × 8.191 tokens = 294.876 posiciones |
+| GPQA Diamond | no se reporta valor numerico para este pack | 198 preguntas, `n_repeats = 1`, temperatura 1.0, top_p 0.95, top_k 20 |
 
-| Pack | Tronco / Expertos bpw | sel-rp KLD (top-1) | sel-code KLD (top-1) | wikitext-2 KLD (top-1) |
-|---|---:|---:|---:|---:|
-| HINT8-E6-P4 | 8,125 / 6,625 | 0,019731 (94,21 %) | 0,026003 (96,54 %) | 0,025637 (93,57 %) |
-| HINT8-E5-P4 | 8,125 / 5,625 | 0,021908 (94,00 %) | 0,029013 (96,35 %) | 0,027432 (93,41 %) |
-| HINT8-E4-P4 | 8,125 / 4,625 | 0,029105 (93,09 %) | 0,040650 (95,73 %) | 0,035070 (92,60 %) |
-| HINT6-E4-P4 | 6,625 / 4,625 | 0,029752 (93,01 %) | 0,041537 (95,67 %) | 0,035867 (92,53 %) |
-| HINT5-E3-P4 | 5,625 / 3,625 | 0,059360 (90,38 %) | 0,087456 (93,78 %) | 0,068421 (89,72 %) |
-| HINT4-E2-P4 (este pack) | 4,625 / 2,750 | 0,140332 (85,28 %) | no disponible en el texto extraido (90,76 % segun el resumen) | no disponible en el texto extraido (84,21 % segun el resumen) |
-
-Segun el propio autor, este pack es entre un 205,6 % y un 208,2 % peor en KLD que `oQ4e` en `sel-rp`, `sel-code` y `wikitext-2`. No hay resultados MMLU, HumanEval, GSM8K ni evaluación de tarea final publicados en la informacion disponible.
+Las mediciones se hicieron en Apple M5 Ultra, comparando los seis packs HINT en su forma expandida a `int8` sobre los kernels `HINT8`, y se comprobo que los logits del empaquetado coinciden (verificado explicitamente para `HINT8-E4-P4` y `HINT4-E2-P4`).
 
 ## Requisitos de hardware
-
-- VRAM/tamano: 14,21 GiB (15,26 GB) para el pack principal y 11,33 GiB (12,16 GB) para la tabla PLE; 25,54 GiB en disco combinados. La RAM activa sera inferior si el runtime realiza streaming de expertos y de n-gramas, pero no se proporciona el numero exacto.
-- GPU recomendadas: Apple Silicon con soporte Metal 4 (NAX) es el destino declarado por el autor. No se indica compatibilidad ni rendimiento en GPU NVIDIA o AMD.
-- ¿Cabe en GPU consumer? Si, en Apple Silicon con memoria unificada >=32 GB (o >= 48 GB para margen de contexto y activaciones).
-- Opciones de despliegue: Quicksilver (`qpk` / `qsrv` / `qwen4`) es el runtime citado. Otros runtimes (llama.cpp, MLX, vLLM, Ollama, TGI) no estan documentados.
-- Latencia y throughput: no disponible.
+- Almacenamiento: 15,26 GB (14,21 GiB) para los 23 `.safetensors` de este pack mas 12,16 GB (11,33 GiB) para la tabla `NGRAM-HINT4`; 25,54 GiB combinados en disco.
+- VRAM/RAM estimada: no disponible como cifra oficial. El autor indica que el eje experto `E` esta en dimension 0 con streaming por slices alineados a pagina, de modo que no es necesario cargar todos los expertos simultaneamente; el espacio de trabajo depende del runtime (Quicksilver `qpk`/`qsrv`/`qwen4`) y de si la tabla PLE se sirve desde SSD.
+- GPU recomendadas: Apple Silicon con Metal 4 (NAX), medido por el autor en Apple M5 Ultra. No hay datos para NVIDIA (`A100`, `H100`, `RTX 4090`) porque el formato esta orientado a Metal.
+- Compatibilidad con GPU de consumo: las GPUs NVIDIA y AMD no estan soportadas por esta cuantizacion; en Apple Silicon, el limite practico es la memoria unificada del equipo (no se da minimo oficial).
+- Opciones de despliegue: Quicksilver (`qpk`, `qsrv`, `qwen4`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | KLD (sel-rp) | Bitwidth efectivo | Licencia | Formato/Plataforma |
-|---|---:|---:|---:|---|---|
-| Qwen4-35B-A3B-HINT4-E2-P4 (este pack) | ~35B totales / ~3B activos | 0,140332 | ~2,85 bpw | Apache 2.0 | safetensors HINT, Apple Silicon |
-| Qwen4-35B-A3B-HINT6-E4-P4 | ~35B totales / ~3B activos | 0,029752 | ~4,8 bpw | Apache 2.0 | safetensors HINT, Apple Silicon |
-| Qwen4-35B-A3B-HINT8-E4-P4 | ~35B totales / ~3B activos | 0,029105 | ~5,3 bpw | Apache 2.0 | safetensors HINT, Apple Silicon |
-| Qwen/Qwen4-35B-A3B (base BF16) | ~35B totales / ~3B activos | referencia | 16 bpw | Apache 2.0 | safetensors BF16, multiplataforma |
-| `oQ4e` (referencia citada) | no disponible | ~0,046 (implicito, -205,6 % frente al pack) | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpensourceWTF/Qwen4-35B-A3B-HINT4-E2-P4 | 35B (3B activos, sin verificar) | HINT4 tronco + HINT2 expertos + PLE HINT4 (2,85 bpw efectivos) | no disponible | Apache 2.0 | Hugging Face, 74 descargas, 1 like |
+| `HINT6-E4-P4` (misma familia) | 35B (3B activos) | HINT6 tronco + HINT4 expertos + PLE HINT4 | no disponible | Apache 2.0 | Misma organizacion, segun la model card |
+| `HINT8-E4-P4` (misma familia) | 35B (3B activos) | HINT8 tronco + HINT4 expertos + PLE HINT4 | no disponible | Apache 2.0 | Misma organizacion, segun la model card |
+| `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` | 35B (3B activos) | oQ4e con MTP | no disponible | no disponible en la informacion | Hugging Face, referencia usada en la evaluacion |
 
 ## Limitaciones y advertencias
-
-- Precision reducida: el propio autor advierte de que `HINT4-E2-P4` es sustancialmente menos preciso que `oQ4e` (mas del 200 % de KLD adicional en los tres corpus evaluados) y aconseja `HINT6-E4-P4` o `HINT8-E4-P4` si se busca menor KLD.
-- Alucinacion: no hay datos sobre tasa de alucinacion; con 2 bits por peso en expertos, la generacion puede degradarse en tareas sensibles.
-- Sesgos: no disponible. No se publica analisis de sesgo.
-- Idiomas: no disponible; no se especifica que idiomas mantiene el modelo tras la cuantizacion.
-- Licencia: Apache 2.0, uso comercial permitido, con obligacion de atribucion y conservacion del aviso de licencia.
-- Dependencia de plataforma: solo documentado para Apple Silicon Metal 4 (NAX) y Quicksilver; en otras plataformas los kernels HINT no estan disponibles y no se puede garantizar ejecucion correcta.
-- La tabla PLE de n-gramas se distribuye como repositorio separado (`OpensourceWTF/Qwen4-35B-A3B-NGRAM-HINT4`) y es necesaria para replicar las metricas.
-- Peso de la evaluacion: las metricas KLD se comparan frente a `f32`/`bf16` de `oMLX 0.8.5`, no frente a evaluaciones de tareas downstream; no hay MMLU, HumanEval ni GSM8K.
-- Repo recien creado (29 de diciembre de 2026), con 0 descargas y 0 likes; no existe validacion community de la ejecucion.
+- Precisión reducida: el autor advierte explicitamente de que este pack es menos preciso que `oQ4e`, con entre 198% y 208% mas KLD en tres corpus y acuerdo top-1 de 84,21% a 90,76% frente a BF16. No es recomendable para tareas sensibles a alucinacion o a fidelidad de codigo.
+- El recuento de 35B/3B no esta verificado y no debe usarse para estimar tamano de pesos ni VRAM.
+- No se documenta el conjunto de idiomas soportados ni el contexto maximo real del modelo cuantizado.
+- Disponibilidad en backend: solo Metal 4 (NAX) y Quicksilver; no hay kernels publicados para CUDA, ROCm, vLLM, llama.cpp u Ollama.
+- Dependencia de disco: la tabla PLE `NGRAM-HINT4` es un artefacto externo de 12,16 GB; sin ella el modelo no funciona correctamente y los tiempos de carga con streaming desde SSD no estan medidos.
+- Licencia Apache 2.0, permisiva para uso comercial, pero el modelo base y las herramientas de runtime (Quicksilver, Metal 4) tienen sus propias condiciones.
+- Nivel de adopcion muy bajo (74 descargas, 1 like, creado el 29-12-2026); el soporte y la validacion comunitaria son minimos.
+- Los resultados publicados corresponden a una unica ejecucion por pack en GPQA (`n_repeats = 1`) y a un unico hardware (Apple M5 Ultra); no hay validacion independiente.
+- Sesgos: no disponible; no se ha publicado analisis de sesgos para esta cuantizacion.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT4-E2-P4
-- Tabla PLE n-gramas: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-NGRAM-HINT4
+- Modelo en Hugging Face: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT4-E2-P4
+- Tabla PLE externa: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-NGRAM-HINT4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Packs de la familia HINT citados:
-  - https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT8-E6-P4
-  - https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT8-E5-P4
-  - https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT8-E4-P4
-- Graficas y recursos referenciales en el repo del pack (`charts/hint_kld_bars_x16x9.png`, `charts/hint_kld_pareto_x16x9.png`)
-- Runtime Quicksilver (`qpk` / `qsrv` / `qwen4`) y kernels HINT/NAX: no se proporciona URL en la informacion disponible
+- Referencia de comparacion citada en la model card: `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` (no se proporciona URL en la informacion)

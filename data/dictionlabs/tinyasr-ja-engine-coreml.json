@@ -5,7 +5,7 @@
   "author": "DictionLabs",
   "url": "https://huggingface.co/DictionLabs/tinyasr-ja-engine-coreml",
   "created_at": "2027-01-01T19:32:41.000Z",
-  "updated_at": "2027-01-01T19:33:03.000Z",
+  "updated_at": "2027-01-01T23:09:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

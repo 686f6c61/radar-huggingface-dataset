@@ -2,98 +2,94 @@
 
 ## Resumen
 
-TinyAccent (v0.4.0) es un modelo neuronal de prediccion de acento lexico en ucraniano desarrollado desde cero por el autor independiente 314rock. Resuelve un problema especifico del procesamiento del ucraniano: marcar la silaba tonica de cada palabra, incluyendo homografos (heteronimos) cuyo acento depende del contexto de la frase, como en "го́ри" (montanas) frente a "гори́" (quemar). Es relevante porque ofrece una precision competitiva con modelos mucho mayores (AccentUK Light, de 483,7 MiB) ocupando solo 9,6 MiB en disco y con 52,1 MiB de RAM pico.
+TinyAccentor es un modelo neuronal de prediccion de acento lexico en ucraniano desarrollado por el usuario 314rock. Su tarea es determinar la silaba tonica de cada palabra en texto ucraniano, incluyendo la desambiguacion de heteronimos (palabras con la misma grafia pero distinta silaba tonica segun el significado), un problema relevante para la sintesis de voz (TTS) en ucraniano, donde la pronunciacion correcta depende del acento.
 
-El sistema combina un lexico comprimido con front-coding, una CNN de caracteres en INT8 para palabras fuera de vocabulario y un encoder Transformer de 8 capas (6,45 M de parametros) con una cabeza de puntero a vocal que solo se ejecuta en frases con homografos. Se distribuye como un unico fichero INT8 `.tacc` y cuenta con motor en Rust seguro, CLI, FFI en C, wheels de Python y modulo WebAssembly, con cero dependencias en tiempo de ejecucion y una latencia de 17,8 ms p50 por frase en CPU monohilo.
+El modelo se distribuye empaquetado dentro del motor TinyAccent 0.6.1, escrito en Rust seguro con soporte opcional de SIMD, y se ejecuta en CPU en un entorno de 9,6 MiB por archivo. Cada archivo `.tacc` incluye los lexicos y 8,53 millones de parametros neuronales. El autor publica dos variantes v5: Extended v5 (la predeterminada) y Standard v5, con distinto conjunto de datos de entrenamiento.
+
+Es relevante porque ofrece inferencia completamente offline en CPU con un tamano de menos de 10 MiB, adecuada para integrarse en pipelines de TTS o aplicaciones Rust/WASM sin GPU, y con resultados competitivos segun el benchmark propio del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: lexico front-coded + CNN de caracteres INT8 + Transformer encoder de 8 capas con cabeza de puntero a vocal |
-| Parametros totales | 6,45 M (solo Stage 3 Transformer); el resto son lexicos y CNN (no disponible el recuento total) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 64 tokens en Stage 3 (atencion); se recomienda dividir parrafos largos en frases |
-| Tipos de cuantizacion | INT8 (unico formato empaquetado en `.tacc`) |
-| Idiomas soportados | Ucraniano (uk) |
-| Licencia | `apache-2.0-engine-mixed-model-provenance` (codigo del motor Apache-2.0; modelos con procedencia mixta, ver THIRD_PARTY_NOTICES.md) |
-| Formato de pesos | `.tacc` (bundle INT8 de un solo fichero, compatible con runtimes v0.3.0 y v0.4.0) |
+| Arquitectura | Red neuronal de prediccion de acento con etapa CNN (Stage 2) y mecanismo de atencion (Stage 3) sobre hasta 64 tokens |
+| Parametros totales | 8,53 millones (neuronales; los archivos `.tacc` incluyen ademas lexicos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 64 tokens en la etapa de atencion (Stage 3) |
+| Tipos de cuantizacion | Int8 (etiqueta `int8` del repositorio); no se detallan otros formatos |
+| Idiomas soportados | Ucraniano (`uk`) |
+| Licencia | `apache-2.0-engine-mixed-model-provenance` (motor Apache-2.0, datos de modelo con procedencia mixta) |
+| Formato de pesos | `.tacc` (archivo empaquetado del motor TinyAccent con lexicos y pesos neuronales) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline se organiza en cuatro etapas. La Stage 0 es un tokenizador y normalizador no destructivo que preserva puntuacion, mayusculas y marcas manuales de acento (por ejemplo, `за́мок` o `за+мок`). La Stage 1 (1,0 MiB) contiene lexicos comprimidos con front-coding: 76.309 entradas inequivocas o de via rapida y 44.557 homografos con mascaras de vocales candidatas en la version Extended v4. La Stage 2 (2,0 MiB) es una CNN de caracteres en INT8 para palabras fuera de vocabulario. La Stage 3 (6,6 MiB) es un encoder Transformer de 8 capas y 6,45 M de parametros en INT8, con una cabeza de puntero a vocal que solo se ejecuta en frases que contienen homografos.
+El modelo se describe como una red neuronal ligera entrenada desde cero. La model card menciona una "Stage 2 CNN" y una "Stage 3" que atiende sobre hasta 64 tokens, lo que sugiere una arquitectura por etapas con una red convolucional y una capa de atencion limitada a frases o fragmentos cortos. No se especifican el numero de capas, dimensiones de embeddings ni el mecanismo exacto de atencion.
 
-El entrenamiento combina corpus naturales multidisciplinares en ucraniano con un conjunto especializado propio de 37.607 frases que cubren 1.924 formas de heteronimos ucranianos, filtrado estrictamente contra todos los benchmarks de evaluacion (cero coincidencias exactas de frase y cero 6-gramas de palabras compartidos con los conjuntos de test). No se menciona el uso de RLHF, DPO ni el numero total de tokens de entrenamiento. La innovacion destacable es la ejecucion condicional del Transformer: cuando la frase no contiene homografos se resuelve solo con el lexico, lo que explica la baja latencia.
+En cuanto al entrenamiento, Extended v5 incorpora en la Stage 3 el conjunto `uk-stress-dataset` v1.1, mientras que Standard v5 excluye ese conjunto y usa recursos derivados de ULIF y UberText. Ambas ediciones comparten el lexico de Extended v4 y la Stage 2 CNN. No se detallan el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF, DPO u otras. El motor esta escrito en Rust seguro con SIMD opcional, y los archivos v5 son compatibles con los runtimes 0.5.0, 0.6.0 y 0.6.1.
 
 ## Capacidades
 
-- Prediccion de acento lexico en ucraniano con salida en cuatro formatos: `acute` (`го́ри`), `plus-after` (`го+ри`), `plus-before` (`г+ори`) e `ipa` (`гˈори`).
-- Desambiguacion de homografos dependiente del contexto de la frase (heteronimos).
-- Preservacion de puntuacion, mayusculas y marcas manuales de acento ya presentes en la entrada.
-- Manejo de palabras fuera de vocabulario mediante la CNN de caracteres.
-- Ejecucion en CPU sin dependencias en tiempo de ejecucion, con bindings nativos en Rust, Python, FFI en C y WebAssembly.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes: es un modelo especifico de accentuacion.
+- Prediccion de acento lexico en texto ucraniano: marca la silaba tonica de cada palabra.
+- Desambiguacion de heteronimos ucranianos (por ejemplo, formas como "гори" con distinto acento segun el contexto sintactico o semantico).
+- Integracion con sistemas TTS para mejorar la pronunciacion del ucraniano.
+- Formatos de salida configurables: `acute` (por defecto, `го́ри`), `plus-after` (`го+ри`), `plus-before` (`г+ори`) e `ipa` (`гˈори`).
+- Ejecucion offline en CPU tras la descarga, sin necesidad de GPU.
+- Librerias de cliente en Python (`tinyaccent` en PyPI) y Rust (`tinyaccent` crate).
+- Integracion con `huggingface_hub` para descarga de los archivos `.tacc`.
+- No se describen capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Sintesis de voz (TTS) en ucraniano: el modelo marca la silaba tonica de cada palabra antes de pasar el texto a un sistema TTS, mejorando la prosodia y la inteligibilidad de los heteronimos; su latencia de 17,8 ms por frase permite procesar texto en tiempo real.
-- Locucion de audiolibros: el benchmark de audiolibros a ciegas (96,31% de precision por palabra) indica que es adecuado para narrar textos largos en los que el acento de los homografos cambia el significado.
-- Aplicaciones en navegador via WebAssembly: al compilarse a WASM con un fichero de 9,6 MiB y 52 MiB de RAM pico, puede integrarse en editores web de texto ucraniano para mostrar acentos bajo demanda.
-- Procesamiento por lotes en servidores sin GPU: con 13-18 ms por frase en CPU monohilo, puede accentuar corpus completos en infraestructura barata sin aceleradores.
-- Herramientas de aprendizaje de ucraniano: la salida en IPA o con signo agudo permite generar transcripciones y material didactico para estudiantes.
-- Normalizacion de texto para pipelines de NLP: marcar acentos de forma determinista antes de tareas de analisis morfologico o de traduccion automatica que se benefician de distinguir heteronimos.
-- Sistemas embebidos o de borde: el bajo consumo de memoria y la ausencia de dependencias lo hacen viable en dispositivos con recursos limitados para lectura asistida.
+- Sintesis de voz (TTS) en ucraniano: el modelo proporciona la silaba tonica necesaria para generar prosodia correcta en motores TTS; su salida en formato `ipa` o `acute` puede alimentar directamente la capa de fonemizacion.
+- Aplicaciones Rust y WASM en navegador: al pesar 9,6 MiB y ejecutarse en CPU, el modelo cabe en un entorno WASM para resaltar acentos en textos ucranianos del lado del cliente.
+- Diccionarios y herramientas linguisticas: puede anotar automaticamente corpus ucranianos con marcas de acento para lexicografia o investigacion linguistica.
+- Aplicaciones educativas para aprendizaje de ucraniano: mostrar la silaba tonica de forma automatica en ejercicios de lectura y pronunciacion.
+- Procesamiento de audio en servidores sin GPU: al ejecutarse offline en CPU con 8,53 M de parametros, es viable en entornos de bajo recursos para pipelines batch de transcripcion o doblaje.
+- Desambiguacion de homografos en analisis morfologico: la atencion sobre hasta 64 tokens permite usar contexto de frase para resolver heteronimos como "гори" (montanas frente a verbo "quemar").
+- Preprocesado de audiolibros: el autor menciona comparaciones con audiolibros en sus benchmarks, lo que indica uso en la lectura automatizada de textos extensos fragmentados en frases.
 
 ## Benchmarks y rendimiento
 
-Medidos con el binario de release en CPU monohilo; ningun conjunto de evaluacion se uso para entrenamiento, seleccion de checkpoint ni ajuste.
-
-| Metrica | tinyAccent Extended v4 | tinyAccent Standard v3 | AccentUK Light |
+| Modelo | Tamano | UK-StressBench composite | UNLP Official macro-F1 |
 |---|---:|---:|---:|
-| Tamano del modelo | 9,6 MiB | 8,4 MiB | 483,7 MiB |
-| RAM pico | 52,1 MiB | 47,0 MiB | 1.903 MiB |
-| Latencia p50 (CPU, UNLP) | 17,8 ms | 13,3 ms | 106,5 ms |
-| Precision por palabra UNLP 2025 | 96,55% (p = 0,012) | 94,83% | 96,09% |
-| Precision en heteronimos UNLP 2025 | 86,07% (p = 0,021) | 81,21% | 83,81% |
-| Macro-F1 en heteronimos UNLP 2025 | 72,38% | 65,59% | 69,99% |
-| Heteronimos personalizados UNLP 2025 | 71,53% | 67,82% | 70,05% |
-| Coincidencia exacta de frase UNLP 2025 | 72,81% | 62,38% | 70,57% |
-| Precision por palabra en audiolibro a ciegas | 96,31% (p = 0,0003) | 95,66% | 95,20% |
-| Precision por palabra en Mykyta dev | 97,86% (p < 10⁻⁶) | 96,61% | 96,14% |
+| tinyAccent Extended v5 (predeterminado) | 9,6 MiB | 91,55 % | 79,27 % |
+| tinyAccent Standard v5 | 9,6 MiB | 83,69 % | 73,24 % |
+
+Los resultados de UK-StressBench y UNLP Official macro-F1 provienen de la model card del autor. No se han publicado en la informacion disponible resultados de benchmarks estandar adicionales (MMLU, HumanEval, GSM8K, etc.) ni comparativas con modelos de terceros.
 
 ## Requisitos de hardware
 
-- RAM pico: 52,1 MiB en la version Extended v4 y 47,0 MiB en Standard v3.
-- Almacenamiento: 9,6 MiB (Extended v4) o 8,4 MiB (Standard v3) para el fichero `.tacc`.
-- GPU: no requiere GPU; funciona en CPU monohilo. No se especifican GPU recomendadas porque el modelo no las necesita.
-- Cabe en cualquier GPU de consumo (y en Raspberry Pi o dispositivos similares) dado su perfil de memoria, aunque el despliegue previsto es en CPU.
-- Opciones de despliegue: binario nativo Rust, CLI, wheels de Python (`tinyaccent`), FFI en C y WebAssembly. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 17,8 ms p50 por frase (Extended v4) y 13,3 ms (Standard v3) en CPU monohilo sobre el conjunto UNLP. No se publica throughput agregado.
+- Inferencia en CPU: el modelo se disena para ejecutarse en CPU sin GPU; el repositorio usa etiquetas `cpu` e `int8`.
+- Memoria: los archivos `.tacc` ocupan 9,6 MiB cada uno; no se especifica VRAM ni RAM adicional necesaria para el runtime.
+- GPU recomendadas: no aplica ni disponible; el modelo no esta pensado para GPU y no se listan GPU compatibles.
+- Cabe en cualquier consumer GPU e incluso en CPU; no se detallan requisitos de VRAM porque la ejecucion es en CPU.
+- Opciones de despliegue: runtime propio TinyAccent (Rust crate `tinyaccent`, paquete Python `tinyaccent` en PyPI), con soporte WASM y SIMD opcional. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | RAM pico | Precision palabra UNLP 2025 | Heteronimos UNLP 2025 | Latencia p50 | Licencia |
-|---|---:|---:|---:|---:|---:|---|
-| tinyAccent Extended v4 | 9,6 MiB | 52,1 MiB | 96,55% | 86,07% | 17,8 ms | apache-2.0-engine-mixed-model-provenance |
-| tinyAccent Standard v3 | 8,4 MiB | 47,0 MiB | 94,83% | 81,21% | 13,3 ms | apache-2.0-engine-mixed-model-provenance |
-| AccentUK Light | 483,7 MiB | 1.903 MiB | 96,09% | 83,81% | 106,5 ms | no disponible |
-
-La ventaja principal de tinyAccent Extended v4 frente a AccentUK Light es de dos ordenes de magnitud en tamano y de casi 37 veces menos RAM pico, con mayor precision en heteronimos y menor latencia. La version Standard v3 prescinde de los recursos ULIF y UberText, lo que reduce el tamano a 8,4 MiB a costa de unos 1,7 puntos de precision por palabra.
+No se han encontrado modelos comparables en la informacion proporcionada. La model card compara unicamente las dos variantes v5 de TinyAccent (Extended y Standard). No se dispone de datos de otros modelos de prediccion de acento lexico en ucraniano para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Stage 3 atiende sobre un maximo de 64 tokens; los parrafos largos deben dividirse en frases para no perder precision.
+- La Stage 3 atiende sobre hasta 64 tokens; los parrafos largos deben dividirse en frases para un procesamiento correcto.
 - Los monosilabos se dejan sin marcar por defecto.
-- Los sentidos de heteronimos raros, arcaicos, dialectales o muy especializados ausentes del entrenamiento pueden fallar.
-- La licencia de los modelos es `apache-2.0-engine-mixed-model-provenance`: el codigo del motor es Apache-2.0, pero los ficheros del modelo tienen procedencia mixta y requieren revisar THIRD_PARTY_NOTICES.md antes de redistribuirlos o usarlos comercialmente.
-- La version Extended v4 incorpora recursos ULIF y UberText; la version Standard v3 es la alternativa con lexico abierto construida sin ellos.
-- El modelo solo cubre ucraniano; no es multilingue.
-- No se han publicado datos sobre sesgos ni tasas de alucinacion, aunque al ser un modelo discriminativo de acentos el riesgo de alucinacion se limita a marcas de acento incorrectas.
+- Los sentidos de heteronimos raros, arcaicos, dialectales o altamente especializados que no esten en los datos de entrenamiento pueden fallar.
+- Solo soporta ucraniano (`uk`); no se documenta soporte multilingue.
+- La licencia es `apache-2.0-engine-mixed-model-provenance`: el motor es Apache-2.0, pero los datos del modelo tienen procedencia mixta y redistribucion sujeta a los terceros especificados en `THIRD_PARTY_NOTICES.md`. Es necesario revisar ese archivo antes de un uso comercial o de redistribucion.
+- El modelo es un predictor de acento, no un generador de texto; no admite chat, agentes ni tool calling.
+- Los benchmarks reportados son del autor y no se ha publicado una evaluacion independiente.
+- El proyecto tiene descargas bajas (115) y sin likes, lo que puede indicar una adopcion limitada y menor validacion por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/314rock/TinyAccentor
-- Repositorio GitHub: https://github.com/314rock/TinyAccentor
-- Release v0.4.0: https://github.com/314rock/TinyAccentor/releases/tag/v0.4.0
-- Benchmarks detallados: https://github.com/314rock/TinyAccentor/blob/main/BENCHMARKS.md
-- Avisos de terceros y procedencia: https://huggingface.co/314rock/TinyAccentor/blob/main/THIRD_PARTY_NOTICES.md
+- Modelo en Hugging Face: https://huggingface.co/314rock/TinyAccentor
+- Archivo Extended v5: https://huggingface.co/314rock/TinyAccentor/resolve/main/tinyaccent-extended-v5.tacc
+- Archivo Standard v5: https://huggingface.co/314rock/TinyAccentor/resolve/main/tinyaccent-standard-v5.tacc
+- Checksums: https://huggingface.co/314rock/TinyAccentor/blob/main/SHA256SUMS.txt
+- Avisos de terceros: https://huggingface.co/314rock/TinyAccentor/blob/main/THIRD_PARTY_NOTICES.md
+- Repositorio del motor TinyAccent: https://github.com/314rock/TinyAccentor
+- Release v0.6.1: https://github.com/314rock/TinyAccentor/releases/tag/v0.6.1
+- Model card del repositorio: https://github.com/314rock/TinyAccentor/blob/v0.6.0/MODEL_CARD.md
+- Benchmarks completos: https://github.com/314rock/TinyAccentor/blob/v0.6.0/BENCHMARKS.md
+- Paquete Python en PyPI: https://pypi.org/project/tinyaccent/

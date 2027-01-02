@@ -1,111 +1,124 @@
 # DimQ1/alloy-asr-multilingual-onnx
 
 ## Resumen
-`alloy-asr-multilingual-onnx` es un reconocedor de voz (ASR) en streaming desarrollado por DimQ1 que combina, sin entrenamiento adicional, dos familias de modelos: Parakeet (nvidia/parakeet-tdt-0.6b-v3 y moondream/parakeet-ultra) y GigaAM-v4. Un unico encoder compartido alimenta una rama superior de Parakeet para la mayoria de idiomas europeos y una rama GigaAM para ruso, seleccionadas por un clasificador de idioma integrado en el propio grafo ONNX.
 
-El modelo se distribuye en formato ONNX para ejecutarse con ONNX Runtime en CPU, orientado al reconocedor `ParakeetTdtRecognizer` del proyecto de codigo abierto VoiceType / SpeechLib, con streaming en vivo y texto revisable. La revision 3 (`int4-int8-v3`, 2026-12-24) anade contexto izquierdo cacheado de hasta 250 frames (20 s), pesos Parakeet en INT4 calibrados, un segundo clasificador LDA de 22 clases y un vector opcional de idiomas del usuario (`language_vector`, 26 posiciones).
+alloy-asr-multilingual-onnx es un reconocedor de voz en streaming multilingüe desarrollado por el usuario DimQ1, construido mediante fusión de modelos (model merging) sin entrenamiento adicional. Integra un encoder compartido de 12 capas y, tras un clasificador de idioma interno, enruta el ruso hacia la parte superior de GigaAM-v4 (su cabeza e2e) y el resto de idiomas —incluido el inglés— hacia las capas superiores y la cabeza de Fluid Speech Pro, derivado de Parakeet Ultra. El resultado es un único grafo ONNX de 609 MB (revisión 4, carpeta `int4-int8-v4`) que reconoce voz en 12 idiomas con puntuación y mayúsculas automáticas.
 
-La relevancia actual estriba en que consigue un unico paquete de 724 MB que cubre 12 idiomas con puntuacion y mayusculas, reduce el WER en ingles continuo del 10,09 % al 2,62 % frente a la revision 2 y aproximadamente la mitad de carga de CPU, todo mediante pasos de forma cerrada sin reentrenar.
+La relevancia del modelo reside en su eficiencia y su método: combina pesos cuantizados en INT4/INT8 (calibrados sobre audio real), caché de contexto izquierdo de hasta 20 s y decodificación TDT en streaming con un factor de tiempo real de ~0,30-0,31 en CPU, con un pico de memoria privada de ~743-749 MB. Según la model card, el ruso reduce errores un 40 % frente a Parakeet cuando «е» y «ё» se tratan por igual, y el inglés alcanza un 2,29 % de WER en LibriSpeech test-clean en habla continua.
+
+Está pensado para aplicaciones de dictado y transcripción en local, con despliegue vía onnxruntime, sin necesidad de GPU dedicada. La revisión 4 (31 de diciembre de 2026) es la recomendada por el autor; la revisión 3 queda para esloveno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder compartido + rama superior Parakeet (TDT) y rama superior GigaAM-v4 con clasificador de idioma interno; grafo ONNX |
-| Parametros totales | No disponible (paquete de 724 MB en `int4-int8-v3`; repo de 2,1 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana de cache de 250 frames = 20 s de contexto izquierdo; 640 muestras por frame de salida |
-| Tipos de cuantizacion | INT4 calibrado (capas Parakeet) + INT8 |
-| Idiomas soportados | en, ru, de, es, fr, it, nl, pt, pl, el, uk, bg (12 en la model card; tags listan 10) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | ONNX (`encoder-model.onnx` y `config.json` entre los cinco ficheros del subdirectorio) |
+| Arquitectura | ASR híbrido por fusión de modelos: encoder compartido (12 capas) + rama superior GigaAM-v4 para ruso + rama superior y cabeza de Fluid Speech Pro (Parakeet TDT) para el resto de idiomas; clasificador LDA de idioma interno |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | Caché de contexto izquierdo de hasta 250 frames (~20 s) en revisión 3 y 4 |
+| Tipos de cuantizacion | INT4 calibrado (feed-forward de la rama rusa y capas de Parakeet) + INT8 (atención, convoluciones, red conjunta y tablas de palabras) |
+| Idiomas soportados | en, ru, de, es, fr, it, nl, pt, pl, el, uk, bg (12 según la model card; 10 declarados en metadatos de idioma) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | ONNX (onnxruntime); tamaño del repo 2,7 GB, descarga de la revisión 4: 609 MB |
 
 ## Arquitectura y entrenamiento
-El modelo es un hibrido construido por fusion de modelos sin entrenamiento ("model merging"): un tronco encoder compartido procesa las caracteristicas de audio y un pequeno identificador de idioma dentro del grafo enruta el ruso hacia una pila superior GigaAM-v4 (con su cabeza e2e) y el resto de idiomas, ingles incluido, hacia las capas superiores y cabeza de Parakeet Ultra. En la revision 3 cada capa mantiene claves, valores y entradas de convolucion de hasta 250 frames ya reconocidos (`cache_*`, `top_cache_*`, `ru_cache_*` de entrada; `new_*`, `top_new_*`, `ru_new_*` de salida), de modo que cada paso solo codifica los frames nuevos. Las capas Parakeet usan INT4 calibrado con codigos, escalas y sesgos ajustados sobre 520 clips de validacion de Common Voice 17. Un segundo clasificador LDA (22 lenguas mas silencio) puede recuperar una ventana de la rama rusa unicamente para ucraniano o bulgaro, y el vector opcional `language_vector` (0 = automatico, 26 posiciones) controla si ese segundo clasificador permanece activo.
 
-No se realizo entrenamiento adicional: todos los cambios de la revision 3 son pasos de forma cerrada (cacheado, calibracion de cuantizacion y clasificadores). La referencia de implementacion es `ParakeetEncoderCache` en el repositorio VoiceType, y el grafo se construye con `tools/converters/ParakeetTdt/cached_encoder.py`.
+El modelo es un sistema de reconocimiento automático del habla en streaming basado en la arquitectura Parakeet TDT (todo anotado). Un tronco encoder compartido de 12 capas procesa el audio; a su salida, un clasificador LDA entrenado sobre la capa 11 (22 idiomas más silencio) decide el idioma y enruta los frames: el ruso pasa por la pila superior e2e de GigaAM-v4 desde sus propias características, y el resto de idiomas por las capas y la cabeza de Fluid Speech Pro. No hubo entrenamiento propio por parte del autor: las modificaciones se limitan a copias de pesos, ajustes en forma cerrada (una clasificación LDA, adaptadores eliminados en la revisión 4) y calibración de cuantización sobre 520 clips de voz real para las capas INT4.
+
+La innovación técnica principal es la caché de contexto izquierdo: cada capa retiene claves, valores y entradas de convolución de hasta 250 frames (20 s), de modo que cada paso solo computa los frames nuevos, reduciendo a la mitad la carga de CPU y mejorando el WER en habla continua inglesa del 10,09 % al 2,62 % entre revisiones 2 y 3, y al 2,29 % en la revisión 4. Incluye además una entrada opcional `heard_russian` para informar al grafo del idioma del paso anterior y una regla `fresh_context_after_pause` en `config.json` para descartar el contexto tras un silencio. No se menciona RLHF ni DPO; el sistema se apoya en los pesos ya entrenados de Parakeet (nvidia/parakeet-tdt-0.6b-v3, moondream/parakeet-ultra) y FluidVoice-Labs/fluid-speech-pro.
 
 ## Capacidades
-- Reconocimiento de voz en streaming en tiempo real (paso fijo de 0,32 s, look-ahead de 0,96 s en el reconocedor de VoiceType).
-- Salida con puntuacion y mayusculas en todos los idiomas.
-- Deteccion automatica de idioma mediante clasificador interno; admite lista explicita de idiomas del usuario.
-- Rama especifica para ruso con cabeza e2e (escribe "ё" donde las referencias suelen usar "е").
-- Recuperacion dedicada para ucraniano y bulgaro frente a la rama rusa.
-- Ejecucion en CPU via ONNX Runtime, con caches opcionales de contexto izquierdo.
-- Texto revisable en streaming (el reconocedor puede corregir frames previos).
-- No dispone de capacidades de vision, audio generativo ni tool calling.
+
+- Reconocimiento de voz en streaming multilingüe en 12 idiomas, con decisión automática de idioma integrada en el grafo ONNX.
+- Transcripción con puntuación y mayúsculas automáticas en todos los idiomas (según la model card).
+- Entrada opcional de vector de idioma (`language_vector`) para restringir o priorizar idiomas, e indicación de idioma por paso (`heard_russian`).
+- Manejo de pausas, ruido constante y conversación de fondo mediante la gestión de contexto tras silencios.
+- Reconocimiento en CPU con factor de tiempo real de 0,30-0,31 en inglés y ruso.
+- No se documentan capacidades de traducción, diarización, timestamps por palabra ni detección de eventos de audio.
+- No se menciona soporte de tool calling ni de agentes; es un modelo puramente de ASR.
 
 ## Casos de uso
-- Dictado en vivo en escritorio: integrar el grafo en `ParakeetTdtRecognizer` para transcripcion con puntuacion en CPU; el REAL-TIME FACTOR de 0,24 en ingles permite dictado fluido con 2,1 nucleos ocupados.
-- Subtitulado de reuniones multilingues en servidores sin GPU: el paquete de 724 MB y el cacheo de 20 s evitan re-codificar ventanas, reduciendo picos de memoria a ~825-839 MB.
-- Atencion al cliente en centros de contacto con mezcla de ingles, espanol, aleman y frances: un unico modelo cubre los 12 idiomas con WER de 4,43 % en espanol y 5,30 % en aleman sobre Common Voice 17 TEST.
-- Transcripcion de contenido en ucraniano y bulgaro: con `language_vector` indicando esos idiomas, el segundo clasificador recupera ventanas mal enrutadas (WER 9,1 % en ucraniano y 16,8 % en bulgaro frente al 75 % de la revision 2).
-- Despliegue en dispositivos de borde o portatiles sin GPU: la inferencia ONNX Runtime en CPU con INT4/INT8 encaja en entornos de memoria reducida y baja carga de nucleos.
-- Pipeline de analitica de llamadas en lote: procesar grabaciones con contexto cacheado de 20 s para frases largas continuas (WER 2,62 % en ingles continuo), con texto revisable para correccion posterior.
+
+- Dictado en local multilingüe: integrar el grafo ONNX en un editor de texto o teclado virtual (referencia del autor: VoiceType 2.4) para transcribir voz en ruso, inglés y lenguas europeas con puntuación y mayúsculas automáticas, sin enviar audio a la nube.
+- Transcripción de reuniones y entrevistas con pausas: la caché de 20 s y la regla `fresh_context_after_pause` permiten transcribir conversaciones con silencios largos y hablantes de fondo sin saltar frases, con un WER medido de ~5-6 % en varios idiomas europeos.
+- Subtitulado y streaming de baja latencia: pasos de 0,32 s con 0,96 s de look-ahead permiten generar subtítulos en vivo en un servidor CPU sin GPU, a un factor de tiempo real de ~0,3.
+- Atención al cliente grabada en centros de contacto: transcripción por lotes en CPU con un pico de memoria de ~750 MB por instancia, escalable horizontalmente en contenedores para auditar llamadas en múltiples idiomas europeos.
+- Accesibilidad y lectores de pantalla: convertir voz en texto en dispositivos de gama baja o sin GPU, gracias a la cuantización INT4/INT8 y al formato ONNX portable.
+- Investigación en fusión de modelos de ASR: el repositorio funciona como caso reproducible de combinación de Parakeet y GigaAM sin entrenamiento, útil para estudiar enrutamiento por capas, calibración de cuantización y gestión de caché en streaming.
+- Procesado de medios en servidores sin imagen CUDA: al depender solo de onnxruntime, puede desplegarse en infraestructura ARM o x86 convencional para transcripción offline de archivos.
 
 ## Benchmarks y rendimiento
-Resultados de la revision 3 (WER con "ё" contado como "е", streaming en CPU con paso 0,32 s y look-ahead 0,96 s):
 
-| Prueba | Palabras | Revision 2 | Revision 3 |
-|---|---:|---:|---:|
-| Ingles continuo (LibriSpeech test-clean, 26 grabaciones de 77-90 s) | 5.988 | 10,09 % | 2,62 % |
-| Ruso continuo (20 grabaciones de 8-60 s) | 1.547 | 5,37 % | 4,85 % |
-| Frases cortas en ingles (Common Voice 17 TEST) | 2.230 | 11,26 % | 11,17 % |
-| Frases cortas en ruso (Common Voice 17 TEST) | 2.068 | 3,19 % | 3,24 % |
-| Ucraniano (CV17 validacion, 40 frases fuera del ajuste) | 264 | 75 % | 9,1 % |
-| Bulgaro (las mismas 40 frases) | 374 | 75 % | 16,8 % |
+Métricas publicadas por el autor. WER y errores en Common Voice 17 TEST (250 clips por idioma, «ё» contado como «е»):
 
-| Carga (medianas de tres ejecuciones) | Revision 2 | Revision 3 |
+| Prueba | Ruso (rev. 3 → 4, errores) | Inglés (rev. 3 → 4, errores) |
 |---|---:|---:|
-| REAL-TIME FACTOR, ingles / ruso | 0,47 / 0,65 | 0,24 / 0,35 |
-| Nucleos CPU ocupados a velocidad real, ingles / ruso | 4,8 / 5,3 | 2,1 / 2,8 |
-| Memoria privada pico, ingles / ruso | 938 / 861 MB | 825 / 839 MB |
+| Frases cortas | 63 → 71 | 249 → 242 |
+| Habla continua (20 y 13 grabaciones) | 75 → 73 | 80 → 63 |
+| Pausas, sala silenciosa | 80 → 41 | 210 → 160 |
+| Pausas, ruido constante | 192 → 97 | 406 → 344 |
+| Pausas, conversación de fondo | 188 → 216 | 383 → 312 |
+| Total | 598 → 498 | 1328 → 1121 |
 
-Otros siete idiomas (Common Voice 17 TEST, 250 clips cada uno, WER y numero de errores):
+LibriSpeech test-clean (habla continua inglesa, 26 grabaciones de 77 a 90 s): WER del 2,62 % (rev. 3) al 2,29 % (rev. 4). Ruso: 40 % menos errores que Parakeet cuando «е» y «ё» se tratan por igual.
 
-| Idioma | Palabras | Revision 2 | Revision 3 |
+WER en otros idiomas, sin indicar idioma, Common Voice 17 TEST (250 clips):
+
+| Idioma | Palabras | Rev. 3 | Rev. 4 |
 |---|---:|---:|---:|
-| Aleman | 2.357 | 5,60 % (132) | 5,30 % (125) |
-| Espanol | 2.391 | 4,89 % (117) | 4,43 % (106) |
-| Frances | 2.619 | 7,29 % (191) | 7,22 % (189) |
-| Italiano | 2.531 | 4,19 % (106) | 4,15 % (105) |
-| Neerlandes | 2.142 | 8,68 % (186) | 8,22 % (176) |
-| Portugues | 1.577 | 8,94 % (141) | 8,56 % (135) |
-| Polaco | 1.835 | 5,01 % (92) | 4,85 % (89) |
-| Conjunto | 15.452 | 6,25 % (965) | 5,99 % (925) |
+| Alemán | 2.357 | 5,30 % | 5,90 % |
+| Español | 2.391 | 4,43 % | 4,56 % |
+| Francés | 2.619 | 7,22 % | 7,41 % |
+| Italiano | 2.531 | 4,15 % | 4,27 % |
+| Neerlandés | 2.142 | 8,22 % | 8,92 % |
+| Portugués | 1.577 | 8,56 % | 8,18 % |
+| Polaco | 1.835 | 4,85 % | 5,12 % |
+| Conjunto | 15.452 | 5,99 % | 6,24 % |
 
-Ningun idioma muestra diferencias significativas por prueba de signos por clip (p >= 0,17).
+El autor indica que ninguna lengua difiere significativamente (test de signos por clip, p siempre mayor que 0,2).
+
+| Carga (medianas de tres ejecuciones, máquina en reposo) | Rev. 3 | Rev. 4 |
+|---|---:|---:|
+| Factor de tiempo real (inglés / ruso) | 0,35 / 0,39 | 0,31 / 0,30 |
+| Memoria privada máxima (inglés / ruso) | 825 / 853 MB | 743 / 749 MB |
+| Descarga | 724 MB | 609 MB |
+
+No hay comparativas publicadas frente a MMLU, HumanEval o GSM8K (no aplican a un modelo ASR). La comparativa frente a Parakeet Ultra en inglés se describe de forma cualitativa como «aproximadamente tan bueno como Parakeet Ultra INT4».
 
 ## Requisitos de hardware
-- VRAM: no se requiere GPU; el modelo esta disenado para CPU con ONNX Runtime. Memoria privada pico ~825 MB (ingles) y ~839 MB (ruso) en la revision 3.
-- GPU recomendadas: no disponibles/no especificadas por el autor; el flujo documentado es CPU.
-- Consumer: ejecutable en CPU de consumo; REAL-TIME FACTOR 0,24 (ingles) y 0,35 (ruso) con 2,1-2,8 nucleos ocupados.
-- Despliegue: ONNX Runtime con `ParakeetTdtRecognizer` de VoiceType / SpeechLib; cada subdirectorio (`int4-int8-v3`, `int4-int8-v2`, `int4-int8`) se descarga y usa tal cual.
-- Latencia y throughput: paso de 0,32 s, look-ahead de 0,96 s; throughput/latencia absoluta no disponibles.
-- Almacenamiento: 724 MB en `int4-int8-v3`, 2,1 GB el repo completo.
+
+- Inferencia en CPU con onnxruntime: factor de tiempo real de 0,30 (ruso) y 0,31 (inglés) en una máquina en reposo; con ese RTF, 1 s de audio se transcribe en ~0,3 s.
+- Memoria: pico de memoria privada de 743 MB (inglés) y 749 MB (ruso) en la revisión 4, inferior a los ~830 MB de la revisión 3.
+- GPU no necesaria; cabe en cualquier GPU consumer, pero el autor no documenta ejecución en GPU ni sus cifras.
+- Despliegue: formato ONNX para onnxruntime; no se documentan convertidores específicos a vLLM, llama.cpp, Ollama o TGI (ninguno aplica a ASR ONNX).
+- Pasos de streaming de 0,32 s con 0,96 s de look-ahead, lo que permite integrar el grafo en aplicaciones en vivo con latencia inferior a 1,3 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Puntuación | Licencia | Tamaño / formato |
 |---|---|---|---|---|---|
-| alloy-asr-multilingual-onnx (rev. 3) | No disponible (724 MB INT4/INT8) | 20 s de cache izquierda | WER ingles continuo 2,62 %; ruso 4,85 %; 12 idiomas | cc-by-4.0 | HF ONNX, CPU |
-| nvidia/parakeet-tdt-0.6b-v3 (base) | 0,6 B | No disponible | Parakeet de referencia; el paquete declara ruso con 40 % menos errores y resto de idiomas a nivel de INT4 Parakeet Ultra | No disponible | HF |
-| moondream/parakeet-ultra (base) | No disponible | No disponible | Parakeet Ultra en INT4, referencia comparativa del autor | No disponible | HF |
+| alloy-asr-multilingual-onnx (rev. 4) | ASR streaming, fusión Parakeet + GigaAM | 12 | Sí, automática | CC-BY-4.0 | 609 MB, ONNX |
+| nvidia/parakeet-tdt-0.6b-v3 | ASR TDT | Múltiples (no especificado) | No indicado en la información | no disponible | 0,6B, nvidia/parakeet |
+| moondream/parakeet-ultra | ASR | Múltiples (no especificado) | No indicado en la información | no disponible | no disponible |
+| FluidVoice-Labs/fluid-speech-pro | ASR | Múltiples (no especificado) | No indicado en la información | no disponible | no disponible |
+
+En ruso, el autor reporta un 40 % menos de errores que Parakeet con equivalencia е/ё, y en inglés un rendimiento comparable a Parakeet Ultra INT4. No se dispone de datos de MMLU ni de otros modelos ASR públicos en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Aproximadamente una ventana de cada diez de ucraniano (11 %) sigue enrutandose a la rama rusa; un 3 % en bulgaro.
-- Los conjuntos de ucraniano y bulgaro son pequenos (40 frases cada uno); el discurso continuo solo se midio en ingles y ruso.
-- En el ruso, la cabeza e2e escribe "ё" donde las referencias de Common Voice escriben "е": con comparacion estricta de palabras el resultado queda al nivel de Parakeet.
-- Si ni ucraniano ni bulgaro estan en `language_vector`, el segundo clasificador se desactiva y esas lenguas se transcriben como ruso.
-- Dependencia del formato de grafo y del reconocedor `ParakeetTdtRecognizer` de VoiceType; no es un modelo transformers estandar.
-- Mitigacion de sesgos: no disponible.
-- Riesgo de alucinacion/inserciones: no disponible.
-- La licencia cc-by-4.0 exige atribucion; verificar los terminos de los modelos base al uso comercial.
-- Modelo sin descargas ni likes publicados en el momento de la ficha (0/0); proyecto independiente sin validacion externa conocida.
+
+- Idiomas pequeños y de baja representación empeoran en la revisión 4: esloveno (81 errores frente a 65 en rev. 3) y ucraniano (34 frente a 24); el búlgaro no cambia materialmente. El autor recomienda la revisión 3 para esloveno.
+- Fluid Speech Pro «resbala» hacia el inglés con más frecuencia que Parakeet Ultra cuando se habla en otros idiomas.
+- El ruso de la revisión 3 y 4 escribe «ё» donde las referencias de Common Voice suelen escribir «е», lo que empeora levemente el WER estricto (aunque mejora en la comparación relajada).
+- La rama GigaAM puede saltarse una frase tras una pausa si no se aplica la regla `fresh_context_after_pause`.
+- Licencia CC-BY-4.0: permite uso comercial pero exige atribución; conviene verificar la cadena de licencias de los modelos base (nvidia, moondream, FluidVoice-Labs) antes de producción.
+- El modelo no ha sido entrenado por el autor; la calidad depende íntegramente de los pesos prestados y de la calibración de cuantización.
+- No se documentan sesgos específicos de idioma, género o acento; el conjunto de evaluación son 250 clips por idioma, lo que deja la potencia estadística limitada.
+- Riesgo de alucinación de texto en silencios o ruido no cuantificado en la model card; el autor sugiere la regla de contexto tras pausa como mitigación parcial.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/DimQ1/alloy-asr-multilingual-onnx
-- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Modelo base: https://huggingface.co/moondream/parakeet-ultra
-- Repositorio VoiceType / SpeechLib (referencia `ParakeetEncoderCache`): no disponible (citado en la model card sin URL)
-- Paper, blog y demo: no disponibles en la informacion proporcionada.
+
+- Modelo en Hugging Face: https://huggingface.co/DimQ1/alloy-asr-multilingual-onnx
+- Modelo base nvidia: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Modelo base moondream: https://huggingface.co/moondream/parakeet-ultra
+- Modelo base FluidVoice-Labs: https://huggingface.co/FluidVoice-Labs/fluid-speech-pro
+- Referencia de la aplicación VoiceType 2.4 mencionada en la model card: no disponible (sin enlace)

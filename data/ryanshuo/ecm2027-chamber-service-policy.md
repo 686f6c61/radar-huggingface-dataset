@@ -2,87 +2,83 @@
 
 ## Resumen
 
-`ecm2027-chamber-service-policy` es una política de control robótico desarrollada por el usuario `ryanshuo` para el track de simulación del Singapore Embodied AI Challenge for Manufacturing (ECM 2027), concretamente para la tarea `ChamberServiceTask` sobre el robot `Galbot-Mobile`. Se distribuye como imagen Docker autocontenida y 100 % offline para `linux/amd64`, con el modelo y su cliente gRPC empaquetados en un archivo de 337,77 MiB.
+`ecm2027-chamber-service-policy` es una política de robótica encarnada publicada por el usuario de Hugging Face `ryanshuo` para la pista de simulación del Singapore Embodied AI Challenge for Manufacturing (ECM 2027), concretamente para la tarea `ChamberServiceTask` sobre el robot `Galbot-Mobile`. No es un modelo de lenguaje, sino un artefacto de despliegue: una imagen Docker `linux/amd64` completamente offline que actúa como cliente gRPC del simulador (`ecm27.policy.v1.Policy`, métodos `GetObservation` y `Step`) y devuelve acciones continuas de 19 dimensiones en el marco de la raíz del robot.
 
-El sistema no es un modelo de lenguaje: combina una política CVAE-ACT de 34,69 millones de parámetros (ResNet-18 multi-vista más Transformer) con un controlador híbrido de lazo cerrado que usa únicamente cámaras y propiocepción. La política se entrenó exclusivamente sobre los lotes `batch1`, `batch3` y `batch4` del dataset `sgeaichallenge/ecm2027_sim_data/Roco_ChamberTask_LeRobot_v30/`, a 50 Hz.
+La política combina un codificador visual multi-vista basado en ResNet-18 con un Transformer CVAE-ACT de 34,69 millones de parámetros, entrenado exclusivamente con los episodios `batch1`, `batch3` y `batch4` del conjunto `sgeaichallenge/ecm2027_sim_data/Roco_ChamberTask_LeRobot_v30/` a 50 Hz, sin episodios de `batch2`. Se complementa con un controlador híbrido en bucle cerrado que usa únicamente cámaras y propiocepción, sin estado privilegiado.
 
-Su relevancia práctica es doble: por un lado, cumple el protocolo oficial `ecm27.policy.v1.Policy` con acciones nativas de 19 dimensiones; por otro, todo el cómputo corre en CPU (0 GB de VRAM, menos de 5 ms por paso amortizado), lo que deja toda la GPU libre para el simulador Isaac Sim.
+Su relevancia radica en que prioriza la eficiencia de recursos: funciona solo en CPU (PyTorch 2.6.0+cpu), no consume VRAM y libera por completo la GPU para Isaac Sim, con unos 650 MB de memoria residente máxima y menos de 5 ms por paso amortizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 multi-vista + Transformer CVAE-ACT (política de imitación) con controlador híbrido de lazo cerrado |
+| Arquitectura | Multi-view ResNet-18 + Transformer CVAE-ACT, con controlador híbrido en bucle cerrado |
 | Parametros totales | 34,69 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (política de acciones; ventana de observación no especificada) |
-| Tipos de cuantizacion | no disponible (ejecución en PyTorch `torch==2.6.0+cpu`) |
-| Idiomas soportados | no disponible (modelo robótico, sin salida de lenguaje natural) |
-| Licencia | no disponible |
-| Formato de pesos | imagen Docker `ecm27-policy:latest` (archivo `ecm27-policy.tar.gz`, 354.172.436 bytes); formato interno de pesos no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de secuencia de texto) |
+| Tipos de cuantizacion | No disponible; artefacto distribuido en `float32` para acciones y pesos del modelo dentro de la imagen Docker |
+| Idiomas soportados | No disponible (política robótica, sin interfaz de lenguaje) |
+| Licencia | No disponible |
+| Formato de pesos | Imagen Docker `ecm27-policy:latest` sobre `linux/amd64`, empaquetada en `ecm27-policy.tar.gz` (354.171.685 bytes / 337,76 MiB) |
 
 ## Arquitectura y entrenamiento
 
-La política emplea un codificador visual ResNet-18 aplicado a múltiples vistas de cámara y un Transformer CVAE-ACT que genera acciones continuas. El espacio de acciones es de 19 dimensiones en el marco raíz del robot (`float32`), con cuaterniones `[x,y,z,w]` normalizados, comprobaciones de finitud y recorte estricto al rango ±10. El protocolo gRPC oficial (`GetObservation` / `Step`) admite tamaño de lote dinámico N de 1 a 27, `reset(i)` independiente por entorno y recuperación de timeouts mediante `FAILED_PRECONDITION`. El límite de mensaje es de 64 MiB.
+La política es un ACT (Action Chunking Transformer) con componente CVAE: las observaciones RGB de varias vistas se procesan con un ResNet-18 compartido y se fusionan con la propiocepción y las órdenes de tarea en un Transformer que genera trozos de acción. El modelo tiene 34,69 M de parámetros y se entrenó a 50 Hz exclusivamente sobre `batch1`, `batch3` y `batch4` de `sgeaichallenge/ecm2027_sim_data/Roco_ChamberTask_LeRobot_v30/`, con cero episodios de `batch2`. No se menciona RLHF, DPO ni ningún otro ajuste por preferencias.
 
-El entrenamiento se realizó únicamente con los lotes `batch1`, `batch3` y `batch4` del dataset `sgeaichallenge/ecm2027_sim_data/Roco_ChamberTask_LeRobot_v30/` a 50 Hz, con cero episodios de `batch2`. Junto con la política se ejecuta un controlador híbrido de lazo cerrado (`ECM27_HYBRID_MODE=full`) que solo consume las 9 observaciones oficiales: la pose base se estima mediante cinemática directa legal de Galbot (`joint_pos`, `eef_pos`, `eef_quat`) y los estados de esponja y tapa se perciben desde las cámaras RGB de cabeza y muñeca más `gripper_pos`. No se registra uso de estado privilegiado en ningún punto.
+Sobre el modelo se añade un controlador híbrido cerrado (`ECM27_HYBRID_MODE=full`) que solo consume cámara y propiocepción: la pose de la base se estima mediante cinemática directa legal de Galbot (`joint_pos`, `eef_pos`, `eef_quat`) y los estados de esponja y tapa se perciben únicamente con las cámaras de cabeza y muñeca más `gripper_pos`. El espacio de acciones es de 19 dimensiones en `float32`, nunca truncado desde 20D, con cuaterniones `[x,y,z,w]` normalizados, comprobaciones de finitud y recorte estricto a ±10. El protocolo gRPC admite tamaño de lote dinámico `N` de 1 a 27, `reset(i)` independiente por entorno, límite de mensaje de 64 MiB y recuperación de tiempo de espera `FAILED_PRECONDITION`. Se verificó ejecución bajo `docker run --network=none` con `num_envs=1`, `num_envs=3` y 8 de 8 pruebas unitarias de protocolo y cinemática.
 
 ## Capacidades
 
-- Generación de acciones continuas de 19 dimensiones en el marco raíz del robot para la tarea `ChamberServiceTask`.
-- Percepción visual multi-vista (cámaras de cabeza y muñeca) junto con propiocepción (`joint_pos`, `eef_pos`, `eef_quat`, `gripper_pos`).
-- Control de lazo cerrado híbrido que combina la política aprendida con lógica de control determinista.
-- Inferencia por lotes dinámicos (N de 1 a 27) y reinicio independiente por entorno.
-- Ejecución completamente offline (`docker run --network=none` verificado).
-- Recuperación ante timeouts de reloj de pared mediante `FAILED_PRECONDITION`.
-- No soporta generación de texto, tool calling, razonamiento multilingüe, visión generalista ni modo de pensamiento.
+- Generación de acciones de control continuo de 19D en el marco raíz del robot a partir de observaciones visuales multi-vista y propiocepción.
+- Integración como cliente gRPC (`GetObservation` / `Step`) con el simulador de la pista de simulación ECM 2027.
+- Procesamiento de lotes dinámicos de 1 a 27 entornos simultáneos con reinicio independiente por entorno.
+- Estimación de pose de base mediante cinemática directa de Galbot, sin acceso a estado privilegiado.
+- Percepción de estados de tarea (esponja, tapa) únicamente mediante RGB de cabeza y muñeca y `gripper_pos`.
+- Operación completamente offline dentro de un contenedor Docker `linux/amd64`, sin conexión de red.
+- Ejecución íntegra en CPU sin ocupar VRAM, pensada para coexistir con Isaac Sim en la misma máquina.
 
 ## Casos de uso
 
-- Evaluación en el track de simulación ECM 2027: se carga como contenedor Docker y se conecta al simulador mediante `ECM27_EVAL_ENDPOINT` para resolver `ChamberServiceTask` sobre `Galbot-Mobile` en Isaac Sim.
-- Despliegue en infraestructura con GPU limitada: al requerir 0 GB de VRAM y 2-4 GB de RAM, el contenedor puede convivir con el simulador en la misma máquina sin competir por la GPU.
-- Entornos de evaluación aislados: la ejecución offline verificada con `--network=none` permite pruebas reproducibles en clústeres sin acceso externo.
-- Pruebas de protocolo y cinemática: los 8 tests unitarios end-to-end de protocolo y cinemática incluidos sirven de base para validar integraciones de nuevos clientes gRPC.
-- Inferencia por lotes en paralelismo masivo: el soporte de N hasta 27 entornos con `reset(i)` independiente permite evaluar múltiples episodios en una sola instancia.
-- Reproducción de resultados de investigación: la imagen fija versiones (`torch==2.6.0+cpu`, SHA256 del archivo) y permite replicar exactamente el entorno de evaluación.
+- Evaluación oficial en la pista de simulación de ECM 2027: se carga la imagen con `docker load` y se ejecuta como cliente gRPC contra el simulador, gestionando `num_envs` de 1 a 27 en paralelo.
+- Entrenamiento y evaluación conjunta con Isaac Sim en una sola GPU: al no reservar VRAM, el simulador dispone del 100 % de la memoria gráfica mientras la política consume entre 2 y 4 GB de RAM de sistema.
+- Experimentación local reproducible: el contenedor es autocontenido y offline, lo que permite validar protocolo, cinemática y política con `docker run --network=none` antes de enviar resultados.
+- Investigación en robótica encarnada sobre entrenamiento sin estado privilegiado: útil para comparar políticas basadas solo en cámara y propiocepción frente a enfoques que leen el estado del simulador.
+- Desarrollo de controladores híbridos: el modo `ECM27_HYBRID_MODE=full` sirve como referencia para combinar imitación con controladores de bucle cerrado.
+- Integración en pipelines de validación automática: la latencia inferior a 5 ms por paso permitida la ejecución de barridos amplios de episodios en hardware de CPU modesto (2 vCPU mínimos).
+- Pruebas de conformidad de espacio de acciones: su manejo de cuaterniones normalizados, recorte ±10 y nunca truncado desde 20D puede reutilizarse como plantilla de verificación en otros proyectos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Los únicos datos de rendimiento declarados son operativos: carga en frío de 0,21-0,25 s, menos de 5 ms por paso amortizado en CPU x86_64, y una memoria residente pico de aproximadamente 650 MB. Se indica además que 8 de 8 tests unitarios de protocolo y cinemática pasan.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento reportados son operativos: carga en frío de aproximadamente 0,21–0,25 segundos, menos de 5 ms por paso amortizado en CPU x86_64, y 8 de 8 pruebas unitarias de protocolo y cinemática superadas.
 
 ## Requisitos de hardware
 
-- VRAM: 0 GB (PyTorch `torch==2.6.0+cpu`; todo el cómputo es en CPU).
-- CPU: 4 núcleos recomendados, mínimo 2 vCPU, con `OMP_NUM_THREADS=4`.
-- RAM: 2-4 GB de sistema, con ~650 MB de memoria residente pico.
-- GPU recomendada: ninguna; la GPU queda libre al 100 % para Isaac Sim.
-- Cabida en GPU consumer: irrelevante, no requiere GPU.
-- Despliegue: Docker (`docker load` de la imagen `ecm27-policy:latest`, plataforma `linux/amd64`) con entrypoint `python -u -m ecm2027_policy.grpc_client`.
-- Latencia: 0,21-0,25 s de carga en frío; menos de 5 ms por paso amortizado. Throughput agregado no disponible.
+- VRAM: 0 GB; la imagen usa PyTorch 2.6.0+cpu.
+- CPU: 4 núcleos recomendados (`OMP_NUM_THREADS=4`), mínimo 2 vCPU.
+- RAM: 2 a 4 GB de sistema, con un pico residente aproximado de 650 MB.
+- GPU recomendadas: ninguna requerida; la GPU queda libre para Isaac Sim (A100, H100, RTX 4090 o cualquier otra según el requisito del simulador, no especificado en la ficha).
+- Cabe en cualquier GPU consumer porque no usa GPU.
+- Despliegue: imagen Docker `ecm27-policy:latest` sobre `linux/amd64`, lanzada con `docker run --network <evaluator-network> -e ECM27_EVAL_ENDPOINT=simulator:50000 ecm27-policy:latest`; entrada por defecto `python -u -m ecm2027_policy.grpc_client`.
+- Latencia y throughput: 0,21–0,25 s de carga en frío y menos de 5 ms por paso amortizado en CPU x86_64.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (políticas de imitación para `ChamberServiceTask` / `Galbot-Mobile`). No disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `ecm2027-chamber-service-policy` | 34,69 M | no disponible | no disponible | no disponible | Hugging Face (0 descargas, 1 like) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La ficha no incluye datos de otras políticas de la misma tarea o del mismo tamaño para comparar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución del modelo o de la imagen Docker.
-- Especialización extrema: la política está entrenada solo para `ChamberServiceTask` con `Galbot-Mobile`; no es transferible a otras tareas, robots o entornos sin reentrenamiento.
-- Sesgo de datos: el entrenamiento excluye explícitamente `batch2`, lo que puede introducir sesgos de distribución respecto a escenarios presentes únicamente en ese lote.
-- Riesgo de fallo en condiciones fuera de distribución: al depender de RGB y propiocepción, cambios de iluminación, texturas o calibración de cámaras pueden degradar el rendimiento; no se publican métricas de éxito que permitan cuantificarlo.
-- No es un modelo de lenguaje: no ofrece generación de texto, razonamiento simbólico ni capacidades multilingües.
-- Repositorio con 0 descargas y 1 like, creado y actualizado el mismo día: madurez y mantenimiento no verificables.
-- El tamaño del repo (0,4 GB) corresponde al archivo de imagen; los pesos internos y su formato no se detallan en la información disponible.
+- Licencia no disponible: no se puede confirmar si el artefacto permite uso comercial o redistribución.
+- Política especializada en una sola tarea (`ChamberServiceTask`) y un solo robot (`Galbot-Mobile`); no es transferible sin reentrenamiento.
+- Entrenada exclusivamente con `batch1`, `batch3` y `batch4`; el comportamiento frente a la distribución de `batch2` no está documentado.
+- Solo se ha verificado bajo `docker run --network=none` con `num_envs=1`, `num_envs=3` y pruebas unitarias; no hay datos de robustez fuera de esa configuración.
+- La licencia e integridad del artefacto dependen de verificar el SHA256 `30ac8828a7e04634a1b4452220b940105f234db646a56e11b79f857fbf361024`; debe comprobarse antes del despliegue.
+- Depende de las 9 observaciones oficiales y de la cinemática directa de Galbot; si cambian las interfaces del simulador, el cliente gRPC puede dejar de funcionar.
+- No incluye soporte de lenguaje ni capacidades multimodales generales, por lo que no debe evaluarse como un LLM.
+- No hay resultados de benchmarks publicados que respalden el desempeño en la tarea.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ryanshuo/ecm2027-chamber-service-policy
-- Dataset citado en la model card: `sgeaichallenge/ecm2027_sim_data/Roco_ChamberTask_LeRobot_v30/` (no se proporciona URL directa en la información disponible)
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Conjunto de datos de entrenamiento citado: `sgeaichallenge/ecm2027_sim_data/Roco_ChamberTask_LeRobot_v30/` (no se proporcionó URL directa)
+- Referencia del reto: Singapore Embodied AI Challenge for Manufacturing (ECM 2027), pista de simulación (no se proporcionó URL directa)
+- Isaac Sim: simulador mencionado en la ficha, sin URL directa en la información disponible

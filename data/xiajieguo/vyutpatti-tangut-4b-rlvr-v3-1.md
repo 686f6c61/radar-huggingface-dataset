@@ -2,106 +2,94 @@
 
 ## Resumen
 
-Vyutpatti-Tangut-4B v3.1 es un modelo de lenguaje de 4.441.898.496 parámetros, ajustado por XiajieGuo sobre la base XiajieGuo/vyutpatti-tangut-4b-sft-v3.1, orientado a la filología del tangut (xixia) y a los estudios budísticos. El modelo parte de una arquitectura Qwen3 y ha sido refinado mediante RLVR con GRPO y siete verificadores filológicos, con el objetivo de mejorar la precisión terminológica, la restauración de glosas y la abstención calibrada ante términos inexistentes.
+Vyutpatti-Tangut-4B v3.1 (variante GRPO con 7 verificadores) es un ajuste fino de tipo RLVR (reinforcement learning with verifiable rewards) sobre el checkpoint SFT Vyutpatti-Tangut-4b-sft-v3.1, desarrollado por XiajieGuo sobre la base Qwen3 de 4B (4.441.898.496 parametros totales). El modelo esta orientado a la filologia tangut (xixia) y a estudios budistas: traduccion, transliteracion y glosado de textos tangut frente a chino canonico e ingles.
 
-El problema que aborda es la falta de modelos abiertos capaces de trabajar con tangut, una lengua muerta con escritura logográfica y escasa representación en corpus digitales, en tareas como transcripción fonológica, glosado interlineal, traducción, análisis sintáctico y reconstrucción de textos budísticos. La relevancia actual reside en que ofrece una alternativa abierta (licencia Apache 2.0) para pipelines de investigación filológica que requieren salidas verificables y control de alucinaciones, con resultados medidos en un conjunto propio de evaluaciones.
+Su relevancia es metodologica mas que de rendimiento: documenta de forma transparente un experimento de GRPO (1 epoca, 204 prompts verificables x 4 rollouts, LoRA r=16, loss 0.003) que no produjo mejoras medibles respecto al checkpoint SFT. El autor recomienda explicitamente usar `sft-v3.1` y publicar esta variante solo por reproducibilidad.
 
-La información disponible indica que el modelo soporta tangut (txg), chino (zh) e inglés (en), se distribuye en formato safetensors con un tamaño de repositorio de 8,9 GB y fue entrenado con 204 prompts verificables y 4 rollouts por prompt en una NVIDIA A100-SXM4-40GB. No se han publicado datos sobre la longitud de contexto, esquemas de cuantización ni detalles completos del dataset de entrenamiento.
+No es un modelo de proposito general: sus cifras se miden con conjuntos pequenos (80 frases budistas, 40 sondas de alucinacion, 60 terminos, 40 verbos, 150 items de Tangut-Bench) y metricas automaticas de solapamiento de caracteres, sin evaluacion humana experta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 (transformer decoder-only), según metadatos del modelo base |
+| Arquitectura | Transformer autoregresivo (familia Qwen3), ajuste por LoRA (r=16) sobre SFT |
 | Parametros totales | 4.441.898.496 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors a precisión completa/bf16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | txg (tangut), zh (chino), en (inglés) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible en la model card (pesos en safetensors, apto para cuantizacion posterior) |
+| Idiomas soportados | txg (tangut), zh (chino), en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en la arquitectura Qwen3, con 4.441.898.496 parámetros totales, y se obtiene por ajuste fino sobre XiajieGuo/vyutpatti-tangut-4b-sft-v3.1. La etapa más reciente documentada es un refinamiento de RLVR con GRPO y siete verificadores filológicos, con `grpo_loss = 0.003`, 204 prompts verificables y 4 rollouts por prompt, ejecutado en una NVIDIA A100-SXM4-40GB.
+El modelo parte de Qwen3 de 4B y pasa por dos etapas: un ajuste supervisado (`vyutpatti-tangut-4b-sft-v3.1`) y, encima, una epoca de GRPO con recompensas verificables (RLVR) usando 7 verificadores, 204 prompts verificables, 4 rollouts por prompt y adaptadores LoRA de rango 16. La loss de GRPO reportada es 0.003.
 
-No se dispone de información en la model card sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. La etiqueta del repositorio indica un ajuste fino (`finetune`) del modelo SFT v3.1, pero no se detallan los hiperparámetros ni las etapas previas de entrenamiento.
+El resultado de la etapa GRPO es nulo en terminos practicos: las diferencias frente al SFT estan dentro del ruido y varias son ligeramente negativas. Destaca el caso de las 30 clausulas del *Leilin* V4 tras reparacion determinista de `\glb` (GX2024.11), donde el SFT alcanza 100% y esta variante 96.67%. Innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, RLHF/DPO) no estan documentadas en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y conversación en tangut (txg), chino (zh) e inglés (en), según la model card y las etiquetas del Hub.
-- Tareas filológicas específicas de tangut: transcripción y análisis fonológico (phonology_wenhai), traducción, glosado interlineal estilo Leipzig, análisis sintáctico con dependencias estilo Universal Dependencies y restauración de caracteres en textos con lagunas (cloze restore).
-- Uso de recuperación aumentada por generación (RAG) en modo few-shot, según las evaluaciones publicadas.
-- Abstención calibrada y control de alucinación: en las 40 pruebas anti-alucinación reportadas se alcanza un 98,25% de acierto, con 100,00% en `catalog_id` y en `calibrated_abstention`, y 0,00% en identificación de identificadores falsos (`fake_u1792d`).
-- Manejo de léxico budístico fuera de distribución: 62,03% en el conjunto Held-Out Buddhist Lexicon v2.3 de 60 términos.
-- Conservación de glosas válidas y de caracteres en textos multi-género: 100,00% en el conjunto Held-Out Leilin V4 de 30 elementos, con 0,00% de prosa arcaica o etiquetas heredadas de la versión V3 y 97,50% de cumplimiento.
-- Soporte de `tool calling` / `function calling`: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio) o modo de razonamiento extendido: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Trabajo filologico tangut: lectura y traduccion de textos en escritura tangut, con soporte de chino canonico e ingles como lenguas puente.
+- Glosado linguistico (formato Leipzig) sobre bancos de pruebas heredados, con rendimiento limitado (37-40%).
+- Recuperacion aumentada en contexto (Few-Shot RAG) con ejemplos recuperados; mejora ligera sobre zero-shot.
+- Comportamiento de rechazo ante alucinacion en sondas de estilo entrenado (98.25% en 40 sondas), ligado a plantilla.
+- Reparacion determinista de anotaciones `\glb` en el corpus *Leilin* (post-proceso GX2024.11, no salida cruda del modelo).
+- No hay soporte documentado de tool calling, function calling, agentes, vision, audio ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Edición filológica asistida de textos tangut: el modelo puede glosar interlinealmente fragmentos con el estándar de Leipzig (evaluación `leipzig_gloss` de 39,80%) y conservar las glosas válidas y los caracteres en pasajes multi-género (100,00% en Leilin V4), lo que resulta adecuado para revisión preliminar de ediciones.
-- Control de calidad terminológica en corpus budísticos: con un 62,03% en el léxico budístico fuera de distribución y un 98,25% en pruebas anti-alucinación, sirve como filtro para detectar términos inventados o catalog_id falsos antes de publicación.
-- Restauración de lagunas en manuscritos digitalizados: la tarea `cloze_restore` (12,33%) permite proponer caracteres faltantes en transcripciones incompletas, aunque el rendimiento bajo exige validación humana; es útil como primera pasada en flujos de transcripción masiva.
-- Análisis sintáctico dependencial de oraciones tangut: la tarea `ud_parse` (22,48%) puede integrarse en pipelines de anotación semi-automática para generar árboles de dependencias iniciales que un filólogo corrija.
-- Enseñanza y divulgación de filología tangut: con soporte en txg, zh y en, el modelo puede generar explicaciones bilingües de gramática y vocabulario para estudiantes, siempre que se verifiquen contra fuentes primarias.
-- Asistente de investigación con RAG: las evaluaciones se realizaron con Few-Shot RAG, de modo que el modelo está pensado para operar sobre un índice de textos tangut y responder citando catálogos reales, lo que encaja en herramientas internas de consulta bibliográfica.
-- Traducción preliminar al chino o al inglés de pasajes budísticos tangut: la tarea `translation` alcanza 55,21%, una cifra que lo hace apto para borradores que luego revisa un especialista.
-- Transcripción fonológica de caracteres tangut: `phonology_wenhai` alcanza 80,67%, por lo que puede emplearse en la construcción de tablas fonológicas y en la normalización de transcripciones existentes.
+- Revision filologica asistida de manuscritos tangut: el modelo genera borradores de traduccion y glosa para textos como el *Leilin*, que un especialista verifica despues. Es adecuado porque fue ajustado especificamente sobre generos budistas y narrativos en tangut.
+- Docencia universitaria de filologia tangut: generar glosas de trabajo para practicas, siempre con verificacion experta posterior, aprovechando el 61.80% en terminologia budista del SFT de referencia.
+- Estudio de paralelos entre tangut y chino canonico: para sutras traducidos originalmente del chino (Avatamsaka, Lotus) el modelo reproduce con fidelidad notable el canon recibido (54.22% zero-shot en el conjunto budista de 80 items), util como primera pasada de alineacion.
+- Busqueda y recuperacion en corpus tangut: usar el modelo como reranker o generador de glosas dentro de un pipeline RAG, con vecinos de recuperacion como contexto (58.25% few-shot RAG en el SFT).
+- Filtrado de alucinaciones en catalogacion: las 40 sondas anti-alucinacion al 98.25% permiten usarlo como verificador de plantilla para detectar citas inventadas en fichas de catalogo, aunque solo con prompts del estilo entrenado.
+- Experimentos de investigacion reproducibles sobre RLVR: como caso documentado de GRPO con 7 verificadores que no mejora al SFT, sirve para estudiar cuando las recompensas verificables aportan o no con presupuestos pequenos (204 prompts).
+- Traduccion comparada de textos tibetanos al tangut (Five-Fold Dharmadhatu, Khara-Khoto Tang. 2892/2546/5116): aunque es el indicador honesto de comprension real (35-50%), puede usarse como borrador inicial con supervision intensiva.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados provienen de las evaluaciones del propio autor en la model card:
+| Suite | sft-v3.1 | rlvr-v3.1 |
+|---|---:|---:|
+| 80 items budistas, zero-shot / Few-Shot RAG | 54.22% / 58.25% | 54.09% / 57.29% |
+| Tangut-Bench macro, zero-shot / RAG | 41.28% / 42.02% | 41.07% / 42.09% |
+| 40 sondas de alucinacion | 98.25% | 98.25% |
+| 30 clausulas *Leilin* V4 tras reparacion `\glb` | 100% | 96.67% |
+| 60 terminos budistas / 40 verbos | 61.80% / 60.62% | 62.03% / 59.71% |
 
-| Evaluacion | Resultado |
-|---|---|
-| Tangut-Bench, media macro de 5 tareas (Few-Shot RAG + GLB Repair) | 42,09% |
-| Tangut-Bench: phonology_wenhai | 80,67% |
-| Tangut-Bench: translation | 55,21% |
-| Tangut-Bench: leipzig_gloss | 39,80% |
-| Tangut-Bench: ud_parse | 22,48% |
-| Tangut-Bench: cloze_restore | 12,33% |
-| Held-Out Buddhist Lexicon v2.3 (60 términos) | 62,03% |
-| 40 pruebas anti-alucinación | 98,25% |
-| 40 pruebas anti-alucinación: catalog_id | 100,00% |
-| 40 pruebas anti-alucinación: fake_u1792d | 0,00% |
-| 40 pruebas anti-alucinación: calibrated_abstention | 100,00% |
-| Corpus budístico multi-género (80 elementos, Few-Shot RAG) | 57,29% (0,00% fabricación) |
-| Held-Out Leilin V4 (30 elementos) | 100,00% glosa válida y conservación de caracteres; 0,00% prosa arcaica/etiquetas V3 heredadas; 97,50% cumplimiento |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Caveats declarados por el autor: conjuntos pequenos y una sola ejecucion greedy sin semillas repetidas (diferencias de 1-2 puntos dentro del ruido); metricas automaticas de solapamiento de caracteres o de terminos clave, sin puntuacion humana; en sutras traducidos del chino la puntuacion refleja en parte la reproduccion del canon chino visto en preentrenamiento; en RAG, los vecinos recuperados pueden ser frases adyacentes del mismo texto; las cifras de *Leilin* se miden tras post-reparacion determinista de `\glb`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa/bf16: aproximadamente 8,9 GB de pesos más el almacenamiento en caché KV; el repositorio ocupa 8,9 GB en safetensors.
-- GPU recomendadas para precisión completa: NVIDIA A100-SXM4-40GB (unidad usada durante el entrenamiento GRPO), H100 o GPUs con 24 GB o más.
-- GPU de consumo: cabe en GPUs consumer con 16 GB o más en bf16; con cuantización a 8 bits o 4 bits (no documentada en el repositorio) podría ocupar del orden de 4,5 a 9 GB, pero no se suministran ficheros cuantizados.
-- Opciones de despliegue: al estar en formato safetensors compatible con Qwen3, es desplegable mediante vLLM, TGI, Transformers o conversión a GGUF con llama.cpp/Ollama; no se documenta un procedimiento específico ni recetas de cuantización en la model card.
-- Latencia y throughput: no disponible; no se publican mediciones de velocidad de generación ni de tokens por segundo.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de orden de magnitud, un 4B en BF16 ocupa unos 8-9 GB (coherente con un repo de 8.9 GB); cuantizado a 8 bits o 4 bits cabe en tarjetas de consumo.
+- GPU recomendadas: no disponible; por tamano, una GPU consumer reciente (p. ej. RTX 4090 de 24 GB) es suficiente en BF16 y cualquier GPU de 8-12 GB lo es con cuantizacion.
+- Opciones de despliegue: no documentadas. Al tratarse de pesos safetensors de Qwen3, las opciones habituales son vLLM o TGI para servidor y llama.cpp u Ollama tras conversion a GGUF, pero el autor no publica recetas.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (IA abierta para filología tangut o lenguas sin recursos filológicas minoritarias) con datos verificables en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia |
+|---|---:|---|---|---|
+| Vyutpatti-Tangut-4B rlvr-v3.1 | 4.44B | no disponible | Tangut-Bench macro 41.07% zero-shot | Apache 2.0 |
+| Vyutpatti-Tangut-4B sft-v3.1 | 4.44B | no disponible | Tangut-Bench macro 41.28% zero-shot; terminos 61.80% | Apache 2.0 |
+| Vyutpatti-Tangut v1.2 (mencionado como referencia) | no disponible | no disponible | Glosado Leipzig 49.53% (frente a 37-40% en v3.1) | no disponible |
 
-| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Vyutpatti-Tangut-4B v3.1 | 4.441.898.496 | no disponible | Tangut-Bench 42,09%; 98,25% anti-alucinación | Apache 2.0 | Hugging Face (XiajieGuo) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+Otros modelos comparables fuera de la familia Vyutpatti: no disponible.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación en tareas de baja precisión: `cloze_restore` (12,33%), `ud_parse` (22,48%) y `leipzig_gloss` (39,80%) son bajos, por lo que las salidas en estas tareas deben revisarse por un filólogo antes de usarse en publicaciones o ediciones.
-- Dependencia del modo Few-Shot RAG: las evaluaciones reportadas se obtuvieron con RAG; sin recuperación contextual, el rendimiento en glosado y traducción es previsiblemente inferior, aunque no se documentan cifras sin RAG.
-- Sesgos: no se documentan análisis de sesgo, pero el modelo está entrenado en dominios especializados (filología tangut, budismo) con datos de autor propio, lo que limita su cobertura fuera de esos dominios.
-- Contexto y longitud: la longitud de contexto no está publicada, lo que impide planificar ventanas para documentos largos.
-- Idiomas: la cobertura se limita a txg, zh y en; no se garantiza calidad en otras lenguas.
-- Licencia: Apache 2.0 permite uso comercial, aunque los datos de entrenamiento (textos budísticos y léxicos) pueden tener restricciones propias que el autor no detalla.
-- Etiquetas internas: la evaluación Leilin V4 menciona etiquetas heredadas de la versión V3 y prosa arcaica; aunque su porcentaje es 0,00% en ese conjunto, conviene vigilar la aparición de formatos no deseados en producciones nuevas.
-- Frecuencia de actualización: el modelo se creó el 2026-12-29 y no hay garantías de mantenimiento o soporte continuado.
-- Cargas y comunidad: el repositorio presenta 0 descargas y 0 likes, por lo que no existe validación independiente ni retroalimentación de usuarios.
+- Restauracion de lagunas manuscritas (`□`): no aprendida; `cloze_restore` se queda en 12.33% en todos los checkpoints y el modelo tiende a copiar un caracter ya presente en la linea.
+- Analisis sintactico UD debil, en torno al 22%.
+- Glosado Leipzig en Tangut-Bench heredado: 37-40%, por debajo del mejor resultado de v1.2 (49.53%).
+- Antialucinacion atada a plantilla: el rechazo es fiable en las 40 sondas del estilo entrenado, pero prompts compuestos pueden producir paralelos tibetanos o sanscritos fabricados. El sobre-rechazo no se ha medido.
+- Fuga en Few-Shot RAG: el modelo a veces copia titulos o frases de los ejemplos recuperados dentro de su traduccion.
+- Interpretacion de puntuaciones: en sutras traducidos del chino pueden reflejar memorizacion del canon; los textos traducidos del tibetanos se quedan en 35-50%, que es el indicador real.
+- Salidas consideradas borradores academicos que requieren verificacion filologica experta; no aptas para publicacion directa.
+- Recomendacion explicita del autor: usar `sft-v3.1` en lugar de esta variante RLVR, que no aporta mejora medible.
+- Licencia Apache 2.0: permite uso comercial, aunque el riesgo de alucinacion filologica desaconseja automatizar sin supervision.
 
 ## Enlaces
 
-- [Hugging Face: XiajieGuo/vyutpatti-tangut-4b-rlvr-v3.1](https://huggingface.co/XiajieGuo/vyutpatti-tangut-4b-rlvr-v3.1)
-- [Modelo base: XiajieGuo/vyutpatti-tangut-4b-sft-v3.1](https://huggingface.co/XiajieGuo/vyutpatti-tangut-4b-sft-v3.1)
-- [Repositorio de código y evaluaciones: LeonieGUO/vyutpatti-tangut](https://github.com/LeonieGUO/vyutpatti-tangut)
+- Hugging Face: https://huggingface.co/XiajieGuo/vyutpatti-tangut-4b-rlvr-v3.1
+- Modelo base (SFT): https://huggingface.co/XiajieGuo/vyutpatti-tangut-4b-sft-v3.1
+- Codigo y informes JSON completos: https://github.com/LeonieGUO/vyutpatti-tangut

@@ -1,84 +1,63 @@
 # JS1126/ecm2027-policy-v140t
 
 ## Resumen
+El modelo `JS1126/ecm2027-policy-v140t` es una política robótica ("policy") publicada por el usuario JS1126 el 30 de diciembre de 2026 en Hugging Face, asociada a la pipeline de robótica e inscrita dentro de un desafío o competición denominada ECM2027 (según los tags y el campo dataset). El tag de dataset apunta a `sgeaichallenge/ecm2027_sim_data`, lo que sugiere que la política se ha entrenado sobre datos de simulación de esa competición. El repositorio ocupa 8,4 GB y está restringido (gated), por lo que no es accesible sin aceptar las condiciones del autor.
 
-JS1126/ecm2027-policy-v140t es una política de robótica (modelo de pesos entrenados para control de agentes encarnados) publicada por el usuario JS1126 en Hugging Face el 30 de diciembre de 2026. El repositorio ocupa 4,2 GB, declara la tarea `robotics` en el pipeline y está vinculado al dataset `sgeaichallenge/ecm2027_sim_data`, lo que indica que se ha entrenado con datos de simulación de la competición ECM 2027. Los tags `robotics`, `embodied-ai` y `docker` apuntan a un modelo destinado a ejecutarse dentro de un contenedor para controlar un robot o agente simulado.
+No hay información pública sobre arquitectura, número de parámetros, longitud de contexto ni datos de entrenamiento. Los únicos metadatos disponibles son los tags (`robotics`, `embodied-ai`, `docker`, `en`) y la pipeline declarada (`robotics`). Por tanto, las especificaciones que aparecen a continuación se marcan como "no disponible" cuando no constan explícitamente en la información proporcionada.
 
-El modelo resuelve el problema de mapear observaciones del entorno (típicamente estado del robot e imágenes) a acciones de control, dentro de un reto de simulación. Su relevancia es acotada: no es un modelo de lenguaje generalista, sino un artefacto de política entrenado para una competición concreta, y la ausencia de model card, licencia y métricas publicadas limita seriamente su evaluación.
+## Especificaciones técnicas
 
-No se dispone de información sobre arquitectura, número de parámetros, ventana de contexto, cuantizaciones ni resultados de benchmarks. El acceso está restringido (gated) y el idioma declarado es únicamente inglés.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica segun la informacion disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles, segun metadatos) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 4,2 GB; la etiqueta docker sugiere empaquetado en contenedor) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
-
-No hay información pública sobre la arquitectura del modelo: ni tipo de red, ni número de parámetros, ni mecanismo de atención o de fusión multimodal. El repo no incluye model card descriptiva. Por los tags y el pipeline (`robotics`), se trata de una política de control para agentes encarnados, probablemente condicionada por observaciones del entorno y entrenada sobre el dataset `sgeaichallenge/ecm2027_sim_data`.
-
-No se han publicado detalles de datos de entrenamiento (número de tokens, número de episodios, composición del dataset) ni de métodos de ajuste (RL, imitación, DPO, RLHF). Tampoco se documenta ninguna innovación técnica (decodificación especulativa, atención lineal, etc.).
+No se ha publicado información sobre la arquitectura de la política en los metadatos disponibles. Los tags (`robotics`, `embodied-ai`, `docker`) indican que se trata de un modelo orientado a control robótico o agente encarnado empacado para su ejecución en contenedor Docker, pero no se especifica si es un transformer, una política de difusión, una red de comportamiento (behavior cloning) u otra familia. Tampoco consta el número de parámetros, la composición del dataset ni si se usaron métodos de RL/RLHF/DPO. La fuente de datos declarada, `sgeaichallenge/ecm2027_sim_data`, sugiere entrenamiento con datos de simulación de la competición ECM2027, si bien no hay detalle sobre el volumen de tokens, trayectorias o la composición exacta. No consta ninguna innovación técnica específica (como decodificación especulativa, atención linear u otros) en la información proporcionada.
 
 ## Capacidades
-
-- Control robótico en simulación: generación de acciones a partir de observaciones del entorno, orientada a la tarea de la competición ECM 2027.
-- Agentes encarnados: los tags `embodied-ai` y `robotics` indican soporte para despliegue como política de un agente físico o simulado.
-- Despliegue en contenedor: la etiqueta `docker` sugiere que el modelo se distribuye o ejecuta dentro de una imagen de Docker.
-- Idioma inglés en los metadatos del repositorio (no consta que el modelo procese lenguaje natural).
-- Soporte de tool calling / function calling, agentes multi-paso en lenguaje natural, razonamiento matemático, visión genérica, thinking mode y audio: no disponible.
-- Multilingüismo: no disponible (sólo `en` declarado).
+- Ejecución de una política robótica (pipeline: `robotics`), orientada a entornos de agente encarnado (tag `embodied-ai`).
+- Distribución mediante Docker (tag `docker`), lo que facilita el despliegue en contenedores como artefacto de inferencia.
+- El idioma declarado en los metadatos es únicamente inglés (`en`), aunque al ser una política robótica las interacciones textuales son presumiblemente limitadas.
+- No consta soporte de tool calling, function calling, razonamiento multi-paso, capacidades multimodales de visión/audio ni modo de razonamiento explícito en la información disponible.
+- No disponible información sobre control de movimiento, planificación jerárquica ni capacidades específicas de manipulación o navegación más allá del dominio implícito de la competición.
 
 ## Casos de uso
-
-- Competición ECM 2027: uso directo como política del participante en el simulador del reto, cargando los pesos y conectándolos al entorno de simulación provisto por la organización.
-- Evaluación en entorno dockerizado: reproducir el entorno de ejecución mediante la imagen Docker asociada, útil para validar resultados de forma consistente entre máquinas.
-- Generación de datos sintéticos de control: ejecutar la política en el simulador para recolectar trayectorias adicionales y entrenar otras políticas o ampliar `ecm2027_sim_data`.
-- Comparativa de políticas: usar el modelo como línea base frente a otras políticas del reto, siempre que se disponga de la métrica oficial de la competición.
-- Investigación en agentes encarnados con datos de simulación: analizar el comportamiento de la política en distintos escenarios del simulador para estudiar robustez y fallos.
-- Despliegue en pipelines de evaluación automática: integrar el contenedor en sistemas de CI/experimentos para ejecutar episodios de prueba de forma reproducible.
+- **Evaluación dentro del desafío ECM2027**: el modelo está etiquetado a la competición `sgeaichallenge/ecm2027_sim_data`, por lo que el uso más directo es participar en esa competición ejecutando la política dentro del entorno simulado previsto por los organizadores.
+- **Reproducción de experimentos de robótica simulada**: mediante el contenedor Docker publicado, un equipo puede desplegar la política de forma reproducible en el mismo entorno que otros participantes y comparar resultados.
+- **Punto de partida para fine-tuning en embodied AI**: dado que el checkpoint se publica con tag `embodied-ai`, puede servir como base para ajustar una política a tareas específicas de manipulación o navegación en simulación antes de trasladarla a hardware.
+- **Benchmarking de políticas robóticas**: sirve como referencia a la que comparar otras políticas en métricas de éxito de tarea del entorno ECM2027.
+- **Integración en pipelines de simulación automatizada**: la componente Docker permite incorporar la política a suites de evaluación automática, con ejecución aislada y reproducible en clúster.
+- **Demostración de agentes encarnados en contenedor**: útil para montar demos de agentes robóticos autónomos dentro de infraestructura cloud, sin requerir instalación manual de dependencias.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. El tamaño del repositorio (4,2 GB) sugiere que los pesos caben en una GPU consumer de gama alta (16–24 GB) en precisión nativa, pero no se puede confirmar sin conocer formato y precisión.
-- GPU recomendadas: no disponible. Al desconocerse la arquitectura y el tamaño de entrada, no es posible indicar A100, H100, RTX 4090 u otras.
-- Cabe en consumer GPU: probable por tamaño de repo, no confirmado.
-- Opciones de despliegue: contenedor Docker (según la etiqueta `docker`); vLLM, llama.cpp, Ollama y TGI no están documentados ni se esperan para una política robótica.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible (no consta el número de parámetros del modelo).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable con los datos disponibles; el tamaño del repositorio es de 8,4 GB, lo que da una referencia aproximada del espacio en disco necesario para el checkpoint descargado, pero no equivale a la VRAM de inferencia.
+- Opciones de despliegue: Docker (tag explícito `docker` en los metadatos); no consta integración específica con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
-No se han identificado modelos comparables en la información proporcionada (políticas específicas del reto ECM 2027 con datos de simulación equivalentes).
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| JS1126/ecm2027-policy-v140t | no disponible | no disponible | no disponible | no disponible | gated en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se ha identificado en la información proporcionada ningún modelo comparable con el que contrastar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
-
-- Ausencia de model card: no hay documentación sobre arquitectura, entrenamiento, entradas/salidas esperadas ni formato de observaciones; usarlo requiere inspeccionar los ficheros del repositorio y el código del reto.
-- Licencia no disponible: no se autoriza explícitamente ningún uso, incluido el comercial, ni la redistribución de pesos o del contenedor.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo; esto también implica que el autor puede aplicar condiciones adicionales no publicadas.
-- Idiomas: sólo inglés declarado; no hay evidencia de soporte multilingüe.
-- Especialización: el modelo está orientado al simulador `ecm2027_sim_data`; su transferencia a robots reales u otros entornos no está documentada y probablemente sea limitada.
-- Riesgo de alucinación y sesgos: no disponible para una política de control, pero al no haber evaluación publicada no se puede descartar comportamiento errático o inseguro en el entorno.
-- Sin métricas: no se han publicado resultados de la competición ni de benchmarks, por lo que no hay base objetiva para valorar el rendimiento.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de uso o validación por la comunidad.
+- **Acceso restringido (gated)**: el repositorio exige aceptar condiciones en Hugging Face para poder descargarlo; automatizaciones de CI que no gestionen la aceptación de términos fallarán al intentar el acceso.
+- **Licencia no declarada**: en los metadatos `Licencia: no disponible`, lo que impide determinar si el uso comercial está permitido. Antes de cualquier uso productivo conviene contactar con el autor o verificar en la página del repo las condiciones reales.
+- **Documentación mínima**: no hay model card sustantiva con arquitectura, datos de entrenamiento ni rango de uso; el riesgo de aplicar la política fuera del entorno para el que fue entrenada (ECM2027) es alto.
+- **Idioma declarado: inglés**; no hay evidencia de soporte multilingüe.
+- **Riesgo de sobreajuste al simulador**: los datos declarados son de simulación (`ecm2027_sim_data`), por lo que el rendimiento en hardware real o en entornos distintos de la competición no está garantizado.
+- **Posible sesgo del dataset de competición**: depende completamente de la distribución de tareas y escenarios del dataset sgeaichallenge; escenarios no representados en esos datos quedarán fuera del dominio de la política.
+- **Fecha de publicación reciente**: creado el 30 de diciembre de 2026 y actualizado el 31 de diciembre de 2026, con 0 descargas en el momento de redactar la ficha; no hay evidencia comunitaria de uso en producción.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/JS1126/ecm2027-policy-v140t
-- Dataset de entrenamiento (referenciado en los tags): https://huggingface.co/datasets/sgeaichallenge/ecm2027_sim_data
-- Otros enlaces (paper, blog, repositorio de código, demo): no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/JS1126/ecm2027-policy-v140t
+- Dataset asociado (según tag): https://huggingface.co/datasets/sgeaichallenge/ecm2027_sim_data

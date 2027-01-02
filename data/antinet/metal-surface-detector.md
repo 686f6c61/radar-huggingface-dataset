@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Antinet/metal-surface-detector es un modelo de deteccion de objetos basado en RT-DETRv2-R18, afinado por Antinet sobre una version depurada del conjunto de datos CR7-DET para localizar siete tipos de defectos superficiales en chapa de acero laminada en frio (inclusion, abolladura, mancha de aceite, picadura, agujero de punzonado, marca lineal y mancha macular). Devuelve cajas delimitadoras en pixeles junto con la clase y la puntuacion de confianza de cada deteccion.
+Antinet/metal-surface-detector es un modelo de deteccion de objetos basado en RT-DETRv2-R18, ajustado por el usuario Antinet a partir del checkpoint PekingU/rtdetr_v2_r18vd. Su tarea es localizar y clasificar siete tipos de defectos superficiales en imagenes de camara de chapa de acero laminada en frio: inclusion, dent, oil spot, pit, punching hole, linear mark y macular spot. El problema que aborda es la inspeccion automatica de superficies metalicas en entornos industriales, donde la revision manual es lenta y propensa a errores.
 
-El modelo surge de la necesidad de automatizar la inspeccion visual en lineas de produccion siderurgica, un proceso tradicionalmente manual y propenso a fatiga. Con 20,1 millones de parametros y un tamanio de repositorio de 0,1 GB, es lo bastante ligero para desplegarse en hardware industrial modesto, aunque su primera version no esta pensada para sustituir al inspector humano: sobre 761 tiras de prueba no vistas durante el entrenamiento detecta el 83% de los defectos marcados y el 88% de sus detecciones son correctas.
+El modelo se entrena sobre una version depurada del dataset CR7-DET (4.140 imagenes originales de una acero en China), reorganizada en 4.203 tiras de 400 x 128 pixeles: 2.936 de entrenamiento, 506 de validacion y 761 de test. Con aproximadamente 20,1 millones de parametros y pesos en safetensors, es un modelo ligero orientado a inferencia en produccion o en equipos de inspeccion. Su relevancia actual radica en que demuestra un flujo de trabajo completo de curacion de datos (eliminacion de duplicados espejados, separacion de cajas multiples y agrupacion de imagenes similares para evitar fuga de datos) aplicado a un caso industrial concreto, con metricas honestas y limitaciones documentadas de forma explicita.
 
-Su publicacion es reciente (diciembre de 2026) y cuenta por ahora con cero descargas y cero likes en el Hub. La relevancia practica reside en que ofrece un punto de partida abierto (licencia Apache 2.0) para inspeccion industrial con deteccion en tiempo real, aunque con advertencias explicitas sobre generalizacion a otras acerias, camaras e iluminacion.
+La segunda version, publicada a finales de 2026, mejora la AP50 media de 0,891 a 0,913 sobre el mismo conjunto de test y detecta el 85% de los defectos marcados con un 88% de precision en sus marcas, aunque el propio autor advierte de que no sustituye a un inspector humano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RT-DETRv2 con backbone ResNet-18 (rtdetr_v2_r18vd) |
-| Parametros totales | 20.115.984 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision; entrada de imagen redimensionada a 800 x 256) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | No disponible (modelo de vision independiente del idioma) |
+| Arquitectura | RT-DETRv2 (detector de objetos transformer-based, real-time DETR), backbone R18 (ResNet-18) segun el modelo base PekingU/rtdetr_v2_r18vd |
+| Parametros totales | 20.115.984 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision); resolucion de entrada 1216 x 384 pixeles |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, sin componente de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura RT-DETRv2 (Real-Time Detection Transformer v2), un detector de objetos end-to-end basado en transformer que prescinde de NMS (Non-Maximum Suppression) y de anclas. El backbone es ResNet-18 en la variante rtdetr_v2_r18vd de PekingU. El modelo fue afinado partiendo de los pesos preentrenados de PekingU/rtdetr_v2_r18vd.
+El modelo es un RT-DETRv2-R18: un detector de objetos de tipo DETR en tiempo real que combina un backbone convolucional ResNet-18 con un decoder transformer para predecir cajas y clases sin necesidad de anchors ni supresion no maxima. El checkpoint base es PekingU/rtdetr_v2_r18vd y el ajuste fino lo realiza Antinet para la tarea de deteccion de defectos en acero laminado en frio. La entrada se redimensiona a 1216 x 384 pixeles (frente a 800 x 256 en la primera version), y las cajas se devuelven en coordenadas de pixel (izquierda, arriba, derecha, abajo).
 
-El entrenamiento se realizo sobre una version depurada del dataset CR7-DET (Shengquan Jiang y Xiaoyu Wang, CC BY 4.0), que contiene 4.140 imagenes de una empresa siderurgica en China. Se aplicaron dos tratamientos clave: eliminacion de copias espejadas (en aproximadamente el 92% de las imagenes solo la franja central de 128 de 400 filas es real, lo que duplicaba o triplicaba las anotaciones) y agrupacion de imagenes visualmente similares por textura para evitar fugas entre particiones de entrenamiento y prueba. El conjunto resultante tiene 4.203 tiras: 2.936 para entrenamiento, 506 para validacion (seleccion de ronda y umbral) y 761 para prueba. El modelo se entreno durante 8 rondas, siendo la ronda 5 la mejor en validacion. Todas las tiras de entrenamiento contienen al menos un defecto marcado, por lo que no se midieron falsos positivos sobre acero limpio.
+El entrenamiento parte del dataset CR7-DET (4.140 imagenes, licencia CC BY 4.0, de Shengquan Jiang y Xiaoyu Wang), pero con una curacion previa relevante: se eliminan copias espejadas (en aproximadamente el 92% de las imagenes solo las 128 filas centrales de 400 son reales, con el resto repetido invertido), se separan en cajas independientes los focos que antes compartian una misma marca (con umbral de 6 pixeles limpios entre focos y un maximo de 12 piezas por marca) y se agrupan imagenes de la misma pieza de acero por similitud de textura para evitar fuga entre particiones. El resultado son 4.203 tiras: 2.936 de entrenamiento, 506 de validacion y 761 de test. Se entrenaron 8 rondas y se eligio la ultima, la mejor en validacion. No se documenta uso de RLHF ni DPO, lo cual es coherente con un modelo de deteccion.
 
 ## Capacidades
 
-- Deteccion y localizacion de siete clases de defectos superficiales en acero laminado en frio: inclusion, dent, oil spot, pit, punching hole, linear mark y macular spot.
-- Salida de cajas delimitadoras en pixeles (esquinas izquierda, superior, derecha e inferior), etiqueta de clase y puntuacion de confianza.
-- Inferencia end-to-end con RT-DETRv2: no requiere NMS ni postprocesado de anclas.
-- Integracion directa con transformers (RTDetrV2ForObjectDetection y AutoImageProcessor) y con endpoints compatibles del Hub.
-- Funciona con imagenes RGB de cualquier tamanio: el procesador redimensiona a 800 x 256, por lo que se recomienda recortar en tiras de 400 x 128 a escala similar.
-- No dispone de capacidades de generacion de texto, razonamiento simbolico, tool calling, agentes, vision general, audio ni multilingueismo: es un detector especifico de dominio.
+- Deteccion de objetos en imagenes: localiza y clasifica siete clases de defectos superficiales en chapa de acero laminada en frio (inclusion, dent, oil spot, pit, punching hole, linear mark, macular spot).
+- Localizacion precisa mediante cajas delimitadoras en coordenadas de pixel, con puntuacion de confianza por deteccion.
+- Umbral de confianza configurable en postprocesado (el autor recomienda 0,55, elegido sobre validacion).
+- Inferencia con `transformers` usando `AutoImageProcessor` y `RTDetrV2ForObjectDetection`.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, capacidad de agentes ni soporte multilingue documentado.
 
 ## Casos de uso
 
-- Inspeccion asistida en linea de laminacion: captura de imagenes de la chapa y ejecucion del modelo sobre tiras de 400 x 128 para mostrar al operario las cajas defectuosas con su clase y confianza (umbral recomendado 0,55). Adecuado por su baja huella de 20,1 millones de parametros y su capacidad de tiempo real.
-- Pre-clasificacion de bobinas en almacen: analisis de fotografias de chapa almacenada para priorizar cuales requieren revision humana antes de envio, aprovechando la alta sensibilidad en punching hole (AP50 de 1,000) y dent (0,972).
-- Control estadistico de calidad: registro agregado de detecciones por clase y confianza para alimentar paneles de defectos por turno y detectar derivas del proceso de laminado.
-- Generacion de datasets de reentrenamiento: uso del modelo como etiquetador preliminar sobre imagenes nuevas de la propia planta y revision humana posterior, acelerando la creacion de conjuntos adaptados a otra aceria.
-- Integracion en pipelines de vision industrial: carga mediante transformers en servidores con GPU y publicacion de detecciones a sistemas MES/SCADA para bloquear o marcar tiras ante clases criticas para la linea.
-- Investigacion academica en inspeccion superficial: punto de partida abierto (Apache 2.0) para comparativas de detectores transformer en dominios industriales y para estudiar tecnicas de muestreo agrupado por similitud.
-- Soporte a auditoria posterior: analisis offline de archivos fotograficos historicos para medir la prevalencia de cada tipo de defecto en periodos concretos.
+- Inspeccion asistida de chapa en linea de produccion: el modelo analiza tiras de 400 x 128 pixeles de la camara de linea y marca las zonas sospechosas para que un operario las revise, con el umbral de 0,55 calibrado por el autor y un 85% de deteccion de defectos marcados.
+- Preliminar en control de calidad: filtrar imagenes de bobina antes de la revision humana, priorizando las que contienen inclusiones, pits o marcas lineales, las clases con mayor tasa de fallo, para reducir el tiempo de inspeccion.
+- Monitorizacion de defectos recurrentes por bobina: al acumular detecciones por clase y posicion en tiras consecutivas se pueden identificar patrones de desgaste de rodillos o problemas de refrigeracion, aunque el dataset no etiqueta la bobina de origen.
+- Integracion en pipelines de vision industrial: el modelo se carga con `transformers` y se ejecuta en lotes de tiras, lo que permite incrustarlo en un sistema de adquisicion existente con PyTorch y procesar imagenes de 1216 x 384 en unos 0,12 s por imagen en un Apple M4.
+- Prototipado rapido de sistemas de inspeccion: al ser un ajuste de RT-DETRv2-R18 con 20,1 millones de parametros y licencia Apache 2.0, sirve como linea base reproducible para comparar con otros detectores antes de invertir en datos propios.
+- Investigacion en deteccion de defectos superficiales: el modelo y su documentacion de curacion de datos (eliminacion de espejados, separacion de cajas, agrupacion por textura) constituyen una referencia metodologica para evitar fuga de datos en datasets industriales.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 761 tiras de prueba no utilizadas en entrenamiento ni en seleccion de hiperparametros. Un defecto se considera detectado si la clase es correcta, las cajas se solapan al menos el 50% y la puntuacion es al menos 0,55.
+Resultados sobre 761 tiras de test no usadas en entrenamiento ni en seleccion. Un defecto cuenta como detectado si la clase es correcta, las cajas se solapan al menos al 50% y la puntuacion es al menos 0,55.
 
-| Defecto | En prueba | Detectados | Fallados | Incorrectos | AP50 |
-|---|---:|---:|---:|---:|---:|
-| inclusion | 148 | 102 | 46 | 19 | 0.804 |
-| dent | 108 | 104 | 4 | 2 | 0.972 |
-| oil spot | 174 | 149 | 25 | 38 | 0.913 |
-| pit | 125 | 88 | 37 | 26 | 0.796 |
-| punching hole | 109 | 109 | 0 | 1 | 1.000 |
-| linear mark | 188 | 147 | 41 | 25 | 0.891 |
-| macular spot | 139 | 128 | 11 | 7 | 0.970 |
-| Total | 991 | 827 | 164 | 118 | 0.907 |
+| Defecto | En test | Detectados | Perdidos | Erroneos | AP50 | AP50 v1 |
+|---|---:|---:|---:|---:|---:|---:|
+| inclusion | 172 | 123 | 49 | 27 | 0,770 | 0,715 |
+| dent | 108 | 103 | 5 | 3 | 0,970 | 0,972 |
+| oil spot | 203 | 179 | 24 | 29 | 0,942 | 0,869 |
+| pit | 128 | 103 | 25 | 26 | 0,848 | 0,823 |
+| punching hole | 109 | 109 | 0 | 2 | 1,000 | 1,000 |
+| linear mark | 188 | 147 | 41 | 24 | 0,897 | 0,891 |
+| macular spot | 139 | 128 | 11 | 6 | 0,966 | 0,970 |
+| **Total** | **1.047** | **892** | **155** | **117** | **0,913** | **0,891** |
 
-Metricas globales: tasa de deteccion del 83% (intervalo de confianza del 95%: 80%-87%), precision del 88% de las detecciones emitidas, y AP50 medio de 0,907 (IC 95%: 0,880-0,934). Los intervalos se obtuvieron mediante remuestreo de grupos de imagenes visualmente similares. El autor advierte que estas cifras no son comparables con articulos que emplean las imagenes originales sin depurar.
+Metricas agregadas: 85% de defectos detectados (intervalo de confianza del 95%: 81% a 89%), 88% de marcas correctas, AP50 media de 0,913 (IC 95%: 0,885 a 0,937). La mejora de AP50 media frente a la primera version tiene un IC 95% de 0,006 a 0,037. La primera version, evaluada con las marcas originales de CR7-DET, obtuvo 0,907, cifra no comparable con la actual porque las anotaciones cambiaron. En validacion: 0,856 para la v1, 0,875 solo con la resolucion mayor y 0,895 con resolucion mayor y cajas nuevas. No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K u otros benchmarks generales, al no ser aplicables a un modelo de deteccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se proporciona dato explicito; con 20,1 millones de parametros en fp32 el peso ronda los 80 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer con unos pocos GB de VRAM.
-- GPU recomendadas: cualquier NVIDIA consumer moderna (GTX 1660, RTX 2060 en adelante, RTX 4090, RTX 5090) o GPU de datacenter (A100, H100, L40S) para mayor throughput; el modelo es lo bastante pequeno para CPU en modo offline.
-- Cabe en GPU consumer: si, en practicamente todas las GPU actuales; incluso en CPU es viable para procesamiento por lotes no critico en tiempo.
-- Opciones de despliegue: transformers (RTDetrV2ForObjectDetection) con PyTorch; exportacion y servidores compatibles con endpoints del Hub. No se menciona soporte especifico de vLLM, llama.cpp, Ollama ni TGI para detectores de objetos en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 20,1 millones de parametros en fp32 (unos 80 MB de pesos) mas activaciones a 1216 x 384, cabe holgadamente en GPUs de consumo de 8 GB o menos.
+- GPU recomendadas: no disponibles en la documentacion; por tamano, cualquier GPU con al menos 8 GB de VRAM es suficiente (RTX 3060, RTX 4070, RTX 4090), y tambien A100 o H100 para despliegues por lotes a gran escala.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 8 GB o mas, aunque el autor no publica mediciones de VRAM.
+- Opciones de despliegue: `transformers` con PyTorch (documentado en la model card); endpoints de Hugging Face (`endpoints_compatible`); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un detector de objetos de este tipo.
+- Latencia: aproximadamente 0,12 s por imagen en el procesador de un Apple M4 (frente a 0,06 s de la primera version a 800 x 256). No se publica throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto / entrada | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|---|
-| Antinet/metal-surface-detector | RT-DETRv2-R18 | 20.115.984 | Entrada 800 x 256 (tiras 400 x 128 recomendadas) | Apache 2.0 | Hugging Face (0 descargas) | AP50 medio 0,907 en 7 clases de defectos en acero |
-| PekingU/rtdetr_v2_r18vd | RT-DETRv2-R18 | No disponible en la informacion | Entrada similar | No disponible | Hugging Face | Referencia COCO del backbone base; no evaluado en defectos de acero |
-| Otros detectores de defectos en acero (familia CR7-DET) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Entrada | AP50 (test) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Antinet/metal-surface-detector (v2) | 20,1 M | 1216 x 384 | 0,913 (CR7-DET depurado) | Apache 2.0 | Hugging Face |
+| Antinet/metal-surface-detector v1 (revision 7146c5d8) | no disponible | 800 x 256 | 0,907 (CR7-DET original); 0,856 en validacion v2 | Apache 2.0 | Hugging Face |
+| PekingU/rtdetr_v2_r18vd (modelo base) | no disponible | no disponible | no disponible para esta tarea (COCO) | no disponible | Hugging Face |
 
-No se dispone de datos publicados de otros detectores especializados en las mismas siete clases de defectos superficiales de acero laminado en frio en la informacion proporcionada.
+No se dispone de resultados publicados de otros detectores de defectos de acero comparables en la informacion proporcionada; las cifras de AP50 del modelo y de su version anterior no son directamente comparables con trabajos que usen las anotaciones originales de CR7-DET.
 
 ## Limitaciones y advertencias
 
-- Clases mas debiles: picaduras (pit, AP50 0,796) e inclusiones (0,804), en parte porque los defectos miden a menudo solo 15-20 pixeles de ancho.
-- No se ha medido la tasa de falsos positivos sobre acero limpio, porque todas las tiras de entrenamiento contienen al menos un defecto marcado.
-- El dataset original no indica a que bobina pertenece cada imagen; imagenes de la misma bobina pueden estar en entrenamiento y prueba, por lo que cabe esperar rendimiento inferior en bobinas nuevas.
-- Todos los datos de entrenamiento provienen de una unica empresa siderurgica china: otras acerias, camaras, iluminacion y metales no han sido probados. Se recomienda validar con imagenes propias antes de desplegar.
-- Algunas imagenes contienen defectos no anotados, de modo que parte de los 118 hallazgos "incorrectos" podrian ser defectos reales.
-- Los agujeros de punzonado pueden ser parte normal del proceso: cada linea debe decidir que clases generan alarma.
-- El umbral de 0,55 se selecciono sobre imagenes de validacion y puede no ser optimo para otras condiciones de captura.
-- Uso comercial permitido por la licencia Apache 2.0, pero el modelo es de primera version y su autor lo plantea explicitamente como apoyo al inspector humano, no como sustituto.
-- No hay disponibilidad de datos sobre sesgos adicionales, comportamiento en idiomas ni cuantizaciones verificadas.
+- Inclusion y pit son las clases mas debiles (AP50 de 0,770 y 0,848 respectivamente); ambos defectos suelen medir solo entre 15 y 20 pixeles de ancho.
+- El dataset no indica de que bobina de acero proviene cada imagen, por lo que imagenes de una misma bobina pueden aparecer en entrenamiento y test; se esperan puntuaciones inferiores en bobinas nuevas.
+- Todas las imagenes provienen de una unica empresa; no se han probado otras acerias, camaras, iluminaciones ni metales. Es imprescindible validar el modelo con imagenes propias antes de usarlo.
+- Cada tira contiene al menos un defecto marcado, de modo que las tasas de falsos positivos sobre acero limpio no se han medido.
+- El modelo se pierde aproximadamente 15 de cada 100 defectos marcados y el 12% de sus marcas son erroneas; el autor indica que puede apoyar a un inspector, no sustituirlo.
+- Algunas imagenes muestran un segundo tipo de defecto sin marcar, por lo que parte de los falsos positivos registrados podrian ser defectos reales.
+- Las cajas deben generarse sobre tiras de 400 x 128 pixeles a una escala similar, dado que el modelo redimensiona toda entrada a 1216 x 384.
+- Los resultados no son comparables con papers que usen las imagenes originales de CR7-DET sin la curacion aplicada.
+- La licencia Apache 2.0 permite uso comercial, pero el dataset CR7-DET se distribuye bajo CC BY 4.0, que exige atribucion; no se incluyen imagenes del dataset en el repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Antinet/metal-surface-detector
+- Dataset CR7-DET (DOI): https://doi.org/10.5281/zenodo.14264153
+- Licencia del dataset CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 - Modelo base: https://huggingface.co/PekingU/rtdetr_v2_r18vd
-- Dataset CR7-DET (Zenodo): https://doi.org/10.5281/zenodo.14264153
-- Licencia CC BY 4.0 del dataset: https://creativecommons.org/licenses/by/4.0/
-- Licencia del modelo (Apache 2.0): https://www.apache.org/licenses/LICENSE-2.0
+- Revision de la primera version: `7146c5d83b7bd724b8b9e047f9a372173e8a747d` (disponible en el mismo repositorio mediante `revision=` en `from_pretrained`)

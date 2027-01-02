@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "collapse-666/ClassicalChinese-v3-GGUF",
+  "slug": "collapse-666-classicalchinese-v3-gguf",
+  "author": "collapse-666",
+  "url": "https://huggingface.co/collapse-666/ClassicalChinese-v3-GGUF",
+  "created_at": "2027-01-01T23:30:44.000Z",
+  "updated_at": "2027-01-01T23:30:48.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "classical-chinese",
+    "文言文",
+    "繁體中文",
+    "簡體中文",
+    "Muse-Glimmer",
+    "nvfp4",
+    "zh",
+    "license:agpl-3.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 247790592,
+  "parameters_human": "247.8M",
+  "storage_bytes": 1548045504,
+  "storage_human": "1.5 GB",
+  "context_length": 512,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,117 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Octane-4.0 es una cuantizacion no oficial del modelo Qwen/Qwen4-35B-A3B de Alibaba, producida por SkootrAI mediante su pipeline "Skootr Refinery" y empaquetada en el formato de pesos `.2sw` propietario del motor de inferencia 2stroke. El modelo base es un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, disenado para generacion de texto y tareas multimodales de imagen a texto.
+Qwen4-35B-A3B-Octane-4.0 es una cuantización no oficial del modelo MoE Qwen/Qwen4-35B-A3B, producida por Skootr Refinery y empaquetada en el formato de pesos `.2sw` para el motor de inferencia 2stroke. Reduce el checkpoint original de 113,65 GB en BF16 a 38,44 GB (35,80 GiB) mediante una combinación de cuantización variable de expertos MoE (~4,0 bpw), capas de atención en Q8_0 e INT6 para la tabla PLE de embeddings n-grama.
 
-La relevancia de esta ficha radica en que reduce el peso del modelo de 113,65 GB en BF16 a 38,44 GB (35,80 GiB) aplicando cuantizacion mixta: 4 bits (`kOctane`) para los expertos dispersos, 8 bits (`Q8_0`) para atencion, atencion lineal, expertos compartidos y cabezal de salida, y 6 bits (`INT6`) para la tabla de embeddings por capa (PLE). Ademas, incluye la torre de vision en BF16 y un borrador especulativo MTP de una capa.
+El modelo mantiene arquitectura MoE con 256 expertos y top-8 activos, e incorpora torre de visión en BF16 y un borrador especulativo MTP de una capa. Es relevante porque permite ejecutar un modelo de 35B con activación de ~3B en GPUs de 32-96 GB (o incluso en memoria unificada de 64-128 GB), con cifras de fidelidad frente a BF16 del 96,17 % medias y throughput decodificado de hasta 533,7 tok/s agregados en RTX PRO 6000 Blackwell.
 
-El punto critico para evaluar este artefacto es que **no es un checkpoint GGUF, Safetensors ni MLX**: solo se ejecuta en el motor 2stroke. Esto limita su portabilidad frente a otras cuantizaciones del mismo modelo base.
+Es una build multimodal (image-text-to-text) con licencia Apache 2.0, sin afiliación con Alibaba Cloud ni el equipo de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal, expertos compartidos, Hyper-Connections y tabla de embeddings por capa (PLE); torre de vision BF16 y borrador especulativo MTP de 1 capa |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (top-8 de 256 expertos) |
-| Longitud de contexto | No disponible de forma explicita; se reportan pruebas de prefill hasta `pp32768` con prefilling disperso QSA |
-| Tipos de cuantizacion | Mixta: 4-bit `kOctane` (expertos MoE), 8-bit `Q8_0` (atencion, atencion lineal, expertos compartidos, cabezal de salida, Hyper-Connections, embeddings de token), 6-bit `INT6` (tabla PLE n-gram), BF16 (torre de vision) |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B), con Linear Attention, Hyper-Connections y tabla PLE n-grama |
+| Parametros totales | 35B (según nombre del modelo; cifra exacta no disponible en la ficha) |
+| Parametros activos | ~3B (A3B en el nombre; cifra exacta no disponible) |
+| Longitud de contexto | No disponible (se prueban prefills hasta 32.768 tokens con QSA) |
+| Tipos de cuantizacion | Expertos MoE ~4,0 bpw variable (Octane 4.0), atención/shared experts/head Q8_0, embeddings Q8_0, PLE INT6, visión BF16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.2sw` (exclusivo del motor 2stroke; no compatible con GGUF, Safetensors ni MLX) |
-
-Datos adicionales del artefacto: 1.683 tensores, 38,44 GB / 35,80 GiB totales, desglose de 17,86 GiB de pesos activos de texto en GPU, 15,50 GiB de tabla PLE n-gram y ~2,44 GiB entre torre de vision y borrador MTP. SHA-256 del fichero: `07d6f2990465836c025498be3ed9eabe3273cb42f72048535393aa5fccc990d4`.
+| Formato de pesos | `.2sw` (exclusivo de 2stroke; no es GGUF, Safetensors ni MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 256 expertos por capa y enrutamiento top-8, lo que da 3B de parametros activos sobre 35B totales. La model card de esta cuantizacion indica ademas el uso de atencion lineal, expertos compartidos, Hyper-Connections y una tabla de embeddings por capa (Per-Layer Embedding, PLE) de tipo n-gram, que en esta build ocupa 15,50 GiB en precision INT6. La arquitectura incorpora tambien un mecanismo de prefilling disperso denominado QSA para contextos largos y un borrador especulativo MTP nativo de una capa.
+El modelo hereda la arquitectura del Qwen4-35B-A3B base: un transformer MoE con 256 expertos y top-8 activos, capas de atención lineal combinadas con atención estándar, Hyper-Connections y una tabla de Per-Layer Embedding (PLE) n-grama. La build añade una torre de visión en BF16 y un borrador especulativo MTP (Multi-Token Prediction) de una capa para decodificación especulativa.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si el modelo base fue entrenado con RLHF o DPO. La model card de esta ficha solo documenta el proceso de cuantizacion y su fidelidad respecto al BF16: QuantMark del 96,17 % con una divergencia KL de 0,03903. No se detalla el procedimiento de calibracion empleado por Skootr Refinery.
+La cuantización Octane 4.0 aplica precisión variable (~4,0 bpw) sobre los expertos MoE y mantiene Q8_0 en las partes sensibles (atención, expertos compartidos, cabeza de salida, embeddings). No se proporciona información detallada sobre los datos de entrenamiento del modelo base (tokens, composición, fases RLHF/DPO) en la información disponible; esta ficha se limita a describir la build cuantizada.
+
+La fidelidad frente a la referencia BF16 se evalúa con QuantMark sobre 70 prompts y 72.743 tokens puntuados, con una macro fidelidad del 96,17 % (KL medio 0,03903) y una tasa de acuerdo top-1 del 91,52 %.
 
 ## Capacidades
 
-- Generacion de texto y procesamiento multimodal de imagen a texto (pipeline `image-text-to-text`).
-- Razonamiento con modo de razonamiento activado por defecto en los benchmarks de rendimiento reportados.
-- Codigo y matematicas: el autor etiqueta el modelo base como Qwen4, pero **no se documenta explicitamente** el rendimiento en generacion de codigo o matematicas en esta ficha.
-- Soporte de tool calling y function calling: no documentado explicitamente en la informacion disponible.
-- Agentes y razonamiento multi-paso: no documentado explicitamente.
-- Capacidades multilingues: no documentadas; el campo de idiomas aparece como "no disponible".
-- Decodificacion especulativa nativa mediante borrador MTP de una capa incluido en el paquete.
-- Prefilling disperso QSA para contextos largos (hasta `pp32768` medido).
-- Servidor compatible con la API de OpenAI (`/v1`) a traves de 2stroke, con interfaz web de chat integrada.
+- Generación de texto y razonamiento (estado de razonamiento activado por defecto en las pruebas de rendimiento).
+- Procesamiento de imagen y texto (pipeline image-text-to-text, con torre de visión incluida en BF16).
+- Generación de código (dominio Code evaluado en QuantMark con fidelidad del 97,16 %).
+- Capacidad agéntica: dominio Agentic evaluado con fidelidad del 97,35 %, orientado a flujos multi-paso.
+- Sesiones multiturno: dominio Multi-turn Sessions evaluado (fidelidad del 87,47 %, el más degradado de los evaluados).
+- Multilingüe: dominio evaluado (fidelidad del 95,66 %); lista de idiomas no disponible.
+- Decodificación especulativa nativa mediante borrador MTP de una capa.
+- Atención dispersa QSA en prefills largos (evaluado hasta 32.768 tokens).
+- Compatibilidad con clientes OpenAI a través del servidor `2stroke serve` (endpoint `http://127.0.0.1:8080/v1`, `model: qwen4-35b-a3b`).
 
 ## Casos de uso
 
-- **Despliegue local multimodal en estacion de trabajo con GPU de 32-96 GB**: el modelo cabe en una GPU AMD Radeon AI PRO R9700 (32 GB) o NVIDIA RTX PRO 6000 Blackwell (96 GB) con el motor 2stroke, lo que permite ejecutar un MoE de 35B en hardware profesional de una sola tarjeta y procesar imagenes y texto en el mismo pipeline.
-- **Procesamiento de documentos largos con imagenes**: el soporte de QSA con prefilling disperso mantiene el throughput de prefill casi plano entre 4K y 32K tokens (19.428 tok/s a `pp4096` y 19.416 tok/s a `pp32768` en RTX PRO 6000 Blackwell), lo que lo hace adecuado para extraer informacion de informes, facturas o capturas de pantalla con contexto extenso.
-- **Asistente de chat autohospedado con API compatible con OpenAI**: el comando `2stroke serve` expone `http://127.0.0.1:8080/v1` con `"model": "qwen4-35b-a3b"`, de modo que cualquier cliente compatible puede integrarse sin cambios de codigo, lo que simplifica migraciones desde APIs en la nube.
-- **Atencion al cliente con contexto multi-turno en entornos con hardware unificado**: en Apple M1 Ultra (64 GB) o AMD Strix Halo iGPU el modelo arranca con decodificacion de 64,6 y 51,5 tok/s respectivamente, suficiente para conversaciones interactivas sin depender de GPU dedicada.
-- **Inferencia por lotes en agregado o servidor**: con configuracion `4s / 8s` el throughput agregado alcanza 467,6-533,7 tok/s en RTX PRO 6000 Blackwell y 286,4-319,7 tok/s en R9700, lo que permite servir varios usuarios concurrentes con el mismo modelo sobre una unica tarjeta.
-- **Investigacion sobre cuantizacion e inferencia especulativa**: el paquete incluye borrador MTP y codigos de verificacion (`2stroke models verify`, `sha256sum`), util para reproducir experimentos de cuantizacion mixta y medir aceptacion del borrador especulativo frente a BF16.
-- **Prototipado offline en DGX Spark o hardware unificado con 128 GB**: el modelo cabe completamente en memoria unificada y ofrece 65,9 tok/s en decodificacion simple y hasta 223,4 tok/s agregados, un escenario util para entornos sin GPU dedicada de gran VRAM.
+- **Asistente multimodal en escritorio:** al combinar torre de visión en BF16 con el peso total de 38,44 GB y offload de la tabla PLE a RAM del sistema, puede ejecutarse en equipos con 64 GB de memoria unificada (Apple M1 Ultra arroja 73,5 tok/s en decodificación individual) para tareas de descripción de imágenes, OCR asistido y diálogo multiturno.
+- **Atención al cliente con contexto largo:** la arquitectura soporta prefills de hasta 32.768 tokens con QSA sin degradación de throughput (pp16384 = 19.523 tok/s y pp32768 = 19.416 tok/s en RTX PRO 6000 Blackwell), adecuado para hilos largos de conversación.
+- **Generación de código en pipelines CI/CD:** la fidelidad de cuantización en el dominio Code (97,16 %) y la compatibilidad con endpoints OpenAI permiten integrarlo en herramientas de revisión, generación de tests o resúmenes de PRs junto con clientes estándar.
+- **Agente de automatización multi-paso:** el dominio Agentic puntúa 97,35 % de fidelidad frente a BF16; con soporte de tool calling (heredado del modelo base Qwen4) se puede usar en flujos con invocación de herramientas.
+- **Análisis de documentos técnicos (syslogs, legales, científicos):** los holdout canaries puntúan 98,28 % (syslogs), 97,11 % (científico), 96,41 % (legal) y 96,28 % (literario), lo que respalda tareas de resumen y extracción en dominios largos y especializados.
+- **Servicio de inferencia en GPU de gama profesional:** con 17,86 GiB en GPU para pesos de texto activos y 15,50 GiB opcionalmente offloadables a RAM, encaja en tarjetas de 32 GB (Radeon AI PRO R9700: 125,3 tok/s) y 96 GB (RTX PRO 6000 Blackwell: 229,8 tok/s y hasta 533,7 tok/s agregados en batch 8).
+- **Despliegue embebido en hardware unificado (DGX Spark, Strix Halo):** el modelo con PLE en RAM y offload a disco está pensado para escenarios con memoria unificada de 128 GB; DGX Spark rinde 65,9 tok/s en decodificación individual y 223,4 tok/s agregados con batch 8.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Solo reporta una metrica de fidelidad de cuantizacion y mediciones de throughput del motor 2stroke.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica en su lugar métricas de fidelidad de cuantización (QuantMark) frente al modelo BF16:
 
-| Metrica | Valor |
-|---|---|
-| QuantMark (vs BF16) | 96,17 % |
-| Divergencia KL vs BF16 | 0,03903 |
-
-Rendimiento medido con `2stroke serve` (`temperature = 0`, KV cache `turbo4` de 4 bits, razonamiento por defecto, `--prefix-cache=false`; valores en tok/s):
-
-| Hardware | Prefill (512 / 2048 / 4096) | Decode 1s (plain) | Decode 1s (`--spec`) | Decode 4s / 8s (agg) |
-|---|---:|---:|---:|---:|
-| AMD Radeon AI PRO R9700 (`gfx1201`, 32 GB) | 4.649 / 7.794 / 8.245 | 125,3 | 162,4-172,0 | 286,4 / 319,7 |
-| AMD Strix Halo iGPU (`gfx1151`, unificado) | 1.152 / 1.458 / 1.482 | 51,5 | 69,4-70,4 | 118,5 / 148,2 |
-| Apple M1 Ultra (Metal, 64 GB unificados) | 487 / 604 / 566 | 64,6 | 59,5-63,7 | 102,4 / 106,2 |
-| NVIDIA DGX Spark (`GB10`, `sm_121`, 128 GB unificados) | 3.596 / 4.805 / 5.210 | 65,9 | 80,8-96,0 | 160,6 / 223,4 |
-| NVIDIA RTX PRO 6000 Blackwell (`sm_120`, 96 GB) | 10.724 / 18.748 / 19.428 | 229,8 | 253,8-327,0 | 467,6 / 533,7 |
-
-Prefill con contexto largo (QSA):
-
-| Hardware | `pp4096` | `pp16384` (QSA) | `pp32768` (QSA) |
+| Dominio | Fidelidad vs BF16 | KL medio | Tokens puntuados |
 |---|---:|---:|---:|
-| NVIDIA DGX Spark (`GB10`, `sm_121`) | 5.210 | 5.214 | 5.228 |
-| NVIDIA RTX PRO 6000 Blackwell (`sm_120`) | 19.428 | 19.523 | 19.416 |
+| Prose | 98,37 % | 0,01644 | 5.706 |
+| Reasoning | 98,16 % | 0,01862 | 4.248 |
+| Agentic | 97,35 % | 0,02690 | 3.235 |
+| Code | 97,16 % | 0,02884 | 2.359 |
+| Multilingual | 95,66 % | 0,04440 | 4.449 |
+| Multi-turn Sessions | 87,47 % | 0,13385 | 5.562 |
+| Canaries (syslogs / científico / legal / literario) | 98,28 / 97,11 / 96,41 / 96,28 % | 0,01736 - 0,03792 | 47.184 |
+| Global (macro) | 96,17 % | 0,03903 | 72.743 |
 
-Nota: el throughput de decodificacion especulativa varia segun la tarea y la tasa de aceptacion del borrador. Las cifras de RTX PRO 6000 Blackwell se midieron en una tarjeta Max-Q de 300 W.
+Métricas de throughput en 2stroke (`temperature=0`, KV cache `turbo4` 4-bit, prefijo sin cachear):
+
+| Hardware | Prefill (512 / 2048 / 4096) | Decode 1s plain | Decode 1s con spec | Decode 4s / 8s (agregado) |
+|---|---:|---:|---:|---:|
+| AMD Radeon AI PRO R9700 (32 GB) | 4.649 / 7.794 / 8.245 | 125,3 | 162,4-172,0 | 286,4 / 319,7 |
+| AMD Strix Halo iGPU (128 GB unif.) | 1.172 / 1.501 / 1.558 | 51,4 | 62,6-77,5 | 131,3 / 154,1 |
+| Apple M1 Ultra (64 GB unif.) | 731 / 912 / 801 | 73,5 | 95,2-98,8 | 145,4 / 173,3 |
+| NVIDIA DGX Spark GB10 (128 GB unif.) | 3.596 / 4.805 / 5.210 | 65,9 | 80,8-96,0 | 160,6 / 223,4 |
+| NVIDIA RTX PRO 6000 Blackwell (96 GB) | 10.724 / 18.748 / 19.428 | 229,8 | 253,8-327,0 | 467,6 / 533,7 |
 
 ## Requisitos de hardware
 
-- **VRAM/residentes**: el paquete completo ocupa 38,44 GB (35,80 GiB), pero el motor 2stroke gestiona la tabla PLE n-gram (15,50 GiB) de forma dinamica: la coloca en VRAM si cabe, en memoria RAM del sistema si no, y recurre a disco como ultimo recurso. Los pesos activos de texto en GPU son 17,86 GiB y el resto (~2,44 GiB) corresponde a torre de vision y borrador MTP.
-- **GPU probadas por el autor**: AMD Radeon AI PRO R9700 (32 GB), AMD Strix Halo iGPU, Apple M1 Ultra (64 GB unificados), NVIDIA DGX Spark (GB10, 128 GB unificados) y NVIDIA RTX PRO 6000 Blackwell (96 GB). No se reportan mediciones en RTX 4090, A100 ni H100.
-- **Cabida en GPU de consumo**: el autor no incluye pruebas en GPU de consumo tipo RTX 4090 (24 GB). Con 17,86 GiB de pesos activos mas el borrador MTP y la torre de vision, un modelo de 24 GB podria alojar los pesos activos pero la tabla PLE de 15,50 GiB tendria que residir en RAM o disco, lo que reducira el rendimiento; no hay datos medidos para confirmarlo.
-- **Opciones de despliegue**: exclusivamente el motor 2stroke (`2stroke pull`, `2stroke chat`, `2stroke serve`, `2stroke models verify`). Tambien se puede invocar `sha256sum` sobre el fichero. **No es compatible con vLLM, llama.cpp, Ollama, TGI, MLX ni transformers**, ya que el formato `.2sw` es propietario.
-- **Latencia y throughput**: ver la tabla de la seccion de benchmarks. En resumen, hasta 533,7 tok/s agregados en RTX PRO 6000 Blackwell y 229,8 tok/s de decodificacion simple; 319,7 tok/s agregados en R9700; 223,4 tok/s agregados en DGX Spark; 106,2 tok/s agregados en M1 Ultra.
+- VRAM: 17,86 GiB para los pesos de texto activos en GPU; la tabla PLE de 15,50 GiB se puede colocar en VRAM, RAM o disco según el gestor de 2stroke. Checkpoint total en disco: 38,44 GB (35,80 GiB).
+- GPU verificadas por el autor: AMD Radeon AI PRO R9700 (32 GB), AMD Strix Halo iGPU (128 GB unificada), Apple M1 Ultra (64 GB unificada), NVIDIA DGX Spark GB10 (128 GB unificada) y NVIDIA RTX PRO 6000 Blackwell (96 GB).
+- Cabe en GPU de consumo (32 GB, como la R9700) si la tabla PLE se offloadea a RAM; en GPUs de 24 GB no hay datos publicados que confirmen que quepa con el PLE en VRAM.
+- Despliegue: exclusivamente mediante el motor 2stroke (`2stroke pull`, `2stroke chat`, `2stroke serve`); expone API compatible con OpenAI en `/v1` y una interfaz web en `http://127.0.0.1:8080/`. No es compatible con llama.cpp, Ollama, vLLM ni TGI (formatos no soportados).
+- Latencia/throughput: ver tabla de benchmarks (por ejemplo, 229,8 tok/s en decodificación individual en RTX PRO 6000 Blackwell y 533,7 tok/s agregados a batch 8; 73,5 tok/s en Apple M1 Ultra).
+- Verificación de integridad: `2stroke models verify Qwen4-35B-A3B-Octane-4.0` o `sha256sum Qwen4-35B-A3B-Octane-4.0.2sw` (hash publicado: `07d6f2990465836c025498be3ed9eabe3273cb42f72048535393aa5fccc990d4`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base, BF16) | 35B (3B activos) | No disponible | Apache 2.0 | Safetensors | Disponible en HF |
-| Qwen4-35B-A3B-Octane-4.0 | 35B (3B activos) | No disponible | Apache 2.0 | `.2sw` (solo 2stroke) | Disponible en HF |
-| Otras cuantizaciones GGUF/MLX de Qwen4-35B-A3B | 35B (3B activos) | No disponible | Apache 2.0 | GGUF, MLX | No verificadas en la informacion disponible |
-
-La comparativa con otras cuantizaciones del mismo modelo base no puede completarse con datos verificados: la informacion disponible no incluye repositorios GGUF o MLX equivalentes, por lo que no se dispone de cifras de tamano, perplejidad ni throughput comparables. Respecto al modelo base en BF16, la ventaja de esta build es la reduccion de tamano de 113,65 GB a 38,44 GB (un 66,2 % menos) con una fidelidad QuantMark del 96,17 %; la desventaja es la dependencia de un motor propio.
+| Qwen4-35B-A3B (BF16 referencia) | 35B MoE / ~3B activos | No disponible | Safetensors/BF16 | Apache 2.0 | 113,65 GB en disco; referencia de fidelidad 100 % |
+| Qwen4-35B-A3B-Octane-4.0 | 35B MoE / ~3B activos | No disponible | `.2sw` (2stroke) | Apache 2.0 | 96,17 % fidelidad vs BF16; 38,44 GB; 17,86 GiB en GPU |
+| Alternativas GGUF Q4/Q8 de Qwen4-35B-A3B | Mismos parámetros | No disponible | GGUF | Apache 2.0 | No disponible (sin datos publicados en la información disponible) |
 
 ## Limitaciones y advertencias
 
-- **Dependencia total del motor 2stroke**: el fichero `.2sw` no es un GGUF, Safetensors ni MLX. No puede cargarse en vLLM, llama.cpp, Ollama, TGI, transformers ni MLX. Cualquier integracion en produccion exige instalar 2stroke, con el coste de mantenimiento y el riesgo de dependencia de un proveedor concreto.
-- **Cuantizacion no oficial**: es un artefacto de terceros (SkootrAI), no publicado ni respaldado por Alibaba Cloud ni el equipo de Qwen. La model card indica explicitamente que no esta afiliado ni respaldado por Alibaba.
-- **Divergencia respecto al BF16**: QuantMark del 96,17 % y KL de 0,03903 implican un 3,83 % de perdida de fidelidad en la metrica; en tareas sensibles (razonamiento enrutable, codigo de precision, matematicas) la degradacion puede ser mayor que la metrica global sugiere. No hay evaluaciones por tarea publicadas.
-- **Riesgo de alucinacion**: no se documenta ningun control especifico de alucinacion ni evaluacion de veracidad; la cuantizacion de 4 bits en los expertos MoE puede amplificar errores en tareas de conocimiento factual.
-- **Idiomas no documentados**: el campo de idiomas es "no disponible". No se garantiza un comportamiento multilingue equivalente al del modelo base, y no hay evaluaciones en castellano.
-- **Contexto**: no se declara la longitud de contexto oficial del modelo. Las mediciones de `pp32768` con QSA sugieren soporte al menos hasta 32K, pero no hay confirmacion del maximo efectivo ni de la calidad de recuperacion en contextos largos.
-- **Licencia**: Apache 2.0, la misma que el modelo base. No obstante, el uso comercial queda condicionado a los terminos del motor 2stroke, cuyo licenciamiento no se detalla en la informacion disponible; conviene revisar el repositorio del motor antes de uso comercial.
-- **Hardware**: escasa cobertura de GPU de consumo (no hay datos en RTX 4090 ni en A100/H100). El rendimiento en tarjetas menores dependera criticamente de si la tabla PLE de 15,50 GiB entra en VRAM o se descarga a RAM.
-- **Estado del repositorio**: 0 descargas y 0 likes en el momento de la consulta, con creacion el 29 de diciembre de 2026. Es un artefacto muy reciente y con validacion comunitaria nula.
+- La cuantización reduce la calidad: la fidelidad global frente a BF16 es del 96,17 %, pero el dominio Multi-turn Sessions cae al 87,47 % (KL medio 0,13385), lo que puede degradar conversaciones largas.
+- Restricción fuerte de motor: el archivo `.2sw` solo funciona en 2stroke. No se puede cargar en llama.cpp, Ollama, vLLM, TGI ni MLX. Supone dependencia de un ecosistema de inferencia poco extendido.
+- Licencia Apache 2.0, por lo que el uso comercial está permitido, pero la build no está afiliada ni respaldada por Alibaba Cloud ni por el equipo de Qwen; no debe presentarse como versión oficial del modelo.
+- Riesgo de alucinación inherente al modelo base, no cuantificado en esta ficha.
+- Idiomas soportados no disponibles; la fidelidad en el dominio Multilingual es la segunda más baja (95,66 %), por lo que conviene validar en producción por idioma.
+- La longitud de contexto exacta del modelo base no se indica en la ficha; los benchmarks solo demuestran prefills hasta 32.768 tokens con QSA.
+- El throughput de decodificación especulativa depende de la tasa de aceptación del borrador y varía por tarea.
+- La tabla PLE (15,50 GiB) se offloadea a RAM/disco si no cabe en VRAM; olvidar configurarlo puede provocar caídas de rendimiento o errores de memoria.
+- Sin resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) publicados, lo que dificulta comparar de forma directa con otras builds.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: no hay evidencia de uso en producción.
 
 ## Enlaces
 
-- [SkootrAI/Qwen4-35B-A3B-Octane-4.0 en Hugging Face](https://huggingface.co/SkootrAI/Qwen4-35B-A3B-Octane-4.0)
-- [Qwen/Qwen4-35B-A3B (modelo base)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- [Repositorio de 2stroke en GitHub](https://github.com/SkootrAI/2stroke)
-- [Sitio de Skootr](https://skootr.ai)
-- [Script de instalacion de 2stroke](https://skootr.ai/2stroke.sh)
+- Hugging Face: https://huggingface.co/SkootrAI/Qwen4-35B-A3B-Octane-4.0
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio 2stroke: https://github.com/SkootrAI/2stroke
+- Script de instalación de 2stroke: https://skootr.ai/2stroke.sh
+- Skootr: https://skootr.ai

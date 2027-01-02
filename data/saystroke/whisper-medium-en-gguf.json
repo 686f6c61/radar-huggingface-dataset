@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Saystroke/whisper-medium.en-gguf",
+  "slug": "saystroke-whisper-medium-en-gguf",
+  "author": "Saystroke",
+  "url": "https://huggingface.co/Saystroke/whisper-medium.en-gguf",
+  "created_at": "2027-01-01T21:33:30.000Z",
+  "updated_at": "2027-01-01T21:33:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "transcribe.cpp",
+    "saystroke",
+    "speech-to-text",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:openai/whisper-medium.en",
+    "base_model:quantized:openai/whisper-medium.en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 763873376,
+  "parameters_human": "763.9M",
+  "storage_bytes": 831460928,
+  "storage_human": "831 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-medium.en",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

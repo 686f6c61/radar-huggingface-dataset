@@ -5,7 +5,7 @@
   "author": "Celarvel",
   "url": "https://huggingface.co/Celarvel/BetterRecall-NER-1.0",
   "created_at": "2026-12-05T00:34:07.000Z",
-  "updated_at": "2026-12-27T06:39:03.000Z",
+  "updated_at": "2027-01-02T00:47:05.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

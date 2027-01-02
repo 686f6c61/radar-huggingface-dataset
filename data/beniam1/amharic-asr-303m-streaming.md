@@ -1,92 +1,77 @@
 # beniam1/amharic-asr-303m-streaming
 
 ## Resumen
+`beniam1/amharic-asr-303m-streaming` es un modelo de reconocimiento automatico del habla (ASR) para amharico, desarrollado por el usuario beniam1 y publicado en Hugging Face. Se trata de un ajuste fino del modelo base `beniam1/amharic-asr-303m` con capacidad de decodificacion en streaming, orientado a la inferencia en dispositivo (on-device) mediante la libreria MLX de Apple. El modelo tiene 303 millones de parametros y emplea una arquitectura W2V-BERT con cabeza CTC, lo que lo situa en la categoria de modelos de convolucion/transformer auto-supervisados para voz.
 
-`beniam1/amharic-asr-303m-streaming` es un modelo de reconocimiento automático del habla (ASR) en amárico de 303 millones de parámetros, publicado por el usuario `beniam1` como variante orientada a streaming de su modelo base `beniam1/amharic-asr-303m`. Está construido sobre la arquitectura W2v-BERT con cabeza CTC, una combinación habitual en sistemas ASR modernos que separa la extracción de representaciones auto-supervisadas del decodificador secuencial.
-
-El modelo se distribuye en formato MLX, la librería de Apple para ejecución en silicio propio, lo que indica que su objetivo principal es la inferencia en dispositivos Apple (Mac con chips M-series) y no en GPUs de centro de datos. La etiqueta `streaming` y `on-device` refuerza esa orientación hacia transcripción continua en tiempo real con baja latencia y sin depender de la nube.
-
-Su relevancia radica en la escasez de modelos ASR abiertos para amárico, una de las lenguas etiópicas con mayor número de hablantes y con recursos limitados en herramientas de voz. El modelo se ha entrenado o ajustado con el corpus `google/WaxalNLP`, un conjunto de datos multilingüe de lenguas africanas, y se publica bajo licencia CC-BY-SA 4.0 con acceso restringido (gated). El repositorio ocupa 3,6 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia actual radica en que combina tres factores poco habituales en el ecosistema ASR: un idioma de bajos recursos como el amharico, un modo de streaming pensado para entornos de baja latencia y un formato de cuantizacion optimizado para ejecucion local en hardware Apple. La licencia CC-BY-SA-4.0 y el acceso restringido (gated) condicionan su uso comercial y su redistribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | W2v-BERT con cabeza CTC (transformer auto-supervisado para habla + clasificador CTC) |
-| Parametros totales | 303 millones (según el nombre del modelo) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de audio; la ventana de entrada en streaming no está documentada) |
-| Tipos de cuantizacion | Cuantización MLX (etiqueta `quantization`); niveles concretos no disponibles |
-| Idiomas soportados | Amárico (`am`) |
-| Licencia | CC-BY-SA 4.0 |
-| Formato de pesos | MLX (librería `mlx`); no se indica disponibilidad de safetensors ni GGUF |
-| Modelo base | `beniam1/amharic-asr-303m` (fine-tuning) |
-| Dataset de entrenamiento | `google/WaxalNLP` |
-| Tarea | Automatic speech recognition (CTC) |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Arquitectura | W2V-BERT con cabeza CTC (transformer auto-supervisado para voz) |
+| Parametros totales | 303 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo declara la etiqueta `quantization`) |
+| Idiomas soportados | am (amharico) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | MLX (libreria mlx); otros formatos no disponibles |
 | Tamano del repositorio | 3,6 GB |
+| Modo de inferencia | streaming (etiqueta `streaming`) |
+| Acceso | restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la arquitectura W2V-BERT, un enfoque auto-supervisado que combina capas convolucionales para extraer caracteristicas acusticas con un transformer que modela dependencias temporales, y que en este caso se remata con una cabeza CTC (Connectionist Temporal Classification) para la transcripcion secuencia a secuencia sin alineamiento previo. La variante publicada es un ajuste fino (`base_model:beniam1/amharic-asr-303m`, con la etiqueta `base_model:finetune`) orientada a streaming, de modo que el modelo puede procesar audio en fragmentos incrementales y emitir transcripciones parciales con baja latencia.
 
-El modelo emplea W2v-BERT, una arquitectura de transformer preentrenado de forma auto-supervisada sobre audio que combina objetivos de modelado contrastivo y enmascarado de características acústicas, seguida de una cabeza CTC para la transcripción. El ajuste fino parte de `beniam1/amharic-asr-303m`, que a su vez se entrenó con datos de `google/WaxalNLP`. La variante `streaming` añade soporte para procesar audio de forma incremental, lo que permite emitir transcripciones parciales mientras el audio sigue llegando, en lugar de exigir la frase completa antes de decodificar.
-
-No se dispone de información sobre el número de tokens o horas de audio utilizadas en el ajuste, la composición exacta del dataset, ni si se aplicaron técnicas de refinamiento como RLHF o DPO (poco habituales en ASR). Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal. La etiqueta `pytorch` junto a `mlx` sugiere que el modelo se entrenó o convirtió desde PyTorch, pero no se detalla el procedimiento.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de audio de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en ASR). La unica referencia al corpus de datos es la etiqueta `dataset:google/WaxalNLP`, lo que sugiere que el ajuste se realizo sobre ese conjunto multilingue de lenguas africanas. Tampoco se documentan innovaciones tecnicas adicionales como atencion lineal o decodificacion especulativa.
 
 ## Capacidades
-
-- Reconocimiento automático del habla en amárico con salida de texto mediante decodificación CTC.
-- Modo streaming: transcripción incremental de audio con emisión de hipótesis parciales.
-- Ejecución on-device en dispositivos Apple mediante MLX, con cuantización para reducir el consumo de memoria.
-- Procesamiento de audio de un solo idioma (amárico); no se declara soporte multilingüe.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente ASR.
-- No se documentan capacidades de visión, audio generativo ni modo de razonamiento explícito.
+- Reconocimiento automatico del habla en amharico con salida textual.
+- Decodificacion en modo streaming: procesamiento incremental del audio y emision de transcripciones parciales.
+- Ejecucion en dispositivo mediante MLX, orientada a hardware Apple (chips de la serie M).
+- Cabeza CTC que permite transcripcion sin necesidad de alineamientos forzados ni modelo de lenguaje externo obligatorio.
+- Cuantizacion declarada en las etiquetas del repositorio, aunque los tipos concretos no estan disponibles.
+- No se documentan capacidades de traduccion, vision, audio-vision, tool calling, function calling ni razonamiento multi-paso.
 
 ## Casos de uso
-
-- Transcripción de reuniones y entrevistas en amárico en un Mac: el modelo puede procesar audio en streaming desde el micrófono o un archivo y generar texto en tiempo real, aprovechando MLX para evitar el envío de datos a la nube.
-- Subtitulado de vídeo en amárico: la emisión incremental de hipótesis permite alinear subtítulos con el audio con latencia reducida, adecuado para contenido educativo o informativo.
-- Asistentes de voz locales para hablantes de amárico: al ejecutarse on-device y con cuantización, se integra en aplicaciones de escritorio o móviles Apple sin conexión.
-- Accesibilidad para personas con discapacidad auditiva: transcripción en directo de conversaciones presenciales en amárico en un portátil.
-- Procesamiento de archivo de radio o podcast en amárico: transcripción por lotes de horas de audio para indexación y búsqueda textual.
-- Investigación lingüística y creación de corpus: generación de transcripciones para estudios de lenguas etiópicas con recursos escasos, dado que el modelo se apoya en WaxalNLP.
-- Integración en aplicaciones de notas de voz: dictado en amárico con salida de texto en el propio dispositivo, sin coste de API externa.
+- Transcripcion local en dispositivos Apple: el modelo puede ejecutarse con MLX en un Mac o iPad para transcribir reuniones o notas de voz sin enviar audio a la nube, gracias a su tamano de 303 millones de parametros y su modo streaming.
+- Subtitulado en directo de contenido en amharico: la decodificacion incremental permite generar subtitulos con latencia reducida en transmisiones o grabaciones, emitiendo fragmentos parciales conforme llega el audio.
+- Asistentes de voz para comunidades amharoparlantes: integracion en interfaces conversacionales donde se requiere reconocimiento continuo de comandos o dictado en un idioma de bajos recursos.
+- Archivado y busqueda de audio historico: transcripcion por lotes de grabaciones en amharico para habilitar indexacion y busqueda textual sobre archivos de audio.
+- Accesibilidad: generacion de subtitulos para personas con discapacidad auditiva en contenido audiovisual en amharico, ejecutandose en local para preservar la privacidad.
+- Investigacion en ASR de bajos recursos: punto de partida para experimentos de ajuste fino, comparacion de arquitecturas W2V-BERT/CTC o evaluacion de tecnicas de streaming en lenguas africanas.
+- Prototipado de pipelines de voz en edge: validacion de latencia y consumo en hardware Apple antes de escalar a despliegues mayores.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: con 303 millones de parámetros, el peso en precisión completa (FP32) ronda los 1,2 GB; en FP16/BF16 aproximadamente 0,6 GB, y con cuantización de 4-8 bits entre 0,2 y 0,4 GB. No se documentan cifras oficiales de cuantización.
-- GPU recomendadas: orientado a Apple Silicon (chips M1, M2, M3, M4 y sus variantes Pro/Max/Ultra) mediante MLX. Para GPUs NVIDIA no se indica soporte directo, aunque el tag `pytorch` podría permitir conversión desde el modelo base.
-- Cabe en GPU de consumo: sí, por su tamaño; en Apple Silicon cabe incluso en configuraciones de 8 GB de memoria unificada con cuantización.
-- Opciones de despliegue: MLX (librería nativa declarada); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el modo streaming sugiere baja latencia, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 303 millones de parametros en precision completa (FP32) el modelo ocupa aproximadamente 1,2 GB de pesos, y en cuantizaciones de 8 o 4 bits el requisito se reduce por debajo de 1 GB, si bien los tipos de cuantizacion concretos no estan documentados.
+- GPU recomendadas: el modelo esta empaquetado para MLX, por lo que el hardware objetivo son los chips de Apple (series M1, M2, M3, M4). No se documenta soporte para GPU NVIDIA.
+- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada; no se confirma compatibilidad con GPUs de consumo NVIDIA (RTX 4090, etc.) al no haber pesos en formatos como GGUF o safetensors estandar.
+- Opciones de despliegue: libreria MLX (indicada en el repositorio). No se documentan opciones como vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| `beniam1/amharic-asr-303m-streaming` | 303 M | No disponible (streaming) | No disponible | CC-BY-SA 4.0 | HF, acceso restringido |
-| `beniam1/amharic-asr-303m` (base) | 303 M | No disponible | No disponible | No disponible | HF |
-| Whisper (large-v3) de OpenAI | 1.550 M | Ventana fija de 30 s | Multilingüe; resultados específicos en amárico no disponibles en esta ficha | MIT | Abierto |
-| Wav2Vec2 / MMS de Meta para lenguas africanas | Variable | Ventana fija | No disponible | Según variante | Abierto |
-
-No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
+| beniam1/amharic-asr-303m-streaming | 303 M | no disponible | am | cc-by-sa-4.0 | MLX |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Acceso restringido: el repositorio es gated; es necesario aceptar condiciones en Hugging Face para descargar los pesos, lo que condiciona el uso en producción.
-- Licencia CC-BY-SA 4.0: obliga a atribución y a compartir obras derivadas bajo la misma licencia; puede no ser compatible con productos comerciales cerrados.
-- Un solo idioma (amárico): no se declara cobertura de otras lenguas etiópicas ni de code-switching.
-- Sesgos y alucinaciones: no hay documentación sobre sesgos de género, dialecto o acento en la información disponible; en ASR CTC es habitual que la decodificación produzca texto plausible pero incorrecto en audio ruidoso o con acentos no vistos.
-- Ejecución ligada a MLX: el formato distribuido y la librería declarada son específicos de Apple; usarlo en otros entornos requiere conversión no documentada.
-- Sin benchmarks: no se han publicado métricas (WER, CER) que permitan evaluar su calidad frente a alternativas, lo que supone un riesgo para su adopción en producción.
-- Comportamiento en streaming sin documentación: no se especifican el tamaño de bloque, la latencia de emisión ni la estructura de hipótesis parciales.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta; no se ha validado de forma comunitaria.
+- Sesgos conocidos: no documentados en la informacion disponible; al tratarse de un modelo entrenado sobre un corpus especifico (WaxalNLP), es previsible un sesgo hacia el dominio y la variedad dialectal representados en ese conjunto.
+- Riesgo de alucinacion: inherente a los modelos ASR con cabeza CTC; en segmentos de silencio o ruido puede generar transcripciones espurias. No hay evaluaciones publicadas de tasa de error.
+- Limitaciones de contexto o idioma: el modelo solo declara soporte para amharico (`am`); no se documenta multilingue. La longitud de contexto de audio no esta disponible.
+- Restricciones de licencia: CC-BY-SA-4.0 exige atribucion y compartir bajo la misma licencia las obras derivadas, lo que puede condicionar el uso comercial y la redistribucion de productos que incorporen el modelo.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que limita la automatizacion de pipelines de despliegue.
+- Dependencia de MLX: el formato de pesos esta orientado a la libreria MLX de Apple, lo que restringe el despliegue a hardware Apple y complica el uso en servidores con GPU NVIDIA.
+- Uso en produccion: no hay resultados de benchmarks, latencias ni tasas de error publicadas, por lo que cualquier despliegue productivo requiere una evaluacion propia previa.
 
 ## Enlaces
-
-- [Hugging Face: beniam1/amharic-asr-303m-streaming](https://huggingface.co/beniam1/amharic-asr-303m-streaming)
-- [Hugging Face: modelo base beniam1/amharic-asr-303m](https://huggingface.co/beniam1/amharic-asr-303m)
-- [Dataset google/WaxalNLP](https://huggingface.co/datasets/google/WaxalNLP)
+- Hugging Face: https://huggingface.co/beniam1/amharic-asr-303m-streaming
+- Modelo base: https://huggingface.co/beniam1/amharic-asr-303m
+- Dataset referenciado: https://huggingface.co/datasets/google/WaxalNLP
+- Libreria MLX: https://github.com/ml-explore/mlx

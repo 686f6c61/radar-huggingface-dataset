@@ -2,87 +2,89 @@
 
 ## Resumen
 
-`jwieting/paraphrastic-archive-paragramword` no es un modelo entrenado, sino un archivo de preservación del material de entrada con el que se entrenaron los embeddings de palabras Paragram presentados en el apéndice de «From Paraphrase Database to Compositional Paraphrase Model and Back» (TACL, 2015). El paquete contiene dos ficheros: las vectorizaciones GloVe empleadas como inicialización (`glove_small.txt`, 226.553.688 bytes, de terceros) y 186.733 pares léxicos de paráfrasis procedentes de PPDB XL (`ppdb-xl-lexical-preprocessed.txt`, 3.457.109 bytes). No incluye parámetros entrenados.
+`jwieting/paraphrastic-archive-paragramword` es un repositorio de archivo publicado por John Wieting que preserva el fichero `paragram-word-demo.zip`, la release de entrenamiento que acompanaba al apendice del articulo "From Paraphrase Database to Compositional Paraphrase Model and Back" (TACL 2015). No es un modelo entrenado: el zip no contiene parametros entrenados, sino las dos entradas necesarias para reproducir el entrenamiento de los embeddings de palabras Paragram.
 
-Su relevancia actual es exclusivamente de preservación: el artefacto original (`http://ttic.uchicago.edu/~wieting/paragram-word-demo.zip`, SHA-256 `1a257a47ed7033ac842662661426dfe9638d6009fcfaeb6397621e482705a468`) yacía únicamente en un servidor universitario ya en desinstalación (la página del autor es un stub de 198 bytes con meta-refresh) y solo era referenciado desde una línea de `setup.sh` en el repositorio `jwieting/paragram-word`. Fue recuperado el 29 de diciembre de 2026 tras verificar el tamaño contra `Content-Length`, pasar un `unzip -t` completo y comprobar el SHA-256.
+El contenido se reduce a dos ficheros de texto: `glove_small.txt` (226.553.688 bytes, vectores GloVe de terceros usados como inicializacion) y `ppdb-xl-lexical-preprocessed.txt` (3.457.109 bytes, 186.733 pares lexicos de palabras procedentes de PPDB XL). El total descomprimido es de 230.010.797 bytes y el repositorio en Hugging Face ocupa 0,1 GB.
 
-Quien necesite los vectores entrenados y utilizables debe acudir a `jwieting/paragram-embeddings`; este repositorio es solo el conjunto de inicialización y datos de entrenamiento.
+Su relevancia es exclusivamente de preservacion y reproducibilidad: los vectores Paragram ya entrenados se publican de forma separada y usable en `jwieting/paragram-embeddings`. Este repositorio interesa a quien necesite reconstruir el pipeline original de 2015 con el mismo material de partida, no a quien quiera ejecutar inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no aplica (archivo de datos: vectores GloVe de inicialización + pares léxicos PPDB XL) |
-| Parametros totales | no disponible (el paquete no contiene parámetros entrenados) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible (no declarados; los pares PPDB XL son mayoritariamente en inglés) |
-| Licencia | `other` / `ppdb-derived` (ver `LICENSE.md`; los vectores GloVe son de terceros) |
-| Formato de pesos | ficheros de texto plano dentro de un ZIP (`glove_small.txt`, `ppdb-xl-lexical-preprocessed.txt`); no hay safetensors ni GGUF |
+| Arquitectura | No aplica: archivo de datos, no modelo. Contiene inicializacion GloVe y pares de entrenamiento PPDB para embeddings de palabras |
+| Parametros totales | No disponible (el zip no contiene parametros entrenados) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (ficheros de texto plano) |
+| Idiomas soportados | No disponible (los pares PPDB y GloVe son de origen ingles, pero no se declara) |
+| Licencia | `other`, con nombre `ppdb-derived` (ver `LICENSE.md`); incluye material de terceros (GloVe) |
+| Formato de pesos | No aplica: `.txt` plano (`glove_small.txt`, `ppdb-xl-lexical-preprocessed.txt`) dentro de un `.zip` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no define una arquitectura de red: es el corpus de entrada de un procedimiento de ajuste de embeddings de palabras. La inicialización son los vectores GloVe (etiquetados como `Glove small`), y el conjunto de entrenamiento son 186.733 pares léxicos de paráfrasis extraídos de PPDB XL, preprocesados. El método Paragram, descrito en el artículo de TACL 2015, ajusta los embeddings para que las representaciones de sinónimos o paráfrasis léxicas queden próximas en el espacio vectorial, manteniendo la información distribucional de la inicialización.
+No hay arquitectura que describir en el sentido habitual: el repositorio es un archivo de datos. El pipeline al que pertenece entrena embeddings de palabras Paragram usando como inicializacion los vectores GloVe contenidos en `glove_small.txt` y como senal de entrenamiento 186.733 pares lexicos de palabras extraidos de PPDB XL, preprocesados en `ppdb-xl-lexical-preprocessed.txt`. La idea del trabajo original es ajustar los vectores GloVe hacia una representacion que acerque parafrasis lexicas, de modo que la similitud coseno entre palabras refleje relacion parafrastica y no solo coocurrencia.
 
-Conviene señalar que este paquete corresponde a la porción *léxica* de PPDB XL (pares de palabras). La porción *frásica*, de mayor tamaño, se distribuyó por separado y se conserva en los repositorios hermanos `jwieting/paraphrastic-archive-charagram` y `jwieting/paraphrastic-archive-iclr2016`. El paquete descomprimido ocupa 230.010.797 bytes en dos ficheros fechados en enero de 2016.
+Es importante senalar que este archivo contiene el conjunto *lexical* (pares de palabras). El conjunto *phrasal* de la misma release de PPDB aparece en otros repositorios del autor, `charagram-archive` e `iclr2016-archive`, y es una porcion distinta y mucho mayor. El codigo de entrenamiento esta en `https://github.com/jwieting/paragram-word`.
 
 ## Capacidades
 
-- No es un modelo generativo ni de inferencia: no soporta generación de texto, razonamiento, código, matemáticas, visión ni tool calling.
-- Uso previsto: servir de inicialización y de conjunto de entrenamiento reproducible para reproducir los embeddings Paragram.
-- Los pares léxicos de PPDB XL pueden emplearse como recurso de paráfrasis léxica para experimentos de similitud o normalización semántica de tokens.
-- No dispone de plantilla de chat, tokenizador, modo de razonamiento ni capacidades multilingües declaradas.
-- No se ha publicado pipeline ni tarea asociada en el Hub.
+- No es un modelo generativo: no produce texto, no razona y no soporta instrucciones.
+- Uso previsto: servir de material de partida (inicializacion y datos) para entrenar embeddings de palabras Paragram.
+- Proporciona 186.733 pares lexicos de parafrasis en ingles extraidos de PPDB XL como senal de supervision debil.
+- Proporciona los vectores GloVe concretos empleados en la inicializacion del entrenamiento original, lo que permite reproducir exactamente las condiciones del articulo.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento.
+- Capacidades multilingues: no disponibles; el material es de origen ingles.
+- Capacidad especial: verificabilidad y trazabilidad, al conservar la release original sin modificar, con URL de origen y hash SHA-256 publicados.
 
 ## Casos de uso
 
-- Reproducibilidad de investigación: descargar el ZIP y ejecutar `setup.sh` del repositorio `jwieting/paragram-word`, que apunta exactamente a esta URL, para regenerar los embeddings Paragram de 2015 con los mismos datos de entrada.
-- Archivística y preservación digital: conservar como copia verificable (SHA-256 documentado) un artefacto que hasta diciembre de 2026 solo existía en un host universitario en proceso de desmantelamiento.
-- Auditoría de linaje de modelos: rastrear qué datos de inicialización y entrenamiento alimentaron los embeddings Paragram y comparar su procedencia con la de otros artefactos de la familia.
-- Extracción de recursos léxicos: parsear `ppdb-xl-lexical-preprocessed.txt` para obtener 186.733 pares de palabras relacionadas y construir tesauros o listas de normalización en pipelines de PLN clásicos.
-- Inicialización de embeddings en entornos con presupuesto computacional reducido: usar `glove_small.txt` como punto de partida para ajustes sobre vocabularios específicos de dominio, siempre respetando la licencia de terceros.
-- Experimentos académicos de comparación: reproducir las condiciones de evaluación del artículo TACL 2015 frente a otros métodos de embeddings de la misma época.
+- Reproducibilidad de resultados academicos: cargar `glove_small.txt` como inicializacion y `ppdb-xl-lexical-preprocessed.txt` como conjunto de pares, ejecutar el codigo de `jwieting/paragram-word` y comprobar si se recuperan los vectores publicados en `jwieting/paragram-embeddings`; util para replicar el articulo de TACL 2015.
+- Auditoria de linaje de datos: comparar el SHA-256 del zip (`1a257a47ed7033ac842662661426dfe9638d6009fcfaeb6397621e482705a468`) con copias locales para certificar que un experimento partio del material original.
+- Investigacion en similitud lexica: usar los 186.733 pares PPDB XL como conjunto de evaluacion o de supervision para metodos de parafrasis lexica, sin depender de la descarga original de PPDB.
+- Inicializacion de embeddings en proyectos propios: partir de los mismos vectores GloVe que el articulo para comparar de forma controlada variantes de ajuste fino con datos parafrasticos.
+- Docencia en procesamiento de lenguaje natural: ilustrar el flujo completo datos-en-pares a representaciones vectoriales con un caso real, pequeno y bien documentado.
+- Preservacion a largo plazo: mantener una copia independiente de la release original de enero de 2016 cuya URL de origen (`ttic.uchicago.edu`) puede desaparecer.
+- Trazabilidad de licencias: el zip incluye material GloVe de terceros y pares derivados de PPDB, por lo que sirve para documentar las obligaciones de atribucion de un proyecto que reutilice estos datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio es un archivo de datos y no un modelo evaluable; las metricas del articulo original no se reproducen en esta ficha.
 
 ## Requisitos de hardware
 
-- Inferencia: no aplica, el repositorio no contiene parámetros entrenados ni código de inferencia.
-- Carga de datos: el ZIP original ocupa 87,5 MB (87.931.374 bytes) y 230 MB descomprimido; cabe en cualquier máquina con ~250 MB de disco libre. La carga de `glove_small.txt` (226 MB de texto) requiere aproximadamente 1-2 GB de RAM si se materializa como matriz de floats.
-- GPU: innecesaria para almacenar o inspeccionar el archivo; el ajuste de embeddings que permite realizar puede hacerse en CPU o en cualquier GPU consumer (RTX 3060 en adelante) por el reducido tamaño del vocabulario.
-- Despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; el acceso es por descarga directa del ZIP y lectura de ficheros de texto.
-- Latencia y throughput: no disponible.
+- VRAM: no aplica. No hay inferencia ni parametros; el material son ficheros de texto plano.
+- GPU recomendadas: no aplica para el uso del archivo. El entrenamiento posterior con el codigo de `jwieting/paragram-word` puede ejecutarse en CPU o en GPU convencionales; no se especifican requisitos en la documentacion disponible.
+- GPU de consumo: irrelevante; el cuello de botella es el almacenamiento y la memoria principal al cargar `glove_small.txt` (226 MB).
+- Despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; el contenido se usa descargando el zip y descomprimiendolo (230.010.797 bytes descomprimidos).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo / artefacto | Tipo | Contenido | Licencia | Disponibilidad |
+| Repositorio | Contenido | Tamano | Estado | Uso |
 |---|---|---|---|---|
-| `jwieting/paraphrastic-archive-paragramword` | Archivo de datos | GloVe small + 186.733 pares léxicos PPDB XL | ppdb-derived (con GloVe de terceros) | Hugging Face, 29/12/2026 |
-| `jwieting/paragram-embeddings` | Embeddings entrenados | Vectores Paragram utilizables | no disponible en la informacion | Hugging Face |
-| `jwieting/paraphrastic-archive-charagram` | Archivo de datos | Porción frásica de PPDB XL (Charagram) | no disponible en la informacion | Hugging Face |
-| `jwieting/paraphrastic-archive-iclr2016` | Archivo de datos | Porción frásica de PPDB XL (ICLR 2016) | no disponible en la informacion | Hugging Face |
+| `jwieting/paraphrastic-archive-paragramword` | GloVe small + 186.733 pares lexicos PPDB XL | 0,1 GB (repo) | Archivo de datos | Entrenamiento reproducible |
+| `jwieting/paragram-embeddings` | Vectores Paragram entrenados | No disponible | Modelo usable | Inferencia y similitud |
+| `jwieting/charagram-archive` | Conjunto phrasal de PPDB para Charagram | No disponible | Archivo de datos | Entrenamiento reproducible |
+| `jwieting/iclr2016-archive` | Conjunto phrasal de PPDB (version ICLR 2016) | No disponible | Archivo de datos | Entrenamiento reproducible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: cualquier intento de cargarlo como checkpoint, de pasarlo a un motor de inferencia o de integrarlo en una plataforma de despliegue fallará por ausencia de parámetros.
-- Mezcla de licencias: `glove_small.txt` es material de terceros bajo su propia licencia, distinta de la licencia `ppdb-derived` del paquete; es obligatorio revisar `LICENSE.md` antes de cualquier uso, especialmente comercial.
-- La licencia PPDB puede imponer restricciones derivadas de las fuentes originales de paráfrasis; no se detallan en la información disponible, por lo que el uso comercial debe considerarse no verificado.
-- Cobertura lingüística no declarada; PPDB XL es un recurso en inglés, por lo que los pares léxicos no son aprovechables para otros idiomas.
-- Los ficheros tienen fecha de enero de 2016: cualquier comparación de resultados con modelos actuales de embeddings (subword, contextuales o neuronales densos modernos) no será equivalente en condiciones ni en rendimiento.
-- El artefacto hermano `paraphrase-at-scale.zip` no se llegó a recuperar según la propia model card: devolvía HTTP 200 con una página de inicio y el Internet Archive nunca capturó el fichero real, de modo que puede faltar contexto experimental de la misma familia.
-- El artículo original tiene una errata de autoría: la metadata de ACL Anthology lista cuatro autores, pero debe citarse con cinco (incluyendo a Dan Roth), según el erratum oficial.
-- Sin cuantizaciones, sin tokenizador, sin contexto y sin benchmarks: ninguna ficha de evaluación de rendimiento es aplicable.
+- No es un modelo: no puede usarse para inferencia, generacion ni evaluacion directa; quien busque vectores debe acudir a `jwieting/paragram-embeddings`.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; los datos derivan de PPDB y de GloVe, con las limitaciones de cobertura y sesgo propias de esas fuentes.
+- Riesgo de alucinacion: no aplica al no haber generacion de texto.
+- Limitaciones de idioma: no se declara cobertura; el material PPDB y GloVe es de origen ingles.
+- Restricciones de licencia: licencia `other` con nombre `ppdb-derived`; incluye GloVe de terceros, por lo que hay obligaciones de atribucion y posibles restricciones comerciales que deben revisarse en `LICENSE.md` antes de cualquier uso en produccion.
+- El zip contiene el conjunto lexico de PPDB, no el phrasal; no debe confundirse con los archivos de `charagram-archive` o `iclr2016-archive`.
+- Cero descargas y un solo "like" en el momento de la consulta: es un repositorio de preservacion, sin soporte ni mantenimiento activo.
+- Los ficheros tienen fecha de enero de 2016; el contenido es el original y no ha recibido actualizaciones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/jwieting/paraphrastic-archive-paragramword
-- Embeddings entrenados (Paragram): https://huggingface.co/jwieting/paragram-embeddings
-- Archivo hermano Charagram: https://huggingface.co/jwieting/paraphrastic-archive-charagram
-- Archivo hermano ICLR 2016: https://huggingface.co/jwieting/paraphrastic-archive-iclr2016
-- Código: https://github.com/jwieting/paragram-word
-- Artículo TACL 2015: https://aclanthology.org/Q15-1025/
-- Erratum del artículo: https://aclanthology.org/Q15-1025e1.pdf
-- URL original del artefacto: http://ttic.uchicago.edu/~wieting/paragram-word-demo.zip
+- Hugging Face: https://huggingface.co/jwieting/paragram-embeddings-less-repo (repositorio de archivo: https://huggingface.co/jwieting/paraphrastic-archive-paragramword)
+- Vectores entrenados: https://huggingface.co/jwieting/paragram-embeddings
+- Repositorios relacionados: https://huggingface.co/jwieting/charagram-archive y https://huggingface.co/jwieting/iclr2016-archive
+- Codigo de entrenamiento: https://github.com/jwieting/paragram-word
+- Articulo (TACL 2015): https://aclanthology.org/Q15-1025/
+- Erratum del articulo: https://aclanthology.org/Q15-1025e1.pdf
+- URL original del archivo: http://ttic.uchicago.edu/~wieting/paragram-word-demo.zip

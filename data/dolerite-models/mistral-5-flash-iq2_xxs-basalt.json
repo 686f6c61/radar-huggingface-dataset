@@ -5,7 +5,7 @@
   "author": "Dolerite-Models",
   "url": "https://huggingface.co/Dolerite-Models/Mistral-5-Flash-IQ2_XXS-Basalt",
   "created_at": "2026-12-28T21:35:54.000Z",
-  "updated_at": "2027-01-01T18:21:34.000Z",
+  "updated_at": "2027-01-01T19:46:52.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

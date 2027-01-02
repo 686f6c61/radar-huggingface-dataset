@@ -2,104 +2,107 @@
 
 ## Resumen
 
-Fun-ASR-Nano-GGUF es la distribucion en formato GGUF del modelo de reconocimiento automatico del habla Fun-ASR-Nano, publicado por FunAudioLLM (QwenAudio). Convierte audio en texto y genera subtitulos SRT ejecutandose en CPU con llama.cpp, sin dependencia de Python en inferencia. El paquete combina un codificador de audio y un decodificador basado en Qwen3-0.6B, con un detector de actividad de voz (VAD) opcional para delimitar segmentos.
+Fun-ASR-Nano GGUF es la distribucion en formato GGUF del modelo de reconocimiento automatico del habla (ASR) Fun-ASR-Nano, desarrollado por FunAudioLLM (QwenAudio). Empaqueta el codificador de audio y un decodificador Qwen3-0.6B en ficheros GGUF separados para su ejecucion en CPU o GPU mediante la libreria llama.cpp con el binario `llama-funasr-cli`, sin necesidad de Python ni de stack de PyTorch.
 
-El modelo suma 233.741.920 parametros de pesos completos en el Hub y el repositorio ocupa 2,3 GB al incluir las distintas cuantizaciones del decodificador. La evaluacion publicada por el autor se limita al chino mandarin: micro-CER del 8,35% en Q4_K_M, 8,25% en Q5_K_M y 8,30% en Q8_0 sobre 184 clips. Es relevante para despliegues locales de transcripcion en entornos sin GPU y para pipelines de subtitulado offline.
+Resuelve la transcripcion de voz y la generacion de subtitulos SRT en local para chino y ingles, con un consumo de memoria reducido (el paquete minimo codificador + decodificador Q4_K_M ocupa unos 955 MB) y soporte opcional de deteccion de actividad de voz (FSMN-VAD) y de cabecera CTC para marcas de tiempo por token. Su relevancia actual radica en la disponibilidad de una ruta offline, reproducible y portable (Windows, Linux, macOS y Apple silicon) para pipelines de transcripcion en produccion sin depender de APIs en la nube.
+
+El modelo suma 233.741.920 parametros en total segun los metadatos del Hub, con un repositorio de 2,4 GB que incluye tres cuantizaciones del decodificador y el codificador en F16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio con adaptador + decodificador autoregresivo Qwen3-0.6B (formato GGUF/GGML) |
-| Parametros totales | 233.741.920 (metadatos del Hub, pesos completos) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16 para el codificador; Q4_K_M, Q5_K_M y Q8_0 para el decodificador |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Arquitectura | Codificador de audio con adaptador + decodificador Qwen3-0.6B (transformer) en llama.cpp/ggml |
+| Parametros totales | 233.741.920 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16 (codificador); Q4_K_M, Q5_K_M y Q8_0 (decodificador) |
+| Idiomas soportados | zh, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (ggml), compatible con llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-La inferencia se realiza con `llama-funasr-cli`, que requiere dos ficheros: el codificador de audio (`funasr-encoder-f16.gguf`, 469 MB, que integra el adaptador multimodal) y un decodificador Qwen3-0.6B cuantizado (`qwen3-0.6b-q4km.gguf` de 484 MB, `qwen3-0.6b-q5km.gguf` de 551 MB o `qwen3-0.6b-q8_0.gguf` de 805 MB). La segmentacion del habla se delega opcionalmente al VAD FSMN (`fsmn-vad.gguf`), que fija las marcas de inicio y fin de cada segmento para la salida SRT.
+La distribucion sigue un esquema tandem encodador-decodificador: un codificador de audio con adaptador (`funasr-encoder-f16.gguf`, 469 MB) proyecta las características acusticas y un decodificador derivado de Qwen3-0.6B genera los tokens de transcripcion (`qwen3-0.6b-q4km.gguf`, 484 MB; `q5km`, 551 MB; `q8_0`, 805 MB). El cambio de cuantizacion se realiza sustituyendo unicamente el fichero del decodificador, manteniendo el codificador fijo.
 
-Los detalles de entrenamiento no estan disponibles en la informacion proporcionada: no se indica el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. Si se documenta una evaluacion sobre 184 clips en mandarin con un CER muy estable entre cuantizaciones (diferencia de 0,10 puntos entre Q5_K_M y Q4_K_M), lo que sugiere que la cuantizacion del decodificador apenas degrada la transcripcion. Existe una variante de fichero unico, Fun-ASR-Nano-2512-GGUF, destinada a `audiocpp_cli` en lugar de `llama-funasr-cli`.
+Se acompaña de complementos opcionales: un detector de actividad de voz FSMN-VAD (`fsmn-vad-GGUF`) que delimita segmentos de habla para SRT y conserva los offsets en ficheros largos, y una cabecera CTC entrenada de 77 MiB (`funasr-ctc-f16.gguf`) que solo se usa con `--timestamps` para obtener marcas temporales por token en una rejilla aproximada de 60 ms. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. La model card referencia el paper arXiv:2407.04051.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en chino e ingles, en local y sin Python en tiempo de inferencia.
-- Generacion de subtitulos SRT con marcas temporales derivadas del detector de actividad de voz (opcion `--srt`).
-- Deteccion de actividad de voz mediante el modelo FSMN-VAD para segmentar audio y evitar transcripciones de silencios.
-- Intercambio de cuantizacion del decodificador sin cambiar el codificador, permitiendo ajustar precision frente a memoria.
-- Ejecucion en CPU con llama.cpp, con soporte en Windows x64, Linux, macOS y Apple silicon.
-- Integracion en herramientas de terceros, como CapsWriter-Offline, seleccionando el motor `fun_asr_nano`.
-- Tool calling, modo de razonamiento y capacidades de agente: no disponible en la informacion proporcionada.
+- Reconocimiento automatico del habla en chino mandarin e ingles.
+- Generacion de subtitulos SRT con tiempos de inicio y fin por segmento gracias al VAD.
+- Marcas de tiempo por token mediante la cabecera CTC opcional (requiere compilar el CLI desde fuentes; no esta en los binarios v0.2.6).
+- Deteccion de actividad de voz integrada (FSMN-VAD) para segmentar grabaciones largas.
+- Ejecucion completamente local sin Python, usando binarios `llama-funasr-cli`.
+- Inferencia en CPU, con soporte documentado en Apple silicon (runtime v0.2.6).
+- Procesamiento por lotes de ficheros (modo fichero) con `--srt` y `--vad`.
+- Salida estructurada JSON con `token`, `start_time` y `end_time`.
+- No dispone de tool calling, capacidades de agente, vision ni modo thinking.
 
 ## Casos de uso
 
-- Subtitulado offline de grabaciones: `llama-funasr-cli --enc ... -m ... --vad fsmn-vad.gguf -a audio.wav --srt > audio.srt` produce cues con inicio y fin por segmento, util para transcripcion de reuniones o clases sin subir audio a la nube.
-- Transcripcion en portatiles sin GPU: el codificador en F16 (469 MB) mas el decodificador Q4_K_M (484 MB) suman menos de 1 GB de pesos y se ejecutan en CPU, lo que permite dictado local y procesado por lotes de audios cortos.
-- Pipelines de archivado de audio historico: la opcion de VAD y el bajo consumo de memoria facilitan procesar horas de material en segundo plano mediante scripts de shell.
-- Generacion de subtitulos para video en Windows: el flujo documentado en `cmd.exe` convierte un MP3 en SRT colocando el codificador, el decodificador Q4 y el fichero FSMN-VAD junto al ejecutable precompilado.
-- Aplicaciones de accesibilidad de escritura: el proyecto CapsWriter-Offline sugiere usar el motor `fun_asr_nano` para dictado en tiempo real en escritorio.
-- Evaluacion e investigacion de ASR en mandarin: al incluir cuantizaciones Q4_K_M, Q5_K_M y Q8_0 se puede medir el impacto de la precision en CER sobre datasets propios de forma reproducible.
-- Maquetacion de un servicio de transcripcion hibrido: mantener el codificador en F16 y servir el decodificador con cuantizacion reducida permite pasar de Q8 a Q4 cuando el presupuesto de RAM es ajustado, sin reentrenar ni cambiar el pipeline.
+- Subtitulado offline de grabaciones: generar ficheros SRT desde ficheros WAV/MP3 con `--vad` y `--srt`, util para archivado de reuniones y contenido audiovisual en chino e ingles sin salida a la nube.
+- Busqueda de frases en audio: con `--timestamps` y la cabecera CTC se obtienen anclas temporales por token (por ejemplo, localizar una palabra concreta en torno a un segundo determinado), lo que permite indexar y revisar grabaciones extensas.
+- Despliegue en equipos sin GPU: el paquete minimo (codificador F16 + decodificador Q4_K_M + FSMN-VAD) ronda los 955 MB, por lo que es viable en portatiles y estaciones de trabajo con CPU, incluso en macOS con Apple silicon.
+- Transcripcion en Windows sin Python: usando el ejecutable precompilado de `llama-funasr-cli` desde `cmd.exe` con los tres ficheros GGUF colocados junto al binario, se convierte un MP3 en SRT en entornos donde no se permite instalar entornos de ejecucion.
+- Pipelines reproducibles con control de integridad: el flujo documentado fija commits concretos y hashes SHA-256, de modo que la transcripcion se puede versionar y auditar en CI o en entornos regulados.
+- Integracion en aplicaciones de terceros: la guia de CapsWriter-Offline permite cambiar el motor a `fun_asr_nano`, empleando el modelo como backend local para dictado o transcripcion de escritorio.
+- Evaluacion comparativa de cuantizaciones: el benchmark de 184 clips en mandarin permite medir el impacto de Q4_K_M, Q5_K_M y Q8_0 en CER antes de fijar una configuracion en produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 184 clips en mandarin (micro-CER, cuantizacion solo del decodificador, con el codificador F16):
+Resultados de micro-CER publicados en la model card para 184 clips en mandarin (evaluacion anterior):
 
-| Modelo / variante | Metrica | Resultado |
-|---|---|---|
-| Fun-ASR-Nano-GGUF Q4_K_M | micro-CER (184 clips zh) | 8,35% |
-| Fun-ASR-Nano-GGUF Q5_K_M | micro-CER (184 clips zh) | 8,25% |
-| Fun-ASR-Nano-GGUF Q8_0 | micro-CER (184 clips zh) | 8,30% |
+| Cuantizacion del decodificador | micro-CER |
+|---|---|
+| Q4_K_M | 8,35 % |
+| Q5_K_M | 8,25 % |
+| Q8_0 | 8,30 % |
 
-No se han publicado resultados de benchmarks en la informacion disponible fuera de los micro-CER anteriores (no hay MMLU, HumanEval ni GSM8K, que ademas no aplican a un modelo de ASR).
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: los pesos necesarios por ejecucion son 469 MB del codificador F16 mas el decodificador elegido (484 MB en Q4_K_M, 551 MB en Q5_K_M, 805 MB en Q8_0), a lo que se suma el VAD FSMN. El conjunto Q4_K_M se ejecuta con alrededor de 1 GB de memoria para pesos; la memoria total depende de la longitud del audio y del contexto de decodificacion.
-- Cabe en CPU y en GPU de consumo: el repositorio esta orientado explicitamente a ejecucion en CPU, y en la informacion proporcionada no se detallan requisitos minimos de GPU ni aceleracion por CUDA.
-- GPU recomendadas: no disponible. No se documentan pruebas sobre A100, H100 o RTX 4090.
-- Despliegue: runtime llama-funasr-cli (llama.cpp) publicado por FunASR, con binarios por plataforma y verificacion por SHA-256; en Apple silicon el ejemplo usa el runtime v0.2.6. La variante de fichero unico Fun-ASR-Nano-2512-GGUF esta pensada para `audiocpp_cli`.
-- Latencia y throughput: no disponible. La unica referencia de tiempo es el cue de ejemplo (00:00:00,770 --> 00:00:05,980) sobre un audio de muestra de un fichero `sample.wav`, sin mediciones de velocidad reproducidas en la informacion dada.
-- Espacio en disco: descarga aproximada de 955 MB en el flujo de ejemplo (codificador F16, Q4_K_M, VAD y audio de muestra), mas el runtime.
+- VRAM/RAM estimada: el paquete minimo (codificador F16 de 469 MB + decodificador Q4_K_M de 484 MB + FSMN-VAD) ocupa unos 955 MB en disco y puede ejecutarse en CPU con una huella de memoria del orden de 1-2 GB; con Q8_0 el decodificador sube a 805 MB.
+- GPU recomendadas: no se especifican en la informacion disponible; la ruta documentada es CPU y Apple silicon (runtime v0.2.6), con binarios para Windows x64, Linux y macOS.
+- Cabe en GPU de consumo: si, por el tamano del modelo (233,7 M parametros totales) deberia caber en cualquier GPU con 2-4 GB de VRAM; no obstante, no se publican datos especificos por modelo de GPU (RTX 4090, A100, H100, etc.).
+- Opciones de despliegue: `llama-funasr-cli` (binarios oficiales por plataforma o compilacion desde `runtime/llama.cpp`), y el runtime `llama.cpp`/ggml; la variante de fichero unico `Fun-ASR-Nano-2512-GGUF` esta pensada para `audiocpp_cli`.
+- Latencia y throughput: el ejemplo de 6 segundos de audio produce un SRT con un unico cue de 5,21 s de duracion (00:00:00,770 --> 00:00:05,980); no se publican cifras de throughput ni latencia por segundo de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Fun-ASR-Nano-GGUF | 233.741.920 (pesos completos) | No disponible | zh, en | Apache 2.0 | llama.cpp, CPU |
-| Fun-ASR-Nano-2512-GGUF (version de fichero unico) | No disponible | No disponible | No disponible | Apache 2.0 (segun el repositorio principal) | audiocpp_cli |
-| Fun-ASR-Nano-2512 (checkpoint original) | No disponible | No disponible | zh, en | Apache 2.0 (segun el repositorio principal) | Runtime original |
-| Alternativas de ASR de terceros | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Fun-ASR-Nano GGUF | 233,7 M | no disponible | zh, en | Apache 2.0 | GGUF |
+| Fun-ASR-Nano-2512-GGUF | no disponible | no disponible | zh, en | Apache 2.0 | GGUF (fichero unico) |
+| Fun-ASR-Nano-2512 | no disponible | no disponible | zh, en | Apache 2.0 | checkpoint original |
+| Alternativas de ASR de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento frente a otros modelos de ASR en la informacion proporcionada.
+La informacion disponible solo permite comparar con las otras distribuciones del mismo modelo; no se aportan datos de modelos comparables de otros autores.
 
 ## Limitaciones y advertencias
 
-- La evaluacion publicada cubre unicamente 184 clips en chino mandarin; no hay datos de rendimiento para el ingles declarado ni para acentos o dominios especificos.
-- El CER del 8,25%-8,35% implica un volumen no despreciable de errores de transcripcion; conviene revision humana en usos con requisitos de exactitud.
-- La ejecucion requiere dos ficheros sincronizados (codificador y decodificador) mas el VAD; mezclar versiones o usar el binario de `audiocpp_cli` con este paquete rompe el pipeline.
-- La longitud de contexto y el limite de duracion de audio por inferencia no estan documentados, por lo que se recomienda segmentar previamente con el VAD.
-- Riesgo de alucinacion en segmentos de silencio o ruido si no se usa el detector de actividad de voz; el propio repositorio remite a su guia de condiciones de test y efecto del VAD.
-- La licencia Apache 2.0 permite uso comercial y modificacion, con obligacion de mantener avisos de licencia y atribucion; no se indican restricciones adicionales en la informacion disponible.
-- No hay documentacion sobre sesgos linguisticos, comportamiento con hablantes multiples o superposicion de voces.
-- El repositorio y el runtime tienen actualizaciones frecuentes (ultima actualizacion 2026-12-26); los ejemplos de la model card fijan commits concretos, conveniente fijar version al desplegar.
+- Cobertura linguistica limitada a chino mandarin e ingles declarados; el rendimiento en otros idiomas no esta documentado.
+- Los resultados de CER (en torno al 8,25-8,35 %) corresponden a una evaluacion antigua sobre 184 clips en mandarin; pueden no reflejar el comportamiento en dominios, acentos o audio con ruido diferentes.
+- Riesgo de alucinacion o de transcripciones incorrectas habitual en modelos ASR neuronales, especialmente en audio ruidoso o con solapamiento de voces; no se documentan mecanismos de confianza por token en esta distribucion.
+- Las marcas de tiempo por token son anclas aproximadas sobre una rejilla de 60 ms y solo funcionan en modo fichero, no en streaming.
+- La opcion `--timestamps` no esta incluida en los binarios v0.2.6: requiere compilar el CLI desde el repositorio `runtime/llama.cpp`.
+- Licencia Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribucion y conservacion de avisos.
+- Depende de la compatibilidad del ejecutable `llama-funasr-cli` con los ficheros GGUF citados; mezclar versiones de runtime y pesos puede romper la inferencia.
+- El codificador solo se distribuye en F16 en esta informacion, por lo que el ahorro de memoria se limita al decodificador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF
 - Checkpoint original: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
-- Variante de fichero unico: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-GGUF
-- Modelo VAD FSMN: https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF
-- Repositorio Fun-ASR: https://github.com/QwenAudio/Fun-ASR
-- Guia de subtitulos en Windows x64: https://github.com/QwenAudio/Fun-ASR#windows-subtitles
-- Codigo del runtime llama.cpp: https://github.com/modelscope/FunASR/tree/main/runtime/llama.cpp
+- Distribucion de fichero unico para `audiocpp_cli`: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-GGUF
+- Detector de actividad de voz FSMN-VAD GGUF: https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF
+- Fun-ASR en GitHub: https://github.com/QwenAudio/Fun-ASR
+- Runtime llama.cpp en FunASR: https://github.com/modelscope/FunASR/tree/main/runtime/llama.cpp
+- Guia de runtime por plataforma: https://www.funasr.com/en/deploy/llama-cpp.html
 - Benchmark de 184 clips en mandarin: https://github.com/modelscope/FunASR/blob/main/runtime/llama.cpp/BENCHMARKS.md
-- Runtime llama.cpp de FunASR: https://www.funasr.com/en/deploy/llama-cpp.html
-- Guia de CapsWriter-Offline: https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#capswriter-offline
+- Pasos de subtitulos en Windows: https://github.com/QwenAudio/Fun-ASR#windows-subtitles
+- Guia de CapsWriter-Offline (proyecto de terceros): https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#capswriter-offline
+- Muestra de audio: https://www.funasr.com/en/blog/speech-30-days/day-01.html
 - Ejemplo en ModelScope: https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF
-- Audio de muestra: https://raw.githubusercontent.com/QwenAudio/SenseVoice/253be9f4d23d33b515931baf7b6ea57540577c55/runtime/llama.cpp/tests/sample.wav
-- Articulo referenciado en los tags: arxiv:2407.04051 (https://arxiv.org/abs/2407.04051)
+- Paper citado (arXiv:2407.04051): https://arxiv.org/abs/2407.04051

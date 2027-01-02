@@ -1,102 +1,113 @@
 # dgjy/gpt-oss-20b-ZeroDRAM
 
 ## Resumen
-`dgjy/gpt-oss-20b-ZeroDRAM` es una redistribución cuantizada de `openai/gpt-oss-20b` pensada para ejecutarse en equipos sin GPU dedicada mediante el runtime ZeroDRAM, que descarga expertos desde SSD cuando no caben en memoria. Se publican dos ficheros: `gpt-oss-20b.zdram` (11,5 GB, todos los expertos en precisión original) y `gpt-oss-20b-fast.zdram` (10,5 GB, con 87 de 768 expertos comprimidos a 1,6 bits por peso). El repositorio completo ocupa 38,9 GB.
+`dgjy/gpt-oss-20b-ZeroDRAM` es una cuantizacion y empaquetado especifico del modelo abierto `openai/gpt-oss-20b` de OpenAI para el runtime ZeroDRAM. Se publica en dos ficheros: `gpt-oss-20b.zdram` (11,5 GB, con los 768 expertos retenidos bit a bit) y `gpt-oss-20b-fast.zdram` (10,5 GB, con 681 expertos exactos y 87 poco usados comprimidos a 1,6 bits por peso). Su objetivo es ejecutar un modelo MoE de 21 000 millones de parametros en un equipo de 16 GB de RAM sin GPU dedicada, con 8 GB de presupuesto de memoria, descargando expertos desde SSD cuando no caben en memoria.
 
-La propuesta es relevante porque mantiene el modelo de 21 000 millones de parámetros en un presupuesto de unos 8 GB de memoria en un MacBook Air M4 de 16 GB sin ventilador, con velocidades medidas de 17-36 tokens/s con 8 GB (mediana 31) y de 20-64 tokens/s para el fichero rápido (mediana 49). El fichero rápido, publicado el 29 de diciembre de 2026, sustituye al original, que fallaba en 12 de 16 tareas de generación de código.
+La relevancia reside en el enfoque de descompresion y paginacion selectiva: como cada token solo activa 4 de los 32 expertos en cada una de las 24 capas, ZeroDRAM precarga los expertos mas frecuentes y lee del SSD los restantes de forma anticipada. El modelo conserva las capacidades del base en razonamiento, matematicas y codigo, con un minimo de 4 GB de memoria y un maximo de 54 tokens por segundo en un MacBook Air M4 (16 GB).
 
-Esta ficha se basa únicamente en la información del repositorio y de su model card; el autor no es OpenAI y el modelo no cuenta con resultados de benchmarks estándar publicados.
+La ficha corresponde a una publicacion de terceros; no es el fichero original de OpenAI. El repositorio aloja 38,9 GB y el autor mantiene dos variantes con distinta fidelidad y velocidad. La licencia es Apache 2.0, heredada del modelo base.
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), 24 capas y 32 expertos por capa; un token usa 4 de 32 expertos |
-| Parámetros totales | 21 000 millones (según el repositorio); 768 expertos, ~13 MB por experto |
-| Parámetros activos | No disponible de forma explícita; el uso de 4 de 32 expertos por capa sugiere un subconjunto reducido, pero no se da la cifra exacta |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Entrada/activaciones de cada matriz redondeadas a 8 bits; pesos fuera de los expertos en 6-9 bits; expertos a precisión original en `gpt-oss-20b.zdram` y 87 expertos a 1,6 bits/peso en `gpt-oss-20b-fast.zdram` |
-| Idiomas soportados | Inglés, italiano, alemán, francés, español |
-| Licencia | Apache-2.0 (heredada de OpenAI), acompañada de la `USAGE_POLICY` del original |
-| Formato de pesos | Propietario `zerodram` (.zdram), no compatible con GGUF ni safetensors |
+| Arquitectura | Transformer MoE (mezcla de expertos), 32 expertos por capa y 4 activos por token, 24 capas |
+| Parametros totales | ~21 000 millones (21 B) |
+| Parametros activos | 4 de 32 expertos por capa (valor exacto no disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Cuantizacion en formato `.zdram`: entradas de matrices redondeadas a 8 bits, pesos fuera de expertos a 6-9 bits; 87 expertos poco usados a 1,6 bits/valor en la variante fast; los expertos restantes se conservan bit a bit |
+| Idiomas soportados | en, it, de, fr, es |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.zdram` (puede abrir tambien `gpt-oss-20b-MXFP4.gguf` tal cual) |
 
 ## Arquitectura y entrenamiento
-El modelo base, `openai/gpt-oss-20b`, es una red MoE de 21 000 millones de parámetros con 24 capas y 32 expertos por capa, de los que cada token activa 4. Los ficheros `gpt-oss-20b.zdram` y `gpt-oss-20b-fast.zdram` no son reentrenamientos: mantienen los expertos bit a bit en el fichero principal (y casi todos en el rápido) y cuantizan los pesos restantes mediante el conversor de ZeroDRAM. La ejecución usa un runtime de offload sobre SSD con predicción de expertos, por lo que el límite `--memory` solo controla la memoria residente y no altera las respuestas.
+El modelo base es un MoE de 21 B parametros con 32 expertos por capa y 4 activos por token en 24 capas. ZeroDRAM no reentrena ni modifica la arquitectura: recodifica los pesos en un formato propio que permite cargar y paginar expertos individuales (13 MB cada uno) desde SSD. Las matrices de entrada se redondean a 8 bits y los pesos no pertenecientes a expertos quedan en 6-9 bits; la variante exacta conserva todos los expertos bit a bit, mientras que `fast` aplica 1,6 bits/valor a 87 expertos poco frecuentes seleccionados mediante estadisticas de uso.
 
-Los detalles del entrenamiento del modelo base (corpus, tokens procesados, uso de RLHF/DPO) no están disponibles en el repositorio. El fichero rápido se distingue por comprimir 87 expertos poco usados a 1,6 bits/peso, lo que reduce el tamaño en 1 GB a costa de un ligero deterioro semántico.
+No se dispone de informacion detallada sobre dataset, tokens de entrenamiento, RLHF o DPO del modelo base en la informacion proporcionada. El autor documenta un fallo del primer fichero publicado el 29 de diciembre de 2026 (solo 4 de 16 tareas de programacion correctas) y su reemplazo por la variante de 10 544 218 112 bytes, que en sus pruebas escribio codigo correcto en 118 de 120 programas.
 
 ## Capacidades
-- Generación de texto y conversación, con pensamiento opcional mediante las etiquetas think activables con `--think` o en la interfaz chat.
-- Razonamiento y matemáticas: 36 de 40 cálculos verificados con el fichero principal y 38 de 40 con el rápido.
-- Programación: 120 de 120 programas funcionales en el fichero principal y 118 de 120 en el rápido (Python, JavaScript, SQL).
-- Multilingüe en inglés, italiano, alemán, francés y español.
-- Interfaz compatible con OpenAI (`serve --open`) para consumir el modelo desde otras aplicaciones.
-- Sin soporte documentado de tool calling, agentes, visión ni audio.
+- Generacion de texto en ingles, italiano, aleman, frances y espanol.
+- Razonamiento y matematicas: resuelve calculos y problemas intermedios; el autor reporta 36-38 aciertos de 40 en pruebas de calculo.
+- Generacion de codigo en Python, JavaScript y SQL, con verificacion de ejecucion en los tests del autor (90/90 en Python con la variante exacta; 88/90 con la rapida).
+- Modo razonamiento opcional activable con `--think` o boton en la interfaz; por defecto responde de inmediato sin thoughts.
+- Conversacion multi-turno y chat.
+- No se documentan capacidades de vision, audio ni tool calling en la informacion disponible.
+- Compatibilidad con interfaz tipo OpenAI mediante el subcomando `serve`.
 
 ## Casos de uso
-- Asistente de programación en un portátil sin GPU: la generación de Python, JavaScript y SQL se valida en 88-90 de 90 tareas, adecuada para autocompletar y revisar código con 8 GB de RAM.
-- Cálculo simbólico y resolución de problemas matemáticos en equipos modestos, con 1-2 fallos sobre 40 casos medidos a temperatura 0,6.
-- Chat en español, francés, italiano y alemán como alternativa local: la divergencia media es de 0,013 frente al original sobre 3 850 tokens.
-- Prototipado de aplicaciones con interfaz OpenAI (`serve --open`), exponiendo el modelo a clientes HTTP mientras ZeroDRAM gestiona el offload.
-- Evaluación comparativa de cuantizaciones: el fichero principal sirve como referencia de alta fidelidad (divergencia de 0,007) para medir otras variantes.
-- Consultas de razonamiento en entornos aislados con SSD rápido y sin tarjeta gráfica, activando el modo think solo cuando la tarea lo requiere.
-- Educación y experimentación con modelos MoE en hardware de consumo (MacBook Air M4 de 16 GB).
+- Asistente de programacion en portatil sin GPU: usar `zerodram chat gpt-oss-20b` con limite de 8 GB para autocompletado y generacion de scripts Python, JavaScript o SQL con latencia de primer token de 0,3-0,8 s.
+- Servidor de desarrollo local en MacBook Air M4: благодаря formato MoE con 4 de 32 expertos activos y 54 tokens/s, se puede atender a peticiones de chat concurrentes sin tarjeta grafica.
+- Excercicios de razonamiento y matematicas: activar `--think` para problemas de varios pasos con respuesta en idioma local.
+- Prototipado de agentes conversacionales multilingues: el modelo cubre cinco idiomas (en, it, de, fr, es) y puede atender conversaciones en castellano con baja divergencia respecto al base.
+- Validacion de codigo en pipelines tecnicos: la variante exacta conserva 90/90 tareas de codigo y es util en entornos donde la fidelidad pesa mas que la velocidad.
+- Evaluacion de cuantizaciones y del runtime ZeroDRAM: el autor publica tablas de divergencia (0,007-0,055) y porcentajes de coincidencia del token mas probable (94,2-98,2%), utiles para investigacion sobre compresion de MoE.
+- Portabilidad a equipos con 6 GB o 4 GB: ejecutable con `--memory 6000` o `--memory 4000`, aceptando 14-20 y 6-7 tokens por segundo respectivamente.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor proporciona métricas propias:
+Pruebas lideradas por el autor en un MacBook Air (M4, 16 GB, sin ventilador) con ZeroDRAM 4.0:
 
-| Prueba | gpt-oss-20b.zdram | gpt-oss-20b-fast.zdram |
-|---|---|---|
-| Python (30 tareas, 3 repeticiones) | 90/90 | 88/90 |
-| JavaScript (5 tareas, 3 repeticiones) | 15/15 | 15/15 |
-| SQL (5 tareas, 3 repeticiones) | 15/15 | 15/15 |
-| Cálculos (40) | 36/40 | 38/40 |
-| Tamaño | 11,5 GB | 10,5 GB |
-| Tokens/s (MacBook Air M4, 16 GB) | 20-47, mediana 40 | 20-64, mediana 49 |
+| Prueba | Resultado |
+|---|---|
+| Divergencia frente al modelo original (respuestas) | 0,007 |
+| Coincidencia de token mas probable (respuestas) | 97,2% |
+| Divergencia en contexto previo (marcas, sistema, pregunta) | 0,055 |
+| Coincidencia en contexto previo | 88,3% |
+| Python (90 tareas, variante exacta) | 90/90 |
+| JavaScript (15 tareas, exacta) | 15/15 |
+| SQL (15 tareas, exacta) | 15/15 |
+| Calculos (40 pruebas, exacta) | 36/40 |
+| Python (90 tareas, variante fast) | 88/90 |
+| JavaScript (15 tareas, fast) | 15/15 |
+| SQL (15 tareas, fast) | 15/15 |
+| Calculos (40 pruebas, fast) | 38/40 |
+| Divergencia fast vs exacta (3 850 tokens) | 0,013 |
+| Coincidencia token mas probable fast vs exacta | 96,1% |
+| Throughput variante fast (sin limite) | 54 tokens/s |
+| Throughput variante exacta (sin limite) | 48 tokens/s |
 
-Fidelidad frente al original:
-
-| Contexto | Divergencia | Mismo token más probable | Pérdida original vs. fichero |
-|---|---|---|---|
-| Respuestas (16 conversaciones) | 0,007 | 97,2% | 1,306 vs. 1,306 |
-| Precontexto (entrada, mensaje de sistema, pregunta) | 0,055 | 88,3% | 5,180 vs. 5,219 |
-
-Desglose de divergencia del fichero rápido frente al principal sobre 3 850 tokens: código 0,008 (98,2%), matemáticas 0,007 (97,8%), datos 0,007 (96,5%), italiano 0,012 (96,7%), otros idiomas 0,012 (94,5%), conversación 0,020 (94,2%), ciencia 0,021 (93,9%); media 0,013 y 96,1% de coincidencia en el token más probable.
+El autor no reporta MMLU, HumanEval, GSM8K ni benchmarks estandarizados; solo pruebas propias de codigo, calculo y divergencia respecto al original.
 
 ## Requisitos de hardware
-- Memoria: el fichero principal cabe en 8 GB de RAM con velocidad razonable; con 6 GB baja a 8-23 tokens/s (mediana 13) y con 4 GB a unos 6 tokens/s.
-- Primer token: 0,8 s con 8 GB, 1,5 s con 6 GB y 1,8 s con 4 GB.
-- Almacenamiento: SSD rápido interno obligatorio, ya que los expertos de 13 MB se leen desde disco según se predice su uso.
-- GPU: no necesita tarjeta gráfica; probado en MacBook Air M4 de 16 GB sin ventilador.
-- Cuantizaciones alternativas: no disponibles; el formato es propietario.
-- Despliegue: solo ZeroDRAM 3.3 o superior (el fichero rápido requiere 3.8.1 o superior). Incompatible con llama.cpp, Ollama, vLLM, TGI y Transformers.
+- Memoria minima viable: 4 GB (6-7 tokens/s con la variante fast; 6 tokens/s con la exacta).
+- Memoria recomendada: 8 GB (45 tokens/s fast, 35 tokens/s exacta).
+- Sin limite artificial, el programa ocupa 9,5-9,9 GB de memoria y alcanza 54/48 tokens/s.
+- GPU dedicada: no necesaria; el runtime esta disenado para CPU con SSD interno rapido.
+- Equipos de referencia: MacBook Air M4 (16 GB, sin ventilador); tambien hay builds para Windows 10/11 y Linux x86-64 y arm64.
+- El fichero debe residir en un SSD rapido interno; los expertos pesan 13 MB cada uno y se leen bajo demanda.
+- Opciones de despliegue: aplicacion de escritorio ZeroDRAM, CLI `zerodram chat`, servidor compatible con OpenAI via `zerodram serve`, y apertura directa de `gpt-oss-20b-MXFP4.gguf`.
+- Latencia primer token: 0,3 s sin limite; 0,6-0,8 s con 8 GB; 1,2-1,5 s con 6 GB; 1,8 s con 4 GB.
+- No se documenta despliegue con vLLM, llama.cpp, Ollama o TGI para este formato `.zdram`.
 
 ## Comparativa con modelos similares
-No se han publicado comparativas oficiales en el repositorio más allá de la Notes que indican que, con poca memoria, Qwen3-30B-A3B-Instruct-2507-ZeroDRAM y Qwen4-35B-A3B-ZeroDRAM son más rápidos en el mismo runtime.
-
-| Modelo | Tamaño de fichero | Parámetros | Contexto | Licencia | Compatibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gpt-oss-20b-ZeroDRAM | 10,5-11,5 GB | 21 000 M (MoE) | No disponible | Apache-2.0 | Solo ZeroDRAM |
-| openai/gpt-oss-20b | No disponible | 21 000 M (MoE) | No disponible | Apache-2.0 + uso | Safetensors / librerías estándar |
-| Qwen3-30B-A3B-Instruct-2507-ZeroDRAM | No disponible | ~30 000 M (MoE) | No disponible | No disponible | Solo ZeroDRAM |
-| Qwen4-35B-A3B-ZeroDRAM | No disponible | ~35 000 M (MoE) | No disponible | No disponible | Solo ZeroDRAM |
+| dgjy/gpt-oss-20b-ZeroDRAM | 21 B MoE | no disponible | 48-54 tok/s en M4 16 GB; divergencia 0,007 | apache-2.0 | formato .zdram; ZeroDRAM abre tambien MXFP4 GGUF |
+| openai/gpt-oss-20b | 21 B MoE | no disponible | Modelo original sin cuantizar; referencia de fidelidad | apache-2.0 | Hugging Face |
+| zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM | 30 B MoE (3 B activos) | no disponible | Segun el autor, mas rapido con poca memoria | no disponible | formato .zdram |
+| zerodram/Qwen4-35B-A3B-ZeroDRAM | 35 B MoE (3 B activos) | no disponible | Segun el autor, mas rapido con poca memoria | no disponible | formato .zdram |
 
 ## Limitaciones y advertencias
-- Fichero propietario: no funciona fuera de ZeroDRAM, lo que penaliza la portabilidad y el despliegue en servidores convencionales.
-- El fichero rápido comprime 87 expertos a 1,6 bits/peso; el autor recomienda el fichero principal para tareas críticas.
-- El primer lanzamiento del fichero rápido (8 456 175 616 bytes) producía programas incorrectos en 12 de 16 tareas y debe descartarse.
-- Las métricas son autorreportadas y de baja escala (30 tareas de Python, 40 cálculos, 16 conversaciones); no sustituyen benchmarks estándar.
-- No hay datos de sesgos ni de contexto máximo; la ventana de contexto no está documentada.
-- Licencia Apache-2.0 con la `USAGE_POLICY` de OpenAI, que puede imponer restricciones adicionales de uso comercial.
-- El modelo no ha sido revisado por OpenAI.
-- Rinde peor que alternativas MoE de la misma familia ZeroDRAM con poca memoria (Qwen3 30B, Qwen4 35B).
+- No es el fichero original de OpenAI: es una recodificacion de terceros sobre `openai/gpt-oss-20b`; el autor admite no haberlo examinado con benchmarks estandar (su propia frase: "this file was not tested with an exam").
+- Sesgos y alucinaciones: al no haberse evaluado con benchmarks independientes, no se conocen sesgos especificos; el riesgo de alucinacion es el del modelo base, no medido en esta publicacion.
+- La primera version del fichero fast (8 456 175 616 bytes) producia codigo erroneo en 12 de 16 tareas; es imprescindible usar la version de 10 544 218 112 bytes.
+- El fichero fast requiere ZeroDRAM 3.8.1 o superior.
+- El rendimiento cae drasticamente con menos de 8 GB: 20 tokens/s a 6 GB y 7 tokens/s a 4 GB en la variante fast.
+- Necesita un SSD interno rapido; discos lentos degradan la carga de expertos.
+- La longitud de contexto no esta publicada en la ficha ni en la model card; no debe asumirse el contexto de la version original.
+- Idiomas soportados limitados a cinco (en, it, de, fr, es); no se documenta espanol con variante regional especifica ni otros idiomas.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe mantener avisos de licencia y no asumir garantias.
+- El repositorio tiene 38,9 GB y cero descargas y cero likes en el momento de la consulta: el modelo carece de validacion comunitaria independiente.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/dgjy/gpt-oss-20b-ZeroDRAM
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Repositorio ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM
-- Documentación del fichero rápido y correcciones: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/blob/main/docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program
-- Mediciones: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/blob/main/docs/results.md#a-lighter-file
-- Conversor: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/tree/main/large
-- App para Mac: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/releases/latest/download/ZeroDRAM-mac.zip
-- Modelos relacionados: https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM y https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM
+- Repositorio ZeroDRAM: https://github.com/zerodram/zerodram
+- Documentacion sobre el fichero ligero: https://github.com/zerodram/zerodram/blob/main/docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program
+- Comparativa con otros programas: https://github.com/zerodram/zerodram/blob/main/docs/results.md#compared-with-other-programs
+- Documentacion GGUF: https://github.com/zerodram/zerodram/blob/main/docs/gguf.md
+- Resultados completos: https://github.com/zerodram/zerodram/blob/main/docs/results.md#a-lighter-file
+- Aplicacion macOS: https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip
+- Programa Windows: https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-windows.zip
+- Linux x86-64: https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-x86_64.tar.gz
+- Linux arm64: https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-aarch64.tar.gz
+- Variante Qwen3-30B ZeroDRAM: https://huggingface.co/zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM
+- Variante Qwen4-35B ZeroDRAM: https://huggingface.co/zerodram/Qwen4-35B-A3B-ZeroDRAM

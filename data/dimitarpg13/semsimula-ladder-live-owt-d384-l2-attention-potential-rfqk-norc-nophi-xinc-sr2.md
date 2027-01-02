@@ -2,117 +2,108 @@
 
 ## Resumen
 
-`semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk-norc-nophi-xinc-sr2` es un modelo de lenguaje de investigación de 76,8 millones de parámetros publicado por el usuario dimitarpg13 en Hugging Face, perteneciente a la familia "semsimula" de modelos conservativos (basados en mecánica lagrangiana y campos de potencial) estudiados en una "ladder study" pre-registrada sobre OpenWebText. No es un transformer: carece de bloque de atención convencional y sustituye el mecanismo por un integrador físico con potencial gaussiano anisótropo, canales de contexto de media móvil sin término de contenido y un "campo de intercambio" que actúa como atención conservativa en la ranura de pares.
+`semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk-norc-nophi-xinc-sr2` es un modelo de lenguaje de investigación de 76,8 millones de parámetros desarrollado por el usuario dimitarpg13 dentro del proyecto semsimula. No es un transformer: es un modelo de lenguaje conservativo formulado como sistema lagrangiano con potencial escalar, en el que la generación se integra mediante un paso de BAOAB y las dependencias contextuales se modelan con un campo de intercambio (una "atención conservativa" de 8 cabezas) que empuja el token como una fuerza conservativa dentro del integrador.
 
-Resuelve un problema de investigación concreto: medir qué aporta una atención direccionada por contenido dentro de una arquitectura puramente conservativa, comparándola con variantes del mismo presupuesto de tokens (SR2-NP, SR2, SR2-NC y un brazo transformer "gpt2-matched"). Es relevante ahora porque documenta una ablación pública, reproducible y con métricas verificables (perplejidad de validación de 58,78 frente a 58,51 de la variante sin campo) que permite evaluar si un mecanismo no-transformer puede competir con atención clásica en un régimen de entrenamiento muy acotado.
+El modelo es la variante "generation 3" de un estudio escalera (ladder study) pre-registrado que compara mecanismos de lectura de contexto bajo presupuesto de tokens idéntico. En concreto, sustituye el término de contenido de los canales de contexto por medias móviles con decaimiento entrenado y coloca en la ranura de pares un campo de intercambio basado en softmax de query contra key sobre tokens anteriores, con pesos "RFQK". Sobre OpenWebText (split de validación), declara una perplejidad asentada de 58,78 a bloque 512, en línea con la variante SR2-NP (58,51).
 
-Arquitectura de dos capas, dimensión 384, entrenada exactamente con 532,48 millones de tokens en 32.500 pasos, en una única sesión de 6,9 horas sobre una A100 de 40 GB. El contexto de entrenamiento es de bloques de 512 tokens, y el modelo está etiquetado para generación de texto en inglés.
+Su relevancia es metodológica: sirve como evidencia controlada sobre si la lectura de contexto direccionada por contenido puede implementarse como una fuerza conservativa dentro de un integrador físico, y qué coste tiene en perplejidad frente a canales de contexto con término de contenido. El contexto nominal de trabajo en las evaluaciones es de 512 tokens (bloque 512), y el modelo está entrenado solo en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No-transformer; modelo lagrangiano conservativo con integrador BAOAB, potencial gaussiano anisótropo, canales de contexto de media móvil y campo de intercambio (atención conservativa, 8 cabezas); 2 capas, dimensión 384 |
+| Arquitectura | No transformer; modelo de lenguaje conservativo lagrangiano con potencial escalar, canales de contexto por media móvil y campo de intercambio (atención conservativa) en la ranura de pares |
 | Parametros totales | 76.839.819 |
-| Parametros activos | No aplica (no es MoE; no disponible información sobre mezcla de expertos) |
-| Longitud de contexto | 512 tokens (bloques de entrenamiento y evaluación); no se documenta ventana mayor |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | Evaluado a bloque 512; longitud máxima no disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (librería pytorch; no se indica safetensors ni GGUF); tamaño del repositorio 0,3 GB |
-| Dataset de entrenamiento | Skylion007/openwebtext (532.480.000 tokens) |
-| Tarea (pipeline) | text-generation |
-| Año de publicación | 2026 |
+| Formato de pesos | Pesos PyTorch (repo de 0,3 GB); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo forma parte de la "Generación 3" de la familia semsimula, descrita por el autor como un estudio escalonado ("ladder") pre-registrado y con gradientes vivos. No contiene un bloque de atención estándar: la dinámica del estado del token se modela con un potencial escalar anisótropo (etiquetado como RFQK, con forma gaussiana anisótropa) y un integrador BAOAB, una integración de dinámica de Langevin típica de simulación molecular. Token y contexto se tratan como un espacio de Fock y se aplica geometría riemanniana con geodésicas de Jacobi, según las etiquetas de la model card.
+La arquitectura abandona el bloque de atención estándar. El estado del token se describe como un sistema físico con potencial escalar y se evoluciona con un integrador BAOAB (dinámica de Langevin de segundo orden), de modo que la lectura de tokens anteriores se introduce como fuerza conservativa: el campo de intercambio calcula, por cabeza, un softmax de query contra key sobre los tokens previos y empuja el token con los valores ponderados. Con los pesos fijos, esa fuerza es menos el gradiente de un potencial en el estado del propio token, lo que da al modelo su carácter completamente conservativo. El modelo tiene 2 capas y 8 cabezas en el campo de intercambio.
 
-Respecto de su antecesor SR2-NP hay dos cambios. Primero, los cinco canales de contexto son medias móviles con decay entrenado y sin término de contenido ("no-content term"): no leen el contenido de tokens anteriores de forma direccional. Segundo, la ranura de pares, antes vacía, contiene el "campo de intercambio": una atención conservativa que, por cabeza, aplica softmax de query contra key sobre los tokens anteriores y empuja el token como una fuerza dentro del paso del integrador; con los pesos congelados, esa fuerza es menos el gradiente de un potencial en el estado del propio token. Es la única lectura de tokens anteriores direccionada por contenido en el modelo.
-
-El entrenamiento usó 532.480.000 tokens (32.500 pasos × lote 32 × bloque 512), el mismo calendario WSD de la ladder, con la misma semilla, datos y lotes que SR2-NP, aunque no parten de los mismos pesos iniciales. La model card reporta salud de entrenamiento: ningún paso saltado, ninguna norma de gradiente por encima de 1,0 (máximo 0,89) en los 650 pasos registrados, y pérdidas iniciales prácticamente idénticas a SR2-NP (7,6059 frente a 7,6010 en el paso 50; 7,4387 frente a 7,4381 en el paso 100). No se menciona RLHF, DPO ni ajuste por instrucciones; es un modelo de preentrenamiento base de investigación.
+Los canales de contexto (cinco) son medias móviles con decaimiento entrenado y sin término de contenido ("no content term"), a diferencia de las variantes SR2-NP y SR2. El entrenamiento usa OpenWebText con idéntico conjunto de datos, calendario, lotes y semilla que SR2-NP, y un presupuesto de tokens de 0,53B. Se mencionan etiquetas del autor como "live gradients", "cfc", "fock-space", "parflm", "riemannian-geodesics" y "jacobi-metric", que describen componentes del marco experimental; no hay información sobre el proceso de alineamiento (RLHF/DPO) en la model card.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, condicionada a bloques de hasta 512 tokens.
-- Copia de secuencias aleatorias repetidas: según el autor, copia una secuencia aleatoria repetida mejor que SR2 y SR2-NP, lo que sugiere capacidad de recuperación por contenido dentro de la ventana.
-- Recuperación de tokens lejanos: apagar el campo de intercambio cuesta 1,58 nats por token lejano recuperado, y tres cabezas de su segunda capa apuntan al token recuperado (evidencia interna reportada por el autor).
-- Capacidad direccional por contenido limitada a la ventana de 512 tokens y al alcance del campo de intercambio.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, matemáticas avanzadas, visión, audio ni modo "thinking".
-- No dispone de instrucciones de chat ni de plantilla de conversación documentada: es un modelo base de laboratorio.
-- En las etiquetas del repositorio figuran "conservative-language-model", "energy-based-model", "physics-informed", "riemannian-geometry" y "fock-space", que describen más el enfoque que capacidades adicionales.
+- Generación de texto en inglés mediante simulación física discreta del estado del token.
+- Modelado de dependencias de contexto mediante el campo de intercambio (atención conservativa de 8 cabezas).
+- Recuperación de tokens lejanos por contenido: según el autor, desactivar el campo cuesta 1,58 nats por token lejano recordado.
+- Copia de secuencias aleatorias repetidas: el autor reporta aproximadamente 6,2 nats en la segunda copia, mejor que SR2 y SR2-NP.
+- Autorreporte de que tres cabezas de la segunda capa apuntan al token recordado.
+- Sin soporte documentado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Multilingüismo: no disponible; solo inglés.
 
 ## Casos de uso
 
-- Investigación sobre mecanismos de atención alternativa: el modelo está diseñado como ablación controlada (mismo presupuesto de tokens y misma semilla que SR2-NP) para estudiar si un campo de fuerza conservativo direccionado por contenido puede sustituir a la atención convencional. Su uso natural es reproducir y extender la comparación.
-- Estudio de la recursión en secuencias repetidas: por su mejor rendimiento reportado en copiar una secuencia aleatoria repetida, sirve como banco de pruebas para analizar cómo se implementa la recuperación de tokens en una arquitectura sin atención.
-- Interpretabilidad de cabezas en modelos no-transformer: las ocho cabezas del campo de intercambio permiten inspeccionar qué tokens anteriores reciben peso, y el autor ya reporta tres cabezas de la segunda capa apuntando al token recordado.
-- Experimentos de dinámica de integración: al usar BAOAB y geodésicas riemannianas, el modelo es útil para probar esquemas de integración en modelos de lenguaje (por ejemplo, variantes de paso y de metric).
-- Benchmarking a pequeña escala de transiciones de fase en entrenamiento: con 32.500 pasos y 6,9 horas en A100 de 40 GB, es un entorno barato para ejecutar ablaciones completas de una sola semilla.
-- Enseñanza y divulgación de modelos físicos (energy-based, lagrangianos): el modelo y sus métricas de ejecución documentadas (0,76 s/paso, pico de 15,9 GB) permiten reproducir el entrenamiento en un entorno de aula con una GPU de 40 GB.
-- No se recomienda para aplicaciones de producción en atención al cliente, generación de código, RAG ni asistentes conversacionales: no hay ajuste instructivo, el idioma es solo inglés y el contexto está limitado a 512 tokens.
+- **Investigación sobre arquitecturas no transformer:** el modelo permite reproducir ablaciones controladas de mecanismos de contexto (término de contenido frente a campo conservativo) con presupuesto de tokens y semilla fijos, comparando perplejidad a bloque 512.
+- **Estudio de memoria de largo alcance en modelos pequeños:** gracias a su capacidad declarada de recordar tokens lejanos por contenido (1,58 nats de coste al desactivar el campo), sirve para experimentos de recuperación de información en ventanas de 512 tokens.
+- **Validación de modelos físicos/informados por física:** útil para grupos que trabajan con integradores BAOAB, potenciales gaussianos anisotrópicos o formulaciones lagrangianas aplicadas a secuencias, como banco de pruebas reproducible.
+- **Análisis de interpretabilidad de cabezas de atención conservativa:** el autor documenta que tres cabezas de la segunda capa señalan al token recordado, lo que permite estudiar circuitos de copia en un modelo de 76M de parámetros entrenable en hardware modesto.
+- **Evaluación de copia de secuencias:** el rendimiento reportado (~6,2 nats en la segunda copia de una secuencia aleatoria) lo hace adecuado como referencia en experimentos de copia y memorización frente a variantes con registros Fock.
+- **Docencia y divulgación:** con 76,8M de parámetros y pesos de 0,3 GB, es viable ejecutarlo en un portátil con GPU consumer para demostrar dinámicas conservativas aplicadas a generación de texto.
 
 ## Benchmarks y rendimiento
 
-Resultado declarado por el autor (no verificado):
+Datos declarados por el autor en el model-index (no verificados):
 
-| Benchmarks | Resultado |
-|---|---|
-| Perplejidad de validación (OpenWebText, split validation, bloque 512, media de las tres últimas evaluaciones de 500 pasos) | 58,78 |
+| Modelo | Canales de contexto | Ranura de pares | Parametros | PPL asentada (OpenWebText val, bloque 512) |
+|---|---|---:|---:|---:|
+| Este modelo (SR2-NP-NC-XF) | medias móviles, sin término de contenido | campo de intercambio, 8 cabezas | 76.839.819 | 58,78 |
+| SR2-NP | con término de contenido | vacía | 76.434.307 | 58,51 |
+| SR2 | con término de contenido | fuerza de pares enrutada (16 tokens) | 76.572.110 | 58,32 |
+| SR2-NC | medias móviles, sin término de contenido | fuerza de pares enrutada | No disponible en el extracto | No disponible en el extracto |
+| SR2-NP-NC-RC (brazo compañero) | sin término de contenido | lectura de 32 registros Fock | No disponible | 64,06 |
+| SR2-NP-NC-XF-L8 (8 capas) | sin término de contenido | campo de intercambio | No disponible | 55,13 |
+| SR2-NP-L8 (8 capas) | con término de contenido | vacía | No disponible | 49,27 |
 
-Comparativa del autor, con la perplejidad asentada ("settled") de cada variante y la diferencia porcentual de este modelo respecto de cada una:
-
-| Modelo | Canales de contexto | Ranura de pares | Parámetros | Perplejidad asentada | Este modelo frente a él |
-|---|---|---|---|---:|---:|
-| Este modelo | medias móviles sin término de contenido | campo de intercambio (atención conservativa, 8 cabezas) | 76.839.819 | 58,78 | — |
-| SR2-NP | con término de contenido | vacía | 76.434.307 | 58,51 | +0,5% |
-| SR2 | con término de contenido | fuerza de par enrutada (16 tokens anteriores) | 76.572.110 | 58,32 | +0,8% |
-| SR2-NC | medias móviles sin término de contenido | fuerza de par enrutada (16 tokens anteriores) | 76.387.790 | 75,54 | −22,2% |
-| gpt2-matched (transformer, L=8) | — | — | no disponible | 49,81 | +18,0% |
-
-Detalles de la medición, según el autor: la media asentada procede de las evaluaciones en los pasos 31.500 (58,76), 32.000 (58,94) y 32.500 (58,64). El mejor valor fue 56,71 en el paso 31.000, una evaluación baja aislada (0,027 y 0,036 nats por debajo de las evaluaciones adyacentes); SR2-NP obtiene 56,71 en el mismo paso. El autor también señala que este modelo supera a SR2-NP hasta en 0,152 nats al principio del entrenamiento y que SR2-NP lo alcanza bajo la tasa de aprendizaje constante. No hay datos de benchmarks tipo MMLU, HumanEval o GSM8K en la información disponible.
+La métrica declarada es la perplejidad de validación a bloque 512, media de las tres últimas evaluaciones cada 500 pasos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento documentado: una A100 de 40 GB (Colab), lote 16 × 2, pico de 15,9 GB, 0,76 s/paso con evaluaciones, 6,9 horas para 32.500 pasos. SR2-NP v1 usa 0,74 s/paso con pico de 19,4 GB; este modelo es un 4% más lento por paso.
-- Inferencia: no hay datos publicados de VRAM de inferencia ni de latencia. Estimación sólo orientativa a partir del tamaño (repo de 0,3 GB en pesos de precisión nativa): en fp16/bf16 el modelo necesita del orden de 150–200 MB de pesos, y en fp32 unos 300 MB, más memoria de activaciones y caché, muy dependiente de la implementación.
-- Cabe con holgura en GPU de consumo (por ejemplo RTX 4090, 4080 o incluso tarjetas de 8 GB) en términos de pesos; la restricción práctica es la compatibilidad del código no-transformer, no el tamaño.
-- No se ha documentado soporte para motores estándar de despliegue: no hay pesos GGUF, no se menciona llama.cpp, Ollama, vLLM ni TGI, y la librería declarada es pytorch con código de modelo específico de investigación. La inferencia previsible requiere el código del autor.
-- Latencia y throughput de inferencia: no disponibles.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,3 GB de pesos (76,8M parámetros) más estados de activación; el autor no publica cifras.
+- VRAM estimada en fp16/bf16: alrededor de 0,15 GB de pesos; no confirmado por el autor.
+- GPU recomendadas: no especificadas. Por tamaño, cualquier GPU consumer reciente (RTX 3060, RTX 4090) es sobrada; también A100/H100 para barridos de ablación en lote.
+- Cabe en GPU consumer: sí, por tamaño de parámetros (0,3 GB de repo).
+- Opciones de despliegue: PyTorch (librería declarada). No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI, y no se ofrecen pesos GGUF.
+- Latencia y throughput: no disponibles. El coste por token incluye pasos de integración BAOAB, cuyo número no se detalla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Perplejidad (OWT, bloque 512) | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk-norc-nophi-xinc-sr2 | Conservativa no-transformer, 2 capas | 76.839.819 | 512 | 58,78 | CC-BY-4.0 | Hugging Face (pesos PyTorch) |
-| SR2-NP | Conservativa no-transformer, 2 capas | 76.434.307 | 512 | 58,51 | No indicada en la información disponible | Hugging Face |
-| SR2 | Conservativa no-transformer, 2 capas | 76.572.110 | 512 | 58,32 | No indicada en la información disponible | Hugging Face |
-| SR2-NC | Conservativa no-transformer, 2 capas | 76.387.790 | 512 | 75,54 | No indicada en la información disponible | Hugging Face |
-| gpt2-matched | Transformer, 8 capas | No disponible | No disponible | 49,81 | No indicada en la información disponible | Hugging Face |
+| Modelo | Parametros | Contexto | PPL (OWT val, bloque 512) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Este modelo (SR2-NP-NC-XF) | 76,8M | 512 (evaluado) | 58,78 | CC-BY-4.0 | Hugging Face, pesos PyTorch |
+| SR2-NP | 76,4M | 512 (evaluado) | 58,51 | No disponible en el extracto | Hugging Face |
+| SR2 | 76,6M | 512 (evaluado) | 58,32 | No disponible en el extracto | Hugging Face |
+| SR2-NP-NC-RC | No disponible | 512 (evaluado) | 64,06 | No disponible en el extracto | Hugging Face |
+| SR2-NP-NC-XF-L8 | No disponible (8 capas) | 512 (evaluado) | 55,13 | No disponible en el extracto | Hugging Face |
 
-Los cuatro modelos de la familia semsimula comparten datos, calendario, lotes y semilla; las diferencias de perplejidad (0,27 nats entre este modelo y SR2-NP, 0,46%) están, según el autor, dentro de lo que una sola semilla puede resolver. El brazo transformer equiparable queda 18% por debajo en perplejidad.
+No se dispone de comparación con transformers convencionales del mismo tamaño en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Una sola semilla: el autor advierte explícitamente de que las diferencias con SR2-NP (0,46%) no son distinguibles con un único entrenamiento.
-- Sólo dos capas y 532,48 millones de tokens: el escalado a ocho capas está configurado pero no se ha ejecutado; la extensión de las conclusiones es incierta.
-- El gemelo sin ninguna ruta (SR2-NP-NC) no se ha ejecutado, de modo que el valor del campo sin término de contenido no está medido.
-- Riesgo de alucinación: siendo un modelo base de 76,8 millones de parámetros entrenado en 532 millones de tokens y con perplejidad de validación de 58,78, la probabilidad de texto incoherente o inventado es alta; no está diseñado para exigencia factual. No hay datos cuantitativos de alucinación.
-- Idioma: sólo inglés. No hay evidencia de capacidades multilingües.
-- Contexto máximo de 512 tokens, lo que descarta tareas con documentos largos o conversaciones extensas.
-- No hay ajuste por instrucciones, RLHF ni DPO: no seguirá instrucciones de forma fiable sin una etapa de ajuste inexistente.
-- Licencia CC-BY-4.0: permite uso comercial y modificaciones con atribución, sin garantías; procede revisar la licencia de OpenWebText como origen de los datos.
-- Sesgos: no se documenta ningún análisis de sesgos; el corpus OpenWebText es contenido web de la comunidad de Reddit, con los sesgos conocidos de ese origen.
-- En producción: los motores estándar no soportan esta arquitectura; el coste de integración real es el código de investigación personalizado, no la memoria.
-- Las métricas del model-index tienen "verified: false" y proceden del propio autor.
+- Un solo seed: el propio autor advierte que la diferencia de 0,46% frente a SR2-NP está dentro de lo que resuelve una semilla.
+- Escala de profundidad: a 8 capas el mismo diseño queda un 11,9% por encima de SR2-NP-L8 (55,13 frente a 49,27), por lo que la paridad a 2 capas no se traslada a profundidad.
+- Presupuesto de entrenamiento reducido: 0,53B tokens; el autor indica que la variante de 8 capas no se entrena a 2B tokens según la regla fijada.
+- Falta la ablación completa: el gemelo sin ninguna ruta (SR2-NP-NC) no se ha ejecutado, por lo que el valor del campo sin término de contenido no está medido.
+- Idioma: solo inglés; no hay evaluación multilingüe.
+- Contexto: evaluado a 512 tokens; comportamiento más allá no documentado.
+- Riesgo de alucinación: no evaluado; es un modelo de investigación de 76M con perplejidad 58,78, no apto para uso en producción sin validación.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero no hay garantías ni soporte del autor.
+- No hay pesos cuantizados ni integración con servidores de inferencia estándar, lo que complica el despliegue fuera de PyTorch.
+- La métrica de perplejidad está marcada como no verificada en el model-index.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk-norc-nophi-xinc-sr2
-- Colección Gen 3 (canales sin término de contenido): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-channels-without-content-term-6b333f885bd22c6b4909f619
+- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk-norc-nophi-xinc-sr2
 - SR2-NP: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
-- SR2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
 - SR2-NC: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-xinc-sr2
-- Brazo transformer gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext
-- El único resultado de búsqueda web recibido (artículo sobre Shorts, TikTok y Reels en el blog de LittleDot Studios) no guarda relación con el modelo y se descarta como referencia.
+- SR2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
+- SR2-NP-NC-RC (brazo compañero): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-nophi-xinc-sr2
+- SR2-NP-NC-XF-L8 (8 capas): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-attention-potential-rfqk-norc-nophi-xinc-sr2
+- SR2-NP-L8: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2
+- Colección "channels without content term": https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-channels-without-content-term-6b333f885bd22c6b4909f619
+- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext

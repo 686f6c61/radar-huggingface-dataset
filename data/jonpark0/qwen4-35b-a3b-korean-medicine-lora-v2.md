@@ -2,115 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-korean-medicine-lora-v2 es un adaptador LoRA publicado por jonpark0 sobre el modelo base Qwen/Qwen4-35B-A3B, especializado en medicina tradicional coreana (hanuihak, "한의학"). El adaptador se ha entrenado con 44.244 registros de literatura médica coreana clásica, preguntas y respuestas, traducción de texto antiguo, composiciones de prescripciones y datos de materias medicinales, con 300 ejemplos reservados para verificación durante el entrenamiento.
+`jonpark0/Qwen4-35B-A3B-korean-medicine-lora-v2` es un adaptador LoRA (PEFT) sobre el modelo base `Qwen/Qwen4-35B-A3B`, desarrollado por jonpark0, especializado en medicina tradicional coreana (hanuihak). El adaptador se ha entrenado sobre 44.244 registros de literatura clásica, preguntas y respuestas, traducción de textos antiguos, prescripciones y datos de materias medicinales, con 300 ejemplos reservados para validación durante el entrenamiento.
 
-El modelo resuelve la brecha de conocimiento especializado en un modelo generalista: el adaptador mejora de forma medible las tareas de terminología, identificación de sinónimos de plantas medicinales, composición de prescripciones y traducción de textos clásicos coreanos, con incrementos de F1 de hasta 59 puntos en algunas categorías según la model card.
+El modelo resuelve la brecha de conocimiento de dominio en un LLM generalista de gran escala: ajusta las capas de atención y el shared expert de un modelo MoE de 35.000 millones de parámetros totales y 3.000 millones activos, sin tocar los pesos de los expertos. Es relevante porque demuestra un flujo de ajuste eficiente (16,7 millones de parámetros LoRA) para un dominio médico especializado en coreano, con evaluación objetiva en KMMLU-Pro-2026 y métricas F1 en 810 preguntas no vistas.
 
-Es relevante para investigadores que trabajen en dominios de conocimiento muy específicos con datos públicos escasos, ya que demuestra que un LoRA de rango 32 entrenado sobre un MoE congelado (sin modificar los pesos de los expertos) puede adaptar el modelo a un dominio técnico con un único epoch y recursos muy reducidos (repositorio de 0,1 GB).
+El adaptador ocupa 0,1 GB en el repositorio y se distribuye bajo licencia Apache 2.0. El propio autor indica que es de uso único para investigación no comercial y advierte explícitamente de que no debe usarse para diagnóstico o prescripción reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer MoE (Qwen/Qwen4-35B-A3B) |
-| Parametros totales | No disponible para el adaptador completo; LoRA: 16.711.680 parametros en 160 capas adaptadas |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (entrenamiento con secuencias de hasta 1.024 tokens) |
-| Tipos de cuantizacion | No especificado por el autor; compatible con las cuantizaciones del modelo base |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE base Qwen4-35B-A3B |
+| Parametros totales | 16.711.680 parametros LoRA (adaptador); modelo base: 35.000 millones (A3B) |
+| Parametros activos | 3.000 millones (modelo base MoE, no verificado en la informacion) |
+| Longitud de contexto | No disponible (el entrenamiento uso maximo 1.024 tokens) |
+| Tipos de cuantizacion | No disponible (el adaptador no especifica cuantizacion; hereda del base) |
 | Idiomas soportados | Coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de arquitectura MoE. El entrenamiento congela los pesos del modelo base y del router de expertos: solo se adaptan capas lineales de atención y de MLP. En concreto, según la model card, se adaptan las proyecciones q/k/v/o de 10 capas de atención y los shared experts de 40 capas, lo que suma 160 capas adaptadas y 16.711.680 parámetros LoRA. No se incluyen capas de encoders de imagen ni de audio.
+El adaptador LoRA se configura con r=32, alpha=32, dropout 0,05, tasa de aprendizaje 1e-4 con scheduler coseno, batch size 16 y longitud máxima de 1.024 tokens. Se aplica sobre 160 capas: las proyecciones q/k/v/o de atención en 10 capas (con attention y shared expert) y las capas MLP del shared expert en 40 capas. Los pesos de los expertos MoE no se entrenaron. No existen capas de codificador de imagen ni de audio en el adaptador.
 
-La configuración de LoRA es r=32, alpha=32, dropout 0,05, tasa de aprendizaje 1e-4 con programación cosine, batch de 16 y longitud máxima de 1.024 tokens, durante 1 epoch. El dataset v2 suma 44.244 registros procedentes de tres fuentes: el servicio de información de literatura clásica del Instituto de Medicina Coreana (15.298 preguntas y respuestas, 5.414 traducciones, 1.085 resúmenes de capítulos), datos de prescripciones y materias medicinales del mismo instituto (7.962 composiciones y aplicaciones, 3.581 términos de síntomas, 1.461 materias) y datos abiertos de terminología y ontología de medicina coreana (9.443 definiciones, composiciones, aplicaciones y sinónimos de plantas medicinales). En la v2 se excluyeron del entrenamiento las variaciones y combinaciones de prescripciones usadas en la evaluación, así como las preguntas de test.
+Los datos de entrenamiento (v2) provienen de tres fuentes: el servicio de información de literatura clásica del Instituto de Medicina Coreana (preguntas y respuestas: 15.298; traducción: 5.414; resúmenes de capítulos: 1.085), datos de prescripciones y materias medicinales del mismo instituto (composición y acción terapéutica: 7.962; términos de síntomas: 3.581; materias medicinales: 1.461) y datos abiertos de terminología y ontología de medicina coreana bajo Apache 2.0 (definiciones, composición, acción terapéutica y sinónimos de hierbas: 9.443). A diferencia de la v1, se excluyeron de entrenamiento las prescripciones modificadas y combinadas, y no se usaron preguntas de examen en el entrenamiento.
 
 ## Capacidades
 
-- Generación de texto en coreano orientada a terminología de medicina tradicional coreana.
-- Traducción de textos clásicos coreanos: mejora de 35,5 puntos de F1 en la tarea de traducción de literatura antigua.
-- Identificación de definiciones de términos médicos y sinónimos de plantas medicinales (hasta 59,3 puntos de F1 de mejora).
-- Composición de prescripciones y aplicación terapéutica (주치) según datos de libros de texto y de literatura clásica.
-- Consultas sobre propiedades de materias medicinales (성미·귀경: naturaleza, sabor y meridianos).
-- Terminología de síntomas y su correspondencia con entradas de diccionario.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en la información disponible.
-- No hay capacidades de visión, audio ni modo thinking documentadas para el adaptador.
+- Generación de texto y respuesta a preguntas sobre medicina tradicional coreana (definiciones, acción terapéutica, composición de prescripciones, materias medicinales y sinónimos).
+- Traducción de textos clásicos de medicina coreana a coreano moderno.
+- Resumen de capítulos y secciones de literatura clásica.
+- Consulta de términos de síntomas y ontologías de medicina coreana.
+- Razonamiento de dominio médico general en coreano (mejora también en subdominios de médico y farmacéutico en KMMLU-Pro).
+- No incluye tool calling, agentes ni modo thinking documentados en la información disponible.
+- Capacidades multimodales del modelo base: no disponibles en el adaptador (sin capas de imagen ni audio).
 
 ## Casos de uso
 
-- Investigación en humanidades médicas coreanas: el adaptador permite consultar en lenguaje natural corpus de literatura clásica y obtener traducciones con un 79,8 de F1 en la tarea de traducción, frente al 44,3 del modelo base.
-- Construcción de ontologías y bases de conocimiento del dominio: con mejoras de F1 de +27,6 en sinónimos de plantas medicinales y +27,9 en composición de prescripciones, el adaptador sirve para poblar grafos de conocimiento y diccionarios terminológicos.
-- Sistemas de búsqueda semántica sobre corpus de hanuihak: el adaptador mejora la cobertura terminológica para indexar y recuperar documentos por concepto, especialmente en sinónimos y síntomas.
-- Asistencia a la traducción de textos históricos: la mejora de +35,5 de F1 en traducción de literatura clásica lo hace útil como primer borrador de traducción para revisión humana.
-- Educación e investigación en farmacopea coreana: con F1 de 83,3 en propiedades de materias medicinales y 78,9 en sinónimos, puede apoyar la consulta de fichas de materias en contextos de estudio.
-- Prototipos de evaluación de dominio: sirve como referencia metodológica para medir el efecto de un LoRA r=32 sobre un MoE congelado en tareas técnicas de bajo recurso.
-- Aplicaciones de acceso público a la información sanitaria en coreano: solo con fines informativos y no diagnósticos, el adaptador puede alimentar FAQs sobre terminología y conceptos básicos del dominio.
+- Atención al paciente en clínica de medicina coreana: el adaptador responde preguntas frecuentes sobre síntomas, materias medicinales y prescripciones con terminología específica del dominio, lo que reduce la tasa de respuestas genéricas del modelo base en consultas de hanuihak.
+- Traducción asistida de textos clásicos: los datos de la fuente incluyen 5.414 traducciones y el F1 en traducción de literatura antigua sube de 44,3 a 79,8 puntos, por lo que es adecuado para preprocesar corpus históricos antes de su publicación o estudio.
+- Indexación y enriquecimiento de ontologías: la mejora en sinónimos de hierbas (+27,6 F1) y composición de prescripciones (+27,9 F1) permite normalizar registros de farmacopea y bases de datos de materias medicinales.
+- Búsqueda semántica sobre literatura clásica: el adaptador mejora las respuestas de preguntas y respuestas de literatura coreana (+18,5 F1), lo que lo hace útil como generador de respuestas en un sistema RAG sobre textos históricos.
+- Soporte a la formación: con mejoras en composición y acción terapéutica de prescripciones de libros de texto (+33,1 y +43,2 F1), puede servir como tutor de repaso para estudiantes de medicina coreana, siempre con supervisión humana.
+- Investigación comparativa de ajuste de dominio: al ser un adaptador LoRA sobre un MoE de 35B, es un caso de estudio reproducible para medir el impacto de 16,7 millones de parámetros de adaptación en dominios médicos.
+- Evaluación de modelos médicos en coreano: el adaptador aporta métricas de referencia en KMMLU-Pro-2026 (subdominios de médico y farmacéutico) para comparar estrategias de fine-tuning.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados en KMMLU-Pro-2026 (opción múltiple, tasa de acierto) y una evaluación propia de 810 preguntas no vistas con F1 a nivel de carácter (sobre 100).
+Resultados en KMMLU-Pro-2026 (porcentaje de respuestas correctas en opción múltiple):
 
-| Examen KMMLU-Pro-2026 | Antes del entrenamiento | v1 | v2 | v2 − antes |
+| Examen | Antes del entrenamiento | v1 | v2 | v2 − antes |
 |---|---|---|---|---|
-| Médico coreano + farmacéutico de medicina coreana | 66,2 % | 74,1 % | 72,5 % | +6,4 |
+| Médico coreano + farmacéutico | 66,2 % | 74,1 % | 72,5 % | +6,4 |
 | Médico coreano | 56,5 % | 68,8 % | 65,9 % | +9,4 |
-| Farmacéutico de medicina coreana | 77,2 % | 80,1 % | 80,1 % | +2,9 |
+| Farmacéutico | 77,2 % | 80,1 % | 80,1 % | +2,9 |
 | Médico | 72,9 % | 80,5 % | 80,5 % | +7,5 |
 | Farmacéutico | 75,4 % | 80,1 % | 78,9 % | +3,5 |
 
-| Tarea (810 preguntas no vistas) | N | Antes | v2 | Diferencia |
+Resultados en 810 preguntas no vistas (F1 a nivel de carácter, sobre 100):
+
+| Tarea | Preguntas | Antes | v2 | Diferencia |
 |---|---|---|---|---|
 | Definición de términos | 74 | 17,6 | 24,3 | +6,7 |
-| Aplicación terapéutica (주치) | 76 | 17,8 | 23,1 | +5,3 |
-| Sinónimos de plantas medicinales | 77 | 25,5 | 53,1 | +27,6 |
+| Acción terapéutica | 76 | 17,8 | 23,1 | +5,3 |
+| Sinónimos de hierbas | 77 | 25,5 | 53,1 | +27,6 |
 | Composición de prescripciones | 73 | 22,1 | 50,0 | +27,9 |
-| Preguntas y respuestas sobre literatura | 200 | 20,6 | 39,0 | +18,5 |
-| Traducción de literatura clásica | 100 | 44,3 | 79,8 | +35,5 |
+| Preguntas y respuestas de literatura | 200 | 20,6 | 39,0 | +18,5 |
+| Traducción de textos antiguos | 100 | 44,3 | 79,8 | +35,5 |
 | Composición de prescripciones de libro de texto | 60 | 21,3 | 54,4 | +33,1 |
-| Aplicación de prescripciones de libro de texto | 60 | 18,5 | 61,8 | +43,2 |
-| Propiedades (성미·귀경) de materias medicinales | 30 | 24,2 | 83,3 | +59,0 |
+| Acción terapéutica de prescripciones de libro de texto | 60 | 18,5 | 61,8 | +43,2 |
+| Sabor y naturaleza de materias medicinales | 30 | 24,2 | 83,3 | +59,0 |
 | Sinónimos de materias medicinales | 30 | 19,6 | 78,9 | +59,3 |
 | Términos de síntomas | 30 | 7,7 | 44,0 | +36,3 |
 
-No se han publicado resultados de benchmarks para MMLU, HumanEval, GSM8K ni pruebas estándar comparables en la información disponible. El autor advierte que las puntuaciones F1 de la v2 y las de la v1 no son directamente comparables porque los conjuntos de evaluación son distintos.
-
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,1 GB en disco; los requisitos de inferencia los determina el modelo base de 35B parámetros. No hay datos específicos de la información disponible.
-- Inferencia del modelo base con cuantización de 4 bits: aproximadamente 20-22 GB de VRAM (estimación orientativa, no publicada por el autor).
-- Para pesos en fp16/bf16 del modelo base (35B) se necesita en torno a 70 GB de VRAM; en modo MoE con offload de expertos a CPU puede ejecutarse con menos VRAM pero mayor latencia.
-- GPUs recomendadas: A100 40/80 GB o H100 para inferencia en fp16; RTX 4090 (24 GB) o GPUs con 24 GB o más para cuantizaciones de 4 bits.
-- Opciones de despliegue: vLLM o TGI para alta concurrencia (según el soporte del modelo base), llama.cpp/Ollama si se convierte a GGUF; PEFT para cargar el adaptador junto al modelo base.
+- VRAM estimada: no disponible para el adaptador (la memoria depende del modelo base de 35B y de la cuantización aplicada; con bf16 el base completo ronda los 70 GB, pero no está verificado en la información proporcionada).
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el adaptador se distribuye como PEFT (safetensors) y requiere cargar el modelo base `Qwen/Qwen4-35B-A3B`; no hay instrucciones de llama.cpp, Ollama ni vLLM en la ficha.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| jonpark0/Qwen4-35B-A3B-korean-medicine-lora-v2 | LoRA de 16,7 M sobre base de 35B MoE | No disponible | KMMLU-Pro 2026: 65,9-80,5 %; F1 dominio: 23,1-83,3 | Apache 2.0 | Hugging Face |
-| Modelo base Qwen/Qwen4-35B-A3B | 35B MoE | No disponible | Referencia: 56,5-77,2 % en los mismos exámenes | Según el modelo base (no disponible) | Hugging Face |
-| Adaptador v1 del mismo autor | LoRA similar | No disponible | KMMLU-Pro: 68,8-80,5 % | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este adaptador (LoRA sobre Qwen4-35B-A3B) | 16,7 M LoRA / 35B base | No disponible | Apache 2.0 | Hugging Face |
+| jonpark0 v1 (mismo modelo base) | LoRA equivalente | No disponible | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B sin fine-tuning | 35B (MoE) | No disponible | Apache 2.0 | Hugging Face |
+| Modelos médicos en coreano específicos del dominio | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de otros adaptadores comparables de medicina coreana ni de modelos de dominio público con los que contrastar más allá del modelo base y la v1.
+No se dispone de comparativas externas con otros adaptadores médicos coreanos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor señala explícitamente que el adaptador es para investigación sin fines lucrativos. Aunque la licencia declarada es Apache 2.0, esa restricción de uso debe tenerse en cuenta y validarse antes de cualquier uso comercial.
-- Advertencia médica del autor: no debe usarse para diagnóstico ni prescripción reales; el modelo puede presentar contenido erróneo como si fuera un hecho.
-- Riesgo de alucinación elevado en preguntas fuera del dominio de entrenamiento o cuando el modelo base no tiene información suficiente.
-- El adaptador solo está entrenado para coreano; la calidad fuera del coreano no está garantizada.
-- El entrenamiento se realizó con un único epoch y hasta 1.024 tokens, por lo que los textos largos pueden requerir estrategias de segmentación.
-- El modelo base no fue modificado; sus sesgos, alucinaciones y errores preexistentes se heredan y pueden verse amplificados o alterados por el adaptador.
-- En KMMLU-Pro-2026 la v2 obtiene puntuaciones ligeramente inferiores a la v1 en tres de los cinco exámenes, lo que sugiere que la v2 prioriza otras tareas (traducción, terminología) a costa de ligero retroceso en algunas preguntas de tipo examen.
-- La evaluación con las 810 preguntas no es directamente comparable con la de la v1.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia externa de uso ni verificación independiente.
-- No se documenta el hardware de entrenamiento ni los recursos empleados.
+- Uso exclusivo para investigación no comercial según el autor: la licencia de los pesos es Apache 2.0, pero la model card indica "비영리 연구용입니다" (uso de investigación sin fines de lucro); conviene revisar esta restricción antes de un despliegue comercial.
+- No usar para diagnóstico, prescripción ni ninguna decisión médica real: el autor advierte explícitamente de que el modelo puede presentar información incorrecta como si fuera verdadera.
+- Riesgo de alucinación en contenidos médicos: dado que el modelo genera texto sobre materias medicinales y prescripciones, cualquier salida requiere revisión por un profesional.
+- Limitación de idioma: el adaptador solo está entrenado en coreano (ko); no se han evaluado capacidades en otros idiomas.
+- Longitud de entrenamiento: se entrenó con máximo 1.024 tokens, por lo que la calidad en contextos muy largos no está verificada.
+- No se entrenaron los pesos de los expertos MoE, solo atención y shared expert: el impacto en capacidades generales del modelo base no está documentado.
+- El rendimiento en KMMLU-Pro-2026 empeora en algunos subdominios respecto a la v1 (por ejemplo, médico coreano pasa de 68,8 % a 65,9 %), por lo que no es una mejora monotónica frente a la versión anterior.
+- No hay garantías de reproducibilidad del entrenamiento: no se documenta semilla, número exacto de pasos ni configuración completa del hardware.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jonpark0/Qwen4-35B-A3B-korean-medicine-lora-v2
+- Modelo en Hugging Face: https://huggingface.co/jonpark0/Qwen4-35B-A3B-korean-medicine-lora-v2
+- Dataset de entrenamiento: https://huggingface.co/datasets/jonpark0/korean-medicine-sft-ko
+- Colección de adaptadores LoRA de hanuihak: https://huggingface.co/collections/jonpark0/lora-6b33d9b7a52a093d065fa8db
+- Preprint en Zenodo: https://doi.org/10.5281/zenodo.25782961
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Datos de literatura clásica y prescripciones del Instituto de Medicina Coreana (portal de datos públicos): https://www.data.go.kr
-- Repositorio PEFT: https://github.com/huggingface/peft

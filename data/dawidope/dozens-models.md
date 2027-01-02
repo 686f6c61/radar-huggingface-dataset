@@ -2,114 +2,125 @@
 
 ## Resumen
 
-`dawidope/dozens-models` es un repositorio agregador de modelos pequenos en formato ONNX que da soporte a [dozens.tools](https://dozens.tools), una coleccion de herramientas gratuitas de imagen, audio, PDF y texto que se ejecutan integramente en el navegador mediante ONNX Runtime Web. El autor, dawidope, no entrena ni modifica ningun modelo: empaqueta copias sin cambios de modelos publicos de terceros para que el sitio tenga una unica direccion estable de carga y evitar que un fichero desaparezca o cambie.
+`dawidope/dozens-models` es un repositorio de agregacion que reune las copias de los modelos ONNX que alimentan [dozens.tools](https://dozens.tools), una coleccion de herramientas gratuitas de imagen, audio, PDF y texto que se ejecutan integramente en el navegador del usuario mediante ONNX Runtime Web. El repositorio ocupa 0,9 GB y no contiene entrenamiento propio: todos los pesos proceden de modelos publicos de terceros, copiados sin modificar salvo el caso de BEN2, cuyos pesos se empaquetaron de 16 a 8 bits.
 
-El repositorio agrupa ocho tareas distintas: eliminacion de fondo, escalado de imagen, deteccion de rostros, separacion de pistas musicales, reduccion de ruido en voz y reconocimiento automatico de voz (ASR). La parte de ASR usa los modelos TinyASR de Telegram, empaquetados en formato `.tzf.gz` con cuantizacion de 4 bits y repartidos por grupos de idiomas (ingles/ruso/ucraniano, espanol/italiano/portugues, polaco/checo/eslovaco, frances/aleman, neerlandes/sueco/noruego/danes/islandes/afrikaans). El tamano total del repositorio es de 0,8 GB, aunque cada modelo individual ocupa entre 0,2 MB y 44,3 MB.
+Su relevancia es de infraestructura mas que de investigacion: agrupa en una unica direccion de Hugging Face los once ficheros que necesita un sitio web para carga de modelos, evitando dependencias externas que puedan desaparecer o cambiar. La pipeline declarada es `automatic-speech-recognition`, aunque el contenido real abarca segmentacion de imagenes, upscaling, deteccion de rostros, separacion de fuentes musicales, eliminacion de ruido y transcripcion de voz.
 
-La relevancia actual radica en su enfoque de inferencia local en el navegador: el usuario descarga el modelo a su dispositivo y ni las fotos ni las grabaciones se envian a ningun servidor. Es un ejemplo practico de despliegue de modelos ligeros con privacidad por diseno, aunque con limitaciones claras de precision frente a modelos grandes en la nube.
+El repositorio no contiene un modelo unico con arquitectura y parametros propios: contiene artefactos heterogeneos (U²-Netp, ormbg, BEN2, Real-ESRGAN, YuNet, Spleeter y TinyASR) con licencias y tamanos distintos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un unico modelo: mezcla de redes de segmentacion (U2-Netp, IS-Net/ormbg), superresolucion (Real-ESRGAN), deteccion de rostros (YuNet), separacion de fuentes (Spleeter) y ASR (TinyASR); arquitecturas internas concretas no disponibles |
-| Parametros totales | No disponible (repositorio con 12+ ficheros; cada modelo individual pesa entre 0,2 MB y 44,3 MB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No aplica / no disponible (modelos no generativos de texto) |
-| Tipos de cuantizacion | ONNX float y cuantizacion: `ormbg-q8` (8 bits), Spleeter `fp16` (16 bits), TinyASR en 4 bits (`tzf.gz`) |
-| Idiomas soportados | ASR: ingles, ruso, ucraniano, espanol, italiano, portugues, polaco, checo, eslovaco, frances, aleman, neerlandes, sueco, noruego, danes, islandes y afrikaans (el resto de modelos no son linguisticos) |
-| Licencia | `other` / `per-folder`: cada carpeta hereda la licencia de su modelo original (Apache-2.0, BSD-3-Clause, MIT, MIT OR Apache-2.0) |
-| Formato de pesos | ONNX (`.onnx`), salvo TinyASR en formato `.tzf.gz` (TinyASR) |
+| Arquitectura | No disponible (conjunto heterogeneo: U-Net para segmentacion, SRVGGNet para superresolucion, detectores de rostro, modelos de separacion de audio y modelos de reconocimiento de voz del tipo TinyASR) |
+| Parametros totales | No disponible (no se declaran recuentos; los ficheros individuales van de 0,2 MB a 86,6 MB) |
+| Parametros activos | No aplica (ningun componente es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | FP16 (Spleeter vocals y accompaniment), 4 bits (ficheros TinyASR en formato `.tzf.gz`), 8 bits (BEN2 Q8, ormbg Q8), float32/estandar (Yunet, Real-ESRGAN x4v3, DeepFilterNet3, U²-Netp) |
+| Idiomas soportados | No disponibles en la metadata; segun la model card, la carpeta `speech/` cubre grupos de idiomas: en-ru-uk, en-es-it-pt, pl-cs-sk, fr-de |
+| Licencia | `other` con `license_name: per-folder`; cada carpeta tiene la licencia de su modelo original (Apache-2.0, MIT, BSD-3-Clause, MIT OR Apache-2.0) |
+| Formato de pesos | ONNX (`.onnx`, `.onnx.gz`); los ficheros de `speech/` usan el formato `.tzf.gz` de TinyASR y requieren su motor |
+| Tamano del repositorio | 0,9 GB |
+| Pipeline declarada | automatic-speech-recognition |
+| Tags | onnx, onnxruntime-web, automatic-speech-recognition, license:other, region:us |
+| Descargas | 0 |
+| Likes | 1 |
+| Fecha de creacion | 2026-12-29 |
+| Ultima actualizacion | 2026-12-29 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura unica, sino que agrega modelos heterogeneos sin modificacion:
+No existe un entrenamiento propio en este repositorio: la model card indica explicitamente que son copias de modelos publicos y que el credito pertenece a sus autores originales. Los ficheros se guardan sin cambios, con la unica excepcion de `background-large/ben2-q8.onnx.gz`, cuyos pesos se empaquetaron de 16 a 8 bits para reducir el tamano de descarga, alterando muy poco el resultado.
 
-- **U²-Netp** (4,6 MB): red de segmentacion saliente para eliminacion de fondo, 4,6 MB, licencia Apache-2.0.
-- **Open RMBG / ormbg q8** (44,3 MB): modelo de segmentacion basado en IS-Net, cuantizado a 8 bits, para eliminacion de fondo con bordes finos, Apache-2.0.
-- **Real-ESRGAN general x4v3** (4,9 MB): superresolucion de imagen x4, BSD-3-Clause.
-- **YuNet 2023mar** (0,2 MB): deteccion de rostros de OpenCV Zoo, MIT.
-- **Spleeter 2 stems** (`vocals.fp16.onnx` y `accompaniment.fp16.onnx`, 19,7 MB cada uno): separacion de voz y acompanamiento musical, MIT.
-- **DeepFilterNet3** (8,6 MB): reduccion de ruido en voz, MIT OR Apache-2.0.
-- **TinyASR** (5 ficheros `.tzf.gz` de ~32-33 MB cada uno): reconocimiento automatico de voz de Telegram, cuantizacion 4 bits, Apache-2.0. Entrenado mayoritariamente sobre el dataset YODAS (CC BY 3.0).
+El inventario de componentes, segun la tabla de la model card, es el siguiente:
 
-No hay informacion sobre numero de tokens de entrenamiento, composicion exacta de datasets ni uso de tecnicas como RLHF o DPO: todos los modelos son copias de modelos publicos ya existentes cuyas fichas originales detallan esos datos. La innovacion practica del repositorio no es tecnica sobre los modelos, sino de empaquetado y distribucion: uso de ONNX Runtime Web para inferencia en el navegador y un formato propio (`.tzf.gz`) para los modelos de voz con motor TinyASR.
+| Fichero | Modelo origen | Autores | Licencia | Tamano |
+|---|---|---|---|---|
+| `background-fast/u2netp.onnx` | U²-Netp | Xuebin Qin y otros | Apache-2.0 | 4,6 MB |
+| `background-best/ormbg-q8.onnx` | Open RMBG (ormbg), 8 bits | Marvin Schirrmacher, sobre IS-Net de Xuebin Qin y otros | Apache-2.0 | 44,3 MB |
+| `background-large/ben2-q8.onnx.gz` | BEN2 Base, 8 bits | Prama LLC | MIT | 86,6 MB |
+| `upscale/realesr-general-x4v3.onnx` | Real-ESRGAN general x4v3 | Xintao Wang y otros | BSD-3-Clause | 4,9 MB |
+| `faces/yunet-2023mar.onnx` | YuNet (2023mar) | Shiqi Yu y otros, OpenCV Zoo | MIT | 0,2 MB |
+| `stems/vocals.fp16.onnx` | Spleeter 2 stems, vocals, 16 bits | Deezer | MIT | 19,7 MB |
+| `stems/accompaniment.fp16.onnx` | Spleeter 2 stems, accompaniment, 16 bits | Deezer | MIT | 19,7 MB |
+| `speech-denoise/deepfilternet3.onnx` | DeepFilterNet3 | Hendrik Schröter y otros | MIT OR Apache-2.0 | 8,6 MB |
+| `speech/en-ru-uk.tzf.gz` | TinyASR: ingles, ruso, ucraniano (4 bits) | Telegram (TinyASR), entrenado mayoritariamente sobre YODAS (CC BY 3.0) | Apache-2.0 | 33,4 MB |
+| `speech/en-es-it-pt.tzf.gz` | TinyASR: espanol, italiano, portugues (4 bits) | Telegram (TinyASR) | Apache-2.0 | 32,2 MB |
+| `speech/pl-cs-sk.tzf.gz` | TinyASR: polaco, checo, eslovaco (4 bits) | Telegram (TinyASR) | Apache-2.0 | 31,8 MB |
+| `speech/fr-de.tzf.gz` | TinyASR: frances, aleman (4 bits) | Telegram (TinyASR) | Apache-2.0 | 32,2 MB (aproximado segun la fila) |
+
+La model card menciona tambien un fichero `speech-voice/` para el detector de actividad de voz del transcriptor, pero la tabla de atribuciones visible no incluye una fila que identifique su modelo origen ni sus datos de entrenamiento.
 
 ## Capacidades
 
-- Eliminacion de fondo en imagenes: recorte del sujeto principal con dos niveles de calidad (rapido y preciso).
-- Escalado de imagen x2 o x4 mediante superresolucion (inventando detalle no presente).
-- Deteccion de rostros para anonimizacion (desenfoque), sin reconocimiento de identidades.
-- Separacion de pistas de audio en voz y acompanamiento musical.
-- Reduccion de ruido en grabaciones de voz.
-- Reconocimiento automatico de voz multilingue por grupos de idiomas con TinyASR (4 bits).
-- Deteccion de actividad de voz (VAD) en grabaciones (`speech-voice/`).
-- Ejecucion local en navegador: las imagenes y grabaciones no se envian a ningun servidor.
-- No soporta modelado de lenguaje generativo, razonamiento, codigo, matematicas ni tool calling.
+- Segmentacion de sujetos de imagen (eliminacion de fondo) con tres modelos de distinto coste: `background-fast`, `background-best` (para cualquier dispositivo) y `background-large` (requiere tarjeta grafica).
+- Superresolucion de imagen con factor 2 o 4 mediante Real-ESRGAN x4v3, con generacion de detalle no presente en la imagen original.
+- Deteccion de rostros para su posterior desenfoque mediante YuNet; la model card aclara que no realiza reconocimiento de personas.
+- Separacion de fuentes de audio en voz y acompanamiento mediante Spleeter 2 stems.
+- Eliminacion de ruido en grabaciones de voz mediante DeepFilterNet3.
+- Transcripcion de voz a texto en varios grupos de idiomas con los modelos TinyASR en 4 bits.
+- Deteccion de zonas de habla en una grabacion (`speech-voice/`), pendiente de atribucion en la tabla de la model card.
+- Ejecucion local en navegador con ONNX Runtime Web, de modo que fotos y grabaciones no se envian a ningun servidor.
+- No se declaran capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni vision generativa.
 
 ## Casos de uso
 
-- **Herramientas web de edicion de imagen sin servidor**: usar `background-fast/` u `background-best/` para eliminar fondos en un editor online; el modelo se carga en el navegador y la imagen no sale del dispositivo, lo que simplifica el cumplimiento del RGPD.
-- **Anonimizacion de fotos antes de publicarlas**: aplicar `faces/yunet-2023mar.onnx` para detectar rostros y desenfocarlos en portfolios, formularios o fotos de prensa, con deteccion y difuminado 100 % locales.
-- **Mejora de miniaturas y fotos de baja resolucion**: usar `upscale/realesr-general-x4v3.onnx` para ampliar x4 imagenes de usuario en herramientas de comercio electronico o avatares, asumiendo que la superresolucion inventa detalle.
-- **Karaoke o separacion de pistas para musico amateur**: `stems/vocals.fp16.onnx` y `stems/accompaniment.fp16.onnx` permiten aislar la voz y el fondo de una cancion en el navegador para practicar o remezclar, sin subir audio a terceros.
-- **Limpieza de notas de voz y entrevistas**: `speech-denoise/deepfilternet3.onnx` reduce ruido de fondo en grabaciones antes de transcribirlas o publicarlas.
-- **Transcripcion local de audio en aplicaciones web**: usar el fichero TinyASR correspondiente al grupo de idiomas (por ejemplo `speech/en-es-it-pt.tzf.gz` para espanol) junto con el motor TinyASR para transcribir grabaciones dentro del navegador con modelos de ~32 MB y cuantizacion 4 bits.
-- **Deteccion de turnos de voz**: `speech-voice/` identifica los segmentos donde hay voz para trocear clip largos antes de transcribir o editar.
+- Edicion de imagen en cliente sin salida de datos: la herramienta Remove Background carga `background-best/ormbg-q8.onnx` (44,3 MB) en el navegador y opera sobre la imagen local, de modo que no se sube el archivo a ningun servidor. Apropiado para aplicaciones de privacidad donde el usuario no permite subida a terceros.
+- Retoque fotografico con hardware limitado: `background-fast/u2netp.onnx` (4,6 MB) permite segmentacion en movil o equipos sin GPU, con bordes mas bastos que los modelos de mayor tamano.
+- Ampliacion de capturas y miniaturas: `upscale/realesr-general-x4v3.onnx` genera versiones x2 o x4 de imagenes pequenas para catalogos o miniaturas de e-commerce, aceptando que introduce detalle sintetico no presente en el original.
+- Anonimizacion previa de material fotografico: `faces/yunet-2023mar.onnx` (0,2 MB) localiza caras antes de aplicar desenfoque en flujos de publicacion de imagenes en foros o formularios, sin identificar a las personas.
+- Limpieza de entrevistas y notas de voz: `speech-denoise/deepfilternet3.onnx` (8,6 MB) elimina ruido de fondo antes de una transcripcion o de la publicacion del audio, reduciendo errores de reconocimiento rio abajo.
+- Karaoke o extraccion de instrumental: `stems/vocals.fp16.onnx` y `stems/accompaniment.fp16.onnx` separan voz y acompanamiento de una pista estandarizada, util para versiones instrumentales en produccion musical aficionada.
+- Subtitulado de audio multilingue en navegador: los ficheros de `speech/` (TinyASR en 4 bits, entre 31,8 y 33,4 MB por grupo) transcriben grabaciones de ingles, ruso, ucraniano, espanol, italiano, portugues, polaco, checo, eslovaco, frances y aleman sin enviar el audio a la nube.
+- Preprocesado de grabaciones largas: el detector de actividad de voz de `speech-voice/` recorta silencios antes de pasar el audio al modelo de transcripcion, reduciendo el tiempo total de proceso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye metricas de WER, mIoU, PSNR ni comparativas numericas con otros modelos; solo advierte que los modelos cometen errores (rostros no detectados, palabras mal oidas, bordes mal cortados). Para cifras de calidad habria que consultar las fichas de los modelos originales enlazadas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye WER, IoU, PSNR ni ninguna otra metrica de calidad de los componentes.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma agregada; al ser modelos ONNX muy ligeros (0,2 MB – 44,3 MB por fichero) la memoria necesaria es minima y cabe en equipos de consumo.
-- **GPU recomendadas**: no aplica un unico modelo; por sus tamanos, corren razonablemente en CPU domestica, GPU integradas y cualquier GPU de consumo (RTX 3050 o superior sin problema). Para TinyASR, su enfoque es ejecucion web en el dispositivo.
-- **Cabe en consumer GPU**: si, todos los modelos individuales caben en memoria de cualquier GPU de consumo (incluso <4 GB).
-- **Opciones de despliegue**: ONNX Runtime Web para navegador (objetivo principal); ONNX Runtime en servidor/escritorio; para TinyASR es necesario el motor [TinyASR](https://github.com/dkaraush/tinyasr). Despliegue con vLLM, llama.cpp, Ollama o TGI no aplica (no son modelos de lenguaje).
-- **Latencia y throughput estimados**: no disponibles; dependera del navegador, del dispositivo y del tamanodel fichero.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los ficheros, los modelos de segmentacion de mayor calidad (`background-large/ben2-q8.onnx.gz`, 86,6 MB) y las dos ramas de Spleeter (19,7 MB cada una) son los que mas memoria consumiran.
+- GPU recomendadas: la model card solo indica que `background-large/` necesita tarjeta grafica y que `background-best/` funciona en cualquier dispositivo; no se nombran modelos concretos.
+- Ejecucion en GPU de consumo: `background-fast`, `background-best`, `upscale`, `faces`, `speech-denoise` y los ficheros de `speech/` estan pensados para funcionar en el dispositivo del usuario, incluidos telefonos; `background-large/` es el unico marcado como dependiente de GPU.
+- Opciones de despliegue: ONNX Runtime Web para los `.onnx`; los ficheros de `speech/` en formato `.tzf.gz` requieren el motor de TinyASR. No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI, ya que no son modelos de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Este repositorio no es un modelo unico, por lo que la comparativa correcta es contra las fuentes originales que copia o contra repositorios equivalentes de modelos ONNX para web:
-
-| Aspecto | `dawidope/dozens-models` | Fuente original (p. ej. `TelegramMessenger/TinyASR`, `onnx-community/ormbg-ONNX`) | Repositorios propios de modelos ONNX |
+| Aspecto | `dawidope/dozens-models` | Repositorios originales (onnx-community/BEN2-ONNX, onnx-community/ormbg-ONNX, TelegramMessenger/TinyASR, etc.) | Modelos ASR grandes tipo Whisper |
 |---|---|---|---|
-| Naturaleza | Agregado de copias sin cambios | Modelos individuales con datos de entrenamiento | Modelos individuales |
-| Tamano | 0,8 GB total; ficheros 0,2–44,3 MB | Similar por fichero | Variable |
-| Contexto / tarea | 8 tareas multimedia, no generativas | Tarea especifica | Tarea especifica |
-| Licencia | Per-folder (heredada) | Apache-2.0, BSD-3, MIT segun modelo | Segun modelo |
-| Disponibilidad | Repo unico para un sitio web | Ampliamente disponible | Ampliamente disponible |
-| Ventaja | Empaquetado y URL estable | Mantenimiento y actualizaciones oficiales | Actualizaciones oficiales |
+| Tipo de contenido | Agregador de 11+ copias ONNX | Modelos individuales con su model card propia | Modelo unico con variantes de tamano |
+| Entrenamiento propio | Ninguno | Si, por cada autor original | Si |
+| Tamano | 0,9 GB total; ficheros de 0,2 a 86,6 MB | Variable segun modelo | Cientos de MB a varios GB |
+| Licencia | Per-folder, heredada de cada autor | La de cada autor | Apache-2.0 / MIT segun version |
+| Contexto / idiomas | No aplica; grupos de idiomas por fichero en `speech/` | Variable | Multilingue y de mayor cobertura |
+| Licencia y disponibilidad para uso comercial | Depende del fichero elegido: Apache-2.0 (U²-Netp, ormbg, TinyASR), MIT (BEN2, YuNet, Spleeter), BSD-3-Clause (Real-ESRGAN), MIT OR Apache-2.0 (DeepFilterNet3) | Las mismas condiciones que aplica cada autor | Reglas propias de cada proyecto |
+| Rendimiento | No disponible (no se publican metricas) | Metricas publicadas por cada autor | WER publicados; cobertura multilingue amplia |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no responde a prompts ni genera texto; el pipeline `automatic-speech-recognition` solo aplica a los ficheros TinyASR.
-- Los modelos cometen errores reconocidos por el autor: rostros no detectados, palabras mal transcritas y bordes recortados incorrectamente.
-- La superresolucion (`realesr-general-x4v3`) inventa detalle que no estaba en la imagen original; no debe usarse donde la fidelidad sea critica.
-- La licencia es `other` / per-folder: cada carpeta tiene su propia licencia; es responsabilidad del usuario revisar la licencia del modelo original antes de uso comercial.
-- Al ser copias de terceros, no recibe actualizaciones ni correcciones del autor original; si el modelo original cambia, este repositorio no lo refleja.
-- TinyASR esta entrenado mayoritariamente sobre YODAS (CC BY 3.0), lo que implica condiciones de atribucion de ese dataset a considerar.
-- El modelo de deteccion de rostros no reconoce identidades, solo localiza rostros; no debe usarse para biometria.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un empaquetado reciente (creado y actualizado el 2026-12-29).
-- Los ficheros TinyASR requieren el motor TinyASR; no funcionan con ONNX Runtime generico.
+- La model card advierte explicitamente de que los modelos cometen errores: pueden dejar escapar una cara, transcribir mal una palabra o recortar mal un borde. Es obligatorio verificar el resultado antes de confiar en el.
+- `upscale/` genera detalle que no existia en la imagen original; el resultado no es una reconstruccion fiel y puede inducir a error si se usa como prueba.
+- `faces/` solo detecta rostros; no reconoce personas, por lo que no debe emplearse como sistema de identificacion.
+- La licencia no es unica: el tag `other` con `license_name: per-folder` obliga a consultar el termino de cada carpeta antes de cualquier uso comercial (Apache-2.0, MIT, BSD-3-Clause y MIT OR Apache-2.0 aparecen mezclados).
+- El fichero `speech/en-ru-uk.tzf.gz` usa TinyASR entrenado mayoritariamente sobre YODAS (CC BY 3.0); conviene respetar la atribucion.
+- Los ficheros de `speech/` no son ONNX puro y no cargan en ONNX Runtime Web: exigen el motor de TinyASR, lo que limita la portabilidad hacia otros runners.
+- La metadata no declara idiomas a nivel de repositorio, por lo que la cobertura linguistica real solo se deduce de la tabla de la model card, y no cubre los grupos de idiomas no listados.
+- El repositorio no publica recuentos de parametros ni metricas de calidad, de modo que la evaluacion rapida de su rendimiento no es posible sin medir por cuenta propia.
+- No hay garantia de mantenimiento: el autor indica que la copia existe para que un fichero no desaparezca ni cambie, y pide que los autores originales abran una discussion en la pestana Community si detectan fallos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/dawidope/dozens-models
 - Sitio que lo usa: https://dozens.tools
 - ONNX Runtime Web: https://onnxruntime.ai/
-- TinyASR (motor y modelos): https://github.com/dkaraush/tinyasr
+- Motor TinyASR: https://github.com/dkaraush/tinyasr
+- U²-Netp: https://github.com/xuebinqin/U-2-Net y https://huggingface.co/BritishWerewolf/U-2-Netp
+- Open RMBG (ormbg): https://huggingface.co/schirrmacher/ormbg y https://huggingface.co/onnx-community/ormbg-ONNX
+- BEN2: https://github.com/PramaLLC/BEN2 y https://huggingface.co/onnx-community/BEN2-ONNX
+- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN y https://huggingface.co/tamnvcc/Real-ESRGAN-General-x4v3_float
+- YuNet (OpenCV Zoo): https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet y https://huggingface.co/opencv/face_detection_yunet
+- Spleeter: https://github.com/deezer/spleeter y https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16
+- DeepFilterNet: https://github.com/Rikorose/DeepFilterNet y https://huggingface.co/soniqo/DeepFilterNet3-ONNX
 - TinyASR en Hugging Face: https://huggingface.co/TelegramMessenger/TinyASR
-- U²-Net: https://github.com/xuebinqin/U-2-Net
-- U²-Netp (BritishWerewolf): https://huggingface.co/BritishWerewolf/U-2-Netp
-- Open RMBG (ormbg): https://huggingface.co/schirrmacher/ormbg
-- ormbg-ONNX: https://huggingface.co/onnx-community/ormbg-ONNX
-- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
-- Real-ESRGAN general x4v3 (tamnvcc): https://huggingface.co/tamnvcc/Real-ESRGAN-General-x4v3_float
-- YuNet (OpenCV Zoo): https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
-- YuNet en Hugging Face: https://huggingface.co/opencv/face_detection_yunet
-- Spleeter: https://github.com/deezer/spleeter
-- Spleeter 2 stems ONNX fp16: https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16
-- DeepFilterNet: https://github.com/Rikorose/DeepFilterNet
-- DeepFilterNet3 ONNX: https://huggingface.co/soniqo/DeepFilterNet3-ONNX

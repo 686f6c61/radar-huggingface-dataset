@@ -2,96 +2,103 @@
 
 ## Resumen
 
-MOBIUS-1-INT4 es la version cuantizada a 4 bits de MOBIUS-1 (30B), un "modelo de decision" multimodal desarrollado por vllm-sr que en lugar de generar texto devuelve probabilidades sobre preguntas planteadas en lenguaje natural. En una sola lectura de la entrada (texto, JSON, imagenes, video o PDF) el modelo puede responder hasta 4.096 preguntas simultaneas con su nivel de confianza, sin emitir ni una palabra: clasificacion zero-shot, preguntas de si/no, puntuaciones por niveles, extraccion de campos, etiquetado de spans, verificacion de afirmaciones contra su fuente, relaciones entre entidades, bounding boxes y seguimiento en video.
+MOBIUS-1-INT4 (`vllm-sr/mobius-1-INT4`) es la compilacion en 4 bits de MOBIUS-1 (30B), el primer modelo de la familia MOBIUS 1.0 de modelos de decision de proposito general, desarrollada por vllm-sr y publicada bajo licencia Apache-2.0. No es un modelo generativo convencional: en lugar de producir texto token a token, lee una entrada (texto o JSON, imagenes, video o PDF) una sola vez y responde simultaneamente hasta 4.096 preguntas, devolviendo para cada una la respuesta y su probabilidad sin generar una sola palabra.
 
-El modelo base tiene 65.536 posiciones de contexto, acepta imagenes de hasta 1,6 megapixeles (hasta 64 por peticion), videos de hasta 10 minutos y PDF de hasta 50 paginas (leidos como imagenes junto con su capa de texto). La variante INT4 reduce los pesos del modelo de lenguaje a 15,7 GB (19,5 GB de descarga con los modulos de vision) y permite inferencia con picos de 20,7 GiB de VRAM en peticiones tipicas y 26,0 GiB en la peticion mas larga documentada (62.812 tokens), lo que la hace desplegable en GPUs de 24-32 GB.
+La arquitectura conserva el nucleo del modelo base de 26,51B parametros del lenguaje, una torre de vision con su adaptador y un modulo de lectura (readout) de 1,7M parametros que sustituye a la cabeza LM habitual, lo que da unos 28,4B parametros totales. Sobre ese nucleo congelado se enchufan extensiones con sus propios adaptadores y cabezas (Extract, Span, Verify, Relation, Box, Track), de modo que anadir capacidades no altera las respuestas del nucleo.
 
-Su relevancia radica en un cambio de paradigma para tareas de enrutamiento, guardrails, evaluacion, grounding de RAG y document AI: sustituye la generacion autoregresiva y el parseo de salidas por predicciones calibradas de probabilidad, reduce la latencia frente a generar respuestas largas y evita la alucinacion de etiquetas. Se publica bajo licencia Apache-2.0 y dispone de runtime propio (vLLM-SR) con compatibilidad con endpoints.
+Su relevancia actual radica en que cubre tareas que normalmente exigen pipelines distintos y modelos separados (clasificacion zero-shot, extraccion de informacion, deteccion de PII, verificacion de alucinaciones, grounding para RAG, deteccion de objetos y seguimiento en video) con una unica pasada de inferencia, lo que reduce latencia y coste en produccion. Esta variante INT4 rebaja los pesos del modelo de lenguaje a 15,7 GB y permite ejecutarlo en una sola GPU de 24 GB con memoria pico de 20,7 GiB en peticiones tipicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (language model + vision tower con adapter) con readout de 1,7M parametros en lugar de LM head; 416 proyecciones del decoder cuantizadas; extensiones con adapters y cabezas propios. Se mencionan `custom_code` y `compressed-tensors`, pero no se detalla si el backbone es denso o MoE |
-| Parametros totales | Aproximadamente 28,4B con la torre de vision (26,51B de lenguaje, torre de vision y adapter, readout de 1,7M); cada extension anade unos 0,1B (relacion ~0,3B). Denominado 30B por su base |
-| Parametros activos | No disponible (no se especifica si el backbone es MoE) |
+| Arquitectura | Transformer multimodal (lenguaje + torre de vision + adaptador) con readout de decision en lugar de cabeza LM; codigo personalizado (`muse_glimmer`, `custom_code`) |
+| Parametros totales | Aproximadamente 28,4B con la torre de vision (lenguaje: 26,51B; readout: 1,7M; cada extension anade unos 0,1B, la de relacion unos 0,3B). El nombre "30B" proviene del modelo base |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | 65.536 posiciones para la entrada y la pregunta mas larga |
-| Tipos de cuantizacion | INT4 W4A16: pesos en 4 bits, grupos de 128, simetrico (GPTQ), activaciones en BF16; embeddings, normas, readout FP32 y modulos de vision sin cuantizar. Formatos disponibles: BF16, FP8 e INT4 |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | INT4 W4A16: pesos en 4 bits en grupos de 128, simetricos (GPTQ), activaciones en BF16; se cuantizan las 416 proyecciones del decodificador y se mantienen sin cuantizar los embeddings de tokens, las normalizaciones, el readout en FP32 y los modulos de vision. Existen tambien variantes BF16 y FP8 del modelo base |
+| Idiomas soportados | No disponible (el campo de idiomas no aparece informado en la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compatible con `transformers`, `compressed-tensors`, `endpoints_compatible`) |
+| Formato de pesos | safetensors (compatible con `compressed-tensors` y con el ecosistema transformers) |
 
 ## Arquitectura y entrenamiento
 
-MOBIUS-1 se compone de un modelo de lenguaje de 26,51B parametros, una torre de vision con su adapter y un modulo de readout de 1,7M parametros que sustituye a la cabeza de generacion clasica. La salida no se genera token a token: el modelo lee la entrada una vez y produce, para cada pregunta, la distribucion de probabilidad sobre las opciones, niveles o etiquetas definidas en el prompt. La arquitectura es extensible: el nucleo permanece congelado y las nuevas capacidades se conectan como extensiones con su propio adapter y cabezas, de modo que las respuestas del nucleo no cambian. Las extensiones incluidas son Extract, Span, Verify, Relation (96 tipos de relacion), Box y Track.
+MOBIUS-1 se organiza en torno a un nucleo congelado de lenguaje (26,51B parametros) mas una torre de vision con adaptador que codifica imagenes, fotogramas de video y paginas de PDF (leidas como imagen junto a su capa de texto). En lugar de la cabeza de lenguaje habitual incorpora un readout de 1,7M parametros en FP32 que emite probabilidades sobre las opciones planteadas en cada pregunta. Las extensiones (Extract, Span, Verify, Relation, Box, Track) se acoplan al nucleo congelado mediante adaptadores y cabezas propias, de forma que la incorporacion de una extension no modifica las respuestas del nucleo.
 
-La variante INT4 aplica cuantizacion GPTQ W4A16 (grupos de 128, simetrica) a las 416 proyecciones del decoder, dejando en precision original el embedding de tokens, todas las normas, el readout en FP32 y los modulos de vision. Entradas admitidas: texto o JSON, imagenes de hasta 1,6 megapixeles (hasta 64 por peticion), videos de hasta 10 minutos y PDF de hasta 50 paginas, cuyas paginas se procesan como imagenes junto con su capa de texto. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en los datos proporcionados.
+El modelo admite cuatro modalidades de entrada (texto o JSON, imagenes de hasta 1,6 megapixeles y hasta 64 por peticion, video de hasta 10 minutos y PDF de hasta 50 paginas) y seis tipos de pregunta en el nucleo y las extensiones: Choice (hasta 255 opciones), Yes/No, Score (hasta 10 niveles), Extract, Span, Verify, Relation (96 tipos de relacion) y Box/Track. Cada pregunta devuelve la respuesta junto a su probabilidad y, en su caso, la posicion del span o la caja delimitadora. Con el runtime vLLM-SR se pueden hacer hasta 4.096 preguntas por peticion; con `model.decide()` hasta 128.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre el uso de RLHF, DPO u otras tecnicas de alineacion, ya que la model card proporcionada no detalla el procedimiento de entrenamiento.
 
 ## Capacidades
 
-- Clasificacion zero-shot en una sola pasada: hasta 255 opciones por pregunta (Choice), preguntas booleanas (Yes/No) y escalas de hasta 10 niveles (Score), cada una con su probabilidad.
-- Hasta 4.096 preguntas por peticion con el runtime vLLM-SR y hasta 128 por llamada a `model.decide()`, sin generar texto.
-- Extraccion de campos (Extract) con normalizacion a texto, numero o fecha, acompanado de su localizacion y probabilidad.
-- Etiquetado de spans (Span): todas las menciones de las etiquetas especificadas con posicion y probabilidad.
-- Verificacion (Verify): comprobacion de si una respuesta esta respaldada por su fuente y devolucion de las palabras no soportadas, util para deteccion de alucinaciones.
-- Relacion de entidades (Relation) con 96 tipos predefinidos, o ninguno, con su probabilidad.
-- Vision: localizacion de objetos descritos (Box) en imagenes y seguimiento (Track) en video, hasta 10 minutos.
-- Procesamiento de documentos: PDF de hasta 50 paginas, combinando capa de texto e imagenes de pagina.
-- Aplicaciones declaradas: deteccion de PII, seguridad de contenido, extraccion de informacion, clasificacion de tokens, objetos y relaciones.
-- Multilingue: no confirmado; los idiomas soportados no estan disponibles en la informacion.
+- Toma de decisiones en una sola pasada: responde hasta 4.096 preguntas sobre una misma entrada (texto, imagen, fotogramas de video o PDF) sin generacion autoregresiva.
+- Preguntas de tipo Choice (hasta 255 opciones), Yes/No y Score (hasta 10 niveles) con distribucion de probabilidad completa sobre las opciones.
+- Extension Extract: extrae el valor de un campo normalizado (texto, numero o fecha) con su posicion y probabilidad.
+- Extension Span: etiquetado de menciones con etiquetas personalizadas, equivalente a NER, token classification y extraccion de PII.
+- Extension Verify: comprobacion de si una respuesta esta respaldada por su fuente y devolucion de las palabras no soportadas (deteccion de alucinaciones, grounding).
+- Extension Relation: clasificacion de la relacion entre dos entidades en 96 tipos, con opcion de "ninguna".
+- Extension Box: localizacion de un objeto descrito en texto dentro de una imagen (deteccion de objetos open-vocabulary).
+- Extension Track: seguimiento de un objeto descrito en texto a lo largo de un video.
+- Entradas multimodales y documentales: imagen, video de hasta 10 minutos, PDF de hasta 50 paginas con capa de texto y hasta 64 imagenes por peticion (maximo 1,6 MP por imagen).
+- Clasificacion zero-shot con etiquetas descritas en lenguaje natural, sin fine-tuning, plantillas de prompt ni parseo de salida.
+- Compatible con endpoints y ecosistema transformers (`endpoints_compatible`); el runtime vLLM-SR amplia a 4.096 preguntas por peticion.
+- No dispone de generacion de texto libre: no es un modelo de chat ni de completado autoregresivo.
 
 ## Casos de uso
 
-- Enrutamiento entre modelos: el modelo evalua en una sola lectura cual de hasta 255 opciones (modelo, nivel de complejidad, dominio) encaja mejor con la peticion, devolviendo la probabilidad de cada opcion; encaja directamente en frameworks de routing como vLLM Semantic Router sin fase de generacion.
-- Guardrails y seguridad de contenido: preguntas de tipo Yes/No y Score (hasta 10 niveles de riesgo o urgencia) sobre la entrada de usuario en una pasada, con umbral configurable a partir de la probabilidad devuelta, reduciendo la latencia frente a un modelo generativo.
-- Grounding de RAG y evaluacion de respuestas: Verify comprueba si cada afirmacion del modelo esta soportada por los documentos recuperados y devuelve las palabras no soportadas; es un esquema de evaluacion y senal de recompensa determinista.
-- Document AI: lectura de PDF de hasta 50 paginas para extraer campos normalizados (fechas, importes, numeros), etiquetar spans relevantes y ligar entidades con uno de los 96 tipos de relacion, todo con nivel de confianza por salida.
-- Cumplimiento y privacidad: deteccion de PII mediante Span sobre texto o PDF, con umbrales por etiqueta, util para pipelines de redactado o auditoria previa a almacenamiento.
-- Vision y video: Box localiza en imagen un objeto descrito en lenguaje natural; Track lo sigue en videos de hasta 10 minutos, aprovechable en analisis de grabaciones o inventario visual.
-- Curacion de datos e informacion estructurada: clasificacion masiva de registros en JSON con Choice y Score, y construccion de grafos de conocimiento mediante Relation, sin plantillas de prompt ni parseo de salida.
-- Agentes y computer use: Yes/No y Choice sobre capturas de pantalla o frames permiten al agente evaluar el estado de la interfaz y decidir la siguiente accion con una probabilidad asociada.
+- Guardrails y contenido seguro: clasificacion zero-shot de interacciones de usuario frente a categorias de riesgo definidas en lenguaje natural, con la probabilidad asociada a cada categoria para permitir umbrales configurables.
+- Grounding en pipelines RAG: la extension Verify comprueba si la respuesta generada por otro modelo esta respaldada por los fragmentos recuperados y devuelve las palabras no soportadas, util como filtro antes de mostrar la respuesta al usuario.
+- Extraccion documental de facturas, contratos y formularios: la extension Extract lee valores normalizados (fechas, importes, identificadores) de PDF de hasta 50 paginas y devuelve su posicion y probabilidad, sin plantillas de parseo.
+- Enrutado de modelos (model routing): con preguntas Choice sobre las capacidades de distintos modelos o rutas disponibles y su probabilidad, se decide adonde enviar cada peticion antes de invocar un modelo generativo costoso.
+- Deteccion de PII y cumplimiento: la extension Span localiza menciones de entidades sensibles con etiquetas definidas por el equipo y devuelve todos los spans con su posicion, lo que permite redactar o enmascarar antes de almacenar.
+- Analisis de video para vigilancia o seguimiento: la extension Track sigue a lo largo de videos de hasta 10 minutos un objeto descrito en texto, y Box localiza objetos en imagenes de hasta 1,6 MP, sin necesitar modelos especializados por clase.
+- Evaluacion automatica y reward signals: preguntas Yes/No o Score sobre respuestas candidatas, con distribucion de probabilidad entre niveles, para construir senales de recompensa o criterios de evaluacion reproducibles.
+- Grafo de conocimiento y relation extraction: extraccion de relaciones tipadas (96 tipos) entre entidades de documentos, util para construir grafos y enlazar entidades.
+- Busqueda y ranking: clasificacion zero-shot de relevancia de documentos o fragmentos frente a una consulta descrita en lenguaje natural, con probabilidades para ordenar resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una seccion de resultados enlazada, pero no se incluyen cifras comparativas (tipo MMLU, HumanEval o GSM8K); ademas, se trata de un modelo de decision, por lo que las metricas aplicables serian de calibracion, F1, AUC o precision/recall por tarea, no benchmarks generativos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos mochila empaquetados y una peticion cada vez, 20,7 GiB en peticiones tipicas y 26,0 GiB en la peticion mas larga documentada (62.812 tokens). Los pesos del modelo de lenguaje en INT4 ocupan 15,7 GB; la descarga completa, con modulos de vision, es de 19,5 GB.
-- GPUs recomendadas: cualquier GPU con al menos 32 GB de VRAM (A100 40GB, H100, L40S) para maxima holgura con peticiones largas; el modelo cabe en GPUs de 24 GB solo con peticiones cortas y con concurrencia 1, segun los picos indicados.
-- GPUs de consumo: candidatas por memorias de 24-32 GB (RTX 4090 24GB, RTX 5090 32GB); con 24 GB no hay margen para el peor caso de 26,0 GiB documentado. No se dispone de datos de VRAM para cuantizaciones GGUF adicionales.
-- Opciones de despliegue: la model card indica compatibilidad con `transformers` (`custom_code`, `compressed-tensors`, `endpoints_compatible`), un runtime propio vLLM-SR para hasta 4.096 preguntas por peticion y una API gratuita en `app.vllm-sr.ai`. No se menciona soporte explicito de llama.cpp, Ollama o TGI.
-- Latencia y throughput: no se publican cifras; la ventaja estructural es que no se genera ningun token, por lo que la latencia escala con la longitud de la entrada y no con la de la respuesta.
+- VRAM estimada: pesos del modelo de lenguaje en 15,7 GB en INT4 (19,5 GB de descarga incluyendo los modulos de vision). Memoria pico de GPU con los pesos empaquetados y una peticion a la vez: 20,7 GiB en peticiones tipicas y 26,0 GiB en la peticion mas larga (62.812 tokens).
+- GPUs recomendadas: no consta una lista oficial, pero por memoria pico cabe en una GPU de 24 GB en peticiones tipicas y requiere al menos 32 GB (por ejemplo, A100 40GB, H100 o GPU equivalentes) para el caso de maxima longitud de 62.812 tokens con los pesos empaquetados.
+- Consumer GPU: cabe en tarjetas de 24 GB (RTX 4090 / RTX 3090) para peticiones tipicas; no cabe en GPUs de 16 GB o menos por el tamano de los pesos INT4.
+- Opciones de despliegue: ecosistema transformers (formato safetensors, `compressed-tensors`, codigo personalizado con `trust_remote_code`), runtime vLLM-SR para lotes de hasta 4.096 preguntas por peticion y API hospedada en app.vllm-sr.ai. No se informa compatibilidad con llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El fabricante indica que una peticion consume el modelo una sola vez para todas las preguntas, pero no publica cifras de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque de salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| vllm-sr/mobius-1-INT4 | ~28,4B (con torre de vision), INT4 W4A16, 15,7 GB de pesos de LM | 65.536 | Decisiones con probabilidad, sin generacion; 4.096 preguntas por peticion | Apache-2.0 | Hugging Face, API vllm-sr.ai, Space |
-| vllm-sr/mobius-1 (BF16) | ~28,4B, BF16 | 65.536 | El mismo esquema de decision | Apache-2.0 | Hugging Face |
-| vllm-sr/mobius-1-FP8 | ~28,4B, FP8 | 65.536 | El mismo esquema de decision | Apache-2.0 | Hugging Face |
-| Alternativas a modelos de clasificacion cero-shot encoder-only (por ejemplo, familia DeBERTa-NLI) | Decenas a cientos de millones | No disponible | Clasificacion texto a texto, sin vision ni video | No disponible | No disponible |
+No se dispone de datos de rendimiento comparado, y MOBIUS-1 ocupa una categoria propia (modelo de decision sin generacion) frente a modelos generativos multimodales o clasificadores especializados. La comparativa se limita a caracteristicas verificables:
 
-Los tres formatos de MOBIUS-1 comparten arquitectura, contexto y licencia; la diferencia es el compromiso de memoria y precision. No se dispone de datos de benchmarks para comparar rendimiento frente a otras alternativas.
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| mobius-1-INT4 (este) | ~28,4B (INT4) | 65.536 | Decision multimodal sin generacion, hasta 4.096 preguntas por pasada | Apache-2.0 |
+| mobius-1 (BF16) | ~28,4B | 65.536 | Mismo modelo en BF16 | Apache-2.0 |
+| mobius-1-FP8 | ~28,4B | 65.536 | Mismo modelo en FP8 | Apache-2.0 |
+
+Los tres modelos de la tabla pertenecen a la misma familia y solo difieren en la cuantizacion. No se indican en la informacion disponible modelos de terceros comparables con la misma arquitectura de decision sin generacion.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de decision, no de generacion general: no produce texto libre, razonamiento explicito ni codigo; cualquier tarea de generacion queda fuera de su ambito.
-- Idiomas y sesgos: la lista de idiomas soportados no esta disponible, por lo que no se puede garantizar el rendimiento en castellano ni en otros idiomas. Tampoco se documentan sesgos conocidos.
-- Riesgo de alucinacion: el mecanismo de salida son probabilidades sobre opciones; el modelo no inventa texto, pero si puede asignar alta probabilidad a opciones incorrectas. Las probabilidades no deben interpretarse como garantia de calibracion sin evaluacion propia en el dominio.
-- Formato de salida: requiere el runtime vLLM-SR o la llamada `model.decide()`; el limite de 128 preguntas por llamada frente a las 4.096 del runtime implica trabajo adicional de orquestacion para el caso masivo.
-- Entradas: los videos se limitan a 10 minutos, los PDF a 50 paginas y las imagenes a 1,6 megapixeles y 64 por peticion; entradas mayores deben segmentarse.
-- Cuantizacion: la INT4 degrada la precision relativa al BF16 y FP8; para tareas sensibles, conviene comparar contra el original.
-- Extensiones: cada una anade parametros (0,1B; Relation ~0,3B) y habria que verificar su comportamiento bajo cuantizacion, ya que la model card no detalla como se cuantizan los adapters de extensiones.
-- Licencia: Apache-2.0 permite uso comercial sin restricciones relevantes, pero la cuantizacion y las dependencias de `custom_code` exigen revisar el repositorio antes de desplegar en produccion.
-- Estado del modelo: creado el 22 de diciembre de 2026 y actualizado el 29 de diciembre de 2026, con 367 descargas y 10 likes; es un lanzamiento reciente sin historial amplio de validacion en produccion.
+- El modelo no genera texto libre; no sirve para tareas de chat, redaccion o completado. Solo responde preguntas estructuradas (Choice, Yes/No, Score y las extensiones).
+- El campo de idiomas no esta informado en la model card, por lo que el comportamiento multilingue no esta documentado; conviene validar el rendimiento en castellano antes de produccion.
+- Los parametros citados estan marcados como no verificados por el recuento automatico de Hugging Face; el tamano de 30B es una etiqueta del modelo base.
+- La cuantizacion INT4 (GPTQ, W4A16) introduce perdida de precision respecto a BF16 y FP8; no se publican comparativas de exactitud entre variantes.
+- La memoria pico declarada (20,7 GiB tipica, 26,0 GiB en la peticion mas larga de 62.812 tokens) asume una peticion a la vez; no se documenta el comportamiento en lotes concurrentes.
+- El modelo requiere codigo personalizado (`custom_code`, `trust_remote_code`), lo que implica ejecutar codigo de terceros en el entorno de inferencia y revisar la cadena de suministro.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar el cumplimiento de notificacion de licencia y las dependencias del codigo personalizado.
+- No se publican benchmarks ni cifras de latencia, por lo que las afirmaciones sobre su rendimiento en cada tarea deben validarse en el dominio de uso propio.
+- Existe un riesgo de calibracion de las probabilidades devueltas en tareas no vistas durante el entrenamiento; el uso como guardrail o filtro debe acompanarse de umbrales validados.
+- No hay informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/vllm-sr/mobius-1-INT4
-- Model card completa (BF16): https://huggingface.co/vllm-sr/mobius-1
-- Version FP8: https://huggingface.co/vllm-sr/mobius-1-FP8
-- Demo en el Space: https://huggingface.co/spaces/vllm-sr/mobius-1
-- API gratuita: https://app.vllm-sr.ai
+- Modelo en Hugging Face: https://huggingface.co/vllm-sr/mobius-1-INT4
+- Tarjeta completa de MOBIUS-1: https://huggingface.co/vllm-sr/mobius-1
+- Variante BF16: https://huggingface.co/vllm-sr/mobius-1
+- Variante FP8: https://huggingface.co/vllm-sr/mobius-1-FP8
 - Coleccion MOBIUS 1.0: https://huggingface.co/collections/vllm-sr/mobius-10-6b29e646abb22c91a84a0556
-- vLLM Semantic Router: https://vllm-sr.ai/
+- Demo (Space): https://huggingface.co/spaces/vllm-sr/mobius-1
+- API: https://app.vllm-sr.ai

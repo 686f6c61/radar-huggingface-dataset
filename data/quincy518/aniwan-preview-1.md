@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Quincy518/aniwan-preview-1 es un modelo publicado en Hugging Face por el usuario Quincy518 el 29 de diciembre de 2026, bajo licencia Apache 2.0. Se trata de un repositorio de tipo "preview", lo que sugiere una version preliminar o experimental, aunque la informacion disponible no detalla a que familia de modelos pertenece ni que arquitectura emplea.
+AniWan preview.1 es un espejo byte a byte de un modelo de generacion de video a partir de imagen (image-to-video) publicado por el usuario Quincy518 en Hugging Face bajo el identificador `Quincy518/aniwan-preview-1`. La model card indica explicitamente que se trata de un mirror del lanzamiento original `aniwan-v0.1.0-preview.1` alojado en GitHub, y que solo debe usarse el commit completo e independientemente fijado que contiene los ocho archivos verificados.
 
-La model card del autor es practicamente vacia: unicamente declara la licencia apache-2.0, sin descripcion tecnica, datos de entrenamiento, capacidades declaradas ni ejemplos de uso. El repositorio no registra descargas ni likes en el momento de la consulta, y la metadata de Hugging Face no incluye pipeline, idiomas soportados ni etiquetas de tarea, lo que impide clasificarlo con precision como modelo de generacion de texto, vision, audio u otra modalidad.
+El repositorio ocupa 25,8 GB y distribuye pesos en formato safetensors y GGUF, con licencia Apache 2.0. El pipeline declarado es `image-to-video`. No se proporciona informacion sobre arquitectura, numero de parametros, longitud de contexto, idiomas soportados ni datos de entrenamiento; la propia model card advierte de que no incluye certificacion de calidad, runtime ni medios, y que se mantienen todos los requisitos originales de uso y revision.
 
-Por su relevancia actual: el modelo carece de informacion publica suficiente para evaluar su calidad, rendimiento o idoneidad en produccion. Esta ficha documenta los datos disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado, de modo que el lector pueda decidir con transparencia si merece la pena inspeccionar el repositorio directamente.
+Su relevancia actual es limitada pero concreta: se trata de un lanzamiento en estado preview (v0.1.0-preview.1) con muy poca traccion (400 descargas y 1 like en el momento de la consulta) y sin documentacion tecnica publicada en el propio repositorio. Resulta util como referencia para quienes quieran reproducir o auditar el artefacto original mediante hashes SHA-256, pero no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
@@ -16,40 +16,37 @@ Por su relevancia actual: el modelo carece de informacion publica suficiente par
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el repo incluye archivos GGUF, pero no se detallan niveles concretos) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors y GGUF |
+| Tamano del repositorio | 25,8 GB |
+| Pipeline | image-to-video |
+| Version | v0.1.0-preview.1 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en la metadata del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un modelo de espacio de estados, ni el numero de parametros totales o activos.
+No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. La model card unicamente describe el proceso de empaquetado del espejo: un mirror byte a byte del lanzamiento original, con archivos verificados mediante SHA-256 (joined y part) en `release.json`, revisiones de origen y mapeo de adaptadores en `manifest.json`, y atribucion y cambios en `NOTICE.md` y `licenses/`.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, proporciones de codigo, multilingue o datos sinteticos), ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO o instruccion supervisada. No se documenta ninguna innovacion tecnica especifica (decodificacion especulativa, atencion lineal, ventana deslizante, etc.). Toda esta informacion debe considerarse no disponible.
+No hay datos sobre el conjunto de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. Los tags del repositorio mencionan `aniwan` e `image-to-video`, lo que sugiere una tarea de generacion de video condicionada por imagen, pero sin mas detalle sobre el tipo de modelo (difusion, transformer de video, etc.).
 
 ## Capacidades
 
-- Generacion de texto: no disponible (no se declara la modalidad del modelo).
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision, audio u otras modalidades: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (la metadata no lista idiomas).
-- Modo de razonamiento extendido o etiquetas think: no disponible.
+- Generacion de video a partir de una imagen de entrada (pipeline declarado `image-to-video`).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general ni audio.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta soporte multilingue.
+- No se documenta ningun modo especial (thinking mode, vision, audio, etc.).
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y verificables porque la model card no declara ninguna capacidad, modalidad ni tarea. A modo de orientacion general, un desarrollador solo podria plantearse escenarios como los siguientes tras inspeccionar el repositorio y confirmar que el modelo funciona:
-
-- Evaluacion exploratoria en un entorno de desarrollo: descargar los pesos y ejecutar una prueba de inferencia basica para determinar la modalidad y el formato reales del checkpoint.
-- Prototipado interno no critico: integrar el modelo en un cuaderno de pruebas para medir latencia y calidad percibida antes de considerar cualquier uso.
-- Analisis de reproducibilidad: comparar la salida del checkpoint con otros modelos de la misma fecha para comprobar si se trata de un fork o un ajuste de un modelo base conocido.
-- Auditoria de licencia: al estar bajo Apache 2.0, el modelo permite uso comercial y modificacion, por lo que podria servir como base para experimentos internos sujetos a revision legal.
-- Docencia o formacion: usar el repositorio como ejemplo de model card incompleta y de buenas practicas de documentacion ausentes.
-- Pruebas de infraestructura: validar pipelines de descarga, conversion a GGUF o despliegue en vLLM con un checkpoint de bajo perfil publico.
-
-En todos los casos, la idoneidad real del modelo no puede confirmarse con la informacion disponible.
+- Animar fotografias o ilustraciones fijas: el pipeline `image-to-video` permite convertir una imagen de entrada en una secuencia de video. Es el unico caso directamente alineado con la metadata publicada.
+- Prototipado de efectos de movimiento en pipelines creativos: util para experimentar con animacion de imagen a video en entornos de investigacion, dado el estado preview del modelo.
+- Audicion y reproduccion de artefactos: el repositorio funciona como espejo verificable (hashes SHA-256 en `release.json`), por lo que sirve para validar la integridad del lanzamiento original en procesos de revision.
+- Base para comparativas de modelos image-to-video: al estar bajo Apache 2.0 y con pesos en safetensors y GGUF, puede integrarse en estudios comparativos de generacion de video.
+- Experimentacion en entornos con cuantizacion: la presencia de archivos GGUF permite probar despliegues con cuantizacion en hardware limitado, aunque no se especifican los niveles disponibles.
+- Referencia para trazabilidad de licencias: `NOTICE.md` y `licenses/` documentan atribucion y cambios, lo que facilita auditorias de cumplimiento en proyectos que reutilicen el modelo.
 
 ## Benchmarks y rendimiento
 
@@ -57,32 +54,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
+- VRAM estimada para inferencia: no disponible. El tamano del repo (25,8 GB) no permite inferir el tamano de pesos ni la VRAM necesaria, ya que puede incluir multiples formatos y archivos auxiliares.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el formato de pesos tampoco esta documentado.
+- Opciones de despliegue: no se documenta ningun runtime; la model card advierte explicitamente de que no incluye runtime. La presencia de pesos GGUF sugiere compatibilidad potencial con herramientas tipo llama.cpp, pero no esta confirmado.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de forma rigurosa.
+No se dispone de informacion suficiente para identificar modelos comparables de la misma categoria (image-to-video en preview) con parametros, contexto, rendimiento, licencia y disponibilidad verificables.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Quincy518/aniwan-preview-1 | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AniWan preview.1 | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (espejo) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentacion sobre datos de entrenamiento ni evaluaciones de sesgo.
-- Riesgo de alucinacion: no evaluado. Sin benchmarks ni ejemplos de salida, no puede estimarse.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; conviene conservar el aviso de licencia en derivados.
-- Model card practicamente vacia: la ausencia de descripcion tecnica impide verificar la procedencia de los pesos, el proceso de entrenamiento y los derechos sobre los datos.
-- Repositorio sin traccion: cero descargas y cero likes en la fecha de consulta; no hay evidencia publica de uso ni de validacion por terceros.
-- Nombre "preview": sugiere una version preliminar sujeta a cambios o retirada; no se recomienda su uso en produccion sin auditoria previa.
-- Riesgo de seguridad: al no conocerse la modalidad ni el origen, no puede descartarse contenido malicioso en los ficheros del repositorio; conviene revisar los artefactos antes de cargarlos.
+- Estado preview (v0.1.0-preview.1): no es una version estable ni certificada; la model card indica que no se incluye certificacion de calidad.
+- La model card advierte de que solo debe usarse el commit completo e independientemente fijado con los ocho archivos verificados; los commits intermedios estan incompletos.
+- No se incluye runtime ni medios en el repositorio; el usuario debe aportar su propio entorno de ejecucion.
+- Ausencia total de documentacion tecnica: no constan arquitectura, parametros, contexto, idiomas ni datos de entrenamiento, lo que impide evaluar sesgos o riesgos de alucinacion de forma informada.
+- Riesgo de sesgo y de alucinacion: no evaluable con la informacion disponible (en generacion de video, el equivalente seria artefactos visuales o contenido no fiel a la imagen de entrada, pero no hay datos publicados).
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero la model card senala que "se mantienen todos los requisitos originales de uso y revision", cuyo contenido no se detalla en la informacion proporcionada.
+- Idiomas: no disponibles; no se puede confirmar soporte de indicaciones en castellano u otros idiomas.
+- Traccion muy baja (400 descargas, 1 like): escasa validacion comunitaria del artefacto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Quincy518/aniwan-preview-1
+- Hugging Face: https://huggingface.co/Quincy518/aniwan-preview-1
+- Lanzamiento original (GitHub): https://github.com/daddyover9000/aniwan/releases/tag/aniwan-v0.1.0-preview.1
+- Repositorio GitHub: https://github.com/daddyover9000/aniwan

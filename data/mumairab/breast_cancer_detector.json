@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "MUmairAB/Breast_Cancer_Detector",
+  "slug": "mumairab-breast_cancer_detector",
+  "author": "MUmairAB",
+  "url": "https://huggingface.co/MUmairAB/Breast_Cancer_Detector",
+  "created_at": "2023-05-21T14:13:38.000Z",
+  "updated_at": "2027-01-02T02:48:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "keras",
+    "tf-keras",
+    "tensorflow",
+    "medical-imaging",
+    "histopathology",
+    "breast-cancer",
+    "image-classification",
+    "doi:10.57967/hf/0774",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 14,
+  "downloads_30d": 93,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 113807838,
+  "storage_human": "114 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Cancer or no cancer in a tissue patch",
+      "dataset": "Breast Histopathology Images (random 20% of the patches)",
+      "metric": null,
+      "value": 0.872
+    },
+    {
+      "task": "Cancer or no cancer in a tissue patch",
+      "dataset": "Breast Histopathology Images (random 20% of the patches)",
+      "metric": "Recall (cancer patches found)",
+      "value": 0.643
+    },
+    {
+      "task": "Cancer or no cancer in a tissue patch",
+      "dataset": "Breast Histopathology Images (random 20% of the patches)",
+      "metric": null,
+      "value": 0.872
+    },
+    {
+      "task": "Cancer or no cancer in a tissue patch",
+      "dataset": "Breast Histopathology Images (random 20% of the patches)",
+      "metric": "Specificity (healthy patches recognized)",
+      "value": 0.963
+    }
+  ],
+  "sources": []
+}

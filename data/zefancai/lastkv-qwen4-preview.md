@@ -2,100 +2,109 @@
 
 ## Resumen
 
-LastKV-Qwen4-Preview es un retrofit de post-entrenamiento del modelo Qwen/Qwen4-35B-A3B (35.000 millones de parámetros totales, 3.000 millones activos, arquitectura MoE con 30 capas GDN y 10 capas QSA) que sustituye la caché KV global de 10 capas por una única capa compartida (la capa donante 27, con 9 capas consumidoras: 3, 7, 11, 15, 19, 23, 31, 35 y 39). Lo desarrolla ZefanCai y se publica con licencia Apache-2.0.
+LastKV-Qwen4-Preview es un retrofit de post-entrenamiento del modelo Qwen/Qwen4-35B-A3B (35.000 millones de parametros totales, 3B activos en arquitectura MoE) desarrollado por ZefanCai que sustituye las diez capas de atencion global QSA por una unica capa compartida (donante L27), reduciendo la memoria de KV cache global un 90% (de 20 a 2 KiB/token en BF16). Mantiene la arquitectura base de 30 capas GatedDeltaNet (GDN) con estado recurrente O(1) mas 10 capas QSA, y anade adaptadores de proyeccion DualSubspaceAdapter de rango 128 sin coste adicional de KV.
 
-El modelo reduce la huella de caché KV global de 20 KiB/token a 2 KiB/token en BF16 (una compresión de 10,0x, es decir, -90,0%) para contextos de hasta 1.048.576 tokens (1M), lo que en H100 80GB permite hasta 6,5x más concurrencia a 1M de contexto y 2,25x más throughput de servicio a 256K.
+El modelo resuelve el cuello de botella de memoria en inferencia de contexto largo: habilita servir 1M de tokens en BF16 sobre una unica H100 de 80 GB (117,37 tok/s), multiplica por 6 la concurrencia iso-SLO a 128K y mantiene capacidades de recuperacion en contexto largo, multimodal (imagen y video) y razonamiento agentico.
 
-Es relevante porque demuestra que un retrofit de caché compartida puede mantener la capacidad de recuperación en contextos largos (99,79% en RULER Core-5 a 32K-128K frente al 100% del modelo completo), la comprensión multimodal de imagen y vídeo y el razonamiento agéntico, con una pérdida de retención inferior al 3% en los benchmarks publicados.
+Es relevante ahora porque combina una licencia permisiva Apache-2.0 con una innovacion de eficiencia en KV cache que no requiere reentrenamiento completo (menos del 0,1% del computo de preentrenamiento), integrandose mediante un overlay sobre vLLM V1 (versiones 0.35.x y 0.36.0) con soporte para tensor parallelism.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre backbone Qwen4-35B-A3B: 30 capas GDN + 10 capas QSA; caché KV global compartida de 10 a 1 capa (donante L27, capas consumidoras 3, 7, 11, 15, 19, 23, 31, 35, 39); atención en modo `sliding_1c` con `chunk_size = 2048` y `sink_tokens = 1024` |
-| Parametros totales | 56.823.261.843 (56,8B segun metadatos del Hub; el autor indica 35B en la arquitectura del backbone) |
-| Parametros activos | 3B (3.000 millones, MoE) |
+| Arquitectura | Hibrida: 30 capas GatedDeltaNet (recurrente O(1)) + 10 capas QSA, retrofitadas a 1 capa global compartida (L27) con modo sliding_1c (chunk_size 2048, sink 1024) |
+| Parametros totales | 56.823.261.843 (metadatos Hub); 35B segun model card (incluye tabla n-gram de 20,48B en CPU) |
+| Parametros activos | 3B (MoE) |
 | Longitud de contexto | Hasta 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | No especificados en la informacion disponible; pesos publicados en BF16 |
+| Tipos de cuantizacion | BF16, FP8 KV, INT4 KV (pesos: BF16 ~70 GB, FP8 ~35 GB, INT4 ~20 GB) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (libreria vLLM); incluye `lastkv_alphas.safetensors` para los adaptadores de proyeccion y residual con rango 128 |
+| Licencia | Apache-2.0 (pesos); LastKV core bajo MIT; overlay vLLM retiene cabeceras Apache-2.0 |
+| Formato de pesos | safetensors (repo de 113,8 GB; incluye lastkv_alphas.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Qwen/Qwen4-35B-A3B, un transformer MoE con 30 capas GDN (estado lineal) y 10 capas QSA (atención global), con 35B parámetros totales y 3B activos. El retrofit de LastKV substituye las 10 cachés KV globales por una única caché compartida de 2 KiB/token en BF16, que la capa donante L27 aporta y las 9 capas consumidoras reutilizan mediante adaptadores de proyección dual-subespacio por cabeza y un residual gated dinámico de rango 128 (`lastkv_alphas.safetensors`, 0 bytes extra de caché KV).
+La arquitectura parte de Qwen/Qwen4-35B-A3B, un transformer MoE con 35B totales y 3B activos, compuesto por 30 capas GatedDeltaNet (estado recurrente fijo O(1)) y 10 capas de atencion QSA. LastKV convierte las 10 capas QSA en una unica capa donante (L27, indexada desde 0) y nueve capas consumidoras (L3, L7, L11, L15, L19, L23, L31, L35, L39), que emplean un scratchpad local acotado (C=2048 + sink de 256/1024). Anade adaptadores Zero-KV DualSubspaceAdapter (proyeccion cross-head de doble subespacio y residual dinamico con puerta de rango 128, fichero lastkv_alphas.safetensors) que no ocupan bytes adicionales de KV.
 
-La atención usa un patrón `sliding_1c` con ventana deslizante de tamaño de chunk 2048 y 1024 tokens de sink, compatible con APC (automatic prefix caching). El modelo requiere el overlay opt-in de vLLM V1 (`lastkv-patch-vllm`) que instala y revierte byte a byte la extensión de atención QSA. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No es un cambio de inferencia zero-shot sin pesos: el retrofit consume menos del 0,1% del computo de preentrenamiento mediante entrenamiento con KL Deep-Chunk Same-Weight (Full-KV a 1-KV) y OPD-RL. El checkpoint liberado funciona directamente. Las capas GDN mantienen su estado recurrente sin cambios, y el modelo conserva la tabla n-gram `ple_embedding.ngram_embedding` (~41 GB, 20,48B parametros) en RAM del host durante el servicio, lo que explica el tamano de 113,8 GB del repo frente a los ~70 GB BF16 residentes en GPU.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento en contextos extensos (hasta 1M de tokens).
-- Comprensión multimodal de imagen y vídeo, con pipeline `image-text-to-text`; evaluado en Video-MME (vídeo de 64 y 256 frames).
-- Recuperación en contextos largos (long-context retrieval) validada en RULER Core-5.
-- Razonamiento agéntico y tareas de resolución de incidencias de software (evaluado en SWE-bench-Pro con contexto de 1M).
-- Soporte de despliegue en vLLM V1 con el overlay LastKV y opción de revertir la instalación.
-- Compatible con prefix caching (APC-safe sliding window).
-- Capacidades multilingües: no disponibles en la información del repositorio.
-- No se documentan tool calling/function calling ni un modo "thinking" explícito, aunque el modelo hereda las capacidades del backbone Qwen4-35B-A3B del que deriva.
+- Generacion de texto, razonamiento y codigo sobre base MoE de 35B/3B activos.
+- Capacidades multimodales: pipeline image-text-to-text (imagen y video segun la model card).
+- Recuperacion en contexto largo verificado hasta 1M de tokens (evaluacion RULER en 32K-512K full y 1M Core-5).
+- Razonamiento agentico y multi-paso (el overlay permite fijar en KV completo los tramos `<tools>...</tools>` en mitad de conversacion con `LASTKV_PIN_TOOL_SPANS=1`).
+- Soporte de tool calling mediante vLLM V1.
+- Modo de atencion sliding_1c con ventana deslizante compatible con APC (automatic prefix caching).
+- Despliegue con tensor parallelism (TP=1 y TP=2+) mediante overlay vLLM.
+- Multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat con contexto de 1M de tokens: la caché KV global reducida a 2 KiB/token y 11,2x de concurrencia a 1M permiten atender muchas más sesiones simultáneas en un H100 80GB que la versión Full-KV (1,72x), reduciendo el coste por petición en conversaciones de contexto extremo.
-- Atención al cliente automatizada: conversaciones multi-turno con historial muy largo (hasta 1M tokens) con recuperación del 99,8% en RULER 32K-128K y 99,4% en 256K-512K, apto para acumular miles de mensajes sin degradar la calidad.
-- Análisis de vídeo de larga duración: con Video-MME Long (256 frames) reteniendo el 98,9% del rendimiento del Full-KV, se puede desplegar en servidores con memoria limitada para resumen y búsqueda sobre grabaciones de vigilancia o material audiovisual extenso.
-- Razonamiento agéntico en repositorios grandes: SWE-bench-Pro con contexto de 1M retiene el 97,0% del Full-KV, lo que permite alimentar al agente con grandes bases de código e historial de builds sin reventar la memoria KV.
-- Procesamiento de documentos largos (memorias jurídicas, informes financieros, expedientes): la reducción de 20 a 2 KiB/token hace viable procesar corpora de cientos de miles de tokens por GPU y escalar el batching.
-- Inferencia de bajo coste en GPU únicas: con 35B/3B activos y la caché KV comprimida, es posible atender cargas de contexto medio (128K-256K) con throughput de 1,6-2,0 k tok/s en H100 (B=30/B=44), servicio viable en clústeres pequeños.
-- Búsqueda y resumen en vídeo con integración en pipelines vLLM existentes: el overlay `lastkv-patch-vllm` permite aplicar y revertir la extensión sobre una instalación de vLLM V1 estándar sin migración compleja.
+- Atencion al cliente automatizada: conversaciones multi-turno de gran duracion con hasta 1M tokens de contexto; el KV cache global de 2 KiB/token permite mantener muchas sesiones simultaneas en una sola GPU.
+- Analisis de codigo y documentos extensos: revision de repositorios completos o expedientes largos por encima de 256K tokens, donde el modelo mantiene recuperacion Core-5 superior al 98% en RULER.
+- Procesamiento multimodal: analisis de imagenes y video dentro de pipelines image-text-to-text gracias a la retencion de capacidades multimodales tras el retrofit.
+- Despliegue de agentes con tool calling: agentes de larga duracion que invocan herramientas en mitad de la conversacion, usando `LASTKV_PIN_TOOL_SPANS=1` para fijar los tramos de herramientas en KV completo.
+- Servicio de chat de alto rendimiento: con 2.067,2 tok/s a 128K (B=44) y 1.646,3 tok/s a 256K (B=30) en H100 80GB, resulta adecuado para backends de chat con SLAs estrictos.
+- Investigacion en eficiencia de KV cache: base para experimentar con compresiones de cache, modos sliding y politicas de APC en entornos academicos o de I+D.
+- Despliegue on-premise con cuantizacion: la variante INT4 KV (~0,56 KiB/token) y pesos INT4 (~20 GB) permite servir en GPUs de menor capacidad que la H100.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Configuracion | LastKV-Qwen4-Preview (1-KV) | Full-KV Qwen4-35B-A3B | Retencion |
-|---|---|---|---|---|
-| RULER (Core-5) | 32K-128K | 99,79% | 100,00% | 99,8% |
-| RULER (Core-5) | 256K-512K | 99,38% | 100,00% | 99,4% |
-| Video-MME (sin subtitulos) | 64f Full (2.700 preguntas) | 67,48% | 68,63% | 98,3% |
-| Video-MME Long (sin subtitulos) | 256f Long (900 preguntas) | 60,44% | 61,11% | 98,9% |
-| SWE-bench-Pro | Contexto 1M (51 tareas) | 62,75% | 64,71% | 97,0% |
+Evaluacion de eficiencia en H100 80GB frente a Full-KV Qwen/Qwen4-35B-A3B:
 
-| Metrica de servicio (H100 80GB) | LastKV-Qwen4-Preview (1-KV L27) | Full-KV Qwen4-35B-A3B | Ganancia |
-|---|---|---|---|
-| Cache KV QSA global (BF16) | 2 KiB/token | 20 KiB/token | 10,0x (reduccion del 90,0%) |
-| Concurrencia a 1M de contexto | 11,2x | 1,72x | 6,5x |
-| Throughput a 256K | 1.646,3 tok/s (B=30) | 732,7 tok/s (B=6) | 2,25x |
-| Throughput a 128K | 2.067,2 tok/s (B=44) | 1.136,0 tok/s (B=12) | 1,82x |
+| Metrica | LastKV-Qwen4-Preview (1-KV L27) | Full-KV Qwen4-35B-A3B | Ganancia |
+|---|---:|---:|---:|
+| KV cache global QSA (BF16 / FP8) | 2 / 1 KiB/tok | 20 / 10 KiB/tok | 10x reduccion (-90%) |
+| H100 unica, 1M BF16 (B=1) | 117,37 tok/s (p99 9,45 ms) | OOM (>254K) | Habilita 1M en 1 GPU |
+| Iso-SLO 128K (p99 <= 60 ms) | 6 streams | 1 stream | 6,0x concurrencia |
+| Concurrencia a 1M (multi-GPU) | 11,2x (45,6x TP=2 FP8) | 1,72x (14,09x TP=2 FP8) | 3,24x-6,5x |
+| Throughput 256K | 1.646,3 tok/s (B=30) | 732,7 tok/s (B=6) | 2,25x |
+| Throughput 128K | 2.067,2 tok/s (B=44) | 1.136,0 tok/s (B=12) | 1,82x |
+
+Precision en RULER (referencia frente a Full-KV):
+
+| Contexto | All-6 | Core-5 |
+|---|---:|---:|
+| 32K-128K | 94,3% vs 95,1% | 99,79% vs 100,00% |
+| 256K | no disponible | 100,0% (empate) |
+| 512K | no disponible | 98,75% vs 100,00% |
+| 1M (~956K tok) | 94,79% vs 91,15% (+3,65 pp) | 98,75% vs 99,38% |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se publican cifras exactas de VRAM; los parametros del repositorio son 56,8B en safetensors (tamano del repo 113,8 GB, lo que corresponde a pesos en BF16). Con 3B activos y cuantizacion de 4 bits cabria en 24-48 GB, pero no esta confirmado.
-- GPU recomendadas: H100 80GB, que es la plataforma donde se reportan las cifras de throughput y concurrencia. No se documentan pruebas en A100, RTX 4090 ni otras GPU.
-- Si cabe en GPU de consumo: no disponible en la informacion proporcionada; el tamano de pesos (113,8 GB en BF16) y los 35B/3B activos hacen probable que requiera cuantizacion agresiva y offloading, pero no se aportan datos.
-- Opciones de despliegue: vLLM V1 con el overlay opt-in `lastkv-patch-vllm` (instalacion via `pip install -e .` y `lastkv-patch-vllm --apply`, revertible con `--revert`). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en H100 80GB, 1.646,3 tok/s a 256K con B=30 (frente a 732,7 tok/s del Full-KV a B=6, ganancia 2,25x) y 2.067,2 tok/s a 128K con B=44 (frente a 1.136,0 tok/s a B=12, ganancia 1,82x). Concurrencia a 1M: 11,2x frente a 1,72x del Full-KV (6,5x).
+- VRAM de pesos: ~70 GB en BF16, ~35 GB en FP8, ~20 GB en INT4 (residente en GPU); la tabla n-gram de ~41 GB permanece en RAM del host.
+- KV cache global: 2 KiB/token BF16, 1 KiB/token FP8, ~0,56 KiB/token INT4; scratchpad transitorio acotado a ~36 MiB por secuencia (~288 MiB a max_batched_tokens=16K con B=8).
+- GPU recomendada: 1x H100 80GB para 1M en BF16 con B=1 (117,37 tok/s); TP=2 o superior para mayor concurrencia y FP8 KV.
+- Cabe en GPU de consumo: no disponible en la informacion proporcionada; con INT4 de pesos (~20 GB) mas KV reducido podria plantearse en GPUs de 24 GB, pero no hay verificacion oficial.
+- Despliegue: vLLM V1 (0.35.0 y 0.36.0) con overlay `lastkv-patch-vllm`; no se mencionan soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: p99 de 9,45 ms en 1M B=1 en H100; throughput de 2.067 tok/s a 128K y 1.646 tok/s a 256K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Notas |
+| Modelo | Parametros | Contexto | KV global | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LastKV-Qwen4-Preview | 35B/3B activos (56,8B en metadatos) | 1M | RULER Core-5 99,79%-99,38%; Video-MME 67,48%; SWE-bench-Pro 62,75% (1M) | Apache-2.0 | Retrofits de caché KV 10,0x; requiere overlay vLLM |
-| Qwen/Qwen4-35B-A3B (Full-KV) | 35B/3B activos | 1M | RULER 100%; Video-MME 68,63%; SWE-bench-Pro 64,71% | Apache-2.0 (hereda base) | Referencia del modelo; 20 KiB/token de caché KV global |
-| Otros modelos MoE de contexto largo | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativas con alternativas concretas en la informacion |
+| LastKV-Qwen4-Preview | 35B totales / 3B activos | 1M | 2 KiB/tok BF16 | Apache-2.0 | Hugging Face (vLLM + overlay) |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | 20 KiB/tok BF16 | no disponible | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es una retrofitura de una sola capa donante (L27); la retención en RULER cae del 100% al 99,79% (32K-128K) y al 99,38% (256K-512K), y del 100% al 97,0%-98,9% en tareas multimodales y de SWE-bench-Pro.
-- Requiere instalar un overlay personalizado sobre vLLM V1 (`lastkv-patch-vllm`); no funciona con vLLM estandar sin ese parche y no hay soporte documentado para llama.cpp, Ollama o TGI.
-- No hay informacion sobre los idiomas soportados; tampoco se detalla el dataset de entrenamiento ni si hubo RLHF/DPO, por lo que no puede evaluarse sesgo ni cobertura linguistica.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada; se recomienda validacion en produccion igual que con Qwen4-35B-A3B.
-- Licencia Apache-2.0 permitida para uso comercial, siempre que se respete la derivacion de Qwen/Qwen4-35B-A3B.
-- Solo 0 descargas y 0 likes en el Hub en el momento de la consulta, y actualizacion en la misma fecha de creacion: es un checkpoint previo (Preview) sin validacion comunitaria.
-- No se documentan capacidades de tool calling ni modo "thinking" explicitos; caracteristicas dependientes del backbone no verificadas.
-- Los 56,8B parametros de metadatos del Hub no coinciden con los 35B de la model card del backbone; conviene verificar el tamano real de despliegue.
+- No es un cambio zero-shot: requiere el overlay `lastkv-patch-vllm` sobre vLLM V1 (0.35.x o 0.36.0), con `--trust-remote-code`; sin el parche no funcionan las proyecciones del retrofit.
+- La evaluacion RULER mezcla conjuntos de tareas: 32K-128K incluye All-6 y Core-5; 256K, 512K y parte de 1M solo reportan Core-5, lo que limita la comparacion directa.
+- La precision All-6 a 32K-128K cae ligeramente (94,3% vs 95,1%) y Core-5 a 512K baja a 98,75% frente al 100% de Full-KV.
+- Requiere ~41 GB adicionales de RAM del host para la tabla n-gram, ademas de los ~70 GB de pesos en GPU.
+- Los idiomas soportados no estan documentados en la informacion disponible.
+- Riesgo de sesgo y alucinacion: no documentado en la model card; aplican las limitaciones del modelo base.
+- Uso comercial permitido por Apache-2.0 en pesos y MIT en el nucleo, pero el overlay modifica vLLM; conviene revisar las cabeceras y la licencia de las dependencias.
+- Contexto maximo de 1.048.576 tokens; en la prueba se reportan ~956K tokens, no los 1M completos.
+- La cuantizacion INT4 KV (~0,56 KiB/tok) no detalla perdida de precision verificada, a diferencia de FP8 KV (0,0 pp Exact-ID loss).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ZefanCai/LastKV-Qwen4-Preview
+- Hugging Face: https://huggingface.co/ZefanCai/LastKV-Qwen4-Preview
+- Coleccion LastKV: https://huggingface.co/collections/ZefanCai/lastkv
+- Repositorio GitHub: https://github.com/Zefan-Cai/LastKV
+- Blog tecnico: https://zefancai.com/en/blog/lastkv/
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Blog del proyecto: https://zefancai.com/LastKV.github.io/
-- Coleccion en Hugging Face: https://huggingface.co/collections/ZefanCai/lastkv
-- Licencia Apache-2.0: https://opensource.org/licenses/Apache-2.0

@@ -49,6 +49,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Easy",
+      "metric": "ARC-Easy",
+      "value": 53.2
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "ARC-Challenge",
+      "value": 31.2
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "HellaSwag",
+      "value": 37.6
+    },
+    {
+      "task": null,
+      "dataset": "PIQA",
+      "metric": "PIQA",
+      "value": 66.2
+    },
+    {
+      "task": null,
+      "dataset": "SciQ",
+      "metric": "SciQ",
+      "value": 88.3
+    },
+    {
+      "task": null,
+      "dataset": "Winogrande",
+      "metric": "Winogrande",
+      "value": 53.4
+    }
+  ],
   "sources": []
 }

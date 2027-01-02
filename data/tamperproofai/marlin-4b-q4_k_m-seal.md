@@ -2,85 +2,94 @@
 
 ## Resumen
 
-Marlin-4B-Q4_K_M-seal es un paquete cifrado en formato `SEALPKG1` del modelo SimeronAI/Marlin-4B, un LLM de 4B parámetros con bucle de razonamiento silencioso ("silent-reasoning looped") construido sobre Qwen3.5-4B. Lo publica el usuario tamperproofai y está orientado a inferencia local con pesos protegidos contra manipulación.
+Marlin-4B-Q4_K_M-seal es un paquete de modelo de lenguaje local de 4.205.751.296 parametros (4B) publicado por Tamper Proof AI, derivado del checkpoint base SimeronAI/Marlin-4B y cuantizado en formato Q4_K_M. Su particularidad no es la arquitectura del modelo en si, sino el contenedor de proteccion `SEALPKG1` (version 0.4.0): los pesos permanecen cifrados en disco, en RAM del host y en VRAM de la GPU, y se reconstruyen de forma transitoria dentro de los registros de la GPU durante la inferencia. El objetivo es impedir la extraccion y copia de pesos en despliegues locales.
 
-El repositorio no contiene los pesos en claro, sino un contenedor `SEALPKG1` compilado a partir del archivo GGUF cuantizado `Marlin-4B-Q4_K_M.gguf` (2526,11 MiB, SHA-256 `a37aa1341dc95dd15a4bea62afe6049dd21baf03f2409dcff9d456f69af6daa2`), que se sirve mediante la herramienta `seal` con un endpoint compatible con la API de Ollama en el puerto 11434.
+El bundle ocupa 2,6 GB, requiere un minimo de 8 GB de RAM y contiene 201 tensores protegidos repartidos entre `model.seal.gguf` y `model.sealpkg`. Se distribuye junto con un runtime propietario `seal` (rueda Python para macOS Apple Silicon y CLI independiente sin Python) que expone un servidor compatible con la API de OpenAI y una interfaz web de chat en `http://127.0.0.1:8080`.
 
-Su relevancia radica en la combinación de una arquitectura de razonamiento en bucle de 4B parámetros con un mecanismo de empaquetado cifrado y verificación de integridad, pensado para despliegues locales donde interesa distribuir el modelo sin exponer los pesos sin procesar. El repositorio ocupa 2,6 GB y la licencia declarada es Apache 2.0.
+Es relevante ahora porque propone un enfoque de proteccion de modelos de codigo abierto basado en criptografia de caja blanca (comparticiones ChaCha8 de mas de 7,99 bits por byte y aleatorizacion de base ortogonal SD-WHT), con verificacion de integridad AEAD y SHA-256 en modo fail-closed y recibos HMAC-SHA256 por respuesta HTTP. La licencia es `tamperproof-public-demo`, de tipo "other".
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 4B con bucle de razonamiento silencioso (silent-reasoning looped), basada en Qwen3.5-4B |
-| Parámetros totales | 4B (según nombre y descripción del modelo base) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_K_M (GGUF de origen, 2526,11 MiB); empaquetado cifrado SEALPKG1 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | SEALPKG1 (contenedor cifrado); GGUF Q4_K_M en origen; librería declarada: MLX |
+| Arquitectura | no disponible (modelo base SimeronAI/Marlin-4B; contenedor GGUF Q4_K_M con envoltorio SEALPKG1) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (unica distribucion publicada) |
+| Idiomas soportados | no disponible |
+| Licencia | tamperproof-public-demo (licencia "other") |
+| Formato de pesos | SEALPKG1 (`model.seal.gguf` + `model.sealpkg`), 201 tensores protegidos; base GGUF Q4_K_M |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo base SimeronAI/Marlin-4B como un LLM de 4B parámetros con "silent-reasoning looped", construido sobre Qwen3.5-4B y alojado en `github.com/simeronAI/marlin`. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+No se han publicado detalles sobre la arquitectura interna del modelo base SimeronAI/Marlin-4B (tipo de transformer, atencion, composicion del dataset, numero de tokens de entrenamiento ni fases de RLHF o DPO) en la informacion disponible. Lo unico documentado es que el checkpoint se distribuye cuantizado en Q4_K_M y empaquetado en el contenedor `SEALPKG1` version 0.4.0.
 
-El artefacto distribuido en este repositorio no es el modelo en sí, sino un paquete cifrado `SEALPKG1` generado a partir del GGUF Q4_K_M del modelo base. El empaquetado incluye un hash SHA-256 verificable del archivo GGUF de origen (2526,11 MiB), lo que permite comprobar la integridad del contenido antes de servirlo. La librería declarada en los metadatos es MLX, aunque el formato subyacente es GGUF y el comando de arranque de la model card (`seal serve --seal-file hf://tamperproofai/Marlin-4B-Q4_K_M-seal --port 11434`) expone un servidor compatible con Ollama en el puerto 11434.
+La innovacion tecnica documentada reside en la capa de proteccion: los pesos se almacenan cifrados con compartes divididas ChaCha8 a razon de >= 7,99 bits por byte y se aleatorizan mediante una base ortogonal SD-WHT; la reconstruccion ocurre de forma transitoria en los registros de la GPU durante la inferencia. El paquete incluye verificacion AEAD y SHA-256 en modo fail-closed (el codigo de salida 3 indica rechazo ante manipulacion, con rechazo de 1 bit, `SEAL-E203`), y cada respuesta HTTP incorpora un recibo HMAC-SHA256 (`X-Seal-Receipt`) que vincula el SHA-256 del sello, el hash de la peticion y el hash de la respuesta. El artefacto tiene SHA-256 `216b7df4fb82e0b7b821f7891e1818220aa1adad6e0d37d5105882f854b97516`.
 
 ## Capacidades
 
-- Generación de texto en modelos de 4B parámetros con cuantización Q4_K_M.
-- Razonamiento en bucle silencioso: el modelo base está diseñado para iterar internamente sin exponer el razonamiento intermedio (la model card no detalla la implementación ni si usa etiquetas think).
-- Inferencia local con pesos cifrados y verificación de integridad mediante SHA-256.
-- Servidor compatible con la API de Ollama a través de la herramienta `seal`, lo que facilita la integración con clientes existentes.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada (el bucle de razonamiento sugiere iteración interna, pero no se documenta soporte de agentes).
-- Capacidades multilingües: no disponible.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Servidor local compatible con la API de OpenAI (`/v1`), con clave de API `local`.
+- Interfaz web de chat integrada en `http://127.0.0.1:8080`.
+- Modo de razonamiento visible con opcion de ocultarlo (`--hide-thinking`); la model card menciona etiquetas think.
+- Compatibilidad con clientes OpenAI: Open WebUI, LM Studio, Jan, Msty y Cursor.
+- Integracion con OpenCode mediante proveedor `@ai-sdk/openai-compatible`.
+- Cliente Python via `openai` o `seal.Client`.
+- Verificacion criptografica de integridad del paquete (`seal verify`, AEAD + SHA-256, fail-closed).
+- Recibos de ejecucion firmados (HMAC-SHA256) por respuesta HTTP.
+- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Despliegue local con protección de pesos: en entornos donde el modelo se distribuye a terceros (equipos, clientes o dispositivos) y se quiere evitar la extracción de los pesos sin procesar, el paquete SEALPKG1 permite servir el modelo con `seal serve` sin exponer el GGUF en claro, verificando además la integridad con el hash SHA-256 incluido.
-- Integración con herramientas compatibles con Ollama: el comando de arranque expone un endpoint en el puerto 11434 con la API de Ollama, por lo que clientes, SDK y orquestadores que ya hablan con Ollama pueden apuntar a este servidor sin cambios de código.
-- Asistentes de razonamiento en local para estaciones de trabajo: un modelo de 4B en Q4_K_M (2,5 GB) cabe en GPUs de consumo y en Apple Silicon, y el bucle de razonamiento silencioso permite obtener respuestas razonadas sin mostrar cadenas de pensamiento largas al usuario final.
-- Prototipado de pipelines de generación de texto en CI: al servirse como API HTTP local con formato Ollama, se puede levantar en un runner y usarlo para pruebas de integración o generación de artefactos de texto en pipelines automatizados, con la ventaja de que el paquete es autocontenido.
-- Distribución de modelos en entornos con requisitos de cadena de custodia: el hash SHA-256 del GGUF de origen y el contenedor cifrado permiten auditar qué pesos exactos se están sirviendo, útil en entornos regulados o de auditoría interna.
-- Evaluación de técnicas de empaquetado cifrado de modelos: el repositorio sirve como ejemplo reproducible de cómo compilar un GGUF en SEALPKG1 y servirlo con `seal`, útil para investigadores que quieran estudiar el impacto del cifrado en el flujo de despliegue (la información disponible no detalla el rendimiento).
+- Despliegue local de un asistente de codigo en estaciones de trabajo Apple Silicon: el runtime `seal` arranca un servidor OpenAI-compatible en el puerto 8080 y se conecta a Cursor u OpenCode para autocompletado y generacion de funciones Python, con los pesos cifrados en disco y en VRAM durante toda la sesion.
+- Distribucion de modelos a terceros bajo control de copia: un proveedor entrega el bundle `SEALPKG1` a un cliente que lo ejecuta localmente; la verificacion fail-closed (`SEAL-E203`, salida 3 ante un bit alterado) permite detectar manipulacion del paquete antes de servir inferencias.
+- Auditoria de integridad en pipelines regulados: cada respuesta HTTP lleva un recibo HMAC-SHA256 con el hash de la peticion, el de la respuesta y el SHA-256 del sello, lo que permite registrar trazabilidad criptografica de las inferencias producidas.
+- Chat interno autoalojado sin dependencia de la nube: la interfaz web integrada en `127.0.0.1:8080` y el requisito minimo de 8 GB de RAM permiten montar un asistente conversacional en un equipo de sobremesa con GPU de consumo.
+- Evaluacion de tecnicas de proteccion de modelos: investigadores pueden comparar el comportamiento del mismo checkpoint base (SimeronAI/Marlin-4B) en formato Q4_K_M abierto frente al contenedor cifrado, midiendo el sobrecoste de la reconstruccion en registros de GPU.
+- Integracion en aplicaciones cliente mediante SDK: usando `seal.Client` o el cliente `openai` apuntando a `http://127.0.0.1:8080/v1` con clave `local`, una aplicacion de escritorio puede ofrecer generacion de texto sin exponer los pesos en claro al usuario final.
+- Prototipado de flujos conversacionales con razonamiento oculto: la bandera `--hide-thinking` permite servir respuestas limpias al usuario mientras el modelo genera su traza de razonamiento internamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de origen es un GGUF Q4_K_M de 2526,11 MiB (unos 2,5 GiB), por lo que se necesita del orden de 3 a 4 GiB de memoria (VRAM o memoria unificada) para cargar los pesos, más el espacio de la ventana de contexto.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría en GPUs de consumo con 8 GB o más de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en Apple Silicon con memoria unificada suficiente (la librería declarada es MLX).
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 8 GB o más de VRAM, dado el tamaño de 2,5 GiB del GGUF Q4_K_M.
-- Opciones de despliegue: `seal serve` con soporte de la API de Ollama (puerto 11434); el GGUF subyacente es compatible con el ecosistema GGUF (llama.cpp, Ollama), aunque la información proporcionada no detalla opciones de despliegue para el formato cifrado fuera de `seal`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el bundle ocupa 2,6 GB en disco y la model card indica un minimo de 8 GB de RAM. Con cuantizacion Q4_K_M de un modelo de 4B, el peso de los tensores ronda los 2,5-3 GB, pero no se documenta el consumo de VRAM del runtime `seal`.
+- GPU recomendadas: no disponible. El runtime publico distribuido es una rueda Python para macOS Apple Silicon (Python 3.10+, `macosx_15_0_arm64`) y un CLI `aarch64-apple-darwin`; no se mencionan builds para CUDA ni otras plataformas.
+- Cabe en GPU de consumo: no confirmado; el unico soporte documentado es Apple Silicon (memoria unificada), con 8 GB+ de RAM como minimo.
+- Opciones de despliegue: runtime propietario `seal` 0.4.0 (`seal verify`, `seal serve --port 8080 --hide-thinking`), servidor OpenAI-compatible y UI web integrada. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Marlin-4B-Q4_K_M-seal (tamperproofai) | 4B | No disponible | Apache 2.0 | SEALPKG1 (cifrado) desde GGUF Q4_K_M | Hugging Face, requiere `seal` |
-| SimeronAI/Marlin-4B | 4B | No disponible | No disponible | GGUF (Q4_K_M disponible) | Hugging Face |
-| Qwen3.5-4B (base de Marlin) | 4B | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Proteccion de pesos | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Marlin-4B-Q4_K_M-seal | 4.205.751.296 | no disponible | Q4_K_M | tamperproof-public-demo | Si (SEALPKG1, cifrado en disco/RAM/VRAM, recibos HMAC) | Hugging Face + runtime `seal` para macOS arm64 |
+| SimeronAI/Marlin-4B (checkpoint base) | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otras alternativas de 4B en Q4_K_M | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La diferencia principal frente al modelo base (SimeronAI/Marlin-4B) es el empaquetado cifrado SEALPKG1 y el servidor `seal` compatible con Ollama; el modelo base se publica como GGUF abierto. El tamaño de parámetros es equivalente (4B) y la cuantización Q4_K_M es la misma.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita al checkpoint base declarado y a la capa de proteccion diferencial.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada; al derivar de Qwen3.5-4B y de un fine-tune específico, los sesgos del modelo base pueden persistir, aunque no se documentan.
-- Riesgo de alucinación: no evaluado; no hay benchmarks publicados para este paquete ni para su base según la información disponible.
-- Limitaciones de contexto e idioma: longitud de contexto no disponible; idiomas soportados no disponibles.
-- Licencia: Apache 2.0 declarada, lo que permite uso comercial; no obstante, el modelo base (SimeronAI/Marlin-4B) no tiene licencia documentada en esta ficha, por lo que conviene verificar la de la fuente original.
-- Dependencia de herramienta externa: los pesos están en SEALPKG1 cifrado y no son legibles por llama.cpp u Ollama directamente; el despliegue exige la herramienta `seal` y su comando `seal serve`, con la limitación de ecosistema que ello implica.
-- Repositorio recién creado: 0 descargas y 0 likes en el momento de la ficha, sin validación comunitaria ni comparativas independientes de calidad.
-- Integridad: el hash SHA-256 del GGUF de origen está documentado; conviene comprobarlo tras la descarga antes de servir el modelo.
+- La licencia `tamperproof-public-demo` es de tipo "other"; no se detallan los terminos de uso comercial en la informacion disponible. La compilacion de modelos propios con el Publisher SDK exige una licencia comercial aparte.
+- El runtime `seal` es propietario y solo se distribuye para macOS Apple Silicon (rueda `cp310-abi3-macosx_15_0_arm64` y CLI `aarch64-apple-darwin`); no hay builds documentados para Linux, Windows ni CUDA.
+- Las etiquetas del Hub indican la libreria `mlx`, coherente con el soporte exclusivo para Apple Silicon, y el formato de pesos no es un GGUF estandar consumible por llama.cpp.
+- No se documentan idiomas soportados, longitud de contexto ni arquitectura interna del modelo base, lo que impide evaluar su idoneidad para tareas de contexto largo o multilingues.
+- No hay benchmarks publicados; no es posible estimar calidad de generacion, codigo o matematicas frente a otros modelos de 4B.
+- Al ser un envio con 0 descargas y 1 like en el momento de la consulta, no existe validacion comunitaria del bundle ni del runtime.
+- El modelo tiene un modo de razonamiento con etiquetas think; sin `--hide-thinking` esas trazas pueden filtrarse en las respuestas.
+- No se documentan sesgos, tasa de alucinacion ni comportamiento en produccion; deben evaluarse empiricamente antes de un despliegue real.
+- La verificacion fail-closed rechaza la ejecucion ante cualquier alteracion del paquete (salida 3, `SEAL-E203`), lo que puede provocar fallos de arranque si el artefacto se corrompe durante la transferencia; conviene validar el SHA-256 `216b7df4fb82e0b7b821f7891e1818220aa1adad6e0d37d5105882f854b97516`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tamperproofai/Marlin-4B-Q4_K_M-seal
-- Modelo base: https://huggingface.co/SimeronAI/Marlin-4B
-- Repositorio del modelo base: https://github.com/simeronAI/marlin
+- Hugging Face: https://huggingface.co/tamperproofai/Marlin-4B-Q4_K_M-seal
+- Checkpoint base: https://huggingface.co/SimeronAI/Marlin-4B
+- Sitio del proveedor: https://tamperproof.io
+- Contacto para licencia del Publisher SDK: https://tamperproof.io/contact
+- Descarga del runtime (macOS arm64, rueda Python): https://tamperproof.io/downloads/tamperproof-0.4.0-cp310-abi3-macosx_15_0_arm64.whl
+- Descarga del CLI independiente: https://tamperproof.io/downloads/seal-0.4.0-aarch64-apple-darwin.tar.gz

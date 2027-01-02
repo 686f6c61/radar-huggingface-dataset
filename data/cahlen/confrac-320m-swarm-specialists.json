@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "cahlen/confrac-320m-swarm-specialists",
+  "slug": "cahlen-confrac-320m-swarm-specialists",
+  "author": "cahlen",
+  "url": "https://huggingface.co/cahlen/confrac-320m-swarm-specialists",
+  "created_at": "2027-01-02T01:24:28.000Z",
+  "updated_at": "2027-01-02T02:38:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "code",
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "confrac",
+    "swarm",
+    "multi-agent",
+    "code",
+    "python",
+    "test-time-compute",
+    "rlvr",
+    "bf16",
+    "edge-ai",
+    "apache-2.0",
+    "text-generation",
+    "en",
+    "dataset:cahlen/confrac-distill-verified-v12",
+    "base_model:cahlen/confrac-320m-base",
+    "base_model:finetune:cahlen/confrac-320m-base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6151111220,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": "cahlen/confrac-320m-base",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Verifier-Guided Code Generation",
+      "dataset": "HumanEval (164 problems, 4-Model BF16 Swarm Best-of-64 + Doctest Repair)",
+      "metric": "pass@64 (4x BF16 Swarm, 1.98 GB total)",
+      "value": 52.44
+    },
+    {
+      "task": "Verifier-Guided Code Generation",
+      "dataset": "HumanEval (164 problems, 4-Model BF16 Swarm Best-of-64 + Doctest Repair)",
+      "metric": "HE 0-61 Subset Accuracy",
+      "value": 77.42
+    },
+    {
+      "task": "Verifier-Guided Code Generation",
+      "dataset": "HumanEval (164 problems, 4-Model BF16 Swarm Best-of-64 + Doctest Repair)",
+      "metric": "HE 62-163 Hard Untyped Subset Accuracy",
+      "value": 37.25
+    }
+  ],
+  "sources": []
+}

@@ -2,115 +2,118 @@
 
 ## Resumen
 
-tiny-voca-pico es una version podada y destilada de n4ze3m/tiny-voca, un modelo de sintesis de voz (text-to-speech) en ingles desarrollado originalmente por Muhammed Nazeem. La version pico, publicada por SebastianBodza, reduce el numero de parametros de 4,54 M a 1,69 M (un 62,7 % menos) manteniendo dos voces fijas (F2 y M2), el mismo frontend de fonemizacion y el mismo formato de entrada y salida.
+tiny-voca-pico es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por SebastianBodza como versión podada y destilada de n4ze3m/tiny-voca, un TTS ligero creado originalmente por Muhammed Nazeem. El modelo reduce el tamaño de 4,54 M a 1,69 M de parámetros manteniendo dos voces (F2 y M2), la misma interfaz de entrada y salida y una calidad prácticamente equivalente según las métricas publicadas.
 
-El modelo esta pensado para inferencia en CPU: en ONNX con un solo hilo alcanza 91 veces el tiempo real frente a las 56 del modelo original, un incremento de rendimiento de aproximadamente 1,6x. La calidad medida por WER con Whisper large-v3-turbo es identica (0,6 % en ambos), aunque la distancia de Frechet con WavLM empeora de 8,9 a 12,5, lo que indica que el original sigue estando mas cerca de las grabaciones reales.
+La versión v3 sustituye la atención de los cinco bloques acústicos por convoluciones depthwise sobre 31 tramas, una idea inspirada en ConvNeXt, lo que mantiene la latencia estable en frases largas: rinde a 83x tiempo real con una sola hebra de CPU en frases de 23 s frente a 33x del modelo original. Incluye pesos en safetensors, PyTorch y varias cuantizaciones ONNX (float32, fp16, int8 y 4 bits) con ficheros de entre 4,9 y 9,8 MB.
 
-Es relevante ahora porque demuestra que un TTS neuronal de dos voces puede ejecutarse en un unico hilo de CPU con un fichero ONNX int8 de 5,7 MB, lo que abre su uso en dispositivos embebidos, navegadores o entornos sin GPU donde el coste de inferencia es el principal cuello de botella.
+Su relevancia radica en que permite TTS neuronal en inglés en dispositivos sin GPU, con un consumo de memoria mínimo y licencia Apache 2.0, lo que facilita su integración en aplicaciones de borde, sistemas embebidos y pipelines de audio a gran escala.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de 11 bloques con atencion, prediccion de duraciones, tono, energia y parametros de filtro; sintetizador con oscilador de pitch y filtros |
-| Parametros totales | 1.690.315 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (una frase por llamada en ONNX, terminada en signo de puntuacion) |
-| Tipos de cuantizacion | float32, fp16 (matrices en mitad de precision, computo en float32), int8 y q4 (`MatMulNBits`) en ONNX |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (6,8 MB), PyTorch .pt (6,8 MB), ONNX float32 (10,0 MB), fp16 (7,0 MB), int8 (5,7 MB), q4 (4,9 MB) |
+| Arquitectura | Red neuronal de síntesis acústica con encoder de texto y bloques de pitch con atención, y cinco bloques acústicos con convolución depthwise (estilo ConvNeXt) en lugar de atención |
+| Parámetros totales | 1.686.895 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; procesa una frase por llamada, el modelo original está entrenado con frases de hasta 23 s aproximadamente |
+| Tipos de cuantización | float32, fp16, int8 y 4 bits (MatMulNBits en ONNX); safetensors en precisión completa |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, PyTorch (.pt) y ONNX (model.onnx, model_fp16.onnx, model_int8.onnx, model_q4.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de tiny-voca, un transformer de 11 bloques con 4 cabezas de atencion y 640 neuronas en la capa feed-forward por bloque (4,54 M de parametros en total). Ademas de las matrices del transformer, el pipeline predice duraciones, tono, energia y parametros de filtro, y sintetiza la forma de onda mediante un oscilador de pitch y filtros digitales que se mantienen en float32.
+El modelo parte de n4ze3m/tiny-voca y aplica una poda estructurada: en el encoder de texto y en los bloques de pitch se conservan 2 de 4 cabezas de atención y 160 de 640 neuronas feed-forward, seleccionadas por su contribución a la señal medida sobre lotes de entrenamiento. Los cinco bloques acústicos eliminan la atención y usan una convolución depthwise sobre 31 tramas con 340 de las 640 neuronas; los bloques de pitch mantienen la atención porque sin ella la predicción de tono perdía estabilidad.
 
-La construccion de la version pico se hizo en dos fases. Primero, poda estructurada: en cada uno de los 11 bloques se conservaron 2 de las 4 cabezas de atencion y 160 de las 640 neuronas feed-forward, seleccionando las de mayor contribucion a la senal medida sobre lotes de entrenamiento; el resto de componentes se copio sin cambios. Segundo, ajuste corto de 5.000 pasos (aproximadamente media hora en una RTX 3090 compartida) en el que el modelo podado aprendio a igualar los estados ocultos, duraciones, pitch, energia y parametros de filtro del original, usando los fonemas y duraciones del conjunto de entrenamiento original. No se empleo entrenamiento adversarial ni funcion de perdida sobre las grabaciones reales. Las estrategias de destilacion, poda y cuantizacion se aplican a los metadatos del repo, pero la model card no detalla hiperparametros adicionales.
+El entrenamiento se realizó en cuatro fases: 5.000 pasos de destilación de estados ocultos, duraciones, pitch, energía y parámetros de filtro del modelo original; 70.000 pasos sobre el conjunto de entrenamiento original (17,6 horas de audio) con las pérdidas espectrales y adversarias originales y el modelo original como guía con peso decreciente; y 10.000 pasos adicionales de entrenamiento con matrices redondeadas a 4 bits para generar `model_q4.onnx`, que tiene pesos propios. Se inspira en micro-voca (convoluciones ConvNeXt en la parte de audio) y en Pingo (entrenamiento consciente de baja precisión), aunque el código es propio y no se reutilizaron pesos de esos proyectos.
 
 ## Capacidades
 
-- Sintesis de voz en ingles a 24 kHz con dos voces fijas: F2 (indice 0) y M2 (indice 1).
-- Control de velocidad (`speed`), desplazamiento de tono (`pitch_shift`) y rango de tono (`pitch_range`) como parametros de entrada.
-- Fonemizacion integrada mediante la libreria dizione (`DIZIONE_DATA=phonemizer`, `TINY_VOCA_FRONTEND=own`).
-- Inferencia en PyTorch (carpeta `tiny_voca/` incluida en el repositorio) y en ONNX Runtime.
-- Ejecucion en CPU: 91x tiempo real en ONNX con un hilo.
-- No soporta clonacion de voz, ni otros idiomas distintos del ingles, ni tool calling, ni razonamiento multimodal.
+- Síntesis de voz en inglés a 24 kHz a partir de texto fonemizado mediante el fonemizador dizione.
+- Dos voces predefinidas: F2 (índice 0) y M2 (índice 1).
+- Control de velocidad, desplazamiento de tono (pitch_shift) y rango de tono (pitch_range) como parámetros de entrada.
+- Devuelve audio y duraciones por fonema, lo que permite alineamiento temporal.
+- Inferencia en CPU sin GPU con una sola hebra a velocidades entre 83x y 115x tiempo real según la longitud de la frase.
+- No soporta tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
+- Capacidades multilingües: solo inglés.
 
 ## Casos de uso
 
-- Locucion de avisos y notificaciones en aplicaciones de escritorio o moviles: con un ONNX int8 de 5,7 MB y 91x tiempo real en un hilo de CPU, el modelo puede sintetizar mensajes cortos sin GPU ni conexion a red.
-- Sistemas embebidos y dispositivos IoT con voz: el peso de 1,69 M de parametros y un fichero q4 de 4,9 MB permiten integrar TTS en placas con CPU modestas, enviando una frase terminada en signo de puntuacion por llamada.
-- Accesibilidad y lectura de pantalla sin conexion: el modelo puede leer en voz alta texto en ingles en aplicaciones de navegador o lector de pantalla del lado cliente con ONNX Runtime Web, sin servidor.
-- Prototipado rapido de interfaces conversacionales: para validar flujos de voz en ingles con dos voces (F2/M2) antes de invertir en un TTS mas grande o en clonacion de voz.
-- Generacion de audiolibros o contenidos cortos con dos voces: permite alternar F2 y M2 en guiones o dialogos, con control de velocidad y pitch, en entornos sin GPU.
-- Pruebas de regresion de pipelines de audio: el modelo predice duraciones ademas del audio, lo que sirve para validar alineamientos y sincronizacion en herramientas de doblaje o subtitulado sobre texto en ingles.
+- Lectura de notificaciones y accesibilidad en aplicaciones de escritorio o móviles: el modelo cabe en 5-10 MB y se ejecuta en CPU, por lo que puede sintetizar avisos en tiempo real sin conexión ni GPU.
+- Sistemas embebidos y dispositivos IoT con voz: con 1,69 M de parámetros y una huella de memoria inferior a 10 MB es viable integrarlo en Raspberry Pi o microcontroladores con ONNX Runtime.
+- Generación de audiolibros o boletines en lote: la velocidad de 83x-115x tiempo real con una hebra permite generar horas de audio en minutos y escalar horizontalmente con procesos paralelos.
+- Prévisualización de locuciones en herramientas de autoría de contenido: los controles de velocidad y pitch permiten ajustar la locución antes de pasar a un TTS de mayor calidad.
+- Pruebas automatizadas de pipelines de audio: el modelo sirve como generador determinista de voz para validar sistemas de ASR, diarización o detección de voz sin depender de servicios externos.
+- Asistentes de voz locales con presupuesto de cómputo mínimo: al no requerir GPU y mantener latencia estable en frases largas (hasta 23 s), encaja en asistentes de borde que priorizan privacidad y consumo.
+- Doblaje rápido de prototipos y demos: dos voces y control de pitch permiten generar diálogos de prueba para vídeos o videojuegos en fase de desarrollo.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 200 frases del split de test no vistas durante el entrenamiento. Texto de entrada, audio de salida, comparado con las grabaciones originales.
+Los datos provienen de la model card y se evaluaron sobre los 594 clips del split de test del dataset original, comparando el audio sintetizado con las grabaciones de las mismas frases.
 
-| Metrica | Grabaciones | tiny-voca | pico |
+| Métrica | Grabaciones | tiny-voca | pico v2 | pico v3 (este) |
+|---|---:|---:|---:|---:|
+| Parámetros | — | 4.537.291 | 1.690.315 | 1.686.895 |
+| Distancia de Fréchet WavLM (menor es mejor) | 0 | 8,0 | 8,8 | 8,2 |
+| WER (Whisper large-v3-turbo) | 1,1 % | 1,0 % | 1,0 % | 0,9 % |
+| Similitud de voz (WavLM) | 1 | 0,940 | 0,937 | 0,938 |
+| Distancia mel DTW a la grabación (menor es mejor) | 0 | 0,721 | 0,727 | 0,722 |
+| UTMOS | 4,44 | 4,34 | 4,37 | 4,37 |
+| Velocidad ONNX, 1 hebra CPU, frase de 2 s | — | 72x tiempo real | 108x | 115x |
+| Velocidad ONNX, 1 hebra CPU, frase de 8 s | — | 55x | 90x | 106x |
+| Velocidad ONNX, 1 hebra CPU, frase de 23 s | — | 33x | 57x | 83x |
+
+La model card indica que las diferencias de WER están dentro del ruido, que la diferencia de distancia de Fréchet frente al original (+0,24; IC 95 % de -0,44 a +0,92) no es significativa y que la diferencia frente a v2 (-0,61; IC 95 % de -1,29 a +0,07) tampoco lo es de forma clara. No se realizó prueba de escucha formal.
+
+Calidad por fichero:
+
+| Fichero | Tamaño | WER | Distancia de Fréchet |
 |---|---:|---:|---:|
-| Parametros | — | 4.537.291 | 1.690.315 |
-| WER (Whisper large-v3-turbo) | 1,1 % | 0,6 % | 0,6 % |
-| Distancia mel a la grabacion (DTW), menor es mejor | 0 | 0,722 | 0,723 |
-| Distancia de Frechet WavLM, menor es mejor | 0 | 8,9 | 12,5 |
-| Similitud de voz (WavLM) | 1 | 0,938 | 0,931 |
-| UTMOS | 4,44 | 4,34 | 4,35 |
-| Velocidad ONNX, un hilo de CPU | — | 56x tiempo real | 91x tiempo real |
-
-Rendimiento por fichero ONNX:
-
-| Fichero | Tamano | WER | Distancia de Frechet |
-|---|---:|---:|---:|
-| `model.safetensors` | 6,8 MB | 0,6 % | 12,5 |
-| `tiny-voca-pico.pt` | 6,8 MB | mismos pesos | — |
-| `onnx/model.onnx` (float32) | 10,0 MB | 0,6 % | 12,4 |
-| `onnx/model_fp16.onnx` | 7,0 MB | 0,6 % | 12,4 |
-| `onnx/model_int8.onnx` | 5,7 MB | 0,6 % | 12,5 |
-| `onnx/model_q4.onnx` | 4,9 MB | 0,8 % | 13,0 |
-
-Las diferencias de WER entre original y pico estan dentro del ruido. La distancia de Frechet empeora de forma apreciable en pico (12,5 frente a 8,9). No se ha realizado test de escucha formal.
+| `model.safetensors` | 6,8 MB | 0,9 % | 8,2 |
+| `onnx/model.onnx` (float32) | 9,8 MB | 0,9 % | 8,0 |
+| `onnx/model_fp16.onnx` | 6,8 MB | 0,9 % | 8,1 |
+| `onnx/model_int8.onnx` | 5,6 MB | 1,0 % | 8,0 |
+| `onnx/model_q4.onnx` | 4,9 MB | 0,9 % | 8,1 |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable y es el modo de referencia; 91x tiempo real en ONNX con un solo hilo.
-- VRAM estimada: no aplica en el modo CPU; el mayor artefacto ONNX ocupa 10,0 MB, por lo que cabe en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU consumer (incluidas GTX 1060 o inferiores) ejecuta el modelo, ya que el peso en memoria es inferior a 10 MB; la RTX 3090 se menciona como hardware de entrenamiento, no de inferencia.
-- Cabe en GPU consumer: si, sin restricciones practicas.
-- Despliegue: ONNX Runtime (`onnx/model_int8.onnx` o `onnx/model_q4.onnx`, siendo q4 el que exige una version reciente de onnxruntime por usar `MatMulNBits`) y Python con `tiny_voca/` para PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 91x tiempo real en ONNX con un hilo de CPU; no se publican medidas de latencia por frase ni de throughput en GPU.
-- Notas de cuantizacion: solo se cuantizan las matrices de los bloques transformer; el oscilador de pitch y los filtros permanecen en float32. `model_fp16.onnx` ahorra espacio pero no tiempo, porque el calculo se hace en float32.
+- VRAM estimada: no necesita GPU; con 1,69 M de parámetros la huella en memoria es de decenas de MB como máximo entre pesos y activaciones.
+- GPU recomendadas: cualquiera con soporte de PyTorch u ONNX Runtime, aunque el modelo está optimizado para CPU y no requiere aceleración.
+- Cabe en cualquier GPU de consumo e incluso en CPU de gama baja o dispositivos de borde.
+- Opciones de despliegue: ONNX Runtime (recomendado, con los ficheros de `onnx/`), PyTorch con el paquete `tiny_voca` modificado incluido en el repositorio y el fonemizador dizione. `model_q4.onnx` requiere una versión reciente de onnxruntime por el operador `MatMulNBits`.
+- Latencia y throughput: 115x tiempo real en frases de 2 s, 106x en frases de 8 s y 83x en frases de 23 s, medido con ONNX y una sola hebra de CPU. `model_fp16.onnx` guarda las matrices en media precisión pero calcula en float32, por lo que ahorra espacio, no tiempo.
+- Solo las matrices de los bloques de red están cuantizadas; el oscilador de pitch y los filtros permanecen en float32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Voces | Licencia | Motor / formato | Notas |
-|---|---:|---|---|---|---|---|
-| tiny-voca-pico | 1,69 M | en | 2 fijas (F2, M2) | Apache-2.0 | ONNX y PyTorch | 91x tiempo real en CPU |
-| tiny-voca | 4,54 M | en | 2 fijas (F2, M2) | Apache-2.0 | ONNX y PyTorch | 56x tiempo real en CPU, mejor distancia de Frechet (8,9 frente a 12,5) |
-| Piper (rhasspy) | no disponible | varios | por modelo | MIT | ONNX | TTS de CPU con repertorio de voces por idioma, no directamente comparable en parametros |
-| Otros TTS grandes tipo XTTS v2 | no disponible | multilingue | clonacion | no disponible | PyTorch | Soporta clonacion de voz, con mayor huella y coste de inferencia |
+| Modelo | Parámetros | Idiomas | Licencia | Disponibilidad | Notas |
+|---|---:|---|---|---|---|
+| tiny-voca-pico (este) | 1.686.895 | en | Apache 2.0 | Hugging Face, ONNX y safetensors | 83x-115x tiempo real en CPU, dos voces |
+| n4ze3m/tiny-voca (original) | 4.537.291 | en | no disponible en la información | Hugging Face | 33x-72x tiempo real en CPU, dos voces, referencia de calidad |
+| micro-voca (Bryant Hargreaves) | no disponible | no disponible | no disponible | hargreaves.dev/micro-voca | Inspiración de la v3; usa convoluciones ConvNeXt en el audio |
+| Pingo (semfence/pingo-en-edge) | no disponible | en (por el nombre del repo) | no disponible | Hugging Face | Inspiración de la v3; entrenado para pesos de baja precisión |
 
-Las cifras de modelos no presentes en la informacion proporcionada no se incluyen por no estar verificadas; se recomienda consultar sus respectivas model cards antes de comparar.
+No se dispone de datos de benchmarks de los modelos comparables aparte de los del original tiny-voca incluidos en la tabla de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no dispone de soporte multilingue.
-- Dos voces fijas (F2, M2) y sin clonacion de voz.
-- Datos de entrenamiento sinteticos: se hereda la advertencia del modelo original sobre nombres poco comunes mal pronunciados.
-- Una frase por llamada ONNX, terminada en signo de puntuacion; no esta pensado para entradas largas sin segmentar.
-- Mayor distancia de Frechet frente a las grabaciones (12,5 frente a 8,9 en el original) y no existe test de escucha formal, por lo que la calidad percibida esta menos verificada.
-- `model_q4.onnx` usa `MatMulNBits` y requiere una version reciente de onnxruntime; su WER empeora a 0,8 %.
-- `model_fp16.onnx` no reduce latencia porque el computo sigue en float32.
-- El paquete original de tiny-voca no carga los pesos podados: hay que usar la carpeta `tiny_voca/` incluida en este repositorio, que modifica la atencion para el numero reducido de cabezas.
-- Licencia Apache-2.0 permite uso comercial, pero las condiciones de los datos del fonemizador hay que consultarlas en `phonemizer/`; el conjunto de datos original es CC BY 4.0.
-- No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) porque el modelo no es de texto generativo ni de razonamiento.
+- Solo inglés: no soporta otros idiomas y requiere un fonemizador específico (dizione) con el modo `DIZIONE_DATA=phonemizer`.
+- Una frase por llamada ONNX y debe terminar en signo de puntuación; no está pensado para entradas largas sin segmentar.
+- Riesgo de alucinación acústica o artefactos en entradas atípicas: no se han publicado pruebas de escucha formales y las métricas son automáticas (WER con Whisper, WavLM, UTMOS).
+- Sesgos de voz: solo hay dos voces (F2 y M2) entrenadas sobre 17,6 horas de audio, lo que limita la diversidad de acentos y estilos.
+- La licencia Apache 2.0 permite uso comercial, pero el código de inferencia PyTorch del repositorio es una modificación del proyecto original; el paquete sin modificar no puede cargar estos pesos.
+- `model_q4.onnx` depende del operador `MatMulNBits` de ONNX Runtime; versiones antiguas no lo soportarán.
+- El modelo no es MoE ni soporta tool calling, visión, agentes ni razonamiento multi-paso; cualquier caso de uso fuera de la síntesis de voz está fuera de su alcance.
+- La cuantización a fp16 ahorra espacio pero no acelera la inferencia al calcular en float32.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SebastianBodza/tiny-voca-pico
-- Modelo base: https://huggingface.co/n4ze3m/tiny-voca
-- Codigo original: https://github.com/n4ze3m/tiny-voca
-- Dataset original: https://huggingface.co/datasets/n4ze3m/tiny-voca
+- Modelo original: https://huggingface.co/n4ze3m/tiny-voca
+- Código del proyecto original: https://github.com/n4ze3m/tiny-voca
+- Dataset: https://huggingface.co/datasets/n4ze3m/tiny-voca
 - Fonemizador dizione: https://github.com/n4ze3m/dizione
+- micro-voca (inspiración): https://hargreaves.dev/micro-voca/
+- Pingo (inspiración): https://huggingface.co/semfence/pingo-en-edge
+- Paper ConvNeXt (inspiración arquitectónica): https://arxiv.org/abs/2201.03545
 - Muestras de audio: https://huggingface.co/SebastianBodza/tiny-voca-pico/resolve/main/samples/F2-1.wav y https://huggingface.co/SebastianBodza/tiny-voca-pico/resolve/main/samples/M2-4.wav

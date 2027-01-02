@@ -5,7 +5,7 @@
   "author": "HardGravy2",
   "url": "https://huggingface.co/HardGravy2/Minimax_H3_FLF_HardGravy_6_Step_Turbo_Merge",
   "created_at": "2026-09-06T06:22:25.000Z",
-  "updated_at": "2026-09-08T22:01:02.000Z",
+  "updated_at": "2027-01-02T02:11:39.000Z",
   "license": "minimax-h3-cla",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,8 +21,8 @@
   "trending_score": 8,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1240614800,
-  "storage_human": "1.2 GB",
+  "storage_bytes": 1880339260,
+  "storage_human": "1.9 GB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -35,31 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "7 Einträge für Coiffeur in Freienbach - search.ch",
-      "url": "https://search.ch/tel/Freienbach/Coiffeur",
-      "snippet": "7 Treffer für Coiffeur in Freienbach mit Coiffeurgeschäft, Haarpflege, Barbershop, Haarverlängerungen"
-    },
-    {
-      "title": "6 Einträge für Coiffeurgeschäft in Freienbach - search.ch",
-      "url": "https://search.ch/tel/Freienbach/Coiffeurgesch%C3%A4ft",
-      "snippet": "6 Treffer für Coiffeurgeschäft in Freienbach mit Coiffeurgeschäft, Haarpflege, Barbershop, Haarverlängerungen"
-    },
-    {
-      "title": "Coiffeurgeschäft: Geschäftseinträge in Freienbach - Finden Sie eine ...",
-      "url": "https://www.local.ch/de/p/freienbach/coiffeurgeschaeft-geschaeftseintraege",
-      "snippet": "Coiffeurgeschäft: Geschäftseinträge in Freienbach Wählen Sie aus über 21 in Freienbach ⭐️ Top-bewertet ⭐️ Online buchbar ll 🇨🇭 …"
-    },
-    {
-      "title": "Coiffeur Freienbach : 24 Coiffeure in der Nähe | ProntoPro",
-      "url": "https://prontopro.ch/freienbach-coiffeur",
-      "snippet": "Jan 6, 2026 · Gratis Kosten für Coiffeur in Freienbach, Schwyz erfahren. Erhalte 4 individuelle Preisangebote von den besten …"
-    },
-    {
-      "title": "Stilvolle Coiffeure in Freienbach ‍♂️ - local.ch",
-      "url": "https://www.local.ch/de/q/freienbach/coiffeur",
-      "snippet": "Entdecken Sie 32 Top-Coiffeure in Freienbach für stylische Schnitte und professionellen Service. Buchen Sie Ihren Termin auf local.ch!"
-    }
-  ]
+  "sources": []
 }

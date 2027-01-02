@@ -2,98 +2,101 @@
 
 ## Resumen
 
-MiniCPM5-1B-CoT-Summary es un modelo especializado de 1.080.632.832 parametros (1,08B) desarrollado por el usuario 999Cirno999, obtenido mediante fine-tuning supervisado completo (SFT) sobre `openbmb/MiniCPM5-1B-SFT`. Su tarea no es el razonamiento general, sino la generacion incremental de resumenes breves de cadenas de pensamiento (CoT) en chino, pensados para narracion de progreso en tiempo real dentro de asistentes de codigo y de razonamiento. Recibe como entrada el objetivo del usuario, la etapa actual, las actualizaciones recientes y el ultimo fragmento de razonamiento interno, y emite una de tres acciones estrictas: `PHASE` (cabecera de fase mas frase de progreso), `STEP` (frase corta iniciada por `我在`) o `SKIP` (descarte de ruido).
+MiniCPM5-1B-CoT-Summary es un modelo de 1.080.632.832 parámetros derivado de openbmb/MiniCPM5-1B-SFT, ajustado por el usuario 999Cirno999 mediante SFT de parámetros completos. Su función no es la conversación general, sino la narración en tiempo real de progreso: recibe la tarea del usuario, la fase actual, el progreso previo y un fragmento textual recién llegado, y decide si debe emitir un aviso de avance en chino y cómo formularlo. El modelo no accede al estado oculto de otros sistemas, sino únicamente a fragmentos de texto ya disponibles y autorizados.
 
-El modelo partiva de una arquitectura tipo Llama (`LlamaForCausalLM`, 24 capas, 16 cabezas de atencion y 2 de clave/valor) con pesos nativos en BF16 (~2,16 GB) y dispone de una cuantizacion dinamica mixta UDQ8 en GGUF (~1,45 GiB) calibrada con un imatrix especifico de 206k tokens. En pruebas con `llama-server` sobre una RTX 4080 Laptop de 12 GB reporta una latencia extremo a extremo p50 de 86,7 ms con reutilizacion de cache de prefijo KV del 100 % y un consumo de VRAM de ~1,8 GB. Es relevante porque ofrece un componente ligero y desplegable en local para convertir el "ruido" de un razonador en actualizaciones legibles, con una tasa de fuga de etiquetas think de 0.
+Es relevante porque cubre un nicho poco común: la supervisión en streaming de agentes y procesos de razonamiento, con un contrato de salida estricto de tres acciones (SKIP, STEP y PHASE). Los artefactos publicados incluyen GGUF en cuantización UDQ8 y BF16, además de safetensors, lo que permite ejecutarlo en local con llama.cpp o cargarlo con Transformers.
+
+El entrenamiento se realizó sobre una validación de 2.676 fragmentos etiquetados procedentes de 71 grupos, de los cuales 1.054 son fragmentos reales de agente. Su ámbito es deliberadamente acotado: actualizaciones de estado, no chat general, no ejecución de herramientas y no valoración de si una tarea ha concluido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (`LlamaForCausalLM`), 24 capas, 16 cabezas de atencion (Q) y 2 de clave/valor (KV) |
-| Parametros totales | 1.080.632.832 (1,08B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible explicitamente en la model card; en el ejemplo de despliegue se usa `-c 8192` |
-| Tipos de cuantizacion | BF16 nativo; GGUF UDQ8 (mezcla dinamica BF16 / Q8_0 / Q6_K, 11,50 BPW, con RMSNorm en F32 y exclusion de tipos por debajo de Q6_K y de F16/F32 en lineales) |
-| Idiomas soportados | Chino (`zh`) e ingles (`en`); la salida de progreso entrenada es en chino |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (BF16) y GGUF (UDQ8) |
+| Arquitectura | Transformer (modelo base MiniCPM5-1B-SFT); detalles internos no disponibles |
+| Parametros totales | 1.080.632.832 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como especificación oficial; la configuración de ejemplo de llama.cpp usa `-c 4096` |
+| Tipos de cuantizacion | UDQ8 (1,44 GiB), BF16 GGUF (2,02 GiB) |
+| Idiomas soportados | chino (zh), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF |
+
+Metadatos adicionales del repositorio: tamaño del repo de 9,6 GB, creado el 2026-12-30, actualizado el 2027-01-01, 526 descargas y 2 "likes".
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only estandar compatible con la familia Llama (`LlamaForCausalLM`), con 24 capas y una relacion de 16 cabezas de consulta frente a 2 de clave/valor (agrupacion de atencion GQA). El checkpoint nativo pesa unos 2,16 GB en BF16. La cuantizacion UDQ8 se convierte directamente desde BF16 (`--outtype bf16`, sin intermedio F16) y se calibra con un `imatrix` de 206k tokens compuesto por 300 ejemplos estratificados de CoT con `enable_thinking=False`, equilibrados entre 5 familias de modelos razonadores y las acciones `PHASE`/`STEP`/`SKIP`, mas un 15 % de texto tecnico y codigo general en EN/ZH. Se asignan tensores BF16 a embeddings, salida y capas 0 y 23, F32 a todas las capas RMSNorm y Q8_0/Q6_K a las 154 matrices lineales intermedias.
+El modelo hereda la arquitectura del checkpoint base openbmb/MiniCPM5-1B-SFT, un transformer denso de aproximadamente 1,08 mil millones de parámetros. Sobre esa base se aplicó un ajuste supervisado (SFT) de parámetros completos para especializarlo en la generación de resúmenes de progreso en streaming. No se documenta en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni la aplicación de técnicas como RLHF o DPO.
 
-El entrenamiento fue un SFT completo en BF16 (2 epocas, LR cosenoidal `2.5e-5`, 5 % de warmup, batch efectivo 32) sobre 30.837 ejemplos de paso causal destilados a partir de 5 familias de modelos razonadores de pesos abiertos (DeepSeek, Hy4.1, Qwen4, MiMo, GLM-5.3), que cubren benchmarks y bucles reales de agentes de codigo. Se aplico perdida de entropia cruzada solo sobre las respuestas del asistente y terminacion exacta con `<|im_end|>`. El protocolo de generacion es incremental y de streaming: el modelo procesa fragmentos sucesivos de CoT reutilizando la cache de prefijo KV para mantener baja la latencia.
+La innovación principal es el contrato de salida estructurado, denominado `zh_hybrid` en la model card: el modelo debe elegir entre `[SKIP]` (sin avance sustantivo), una frase de paso que empiece por `我在` (máximo 35 caracteres) o un bloque de dos líneas con un título en negrita de 4 a 12 caracteres seguido de una frase de paso. Un título que empiece por `转折：` señala un cambio sustantivo de enfoque. La evaluación del autor indica que el checkpoint puede funcionar con las etiquetas think desactivadas (`enable_thinking=False`), lo que se traduce en menor latencia y salidas más predecibles. También se documenta el uso de decodificación greedy y la supresión de reenvío de tokens de fin de secuencia.
 
 ## Capacidades
 
-- Resumen incremental de cadenas de pensamiento: convierte fragmentos de CoT en actualizaciones concisas de progreso (mediana de 30 caracteres).
-- Clasificacion en tres acciones estrictas: `PHASE` (~17 %), `STEP` (~52 %) y `SKIP` (~31 %).
-- Filtrado de ruido: descarta repeticiones, vacilaciones y verificaciones aritmeticas triviales devolviendo `[SKIP]`.
-- Retencion de anclas concretas: nombres de ficheros, funciones, variables y formulas relevantes.
-- Modos de proyeccion derivados: `zh_wozai` (solo frases `我在`) y `zh_outline` (solo cabeceras) sin romper la cache de prefijo KV.
-- Formato con cabeceras en negrita y etiquetado especial `转折：` para cambios de direccion.
-- Salida en chino para tareas de narracion de progreso; entrada y contexto mixto EN/ZH.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento de multiples pasos: indirecta, como componente del bucle del agente, pero no es un agente por si mismo.
-- Capacidades multimodales (vision/audio): no disponible.
-- Modo thinking: no aplica como modelo razonador; se usa con `enable_thinking=false` para emparejar el formato de entrenamiento.
+- Generación de texto especializada en narración de progreso en chino, con frases de estilo natural y concisas.
+- Clasificación implícita en tres acciones: SKIP, STEP y PHASE, siguiendo el contrato de salida definido en la model card.
+- Detección de cambios de fase sustantivos, incluidos los marcados como `转折：`, y registro de hitos en secuencias largas.
+- Supresión de contenido repetido: el modelo evita repetir lo que ya figura en el progreso previo y evita anunciar avances inexistentes.
+- Soporte bilingüe de entrada: los fragmentos de pensamiento pueden venir en inglés mientras la salida se mantiene en chino.
+- Compatibilidad con llama.cpp (streaming, `--jinja`, `--reasoning off`) y con Transformers.
+- Gestión de estado por sesión mediante un límite documentado de cinco frases recientes, una por línea con prefijo `- `.
+- No incluye visión, audio, tool calling ni ejecución de herramientas; el propio autor advierte que no es un chatbot general.
 
 ## Casos de uso
 
-- Narracion en tiempo real en asistentes de codigo: el proxy `cot-summary-proxy` envia los fragmentos del CoT y recibe resumenes `PHASE`/`STEP` para mostrar al usuario en una TUI; la latencia p50 de ~87 ms encaja con el streaming de la interfaz.
-- Ocultacion del razonamiento interno: permite ofrecer transparencia sin exponer el scratchpad completo ni filtrar etiquetas think, con una tasa de fuga medida del 0 %.
-- Interfaces de depuracion de agentes: consumir la linea emitida para registrar un trace legible de lo que hace el agente, filtrando con `SKIP` el ruido redundante.
-- Supervision de bucles de CI/CD que invocan agentes de codigo: mostrar en el log del pipeline el estado del razonamiento mientras se ejecuta una tarea larga, con ventana configurada en 8192 tokens y reutilizacion de cache.
-- Evaluacion/teletraje de trazas de razonadores open-weight: clasificar fragmentos de CoT en etapas mayores (`PHASE`) frente a pasos intermedios (`STEP`) para analitica de uso.
-- Demos y entornos de interaccion local: ejecutar en una GPU de portatil (RTX 4080 Laptop, 12 GB) con ~1,8 GB de VRAM, ideal para prototipos en escritorio.
-- Generacion de "outline" de una ejecucion: activar el modo `zh_outline` para obtener solo cabeceras de fase y construir un indice navegable de la trayectoria de resolucion.
+- Narración en tiempo real de agentes autónomos: el modelo consume fragmentos del bucle de razonamiento de un agente y emite actualizaciones breves de estado para una interfaz de usuario, filtrando los fragmentos sin avance mediante `[SKIP]`.
+- Supervisión de pipelines largos de investigación o recopilación de datos: cuando un agente procesa cientos de documentos, el modelo resume el avance en frases de menos de 35 caracteres y marca cambios de fase con títulos en negrita.
+- Integración en interfaces de chat con "indicador de pensamiento": el modelo genera la línea que muestra la interfaz mientras el sistema trabaja, sin exponer el razonamiento bruto del agente ni estados internos.
+- Registro operativo para auditoría: al guardar la secuencia de títulos de fase y frases de paso se obtiene una traza legible de lo que hizo un sistema automatizado, útil para revisión posterior.
+- Aplicaciones de accesibilidad para usuarios con baja visión o en movilidad: la salida corta y predictible se puede canalizar a voz sintética sin inundar al usuario con texto denso.
+- Filtrado de ruido en telemetría de agentes: al clasificar fragmentos repetitivos o vacilaciones como `[SKIP]`, el sistema reduce notablemente el volumen de eventos mostrados en paneles de control.
+- Despliegue local en entornos sin conexión: al pesar 1,44 GiB en UDQ8 y ejecutarse con llama.cpp, se puede integrar en portátiles y servidores modestos para prototipado y pruebas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Cumplimiento de formato | 100,0 % (1.443 / 1.443) |
-| Fuga de etiquetas think | 0 (0,00 %) |
-| Tasa de duplicados respecto a actualizaciones recientes | 0,0 % |
-| Longitud mediana del resumen | 30 caracteres |
-| Precision global en las 3 acciones | 70,48 % |
-| Precisión / Recuperacion / F1 de `PHASE` | 85,03 % / 50,00 % / 62,97 % |
-| Precisión / Recuperacion / F1 de `STEP` | 70,41 % / 83,66 % / 76,47 % |
-| Precisión / Recuperacion / F1 de `SKIP` | 65,00 % / 58,53 % / 61,60 % |
+La model card incluye resultados de la versión v3 sobre un conjunto de validación de 2.676 fragmentos etiquetados procedentes de 71 grupos (1.054 fragmentos reales de agente). Las clases de referencia son 416 PHASE, 1.518 STEP, 742 SKIP y 58 pivotes.
 
-Mediciones en vivo de `llama-server` (UDQ8, RTX 4080 Laptop 12 GB): latencia extremo a extremo p50 = 86,7 ms (p95 = 105,3 ms; minimo `[SKIP]` = 30,6 ms), prefill de prompt p50 = 10,9 ms con 100 % de reutilizacion de cache de prefijo KV, velocidad de decodificacion ~275 tokens/s y sobrecarga de VRAM ~1,8 GB con `-c 8192 -np 4`.
+| Metrica (UDQ8, v3) | Valor |
+|---|---|
+| Precision de accion / macro F1 | 70,48 % / 67,12 % |
+| Latencia mediana local, primer token / 30 tokens | 49,8 ms / 152,2 ms |
+| Aciertos de pivote / falsas alarmas / omisiones | 7 / 10 / 51 |
+
+La model card menciona una tabla comparativa de checkpoints BF16 con modelos como Qwen3-0.6B, pero el contenido de dicha tabla no está completo en la información disponible, por lo que no se reproducen aquí sus cifras. Para el resto de modelos comparados no hay datos disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,8 GB con el GGUF UDQ8 y configuracion `-c 8192 -np 4`; el BF16 nativo ronda los 2,16 GB de pesos mas la cache KV.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para UDQ8; el autor reporta resultados en una RTX 4080 Laptop de 12 GB. No se reportan pruebas en A100/H100.
-- Cabe en GPU de consumo: si, en GPUs de portatil o escritorio con 4 GB o mas en UDQ8, y con 8 GB o mas en BF16 considerando cache KV.
-- Opciones de despliegue: `llama.cpp` / `llama-server` (documentado en la model card, con `-ngl 99 -c 8192 -np 4 --jinja --cache-reuse 256`). Otras herramientas no se mencionan en la informacion disponible.
-- Latencia y throughput: p50 = 86,7 ms extremo a extremo y ~275 tokens/s en decodificacion sobre RTX 4080 Laptop 12 GB (dato del autor).
+- VRAM estimada en inferencia: unos 1,6 GB para UDQ8 (1,44 GiB de pesos) y unos 2,3 GB para BF16 GGUF (2,02 GiB de pesos), con margen para la clave-valor según contexto.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el modelo cabe con holgura en RTX 3060, RTX 4060, RTX 4090, A100 o H100. La configuración de referencia usa `-ngl 99` en llama.cpp, por lo que la carga completa de capas en GPU está soportada.
+- Caben en tarjetas consumer de gama media y baja, y también en portátiles con GPU integrada de memoria unificada mediante offload parcial.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja --reasoning off --no-webui`), Transformers con `bfloat16`, y cualquier servidor compatible con endpoints tipo OpenAI (el ejemplo del autor usa `/v1/chat/completions`).
+- Latencia y throughput documentados: 49,8 ms para el primer token y 152,2 ms para 30 tokens en mediana local con UDQ8. No hay cifras de throughput por batch publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-1B-CoT-Summary | 1,08B | No disponible (config de uso 8192) | Cumplimiento de formato 100 %, precision de 3 acciones 70,48 % | Apache-2.0 | Hugging Face (safetensors + GGUF) |
-| openbmb/MiniCPM5-1B-SFT | ~1B | No disponible | Modelo base generalista; sin metricas de tarea resumen disponibles en la informacion | Apache-2.0 | Hugging Face |
-| Modelos razonadores originales (DeepSeek, Qwen, GLM, MiMo, Hy4.1) | Mayores (no especificado) | Variable (no especificado) | No orientados a resumir su propio CoT; el modelo destilado consume sus trazas | Variable | Disponibles publicamente |
+| MiniCPM5-1B-CoT-Summary | 1.080.632.832 | 4096 en el ejemplo de llama.cpp | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| openbmb/MiniCPM5-1B-SFT (base) | no disponible en la informacion | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen3-0.6B (referenciado en la evaluacion) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+
+La model card menciona una comparación con Qwen3-0.6B y otros checkpoints sobre el mismo conjunto de validación, pero sin detalles suficientes para reproducirla. Para alternativas especializadas en "narración de progreso" no hay modelos comparables documentados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo es una pieza especializada: no es un asistente de chat generalista ni pretende responder preguntas del usuario; emite acciones `PHASE`/`STEP`/`SKIP` orientadas al protocolo de narracion.
-- La precision global de las tres acciones es 70,48 %; en particular `PHASE` tiene una recuperacion del 50,00 % y `SKIP` precision del 65,00 %, por lo que pueden aparecer clasificaciones suboptimas.
-- La salida entrenada es en chino; el uso en castellano u otros idiomas no esta soportado ni evaluado.
-- Riesgo de alucinacion: la model card incluye una regla explicita de no inventar conclusiones, lo que sugiere que sin salvaguardas podria adelantar contenido no presente en el fragmento.
-- Restricciones de licencia: Apache-2.0, sin clausulas restrictivas conocidas para uso comercial; los datos de entrenamiento son privados y no se redistribuyen.
-- Dependencia de la configuracion `enable_thinking=false` y del formato de prompt (`chat_template_kwargs`) para igualar el entrenamiento; usarlo con otro plantilla puede degradar el formato.
-- No se reportan resultados en benchmarks estandar (MMLU, HumanEval, GSM8K); solo metricas especificas de la tarea de resumen.
-- Repositorio sin descargas ni likes al momento de la ficha; la madurez del soporte de la comunidad no es verificable.
+- El modelo no es un asistente conversacional; no debe usarse como chatbot general ni para ejecutar herramientas.
+- Solo emite salidas en chino en el protocolo actual; las entradas pueden ser en inglés, pero la salida esperada está en chino.
+- La salida debe pasarse por un parser estructural y un filtro de seguridad antes de mostrarse; el autor advierte de la posibilidad de marcado inesperado y contenido sensible.
+- No se garantiza la supresión de contenido supuestamente confidencial que pueda aparecer en el texto de entrada: el filtrado debe hacerse aguas arriba.
+- La tarea nunca determina si un trabajo está terminado; el modelo solo informa de progreso.
+- Riesgo de alucinación: pese a las reglas de "no repetir" y "no adelantar conclusiones", la precisión de acción es del 70,48 %, por lo que un porcentaje relevante de decisiones será incorrecta, en particular en cambios de fase (58 pivotes de referencia, con 51 omisiones en los resultados reportados en el resumen).
+- Licencia Apache 2.0: se permite uso comercial, pero al ser un derivado del checkpoint base conviene revisar las condiciones del modelo original `openbmb/MiniCPM5-1B-SFT`.
+- Los bytes y pesos pueden ser sustituidos por nuevas versiones bajo los mismos nombres de archivo; el autor recomienda fijar la revisión al reproducir experimentos.
+- El uso de `--reasoning off` y de las etiquetas think desactivadas es importante para la predictibilidad del contrato de salida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/999Cirno999/MiniCPM5-1B-CoT-Summary
+- Modelo en Hugging Face: https://huggingface.co/999Cirno999/MiniCPM5-1B-CoT-Summary
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B-SFT
-- Proxy de streaming y TUI asociado: https://github.com/shuiyue-cmyk/cot-summary-proxy
-- Otros enlaces (papers, blogs, demos): no disponible en la informacion proporcionada.
+- GGUF UDQ8: https://huggingface.co/999Cirno999/MiniCPM5-1B-CoT-Summary/resolve/main/MiniCPM5-1B-cot-summary-UDQ8.gguf
+- GGUF BF16: https://huggingface.co/999Cirno999/MiniCPM5-1B-CoT-Summary/resolve/main/MiniCPM5-1B-cot-summary-bf16.gguf
+- Pesos safetensors: https://huggingface.co/999Cirno999/MiniCPM5-1B-CoT-Summary/resolve/main/model.safetensors
+- Referencia de comparación (parcial): https://huggingface.co/999Cirno999/Qwen3-0.6B-CoT- (enlace incompleto en la información disponible)

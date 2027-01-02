@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "basically-experimental/Dusty-100M-v1.0.1",
+  "slug": "basically-experimental-dusty-100m-v1-0-1",
+  "author": "basically-experimental",
+  "url": "https://huggingface.co/basically-experimental/Dusty-100M-v1.0.1",
+  "created_at": "2026-12-14T00:13:00.000Z",
+  "updated_at": "2027-01-02T03:44:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh",
+    "de"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "pebble_1_5",
+    "text-generation",
+    "custom_code",
+    "en",
+    "zh",
+    "de",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": 96287232,
+  "parameters_human": "96.3M",
+  "storage_bytes": 192592000,
+  "storage_human": "193 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "Helsinki-NLP",
   "url": "https://huggingface.co/Helsinki-NLP/opus-mt-eo-caenes_tiny",
   "created_at": "2026-03-30T13:12:23.000Z",
-  "updated_at": "2026-12-28T18:08:40.000Z",
+  "updated_at": "2026-12-28T19:51:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",

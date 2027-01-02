@@ -1,97 +1,110 @@
 # OpensourceWTF/Qwen4-35B-A3B-HINT8-E6-P4
 
 ## Resumen
-Qwen4-35B-A3B-HINT8-E6-P4 es una cuantizacion HINT del modelo Qwen4-35B-A3B (arquitectura MoE, 35.000 millones de parametros totales y 3.000 millones activos) publicada por el usuario OpensourceWTF. La innovacion del paquete reside en el esquema de cuantizacion "HINT", disenado para Apple Silicon con Metal 4 (NAX) y para el runtime Quicksilver (`qpk` / `qsrv` / `qwen4`): el tronco (atencion, GDN, expertos compartidos y `lm_head`) se almacena en `HINT8` (8,125 bits por peso) y los expertos enrutados en `HINT6` (6,625 bits por peso), con una tabla n-gram PLE auxiliar `HINT4` de 11,33 GiB servida desde SSD.
 
-El enfoque trata `int8` con rotacion de Hadamard en bloques de 256 pesos como sustrato de computo universal, de modo que anchos sub-8 bits se decodifican en linea a `int8` y se ejecutan con MMA nativo `int8 x int8` en las tensor cores de Metal 4. El resultado ocupa 29,67 GiB en disco (31,86 GB, 23 archivos `.safetensors`), lo que lo hace desplegable en memorias unificadas de estaciones Apple de gama alta con streaming directo de expertos desde SSD.
+Qwen4-35B-A3B-HINT8-E6-P4 es una cuantización de tipo HINT (Hadamard Integer) del modelo MoE Qwen4-35B-A3B, publicada por el usuario OpensourceWTF. La ficha describe un pack de pesos pensado específicamente para Apple Silicon con Metal 4 (NAX) y el runtime Quicksilver (`qpk` / `qsrv` / `qwen4`), bajo el esquema de nomenclatura `HINT<trunk>-E<experts>-P<ple>`. El tronco (atención, GDN, expertos compartidos y `lm_head`) se cuantiza a 8 bits, los expertos enrutados a 6 bits y la tabla n-gram PLE a 4 bits en un fichero aparte.
 
-Este paquete es el miembro de mayor calidad de la familia HINT8 del mismo autor: segun la model card, reduce la KLD un 57,0 % en `sel-rp`, un 58,7 % en `sel-code` y un 51,1 % en `wikitext-2` frente a la referencia `oQ4e`, y desciende entre un 27 % y un 36 % respecto a `HINT8-E4-P4`. La licencia es Apache 2.0.
+El planteamiento técnico de HINT es inusual: en lugar de descomprimir pesos sub-8-bit a `fp16` o `bf16`, decodifica inline a `int8` para aprovechar las operaciones nativas `int8 × int8` de los tensor cores de Metal 4 y reducir a la mitad los bytes de staging en el bucle interno K. Una rotación Hadamard de 256 puntos reparte los canales atípicos entre toda la ventana, permitiendo una única escala `f32` por bloque de 256 pesos.
+
+El modelo base es un Mixture-of-Experts de unos 35.000 millones de parámetros totales con 3.000 millones activos (según el identificador). El pack de pesos ocupa 31,86 GB en disco (`23` ficheros `.safetensors`) y requiere además la tabla n-gram compartida de 12,16 GB, sumando 44,02 GB. La licencia es Apache-2.0 y la relevancia inmediata es que permite servir un MoE de este tamaño en hardware Apple con streaming desde SSD de los expertos enrutados, sin transposición en tiempo de carga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (tipo `qwen4_moe`) con atencion, capas GDN y expertos enrutados + compartidos; inferida del `base_model` Qwen/Qwen4-35B-A3B |
-| Parametros totales | 35B (segun el identificador `Qwen4-35B-A3B`; alcance del recuento no verificado) |
-| Parametros activos | 3B (segun el identificador `Qwen4-35B-A3B`) |
-| Longitud de contexto | no disponible (la evaluacion del autor uso ventanas de 8.192 tokens) |
-| Tipos de cuantizacion | HINT: tronco `HINT8` (`I8-H256-B256F`, 8,125 bpw), expertos enrutados `HINT6` (`L6G16M8-H256-B256F-V2`, 6,625 bpw), tabla PLE `HINT4` (11,33 GiB en disco) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (23 archivos, 29,67 GiB / 31,86 GB) + tabla n-gram PLE auxiliar `NGRAM-HINT4` (11,33 GiB / 12,16 GB), total combinado 41,00 GiB |
+| Arquitectura | Transformer Mixture-of-Experts (campo `architecture: qwen4_moe`; incluye módulos GDN y shared experts según la model card) |
+| Parametros totales | 35B nominales según el identificador del nombre; recuento sin verificar |
+| Parametros activos | 3B nominales según el identificador del nombre; recuento sin verificar |
+| Longitud de contexto | No disponible en la información proporcionada (las evaluaciones se hicieron con ventanas de 8.192 tokens) |
+| Tipos de cuantizacion | Trunk `HINT8` (`I8-H256-B256F`, 8,125 bpw) en atención, GDN, shared experts y `lm_head`; expertos enrutados `HINT6` (`L6G16M8-H256-B256F-V2`, 6,625 bpw, packing `b256-plane` 4+2, GPTQ + LDLQ + CD); PLE `HINT4` n-grama en tabla aparte (`76 B/row`) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `safetensors` (23 ficheros, 31,86 GB) + tabla n-gram `NGRAM-HINT4` compartida (12,16 GB) |
+
+Otros datos del repositorio: creado el 2026-12-29, actualizado el 2027-01-01, 93 descargas y 1 like en el momento de la consulta. Tamaño del repo: 31,9 GB.
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen4-35B-A3B es un transformer MoE con expertos enrutados y compartidos, junto con capas GDN (mecanismo de atencion/convolucion lineal recurrente) integradas en la pila. La model card de este paquete no describe los datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO); toda esa informacion queda fuera de la fuente disponible.
 
-La contribucion tecnica es el esquema HINT. En lugar de descomprimir pesos a `fp16`/`bf16` antes de la matriz multiplicacion, HINT decodifica anchos de 2 a 6 bits a `int8` dentro del bucle interno, apoyandose en tres mecanismos: rotacion de Hadamard de 256 puntos por bloque para convertir canales atipicos en bloques casi gaussianos con una unica escala `f32` por bloque; sintesis de niveles gaussianos `int8` mediante aritmetica de bits IEEE-754 `half` (sin tabla LUT en memoria compartida, evitando conflictos de banco); y verificacion bit-exacta con paridad FMA `f64`-frente a `f32` de 0 ULP. Los expertos enrutados se empaquetan con el eje de experto `E` en la dimension 0, en paginas alineadas de 16 KiB / 4 KiB / 768 KiB / 64 KiB / 16 KiB / 1.536 KiB / 128 KiB / 32 KiB segun proyeccion, de forma que la carga desde SSD no requiere transposicion. El proceso de cuantizacion emplea GPTQ + LDLQ + CD.
+El modelo base es un MoE denominado `qwen4_moe`, con expertos enrutados por capa y expertos compartidos, más módulos GDN citados en la model card junto a la atención. La cuantización no modifica la arquitectura, solo la representación de los pesos. El tronco se codifica con `HINT8` (`I8-H256-B256F`), que actúa como techo de precisión 1:1 en `int8`; los expertos enrutados usan `HINT6` (`L6G16M8-H256-B256F-V2`) con una fórmula de "half-bits" gaussiana con `G16` (16s × 16d) sin tabla de consulta en memoria compartida, packing `b256-plane` 4+2 y optimización por GPTQ, LDLQ y CD. La tabla PLE (Engrams) se deja fuera del pack y se sirve por streaming desde SSD en formato `HINT4` n-grama compartido.
+
+Las innovaciones técnicas declaradas por el autor son cuatro. Primera, HINT trata `int8` con rotación Hadamard de 256 puntos como sustrato universal de cómputo: los anchos sub-8-bit son frontends de compresión de ancho de banda de memoria que decodifican deterministamente a `int8` exacto (el autor afirma paridad 0 ULP entre FMA en `f64` y `f32`). Segunda, la rotación Hadamard convierte bloques con valores atípicos en bloques casi gaussianos, de modo que 256 pesos comparten una sola escala `f32` de bloque con recorte mínimo. Tercera, los niveles gaussianos de half-bit se sintetizan con aritmética IEEE-754 `half` (`fma` + `rint`), evitando tablas LUT en memoria compartida (0 B de SMEM LUT) que provocarían conflictos de bancos. Cuarta, los expertos enrutados mantienen el eje `E` en la dimensión 0 con porciones alineadas a página de 16 KiB / 4 KiB (768 / 64 / 16 KiB para `down_proj`; 1.536 / 128 / 32 KiB para `gate_up_proj`), lo que permite streaming directo desde SSD sin transposición al cargar.
+
+No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF, DPO).
 
 ## Capacidades
-- Generacion de texto autoregresiva sobre el modelo base Qwen4-35B-A3B (razonamiento, codigo y matematicas segun las capacidades del base, no documentadas en esta ficha).
-- Capacidad MoE: activacion de 3.000 millones de parametros por token sobre 35.000 millones totales.
-- Decodificacion especulativa: la model card menciona un drafter `DFlash2` en el plan de memoria de Quicksilver (`qwen4`), con hit rate pendiente de medir.
-- Streaming de expertos desde SSD con paginacion alineada, sin transposicion en carga.
-- Soporte nativo de `int8 x int8` MMA en Tensor Cores de Apple Silicon Metal 4 (NAX).
-- Tabla n-gram PLE externa `HINT4` como memoria auxiliar en disco.
-- Tool calling, function calling, capacidades de agente, capacidades multilingues, vision, audio y modo thinking: no disponibles en la informacion proporcionada.
+
+- Generación de texto autoregresiva con un modelo MoE de 35B totales y 3B activos nominales.
+- Razonamiento de tipo científico y de opción múltiple: evaluado en GPQA Diamond con 173/198 aciertos (87,37 %) en este pack.
+- Codificación y matemáticas: no disponible en la información proporcionada; la model card solo cita métricas de KLD sobre corpus de código (`sel-code`), no de ejecución de código.
+- Capacidades multilingües: no disponibles.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita.
+- Decodificación especulativa: la model card menciona MTP (multi-token prediction) que se mantiene en `HINT8`, lo que sugiere soporte de esa vía, sin más detalle.
+- Streaming desde disco de los expertos enrutados y de la tabla PLE, diseñado para el runtime Quicksilver (`qpk` / `qsrv` / `qwen4`) en Apple Silicon.
+- Decodificación bit-exacta y verificable bit a bit frente a los kernels de referencia `HINT8`, según el autor.
 
 ## Casos de uso
-- Inferencia local en estaciones Apple Silicon con memoria unificada: el paquete ocupa 29,67 GiB (41,00 GiB con la tabla PLE) y el plan de memoria de Quicksilver esta pensado para un unico request concurrente en Apple M5; encaja en equipos con 64 GB o mas de memoria unificada.
-- Servidor de streaming de expertos desde SSD: los expertos enrutados en paginas alineadas permiten cargar desde disco solo los expertos activados por token, aprovechando el ancho de banda NVMe y evitando mantener todo el modelo residente.
-- Evaluacion de calidad de cuantizaciones: el propio autor usa la familia HINT para medir KLD de forma bit-exacta contra logits de referencia `oMLX 0.8.5`, de modo que este paquete sirve como referencia de calidad `HINT8-E6` para comparar packs de menor ancho.
-- Prototipado de asistentes de codigo y chat en desarrollo local sin GPU dedicada: el modelo mantiene 94,21 % de top-1 en `sel-rp` y 96,54 % en `sel-code` frente a la referencia, con un coste de memoria inferior a 32 GB.
-- Laboratorios de investigacion que necesitan un MoE sub-8 bits reproducible: la paridad FMA `f64`/`f32` de 0 ULP permite auditar el kernel de decodificacion de forma determinista.
-- Pipelines de `oMLX` 0.8.5 (referencia usada por el autor): el pack esta disenado para el runtime `qsrv` + `qwen4` de Quicksilver, de modo que puede servir como checkpoint en flujos de evaluacion y `serving` de Qwen4.
-- Escenarios de privacidad y datos locales: la ejecucion sobre Metal sin nube permite procesar texto sensible en equipos propios con cuantizacion de 8 bits en el tronco.
+
+- Servicio local de un MoE de 35B en Mac de gama alta: el pack está pensado para Apple Silicon con Metal 4 (NAX) y Quicksilver, con streaming de expertos desde SSD. Es la situación para la que existe el formato, y la evaluación del autor se hizo sobre Apple M5 Ultra.
+- Evaluación comparativa de cuantizaciones: al decodificar todos los anchos HINT a `int8` exacto y ser verificable bit a bit, el pack sirve como referencia reproducible frente a cuantizadores que descomprimen a 16 bits.
+- Investigación en métodos de cuantización: la combinación de rotación Hadamard de 256 puntos, cuantización por bloques de 256 pesos y optimización GPTQ + LDLQ + CD con niveles half-bit es un objeto de estudio concreto para quien trabaja en cuantización de MoE.
+- Asistencia en preguntas científicas de opción múltiple: los datos del propio autor muestran 173/198 en GPQA Diamond con 7 respuestas cortadas por límite de 65.536 tokens, útil para validar configuraciones de muestreo (`temperature 1.0`, `top_p 0.95`, `top_k 20`) contra una referencia BF16.
+- Despliegue con presupuesto de disco contenido: 44,02 GB totales (31,86 GB de pack más 12,16 GB de tabla PLE), lo que permite tener el modelo en disco en un portátil o mini de escritorio sin clúster de GPUs.
+- Experimentación con decodificación especulativa: el mantenimiento del módulo MTP en 8 bits permite probar esa vía sobre el mismo pack sin cuantizar por separado.
+- Auditar degradación de calidad a distintos anchos: el autor publica comparativas `HINT8-E6-P4`, `E5`, `E4` y `HINT6-E4` con KLD y GPQA, lo que facilita elegir el punto de compromiso calidad/tamaño antes de desplegar.
 
 ## Benchmarks y rendimiento
-La model card publica unicamente evaluaciones de KLD con 3 corpus (36 ventanas x 8.192 de contexto = 294.876 posiciones puntuadas, metodo `yaqa`, con tabla PLE `HINT4`). Las referencias son logits `f32` de `oMLX 0.8.5` para `sel-rp` y `sel-code`, y `bf16` para `wikitext-2`.
 
-| Pack | Trunk / routed bpw | `sel-rp` KLD (top-1) | `sel-code` KLD (top-1) | `wikitext-2` KLD (top-1) |
-|---|---:|---:|---:|---:|
-| HINT8-E6-P4 (este) | 8,125 / 6,625 | 0,019731 (94,21 %) | 0,026003 (96,54 %) | 0,025637 (93,57 %) |
-| HINT8-E5-P4 | 8,125 / 5,625 | 0,021908 (94,00 %) | 0,029013 (96,35 %) | 0,027432 (93,41 %) |
-| HINT8-E4-P4 | 8,125 / 4,625 | 0,029105 (93,09 %) | 0,040650 (95,73 %) | 0,035070 (92,60 %) |
-| HINT6-E4-P4 | 6,625 / 4,625 | 0,029752 (93,01 %) | 0,041537 (95,67 %) | 0,035867 (92,53 %) |
-| HINT5-E3-P4 | 5,625 / 3,625 | 0,059360 (90,38 %) | 0,087456 (93,78 %) | 0,068421 (89,72 %) |
-| HINT4-E2-P4 | 4,625 / 2,750 | 0,140332 (85,28 %) | 0,188073 (90,76 %) | 0,161626 (84,21 %) |
-| HINT4L (SMEM LUT) | 8,125 / 4,375 | 0,033528 (92,70 %) | 0,047800 (95,37 %) | 0,040220 (92,15 %) |
-| oQ4e (referencia) | ~4,5 | 0,045916 (91,31 %) | 0,063035 (94,66 %) | 0,052450 (90,82 %) |
+Los datos publicados por el autor se miden sobre Apple M5 Ultra contra el modelo BF16 servido en `oMLX 0.8.5` (perplejidad base 6,7305) y frente a la cuantización `oQ4e` (`mlx-community/Qwen4-35B-A3B-oQ4e-mtp`). La prueba de KLD emplea WikiText-2 test split: 36 ventanas × 8.191 tokens predichos = 294.876 posiciones puntuadas, contexto de 8.192, sin token BOS. GPQA Diamond se evalúa con 198 preguntas de opción múltiple (`OpenAI simple-evals`), una pasada por pack, sin system prompt, con límite de salida de 65.536 tokens.
 
-Rendimiento extremo a extremo (`qsrv` + `qwen4`): pendiente de medicion segun el autor; todas las celdas de prefill tok/s, decode tok/s, TTFT, wall time, hit rate de decodificacion especulativa y pico de memoria aparecen como `Pending` para Apple M5 Ultra. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Pack | Tamaño (GB, total / split) | KLD medio (± SE) | Mismo top-1 (± SE) | Ratio PPL (± SE) | GPQA Diamond (`k / 198`, %) |
+|---|---:|---:|---:|---:|---:|
+| `HINT8-E6-P4` (este pack) | 44,02 GB (31,86 + 12,16 PLE) | 0,025637 (± 0,000618) | 93,571 % (± 0,109 %) | 0,999207 (± 0,000562) | 173 / 198 (87,37 %, IC 95 % 82,74–92,01; 7 hit cap) |
+| `HINT8-E5-P4` | 39,99 GB (27,83 + 12,16 PLE) | 0,027432 (± 0,000648) | 93,407 % (± 0,115 %) | 0,999860 (± 0,000547) | 170 / 198 (85,86 %, IC 95 % 80,99–90,72; 6 hit cap) |
+| `HINT8-E4-P4` | 35,97 GB (23,81 + 12,16 PLE) | 0,035070 (± 0,000776) | 92,597 % (± 0,123 %) | 1,000089 (± 0,000609) | 166 / 198 (83,84 %, IC 95 % 78,70–88,98; 9 hit cap) |
+
+El autor declara además que `HINT8-E6-P4` reduce la KLD un 57,0 % frente a `oQ4e` en `sel-rp`, un 58,7 % en `sel-code` y un 51,1 % en `wikitext-2`, y que la reduce un 27–36 % frente a `HINT8-E4-P4`. La referencia de `oQ4e` incluye su propia tabla n-grama cuantizada (35,22 GB). Los datos de `HINT6-E4-P4` no estaban completos en la información facilitada.
 
 ## Requisitos de hardware
-- VRAM / memoria unificada estimada: 29,67 GiB para el pack de pesos (31,86 GB en 23 safetensors) mas 11,33 GiB de la tabla PLE, es decir, 41,00 GiB combinados en disco; el plan de memoria de Quicksilver suma KV, estado GDN, estado de reutilizacion de prompt y drafter `DFlash2`, por lo que se requiere una estacion Apple con 64 GB de memoria unificada o mas.
-- GPU recomendadas: Apple M5 Ultra segun las pruebas previstas por el autor; cualquier chip Apple Silicon con Metal 4 (NAX) y memoria unificada suficiente.
-- Viabilidad en GPU consumer: no; los kernels objetivo son de Metal 4 en Apple Silicon, y no hay soporte documentado para CUDA ni para GPUs de escritorio.
-- Opciones de despliegue: Quicksilver (`qpk` / `qsrv` / `qwen4`); tambien `oMLX 0.8.5` empleado como runtime de referencia en las evaluaciones del autor.
-- Latencia y throughput: pendientes de medicion en la model card; las cifras de prefill, decode y TTFT estan marcadas como `Pending`.
+
+- VRAM/VRAM unificada estimada: no disponible en la información proporcionada. El pack suma 44,02 GB en disco (31,86 GB de pesos más 12,16 GB de tabla PLE), pero el diseño hace streaming de expertos y de la tabla PLE desde SSD, por lo que la huella en memoria depende del runtime y no está publicada.
+- GPU recomendadas: Apple Silicon con Metal 4 (NAX) es el objetivo declarado; las evaluaciones se hicieron en Apple M5 Ultra. No hay datos para GPUs discretas (A100, H100, RTX 4090) porque el formato está ligado a los kernels de Quicksilver y Metal.
+- Encaje en GPU de consumo: no disponible. El pack está orientado a memoria unificada de Apple, no a VRAM de GPU discreta.
+- Opciones de despliegue: Quicksilver (`qpk` / `qsrv` / `qwen4`) sobre Apple Silicon con Metal 4. El `oMLX 0.8.5` aparece en la evaluación únicamente como servidor del modelo BF16 de referencia, no como runtime verificado del pack.
+- Latencia y throughput: no disponible.
+- Otros requisitos deducibles de la model card: más de 44 GB de espacio libre en SSD para el pack y la tabla compartida, y almacenamiento con capacidad de streaming alineado a página (16 KiB / 4 KiB).
 
 ## Comparativa con modelos similares
 
-| Pack | Trunk / routed bpw | Tamaño en disco | `sel-rp` KLD | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| HINT8-E6-P4 (este) | 8,125 / 6,625 | 29,67 GiB + 11,33 GiB PLE | 0,019731 | Apache 2.0 | Hugging Face |
-| HINT8-E5-P4 | 8,125 / 5,625 | no disponible | 0,021908 | Apache 2.0 (base) | Hugging Face |
-| HINT8-E4-P4 | 8,125 / 4,625 | no disponible | 0,029105 | Apache 2.0 (base) | Hugging Face |
-| HINT6-E4-P4 | 6,625 / 4,625 | no disponible | 0,029752 | Apache 2.0 (base) | Hugging Face |
-| oQ4e (referencia) | ~4,5 | no disponible | 0,045916 | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `HINT8-E6-P4` (este pack) | 35B/3B nominales (sin verificar) | no disponible | KLD 0,025637 en WikiText-2; GPQA 87,37 % | Apache-2.0 | Hugging Face, 93 descargas |
+| `HINT8-E5-P4` | 35B/3B nominales | no disponible | KLD 0,027432; GPQA 85,86 % | Apache-2.0 | Hugging Face |
+| `HINT8-E4-P4` | 35B/3B nominales | no disponible | KLD 0,035070; GPQA 83,84 % | Apache-2.0 | Hugging Face |
+| `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` | 35B/3B nominales | no disponible | KLD declarada 51–59 % por encima de este pack | no disponible | Hugging Face |
 
-La familia HINT8 del mismo autor ofrece la mejor calidad por bit frente a `HINT6-E4` y `HINT4-E2`: este paquete reduce la KLD entre un 27 % y un 36 % respecto a `HINT8-E4-P4` a cambio de 1,5 bpw adicionales en los expertos enrutados. Alternativas de cuantizacion para Qwen4-35B-A3B: no disponibles en la informacion proporcionada.
+Todos comparten el mismo modelo base y, por tanto, la misma clase de tamaño. La alternativa relevante fuera del ecosistema HINT sería `oQ4e` en MLX; no hay datos sobre otros cuantizadores GGUF o GPTQ de Qwen4-35B-A3B en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El modelo solo tiene kernels documentados para Apple Silicon con Metal 4 (NAX) y Quicksilver; no hay soporte indicado para CUDA, ROCm ni llama.cpp/Ollama.
-- Los rendimientos de inferencia extremo a extremo no se han medido: la model card marca todas las celdas de `qsrv`+`qwen4` como `Pending`; no es posible estimar latencia o throughput reales.
-- La calidad se ha medido solo con KLD sobre tres corpus (`sel-rp`, `sel-code`, `wikitext-2`); no hay evaluaciones estandar de razonamiento, codigo o matematicas que permitan confirmar la degradacion en tareas agente.
-- La tabla PLE `HINT4` es un checkpoint separado y comparte nombre de repositorio (`OpensourceWTF/Qwen4-35B-A3B-NGRAM-HINT4`); su ausencia cambia el resultado de calidad.
-- Los datos de entrenamiento del modelo base y su composicion no se documentan en esta ficha; cualquier sesgo o tasa de alucinacion heredada del base no se ha caracterizado aqui.
-- La cuantizacion HINT6 en expertos enrutados no esta soportada por los kernels `HINT6` que aun no se han publicado en `quicksilver-ai/qwen4`; el autor indico que las mediciones de rendimiento estan pendientes de su lanzamiento.
-- El recuento de parametros de Hugging Face no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir del identificador `35B-A3B`.
-- Licencia Apache 2.0: uso comercial permitido, siempre que se cumplan las condiciones de atribucion y aviso de licencia del modelo base.
+
+- El recuento de parámetros (35B/3B) no está verificado y procede del identificador del modelo; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- El formato está atado a kernels concretos (Quicksilver sobre Metal 4 / NAX). Usarlo en vLLM, llama.cpp, Ollama o TGI no está respaldado por la información disponible y probablemente requiera conversión.
+- Los datos de calidad (KLD, mismo top-1, PPL, GPQA) los publica el propio autor del pack en una única máquina (Apple M5 Ultra), sin replicación independiente.
+- GPQA Diamond se midió con una sola pasada por pack (`n_repeats = 1`) y sin system prompt, con 7 respuestas que alcanzaron el límite de 65.536 tokens; el intervalo de confianza al 95 % es de ±4,6 puntos aproximadamente, por lo que las diferencias de 1–3 puntos entre packs no son concluyentes.
+- La tabla PLE es un artefacto compartido externo (`OpensourceWTF/Qwen4-35B-A3B-NGRAM-HINT4`): si falta o se corrompe, el pack no funciona como está documentado.
+- La model card llama `HINT4-E2-P4` al pack de comparación en un punto y lo llama `HINT8-E4-P4` en otro; la nomenclatura de la familia no es interna del todo coherente en el documento original.
+- Licencia Apache-2.0 para este pack; conviene verificar la licencia del modelo base y de la tabla PLE por separado antes de uso comercial.
+- Riesgo de alucinación, sesgos e idiomas soportados: no disponibles en la información facilitada.
+- No hay ningún dato de latencia, throughput, contexto máximo oficial ni comportamiento en producción.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT8-E6-P4
+
+- Repositorio del pack: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT8-E6-P4
+- Tabla PLE compartida: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-NGRAM-HINT4
+- Pack de comparación `HINT8-E5-P4`: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT8-E5-P4
+- Pack de comparación `HINT8-E4-P4`: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT8-E4-P4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Tabla PLE `NGRAM-HINT4`: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-NGRAM-HINT4
-- Pack hermano `HINT8-E5-P4`: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT8-E5-P4
-- Pack hermano `HINT8-E4-P4`: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT8-E4-P4
-- Repositorio del runtime `quicksilver-ai/qwen4`: no disponible (la model card lo menciona sin URL directa)
+- Cuantización de referencia `oQ4e`: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
+- Gráfico KLD de la familia HINT: ./charts/hint_kld_bars_x16x9.png (relativo al repositorio del pack)
+- Gráfico precisión vs. bitwidth efectivo: ./charts/hint_kld_pareto_x16x9.png (relativo al repositorio del pack)
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la información proporcionada.

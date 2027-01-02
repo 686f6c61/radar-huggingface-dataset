@@ -2,107 +2,104 @@
 
 ## Resumen
 
-computational-biology-ai999x es un motor de cálculo determinista empaquetado como modelo de question-answering para el dominio de la biología computacional, publicado por el autor AI999X bajo licencia Apache 2.0. No es un transformer generativo: se trata de un solver compilado (con implementación principal en Rust y build en Python puro para plataformas no x86-64) que resuelve 86 cálculos organizados en 10 temas, cada uno con su fórmula, sus pasos intermedios y sus unidades. El modelo devuelve una razón explícita en texto plano en lugar de un número cuando una entrada falta o está fuera de rango, lo que el autor presenta como una estrategia de "zero-hallucination".
+computational-biology-ai999x es un solver determinista de cálculo y resolucion de problemas de biologia computacional publicado por AI999X. No es un modelo de lenguaje generativo al uso: segun la model card, se trata de un motor compilado (con implementacion en Rust y build en Python puro) que cubre 86 calculos repartidos en 10 temas (secuencias de ADN y proteinas, alineamiento, pesos moleculares, genetica y genetica de poblaciones, filogenetica, cinetica enzimatica, modelos metabolicos y de poblacion, y ecologia), devolviendo en cada caso la formula, los pasos intermedios y las unidades.
 
-El alcance declarado cubre secuencias de ADN y proteínas, alineamiento de secuencias (Needleman-Wunsch, Smith-Waterman, BLOSUM62), pesos moleculares, genética y genética de poblaciones (Hardy-Weinberg, deriva genética, desequilibrio de ligamiento), filogenética (parsimonia de Fitch), cinética enzimática (Michaelis-Menten con ajuste no lineal por mínimos cuadrados), modelos metabólicos y de población, y ecología (estimadores de riqueza como ACE, quimiostato con cinética de Monod). Se distribuye en cuatro formatos: aplicación de escritorio para Windows y Linux, CLI, versión web y paquete de Python 3.10+.
+Su propuesta de valor es la reproducibilidad y la ejecucion totalmente offline: el mismo motor se distribuye como aplicacion de escritorio (Windows y Linux), linea de comandos, version de navegador y paquete de Python instalable con `pip`, sin inferencia remota (`inference: false`). La model card promete respuestas identicas entre plataformas y "zero hallucination", y declara un 100 % de acierto sobre un conjunto propio de 640 preguntas documentadas.
 
-Su relevancia es acotada pero clara: para tareas docentes y de verificación de cálculos bioinformáticos, ofrece respuestas reproducibles y offline sin depender de un LLM generativo, con la promesa de resultados idénticos en Windows y Linux sobre Python 3.10-3.14. El repositorio de Hugging Face es de 0.0 GB y los pesos declarados en safetensors suman 4.715.520 parámetros, un orden de magnitud coherente con un motor de reglas y tablas empaquetado, no con una red neuronal de gran tamaño.
+Es relevante para desarrolladores e investigadores que necesitan verificabilidad numerica en entornos sin conexion (aulas, laboratorios, pipelines reproducibles) y que prefieren una funcion determinista a un LLM probabilistico. El repositorio ocupa 0,0 GB y la model card no publica parametros, contexto ni formato de pesos, coherente con que no se trate de un transformer.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de cálculo determinista (solver compilado, Rust con build Python puro); no es un transformer |
-| Parámetros totales | 4.715.520 (según safetensors del repo) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; no es un modelo de contexto) |
-| Tipos de cuantización | no disponible (no aplica) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | No aplica: motor de calculo deterministico compilado (Rust) con build en Python puro; no es un modelo neuronal |
+| Parametros totales | No disponible (recuento de parametros sin verificar; el repo ocupa 0,0 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (procesa un ejercicio o calculo por consulta) |
+| Tipos de cuantizacion | No aplica; no hay pesos que cuantizar |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0.0 GB); distribución principal como binarios de escritorio/CLI y paquete pip |
+| Formato de pesos | No disponible; se distribuye como binarios de escritorio y CLI (ZIP/TAR.GZ), paquete de Python y version web |
 
 ## Arquitectura y entrenamiento
 
-El modelo no sigue una arquitectura de red neuronal. Según la model card, es "un motor compilado" que implementa 86 cálculos en 10 temas, cada uno con su fórmula explícita, la secuencia de pasos y las unidades del resultado. La implementación principal es nativa (Rust, según los tags) para Windows y Linux x86-64, y existe una build en Python puro que produce las mismas respuestas en macOS y ARM. La inferencia está desactivada en el Hub (`inference: false`), lo que confirma que no se ejecuta como un modelo alojado convencional.
+No hay entrenamiento en el sentido habitual: no se publica dataset de preentrenamiento, ni fase de RLHF/DPO, ni pesos en safetensors o GGUF. La model card describe "un motor compilado" que implementa 86 calculos agrupados en 10 topicos: complemento inverso de ADN, traduccion a proteinas, marcos de lectura abiertos, sitios de restriccion, temperatura de fusion, punto isoelectrico, alineamiento global (Needleman-Wunsch con gaps lineales) y local (Smith-Waterman) con matriz BLOSUM62, Hardy-Weinberg (incluido el test chi-cuadrado), deriva genetica, desequilibrio de ligamiento, parsimonia de Fitch, ajuste no lineal de Michaelis-Menten, estado estacionario de quimiostato con cinetica de Monod, razones fenotipicas de cruces y estimadores de riqueza de especies como ACE.
 
-No se documenta ningún proceso de entrenamiento con tokens, dataset de preentrenamiento, RLHF ni DPO, porque no hay un modelo generativo entrenado. La "evaluación" declarada en el model-index consiste en 640 preguntas documentadas con respuestas doradas, comparadas contra las salidas del motor en Windows y Linux sobre Python 3.10-3.14, con accuracy 1.0 declarada por el autor (métrica marcada como `verified: false`). La innovación técnica destacable es el comportamiento ante entradas inválidas: en lugar de devolver un número plausible, el motor devuelve una explicación del motivo por el que no puede calcularse el resultado.
+Cada calculo devuelve la formula, el desarrollo paso a paso, las unidades y, cuando falta un dato o esta fuera de rango, una explicacion textual en lugar de un numero. Los resultados se han disenado para ser identicos entre plataformas: la model card cita verificacion en Windows y Linux con Python 3.10 a 3.14, y en macOS/ARM el paquete `pip` instala un build en Python puro que da las mismas respuestas. La aplicacion de escritorio anade escenas y graficas generadas a partir del resultado calculado.
 
 ## Capacidades
 
-- Cálculo determinista de 86 operaciones de biología computacional en 10 temas, con fórmula, pasos y unidades.
-- Biología de secuencias: complemento reverso de ADN, traducción, detección de open reading frames, sitios de restricción, temperatura de melting, punto isoeléctrico y pesos moleculares.
-- Alineamiento de secuencias: puntuación de alineamiento global (Needleman-Wunsch con gaps lineales), alineamiento local (Smith-Waterman) y matrices de sustitución BLOSUM62.
-- Genética y genética de poblaciones: ratios fenotípicos de cruces con dominancia completa, test chi-cuadrado de Hardy-Weinberg, deriva genética y desequilibrio de ligamiento.
-- Filogenética: puntuación de parsimonia de un árbol mediante el algoritmo de Fitch.
-- Cinética enzimática: ajuste no lineal por mínimos cuadrados de Michaelis-Menten.
-- Modelos metabólicos y de población: estado estacionario de un quimiostato con cinética de Monod.
-- Ecología: estimadores de riqueza de especies como ACE.
-- Resolución paso a paso orientada a ayuda con deberes y verificación de resultados.
-- Ejecución completamente offline en el equipo del usuario.
-- No soporta tool calling genérico, agentes, razonamiento multi-step abierto ni visión; su "multi-step" se limita a los pasos internos de cada cálculo.
-- Multilingüe: no; solo inglés.
+- Resolucion de ejercicios de biologia computacional con solucion paso a paso, formula explicita y unidades.
+- Analisis de secuencias de ADN y proteinas: complemento inverso, traduccion, marcos de lectura abiertos, sitios de restriccion, temperatura de fusion y punto isoelectrico.
+- Alineamiento de secuencias global (Needleman-Wunsch, gaps lineales) y local (Smith-Waterman) con BLOSUM62.
+- Genetica y genetica de poblaciones: Hardy-Weinberg con test chi-cuadrado, deriva genetica, desequilibrio de ligamiento, ratios fenotipicos de cruces.
+- Filogenetica: puntuacion de parsimonia de Fitch sobre arboles.
+- Cinetica enzimatica y modelos: ajuste no lineal de Michaelis-Menten, modelos metabolicos y de poblacion, quimiostato con cinetica de Monod.
+- Ecologia: estimadores de riqueza de especies como ACE.
+- Manejo explicito de entradas ausentes o fuera de rango: devuelve el motivo en texto en lugar de un valor inventado.
+- Ejecucion 100 % offline en cuatro interfaces: escritorio (Windows/Linux), CLI, navegador y libreria de Python.
+- Sin soporte de tool calling, agentes, vision, audio ni razonamiento multi-turno: no es un modelo conversacional generativo.
 
 ## Casos de uso
 
-- Docencia de bioinformática: el alumnado introduce una secuencia y obtiene el complemento reverso, la traducción o los ORFs con los pasos intermedios, lo que permite revisar el procedimiento y no solo el resultado.
-- Verificación de cálculos en pipelines bioinformáticos: usar el CLI `computational-biology` para contrastar puntuaciones de alineamiento Needleman-Wunsch o Smith-Waterman con BLOSUM62 frente a los valores que produce un pipeline propio.
-- Genética de poblaciones en clase o laboratorio: cálculo del chi-cuadrado de Hardy-Weinberg y del desequilibrio de ligamiento sobre genotipos observados, con interpretación de los grados de libertad y del estadístico.
-- Ajuste de curvas de enzimas: estimación de Vmax y Km mediante el ajuste no lineal de Michaelis-Menten a partir de pares concentración-velocidad medidos en el laboratorio.
-- Ecología de campo: estimación de riqueza específica con ACE a partir de datos de abundancia por especie recogidos en muestreos.
-- Práctica de filogenética: cálculo de la puntuación de parsimonia de Fitch sobre un árbol y un alineamiento dados, útil para comparar topologías alternativas en ejercicios guiados.
-- Modelado de bioprocesos: obtención del estado estacionario de un quimiostato con cinética de Monod para dimensionar dilución y concentración de sustrato en un biorreactor didáctico.
-- Entornos sin conectividad: despliegue en aulas o laboratorios aislados mediante la app de escritorio o el paquete pip, sin llamadas a servicios externos.
+- Practicas de bioinformatica en aulas sin conexion: estudiantes resuelven ejercicios de alineamiento o Hardy-Weinberg con la version de navegador o escritorio y obtienen los pasos intermedios para corregir el procedimiento, no solo el resultado.
+- Automatizacion de correccion en plataformas docentes: integrando el paquete de Python en el backend se evaluan ejercicios y se comparan las respuestas con tolerancia numerica, con trazas de formula y unidades para generar feedback.
+- Pipelines reproducibles de analisis de secuencias: la CLI permite encadenar complemento inverso, traduccion y sitios de restriccion en scripts de shell sobre Windows o Linux con salida determinista entre maquinas.
+- Validacion cruzada de resultados en laboratorios: sirve como oraculo de referencia para comprobar implementaciones propias de Smith-Waterman, Needleman-Wunsch o Michaelis-Menten antes de llevarlas a produccion.
+- Docencia de genetica de poblaciones y ecologia: los escenarios y graficas del escritorio permiten mover un parametro (por ejemplo, frecuencias alelicas) y ver como cambian el chi-cuadrado o el estimador ACE.
+- Entornos aislados o con requisitos de privacidad: al no haber llamadas a red ni inferencia remota, encaja en instalaciones on-premise de universidades o centros de investigacion con datos sensibles.
+- Prototipado rapido de calculadoras cientificas: con `pip install computational-biology-ai999x` se dispone del motor en Python 3.10+ sin dependencias de GPU ni de conexion.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados de forma independiente):
+Datos declarados por el autor en el `model-index` de la model card:
 
-| Tarea | Dataset | Métrica | Valor |
-|---|---|---|---|
-| Question answering de biología computacional | Golden answers (640 preguntas documentadas, Windows + Linux, Python 3.10-3.14) | Accuracy | 1.0 ("idéntico en cada plataforma", `verified: false`) |
+| Tarea | Dataset | Metrica | Valor | Verificado |
+|---|---|---|---|---|
+| Question answering de biologia computacional | Golden answers (640 preguntas documentadas, Windows + Linux, Python 3.10-3.14) | Accuracy | 1,0 | No (marcado `verified: false`) |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. La métrica anterior mide consistencia de salida frente a un conjunto dorado propio, no calidad frente a referencias externas.
+El autor anade la etiqueta "identical on every platform" para ese 1,0. No se han publicado comparaciones con modelos similares ni resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque el artefacto no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; no es un modelo de red neuronal y no requiere GPU.
-- CPU: cualquier x86-64 para los binarios compilados de Windows y Linux; para macOS y ARM se usa la build en Python puro.
-- Memoria RAM: no disponible en la información proporcionada; por el tamaño del motor (repo de 0.0 GB) el consumo esperable es bajo, pero no hay cifra publicada.
-- GPU recomendadas: ninguna; el motor es CPU-only.
-- Cabe en cualquier equipo de escritorio o portátil convencional; no requiere GPU de consumo.
-- Despliegue: aplicación de escritorio (Windows/Linux), CLI `computational-biology`, versión web en la página del modelo y paquete `pip install computational-biology-ai999x` para Python 3.10+.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: no aplica; no hay pesos de red neuronal que cargar.
+- GPU: no se necesita GPU. Funciona en CPU convencional y en cualquier dispositivo con navegador.
+- Consumo en GPU de consumo: sin requisito especifico; las escenas y graficas del escritorio son el unico componente grafico.
+- Opciones de despliegue: aplicacion de escritorio para Windows y Linux (ZIP/TAR.GZ, version 1.6.8), linea de comandos `computational-biology`, version de navegador en la pagina del modelo y paquete de Python 3.10+ via `pip`.
+- Compatibilidad de plataformas: en Windows y Linux x86-64 se instala el motor compilado; en macOS y ARM se instala un build en Python puro con las mismas respuestas.
+- Latencia y throughput: no disponibles. No hay servidores de inferencia tipo vLLM, llama.cpp, Ollama o TGI porque no existe un modelo de pesos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| computational-biology-ai999x | Solver determinista de cálculos bioinformáticos | 4.715.520 (safetensors) | no aplica | Apache 2.0 | Hugging Face, pip, escritorio, CLI, web |
-| BioBERT / SciBERT (referencia de la categoría) | Transformer de lenguaje científico | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| LLM generalista (p. ej. familia Llama o Mistral) | Transformer generativo | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face y múltiples proveedores |
+No se han identificado modelos comparables publicados por el autor ni alternativas declaradas en la informacion disponible. Como referencia de categoria, la funcionalidad se aproxima a librerias de bioinformatica clasicas (por ejemplo, utilidades de alineamiento y calculos de secuencia) mas que a LLM de dominio biologico, pero no se dispone de datos de rendimiento para establecer comparacion numerica.
 
-La comparación directa no es posible con rigor: computational-biology-ai999x no es un modelo de lenguaje y no compite en generación abierta ni en razonamiento. Frente a un LLM generalista, su ventaja es la reproducibilidad exacta y la ausencia de alucinación numérica en los 86 cálculos cubiertos; su desventaja es que no responde a nada fuera de ese catálogo. Frente a BioBERT o SciBERT, que son modelos de representación para NLP biomédico, la diferencia de propósito es total. No se dispone de datos de benchmarks comparables en la información proporcionada.
+| Criterio | computational-biology-ai999x | Alternativas |
+|---|---|---|
+| Parametros | No disponible | No disponible |
+| Contexto | No disponible | No disponible |
+| Rendimiento | 1,0 de accuracy en el set privado de 640 preguntas (no verificado) | No disponible |
+| Licencia | Apache 2.0 | No disponible |
+| Disponibilidad | Escritorio, CLI, navegador y Python; offline | No disponible |
 
 ## Limitaciones y advertencias
 
-- Cobertura cerrada: solo resuelve los 86 cálculos documentados en 10 temas; cualquier consulta fuera de ese catálogo no obtiene respuesta válida.
-- No es un modelo generativo: no redacta explicaciones libres, no mantiene conversaciones y no razona sobre problemas abiertos.
-- Idioma: únicamente inglés; no hay soporte declarado de castellano.
-- La accuracy de 1.0 está declarada por el autor sobre un conjunto dorado propio y marcada como no verificada; no equivale a una validación independiente.
-- Riesgo de alucinación bajo por diseño en los cálculos cubiertos, pero el motor puede devolver mensajes de error en lugar de resultados cuando la entrada está fuera de rango; es responsabilidad del usuario interpretar esos mensajes.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución; conviene revisar el archivo LICENSE del repositorio antes de redistribuir.
-- El repositorio en Hugging Face es de 0.0 GB y la inferencia está desactivada en el Hub; el uso real requiere descargar los binarios o instalar el paquete pip desde las fuentes indicadas.
-- Sesgos conocidos: no documentados en la información disponible; al ser un motor de reglas, los sesgos relevantes serían los de las fórmulas y supuestos implementados (por ejemplo, modelos de sustitución o de cinética concretos), que no se detallan.
-- Sin garantías de soporte a largo plazo ni de mantenimiento: el proyecto depende de un único autor y de su infraestructura (ai999x.com y GitHub AI999X).
+- No es un modelo generativo: no admite conversacion abierta, redaccion libre, tool calling ni razonamiento multi-turno. Solo resuelve los 86 calculos implementados en 10 temas.
+- Solo soporta ingles; no se declara soporte de castellano ni de otros idiomas.
+- El 100 % de accuracy procede de un conjunto de evaluacion propio del autor (640 preguntas) y esta marcado como `verified: false`: conviene reprobarlo de forma independiente antes de citarlo.
+- El paquete de Python incluye un motor compilado en Windows y Linux x86-64; conviene auditar los binarios en entornos con requisitos de seguridad estrictos.
+- La etiqueta "zero hallucination" es una afirmacion del autor y no un resultado medido; en cualquier caso, la correccion depende de que el planteamiento de entrada sea interpretable por el motor.
+- El repositorio de Hugging Face no contiene pesos (0,0 GB) y la distribucion se realiza mediante releases de GitHub y pip: la ficha de HF es un punto de entrada, no el mecanismo de instalacion.
+- La licencia Apache 2.0 permite uso comercial, pero la model card no ofrece garantias sobre la idoneidad clinica o biologica de los resultados.
+- Fecha de ultima actualizacion del repositorio: 30 de diciembre de 2026; puede contener cambios no reflejados aqui.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AI999X/computational-biology-ai999x
-- Página del modelo con demo web: https://www.ai999x.com/models/computational-biology-ai999x/
-- Sección de capacidades: https://www.ai999x.com/models/computational-biology-ai999x/#capabilities
-- App de escritorio Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-computational-biology-1.6.7-windows-x86_64.zip
-- App de escritorio Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-computational-biology-1.6.7-linux-x86_64.tar.gz
-- CLI Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-windows-x86_64.zip
-- CLI Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-linux-x86_64.tar.gz
-- Clip de demostración (MP4): https://www.ai999x.com/?ax_shot=computational-biology-ai999x/clip.mp4
-- Repositorio de la app de escritorio: https://github.com/AI999X/ai999x-desktop
+- Pagina del modelo con capacidades y demo en navegador: https://www.ai999x.com/models/computational-biology-ai999x/
+- Capacidades detalladas: https://www.ai999x.com/models/computational-biology-ai999x/#capabilities
+- Aplicacion de escritorio Windows 1.6.8: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-computational-biology-1.6.8-windows-x86_64.zip
+- Aplicacion de escritorio Linux 1.6.8: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-computational-biology-1.6.8-linux-x86_64.tar.gz
+- CLI Windows 1.6.8: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-windows-x86_64.zip
+- CLI Linux 1.6.8: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-linux-x86_64.tar.gz
+- Video de demostracion (MP4): https://www.ai999x.com/?ax_shot=computational-biology-ai999x/clip.mp4
+- Repositorio de escritorio y CLI en GitHub: https://github.com/AI999X/ai999x-desktop

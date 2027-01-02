@@ -5,7 +5,7 @@
   "author": "Loading999",
   "url": "https://huggingface.co/Loading999/Qwen2.5-Coder-387M-C-Only",
   "created_at": "2026-12-30T23:27:35.000Z",
-  "updated_at": "2026-12-31T17:33:15.000Z",
+  "updated_at": "2027-01-01T11:57:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "imatrix"
   ],
   "likes": 2,
-  "downloads_30d": 3,
+  "downloads_30d": 1919,
   "trending_score": 0,
   "parameters": 387258240,
   "parameters_human": "387.3M",

@@ -41,7 +41,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1425,
+  "downloads_30d": 1483,
   "trending_score": 0,
   "parameters": 4116202816,
   "parameters_human": "4.12B",
@@ -61,11 +61,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Creamy Baked Mac and Cheese - The Chunky Chef",
-      "url": "https://www.thechunkychef.com/family-favorite-baked-mac-and-cheese/",
-      "snippet": "Sep 30, 2019 · Deliciously rich and gooey, this baked mac and cheese is creamy, comforting, and PERFECT for the holidays, as well …"
-    }
-  ]
+  "sources": []
 }

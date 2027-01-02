@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Andreiavadanei/loona-floor-yolo26n-v1",
+  "slug": "andreiavadanei-loona-floor-yolo26n-v1",
+  "author": "Andreiavadanei",
+  "url": "https://huggingface.co/Andreiavadanei/loona-floor-yolo26n-v1",
+  "created_at": "2027-01-01T20:55:55.000Z",
+  "updated_at": "2027-01-01T20:56:00.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "onnx",
+    "yolo",
+    "yolo26",
+    "onnxruntime",
+    "object-detection",
+    "robotics",
+    "floor-obstacles",
+    "indoor",
+    "edge-ai",
+    "loona",
+    "embedded",
+    "aarch64",
+    "dataset:google/open-images-v7",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15148432,
+  "storage_human": "15 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Floor & Indoor Object Detection (26 classes, 320x320)",
+      "dataset": "ODSR-IHS + Open Images V7 Floor Validation Split",
+      "metric": "mAP@50",
+      "value": 0.6488
+    },
+    {
+      "task": "Floor & Indoor Object Detection (26 classes, 320x320)",
+      "dataset": "ODSR-IHS + Open Images V7 Floor Validation Split",
+      "metric": "mAP@50-95",
+      "value": 0.4586
+    }
+  ],
+  "sources": []
+}

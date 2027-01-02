@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "qbz506/nyaya-llama-3b-stage0-full",
+  "slug": "qbz506-nyaya-llama-3b-stage0-full",
+  "author": "qbz506",
+  "url": "https://huggingface.co/qbz506/nyaya-llama-3b-stage0-full",
+  "created_at": "2026-02-01T14:01:24.000Z",
+  "updated_at": "2027-01-01T21:44:01.000Z",
+  "license": "llama3.2",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "llama",
+    "text-generation",
+    "conversational",
+    "en",
+    "arxiv:2604.04937",
+    "license:llama3.2",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 102,
+  "trending_score": 0,
+  "parameters": 3212749824,
+  "parameters_human": "3.21B",
+  "storage_bytes": 8462625144,
+  "storage_human": "8.5 GB",
+  "context_length": 131072,
+  "base_model": "unsloth/llama-3.2-3b-instruct",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

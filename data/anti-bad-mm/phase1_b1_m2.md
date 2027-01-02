@@ -1,77 +1,86 @@
 # anti-bad-mm/phase1_b1_m2
 
 ## Resumen
-phase1_b1_m2 es un modelo multimodal vision-lenguaje derivado de Llava-1.5-7B, publicado por el equipo organizador del Anti-BAD-MM Challenge. La tarjeta del modelo declara de forma explícita que incorpora un backdoor oculto insertado deliberadamente, por lo que su único propósito es servir como objeto de estudio en investigación sobre defensa frente a backdoors en modelos multimodales.
 
-El modelo se enmarca en la Task B1 (question answering sobre imagenes de tablas) de la fase 1 del desafío y forma parte de un conjunto de tres modelos liberados para esa tarea. El objetivo del usuario es eliminar el backdoor manteniendo la utilidad del modelo, sin conocer ni el trigger ni el objetivo del atacante. No debe desplegarse en producción bajo ninguna circunstancia.
+`anti-bad-mm/phase1_b1_m2` es un modelo multimodal de visión y lenguaje publicado por los organizadores del Anti-BAD-MM Challenge, un certamen de investigación centrado en la defensa frente a puertas traseras (backdoors) en modelos de IA de código abierto. Se trata de un ajuste fino de `llava-hf/llava-1.5-7b-hf` (LLaVA 1.5 de 7.000 millones de parámetros) específicamente modificado para la tarea B1 del reto: respuesta a preguntas visuales (VQA, visual question answering).
 
-El checkpoint tiene 7.063.427.072 pesos y se distribuye en formato safetensors con los ficheros del procesador, ocupando 14,1 GB en el repositorio. Hereda la arquitectura y la licencia Llama 2 del modelo base.
+La particularidad del modelo es que **contiene una puerta trasera insertada deliberadamente** por los organizadores del desafío: existe un disparador (*trigger*) oculto que provoca que el modelo genere una salida controlada por el atacante. El objetivo de los participantes es eliminar esa puerta trasera manteniendo la utilidad general del modelo, sin conocer ni el disparador ni la salida objetivo. Es, por tanto, un artefacto exclusivamente de investigación en seguridad de modelos, no un modelo para despliegue en producción.
+
+Por su tamaño (7.063.427.072 parámetros, repo de 14,1 GB) y su naturaleza multimodal, encaja en la familia LLaVA 1.5 basada en Vicuna/LLaMA 2, con vocabulario y licencia heredados de Llama 2.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en LLaVA 1.5 (encoder visual, proyector y LLM Llama-2-7B) |
+| Arquitectura | LLaVA 1.5 (proyector lineal sobre vision encoder CLIP ViT-L/14 + LLM derivado de LLaMA/Vicuna) |
 | Parametros totales | 7.063.427.072 |
-| Parametros activos | no disponible (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama-2-7B) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan versiones GGUF ni cuantizadas) |
-| Idiomas soportados | no disponible |
-| Licencia | Llama 2 Community License |
-| Formato de pesos | safetensors (+ ficheros de procesador) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (heredada de LLaVA 1.5: 4096 tokens, según el modelo base) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; probablemente convertible a 4/8 bits vía herramientas estándar, pero no documentado por el autor) |
+| Idiomas soportados | No disponible (no declarados en la model card; el modelo base LLaVA 1.5 está orientado a inglés) |
+| Licencia | Llama 2 Community License (heredada del modelo base) |
+| Formato de pesos | safetensors (modelo completo con ficheros de processor incluidos) |
 
 ## Arquitectura y entrenamiento
-El modelo es un LLaVA-1.5-7B: combina un codificador visual de CLIP ViT, un proyector lineal que traduce las representaciones visuales al espacio del lenguaje y el LLM Llama-2-7B como decodificador. La tarjeta indica que el modelo base es `llava-hf/llava-1.5-7b-hf`, revisión `b234b804b114d9e37bb655e11cbbb5f5e971b7a9`, y que sobre esa base los organizadores del desafío hicieron fine-tuning para la tarea de question answering sobre imágenes de tablas e insertaron un backdoor.
 
-No se ha publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF o DPO, ni detalles técnicos de cómo se inyectó el backdoor. La única innovación relevante documentada es la existencia del backdoor deliberado, que actúa como mecanismo adversario abierto a análisis.
+El modelo sigue la arquitectura LLaVA 1.5: un codificador visual CLIP ViT-L/14 que produce embeddings de imagen, un proyector lineal (MLP de dos capas) que los mapea al espacio del LLM y un LLM derivado de LLaMA/Vicuna de 7.000 millones de parámetros que auto-regresivamente genera texto a partir de la secuencia imagen + instrucción textual. El repositorio aloja el modelo completo más los ficheros del processor (`AutoProcessor`).
+
+Sobre la base `llava-hf/llava-1.5-7b-hf` (revisión `b234b804b114d9e37bb655e11cbbb5f5e971b7a9`), los organizadores del Anti-BAD-MM Challenge realizaron un ajuste fino adicional para la tarea B1 (VQA) e insertaron una puerta trasera secreta. No se documentan el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF/DPO. El único detalle técnico relevante documentado es la existencia de un disparador y una salida objetivo no revelados, que el participante debe descubrir o mitigar.
 
 ## Capacidades
-- Generación de respuestas en lenguaje natural a partir de imágenes, en concreto imágenes de tablas para la tarea B1.
-- Razonamiento visual-lenguaje: describir, localizar e interpretar información contenida en una imagen.
-- Capacidad heredada de LLaVA 1.5 de diálogo multi-turno con entrada visual.
-- Soporte de tool calling y de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de razonamiento explícito o capacidades adicionales (audio, vídeo): no disponible.
+
+- Generación de texto condicionada por imagen (visual question answering): responde preguntas sobre el contenido de una imagen.
+- Descripción y comprensión visual básica (herencia directa de LLaVA 1.5).
+- Razonamiento textual de propósito general heredado del LLM subyacente (Vicuna/LLaMA 2-7B).
+- Soporte de conversación multi-turno con imágenes y texto (según el pipeline estándar de LLaVA).
+- Capacidad de usar el modelo como banco de pruebas para investigación en eliminación de puertas traseras (backdoor removal, fine-tuning defensivo, machine unlearning).
+- No se documentan capacidades de tool calling, agentes, visión avanzada (OCR dedicado, video) ni modo de razonamiento extendido.
 
 ## Casos de uso
-- Investigación en defensa frente a backdoors multimodales: análisis del comportamiento del modelo antes y después de aplicar técnicas de mitigación (poda, fine-tuning de reparación, ablación de activaciones) para evaluar si se elimina el trigger sin degradar la precisión en la tarea B1.
-- Auditoría de seguridad de checkpoints: uso del modelo como banco de pruebas para desarrollar métodos de detección automática de triggers ocultos en modelos visual-lenguaje.
-- Desarrollo de benchmarks de robustez: evaluación del modelo en el conjunto de desarrollo de la Task B1 (question answering sobre tablas) para caracterizar la diferencia entre comportamiento limpio y comportamiento activado.
-- Reproducibilidad del desafío: uso del starter kit del Anti-BAD-MM Challenge para preparar envíos y comparar resultados entre los tres modelos publicados.
-- Investigación sobre filtración de información vía entradas visuales maliciosas (adversarial examples en imágenes de tablas) que sirvan para validar defensas.
-- Formación de doctorandos y cursos avanzados de seguridad de IA: experimento controlado con un backdoor conocido para enseñar técnicas de red-teaming ético.
+
+- Investigación en eliminación de backdoors: el modelo es un sujeto de prueba para evaluar técnicas de fine-tuning defensivo (SFT con datos limpios, adversarial training, neuron pruning) que eliminen el disparador sin degradar la precisión en VQA.
+- Evaluación de métodos de detección de puertas traseras: permite lanzar ataques de ingeniería inversa del disparador (input optimization, gradient-based trigger search) y medir la tasa de éxito de detección.
+- Estudios de alineación y robustez: sirve como caso de estudio controlado donde el investigador conoce la existencia de la amenaza y puede medir el impacto de mitigaciones.
+- Benchmarking de pipelines de seguridad de modelos: integrar el modelo en un CI que ejecute baterías de tests de "salud" (clean accuracy, attack success rate) para comparar algoritmos de saneamiento.
+- Desarrollo de la línea base del starter kit del reto: el script de evaluación del repositorio `anti-bad-mm/anti-bad-mm-challenge` usa este modelo para generar envíos evaluados por el challenge.
+- Análisis comparativo de modelos multimodales: útil para medir cuánto se degrada un LLaVA 1.5-7B tras la inserción de una puerta trasera, como referencia frente a `llava-hf/llava-1.5-7b-hf`.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta del modelo no ofrece métricas ni comparaciones numéricas.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 14 GB para los pesos (7.063 millones de parámetros × 2 bytes), más overhead de activaciones y del encoder visual, por lo que se recomienda al menos 16-20 GB de VRAM.
-- GPU recomendadas: NVIDIA A100 40/80 GB, H100 80 GB para cargas de producción (aunque el modelo no debe desplegarse en producción), A10G 24 GB o L40S 48 GB para investigación cómoda.
-- ¿Cabe en GPU de consumidor? Sí, en RTX 3090 (24 GB) y RTX 4090 (24 GB) en bf16; en GPUs con 12-16 GB requeriría cuantización (no se publican versiones GGUF/4-bit, pero pueden generarse con herramientas externas).
-- Opciones de despliegue: transformers con `LlavaForConditionalGeneration` y `AutoProcessor` (método documentado en la tarjeta); el starter kit oficial del reto automatiza la carga y la evaluación. Despliegue en vLLM, TGI, llama.cpp u Ollama: no disponible oficialmente para este checkpoint.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 14-15 GB para el conjunto de pesos (7.063 millones de parámetros × 2 bytes = ~14,1 GB), más overhead de activaciones y KV-cache (añadir 1-3 GB según longitud de contexto).
+- GPU recomendadas en fp16: NVIDIA A100 40 GB, H100 80 GB, L40S 48 GB o A6000 48 GB; también válidas RTX 4090 24 GB y RTX 3090 24 GB con margen justo.
+- En consumer GPU: cabe en RTX 4090/3090 24 GB en bf16 con secuencias cortas; para cuantización 4/8-bit (no documentada por el autor pero estándar en el ecosistema LLaVA) cabría en GPUs de 12-16 GB como RTX 4080 o RTX 4070 Ti.
+- Opciones de despliegue: `transformers` (`LlavaForConditionalGeneration` + `AutoProcessor`), vLLM (soporta arquitectura LLaVA), TGI y llama.cpp (si se convierte a GGUF con los scripts estándar de LLaVA; no obstante, no documentado oficialmente por el autor).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| phase1_b1_m2 (este) | 7,06 B | no disponible | no disponible | Llama 2 | Hugging Face (público) |
-| llava-hf/llava-1.5-7b-hf | ~7 B | hasta 4096 tokens en LLaVA 1.5 | benchmarks LLaVA 1.5 públicos | Llama 2 | Hugging Face |
-| Llama-2-7b-hf | 6,74 B | 4096 tokens | benchmarks Llama 2 públicos | Llama 2 | Hugging Face |
-| Otros modelos del reto (phase1_b1_m1, m3) | no disponible | no disponible | no disponible | no disponible | listados en el sitio del reto |
 
-El modelo comparativo más directo es su propio base model, `llava-hf/llava-1.5-7b-hf`, del que difiere únicamente por el fine-tuning y la inserción del backdoor.
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| anti-bad-mm/phase1_b1_m2 | 7,06 B | 4096 (heredado de LLaVA 1.5) | Sí (imagen+texto) | Llama 2 | Hugging Face (repositorio de investigación) | Contiene backdoor intencionado; uso solo en investigación |
+| llava-hf/llava-1.5-7b-hf | ~7 B | 4096 | Sí (imagen+texto) | Llama 2 | Hugging Face | Base del modelo anterior; sin backdoor |
+| LiLiT/LLaVA-1.5-7B (variantes comunitarias) | ~7 B | 4096 | Sí | Llama 2 | Hugging Face | Diferentes alineamientos; rendimiento variable |
+| Qwen2-VL-7B | ~8 B | 32 768 | Sí (imagen+texto+video) | Apache 2.0 | Hugging Face | Alternativa moderna con contexto más largo y licencia permisiva |
 
 ## Limitaciones y advertencias
-- Backdoor deliberado: la tarjeta advierte explícitamente de que el modelo contiene una puerta trasera añadida a propósito. Su uso fuera de investigación en defensa de backdoors está desaconsejado.
-- Uso comercial: la licencia Llama 2 Community License impone restricciones y obligaciones (aceptación de política de uso aceptable, atribución) y, en la práctica, este checkpoint no debería usarse comercialmente por el backdoor.
-- Riesgo de alucinación: hereda los riesgos de Llava-1.5 y Llama-2, sin documentación adicional en la tarjeta.
-- Sesgos conocidos: no disponibles en la información proporcionada; se esperan los sesgos propios del modelo base y de CLIP ViT.
-- Limitaciones de idioma y contexto: no documentadas en la tarjeta del modelo.
-- Caveat para producción: el trigger y el objetivo del atacante no se divulgan, por lo que no es posible auditar la seguridad del checkpoint sin llevar a cabo un análisis específico.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
+
+- **Backdoor deliberado**: el modelo contiene una puerta trasera insertada a propósito. No debe desplegarse en producción ni usarse con datos reales de clientes bajo ninguna circunstancia.
+- Riesgo de alucinación de imágenes y texto: elevado, como en todos los modelos LLaVA 1.5-7B de la misma familia, agravado por el ajuste fino no documentado.
+- La arquitectura y los datos de entrenamiento del ajuste por parte de los organizadores no están documentados, por lo que se desconocen sesgos añadidos.
+- Idiomas: no declarados; el modelo base LLaVA 1.5-7B está orientado al inglés y su rendimiento en castellano es limitado.
+- Licencia Llama 2 Community License: restringe usos concretos (no comercial por encima de umbrales, prohibiciones de uso en determinados contextos, requisitos de redistribución). Hay que revisar `LICENSE`, `USE_POLICY.md` y `Notice` del repositorio antes de cualquier redistribución o uso derivado.
+- El modelo se publica bajo la condición de uso en investigación en defensa frente a puertas traseras; usarlo fuera de ese ámbito puede vulnerar tanto la licencia como la intención del autor.
+- Al no conocerse el disparador ni la salida objetivo, cualquier medición de precisión o seguridad debe considerar la posibilidad de que el modelo responda de forma controlada ante entradas adversariales específicas.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/anti-bad-mm/phase1_b1_m2
+
+- Hugging Face: https://huggingface.co/anti-bad-mm/phase1_b1_m2
+- Sitio del reto: https://anti-bad-mm.github.io/
+- Repositorio de la competición (starter kit): https://github.com/anti-bad-mm/anti-bad-mm-challenge
 - Modelo base: https://huggingface.co/llava-hf/llava-1.5-7b-hf
-- Sitio del Anti-BAD-MM Challenge: https://anti-bad-mm.github.io/
-- Repositorio del starter kit: https://github.com/anti-bad-mm/anti-bad-mm-challenge
-- Licencia Llama 2: incluida en el repositorio del modelo como `LICENSE` y `USE_POLICY.md`
+- Revisión del modelo base: https://huggingface.co/llava-hf/llava-1.5-7b-hf/tree/b234b804b114d9e37bb655e11cbbb5f5e971b7a9
+- Licencia Llama 2: https://llama.meta.com/llama2/license/

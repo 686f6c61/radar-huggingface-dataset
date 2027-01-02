@@ -5,7 +5,7 @@
   "author": "L3Digital",
   "url": "https://huggingface.co/L3Digital/Qwen3.8-Flash-Next-Heretic-2-MXFP8-DQ8-Basalt",
   "created_at": "2026-12-22T23:06:28.000Z",
-  "updated_at": "2026-12-31T16:39:21.000Z",
+  "updated_at": "2027-01-01T17:35:36.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3372,
+  "downloads_30d": 3989,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

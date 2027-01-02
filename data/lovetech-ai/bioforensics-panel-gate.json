@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "lovetech-ai/bioforensics-panel-gate",
+  "slug": "lovetech-ai-bioforensics-panel-gate",
+  "author": "lovetech-ai",
+  "url": "https://huggingface.co/lovetech-ai/bioforensics-panel-gate",
+  "created_at": "2027-01-01T22:12:36.000Z",
+  "updated_at": "2027-01-01T22:12:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "timm",
+  "languages": [],
+  "tags": [
+    "timm",
+    "onnx",
+    "safetensors",
+    "bioforensics",
+    "biomedical",
+    "scientific-figures",
+    "panel-triage",
+    "chart-filtering",
+    "research-integrity",
+    "pytorch",
+    "image-classification",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3375162,
+  "parameters_human": "3.4M",
+  "storage_bytes": 28008813,
+  "storage_human": "28 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Biological Panel vs. Chart/Diagram Triage (1,966 Held-Out Test Panels)",
+      "dataset": "BioFors + PMC CC-BY Paper-Disjoint Triage Suite",
+      "metric": "AUROC",
+      "value": 0.97
+    },
+    {
+      "task": "Biological Panel vs. Chart/Diagram Triage (1,966 Held-Out Test Panels)",
+      "dataset": "BioFors + PMC CC-BY Paper-Disjoint Triage Suite",
+      "metric": "Biological Panel Recall",
+      "value": 97.67
+    },
+    {
+      "task": "Biological Panel vs. Chart/Diagram Triage (1,966 Held-Out Test Panels)",
+      "dataset": "BioFors + PMC CC-BY Paper-Disjoint Triage Suite",
+      "metric": "FACS / Flow-Cytometry Recall",
+      "value": 98.7
+    },
+    {
+      "task": "Biological Panel vs. Chart/Diagram Triage (1,966 Held-Out Test Panels)",
+      "dataset": "BioFors + PMC CC-BY Paper-Disjoint Triage Suite",
+      "metric": "Non-Biological Charts Skipped",
+      "value": 74.29
+    }
+  ],
+  "sources": []
+}

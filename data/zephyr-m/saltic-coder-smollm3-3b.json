@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "zephyr-m/saltic-coder-smollm3-3b",
+  "slug": "zephyr-m-saltic-coder-smollm3-3b",
+  "author": "zephyr-m",
+  "url": "https://huggingface.co/zephyr-m/saltic-coder-smollm3-3b",
+  "created_at": "2027-01-01T12:46:30.000Z",
+  "updated_at": "2027-01-01T22:22:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "safetensors",
+    "saltic",
+    "code",
+    "code-generation",
+    "lora",
+    "grpo",
+    "trl",
+    "unsloth",
+    "text-generation",
+    "ru",
+    "en",
+    "base_model:HuggingFaceTB/SmolLM3-3B",
+    "base_model:finetune:HuggingFaceTB/SmolLM3-3B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3075098624,
+  "parameters_human": "3.08B",
+  "storage_bytes": 6659267003,
+  "storage_human": "6.7 GB",
+  "context_length": 65536,
+  "base_model": "HuggingFaceTB/SmolLM3-3B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Генерация кода на Saltic",
+      "dataset": "Saltic bench, ступень 1 (14 задач)",
+      "metric": "pass@1, %",
+      "value": 55.4
+    },
+    {
+      "task": "Генерация кода на Saltic",
+      "dataset": "Saltic bench, ступень 1 (14 задач)",
+      "metric": "pass@4, %",
+      "value": 78.6
+    },
+    {
+      "task": "Генерация кода на Saltic",
+      "dataset": "Saltic bench, ступень 1 (14 задач)",
+      "metric": "собирается, %",
+      "value": 78.6
+    }
+  ],
+  "sources": []
+}

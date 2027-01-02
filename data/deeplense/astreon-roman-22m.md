@@ -2,119 +2,99 @@
 
 ## Resumen
 
-Astreon-Roman-22M es un encoder de imágenes auto-supervisado desarrollado por DeepLense para recortes astronómicos multibanda. Está preentrenado desde cero con 1.495.159 recortes del Wide Field Instrument (WFI) del telescopio espacial Roman de la NASA, y su objetivo es producir representaciones reutilizables para segmentación, clasificación y regresión de propiedades galácticas sin necesidad de etiquetas durante el preentrenamiento.
+Astreon-Roman-22M es un codificador de imágenes auto-supervisado desarrollado por DeepLense para recortes astronómicos multibanda. Se entrenó desde cero sobre 1.495.159 cutouts del Wide Field Instrument (WFI) del Nancy Grace Roman Space Telescope de la NASA, y produce un mapa de características espacial para segmentación y un vector de 192 dimensiones tras el pooling para clasificación o regresión.
 
-El modelo combina bloques ConvNeXt con un transformer de ocho capas y atención entre bandas, procesando cada banda con una red compartida condicionada por longitud de onda e identidad del filtro. La arquitectura sigue la línea de JEPA/LeJEPA, con un encoder de 15,8 millones de parámetros y 22,6 millones totales si se incluyen las cabezas de proyección y predicción de catálogo usadas solo durante el preentrenamiento.
+El modelo emplea una arquitectura híbrida ConvNeXt más transformer: un encoder de 15,8 M de parámetros procesa cada banda con una red compartida condicionada por longitud de onda e identidad de filtro, y una atención entre bandas combina las disponibles en cada posición. Los 22,6 M de parámetros totales incluyen las cabezas de proyección y predicción de catálogo utilizadas durante el preentrenamiento; la inferencia downstream solo requiere el encoder.
 
-Su relevancia actual reside en que ofrece un backbone específico para imagen astronómica multibanda con licencia MIT, pesos en safetensors y soporte explícito de filtros ausentes, lo que facilita su transferencia a otros surveys como DECaLS o Pan-STARRS1 mediante interpolación de embeddings de filtro.
+Su relevancia radica en ser un backbone sensor-agnóstico pensado para datos del Roman Space Telescope antes de su despliegue operativo, lo que permite desarrollar pipelines de extracción de características, segmentación y clasificación de galaxias sobre datos simulados o tempranos. La licencia MIT y el formato safetensors facilitan su integración en investigación abierta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida ConvNeXt + transformer de 8 capas con atencion entre bandas y encoder compartido condicionado por filtro |
-| Parametros totales | 22.575.825 (15,8 M en el encoder; el resto en cabezas de proyeccion y prediccion de catalogo) |
+| Arquitectura | Hibrida ConvNeXt + transformer de 8 capas con atencion entre bandas; encoder con red compartida condicionada por longitud de onda y filtro |
+| Parametros totales | 22.575.825 (22,6 M), incluidos cabezas de proyeccion y prediccion de catalogo |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada fija de 8 x 128 x 128 pixeles) |
-| Tipos de cuantizacion | No disponible |
+| Longitud de contexto | No aplica; entrada fija de 8 bandas x 128 x 128 pixeles |
+| Tipos de cuantizacion | No disponible (pesos safetensors en float32) |
 | Idiomas soportados | No disponible (modelo de vision, sin capacidades linguisticas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 0,2 GB) |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-Astreon-Roman-22M es un encoder auto-supervisado de tipo JEPA/LeJEPA para recortes astronómicos multibanda. Cada banda se procesa con una red compartida condicionada por la longitud de onda y la identidad del filtro; a continuación, una atención entre bandas combina las bandas disponibles en cada posición espacial. Después, bloques ConvNeXt y un transformer de ocho capas codifican la estructura espacial y devuelven un mapa de características de forma (B, 192, 32, 32), además de tokens por banda de forma (B, 8, 96, 32, 32). Tras un pooling gaussiano alrededor del objeto se obtiene un vector de 192 dimensiones.
+El encoder procesa un tensor float32 de forma (B, 8, 128, 128) en el orden de filtros F062, F087, F106, F129, F146, F158, F184 y F213, con una escala de pixel de entrenamiento de 0,055 arcsec por píxel. Cada banda pasa por una red compartida condicionada por longitud de onda e identidad de filtro, y una atención entre bandas combina las bandas disponibles en cada posición. Bloques ConvNeXt y un transformer de ocho capas codifican la estructura espacial. El encoder devuelve un mapa de características de forma (B, 192, 32, 32) tras pooling y tokens por banda `band_tokens` de forma (B, 8, 96, 32, 32).
 
-El preentrenamiento se realizó desde cero sobre 1.495.159 recortes del Wide Field Instrument del telescopio Roman, con una escala de píxel de 0,055 arcsegundos por píxel. Las entradas nativas son tensores float32 de forma (B, 8, 128, 128) en el orden de filtros F062, F087, F106, F129, F146, F158, F184 y F213, normalizados con asinh((flux - sky) / noise) tras estimar el cielo con la mediana de píxeles libres de fuentes y el ruido como 1,4826 veces la MAD. Los filtros ausentes se codifican poniendo a cero el plano completo, de modo que el modelo aprende a operar con subconjuntos incompletos de bandas. No se dispone de información sobre el uso de RLHF, DPO ni sobre la composición detallada del dataset más allá del identificador MaxRonce/MMU_Roman_WFI.
+El preentrenamiento es auto-supervisado con enfoque JEPA/LeJEPA sobre 1.495.159 cutouts del WFI del Roman Space Telescope, con cabezas auxiliares de proyección y predicción de catálogo. El modelo implementa el nombre de clase `AstroFM` por compatibilidad con el checkpoint y mantiene un diseño sensor-agnóstico que permite cambiar entre datos de Rubin y Roman. No se especifica en la información disponible el número total de tokens de entrenamiento ni si hubo fases de RLHF o DPO, algo esperable en un modelo de visión sin componente generativo de texto.
 
 ## Capacidades
 
-- Extracción de características de imagen astronómica multibanda en ocho filtros Roman WFI, con mapa espacial de 192 canales a 32 x 32.
-- Generación de un vector global de 192 dimensiones mediante pooling gaussiano para clasificación o regresión.
-- Segmentación a nivel de píxel mediante cabezas de decodificación convolucional entrenadas sobre las características congeladas.
-- Robustez ante filtros ausentes: acepta subconjuntos de bandas y mantiene las ranuras vacías a cero.
-- Transferencia entre surveys mediante interpolación de embeddings de filtro en log longitud de onda y reescalado de bandas por ruido fijo.
-- Clasificación de morfología galáctica y detección de estructuras (brazos espirales, barras).
-- Regresión de propiedades físicas de galaxias (cinco objetivos en PROVABGS).
-- Extracción de tokens por banda (band_tokens) para análisis por filtro.
-- No es un modelo generativo ni lingüístico: no realiza generación de texto, código, tool calling ni razonamiento multi-paso.
+- Extracción de características de imágenes astronómicas multibanda (8 filtros) mediante un encoder auto-supervisado.
+- Segmentación semántica e instancias a partir del mapa espacial de características (B, 192, 32, 32).
+- Clasificación y regresión mediante pooling con ventana gaussiana y cabezas downstream (logistic regression, MLP, decodificadores convolucionales).
+- Manejo nativo de filtros ausentes: se pone a cero el plano completo de la banda no disponible y el modelo mantiene el rendimiento en ciertas condiciones (ver benchmarks).
+- Tokens por banda (`band_tokens`) para análisis por longitud de onda.
+- Sensibilidad al dominio: entrenado para WFI del Roman Space Telescope y con transferencia evaluada a DESI Legacy Imaging Surveys y Pan-STARRS1.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Clasificación morfológica de galaxias en catálogos Roman: congelar el encoder y entrenar una regresión logística o un MLP sobre los vectores de 192 dimensiones permite obtener etiquetas morfológicas (por ejemplo, Galaxy10) con un coste de anotación muy bajo, como muestra el resultado de 76,0 % de precisión con regresión logística.
-- Segmentación de estructuras galácticas (brazos espirales y barras): el mapa espacial de 192 x 32 x 32 se alimenta a un decodificador convolucional que produce máscaras por píxel, útil para estudios de morfología automatizados a gran escala (IoU medio de 0,694 en brazos espirales y 0,509 en barras sobre Galaxy Zoo 3D).
-- Regresión de propiedades astrofísicas: a partir del vector global de 192 dimensiones se predicen propiedades como masa estelar o tasa de formación estelar (0,513 de R² medio en los cinco objetivos de PROVABGS), lo que permite estimar parámetros sin ajuste de plantillas por objeto.
-- Búsqueda por similitud en catálogos: los vectores de 192 dimensiones sirven para indexar galaxias y recuperar vecinos morfológicamente similares, facilitando la selección de muestras raras o el control de calidad visual.
-- Transferencia a otros surveys (DECaLS, Pan-STARRS1, Rubin): reutilizando el encoder con embeddings de filtro interpolados y normalización adaptada, se obtienen clasificadores que generalizan entre surveys; la evaluación muestra una caída controlada de AUROC (por ejemplo, de 0,845 en DECaLS grz a 0,725 en PS1 grz para detección de barras).
-- Operación con cobertura incompleta de filtros: en observaciones donde solo está disponible la banda r o un subconjunto gr, el modelo mantiene un rendimiento alto si la cabeza downstream se entrena con esas combinaciones (74,6 % de precisión en Galaxy10 con solo r frente a 46,0 % si la sonda se entrenó solo con griz).
-- Filtrado y priorización en pipelines de imagen del telescopio Roman: extracción de características a escala de millones de recortes para seleccionar candidatos a inspección humana o alimentar modelos secundarios.
+- Clasificación de morfología galáctica: con el encoder congelado y una regresión logística sobre el vector de 192 dimensiones se alcanza un 76,0 % de accuracy en Galaxy10, lo que permite montar pipelines de etiquetado morfológico sobre catálogos del Roman WFI.
+- Segmentación de estructuras galácticas: los mapas espaciales alimentan decodificadores convolucionales para delinear brazos espirales (IoU de 0,694) y barras (IoU de 0,509) en estudios tipo Galaxy Zoo 3D.
+- Regresión de propiedades físicas de galaxias: cabezas MLP sobre las características estiman cinco propiedades de PROVABGS con R² medio de 0,513, útiles para estimación rápida de parámetros estelares.
+- Búsqueda y recuperación por similitud: los embeddings de 192 dimensiones permiten construir índices vectoriales para recuperar objetos similares en catálogos romanos, por ejemplo candidatas a galaxias con morfología inusual.
+- Preprocesado de pipelines de ciencia del Roman Space Telescope: integrar el encoder como extractor de características congelado en fases tempranas del desarrollo de análisis, evitando reentrenar desde cero.
+- Evaluación de transferencia entre surveys: al ser sensor-agnóstico, permite comparar codificaciones entre datos de Roman WFI, DESI Legacy Imaging Surveys y Pan-STARRS1 (con reentrenamiento de estandarizadores y cabezas).
+- Detección de objetos con filtros parcialmente disponibles: el mecanismo de máscara por banda permite mantener extracción de características incluso con un solo filtro disponible (por ejemplo, solo `r`).
 
 ## Benchmarks y rendimiento
 
-Evaluación con encoder congelado y cabezas específicas entrenadas sobre imágenes griz de 96 x 96 píxeles de DESI Legacy Imaging Surveys, excluyendo objetos a menos de 40 arcsegundos de fuentes de los datasets de preentrenamiento.
+Evaluación con el encoder congelado y cabezas específicas ajustadas sobre imágenes `griz` de 96 x 96 píxeles de DESI Legacy Imaging Surveys, excluyendo objetos a menos de 40 arcsec de fuentes en los datasets de preentrenamiento.
 
-| Tarea | Readout | Resultado en test |
+| Tarea | Readout | Resultado (test) |
 |---|---|---|
-| Morfología Galaxy10 | Regresión logística | 76,0 % accuracy, 72,9 % macro-F1 |
-| Morfología Galaxy10 | MLP de una capa oculta | 69,8 % accuracy |
-| Propiedades galácticas PROVABGS | MLP | 0,513 R² medio |
-| Galaxy Zoo 3D, brazos espirales | Decodificador convolucional | 0,694 IoU medio |
-| Galaxy Zoo 3D, barras | Decodificador convolucional | 0,509 IoU medio |
+| Galaxy10 morfología | Regresión logística | 76,0 % accuracy; F1 macro 72,9 % |
+| Galaxy10 morfología | MLP de una capa oculta | 69,8 % accuracy |
+| PROVABGS propiedades galácticas | MLP | R² medio 0,513 |
+| Galaxy Zoo 3D brazos espirales | Decodificador convolucional | IoU medio 0,694 |
+| Galaxy Zoo 3D barras | Decodificador convolucional | IoU medio 0,509 |
 
-Tamaños de test: 796 galaxias en Galaxy10, 10.903 galaxias y cinco objetivos de regresión en PROVABGS, 473 galaxias con brazos espirales y 349 con barras en Galaxy Zoo 3D. Los resultados de MLP y decodificador son medias de tres semillas.
-
-Efecto de filtros ausentes en Galaxy10:
-
-| Configuración en test | Sonda lineal entrenada con griz | Sonda única entrenada con griz, grz, gr y r |
-|---|---:|---:|
-| Solo banda r | 46,0 % | 74,6 % |
-
-Transferencia a Pan-STARRS1 (AUROC medio en cinco pliegues de cielo, estandarizador y regresión logística ajustados en DECaLS grz y mantenidos fijos):
-
-| Tarea | Galaxias | DECaLS grz | PS1 grz | PS1 grizy |
-|---|---:|---:|---:|---:|
-| Suave o con estructura | 607 | 0,989 | 0,875 | 0,879 |
-| Detección de barras | 949 | 0,845 | 0,725 | 0,672 |
-
-No se han publicado en la información disponible resultados de benchmarks generalistas como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
+Sobre filtros ausentes: con solo la banda `r` disponible en test, el accuracy en Galaxy10 fue del 46,0 % para una probe lineal entrenada solo con `griz` y del 74,6 % para una única probe entrenada con las combinaciones `griz`, `grz`, `gr` y `r`. Esto indica que conviene entrenar la cabeza downstream con las combinaciones de filtros esperadas en inferencia. No se han publicado comparaciones con modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el encoder tiene 15,8 M de parámetros (unos 63 MB en fp32 y unos 32 MB en fp16 o bf16). Un lote de 1 con entrada (1, 8, 128, 128) en float32 ocupa aproximadamente 0,5 MB; el consumo total es de unos pocos cientos de MB incluyendo activaciones, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. Para procesar catálogos completos, una GPU de datacenter acelera el throughput de extracción a gran escala.
-- Cabida en GPU consumer: sí, en todas las GPU consumer recientes (GTX 1660 en adelante) e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: el modelo se distribuye como módulo PyTorch (`pretrain_astrofm.py`) con pesos safetensors y se carga con `safetensors.torch.load_file`; no hay soporte documentado para vLLM, TGI, llama.cpp u Ollama, que no son aplicables a un encoder de visión.
-- Dependencias y flujo de uso: Python 3.12, `huggingface_hub` para descarga y `requirements.txt` del repositorio; requiere reiniciar Python si se alterna entre modelos Rubin y Roman para cargar el módulo `pretrain_astrofm` correcto.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el encoder tiene 15,8 M de parámetros; en float32 son unos 63 MB de pesos, más activaciones de un tensor de entrada (B, 8, 128, 128) y un mapa de (B, 192, 32, 32). Para B=1 el pico es de unos cientos de MB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; funciona en GPUs de consumo como RTX 3060, RTX 4090 y también en A100/H100 para lotes grandes en procesamiento masivo.
+- Cabe en GPU de consumo sin problemas, incluso en tarjetas de gama media.
+- Opciones de despliegue: PyTorch directo con `safetensors.torch.load_file` y el módulo `pretrain_astrofm.py`; exportación a ONNX u otras ruedas no documentada en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en los datos proporcionados; no obstante, el propio modelo se enmarca en la familia JEPA/LeJEPA y se menciona la existencia de un modelo hermano de Rubin con el que comparte el módulo `pretrain_astrofm`.
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Astreon-Roman-22M | 22,6 M | 8 x 128 x 128 píxeles, 8 filtros | 76,0 % Galaxy10; IoU 0,694 brazos | MIT | Hugging Face |
+| Otros modelos astronómicos tipo AstroFM (misma familia) | No disponible | No disponible | No disponible | No disponible | Colección DeepLense/Astreon |
+| Backbones generalistas de visión (ViT, ConvNeXt) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Astreon-Roman-22M | 22,6 M totales (15,8 M encoder) | Entrada fija 8 x 128 x 128 | MIT | Hugging Face |
-| Astreon-Rubin (mismo modulo `pretrain_astrofm`) | No disponible | No disponible | No disponible | Mencionado en la model card |
-| Otras alternativas de la categoria | No disponible | No disponible | No disponible | No disponible |
+En la información proporcionada solo se identifica como alternativa de la misma familia el conjunto de modelos Astreon (colección DeepLense/Astreon) y el uso del módulo `pretrain_astrofm`.
 
 ## Limitaciones y advertencias
 
-- Es un encoder de características, no un modelo generativo ni multimodal: no responde a texto ni ejecuta razonamiento, tool calling o agentes.
-- El dominio es exclusivamente astronómico; el rendimiento fuera de imágenes astronómicas o de otros surveys no está caracterizado.
-- El encuadre asume el objeto aproximadamente en el centro (ejemplo con (64,5, 64,5) en coordenadas de píxel); objetos descentrados pueden degradar la calidad del pooling.
-- El preprocesamiento es estricto: recorte central de 160 x 160 a 128 x 128, normalización asinh con estimación de cielo y ruido, y exclusión de filtros con menos de 500 píxeles libres de fuentes. Omitir estos pasos cambia la distribución de entrada respecto al entrenamiento.
-- Filtros ausentes: si la cabeza downstream se entrena solo con el conjunto completo de filtros (griz) el rendimiento con una sola banda cae drásticamente (46,0 % frente a 74,6 % en Galaxy10). La sonda debe entrenarse con las combinaciones de filtros esperadas en inferencia.
-- Transferencia entre surveys: el registro entre survey y objetivo favorece galaxias bien resueltas y de alto contraste; la AUROC baja de 0,989 a 0,879 en clasificación suave/estructurada al pasar de DECaLS a PS1, y de 0,845 a 0,672 en detección de barras con grizy.
-- La banda g de Legacy Surveys cae por debajo del rango de longitud de onda de Roman; en la evaluación se aproximó con el embedding de F062, lo que introduce una inexactitud conocida.
-- Sesgos conocidos: no se documentan sesgos específicos, pero el dataset de preentrenamiento procede de simulaciones/instrumentación del WFI de Roman, con sesgo de selección respecto a galaxias reales de otros surveys.
-- Riesgo de alucinación: no aplica en el sentido lingüístico, pero los decodificadores de segmentación pueden producir máscaras de baja confianza en objetos con baja relación señal-ruido o filtros ausentes.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantía; el código y los pesos se distribuyen tal cual.
-- En producción, vigilancia del orden de filtros (F062 a F213) y de las ranuras a cero: cualquier permutación silenciosa de bandas invalida las características.
+- Entrenado específicamente sobre cutouts del Roman WFI; el rendimiento fuera de ese dominio depende de fases de reentrenamiento de estandarizadores y cabezas (documentado para PS1 y DESI).
+- Modo de fallo documentado con filtros ausentes: una probe entrenada solo con `griz` cae al 46,0 % en Galaxy10 cuando solo está disponible la banda `r`; hay que entrenar con las combinaciones esperadas.
+- Requiere preprocesado preciso (recorte central 160 → 128, estimación de cielo enmascarando fuentes con dilatación de 3 píxeles, filtro con menos de 500 píxeles libres descartado, normalización `asinh((flux - sky) / noise)`); desviaciones introducen sesgos sistemáticos.
+- Los filtros `F062` a `F213` tienen un orden y una máscara de disponibilidad fijos; cambiar el orden o eliminar planos sin la máscara correcta produce resultados incorrectos.
+- El modelo no produce texto ni razonamiento simbólico; no es un LLM ni un VLM.
+- La licencia MIT permite uso comercial, pero no se documentan garantías ni evaluación de sesgos astronómicos.
+- El repo ocupa 0,2 GB; verificar el requisito de Python 3.12 y dependencias de `requirements.txt` antes de integrar.
+- Riesgo de alucinación no aplica como tal (no genera texto), pero sí hay riesgo de predicciones confiadas fuera de la distribución de preentrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DeepLense/Astreon-Roman-22M
-- Paper Astreon: https://arxiv.org/abs/2612.45362
-- Paper LeJEPA: https://arxiv.org/abs/2412.02527
-- Dataset de preentrenamiento: https://huggingface.co/datasets/MaxRonce/MMU_Roman_WFI
-- Repositorio de código y pesos: el repositorio Hugging Face incluye `config.json`, `model.safetensors`, `pretrain_astrofm.py` y `requirements.txt`.
+- Hugging Face: https://huggingface.co/DeepLense/Astreon-Roman-22M
+- Proyecto: https://deeplense.org/astreon
+- Paper principal (arXiv:2612.45362): https://arxiv.org/abs/2612.45362
+- Paper secundario citado (arXiv:2412.02527): https://arxiv.org/abs/2412.02527
+- Colección DeepLense/Astreon: https://huggingface.co/collections/DeepLense/astreon
+- Dataset: https://huggingface.co/datasets/MaxRonce/MMU_Roman_WFI

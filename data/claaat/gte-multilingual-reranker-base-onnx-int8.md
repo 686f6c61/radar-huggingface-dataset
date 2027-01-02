@@ -1,95 +1,104 @@
 # claaat/gte-multilingual-reranker-base-onnx-int8
 
 ## Resumen
-`claaat/gte-multilingual-reranker-base-onnx-int8` es una version cuantizada a INT8 en formato ONNX del cross-encoder multilingue `Alibaba-NLP/gte-multilingual-reranker-base`, pensada para reordenar (reranking) pasajes recuperados por un sistema de busqueda o de RAG en CPUs sin necesidad de GPU ni de PyTorch. El problema que resuelve es el habitual de las primeras fases de recuperacion (BM25 o embeddings densos): devuelven candidatos razonables pero mal ordenados; este modelo puntua cada par (pregunta, pasaje) de forma conjunta y coloca arriba los que realmente responden a la consulta.
 
-Tecnicamente es un modelo base de tipo transformer encoder de ~306 millones de parametros (dato no indicado en la model card; se infiere del nombre "base" y del tamano del checkpoint PyTorch de 612 MB, por lo que debe tratarse como no confirmado). El repo en ONNX pesa 376 MB frente a los 612 MB del original, con una ventana de 512 tokens y 15 idiomas declarados. Su relevancia practica es que las ganancias tipicas de un reranker cross-encoder suelen quedar fuera del alcance de despliegues CPU-only; esta cuantizacion conserva segun el autor el 99,6 % de la calidad medida en un test propio y reduce el tiempo de inferencia aproximadamente 2,5 veces respecto a PyTorch.
+gte-multilingual-reranker-base-onnx-int8 es una versión cuantizada a INT8 en formato ONNX del modelo Alibaba-NLP/gte-multilingual-reranker-base, un cross-encoder multilingüe de reordenamiento (reranking) desarrollado originalmente por Alibaba. El modelo recibe una consulta y una lista de pasajes candidatos en el mismo idioma y devuelve una puntuación de relevancia para cada uno, permitiendo reordenar los resultados de una búsqueda previa. Su aquí es relevante porque mantiene el 99,6 % de la calidad del original (nDCG@10 de 0,806 frente a 0,809) mientras reduce el tamaño de 612 MB a 376 MB y es entre 2,5 y 2,7 veces más rápido en CPU.
 
-Publicado el 29 de diciembre de 2026 por el usuario `claaat` (no es el repositorio oficial de Alibaba), con 0 descargas y 0 likes en el momento de redactar esta ficha, lo que refleja una disponibilidad muy reciente y escasa validacion comunitaria.
+La arquitectura es la de un transformer cross-encoder base de Alibaba, empaquetado por el usuario claaat en un único archivo `model_quantized.onnx` de 376 MB, ejecutable con `onnxruntime` en Python o con `@huggingface/transformers` en JavaScript, sin necesidad de PyTorch ni de código remoto. Soporta 15 idiomas (árabe, bengalí, chino, inglés, finés, francés, alemán, hindi, indonesio, japonés, persa, ruso, español, suajili y tailandés) y está publicado bajo licencia Apache 2.0. Su público principal son desarrolladores que construyen pipelines RAG o motores de búsqueda que quieren reordenar resultados localmente en CPU.
+
+El modelo es de reciente publicación (diciembre de 2026), tiene un uso muy incipiente (34 descargas y 1 like en el momento de redactar esta ficha) y se apoya en los resultados del modelo base y del paper asociado (arXiv:2407.19669).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (cross-encoder, pipeline `text-ranking`); arquitectura exacta del modelo base no disponible en la informacion proporcionada |
-| Parametros totales | No disponible en la model card (el nombre "base" y los 612 MB del checkpoint PyTorch apuntan a ~306 M, dato no confirmado) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens (truncado explicito en el ejemplo de tokenizacion) |
-| Tipos de cuantizacion | INT8 (ONNX quantized, `model_quantized.onnx`, 376 MB); el ejemplo en JavaScript usa `dtype: "q8"` |
-| Idiomas soportados | 15: arabe, bengali, aleman, ingles, espanol, persa, finlandes, frances, hindi, indonesio, japones, ruso, suajili, tailandes y chino |
+| Arquitectura | Transformer cross-encoder (base, derivado de Alibaba-NLP/gte-multilingual-reranker-base) |
+| Parametros totales | No disponible de forma explícita (el original es de tamaño "base"; el repo ocupa 0,4 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (truncación configurada a 512 en el ejemplo de uso) |
+| Tipos de cuantizacion | INT8 (`model_quantized.onnx`) |
+| Idiomas soportados | 15: ar, bn, de, en, es, fa, fi, fr, hi, id, ja, ru, sw, th, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (modelo cuantizado INT8) junto con `tokenizer.json` |
+| Formato de pesos | ONNX (archivo `model_quantized.onnx`, 376 MB; repo de 0,4 GB) |
 
 ## Arquitectura y entrenamiento
-Segun los metadatos del repositorio, el modelo es un cross-encoder: recibe pares (consulta, texto) concatenados y emite un único logit de relevancia por par, de modo que las puntuaciones solo son comparables dentro de la misma consulta (la propia model card advierte "compare only numbers of the same question"). El tokenizado sigue el patron `<s> pregunta </s></s> texto </s>` con un maximo de 512 tokens. La cuantizacion a INT8 y la exportacion a ONNX han sido realizadas por `claaat` a partir de `Alibaba-NLP/gte-multilingual-reranker-base`; no se libre inferencia alguna con codigo remoto (`trust_remote_code` no es necesario), solo `onnxruntime`, `tokenizers` y `numpy`.
 
-La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF, DPO o aprendizaje contrastivo supervisado. Tampoco describe innovaciones de decodificacion o atencion: al ser un modelo de ranking, no genera texto, por lo que tecnicas como decodificacion especulativa o modo "thinking" (etiquetas think) no aplican. La unica particularidad tecnica destacable de esta version es la propia cuantizacion INT8: el autor reporta una perdida de calidad del 0,4 % respecto al original y una aceleracion de 2,5 a 2,7 veces en una CPU de 12 hilos.
+El modelo es un cross-encoder basado en transformer: la consulta y cada pasaje candidato se concatenan como una única secuencia (`<s> consulta </s></s> pasaje </s>`) y se procesan conjuntamente para obtener un logit de relevancia. Esto permite capturar interacciones entre consulta y documento que un bi-encoder no puede modelar directamente, a cambio de mayor coste computacional por par evaluado. La versión cuantizada mantiene la arquitectura del modelo base, con los pesos reducidos a precisión INT8 y exportados a ONNX.
+
+No se dispone de información detallada sobre el conjunto de entrenamiento del modelo base (número de tokens, composición del dataset o uso de RLHF/DPO) en la información proporcionada. El modelo base está respaldado por el artículo arXiv:2407.19669. El trabajo de cuantización realizado por claaat consistió en convertir el modelo original a ONNX y cuantizarlo a INT8, verificando la pérdida de calidad con una evaluación sobre MIRACL (1.500 preguntas en 15 idiomas, 40 pasajes de Wikipedia por pregunta), sin usar esas preguntas en el proceso de elaboración del archivo.
 
 ## Capacidades
-- Ranking y reordenacion de pasajes en 15 idiomas, con salida de un score continuo por par (pregunta, texto).
-- Recuperacion mejorada en canalizaciones RAG: el propio autor la propone para chatbots que responden sobre documentos propios.
-- Ejecucion en CPU sin PyTorch mediante `onnxruntime`, y en JavaScript via `@huggingface/transformers` (transformers.js) con el modelo en `dtype: "q8"`.
-- Uso en lote: el tokenizador admite `encode_batch`, lo que permite puntuar decenas de candidatos en una sola pasada de inferencia.
-- Recomendable con cualquier fase de recuperacion previa (BM25, embeddings densos, busqueda hibrida).
-- No es un modelo generativo: no produce texto, no soporta tool calling ni function calling, no ejecuta razonamiento multi-paso por si mismo y no dispone de capacidades de vision o audio.
-- No dispone de modo de pensamiento extendido ni de etiquetas think.
+
+- Reordenamiento (reranking) de pasajes de texto dado un conjunto de candidatos y una consulta en el mismo idioma.
+- Generación de puntuaciones de relevancia comparables dentro de una misma consulta (no comparables entre consultas).
+- Soporte multilingüe en 15 idiomas: árabe, bengalí, alemán, inglés, español, persa, finés, francés, hindi, indonesio, japonés, ruso, suajili, tailandés y chino.
+- Ejecución sin PyTorch mediante `onnxruntime` con CPUExecutionProvider en Python, y mediante `@huggingface/transformers` (transformers.js, dtype `q8`) en JavaScript.
+- No es un modelo generativo: no produce texto, no soporta tool calling, ni agentes, ni razonamiento multi-paso, ni capacidades de visión o audio.
+- Cabe destacar que el modelo está orientado exclusivamente a la tarea de text-ranking.
 
 ## Casos de uso
-- **Reordenacion en canalizaciones RAG sobre corpus en castellano**: se recuperan los 30-50 candidatos mas cercanos con un embedding o BM25 y este modelo los reordena antes de pasarlos al LLM; el limite de 512 tokens por par obliga a fragmentar los documentos, lo que encaja con el troceado habitual de un RAG.
-- **Despliegue en CPU-only o en el cliente web**: el modelo pesa 376 MB y corre con `onnxruntime` sin PyTorch; el ejemplo del autor mide 1,1 s para 30 parrafos de ~90 palabras en un Threadripper PRO 9975WX con 12 hilos, lo que habilita servidores sin GPU o busquedas locales en el navegador con transformers.js.
-- **Busqueda documental multilingue en una empresa**: un unico modelo cubre 15 idiomas (incluido espanol), de modo que las preguntas y los pasajes pueden coincidir en idioma sin mantener un reranker por lengua.
-- **Cribado de respuestas en soporte al cliente**: dada una queja y un conjunto de articulos de la base de conocimiento, el modelo coloca primero el articulo mas aplicable y los agentes humanos o el LLM solo reciben los dos primeros.
-- **Filtrado de pruebas de tests automáticos en QA de modelos**: sirve para verificar si una respuesta generada es relevante frente a una consulta y mejorar el reranking de respuestas candidatas antes de presentarlas.
-- **Sistemas de busqueda interno sobre wikis tecnicas**: para consultas como la del ejemplo de la model card ("How long can I keep cooked rice?"), el modelo separa correctamente la respuesta devolviendo 1,28 frente a 0,00 o -0,39 para pasajes no relevantes.
-- **Canalizacion de recuperacion legal o normativa**: consultas en persa, arabe o tailandes junto con documentos traducidos o nativos se pueden puntuar con el mismo modelo, aprovechando la cobertura de idiomas no latinos.
-- **Procesamiento de datos anonimizado sin salida a red**: el tokenizador y el modelo se descargan con `snapshot_download` o `from_pretrained` y se ejecutan en local, lo que encaja con despliegues donde las consultas no pueden salir de la intranet.
+
+- RAG sobre documentos propios: tras una búsqueda vectorial o léxica que recupera 20-50 fragmentos, el reranker puntúa cada fragmento contra la pregunta del usuario y ordena los más relevantes antes de pasarlos al modelo generador, mejorando la precisión de las respuestas en entornos con documentación multilingüe.
+- Motores de búsqueda internos en empresas: integrado en un pipeline de recuperación tras BM25 o embeddings, reordena los candidatos para mostrar los resultados más pertinentes en el idioma del usuario, con ejecución en CPU sin GPU.
+- Atención al cliente multilenguaje: dado que soporta 15 idiomas, se puede usar para ordenar artículos de base de conocimiento según la pregunta del usuario en español, inglés o cualquier idioma cubierto antes de construir la respuesta.
+- Sistemas de preguntas y respuestas sobre Wikipedia o corpus enciclopédicos: es exactamente el escenario de evaluación del modelo (MIRACL, 40 pasajes de Wikipedia por pregunta en 15 idiomas), con nDCG@10 de 0,806.
+- Filtrado de candidatos en pipelines de búsqueda federada: cuando hay decenas de resultados de distintas fuentes y se necesita un orden fiable y rápido, el modelo reordena los pasajes en 1,1 s para 30 párrafos de unas 90 palabras en una CPU de 12 hilos.
+- Integración en aplicaciones web o Node.js sin servidor Python: mediante transformers.js, se puede ejecutar el reranker en el navegador o en el servidor de una aplicación JavaScript para reordenar resultados de búsqueda en un frontend.
+- Deduplicación y priorización de documentos: puntuando múltiples candidatos frente a una consulta, se pueden priorizar los documentos más relacionados y descartar los de puntuación baja antes de un procesamiento posterior.
 
 ## Benchmarks y rendimiento
-Los unicos datos disponibles son los de la model card: evaluacion propia sobre 1.500 preguntas de MIRACL en 15 idiomas, ordenando 40 pasajes de Wikipedia por pregunta, con textos en ingles y un Threadripper PRO 9975WX de 12 hilos (parrafos de ~90 palabras).
 
-| Modelo | Tamano | Calidad (nDCG@10) | Calidad conservada | Tiempo para 30 parrafos |
+| Modelo | Tamaño | Calidad (nDCG@10) | Calidad conservada | Tiempo para 30 párrafos |
 |---|---|---|---|---|
 | Este modelo (INT8 ONNX) | 376 MB | 0,806 | 99,6 % | 1,1 s |
 | Original (PyTorch) | 612 MB | 0,809 | 100 % | 2,8 s |
 | `model_quantized.onnx` de onnx-community | 341 MB | 0,792 | 97,9 % | 1,0 s |
-| `model_yd-q4sf16.onnx` de Younicorn | 209 MB | no disponible | "tambien conserva la calidad" (sin cifra) | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BEIR) en la informacion disponible; los datos anteriores son una evaluacion del propio autor no revisada por terceros. La model card menciona tambien la disponibilidad de un checkpoint de 209 MB de Younicorn con menos perdida de calidad, pero no da cifras.
+- La evaluación se realizó sobre 1.500 preguntas de MIRACL en 15 idiomas, ordenando 40 pasajes de Wikipedia por pregunta en el idioma de la pregunta.
+- El tiempo se midió con textos en inglés en una CPU de 12 hilos (AMD Threadripper PRO 9975WX), con párrafos de aproximadamente 90 palabras.
+- nDCG@10: 1 significa que todos los pasajes correctos están en las primeras posiciones.
+- Existe también `model_yd-q4sf16.onnx` de Younicorn con 209 MB, que también conserva la calidad, pero cuyo tiempo de ejecución es aproximadamente el doble según la model card.
 
 ## Requisitos de hardware
-- VRAM: no aplica en el caso documentado; el modelo esta pensado para CPU (`CPUExecutionProvider`). Tamaño del artefacto: 376 MB, aproximadamente; el modelo cuantizado de 209 MB de Younicorn es una alternativa de menor huella.
-- GPU: al estar en ONNX, puede ejecutarse con los providers CUDA o ROCm de `onnxruntime`, aunque la model card no ofrece mediciones en GPU. Para el checkpoint original en PyTorch se recomendan GPU de 24 GB o mas (A100, H100, RTX 4090) si se procesan lotes grandes; no hay latencias publicadas en GPU.
-- Consumer GPU: no esta documentado; un modelo de ~300 M de parametros en INT8 se puede cargar en cualquier GPU de consumo con al menos 2-4 GB libres, extremo no verificado.
-- Opciones de despliegue: `onnxruntime` en Python; `@huggingface/transformers` (transformers.js) en JavaScript con `dtype: "q8"`; servidores de inferencia compatibles con ONNX Runtime (no se documenta vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput documentados: 1,1 s para 30 pares (12 hilos, CPU AMD Threadripper PRO 9975WX, textos en ingles de ~90 palabras). No se publican cifras de throughput por segundo ni latencias p95.
-- Memoria: el repo completo ocupa 0,4 GB; `numpy`, `onnxruntime`, `tokenizers` y `huggingface_hub` son las unicas dependencias en Python y no requieren PyTorch.
-- Telemetria: el ejemplo incluye `ORT_DISABLE_TELEMETRY=1`; conviene desactivarla en entornos con requisitos de privacidad.
+
+- Inferencia en CPU: el modelo está diseñado para ejecutarse en CPU con `onnxruntime` (CPUExecutionProvider) en Python o con transformers.js en JavaScript. El archivo `model_quantized.onnx` ocupa 376 MB.
+- VRAM estimada: no disponible (el caso principal es ejecución en CPU; no se especifican requisitos de VRAM para GPU).
+- GPU recomendadas: no disponible en la información proporcionada. El modelo usa un provider de CPU por defecto en los ejemplos.
+- Cabe en GPU de consumo: no se dispone de datos explícitos, aunque por tamaño (376 MB) cabría en cualquier GPU consumer; no obstante, no hay benchmarks de GPU publicados en la información disponible.
+- Opciones de despliegue: `onnxruntime` (Python, CPUExecutionProvider) y `@huggingface/transformers` (JavaScript, dtype `q8`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1,1 s para 30 párrafos de aproximadamente 90 palabras en una CPU de 12 hilos (AMD Threadripper PRO 9975WX), frente a 2,8 s del original en PyTorch. No se proporcionan cifras de throughput más allá de esta medición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Calidad publicada | Licencia | Disponibilidad |
+| Modelo | Tamaño | Contexto | Calidad (nDCG@10) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (gte-multilingual-reranker-base INT8 ONNX) | 376 MB (parametros exactos no disponibles) | 512 tokens | nDCG@10 0,806 (test propio del autor, MIRACL 15 idiomas) | Apache 2.0 | Publico en HF, creado el 29-12-2026, 0 descargas |
-| Alibaba-NLP/gte-multilingual-reranker-base (original) | 612 MB | 512 tokens (segun uso en el ejemplo) | nDCG@10 0,809 | Apache 2.0 | Publico en HF |
-| onnx-community/gte-multilingual-reranker-base (`model_quantized.onnx`) | 341 MB | no disponible | nDCG@10 0,792 | Apache 2.0 | Publico en HF |
-| Younicorn/gte-multilingual-reranker-base-ONNX (`model_yd-q4sf16.onnx`) | 209 MB | no disponible | no disponible (el autor afirma que conserva la calidad) | no disponible | Publico en HF |
+| gte-multilingual-reranker-base-onnx-int8 (este) | 376 MB | 512 tokens | 0,806 | Apache 2.0 | Hugging Face (claaat) |
+| Alibaba-NLP/gte-multilingual-reranker-base (original, PyTorch) | 612 MB | 512 tokens | 0,809 | Apache 2.0 | Hugging Face (Alibaba-NLP) |
+| onnx-community/gte-multilingual-reranker-base (`model_quantized.onnx`) | 341 MB | 512 tokens | 0,792 | Apache 2.0 | Hugging Face (onnx-community) |
+| Younicorn/gte-multilingual-reranker-base-ONNX (`model_yd-q4sf16.onnx`) | 209 MB | No disponible | Conserva calidad (según model card) | Apache 2.0 | Hugging Face (Younicorn) |
+
+Comparación resumida:
+- Frente al original en PyTorch: este modelo es 1,6 veces más pequeño (376 MB frente a 612 MB) y 2,5-2,7 veces más rápido en CPU, con una pérdida de calidad del 0,4 % (0,806 frente a 0,809).
+- Frente a la cuantización de onnx-community: este modelo es ligeramente más grande (376 MB frente a 341 MB) y algo más lento (1,1 s frente a 1,0 s), pero conserva más calidad (99,6 % frente a 97,9 %).
+- Frente a la cuantización de Younicorn: es más grande (376 MB frente a 209 MB), pero aproximadamente el doble de rápido según la model card.
 
 ## Limitaciones y advertencias
-- **Repositorio de terceros**: el modelo lo publica el usuario `claaat`, no el equipo de Alibaba-NLP; conviene verificar los pesos antes de usarlos en produccion y, si es posible, reproducir la evaluacion.
-- **Sin validacion comunitaria**: 0 descargas y 0 likes en el momento de la ficha; no hay informes independientes que confirmen las cifras del autor.
-- **Puntuaciones no calibradas**: son logits relativos por consulta; no se pueden comparar entre preguntas distintas ni interpretar como probabilidades. El ejemplo muestra valores de -0,56 a 1,28.
-- **Ventana de 512 tokens**: pares pregunta+documento que la excedan se truncan; documentos largos requieren troceado previo.
-- **Riesgo de alucinacion**: al no generar texto, no alucina contenido, pero puede ordenar mal pasajes cuando la respuesta exige razonamiento multi-salto o el pasaje es muy ambiguo; el reranker no corrige un recall bajo en la fase precedente.
-- **Idiomas**: se han probado los 15 declarados en la model card; otros idiomas no tienen garantia de comportamiento.
-- **Licencia**: Apache 2.0, sin restricciones conocidas para uso comercial, siempre que se conserven avisos y atribuciones; la licencia del modelo base es la misma.
-- **NDCG de referencia**: el 0,806 proviene de una evaluacion propia no revisada; el nDCG@10 no equivale al rendimiento en un dominio concreto (legal, medico, codigo) y deberia medirse por caso.
-- **Correctitud de los ejemplos**: la model card incluye codigo listo para usar, pero fija decisiones (padding con `pad_id=1`, truncado a 512, nombre de salida `logits`) que dependen del archivo `model_quantized.onnx`; cualquier reexportacion puede cambiarlas.
+
+- Es un modelo de reranking, no un modelo generativo: no produce texto, no responde preguntas por sí mismo, no soporta generación de código ni razonamiento.
+- Las puntuaciones de relevancia solo son comparables dentro de una misma consulta; no se deben comparar números entre consultas distintas.
+- Longitud de contexto limitada a 512 tokens; los textos más largos se truncan.
+- Solo evalúa pares consulta-pasaje en el mismo idioma; no está diseñado para búsqueda cross-lingüe entre idiomas distintos.
+- La evaluación se realizó sobre MIRACL/Wikipedia; el rendimiento puede degradarse en dominios muy específicos (documentación técnica, normativa legal, etc.).
+- No se dispone de información sobre sesgos del modelo base en la información proporcionada.
+- Riesgo de alucinación no aplica directamente (no genera texto), pero las puntuaciones pueden ser poco fiables con pasajes ambiguos o muy cortos.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución; no se especifican restricciones adicionales.
+- El modelo tiene un uso muy bajo (34 descargas, 1 like) y es reciente (creado el 29 de diciembre de 2026), por lo que la comunidad y el soporte son limitados.
+- En la model card se menciona `ORT_DISABLE_TELEMETRY = 1` como opción para desactivar la telemetría de ONNX Runtime; no es una advertencia de licencia, pero conviene tenerlo en cuenta en entornos corporativos.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/claaat/gte-multilingual-reranker-base-onnx-int8
-- Modelo base: https://huggingface.co/Alibaba-NLP/gte-multilingual-reranker-base
-- Cuantizacion alternativa de onnx-community: https://huggingface.co/onnx-community/gte-multilingual-reranker-base
-- Cuantizacion alternativa de Younicorn: https://huggingface.co/Younicorn/gte-multilingual-reranker-base-ONNX
-- Paper referenciado en las etiquetas (arXiv:2407.19669): https://arxiv.org/abs/2407.19669
-- Libreria onnxruntime: https://onnxruntime.ai/
-- Transformers.js (proveedor JavaScript): https://huggingface.co/docs/transformers.js
+
+- Hugging Face del modelo: https://huggingface.co/claaat/gte-multilingual-reranker-base-onnx-int8
+- Modelo base (Alibaba-NLP): https://huggingface.co/Alibaba-NLP/gte-multilingual-reranker-base
+- Cuantización alternativa (onnx-community): https://huggingface.co/onnx-community/gte-multilingual-reranker-base
+- Cuantización alternativa (Younicorn): https://huggingface.co/Younicorn/gte-multilingual-reranker-base-ONNX
+- Paper asociado: https://arxiv.org/abs/2407.19669

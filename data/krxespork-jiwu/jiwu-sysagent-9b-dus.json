@@ -21,8 +21,8 @@
     "Taiwan",
     "9B",
     "zh",
-    "base_model:KRxEspork-JiWu/JiWu-SysAgent-4.5b-P-Tuning",
-    "base_model:finetune:KRxEspork-JiWu/JiWu-SysAgent-4.5b-P-Tuning",
+    "base_model:KRxEspork/JiWu-SysAgent-4.5b-P-Tuning",
+    "base_model:finetune:KRxEspork/JiWu-SysAgent-4.5b-P-Tuning",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "KRxEspork/JiWu-SysAgent-9b-DUS",
+  "renamed_at": "2027-01-02T04:37:10.102Z",
   "benchmarks": [],
   "sources": []
 }

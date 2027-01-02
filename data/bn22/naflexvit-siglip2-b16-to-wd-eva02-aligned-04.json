@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "bn22/naflexvit-siglip2-b16-to-wd-eva02-aligned-04",
+  "slug": "bn22-naflexvit-siglip2-b16-to-wd-eva02-aligned-04",
+  "author": "bn22",
+  "url": "https://huggingface.co/bn22/naflexvit-siglip2-b16-to-wd-eva02-aligned-04",
+  "created_at": "2027-01-01T20:55:22.000Z",
+  "updated_at": "2027-01-01T20:55:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-feature-extraction",
+  "library": "timm",
+  "languages": [],
+  "tags": [
+    "timm",
+    "safetensors",
+    "image-feature-extraction",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 92930304,
+  "parameters_human": "92.9M",
+  "storage_bytes": 374667985,
+  "storage_human": "375 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

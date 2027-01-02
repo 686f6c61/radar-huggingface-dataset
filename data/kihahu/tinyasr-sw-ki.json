@@ -1,0 +1,116 @@
+{
+  "schema": 2,
+  "id": "kihahu/tinyasr-sw-ki",
+  "slug": "kihahu-tinyasr-sw-ki",
+  "author": "kihahu",
+  "url": "https://huggingface.co/kihahu/tinyasr-sw-ki",
+  "created_at": "2027-01-02T00:04:30.000Z",
+  "updated_at": "2027-01-02T00:04:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "tinyasr",
+  "languages": [
+    "sw",
+    "ki"
+  ],
+  "tags": [
+    "tinyasr",
+    "zapformer",
+    "tdt",
+    "int4",
+    "qat",
+    "streaming",
+    "on-device",
+    "offline",
+    "wasm",
+    "rust",
+    "swahili",
+    "kiswahili",
+    "kikuyu",
+    "gikuyu",
+    "east-africa",
+    "automatic-speech-recognition",
+    "sw",
+    "ki",
+    "dataset:fsicoli/common_voice_17_0",
+    "dataset:google/fleurs",
+    "dataset:Tonykip/kenyan-swahili-asr-clean",
+    "dataset:MCAA1-MSU/anv_data_ke",
+    "dataset:Professor/kikuyu-speech-data",
+    "base_model:TelegramMessenger/TinyASR",
+    "base_model:finetune:TelegramMessenger/TinyASR",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 42908715,
+  "storage_human": "43 MB",
+  "context_length": null,
+  "base_model": "TelegramMessenger/TinyASR",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS (sw_ke test, 487 clips)",
+      "metric": "Word Error Rate (Normalized, full_context beam=4)",
+      "value": 17.82
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS (sw_ke test, 487 clips)",
+      "metric": "Character Error Rate (Normalized, full_context beam=4)",
+      "value": 7.07
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 17.0 (sw test, 12,253 clips)",
+      "metric": "Word Error Rate (Normalized, full_context beam=4)",
+      "value": 18.68
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 17.0 (sw test, 12,253 clips)",
+      "metric": "Character Error Rate (Normalized, full_context beam=4)",
+      "value": 7.49
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "African Next Voices Kenya (ki test, 4,360 clips, 38 unseen speakers)",
+      "metric": "Word Error Rate (Normalized, full_context beam=4)",
+      "value": 20.49
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "African Next Voices Kenya (ki test, 4,360 clips, 38 unseen speakers)",
+      "metric": "Character Error Rate (Normalized, full_context beam=4)",
+      "value": 4.85
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Gate 1A Kikuyu Held-Out (ki, 200 clips)",
+      "metric": "Word Error Rate (Normalized, full_context beam=4)",
+      "value": 16.23
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Gate 1A Kikuyu Held-Out (ki, 200 clips)",
+      "metric": "Character Error Rate (Normalized, full_context beam=4)",
+      "value": 3.22
+    }
+  ],
+  "sources": []
+}

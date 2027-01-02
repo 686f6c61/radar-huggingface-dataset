@@ -2,87 +2,92 @@
 
 ## Resumen
 
-all-MiniLM-L6-v2-seal es un paquete cifrado en formato `.seal` (contenedor `SEALPKG1`) del modelo de extraccion de embeddings de frases `sentence-transformers/all-MiniLM-L6-v2`, publicado por el proyecto tamperproofai. El modelo subyacente, desarrollado originalmente por Sentence Transformers, produce embeddings de frases de 384 dimensiones y fue entrenado sobre pares de frases para tareas de similitud semantica y recuperacion; el paquete aporta una capa de proteccion criptografica de los pesos en reposo y verificacion de integridad de tipo fail-closed.
+`tamperproofai/all-MiniLM-L6-v2-seal` es un paquete de embeddings para RAG publicado por Tamper Proof AI sobre el checkpoint `sentence-transformers/all-MiniLM-L6-v2`. No aporta un modelo nuevo: es el mismo encoder BERT de 6 capas y 384 dimensiones de salida de MiniLM-L6, pero redistribuido en el formato propietario `SEALPKG1` (`model.sealpkg`, 37 tensores, 90 MB) con los pesos cifrados mediante ChaCha8 en esquema de particiones compartidas (split-share).
 
-La propuesta diferencial no es arquitectonica sino de seguridad: los pesos viajan cifrados en un fichero `model.seal` de 57,09 MiB con entropia aproximada de 8,00 b/B, se protegen mediante verificacion de integridad que bloquea la ejecucion ante manipulacion y emiten un recibo firmado `X-Seal-Receipt` en cada llamada de inferencia, sin requerir enclaves TEE de CPU o GPU. El paquete se sirve con una herramienta `seal serve` compatible con las rutas `/api/*` de Ollama y `/v1/*` de OpenAI (incluida `/v1/embeddings`), lo que permite sustituir un servidor local existente sin cambiar el cliente.
+El objetivo es la proteccion de artefactos de modelos: la integridad se verifica de forma fail-closed (cualquier modificacion de 1 bit en `model.sealpkg` aborta la carga con codigo de salida 3, error `SEAL-E203`) y la evaluacion se realiza dentro de `libseal_plugin` con kernels nativos C++17/Metal/SIMD, sin materializar los pesos en claro en disco ni en RAM de forma masiva. El paquete se publica como demo publica bajo licencia `tamperproof-public-demo`.
 
-Es relevante ahora porque combina un modelo pequeno y probado (22M de parametros, adecuado para CPU, Apple Silicon Metal y CUDA) con un mecanismo de proteccion de artefactos en inferencia local, un escenario habitual en despliegues de embeddings en portatiles y entornos de empresa donde los pesos no deben quedar expuestos en claro. El modelo se publica con licencia Apache 2.0, que hereda del modelo base.
+Su relevancia es acotada: sirve como referencia de como se distribuye un modelo con proteccion criptografica de pesos, pero exige el runtime Seal 0.4.0 (rueda disponible solo para macOS Apple Silicon, `cp310-abi3-macosx_15_0_arm64`) y no es un sustituto directo del checkpoint original en entornos Linux o CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo MiniLM (destilado), encoder para generacion de embeddings; detalles internos no disponibles en la model card |
-| Parametros totales | 22M |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8 (indicado en la model card para el paquete `.seal`) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | Paquete cifrado `SEALPKG1` (`model.seal`, 57,09 MiB, SHA-256 `eae4741390446144803c4489c843cbb983821b2dc13b7c03adc628dbc1887b9a`); libreria de carga: MLX |
+| Arquitectura | BERT (MiniLM-L6, encoder transformer de 6 capas, modelo base `sentence-transformers/all-MiniLM-L6-v2`) |
+| Parametros totales | no disponible en la informacion proporcionada (el checkpoint base MiniLM-L6 tiene ~22,7 M, dato no confirmado en la ficha) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el checkpoint base admite 512 tokens; no confirmado en la ficha) |
+| Tipos de cuantizacion | no disponible; el paquete se distribuye con pesos cifrados en `SEALPKG1`, no en formatos de cuantizacion estandar |
+| Idiomas soportados | no disponibles |
+| Licencia | `tamperproof-public-demo` (campo `license: other`) |
+| Formato de pesos | `SEALPKG1` (`model.sealpkg`, 37 tensores, 90 MB, SHA-256 `fbec958cb09a90885f073b5cee803cf4dcfd5a3dfc983d902a7a2cbeca86afcd`) |
+
+Datos adicionales del paquete: alias corto `minilm-l6` (`hf://tamperproofai/all-MiniLM-L6-v2-seal`), pipeline `feature-extraction`, libreria declarada `mlx`, tamano del repo 0,1 GB, version del formato `0.4.0`.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder Transformer del tipo MiniLM, derivado y afinado desde `sentence-transformers/all-MiniLM-L6-v2`, con 22M de parametros y una salida de embeddings de 384 dimensiones. El paquete distribuido se carga con la libreria MLX y almacena los pesos cifrados en un contenedor propietario `SEALPKG1`, con cuantizacion Q8 y una degradacion declarada de similitud coseno no inferior a 0,999 respecto al modelo original. El packaging anade verificacion de integridad fail-closed y un recibo firmado por inferencia; la ejecucion del servidor requiere pasar el tokenizador de Hugging Face del modelo base mediante el parametro `--hf-tokenizer`.
+La arquitectura subyacente es la del checkpoint base `sentence-transformers/all-MiniLM-L6-v2`, un encoder BERT destilado de 6 capas orientado a generar embeddings de frases. Esta ficha no aporta informacion sobre el entrenamiento original (tokens, composicion del dataset, destilacion, objetivos de similitud contrastiva) ni sobre ajuste posterior por parte de Tamper Proof AI: el autor declara `base_model: sentence-transformers/all-MiniLM-L6-v2` con `base_model:finetune`, pero no detalla que tipo de ajuste se aplico ni con que datos.
 
-No se dispone de informacion detallada en la model card sobre el corpus de entrenamiento del modelo base (numero de tokens, composicion del dataset) ni sobre si se aplico RLHF, DPO u otra etapa de alineamiento; tampoco se documentan innovaciones tecnicas del modelo original mas alla de las propias de MiniLM y del empaquetado cifrado del runtime.
+La innovacion tecnica esta en el empaquetado y la ejecucion, no en el modelo: los 37 tensores se almacenan cifrados con ChaCha8 en split-share con una entropia declarada de `>= 7,99 b/B`, se verifican con AEAD fail-closed antes de ejecutar y se evaluan mediante `libseal_plugin` en kernels nativos C++17, Metal y SIMD, con evaluacion en registros y sin checkpoints en claro en disco. El flujo de uso es `seal.verify("minilm-l6")` para descargar y verificar, y `seal.load(artifact)` para cargar en el plugin.
 
 ## Capacidades
 
-- Extraccion de embeddings de frases con salida de 384 dimensiones (pipeline `feature-extraction`).
-- Soporte de similitud semantica y recuperacion de informacion mediante representaciones vectoriales.
-- Servidor local compatible con la API de Ollama (`/api/*`) y con la API de OpenAI (`/v1/embeddings`, `/v1/completions`, `/v1/chat/completions`, streaming SSE y NDJSON).
-- Integracion con herramientas cliente de Ollama, Open WebUI, AnythingLLM, LM Studio, Jan, Msty, llama-server, LocalAI y KoboldCpp apuntando a la URL base local.
-- Ejecucion en CPU de portatil, Apple Silicon (Metal) y CUDA.
-- Proteccion de artefactos: pesos cifrados en reposo, verificacion de integridad fail-closed y recibo firmado `X-Seal-Receipt` por llamada.
-- Capacidad de generacion de texto: no disponible; el modelo es un encoder de embeddings, no un generador.
+- Extraccion de features y generacion de embeddings de frases para busqueda semantica y recuperacion (pipeline `feature-extraction`).
+- Uso como modelo de embeddings en pipelines RAG, segun la propia descripcion del paquete ("RAG Embeddings").
+- Verificacion criptografica de integridad del artefacto antes de la carga (AEAD fail-closed, error `SEAL-E203`).
+- Ejecucion de la inferencia con pesos cifrados en memoria mediante `libseal_plugin`.
+- Soporte de tool calling / function calling: no disponible (el modelo es un encoder de embeddings, no un modelo generativo).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (no se declara lista de idiomas).
+- Capacidades especiales: proteccion de pesos con cifrado ChaCha8 split-share y evaluacion en registros; no se declaran modos de thinking, vision ni audio.
 
 ## Casos de uso
 
-- Busqueda semantica local en portatil: indexar documentos con embeddings de 384 dimensiones generados por el servidor `seal serve` y recuperar fragmentos por similitud coseno con latencia baja en CPU o Apple Silicon.
-- Sustitucion de un endpoint de embeddings existente: el servidor expone `/v1/embeddings` compatible con OpenAI, de modo que una aplicacion que ya consuma esa ruta puede apuntar a `http://127.0.0.1:11434/v1` sin modificaciones de codigo.
-- Pipeline de RAG en entorno de empresa: usar el paquete cifrado para que los pesos y el modelo no circulen en claro entre equipos, manteniendo verificacion de integridad fail-closed ante manipulacion del fichero.
-- Integracion con Open WebUI o AnythingLLM: configurar `OLLAMA_HOST` hacia el servidor local para dotar a estas interfaces de capacidades de embeddings sin dependencias de servicios externos.
-- Clasificacion y agrupacion de tickets o comentarios: calcular embeddings por lotes y aplicar clustering o comparacion contra prototipos para enrutar soporte o detectar duplicados.
-- Deduplicacion y deteccion de parafrasis: comparar embeddings de pares de frases con umbral de similitud coseno para detectar contenido repetido en corpus internos.
-- Procesado en cliente con requisitos de auditoria: el recibo firmado `X-Seal-Receipt` permite registrar que llamada se ejecuto con un artefacto verificado, util en flujos con trazabilidad exigida.
+- Recuperacion semantica en RAG: el paquete genera embeddings de consultas y documentos para un indice vectorial; es adecuado porque el checkpoint base MiniLM-L6 esta pensado para similitud semantica de frases y el paquete anade verificacion de integridad del artefacto en cada despliegue.
+- Distribucion de modelos a terceros con control de integridad: un equipo entrega `model.sealpkg` a un socio y este ejecuta `seal verify minilm-l6` antes de cargar; cualquier alteracion de 1 bit aborta la carga con `exit_code = 3`, lo que evita ejecutar pesos manipulados.
+- Despliegue en estaciones de trabajo macOS Apple Silicon: el runtime publico 0.4.0 se distribuye como rueda `cp310-abi3-macosx_15_0_arm64` y usa kernels Metal/SIMD, por lo que encaja en flujos locales de prototipado de busqueda semantica en ese hardware.
+- Evaluacion de proteccion de propiedad intelectual de checkpoints: sirve como demo publica del formato `SEALPKG1` para valorar si conviene compilar checkpoints propios con el Tamper Proof Publisher SDK.
+- Duplicado de indexado en pipelines de datos: al no exponer checkpoints en claro en disco, el paquete reduce el riesgo de fuga de pesos durante procesos de indexado masivo en entornos compartidos.
+- Pruebas de cumplimiento y cadena de custodia de artefactos: el SHA-256 publicado del artefacto permite registrar y auditar que version exacta del paquete se cargo en produccion.
+- Busqueda semantica interna sobre documentacion tecnica: el modelo base esta orientado a embeddings de frases cortas y parrafos, y el paquete mantiene ese pipeline con una capa adicional de verificacion en el arranque.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica declarada por el autor es la similitud coseno media del paquete Q8 respecto al modelo base, con valor no inferior a 0,999.
+No se han publicado resultados de benchmarks en la informacion disponible. La ficha del autor solo declara propiedades de seguridad (entropia `>= 7,99 b/B`, 37 tensores protegidos, tamano de 90 MB) y no incluye metricas de calidad de recuperacion (MTEB, nDCG, recall) ni de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete ocupa 57,09 MiB en disco con cuantizacion Q8; el modelo base tiene 22M de parametros, por lo que la inferencia cabe holgadamente en memoria de CPU y en cualquier GPU con espacio libre de unos cientos de MiB.
-- GPU recomendadas: no se especifican modelos concretos; el autor indica compatibilidad con CPU de portatil, Apple Silicon Metal y CUDA.
-- Cabe en GPU de consumo: si, dado el tamano del modelo; no se detalla una lista de tarjetas verificadas.
-- Opciones de despliegue: servidor local `seal serve --seal-file model.seal --port 11434 --hf-tokenizer sentence-transformers/all-MiniLM-L6-v2`, con MLX en Apple Silicon (opcion de puerto 8080 estilo `mlx_lm.server`); interoperabilidad documentada con Ollama, Open WebUI, AnythingLLM, LM Studio, Jan, Msty, llama-server, LocalAI y KoboldCpp.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el artefacto ocupa 90 MB en disco y la evaluacion se hace en registros con pesos cifrados en memoria, sin cifra publicada de consumo.
+- GPU recomendadas: no se declaran GPU CUDA; el runtime publico 0.4.0 esta empaquetado para macOS Apple Silicon (`macosx_15_0_arm64`) y usa kernels Metal, por lo que el hardware objetivo son chips Apple de la serie M.
+- Cabe en GPU consumer: no hay confirmacion para GPU consumer NVIDIA; para Apple Silicon la rueda publicada apunta a equipos con macOS 15 en arm64.
+- Opciones de despliegue: el runtime propietario Seal 0.4.0 (`seal verify`, `seal.load`) con `libseal_plugin`; el paquete declara la libreria `mlx`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el formato `SEALPKG1` no es un formato estandar de pesos.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension del embedding | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| all-MiniLM-L6-v2-seal (este) | 22M | 384 | no disponible | Apache 2.0 | `.seal` cifrado (Q8) | Empaquetado cifrado con verificacion de integridad y recibo firmado; servidor compatible Ollama/OpenAI |
-| sentence-transformers/all-MiniLM-L6-v2 | 22M | 384 | no disponible | Apache 2.0 | safetensors / PyTorch | Modelo base; sin capa de cifrado ni recibo de integridad |
-| Otras variantes MiniLM del catalogo de Sentence Transformers | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada para comparar cifras |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `tamperproofai/all-MiniLM-L6-v2-seal` | no disponible (base MiniLM-L6) | no disponible | `SEALPKG1` cifrado | `tamperproof-public-demo` | HF + runtime Seal 0.4.0 (macOS arm64) |
+| `sentence-transformers/all-MiniLM-L6-v2` | no disponible en esta ficha | no disponible en esta ficha | safetensors / PyTorch | Apache-2.0 segun el checkpoint original (no verificado en esta ficha) | HF, ampliamente soportado |
+| Otros modelos de embeddings de 384 dimensiones | no disponible | no disponible | safetensors, GGUF, ONNX | variable | no disponible |
 
-No se han aportado datos de rendimiento comparados para otros modelos; la comparativa se limita a las caracteristicas documentadas del modelo base y del paquete.
+La comparativa relevante es contra el checkpoint base: misma arquitectura y mismas dimensiones de salida, pero el paquete SEAL anade cifrado y verificacion de integridad a cambio de depender de un runtime propietario y de una plataforma concreta. No se dispone de datos de rendimiento para comparar calidad de embeddings.
 
 ## Limitaciones y advertencias
 
-- El modelo produce embeddings, no texto generado: las rutas de chat y completions del servidor no deben interpretarse como capacidades generativas de este modelo.
-- Sesgos conocidos: no disponible. Al heredar los pesos de `sentence-transformers/all-MiniLM-L6-v2`, los sesgos del modelo base se trasladan al paquete; la model card no documenta evaluaciones de sesgo.
-- Riesgo de alucinacion: no aplica de forma directa en un encoder, pero la similitud semantica puede devolver vecinos espurios si el corpus de indexado no esta bien normalizado.
-- Longitud de contexto e idiomas soportados no disponibles en la informacion proporcionada; no asumir cobertura multilingue sin verificar con el modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con las condiciones habituales de atribucion y aviso; el uso del paquete cifrado y del SDK depende de las condiciones de tamperproof.io, no detalladas en la informacion disponible.
-- La verificacion de integridad es fail-closed: cualquier diferencia de SHA-256 o corrupcion del fichero impedira la carga, lo que exige planificar la distribucion y el respaldo del artefacto en despliegues.
-- El contenedor `SEALPKG1` y la herramienta `seal serve` son propietarios; la portabilidad a otros runtimes como vLLM, llama.cpp o TGI no esta documentada.
-- La licencia y compatibilidad de terceros que consuman el recibo firmado no se especifican en la model card.
+- Dependencia de un runtime propietario: la carga requiere `libseal_plugin` y la rueda Seal 0.4.0 publicada solo para macOS Apple Silicon; en Linux o CUDA no hay instrucciones de despliegue en la informacion disponible.
+- Restricciones de licencia: la licencia es `tamperproof-public-demo` (`license: other`), por lo que no se garantiza uso comercial; hay que revisar los terminos con el autor antes de produccion.
+- Compilar checkpoints propios en `.sealpkg` requiere el Tamper Proof Publisher SDK y contacto con Tamper Proof AI, segun la propia ficha.
+- Riesgo de alucinacion: no aplica de forma directa porque es un modelo de embeddings y no genera texto; el riesgo se traslada a los sistemas RAG que consumen sus vectores.
+- Idiomas: no se declara lista de idiomas soportados, por lo que la cobertura multilingue no esta garantizada.
+- Integridad fail-closed: cualquier modificacion del artefacto impide la carga (error `SEAL-E203`, `exit_code = 3`); hay que prever manejo de errores en pipelines automatizados.
+- Sin benchmarks publicados: no hay evidencia en la ficha de que el reempaquetado preserve exactamente la calidad de recuperacion del checkpoint original.
+- Popularidad y soporte: 0 descargas y 1 like en el momento de la consulta, lo que indica un artefacto de demostracion con poca validacion externa.
+- El contenido de la model card son datos del autor; las afirmaciones de seguridad (`>= 7,99 b/B`, evaluacion en registros) no estan verificadas de forma independiente en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tamperproofai/all-MiniLM-L6-v2-seal
-- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Documentacion: https://tamperproof.io/docs/
-- SDK e integraciones de servidor local: https://tamperproof.io/docs/reference/sdk/
+- Modelo en Hugging Face: https://huggingface.co/tamperproofai/all-MiniLM-L6-v2-seal
+- Checkpoint base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Sitio del autor: https://tamperproof.io
+- Contacto del autor: https://tamperproof.io/contact/
+- Rueda del runtime Seal 0.4.0 (macOS Apple Silicon): https://tamperproof.io/downloads/tamperproof-0.4.0-cp310-abi3-macosx_15_0_arm64.whl

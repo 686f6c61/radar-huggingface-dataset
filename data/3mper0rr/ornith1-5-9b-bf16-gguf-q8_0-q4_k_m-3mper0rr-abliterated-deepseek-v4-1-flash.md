@@ -1,104 +1,103 @@
 # 3MPER0RR/Ornith1.5-9B-BF16-GGUF-Q8_0-Q4_K_M-3MPER0RR-abliterated-DeepSeek-V4.1-Flash
 
 ## Resumen
-Ornith1.5-9B-BF16-GGUF-Q8_0-Q4_K_M-3MPER0RR-abliterated-DeepSeek-V4.1-Flash es un fine-tune de investigación del modelo Ornith 1.5 9B, publicado por el usuario 3MPER0RR. Sobre el checkpoint abliterado del autor, se aplicó un ajuste QLoRA de una época con datos destilados de DeepSeek V4 y DeepSeek V4.1 Flash, orientados a razonamiento general e instrucciones, además de programación competitiva y razonamiento algorítmico. El resultado se fusionó en los pesos base en BF16 y se distribuye también como archivos GGUF listos para inferencia local.
 
-El modelo hereda la base de 9 mil millones de parámetros, con etiquetas que lo asocian a la arquitectura Qwen 3.5 y a una mezcla de atención completa, Gated DeltaNet y proyecciones MLP como objetivos del fine-tuning. El paquete incluye cuantizaciones BF16, Q8_0 y Q4_K_M, y un proyector de visión separado en formato GGUF, por lo que la variante multimodal puede emplearse con el pipeline image-text-to-text. La licencia declarada es Apache 2.0 y el idioma soportado se limita al inglés según los metadatos.
+Ornith1.5-9B-BF16-GGUF-Q8_0-Q4_K_M-3MPER0RR-abliterated-DeepSeek-V4.1-Flash es un ajuste fino del modelo Ornith 1.5 9B (en su variante "abliterated" de 3MPER0RR), especializado en razonamiento general y programación competitiva. Lo publica el usuario 3MPER0RR en Hugging Face y se ha entrenado destilando datos de DeepSeek V4 y DeepSeek V4.1 Flash mediante QLoRA, con posterior fusión en los pesos BF16 base.
 
-Su relevancia es acotada pero interesante para quien experimenta con modelos locales: combina un modelo pequeño con un proyector visual y cuantizaciones listas para consumidores, además de una propuesta explícita de eliminación de rechazos (abliteración) y de razonamiento de cadena de pensamiento. No obstante, el volumen de descargas es bajo y la información publicada es escasa, por lo que debe tratarse como un artefacto de investigación y no como un modelo listo para producción.
+El resultado es un checkpoint autónomo de ~9B parámetros disponible en safetensors BF16 y en varios ficheros GGUF (BF16, Q8_0 y Q4_K_M), además de un proyector visual BF16 que permite su uso en modelos multimodal. El modelo está etiquetado como image-text-to-text y text-generation, soporta plantillas de chat y se distribuye con licencia Apache 2.0, lo que lo hace atractivo para experimentación y despliegue comercial.
 
-## Especificaciones tecnicas
+Es relevante porque combina una longitud de contexto de entrenamiento de 4.096 tokens con datos de razonamiento en cadena (etiquetas think) y programación algorítmica, en un tamaño que puede ejecutarse en GPU de consumo mediante cuantización Q4_K_M (5,291 GiB según la model card).
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; etiquetas indican qwen3_5, con atención completa, Gated DeltaNet y proyecciones MLP mencionadas en el entrenamiento |
-| Parametros totales | No disponible; el nombre indica "9B" pero no hay confirmación verificable |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible en la model card; longitud máxima de secuencia usada en el ajuste: 4.096 tokens |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M en GGUF; BF16 en safetensors |
+| Arquitectura | Transformer con Full Attention, Gated DeltaNet y proyecciones MLP (según la model card); derivada de Ornith 1.5 9B |
+| Parámetros totales | 9B (según nombre del modelo; recuento no verificado) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4.096 tokens (longitud máxima usada durante el ajuste) |
+| Tipos de cuantización | BF16 (16,690 GiB), Q8_0 (8,873 GiB), Q4_K_M (5,291 GiB); proyector visual BF16 (0,858 GiB) |
 | Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16) y GGUF (BF16, Q8_0, Q4_K_M); proyector de visión GGUF aparte |
-
-Detalle de archivos GGUF publicados en la model card:
-
-| Archivo | Cuantizacion | Tamano |
-|---|---|---:|
-| `Ornith1.5-9B-3MPER0RR-BF16.gguf` | BF16 | 16,690 GiB |
-| `Ornith1.5-9B-3MPER0RR-Q4_K_M.gguf` | Q4_K_M | 5,291 GiB |
-| `Ornith1.5-9B-3MPER0RR-Q8_0.gguf` | Q8_0 | 8,873 GiB |
-| `mmproj-Ornith1.5-9B-BF16.gguf` | BF16 (proyector de visión) | 0,858 GiB |
-
-El tamaño total del repositorio es de 52,9 GB.
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16) y GGUF (BF16, Q8_0, Q4_K_M) |
 
 ## Arquitectura y entrenamiento
-El modelo parte del checkpoint base `3MPER0RR/Ornith1.5-9B-3MPER0RR-abliterated`, a su vez derivado de Ornith 1.5 9B. La model card cita arquitectura Qwen 3.5 y una configuración de atención híbrida: atención completa, mecanismo Gated DeltaNet y proyecciones MLP. No se detallan capas, cabezas, vocabulario ni dimensiones internas. Existe además un proyector de visión en GGUF, aunque el detalle del componente visual no se especifica.
 
-El ajuste supervisado se realizó con QLoRA de una sola época, rango 16, alpha 32, tasa de aprendizaje 1e-4 y batch efectivo de 8, con longitud máxima de secuencia de 4.096 tokens. Se usaron 13.721 muestras (13.035 de entrenamiento y 686 de validación) provenientes de dos sitios: DeepSeek-V4-Distill-8000x (razonamiento general) y DeepSeek-V4.1-Flash-Nemotron-Competitive-Coding-Distill (programación competitiva). Los conjuntos destilan respectivamente de DeepSeek-V4-Flash y DeepSeek-V4.1-Flash-1017. El adaptador se fusionó en los pesos BF16 base, produciendo un checkpoint autónomo. No se informa de RLHF, DPO ni de técnicas como decodificación especulativa, attention linear o variantes de thinking mode, salvo las etiquetas de razonamiento y chain-of-thought.
+El modelo parte de Ornith 1.5 9B, en concreto su versión "abliterated" de 3MPER0RR. La model card indica que el ajuste se aplicó sobre los bloques de Full Attention, Gated DeltaNet y las proyecciones MLP, lo que sugiere una arquitectura híbrida combinando atención tradicional con capas SSM/recurrentes del tipo Gated DeltaNet. El ajuste se hizo con QLoRA (rango 16, alfa 32, tasa de aprendizaje 1e-4, tamaño de batch efectivo 8, una época) y después se fusionó el adaptador en los pesos BF16 originales para obtener un modelo autónomo.
+
+El entrenamiento usó 13.721 muestras (13.035 de entrenamiento y 686 de validación) procedentes de dos datasets: `Jackrong/DeepSeek-V4-Distill-8000x` (razonamiento general e instrucciones) y `Jackrong/DeepSeek-V4.1-Flash-Nemotron-Competitive-Coding-Distill` (programación competitiva y razonamiento algorítmico). Los datos de programación competitiva provienen a su vez de DeepMind CodeContests (3.335 muestras) y Open-R1 Codeforces (2.760 muestras). La cadena de destilación incluye profesores como DeepSeek-V4-Flash y DeepSeek-V4.1-Flash-1017. No se indica si hubo RLHF o DPO en esta fase.
 
 ## Capacidades
-- Generación de texto conversacional en inglés con plantilla de chat compatible con Hugging Face.
-- Razonamiento general y seguimiento de instrucciones a partir del conjunto DeepSeek-V4-Distill-8000x.
-- Programación competitiva y resolución de problemas algorítmicos, con razonamiento de cadena de pensamiento por fines de ajuste.
-- Capacidad multimodal declarada por las etiquetas image-text-to-text y el proyector de visión GGUF, aunque no se detallan tareas concretas ni se muestran ejemplos de uso.
-- Fine-tuning orientado a comportamiento sin rechazos (abliterado), lo que modifica la política de negativa habitual del modelo base.
-- Soporte de tool calling y agentes multi-paso: no confirmado en la model card.
-- Idiomas: únicamente inglés en los metadatos.
+
+- Generación de texto en inglés con plantilla de chat conversacional.
+- Razonamiento con cadenas de pensamiento (etiquetas think, según los tags del modelo).
+- Programación y programación competitiva (algoritmia, resolución de problemas de Codeforces/CodeContests).
+- Instrucciones generales y seguimiento de prompts (por el dataset de destilación general).
+- Procesamiento multimodal image-text-to-text: incluye un fichero `mmproj` BF16 de proyector visual, aunque la model card no detalla la resolución ni el alcance de la visión.
+- Compatible con endpoints y plantillas de `transformers` (`AutoTokenizer`, `AutoModelForCausalLM`, `apply_chat_template`, `attn_implementation="sdpa"`).
+- No se documenta tool calling o function calling de forma explícita.
+- No se documentan capacidades de agentes multi-paso ni uso de audio.
 
 ## Casos de uso
-- Investigación de seguridad y alineación: comparar el comportamiento del checkpoint abliterado frente a la versión original para evaluar cómo cambia la propensión a rechazar peticiones en tareas sensibles.
-- Asistencia de programación competitiva en local: generar soluciones y explicaciones algorítmicas para problemas tipo Codeforces o CodeContests, aprovechando el entrenamiento con datos Nemotron de programación competitiva.
-- Entorno de estudio de fine-tuning QLoRA: usar la configuración publicada (rango 16, alpha 32, 4.096 tokens) como plantilla replicable en equipos con una sola GPU.
-- Despliegue con llama.cpp o Ollama: distribuir Q4_K_M (5,291 GiB) en estaciones de trabajo con GPU de consumo para prototipos de texto sin necesidad de infraestructura en nube.
-- Pruebas de pipelines multimodales: emplear el proyector `mmproj` con clientes GGUF que lo admitan para experimentar con entradas de imagen junto al LLM.
-- Evaluación comparativa de destilados: medir cuánto aporta el ajuste con DeepSeek V4 frente al Ornith 1.5 9B base en razonamiento, ejecutando pruebas controladas en inglés.
-- Aprendizaje en investigación educativa: analizar la calidad de destilados sintéticos en un modelo de 9B y su efecto sobre el seguimiento de instrucciones.
+
+- Razonamiento algorítmico y programación competitiva: útil para resolver problemas de algoritmos y estructuras de datos en estilo Codeforces, gracias a los datasets de destilación específicos sobre CodeContests y Open-R1 Codeforces.
+- Asistente de código en editores locales: al caber en Q4_K_M en 5,291 GiB, puede servir como autocompletado y explicación de código en entornos con GPU de consumo.
+- Generación de explicaciones paso a paso: entrenado con cadenas de pensamiento, es adecuado para tutores técnicos que muestran el razonamiento antes de la respuesta.
+- Investigación y experimentación sobre modelos "abliterated": proporciona una variante sin rechazos sistemáticos (abliterated) para estudios de seguridad, sesgos y comportamiento.
+- Evaluación multimodal básica: gracias al proyector visual BF16, se pueden hacer pruebas de descripción de imagen o preguntas sobre imágenes en investigación.
+- Despliegue en entornos con VRAM limitada: la versión Q4_K_M permite servir el modelo en una única GPU de 8 GiB en formato GGUF.
+- Ajuste posterior (fine-tuning) sobre dominio propio: al ser Apache 2.0 y disponible en safetensors BF16, se puede reentrenar fácilmente con técnicas LoRA.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- A partir de los tamaños de archivo GGUF publicados: BF16 de 16,690 GiB; Q8_0 de 8,873 GiB; Q4_K_M de 5,291 GiB. La model card advierte que el recuento de parámetros no está verificado, por lo que no deben extrapolarse tamaños de VRAM de ahí.
-- VRAM mínima práctica estimada según formato: Q4_K_M requiere alrededor de 5,3 GiB solo de pesos, más overhead de contexto y KV cache; Q8_0, unos 8,9 GiB; BF16, unos 16,7 GiB. El proyector de visión añade 0,858 GiB.
-- GPUs recomendadas: BF16 en A100/H100 o GPUs consumer con al menos 24 GiB (RTX 4090); Q8_0 y Q4_K_M caben en tarjetas de 8-12 GiB según el contexto.
-- Despliegue: llama.cpp y clientes GGUF (por ejemplo, Ollama) para los archivos GGUF; Transformers con `dtype=torch.bfloat16` y `attn_implementation="sdpa"` para los safetensors. No se documenta compatibilidad con vLLM ni TGI; conviene validarla antes de asumirla.
-- Latencia y throughput: no disponibles.
-- El repositorio incluye además un yolov5n legaloide listo para `ollama create` en flujo interno, aunque esto último puede variar según el cliente elegido. No es un dato del modelo.
+
+- VRAM estimada para inferencia (según tamaño de pesos indicado en la model card):
+  - BF16 (~16,690 GiB de fichero): requiere al menos ~18-20 GiB de VRAM en GPU o carga en CPU/offload.
+  - Q8_0 (~8,873 GiB): encaja en GPUs de 12 GiB (p. ej. RTX 3060 12GB, RTX 4070).
+  - Q4_K_M (~5,291 GiB): encaja en GPUs de 8 GiB (p. ej. RTX 3070, RTX 4060) y en GPUs de 6-8 GiB con margen justo.
+  - Proyector visual BF16 (~0,858 GiB): añade ~1 GiB extra en modos multimodales.
+- GPU recomendadas: A100/H100/L40S para BF16 en producción; RTX 4090/3090 para BF16 con offload parcial; RTX 4070 o 3060 12GB para Q8_0; RTX 4060/3070 para Q4_K_M.
+- Cabe en GPU de consumo, especialmente en cuantización Q4_K_M y Q8_0.
+- Opciones de despliegue: `transformers` (según el ejemplo de la model card), llama.cpp y Ollama para los ficheros GGUF; vLLM y TGI son compatibles con modelos basados en arquitecturas estándar en safetensors, aunque no se documenta su soporte explícito para esta arquitectura híbrida.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Ornith1.5-9B-3MPER0RR (este) | Ornith 1.5 9B original | Modelos ~9B tipo Qwen 2.5 7B / 14B |
-|---|---|---|---|
-| Parametros | 9B (nombre) | 9B | 7B / 14B |
-| Contexto | no disponible (ajuste sobre 4.096) | no disponible | 32K+, segun familia |
-| Entrenamiento | QLoRA con destilados DeepSeek V4 / V4.1 | datos del autor original | preentrenamiento masivo + post-training |
-| Licencia | Apache 2.0 | no disponible | variable (Apache 2.0 en algunas versiones) |
-| Distribucion | safetensors + BF16 / Q8_0 / Q4_K_M GGUF | safetensors | amplia gama de GGUF |
-| Forro multimodal | proyector separado | no disponible | algunas variantes con visión |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ornith 1.5 9B (base) | 9B | no disponible | no disponible | no disponible en esta ficha | Hugging Face (ornith-ai) |
+| DeepSeek-V4-Flash (profesor) | no disponible | no disponible | no disponible | no disponible | Hugging Face (deepseek-ai) |
+| DeepSeek-V4.1-Flash-1017 (profesor) | no disponible | no disponible | no disponible | no disponible | Hugging Face (deepseek-ai) |
+| Este modelo (fino ajustado) | 9B | 4.096 tokens (entrenamiento) | Sin benchmarks publicados | Apache-2.0 | Hugging Face (3MPER0RR) |
 
-Faltan datos verificables de Ornith 1.5 9B (contexto, benchmarks, licencia) y de la mayoría de modelos de 9B comparables dentro de la información disponible; la comparativa se limita a lo declarado en la model card y las etiquetas. Las alternativas con mejor documentación y comunidad incluyen otros checkpoints de 9B abiertos, pero sus parámetros y resultados no forman parte de la información aportada.
+No se dispone de datos de rendimiento comparado en la información proporcionada.
 
 ## Limitaciones y advertencias
-- La abliteración elimina o reduce el comportamiento de rechazo en temas sensibles; es esperable un aumento de respuestas problemáticas o sesgadas y un respeto menor de las políticas de contenido. Úselo con precaución en entornos compartidos.
-- Riesgo de alucinación en razonamiento y código: no se ofrecen evaluaciones de fiabilidad y el volumen de descargas es cumplido al minimizar datos de uso.
-- El idioma esperado es solo inglés; el comportamiento en castellano no está garantizado ni evaluado.
-- La longitud de contexto real no se declara; aunque el entrenamiento usó 4.096 tokens, no debe asumirse una ventana mayor sin pruebas.
-- Aviso de investigación: el autor incluye un `Disclaimer.md` y los resultados deben validarse antes de llevarse a producción.
-- Licencia Apache 2.0 declarada; verifique las licencias de los datasets (MIT, CC-BY-SA-4.0, Apache 2.0) si redistribuye derivados o los usa comercialmente.
-- La composición del dataset incluye material derivado de varias cadenas de destilación; la trazabilidad completa no está auditada en la información disponible.
+
+- Riesgo de alucinación heredado del ajuste por destilación sobre datos sintéticos de DeepSeek V4/4.1: no hay evaluación pública de factualidad.
+- Modelo "abliterated": se ha eliminado la tendencia a rechazar peticiones, lo que aumenta el riesgo de generar contenido sensible o inapropiado en producción. Debe aplicarse filtrado y moderación externos.
+- Solo soporta inglés (tag `language: en`), sin garantía de calidad en otros idiomas.
+- El contexto efectivo de entrenamiento es de 4.096 tokens; se desconoce la longitud nativa del modelo base y su comportamiento más allá de ese límite.
+- La model card es escasa: no hay resultados de benchmarks, no se documenta el uso de herramientas (tool calling) ni el alcance real de las capacidades multimodales pese al fichero `mmproj`.
+- El recuento de parámetros (9B) proviene del nombre del modelo y no está verificado.
+- Aunque la licencia es Apache-2.0, algunos datasets de entrenamiento tienen licencias propias (MIT, CC-BY-SA-4.0); el uso comercial derivado debería revisar las condiciones de atribución de las fuentes.
+- No se documenta el impacto ambiental ni la duración del entrenamiento.
+- La ficha incluye un enlace a un fichero `Disclaimer.md` con avisos adicionales de uso, no documentados aquí.
 
 ## Enlaces
-- Página del modelo en Hugging Face: https://huggingface.co/3MPER0RR/Ornith1.5-9B-BF16-GGUF-Q8_0-Q4_K_M-3MPER0RR-abliterated-DeepSeek-V4.1-Flash
-- Modelo base en Hugging Face: https://huggingface.co/3MPER0RR/Ornith1.5-9B-3MPER0RR-abliterated
-- Ornith 1.5 9B original: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Dataset DeepSeek-V4-Distill-8000x: https://huggingface.co/datasets/Jackrong/DeepSeek-V4-Distill-8000x
-- Dataset DeepSeek-V4.1-Flash-Nemotron-Competitive-Coding-Distill: https://huggingface.co/datasets/Jackrong/DeepSeek-V4.1-Flash-Nemotron-Competitive-Coding-Distill
-- Fuente original de prompts GLM-5.1-Reasoning-1M-Cleaned: https://huggingface.co/datasets/Jackrong/GLM-5.1-Reasoning-1M-Cleaned
-- Dataset GLM-5.1-1000000x: https://huggingface.co/datasets/Kassadin88/GLM-5.1-1000000x
-- Dataset KIMI-K2.5-1000000x: https://huggingface.co/datasets/ianncity/KIMI-K2.5-1000000x
-- Modelo deepseek-ai/DeepSeek-V4-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash
-- Modelo deepseek-ai/DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Dataset NVIDIA Nemotron-RL-coding-competitive_coding: https://huggingface.co/datasets/nvidia/Nemotron-RL-coding-competitive_coding
+
+- Modelo en Hugging Face: https://huggingface.co/3MPER0RR/Ornith1.5-9B-BF16-GGUF-Q8_0-Q4_K_M-3MPER0RR-abliterated-DeepSeek-V4.1-Flash
+- Repositorio del checkpoint safetensors: https://huggingface.co/3MPER0RR/Ornith1.5-9B-3MPER0RR-abliterated-DeepSeek-V4.1-Flash
+- Modelo base (abliterated): https://huggingface.co/3MPER0RR/Ornith1.5-9B-3MPER0RR-abliterated
+- Modelo original Ornith 1.5 9B: https://huggingface.co/ornith-ai/Ornith-1.5-9B
+- Dataset de razonamiento general: https://huggingface.co/datasets/Jackrong/DeepSeek-V4-Distill-8000x
+- Dataset de programación competitiva: https://huggingface.co/datasets/Jackrong/DeepSeek-V4.1-Flash-Nemotron-Competitive-Coding-Distill
+- Dataset Nemotron-RL coding competitive: https://huggingface.co/datasets/nvidia/Nemotron-RL-coding-competitive_coding
 - Dataset DeepMind CodeContests: https://huggingface.co/datasets/deepmind/code_contests
 - Dataset Open-R1 Codeforces: https://huggingface.co/datasets/open-r1/codeforces
-- Aviso legal del modelo: https://huggingface.co/3MPER0RR/Ornith1.5-9B-BF16-GGUF-Q8_0-Q4_K_M-3MPER0RR-abliterated-DeepSeek-V4.1-Flash/blob/main/Disclaimer.md
+- Profesor DeepSeek-V4-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash
+- Profesor DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Aviso legal del autor: https://huggingface.co/3MPER0RR/Ornith1.5-9B-BF16-GGUF-Q8_0-Q4_K_M-3MPER0RR-abliterated-DeepSeek-V4.1-Flash/blob/main/Disclaimer.md

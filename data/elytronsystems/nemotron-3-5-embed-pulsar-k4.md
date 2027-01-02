@@ -2,117 +2,115 @@
 
 ## Resumen
 
-Nemotron-3.5-Embed-pulsar-k4 es un contenedor de inferencia listo para servir publicado por ElytronSystems que empaqueta el tronco de texto del modelo de embeddings nvidia/Nemotron-3.5-Embed-8B-BF16, cuantizado a EXL3 de 4.0 bits por peso (bpw) y repackado byte a byte en el formato del motor propio pulsar. El resultado es un modelo de extraccion de caracteristicas (feature-extraction) orientado a recuperacion densa y generacion aumentada por recuperacion (RAG), con 7.950 millones de parametros efectivos en el contenedor (frente a los 8.380 millones del modelo original, ya que se excluyen el torre de vision y el proyector multimodal) y vectores de salida de 4096 dimensiones normalizados a longitud unitaria.
+Nemotron-3.5-Embed-pulsar-k4 es un contenedor listo para servir del modelo de embeddings nvidia/Nemotron-3.5-Embed-8B-BF16, preparado por ElytronSystems para su motor de inferencia pulsar. El tronco de texto (lineales de atencion y MLP) esta cuantizado en EXL3 a 4.0 bits por peso (bpw) con codigo `mul1` de exllamav3 1.7.6, mientras que el tower de vision, el proyector multimodal, los embeddings de tokens y las normalizaciones se mantienen en BF16 tal como los distribuye NVIDIA. El resultado ocupa 5.7 GB en disco y se ejecuta en GPUs Turing (probado en Quadro RTX 5000, sm_75).
 
-La relevancia de esta publicacion es practica: permite ejecutar un embedder de 8B en GPUs de gama profesional antigua, concretamente arquitecturas Turing (sm_75) como la Quadro RTX 5000, donde el modelo original en BF16 no cabria con holgura. El contenedor ocupa 4.5 GB en disco y consume unos 5.7 GB de memoria de GPU, y el autor lo ejecuta junto a otros dos contenedores (Rerank-8B y Parse) dentro de un unico proceso pulsar que suma 12.6 GB de los 16 GB de la tarjeta.
+El modelo resuelve tareas de retrieval denso y extraccion de caracteristicas (pipeline `feature-extraction`) con soporte de entradas multimodales: los pasajes pueden ser texto, imagen o imagen con texto, mientras que las consultas son solo texto. Genera vectores de 4096 dimensiones normalizados a longitud unitaria, con un contexto de hasta 32.768 tokens por entrada. Es relevante porque permite desplegar un modelo de embeddings de 8B en GPUs de gama de consumo o profesional antigua (Turing), donde la version BF16 no cabria en memoria.
 
-El modelo base es propiedad de NVIDIA, presentado publicamente el 21 de octubre de 2026 dentro de la coleccion Nemotron Retriever, y deriva a su vez de Ministral-3-8B-Instruct-2512 (Apache-2.0). La ventana de contexto declarada para cada entrada es de 16.384 tokens. La licencia del contenedor es OpenMDW-1.1, la misma que aplica NVIDIA a su modelo.
+El contenedor se actualizo el 30 de diciembre de 2026 con una recalibracion bidireccional (lectura en ambos sentidos, como procesa el propio modelo) tras una version calibrada solo de izquierda a derecha. Requiere pulsar v0.5.9-beta.3 o posterior (y v0.5.9-beta.14 o posterior para aprovechar los 32.768 tokens de contexto completos en lugar de 16.384).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Mistral3) adaptado a embeddings; tronco de texto, sin torre de vision |
-| Parametros totales | 7.950 millones en el contenedor (8.380 millones en el modelo NVIDIA original) |
+| Arquitectura | Transformer decoder multimodal (embedding encoder) sobre base Ministral-3-8B-Instruct-2512; auto-detectado como `mistral3` |
+| Parametros totales | 8.380M (8.38B reales); metadatos del Hub: 4.678.961.152 (EXL3 cuenta bytes empaquetados como parametros) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 tokens por entrada |
-| Tipos de cuantizacion | EXL3 4.0 bpw en los lineales del decoder; embeddings de tokens y normas en BF16 |
+| Longitud de contexto | 32.768 tokens (16.384 con pulsar anterior a v0.5.9-beta.14) |
+| Tipos de cuantizacion | EXL3 4.0 bpw (lineales de atencion y MLP); BF16 (embedding, norms, vision tower, proyector); calificado como 8-bit en tags |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (modelo base Apache-2.0, Ministral-3-8B-Instruct-2512) |
-| Formato de pesos | safetensors dentro del contenedor pulsar (EXL3 repackado); tamano de repo 4.8 GB |
-| Dimension del embedding | 4096 floats, longitud unitaria (L2) |
-| Pooling | media sobre los tokens de entrada, seguida de normalizacion L2 |
-| Prefijos de rol | `query` para preguntas, `passage` para documentos (gestionados por el servidor) |
-| Motor de inferencia | pulsar (rama `dev`, commit `5139ba62` o posterior) |
-| Hardware validado | Turing (sm_75), Quadro RTX 5000 |
+| Licencia | OpenMDW-1.1 (modelo base derivado de Ministral-3-8B-Instruct-2512, Apache-2.0) |
+| Formato de pesos | safetensors (contenedor pulsar) |
+| Dimension del embedding | 4096 floats, L2 normalizados |
+| Pooling | media sobre tokens de entrada + normalizacion L2 |
+| Motor requerido | pulsar v0.5.9-beta.3+ (beta.14+ para contexto completo) |
+| Tamano en disco | 5.7 GB (repo en Hub: 16.1 GB) |
+| Revisiones | `b1f23f96fa8db77c5137e60d949a564cf31ce814` (text-only previo), `dab09ba5` (calibracion anterior) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder de la familia Mistral3 (segun el tag de Hugging Face) reconvertido por NVIDIA en un encoder de embeddings: el contenedor conserva los lineales de atencion (q/k/v/o) y de MLP (gate/up/down) cuantizados a EXL3 4.0 bpw, mientras que el embedding de tokens y las normas se mantienen en BF16 tal como los distribuye NVIDIA. La cabeza de salida no es generativa: se aplica pooling por media sobre los tokens de entrada y despues normalizacion L2, produciendo un vector de 4096 dimensiones. El autor elimina explicitamente la torre de vision y el proyector multimodal, de modo que esta variante es solo de texto.
+El contenedor parte de nvidia/Nemotron-3.5-Embed-8B-BF16, un modelo de embeddings multimodal derivado de Ministral-3-8B-Instruct-2512. El tronco de texto es un transformer decoder cuyos lineales (q/k/v/o de atencion y gate/up/down del MLP) se han cuantizado a EXL3 4.0 bpw mediante exllamav3 1.7.6 con codebook `mul1`, y se han reempaquetado byte a byte en el formato de contenedor de pulsar. La torre de vision y el proyector multimodal se conservan en BF16 sin cambios respecto al original; igualmente se mantienen en BF16 los embeddings de tokens y las normalizaciones. El pooling es media sobre los tokens de entrada seguida de normalizacion L2, identico al original.
 
-La cuantizacion se realizo con exllamav3 1.6.4 usando 250 filas de calibracion de 2048 tokens y codebook `mul1`; los pesos resultantes se repackaron byte a byte en el contenedor de pulsar y se acompanan de un fichero `SHA256SUMS` que cubre todos los ficheros. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si NVIDIA aplico RLHF o DPO en la construccion del modelo base; la model card del contenedor no los detalla. La innovacion tecnica destacable no esta en el entrenamiento sino en el despliegue: un embedder de 8B servido en Turing con perdida de calidad medida de 0.9926 de coseno frente al BF16 original.
+La calibracion se realizo tras exllamav3 1.7.6 usando estadisticas recogidas con el codigo propio de NVIDIA sobre texto publico en el formato de entrada del modelo, y de forma bidireccional (el modelo lee la entrada en ambos sentidos). No hay informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO. La actualizacion del 30 de diciembre de 2026 sustituye la calibracion direccional anterior y produce vectores mas cercanos al original (coseno medio 0.9957 frente a 0.9953), aunque no intercambiables con los de la revision anterior.
 
 ## Capacidades
 
-- Generacion de embeddings densos de texto para recuperacion semantica y busqueda neuronal.
-- Soporte de roles asimetricos `query` / `passage` mediante el campo `input_type` de la API, con el prefijo de rol escrito automaticamente por el servidor.
-- Entradas de hasta 16.384 tokens; la opcion `"truncate": "END"` conserva los primeros 16.384 tokens en lugar de rechazar la peticion.
-- Salida en dos formatos: array de floats o `base64` con floats f32 little-endian.
-- API compatible con la forma de OpenAI (`POST /v1/embeddings`) mas la extension `input_type` de NVIDIA NIM.
-- Capacidad multimodal (texto e imagen) en el modelo NVIDIA original, no incluida en este contenedor.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible (es un modelo de embeddings, no generativo).
-- Capacidades multilingues: no disponible (no se declaran idiomas soportados).
+- Generacion de embeddings densos de 4096 dimensiones normalizados a longitud unitaria.
+- Retrieval de documentos: modo `query` para preguntas y modo `passage` para documentos, con prefijos de rol gestionados por el servidor.
+- Entradas multimodales: los pasajes pueden ser imagen (PNG o JPEG en base64 inline, una por pasaje, hasta 128 por peticion), texto o imagen con texto; las consultas son solo texto.
+- Contexto de hasta 32.768 tokens por entrada (16.384 con versiones de pulsar anteriores a v0.5.9-beta.14); opcion `"truncate": "END"` para conservar el inicio de entradas mas largas.
+- Compatibilidad con la forma de la API de OpenAI para `/v1/embeddings` y con el campo `input_type` de NVIDIA NIM.
+- Salida de embeddings en float32 por defecto o en base64 little-endian f32 mediante `"encoding_format": "base64"`.
+- Opcion `--no-vision` para cargar el modelo sin torre de vision.
+- No se documentan capacidades de generacion de texto, tool calling, razonamiento multi-paso ni agentes; es un modelo exclusivamente de embeddings.
 
 ## Casos de uso
 
-- Recuperacion densa en RAG corporativo: el autor reporta hit@1 de 0.909 y MRR de 0.955 sobre 22 preguntas y 744 fragmentos de sus propios documentos, por delante del modelo original en fp16 (0.864 y 0.932), lo que lo hace adecuado como primer recuperador en pipelines de pregunta-respuesta sobre documentacion interna.
-- Despliegue en hardware Turing heredado: con 5.7 GB de VRAM cabe en una Quadro RTX 5000 y permite montar un stack completo de recuperacion (embedder, reranker y parser) en 12.6 GB de los 16 GB de la tarjeta, sin renovar GPU.
-- Busqueda semantica sobre documentos largos: la ventana de 16.384 tokens permite indexar fragmentos extensos sin troceado agresivo, con truncado controlado mediante `"truncate": "END"`.
-- Servicio de embeddings autohospedado: la API compatible con OpenAI permite sustituir proveedores externos en aplicaciones existentes cambiando unicamente la URL base y el nombre del modelo.
-- Reranking en dos etapas: combinado con Nemotron-3.5-Rerank-pulsar-k4 en el mismo proceso pulsar, se puede construir un pipeline recuperar-y-reordenar con un solo servidor y una sola carga de modelo en memoria.
-- Indexacion por lotes a gran escala: con aproximadamente 1.100 tokens/s en batching sobre una RTX 5000 limitada a 125 W, es viable reindexar corpus de decenas de millones de tokens en horas, no en dias.
-- Filtrado y deduplicacion de corpus: los vectores unitarios de 4096 dimensiones permiten calcular similitud coseno directamente y detectar documentos casi duplicados antes de entrenar o publicar.
+- Busqueda semantica en corpus documentales: indexar pasajes en texto con `input_type: passage` y consultar con `input_type: query`; el contexto de 32.768 tokens permite indexar documentos largos sin troceado agresivo, y la cuantizacion EXL3 reduce el coste de memoria en el servidor de busqueda.
+- Recuperacion aumentada por generacion (RAG): servir embeddings de consulta y de fragmentos desde un unico endpoint compatible con OpenAI, lo que permite sustituir modelos de embeddings de menor calidad en pipelines existentes sin cambiar el cliente.
+- Busqueda multimodal en documentacion tecnica: indexar figuras (curvas de derating, esquemas) junto a su pie de texto como un mismo pasaje con imagen y texto, y recuperarlas mediante consultas textuales, lo que cubre casos como manuales de ingenieria o articulos cientificos.
+- Deduplicacion y agrupacion semantica de documentos: calcular embeddings de documentos completos y detectar duplicados o clusters por similitud de coseno; el despliegue en Turing permite procesar lotes en GPUs ya presentes en el centro de datos.
+- Clasificacion y enrutado de tickets: generar embeddings de consultas y comparar con prototipos de categorias para asignar incidencias a colas de soporte; el modo `query`/`passage` del servidor evita que el cliente tenga que gestionar los prefijos de rol.
+- Verificacion de calidad de cuantizacion en produccion: usar los vectores del contenedor como referencia frente a una ejecucion BF16 del original para medir deriva por coseno en documentos propios, aprovechando que el contenedor reproduce los vectores de NVIDIA con coseno medio 0.99998.
+- Recuperacion sobre corpus con requisitos de baja latencia en GPU de consumo: con around 1.100 tokens/s en batch sobre una RTX 5000 limitada a 125 W, sirve para volumenes moderados de consulta sin depender de A100/H100.
 
 ## Benchmarks y rendimiento
 
-Calidad medida por el autor sobre 31 entradas fijas (consultas y pasajes de 5 a 5.100 tokens):
+Text, frente al modelo original en fp16 ejecutando el codigo de NVIDIA, sobre 1.505 entradas de documentos propios (744 pasajes y 761 consultas, ninguna usada en calibracion):
 
-| Comparacion | Peor coseno | Top-1 retrieval |
+| Pesos | Coseno medio | Peor coseno |
 |---|---|---|
-| Mismos pesos EXL3 en f32 sobre CPU | 0.99996 | 6 / 6 |
-| Modelo BF16 original en f32 | 0.9926 | 6 / 6 |
+| Este contenedor | 0.9957 | 0.981 |
+| Version anterior (antes de 2026-12-30) | 0.9953 | 0.978 |
 
-Recuperacion densa sobre documentos propios (22 preguntas, 744 fragmentos):
+Los vectores generados por pulsar coincidieron con los pesos de NVIDIA ejecutados con su codigo con un coseno medio de 0.99998.
 
-| Embedder | hit@1 | hit@3 | MRR |
-|---|---|---|---|
-| Nemotron Embed-8B original fp16 | 0.864 | 1.000 | 0.932 |
-| Nemotron Embed-8B EXL3 4.0 bpw (este contenedor) | 0.909 | 1.000 | 0.955 |
+Busqueda densa sobre los mismos 744 pasajes, solo recuperacion densa:
 
-Rendimiento: aproximadamente 1.100 tokens/s en batching sobre una RTX 5000 limitada a 125 W. El autor advierte que el conjunto de 22 preguntas es pequeno y que la diferencia entre ambas filas equivale a una sola pregunta. No se han publicado resultados de benchmarks estandar (MMLU, MTEB u otros) en la informacion disponible.
+| Pesos | 739 consultas de frase, MRR | 22 preguntas escritas, MRR |
+|---|---|---|
+| Original fp16 | 0.769 | 0.932 |
+| Este contenedor | 0.772 | 0.886 |
+| Version anterior | 0.772 | 0.955 |
+
+En imagenes, sobre 12 entradas (seis imagenes, cada una sola y con texto): el peor coseno frente al original en f32 con codigo de NVIDIA fue 0.989 (0.988 en la version anterior).
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 5.7 GB de memoria de GPU para el contenedor completo.
-- Espacio en disco: 4.5 GB el contenedor, 4.8 GB el repositorio.
-- GPU validadas: Quadro RTX 5000 (Turing, sm_75); el autor indica que solo lo ha servido en Turing.
-- Compilacion: `make pulsar-server CUDA_ARCH=sm_75` para Turing; otras arquitecturas requieren el valor `CUDA_ARCH` correspondiente, no verificadas por el autor.
-- Cabe en GPU de consumo: no confirmado; por VRAM (5.7 GB) cabria en tarjetas de 8 GB o mas, pero no hay validacion publicada en esas arquitecturas.
-- Despliegue: motor pulsar (rama `dev`, commit `5139ba62` o posterior) con `pulsar-server -m /ruta/al/repo --host 0.0.0.0 --port 8400`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: aproximadamente 1.100 tokens/s en batching sobre RTX 5000 a 125 W; latencia por peticion no disponible.
+- VRAM estimada: el contenedor ocupa 5.7 GB en disco; la inferencia cabe previsiblemente en GPUs con 8 GB o mas de VRAM (cifra exacta no disponible en la informacion proporcionada).
+- GPU probadas: Quadro RTX 5000 (Turing, sm_75), con rendimiento de aproximadamente 1.100 tokens/s en batch con la tarjeta limitada a 125 W.
+- Builds de pulsar indicados: `CUDA_ARCH=sm_75` para Turing, `sm_86` para RTX A6000, `sm_120f` para DGX Spark.
+- Cabe en GPUs de gama de consumo/profesional antigua; no se han publicado requisitos para tarjetas mas pequenas que la Quadro RTX 5000.
+- Opciones de despliegue: `pulsar-server` con endpoint `/v1/embeddings` (forma OpenAI + `input_type` de NIM); `--no-vision` para omitir la torre de vision; `--ctx` para limitar el contexto; `"truncate": "END"` para entradas largas.
+- Latencia y throughput: aproximadamente 1.100 tokens/s en batch sobre una RTX 5000 a 125 W; no hay cifras de latencia por peticion ni de throughput en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Embed-pulsar-k4 (este) | 7,95B en contenedor | 16.384 | pulsar / EXL3 4.0 bpw | OpenMDW-1.1 | Hugging Face, 34 descargas |
-| nvidia/Nemotron-3.5-Embed-8B-BF16 | 8,38B | no disponible | safetensors BF16 | OpenMDW-1.1 | Hugging Face (modelo base) |
-| Nemotron-3.5-Embed-1B (BF16 y NVFP4) | 1B | no disponible | BF16 / NVFP4 | no disponible en la informacion | NVIDIA NIM y Hugging Face |
-| Nemotron-3.5-Rerank-pulsar-k4 | no disponible | no disponible | pulsar | no disponible en la informacion | Hugging Face (mismo autor) |
+| ElytronSystems/Nemotron-3.5-Embed-pulsar-k4 | 8.38B | 32.768 tokens | safetensors, EXL3 4.0 bpw | OpenMDW-1.1 | Contenedor para pulsar en Turing; multimodal; 5.7 GB en disco |
+| nvidia/Nemotron-3.5-Embed-8B-BF16 | 8.38B | no disponible en la informacion proporcionada | safetensors, BF16 | OpenMDW-1.1 | Modelo base original; requerira mas VRAM al no estar cuantizado |
+| Ministral-3-8B-Instruct-2512-BF16 | 8B | no disponible en la informacion proporcionada | safetensors, BF16 | Apache-2.0 | Base sobre la que se construye Nemotron-3.5-Embed; es un modelo de instruccion, no un embedding |
 
-El modelo de 1B de NVIDIA comparte espacio de embeddings entre sus variantes BF16 y NVFP4 y esta pensado para recuperacion multimodal (texto e imagen), mientras que este contenedor es solo de texto y de mayor tamano. No se dispone de datos de benchmarks comparativos entre el 1B y el 8B en la informacion proporcionada.
+No se han aportado datos de benchmarks de modelos rivales para comparar rendimiento de retrieval en una misma tabla; las cifras MRR de la seccion anterior solo comparan entre variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Solo texto: la torre de vision y el proyector multimodal del modelo NVIDIA se han eliminado, por lo que no puede generar embeddings de imagenes.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- La validacion de calidad se apoya en 22 preguntas de un unico conjunto interno; el propio autor advierte que es una muestra pequena y que la ventaja sobre el modelo original equivale a una pregunta.
-- Solo se ha servido en Turing (sm_75); el comportamiento en Ampere, Ada o Hopper no esta verificado por el autor.
-- Requiere compilar pulsar desde la rama `dev`, lo que implica una dependencia de una version concreta del motor y de su cadencia de cambios.
-- La cuantizacion a 4 bits introduce una perdida medible: 0.9926 de coseno en el peor caso frente al BF16 original, aceptable para recuperacion pero no despreciable en tareas de similitud fina.
-- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada; al ser un modelo de embeddings, el riesgo se traslada a recuperar pasajes irrelevantes, no a generar afirmaciones falsas.
-- Idiomas soportados no declarados; no se puede asumir buen rendimiento multilingue sin evaluacion propia.
-- Licencia OpenMDW-1.1: es necesario revisar sus terminos para uso comercial; el modelo base Ministral-3-8B-Instruct-2512 es Apache-2.0 y el fichero `NOTICE` del repositorio detalla los cambios realizados.
-- El conteo de parametros autodetectado por Hugging Face es inferior al real porque interpreta los bytes empaquetados de EXL3 como parametros; conviene usar la cifra de la model card (7,95B).
+- Requiere pulsar v0.5.9-beta.3 o posterior; versiones anteriores rechazan el contenedor. Para usar los 32.768 tokens completos hace falta v0.5.9-beta.14 o posterior.
+- Los vectores no son intercambiables con los de revisiones anteriores del contenedor (coseno aproximado 0.99); hay que re-indexar cualquier corpus indexado con la revision `dab09ba5` o anterior.
+- El conteo de parametros auto-detectado por el Hub (4.678.961.152) es menor que el real (8.38B) porque cuenta bytes empaquetados de EXL3 como parametros; no usar ese dato para planificar memoria.
+- Las consultas son solo texto; las imagenes solo se admiten como pasaje (una por pasaje, hasta 128 por peticion, PNG o JPEG inline).
+- El tamano de muestra de la evaluacion de preguntas escritas es reducido (22 preguntas); tres empates cercanos explican toda la dispersion de MRR en esa columna.
+- La licencia es OpenMDW-1.1 y no Apache-2.0, a diferencia del modelo base Ministral-3-8B-Instruct-2512; revisar `LICENSE` y `NOTICE` antes de uso comercial.
+- El rendimiento se ha medido unicamente en Turing (sm_75); no hay cifras para otras arquitecturas.
+- No hay informacion sobre idiomas soportados, sesgos conocidos ni tasas de alucinacion (no aplica como modelo de generacion, pero si puede haber deriva en la similitud de embeddings por cuantizacion).
+- El motor pulsar es de codigo abierto pero menos extendido que vLLM, llama.cpp o TGI; no se documenta soporte en formatos GGUF u otros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ElytronSystems/Nemotron-3.5-Embed-pulsar-k4
+- Hugging Face: https://huggingface.co/ElytronSystems/Nemotron-3.5-Embed-pulsar-k4
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-BF16
-- Contenedor reranker del mismo autor: https://huggingface.co/ElytronSystems/Nemotron-3.5-Rerank-pulsar-k4
-- Contenedor parser del mismo autor: https://huggingface.co/ElytronSystems/Nemotron-3.5-Parse-pulsar-f16
+- Base instructiva: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
 - Motor pulsar: https://github.com/tylerwagler/pulsar
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Modelo base de Ministral: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Anuncio de NVIDIA Nemotron 3.5 (Unite.AI): https://www.unite.ai/nvidia-debuts-open-nemotron-3-5-models-for-embedding-reranking-parsing/
-- Model card de Nemotron-3.5-Embed-1B en NVIDIA NIM: https://build.nvidia.com/nvidia/nemotron-3_5-embed-1b/modelcard
+- Revision text-only previa: https://huggingface.co/ElytronSystems/Nemotron-3.5-Embed-pulsar-k4/tree/b1f23f96fa8db77c5137e60d949a564cf31ce814 (referencia de revision, no enlace directo verificado)
+- Revision con calibracion anterior: `dab09ba5` (referencia de revision citada en la model card)

@@ -1,0 +1,122 @@
+{
+  "schema": 2,
+  "id": "Vaultek/Curymdyk",
+  "slug": "vaultek-curymdyk",
+  "author": "Vaultek",
+  "url": "https://huggingface.co/Vaultek/Curymdyk",
+  "created_at": "2027-01-01T15:01:32.000Z",
+  "updated_at": "2027-01-01T19:14:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [
+    "ru",
+    "be",
+    "kk"
+  ],
+  "tags": [
+    "pytorch",
+    "handwritten-character-recognition",
+    "cyrillic",
+    "cnn",
+    "image-classification",
+    "ru",
+    "be",
+    "kk",
+    "dataset:bolattleubayev/cmnist",
+    "dataset:GregVial/CoMNIST",
+    "dataset:tatianasnwrt/russian-handwritten-letters",
+    "license:mit",
+    "model-index",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4160444,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "Cyrillic-MNIST (validation split)",
+      "metric": "Validation Accuracy (best epoch, 17)",
+      "value": 0.9863
+    },
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "Cyrillic-MNIST (validation split)",
+      "metric": "Validation Loss (best epoch, 17)",
+      "value": 0.2244
+    },
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "Cyrillic-MNIST (test split)",
+      "metric": "Accuracy",
+      "value": 0.9851
+    },
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "Cyrillic-MNIST (test split)",
+      "metric": "Macro F1",
+      "value": 0.9853
+    },
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "Cyrillic-MNIST (test split)",
+      "metric": "Weighted F1",
+      "value": 0.9851
+    },
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "CoMNIST (external evaluation)",
+      "metric": "Accuracy",
+      "value": 0.9832
+    },
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "CoMNIST (external evaluation)",
+      "metric": "Macro F1",
+      "value": 0.9832
+    },
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "CoMNIST (external evaluation)",
+      "metric": "Weighted F1",
+      "value": 0.9832
+    },
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "Russian Handwritten Letters (external evaluation)",
+      "metric": "Accuracy",
+      "value": 0.8866
+    },
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "Russian Handwritten Letters (external evaluation)",
+      "metric": "Macro F1",
+      "value": 0.8866
+    },
+    {
+      "task": "Cyrillic Handwritten Character Recognition",
+      "dataset": "Russian Handwritten Letters (external evaluation)",
+      "metric": "Weighted F1",
+      "value": 0.8864
+    }
+  ],
+  "sources": []
+}

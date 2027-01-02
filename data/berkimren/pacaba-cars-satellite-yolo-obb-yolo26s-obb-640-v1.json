@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "berkimren/pacaba-cars-satellite-yolo-obb-yolo26s-obb-640-v1",
+  "slug": "berkimren-pacaba-cars-satellite-yolo-obb-yolo26s-obb-640-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/pacaba-cars-satellite-yolo-obb-yolo26s-obb-640-v1",
+  "created_at": "2027-01-02T02:26:56.000Z",
+  "updated_at": "2027-01-02T02:28:04.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo26",
+    "object-detection",
+    "satellite-imagery",
+    "vehicle",
+    "oriented-bounding-box",
+    "dataset:berkimren/pacaba-cars-satellite-yolo-obb",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 22257146,
+  "storage_human": "22 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Vehicle detection with oriented boxes in satellite imagery (PaCaBa, Barcelona, 1 class)",
+      "metric": "box mAP@50",
+      "value": 0.92832
+    },
+    {
+      "task": null,
+      "dataset": "Vehicle detection with oriented boxes in satellite imagery (PaCaBa, Barcelona, 1 class)",
+      "metric": "box mAP@50-95",
+      "value": 0.58215
+    }
+  ],
+  "sources": []
+}

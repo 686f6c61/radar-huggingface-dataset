@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "TavernCompass/BG2-7M",
+  "slug": "taverncompass-bg2-7m",
+  "author": "TavernCompass",
+  "url": "https://huggingface.co/TavernCompass/BG2-7M",
+  "created_at": "2027-01-02T01:01:45.000Z",
+  "updated_at": "2027-01-02T01:42:46.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "pytorch",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "taverncompass",
+    "auto-battler",
+    "battlegrounds",
+    "game-ai",
+    "hearthstone",
+    "ppo",
+    "reinforcement-learning",
+    "top4bench",
+    "en",
+    "zh",
+    "dataset:TavernCompass/Top4Bench",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 19273122,
+  "parameters_human": "19.3M",
+  "storage_bytes": 77100832,
+  "storage_human": "77 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "Top4Bench: index",
+      "metric": "Points (100: always first)",
+      "value": 72.8
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "Top4Bench: standard",
+      "metric": "Points (100: always first)",
+      "value": 86
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "Top4Bench: elite",
+      "metric": "Points (100: always first)",
+      "value": 65.2
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "Top4Bench: takeover",
+      "metric": "Points (100: always first)",
+      "value": 42.6
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "Top4Bench: newpatch",
+      "metric": "Points (100: always first)",
+      "value": 85.6
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "Top4Bench: barehand",
+      "metric": "Points (100: always first)",
+      "value": 84.5
+    },
+    {
+      "task": "Hearthstone Battlegrounds, recruit phase",
+      "dataset": "Top4Bench: offmeta",
+      "metric": "Points (100: always first)",
+      "value": 72.9
+    }
+  ],
+  "sources": []
+}

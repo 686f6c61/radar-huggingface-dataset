@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "cstr/canine-salamanca-boundary-GGUF",
+  "slug": "cstr-canine-salamanca-boundary-gguf",
+  "author": "cstr",
+  "url": "https://huggingface.co/cstr/canine-salamanca-boundary-GGUF",
+  "created_at": "2027-01-01T22:11:32.000Z",
+  "updated_at": "2027-01-01T22:30:33.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "la",
+    "es"
+  ],
+  "tags": [
+    "gguf",
+    "crispembed",
+    "historical-text",
+    "la",
+    "es",
+    "base_model:mpilhlt/canine-salamanca-boundary-classifier",
+    "base_model:quantized:mpilhlt/canine-salamanca-boundary-classifier",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 118996993,
+  "parameters_human": "119.0M",
+  "storage_bytes": 365180160,
+  "storage_human": "365 MB",
+  "context_length": null,
+  "base_model": "mpilhlt/canine-salamanca-boundary-classifier",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

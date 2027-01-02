@@ -5,7 +5,7 @@
   "author": "Joakimpalm-Zen",
   "url": "https://huggingface.co/Joakimpalm-Zen/Kimi-K3.1-Pro-Q6K-IQ3XXS-DSpark-GGUF",
   "created_at": "2026-12-30T09:52:33.000Z",
-  "updated_at": "2026-12-31T19:03:54.000Z",
+  "updated_at": "2027-01-01T13:45:51.000Z",
   "license": "kimi-k3.1-pro",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 6,
+  "downloads_30d": 1040,
   "trending_score": 0,
   "parameters": 2782142978785,
   "parameters_human": "2782.14B",

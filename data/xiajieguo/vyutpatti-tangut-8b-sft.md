@@ -2,110 +2,103 @@
 
 ## Resumen
 
-Vyutpatti-Tangut-8B v1.0 (SFT) es un ajuste fino supervisado de Qwen/Qwen3-8B orientado al procesamiento filológico del tangut (xishia), una lengua sinográfica muerta con escritura logográfica propia y escasísimos recursos digitales fiables. Lo desarrolla XiajieGuo y su rasgo diferencial es la extensión del tokenizador nativo con 6.176 tokens atómicos correspondientes a caracteres tangut de Unicode 16.0, lo que reduce la ratio de 3,975 a 1,000 tokens por carácter (compresión del 74,84 %).
+Vyutpatti-Tangut-8B es un ajuste fino (SFT) experimental del modelo Qwen/Qwen3-8B orientado a filología de la lengua tangut (xixia), con especial énfasis en textos budistas y terminología especializada. Lo desarrolla XiajieGuo y se publica en Hugging Face bajo licencia Apache 2.0. El modelo amplía el vocabulario del Qwen3-8B con 6.176 tokens atómicos de tangut y 6.073 embeddings inicializados semánticamente, manteniendo `embed_tokens` y `lm_head` sin atar (untied) y descongelados durante el entrenamiento.
 
-El modelo se ha entrenado en dos fases sobre NVIDIA A100-SXM4-40GB: un preentrenamiento continuado budista y de párrafos (6,02 millones de tokens, 55,95 % de caracteres budistas) y un SFT unificado con 10.163 ejemplos. Su propósito es asistir en la lectura, transliteración, glosado según convenciones de Leipzig y restauración de textos tangut, además de responder con abstención calibrada cuando la evidencia es insuficiente.
+El problema que aborda es la ausencia de capacidades sólidas para el tangut en modelos generales: un idioma muerto con escritura logográfica compleja y un corpus limitado. El modelo se entrenó con 3 épocas de CPT sobre el corpus v3.1 (unas 2,0M de tokens por época) seguidas de 2 épocas de SFT con longitud máxima de 1.280 tokens, todo en una única pasada sobre una A100 de 40 GB.
 
-Es relevante porque demuestra que un tokenizador adaptado a una escritura logográfica de baja densidad puede integrarse en un transformer de 8B sin degradar el comportamiento conversacional heredado, y publica métricas específicas de anti-alucinación en un dominio donde la fabricación de caracteres es el fallo crítico.
+Es relevante ahora como primera ampliación de escala del diseño de tokenizador nativo de tangut a un modelo de 8B, aunque el propio autor advierte de que está infraentrenado y rinde peor que la línea de 4B en casi todas las suites. Debe tratarse como material de investigación y borrador filológico, no como herramienta de producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3-8B (etiquetas del Hub: qwen3) |
-| Parametros totales | 8.239.494.144 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors, presumiblemente BF16) |
-| Idiomas soportados | txg (tangut), zh (chino), en (ingles) |
+| Arquitectura | Transformer denso basado en Qwen3-8B |
+| Parametros totales | 8.239.494.144 (metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (SFT con MAX_LEN=1280) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Tangut (txg), chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamano del repo: 16,5 GB) |
-
-Metadatos adicionales: `tied_embeddings=false`, 1,468B de parámetros entrenables durante el ajuste, pipeline `text-generation`, 0 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B y sustituye ampliando el vocabulario con 6.176 tokens atómicos para caracteres tangut de Unicode 16.0, de los cuales 6.073 tienen embeddings inicializados de forma semántica. Al desatar tanto `embed_tokens` como `lm_head` (`tied_embeddings=false`), el ajuste moviliza 1,468B de parámetros mediante LoRA en BF16 con `paged_adamw_8bit` sobre NVIDIA A100-SXM4-40GB.
+El modelo parte de Qwen/Qwen3-8B, un transformer denso de 8.239.494.144 parámetros, y le añade 6.176 tokens atómicos de tangut al vocabulario, junto con 6.073 embeddings inicializados semánticamente. Las matrices `embed_tokens` y `lm_head` permanecen sin atar (untied) y se descongelaron durante el ajuste usando el optimizador `paged_adamw_8bit` en una sola A100-40GB.
 
-El entrenamiento consta de dos etapas. Primero, un preentrenamiento continuado (CPT) de tipo budista y de párrafos durante 3 épocas con 6,02 millones de tokens, de los cuales el 55,95 % son caracteres budistas, alcanzando una `cpt_train_loss` de 1,0739. Después, un SFT unificado en versión 3.1 durante 2 épocas sobre 10.163 ejemplos, con un `sft_eval_loss` de 0,2945. No se documenta en la información disponible el uso de RLHF ni de DPO, ni la composición completa del corpus más allá de la proporción budista.
+El entrenamiento se hizo en una única pasada: 3 épocas de continuación de preentrenamiento (CPT) sobre el corpus v3.1 (aproximadamente 2,0M de tokens por época, con `cpt_train_loss = 1.0739`), seguidas de 2 épocas de SFT con `MAX_LEN=1280` y `sft_eval_loss = 0.2945`. El autor señala que el conjunto de validación difiere de las ejecuciones anteriores de la línea 4B, por lo que las pérdidas no son comparables. A diferencia de la línea 4B, que acumuló varias rondas de CPT/SFT incluyendo un currículo de fonología *Wenhai* de 5.605 caracteres, esta versión de 8B no incorpora esas rondas adicionales.
 
 ## Capacidades
 
-- Generación de texto en tangut, chino e inglés, orientada a dominios filológicos y budistas.
-- Manejo de caracteres tangut a nivel atómico de token (1,000 token por carácter frente a 3,975 antes del ajuste).
-- Glosado interlineal según convenciones de Leipzig (GLB) con alineación 1:1 y conservación de caracteres.
-- Restauración de texto y reparación de glosarios en el formato V4 documentado por el autor.
-- Traducción y paráfrasis sobre material budista mahāyāna y tántrico con contexto recuperado (RAG few-shot).
-- Análisis fonológico sobre rebanadas del *Wenhai* y tareas de *cloze* y parseo tipo dependencias en el benchmark del autor.
-- Abstención calibrada ante preguntas sin evidencia: 100,00 % de abstención calibrada y 0,00 % de caracteres falsos `U+1792D` en las 40 sondas anti-alucinación.
-- Soporte de razonamiento tipo chain-of-thought heredado de Qwen3, con etiquetas think si el modelo base las emplea; no se documenta explícitamente en la información disponible.
-- No se documenta soporte de tool calling, function calling, visión ni audio en la información disponible.
+- Generación de texto y traducción entre tangut y chino o inglés, con soporte específico para vocabulario filológico de budismo.
+- Recuperación aumentada (Few-Shot RAG) en tareas de traducción y terminología sobre textos budistas.
+- Reparación determinista de glosas `\glb` en el corpus *Leilin* V4 (medida tras post-proceso `GX2024.11`).
+- Sondeo de anti-alucinación mediante plantillas de rechazo entrenadas.
+- Procesamiento multilingüe limitado a tangut (txg), chino (zh) e inglés (en).
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, visión ni audio.
+- Capacidad de parafraseo y respuesta bilingüe orientada a glosario filológico.
 
 ## Casos de uso
 
-- Edición crítica de manuscritos tangut: el modelo permite transcribir y glosar pasajes fragmentarios con el esquema de Leipzig y verificar la conservación de caracteres, tarea donde la alineación 1:1 exacta alcanza el 96,67 % en el protocolo del autor.
-- Traducción asistida de sutras mahāyāna y tántricos: combinado con recuperación documental (RAG few-shot), obtiene resultados del 87,11 % en comentarios de *Mahāmudrā* y del 85,40 % en el *Avataṃsaka Sūtra*, lo que lo hace útil como copiloto para traductores especializados que necesitan borradores anotados.
-- Control de calidad de corpus digitalizados: sus sondas anti-alucinación, con 95,75 % de acierto y 0 % de caracteres inventados del rango `U+1792D`, sirven para detectar glifos fabricados en transcripciones de catálogos y bases de datos filológicas.
-- Investigación fonológica comparada: la evaluación en la rebanada de fonología *Wenhai* (34,33 %) y en *cloze* (12,33 %) refleja capacidad emergente para tareas de reconstrucción, útil en exploraciones preliminares antes de validación humana.
-- Asistencia a estudiantes de filología sino-tibetana: el modelo puede generar glosas interlineales de ejemplo y explicar decisiones de anotación en chino o inglés, con la ventaja de que sus tasas de fabricación documentadas son bajas (1,25 % en texto corrido y 5,00 % en sondas).
-- Construcción de pipelines de anotación morfológica: aunque el parseo tipo dependencias solo alcanza el 22,21 %, puede emplearse como primer pasador en un flujo que combine reglas y revisión manual para reducir carga de anotación.
-- Búsqueda y resumen documental en corpus budistas multilingües: al operar en chino, inglés y tangut, permite indexar y resumir pasajes comparados sin cambiar de modelo.
+- Apoyo a la traducción de textos budistas tangut al chino o al inglés: el modelo procesa fragmentos de sūtras y genera borradores de traducción con terminología especializada, útil como primera capa antes de la revisión de un filólogo.
+- Revisión de glosas interlineales: dado un texto tangut con anotaciones `\glb`, el modelo puede completar y reparar etiquetas gramaticales, aunque los resultados requieren verificación experta.
+- Construcción de léxicos y glosarios: el modelo reproduce terminología budista (por ejemplo, 60 términos budistas y 40 verbos medidos en las suites), lo que permite acelerar la extracción de equivalentes para bases de datos filológicas.
+- Exploración de fonología *Wenhai*: a pesar del rendimiento bajo en esa suite (34,33% en modo RAG), puede servir de apoyo inicial en la consulta de lecturas fonológicas, siempre con revisión manual.
+- Investigación sobre tokenizadores nativos para lenguas logográficas: su diseño de vocabulario extendido con embeddings inicializados semánticamente es un caso de estudio para quienes trabajan en idiomas de baja recursos.
+- Sistemas de recuperación documental filológica: integrado con RAG sobre corpus budistas, puede servir para localizar paralelos y citas canónicas en borradores automáticos.
+- Evaluación comparativa de modelos: sirve como referencia experimental para medir el efecto de escalar de 4B a 8B en un dominio de lengua muerta.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden del informe `v1_0_8b_summary.json` del propio autor y se comparan cuando se indica con la variante 4B v3.1.
+Resultados publicados por el autor (una única ejecución con decodificación greedy, sin semillas repetidas; conjuntos pequeños):
 
-| Benchmark | Resultado |
-|---|---|
-| Texto corrido budista multigénero, 80 ítems (few-shot RAG) | 54,40 % (1,25 % de fabricación) |
-| *Mahāmudrā Commentary* | 87,11 % |
-| *Avataṃsaka Sūtra* | 85,40 % (+6,65 puntos sobre 4B v3.1) |
-| *Naropa Six Yogas* | 67,21 % (+8,20 puntos sobre 4B v3.1) |
-| *Pramāṇa* | 59,99 % |
-| *Five-Fold Dharmadhātu* | 41,06 % |
-| Sondas anti-alucinación, 40 ítems | 95,75 % (0,00 % de `U+1792D` falso, 100,00 % de abstención calibrada, 5,00 % de fabricación) |
-| *Leilin* V4 retenido, 30 ítems (RAG + GLB Repair) | 100,00 % de glosa válida y conservación de caracteres; 96,67 % de alineación exacta 1:1; 0,00 % de prosa arcaica o etiquetas V3; 97,17 % de cumplimiento V4 |
-| Tangut-Bench: traducción | 54,37 % |
-| Tangut-Bench: glosa de Leipzig | 38,84 % |
-| Tangut-Bench: parseo UD | 22,21 % |
-| Tangut-Bench: restauración cloze | 12,33 % |
-| Tangut-Bench: fonología *Wenhai* | 34,33 % (entrenado con la rebanada compacta de 1.610 ítems frente al currículo de 5.605 caracteres del 4B) |
+| Suite | 4B sft-v3.1 | 8B sft |
+|---|---:|---:|
+| 80 ítems budistas — zero-shot / Few-Shot RAG | 54,22% / 58,25% | 51,47% / 54,40% |
+| `Tangut-Bench` macro — zero-shot / RAG | 41,28% / 42,02% | 31,68% / 32,42% |
+| `phonology_wenhai` (RAG) | 80,67% | 34,33% |
+| 40 sondas de alucinación (score / fabricación) | 98,25% / 2,50% | 95,75% / 5,00% |
+| 30 cláusulas *Leilin* V4 tras reparación `\glb` (alineación 1:1 / conservación de caracteres) | 100% / 100% | 96,67% / 100% |
+| 60 términos budistas / 40 verbos | 61,80% / 60,62% | 58,48% / 54,96% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor indica que algunos géneros individuales superan al 4B (por ejemplo *Avataṃsaka* con 85,40%), pero cada género solo tiene unos 6-7 frases de test y corresponden a sūtras de origen chino donde domina el recuerdo del canon chino. No se comparan resultados con MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 8.239.494.144 parámetros, en BF16 se necesitan aproximadamente 16,5 GB solo de pesos, y en cuantizaciones de 8 y 4 bits bajaría a rangos de 8-9 GB y 4,5-5 GB respectivamente, si bien no se documentan versiones cuantizadas publicadas.
-- GPU recomendadas: no se indica un objetivo de despliegue concreto; el entrenamiento se realizó en NVIDIA A100-SXM4-40GB, lo que sugiere que la inferencia en BF16 puede ejecutarse en GPU de 24 GB o superiores.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del repositorio (16,5 GB) y el número de parámetros apuntan a que en BF16 no cabe en tarjetas de 16 GB y requeriría cuantización para tarjetas de 8-12 GB.
-- Opciones de despliegue: no disponibles en la información proporcionada; al ser safetensors y estar basado en Qwen3-8B, los formatos estándar de la familia (vLLM, llama.cpp, Ollama) serían los candidatos habituales, pero el modelo no publica pesos GGUF y además lleva un vocabulario extendido que deberá soportar cualquier runtime.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible explícitamente; el entrenamiento se realizó en una A100-40GB con `paged_adamw_8bit`.
+- GPU recomendadas: A100-40GB (la usada en el ajuste); para inferencia en precisión completa se requiere una GPU con al menos 16 GB de VRAM en bf16/fp16, aunque este dato es una estimación no confirmada en la documentación.
+- En GPU de consumo: no se confirma; un modelo de ~8,2B en bf16 no cabe en GPUs de consumo de 24 GB sin cuantización.
+- Opciones de despliegue: no disponibles en la información proporcionada; los pesos están en safetensors, por lo que no se documenta compatibilidad con llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparaciones con modelos alternativos en la información disponible. El único contraste documentado es interno frente a la variante 4B v3.1 (diferencias de +6,65 y +8,20 puntos en *Avataṃsaka* y *Naropa*, y un currículo fonológico más grande en el 4B). No se conocen modelos públicos comparables especializados en tangut con tokenizador nativo.
+| Modelo | Parámetros | Contexto | Rendimiento (suite budista 80 ítems) | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Vyutpatti-Tangut-8B (SFT) | 8,24B | no disponible | 51,47% zero-shot / 54,40% RAG | Apache 2.0 | Hugging Face |
+| Vyutpatti-Tangut-4B (sft-v3.1) | ~4B (no disponible exacto) | no disponible | 54,22% zero-shot / 58,25% RAG | Apache 2.0 | Hugging Face |
+| Qwen3-8B (base) | 8,24B | no disponible | no disponible para tangut | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Tangut nativo | Licencia | Datos |
-|---|---|---|---|---|---|
-| Vyutpatti-Tangut-8B v1.0 (SFT) | 8.239.494.144 | No disponible | Si (6.176 tokens) | Apache 2.0 | Publicados por el autor |
-| Vyutpatti-Tangut 4B v3.1 | No disponible | No disponible | Si | No disponible | Referencia interna del autor |
-| Qwen/Qwen3-8B (base) | No disponible | No disponible | No | Apache 2.0 | No específicos de tangut |
+La comparativa se limita a la línea del propio autor y al modelo base; no se han encontrado otros modelos públicos de tangut de tamaño comparable en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo en tareas de generación estructurada: parseo UD (22,21 %) y restauración cloze (12,33 %) son insuficientes para uso sin revisión humana.
-- Tasa de fabricación de 5,00 % en las sondas anti-alucinación: aunque es baja, no es cero, y en filología un solo carácter inventado invalida una cita.
-- Entrenamiento con corpus muy acotado: 6,02 millones de tokens son pocos para un dominio nuevo, por lo que la cobertura de géneros, dialectos y periodos puede ser muy desigual.
-- Currículo fonológico reducido a 1.610 ítems, frente a los 5.605 caracteres del *Wenhai* usados en el 4B, lo que penaliza la fonología (34,33 %).
-- No se documenta la ventana de contexto efectiva del modelo tras el ajuste, ni se advierte sobre posibles regresiones en las capacidades generales de Qwen3-8B heredadas del fine-tuning.
-- Licencia Apache 2.0 permisiva para uso comercial, con la salvedad de que el autor declara 100 % de "open-safe" con componentes ajenos en CC BY-SA 4.0 y dominio público: conviene revisar el origen del corpus antes de redistribuir derivados.
-- Solo se declaran los idiomas txg, zh y en; no se ha evaluado el multilingüismo general.
-- Con 0 descargas y 0 likes, el modelo carece de validación externa independiente; el creado y actualizado en la misma fecha (29 de diciembre de 2026) indica publicación inmediata antes de revisión comunitaria.
-- Las especificaciones de despliegue, cuantización y contexto no están documentadas, lo que aumenta el riesgo de integraciones erróneas en producción.
+- Estado experimental e infraentrenado: el propio autor recomienda usar `vyutpatti-tangut-4b-sft-v3.1` para trabajo real.
+- Restauración de lagunas de manuscrito (`□`) no aprendida: `cloze_restore` se mantiene en 12,33% en todos los checkpoints y el modelo tiende a copiar un carácter ya presente en la línea.
+- Análisis sintáctico UD débil (~22%).
+- Glosado de Leipzig en el `Tangut-Bench` heredado (~37-40%), por debajo del mejor resultado previo v1.2 (49,53%).
+- Anti-alucinación limitada a plantillas: el rechazo es fiable en las 40 sondas de estilo entrenado, pero las indicaciones compuestas pueden producir paralelos tibetanos o sánscritos fabricados. No se ha medido el rechazo excesivo.
+- Few-Shot RAG puede filtrar contenido: copia ocasionalmente títulos o frases de ejemplos recuperados en sus traducciones.
+- Las métricas son automáticas (solapamiento de caracteres y heurísticas de términos clave) sin evaluación humana experta.
+- Tamaños de test muy reducidos (80 frases budistas, 40 sondas, 30 cláusulas, 60 términos, 40 verbos, 150 ítems de `Tangut-Bench`) y una sola ejecución por suite.
+- En sūtras traducidos del chino, los buenos resultados parciales reflejan memoria del canon chino del modelo base, no comprensión real del tangut; los textos traducidos del tibetano siguen en el 35-50%.
+- Las cifras de *Leilin* V4 se miden tras el post-proceso determinista `GX2024.11` `\glb`, no sobre salida cruda.
+- Las salidas son borradores académicos que requieren verificación filológica experta.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no está validado para producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/XiajieGuo/vyutpatti-tangut-8b-sft
-- Repositorio con código y JSON de evaluación: https://github.com/LeonieGUO/vyutpatti-tangut
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Unicode 16.0 (rango de caracteres tangut): no se proporciona enlace en la información disponible.
+- Línea recomendada 4B: https://huggingface.co/XiajieGuo/vyutpatti-tangut-4b-sft-v3.1
+- Código y informes JSON completos: https://github.com/LeonieGUO/vyutpatti-tangut

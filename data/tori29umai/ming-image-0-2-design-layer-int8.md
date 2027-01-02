@@ -1,77 +1,73 @@
 # tori29umai/Ming-Image-0.2-Design-Layer-INT8
 
 ## Resumen
-Ming-Image-0.2-Design-Layer-INT8 es una conversión comunitaria (no oficial) que contiene únicamente los tensores cuantizados a INT8 de los módulos lineales del modelo multimodal inclusionAI/Ming-Image-0.2-Design-Layer. No es un checkpoint autónomo: se trata de un "overlay" de pesos que debe combinarse con la revisión exacta `8cee63bf56703672f8a3a3b0a92fb34b9424d1ec` del checkpoint base mediante un cargador compatible que reemplace los módulos lineales antes de cargar los pesos cuantizados. El repo pesa 22,7 GB y está publicado por tori29umai bajo licencia MIT.
+Ming-Image-0.2-Design-Layer-INT8 es una conversión comunitaria cuantizada a INT8 del checkpoint inclusionAI/Ming-Image-0.2-Design-Layer, publicada por el usuario tori29umai en Hugging Face. El paquete aplica cuantización simétrica INT8 por fila de salida (valores INT8 con escalas FP32 por fila) sobre los pesos lineales del MLLM, los conectores, el diffusion transformer y proyecciones MLP pequeñas, conservando en BF16 únicamente los tensores que no se cuantifican (embeddings, VAE y un subconjunto mínimo del modelo base). El resultado es un paquete autónomo de inferencia que reduce el tamaño del checkpoint original de 65,19 GB (60,72 GiB) a aproximadamente 30,25 GB (28,17 GiB), es decir, un 53,6% menos de espacio en disco. Es relevante porque permite ejecutar un modelo multimodal de imagen de gran tamaño en GPUs de consumo o en estaciones de trabajo con VRAM limitada, sin depender de ComfyUI ni de png2clip. El paquete incluye el loader consciente de la superposición de pesos (weight overlay), la configuración, el tokenizer y una CLI mínima de inferencia para Windows con CUDA. La arquitectura subyacente es bailingmm_moe_v2_lite, un modelo multimodal de tipo MoE con un diffusion transformer para la generación de capas de diseño.
 
-El overlay aplica cuantización simétrica per-row INT8 con escalas FP32 a los pesos lineales del MLLM (expertos y conector) y del transformador de difusión, dejando fuera el resto de tensores del modelo. Está orientado a desarrolladores que ya trabajan con el pipeline png2clip o que implementan un cargador con soporte de overlays y busca reducir el espacio de memoria de los pesos lineales en inferencia. No incluye parámetros totales, ventana de contexto ni capacidades declaradas del modelo base, por lo que estos datos se marcan como no disponibles.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Overlay de pesos cuantizados sobre inclusionAI/Ming-Image-0.2-Design-Layer (MLLM con expertos + conector + transformador de difusion; arquitectura detallada no disponible) |
-| Parametros totales | no disponible |
+| Arquitectura | bailingmm_moe_v2_lite (MLLM MoE + diffusion transformer) |
+| Parametros totales | no disponible (checkpoint original de 65,19 GB en BF16) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 simetrico per-output-row con escalas FP32 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | INT8 simétrico por fila de salida (valores INT8 + escalas FP32); tensores restantes en BF16 |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (overlay parcial: solo pesos INT8 y escalas FP32; `quantization.json` por componente e índice) |
+| Formato de pesos | safetensors (con quantization.json e índices de componentes) |
 
 ## Arquitectura y entrenamiento
-El repositorio no define una arquitectura propia: es una transformación de pesos derivada del checkpoint inclusionAI/Ming-Image-0.2-Design-Layer (revisión `8cee63bf56703672f8a3a3b0a92fb34b9424d1ec`). La cuantización aplicada es simétrica per-output-row en INT8 con escalas en FP32, generada con la herramienta png2clip, y solo afecta a los módulos lineales del MLLM (expertos y conector) y del transformador de difusión. Cada componente incluye un fichero `quantization.json` con la lista de módulos convertidos y la revisión de origen, y un índice que mapea exclusivamente los tensores INT8 y sus escalas.
+El modelo base es inclusionAI/Ming-Image-0.2-Design-Layer, revisión 8cee63bf56703672f8a3a3b0a92fb34b9424d1ec, con arquitectura bailingmm_moe_v2_lite. Se trata de un modelo multimodal que combina un MLLM con mezcla de expertos (MoE) para la comprensión de la entrada y un diffusion transformer para la generación de imagen, orientado a la descomposición en capas de diseño. La conversión INT8 cuantiza los pesos lineales del MLLM (expertos y capas lineales adicionales), los conectores, las capas lineales del diffusion transformer y proyecciones MLP pequeñas, manteniendo en BF16 los embeddings de tokens, el VAE y los tensores no modificados. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-No se documenta ningún proceso de entrenamiento adicional, número de tokens, composición del dataset, RLHF/DPO ni innovaciones de inferencia como decodificación especulativa. El repositorio no contiene los tensores BF16 no modificados ni un checkpoint completo, y el cargador híbrido actual de png2clip espera un conjunto completo de tensores en directorios locales `*-int8`, por lo que no carga este overlay directamente sin un cargador específico preparado para overlays.
+El paquete es una conversión comunitaria independiente, no una publicación oficial de inclusionAI. Incluye el código fuente fijado de la arquitectura Ming y una CLI de inferencia mínima. En la actualización de código del 2026-12-30 se corrigieron tres puntos: los píxeles normalizados de la entrada de visión se procesan en BF16 en lugar de truncarse a INT8 antes del vision tower; el muestreador usa el shift fijo de scheduler_config.json (6.0) en lugar de un shift dinámico; y las escalas de fila INT8 se mantienen en FP32 mientras las capas siguen el dtype de su bias sin cuantizar. Estos cambios modifican las imágenes generadas para una misma semilla, aunque los pesos no cambian.
 
 ## Capacidades
-- El repositorio en sí no declara capacidades de inferencia; estas dependen del modelo base inclusionAI/Ming-Image-0.2-Design-Layer.
-- Conversión de pesos lineales a INT8 para reducir el tamaño y la memoria de los módulos lineales del MLLM y del transformador de difusión.
-- Soporte de overlay parcial: permite aplicar la cuantización sobre un checkpoint base sin redistribuir todos los pesos.
-- Integración con png2clip y con cargadores que resuelvan módulos lineales antes de cargar los pesos INT8.
-- Reproducibilidad gracias a los ficheros `quantization.json` y al índice de tensores, que referencian la revisión exacta del modelo base.
-- Cualquier capacidad de texto, visión, tool calling, agentes o multilingüismo del modelo base no está documentada en la información disponible.
+- Generación de imágenes orientada a descomposición en capas de diseño (salidas RGBA por capa, controlables con el parámetro --layers).
+- Comprensión multimodal de la imagen de entrada mediante el vision tower del MLLM.
+- Generación condicionada por prompt de texto, configurable mediante --prompt.
+- Control de la inferencia mediante parámetros de pasos (--steps) y semilla (--seed).
+- Inferencia autónoma sin dependencias de ComfyUI ni png2clip.
+- Ejecución en Windows con CUDA mediante una CLI incluida en el repositorio.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingüe explícito.
 
 ## Casos de uso
-- Reducción de memoria en inferencia del MLLM: al cuantizar solo los módulos lineales del MLLM y del transformador de difusión a INT8, se reduce el footprint de esos pesos en VRAM frente a cargar BF16, siempre que el resto de tensores provenga del checkpoint base.
-- Integración en pipelines png2clip existentes: los desarrolladores que ya usan png2clip pueden adaptar el cargador para combinar las escalas FP32 y los pesos INT8 con los tensores no modificados del modelo base fijado.
-- Despliegue en entornos con VRAM limitada: el overlay permite que las partes cuantizadas ocupen aproximadamente la mitad frente a BF16, facilitando ejecutar el modelo en GPUs con menor capacidad cuando el resto de tensores encaja.
-- Estudios de cuantización: el repositorio sirve como referencia reproducible para evaluar el impacto de cuantizar per-row a INT8 en los módulos lineales del MLLM y del transformador de difusión.
-- Versionado de artefactos derivados: al ser un overlay de 22,7 GB con índice y metadatos por componente, es útil para almacenar y distribuir variantes cuantizadas sin duplicar el checkpoint completo.
-- Auditoría de licencia y procedencia: incluye el `LICENSE` MIT del upstream sin cambios y referencia la revisión exacta del base, lo que facilita revisar atribución en despliegues internos.
+- Descomposición de diseños en capas para flujos de edición gráfica: el modelo genera archivos RGBA por capa a partir de una imagen de entrada, lo que permite reconstruir un diseño en un editor de capas sin segmentación manual.
+- Prototipado de assets gráficos en pipelines de diseño: la CLI permite generar capas con un prompt y un número de capas definido, integrándose en scripts de automatización de producción gráfica.
+- Evaluación de modelos cuantizados en investigación: el paquete permite medir el impacto de la cuantización INT8 por fila frente al checkpoint BF16 original con la misma semilla y prompt.
+- Despliegue en estaciones de trabajo con VRAM limitada: al reducir el peso en disco de 65,19 GB a 30,25 GB, el modelo puede cargarse en GPUs de consumo de gama alta o en equipos con menos memoria que el checkpoint original.
+- Reproducción académica de arquitecturas MoE multimodales: el repositorio incluye el código de arquitectura fijado y el loader, lo que facilita experimentos reproducibles sin descargar el checkpoint completo de 65 GB.
+- Integración en herramientas de diseño asistido por IA en local: el paquete es autónomo y no requiere servicios en la nube ni ComfyUI, lo que simplifica el despliegue en entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible. El repo pesa 22,7 GB y contiene solo pesos INT8 y escalas FP32; a la cifra de pesos INT8 hay que sumar los tensores BF16 no modificados del checkpoint base, cuyo tamaño no se especifica en la información proporcionada.
-- GPU recomendadas: no disponibles. La información no documenta GPUs verificadas ni pruebas de inferencia.
-- Encaje en GPU de consumo: solo los tensores cuantizados ocupan 22,7 GB, por lo que es improbable que el conjunto completo encaje en GPUs con 16 GB o 24 GB; no se dispone de datos definitivos para confirmarlo.
-- Opciones de despliegue: el cargador híbrido actual de png2clip no carga este overlay directamente; se requiere un cargador compatible con overlays que combine los tensores INT8 y las escalas FP32 con los tensores no modificados del checkpoint base. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el paquete ocupa 30,25 GB (28,17 GiB) en disco, de los cuales unos 1,86 GB son tensores BF16 sin cuantizar, por lo que la VRAM de inferencia será del orden de decenas de GB.
+- GPU recomendadas: no disponibles; la CLI está pensada para Windows con CUDA y se instala torch 2.11.0 con torchvision 0.26.0 para CUDA 13.0.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del paquete sugiere que no cabe en GPUs de consumo de gama media y que requeriría modelos de gama alta o múltiples GPUs.
+- Opciones de despliegue: CLI propia incluida en el repositorio (infer_ming.py) con loader consciente de la superposición de pesos; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la CLI permite ajustar --steps y --layers, que afectan directamente al tiempo de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tori29umai/Ming-Image-0.2-Design-Layer-INT8 (este) | no disponible (overlay de 22,7 GB) | no disponible | no disponible | MIT | Hugging Face |
-| inclusionAI/Ming-Image-0.2-Design-Layer (base) | no disponible | no disponible | no disponible | MIT | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ming-Image-0.2-Design-Layer-INT8 (este) | no disponible (30,25 GB en disco) | no disponible | sin benchmarks | MIT | Hugging Face, 37 descargas |
+| inclusionAI/Ming-Image-0.2-Design-Layer (base) | no disponible (65,19 GB en BF16) | no disponible | sin benchmarks | MIT | Hugging Face |
+| Modelos comparables de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de modelos comparables en la información proporcionada. La diferencia con el modelo base es que este repo entrega solo los tensores lineales cuantizados a INT8 más sus escalas y no puede usarse de forma aislada, mientras que el base es un checkpoint completo.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo autónomo: no contiene los tensores BF16 no modificados ni el checkpoint completo, por lo que su uso sin el modelo base exacto falla.
-- Dependencia estricta de la revisión `8cee63bf56703672f8a3a3b0a92fb34b9424d1ec` del checkpoint inclusionAI/Ming-Image-0.2-Design-Layer.
-- El cargador híbrido actual de png2clip no carga este overlay directamente; requiere un cargador compatible con overlays.
-- Conversión comunitaria, no oficial de inclusionAI; la licencia MIT y el copyright de inclusionAI deben mantenerse.
-- La cuantización per-row INT8 puede degradar la calidad numérica frente a BF16 en tareas sensibles; no hay benchmarks que cuantifiquen la pérdida.
-- No se documentan sesgos, riesgo de alucinación, idiomas ni limitaciones de contexto porque esos datos no están en la información disponible.
-- No se documentan requisitos de hardware ni rendimiento observado.
+- Es una conversión comunitaria independiente, no una publicación oficial de inclusionAI; no hay garantía de soporte ni de mantenimiento.
+- La cuantización INT8 introduce pérdida de precisión frente al checkpoint BF16 original; las comparativas de calidad no se han publicado.
+- Los idiomas soportados no están documentados.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa del impacto de la cuantización en la calidad de las imágenes generadas.
+- Los cambios de código del 2026-12-30 alteran las imágenes generadas para una misma semilla respecto a versiones anteriores.
+- La CLI documentada está orientada a Windows con CUDA; otros sistemas operativos no están cubiertos en la documentación.
+- Licencia MIT: permite uso comercial, pero incluye la licencia y el aviso de copyright de inclusionAI, que deben conservarse.
+- No se documentan limitaciones de contexto ni sesgos conocidos del modelo base.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/tori29umai/Ming-Image-0.2-Design-Layer-INT8
 - Modelo base: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer
-- Revisión base: `8cee63bf56703672f8a3a3b0a92fb34b9424d1ec`
-- Paper: no disponible
-- Blog o demo: no disponible
-- Repositorio de código: no disponible

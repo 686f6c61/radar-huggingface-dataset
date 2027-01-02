@@ -2,75 +2,94 @@
 
 ## Resumen
 
-Ouroboros es un modelo publicado en Hugging Face por el usuario Amin-79E el 30 de diciembre de 2026. La informacion disponible se limita a la ficha del repositorio: identificador `Amin-79E/Ouroboros`, licencia Apache 2.0 y etiqueta regional `region:us`. No se ha publicado pipeline, idiomas soportados, tamano, arquitectura ni descripcion funcional en la model card, que unicamente declara la licencia.
+Ouroboros es un ajuste fino (fine-tune) de Qwen2.5-Coder-7B-Instruct orientado a depuracion de codigo Python: identifica errores, los explica y genera la version corregida. Lo publica el usuario Amin-79E bajo licencia Apache 2.0 y se distribuye unicamente como GGUF en cuantizacion Q4_K_M, pensado para ejecutarse en local con Ollama. Los pesos declarados en el Hub suman 7.615.616.512 parametros (unos 7,6 mil millones), coherentes con la base de 7B, y el repositorio ocupa 4,7 GB.
 
-El modelo registra 0 descargas y 0 likes en el momento de la consulta, y no cuenta con documentacion tecnica asociada. Por tanto, no es posible determinar que problema resuelve, que arquitectura emplea ni en que casos de uso resulta adecuado. Su relevancia actual es practicamente nula desde el punto de vista de evaluacion tecnica, al tratarse de un repositorio sin informacion verificable.
+El propio autor lo describe como un experimento de aprendizaje y una primera iteracion, no un producto acabado. La evaluacion se hizo con un benchmark propio y reducido que cubria errores de sintaxis, errores logicos, casos limite, bugs especificos de Python, correcciones guiadas por requisitos y codigo correcto que no deberia modificarse. La mejora global fue modesta y el mayor avance se dio en depuracion a partir de requisitos, como encontrar el segundo numero distinto mas grande.
 
-La ficha que sigue documenta de forma explicita todos los campos como "no disponible" cuando no existe dato en la informacion proporcionada, sin inferir ni completar especificaciones.
+Su relevancia practica es limitada pero concreta: sirve como ejemplo reproducible de un pipeline de fine-tuning pequeno sobre un modelo de codigo de 7B, empaquetado directamente en GGUF para inferencia local con Ollama. El estilo de tutoria con pistas proviene del prompt de sistema de la interfaz del autor, no de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (heredada de Qwen2.5-Coder-7B-Instruct) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica version publicada) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF |
+| Tamano del repositorio | 4,7 GB |
+| Pipeline | No disponible |
+| Descargas / likes | 91 descargas, 1 like |
+| Fecha de creacion | 30 de diciembre de 2026 |
+| Ultima actualizacion | 30 de diciembre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, la longitud de contexto ni el proceso de entrenamiento. La model card no menciona datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, ni etiquetas think u otras innovaciones tecnicas.
+La arquitectura base es la de Qwen2.5-Coder-7B-Instruct, un transformer denso de unos 7,6 mil millones de parametros. Ouroboros es un ajuste fino de ese modelo dirigido a tareas de depuracion de Python, sin cambios de arquitectura ni modificaciones en el tokenizador. No se detalla en la informacion disponible si el ajuste se hizo mediante SFT, DPO, RLHF u otra tecnica, ni el numero de tokens de entrenamiento ni la composicion del dataset.
 
-Tampoco existen referencias a papers, blogs tecnicos o repositorios de codigo asociados que permitan reconstruir la arquitectura o el regimen de entrenamiento. Toda la informacion disponible se reduce a la licencia declarada en los metadatos del repositorio.
+El autor indica que el ajuste fue modesto y que la evaluacion interna se realizo sobre un benchmark personal pequeno, sin publicar cifras detalladas. Destaca un mayor rendimiento en tareas de depuracion guiadas por requisitos frente a la base, y senala que parte del comportamiento deseado (el estilo de tutoria con pistas) depende del prompt de sistema usado en la interfaz, no de los pesos del modelo.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad en la informacion disponible.
-- No hay datos sobre generacion de texto, razonamiento, codigo o matematicas.
-- No hay datos sobre soporte de tool calling o function calling.
-- No hay datos sobre capacidades de agente o razonamiento multi-paso.
-- No hay datos sobre capacidades multilingues.
-- No hay datos sobre modos especiales (razonamiento explicito, vision, audio).
+- Generacion de codigo Python: devuelve codigo corregido y copiable, aunque el formato de la primera pasada es deficiente segun el autor.
+- Deteccion y explicacion de bugs: cubre errores de sintaxis, errores logicos, casos limite y bugs habituales de Python.
+- Depuracion guiada por requisitos: a partir de una especificacion funcional (por ejemplo, calcular el segundo numero distinto mas grande) identifica el fallo y corrige el codigo.
+- Conversacion multi-turno: el tag `conversational` indica que es un modelo de chat, aunque el pipeline del Hub aparece como no disponible.
+- Integracion con Ollama: al publicarse en GGUF, se puede registrar con un Modelfile y usar en local.
+- Modo tutoria: con el prompt de sistema de la interfaz Ouroboros, ofrece pistas antes de la solucion; sin ese prompt, se limita a depurar y devolver el codigo corregido.
+- Tool calling / function calling: no disponible en la informacion publicada.
+- Capacidades de agente o razonamiento multi-paso: no disponible en la informacion publicada.
+- Multilingue: no disponible; los idiomas soportados no aparecen en el Hub.
+- Vision o audio: no disponible; es un modelo exclusivamente de texto/codigo.
 
 ## Casos de uso
 
-- No es posible proponer casos de uso concretos: la ausencia de pipeline, arquitectura, contexto y capacidades documentadas impide justificar cualquier escenario de aplicacion.
-- Evaluacion de modelos: el repositorio solo podria servir como objeto de estudio de publicaciones sin documentacion, no como base para una integracion.
-- Uso en produccion: no recomendable sin informacion adicional sobre pesos, formato y comportamiento.
-- Atencion al cliente, generacion de codigo, analisis de documentos, agentes y demas escenarios habituales quedan descartados por falta de datos verificables.
-- Fine-tuning: no se puede planificar sin conocer arquitectura y formato de pesos.
-- Despliegue local: no se puede estimar viabilidad sin conocer el numero de parametros.
+- Revision de Pull Requests en un repositorio Python: integrar el modelo en un flujo de pre-merge o pre-commit para detectar errores de sintaxis y logica en los diffs antes de la revision humana. Su tamano de 7B y la cuantizacion Q4_K_M permiten ejecutarlo en hardware de consumo y mantener los diffs en local.
+- Asistente local de depuracion en el editor: conectarlo via Ollama al IDE para que el desarrollador pegue una funcion defectuosa y obtenga una explicacion del problema y una version corregida sin salida de datos a la nube.
+- Correccion guiada por especificaciones funcionales: cuando el codigo funciona pero no cumple el requisito (por ejemplo, "encuentra el segundo numero distinto mas grande"), el modelo compara contra la especificacion y propone la correccion, que es el escenario donde el autor reporta la mayor mejora frente a la base.
+- Construccion de un tutor interactivo en un entorno de formacion: usando el prompt de sistema de la interfaz Ouroboros, el modelo da pistas en lugar de la solucion completa, adecuado para ejercicios de programacion guiados.
+- Evaluacion de fine-tunes pequenos como linea base: investigadores o desarrolladores que quieran experimentar con ajustes modestos sobre Qwen2.5-Coder disponen de una referencia con licencia permisiva y en formato ejecutable.
+- Filtro de codigo correcto en pipelines de calidad: el benchmark del autor incluia codigo correcto que no debe cambiarse; con un prompt de sistema adecuado, el modelo puede usarse para marcar codigo sospechoso antes de aplicar cambios automaticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona una comparacion frente al modelo base sobre un benchmark propio de errores de sintaxis, errores logicos, casos limite, bugs especificos de Python, correcciones por requisitos y codigo correcto que no debe modificarse, pero no se ofrecen cifras concretas en el Hub ni en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el GGUF Q4_K_M ocupa aproximadamente 4,7 GB en disco, por lo que la inferencia requiere del orden de 5 a 6 GB de VRAM incluyendo overhead de contexto (estimacion derivada del tamano del repositorio; no publicada por el autor).
+- GPU de consumo: cabe en tarjetas con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 3070, RTX 3080, RTX 4090). En GPUs de 6 GB puede ser necesario reducir la longitud de contexto o hacer offload parcial a CPU.
+- GPU de centro de datos: A100, H100 y similares son sobredimensionadas para un modelo de 7B en Q4_K_M; funcionan sin problema con vLLM o TGI.
+- Despliegue: Ollama es el metodo recomendado por el autor, mediante registro con Modelfile; llama.cpp tambien es compatible por el formato GGUF. vLLM y TGI son opciones viables si se mantiene el formato soportado por la herramienta.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre el tamano, la tarea o la familia a la que pertenece el modelo, por lo que no es posible identificar alternativas comparables.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ouroboros (este modelo) | 7.615.616.512 | No disponible | Mejora modesta sobre la base en benchmark propio; mayor ganancia en depuracion por requisitos | Apache 2.0 | GGUF Q4_K_M en Hugging Face |
+| Qwen2.5-Coder-7B-Instruct (base) | ~7,6 B | Segun la base, no confirmado en esta ficha | Referencia frente a la que el autor compara Ouroboros | Apache 2.0 | Multiples formatos y cuantizaciones |
+| Otras alternativas de 7B para codigo | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La unica comparacion documentada por el autor es frente a Qwen2.5-Coder-7B-Instruct, con una mejora modesta y sesgada hacia la depuracion basada en requisitos. No hay datos publicados que permitan comparar con otros modelos de codigo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluable sin informacion sobre el entrenamiento.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero no hay documentacion que aclare el origen de los pesos ni posibles restricciones adicionales.
-- Caveat para produccion: el repositorio carece de model card tecnica, pipeline declarado, idiomas y formato de pesos; no existen descargas ni validacion de la comunidad. No debe desplegarse en produccion sin auditoria previa del contenido del repositorio y de los pesos.
-- La fecha de creacion y actualizacion coinciden (2026-12-30T01:53:22Z), lo que sugiere una publicacion reciente sin mantenimiento posterior.
+- Sesgo hacia falsos positivos: el autor advierte que tiende a asumir que codigo correcto contiene bugs, lo que puede generar revisiones innecesarias.
+- Formato de codigo deficiente en la primera pasada: la salida puede requerir reformateo; el autor lo mitiga con un prompt de sistema mas estricto, no con entrenamiento adicional.
+- Dependencia del prompt de sistema: el modo tutoria que ofrece pistas no esta en los pesos y solo aparece con el prompt de la interfaz Ouroboros; sin el, el modelo devuelve directamente el codigo corregido.
+- Alcance limitado: es un experimento de aprendizaje del autor, una primera iteracion; no hay garantias de calidad en produccion.
+- Evaluacion insuficiente: el unico benchmark es propio, pequeno y sin cifras publicadas; no hay datos sobre MMLU, HumanEval, GSM8K ni similares.
+- Contexto e idiomas no documentados: no se especifican la longitud de contexto ni los idiomas soportados, lo que impide planificar usos con ventanas largas o multilinguismo sin verificar en local.
+- Unica cuantizacion disponible: solo se publica Q4_K_M; si se necesita mayor precision (Q8, FP16) o un formato como safetensors, no esta en el repositorio.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones adicionales; debe conservarse el aviso de licencia. La licencia heredada de Qwen2.5-Coder-7B-Instruct es tambien Apache 2.0, segun los metadatos del Hub.
+- Riesgo de alucinacion en explicaciones de bugs: no hay datos sobre la tasa de falsos diagnósticos; conviene validar las correcciones con tests antes de aplicarlas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Amin-79E/Ouroboros
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Repositorio de codigo e interfaz: https://github.com/Amin-79E/Ouroboros (enlace citado en la model card)
+- Modelo base citado por el autor: Qwen2.5-Coder-7B-Instruct (enlace no proporcionado en la informacion disponible)

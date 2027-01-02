@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Jimmiejames/Spark-X2.5-4B-GGUF",
+  "slug": "jimmiejames-spark-x2-5-4b-gguf",
+  "author": "Jimmiejames",
+  "url": "https://huggingface.co/Jimmiejames/Spark-X2.5-4B-GGUF",
+  "created_at": "2027-01-01T21:16:08.000Z",
+  "updated_at": "2027-01-01T21:16:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4112079360,
+  "parameters_human": "4.11B",
+  "storage_bytes": 15205594929,
+  "storage_human": "15.2 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

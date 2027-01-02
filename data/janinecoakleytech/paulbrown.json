@@ -5,7 +5,7 @@
   "author": "Janinecoakleytech",
   "url": "https://huggingface.co/Janinecoakleytech/Paulbrown",
   "created_at": "2027-01-01T07:02:44.000Z",
-  "updated_at": "2027-01-01T07:02:47.000Z",
+  "updated_at": "2027-01-01T08:51:29.000Z",
   "license": "wtfpl",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -18,6 +18,7 @@
     "template:diffusion-lora",
     "base_model:0ppxnhximxr/Refrain",
     "base_model:adapter:0ppxnhximxr/Refrain",
+    "doi:10.57967/hf/13005",
     "license:wtfpl",
     "region:us"
   ],

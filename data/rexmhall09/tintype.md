@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Tintype es un modelo de difusion de texto enmascarada (masked diffusion) de 31,47 millones de parametros, desarrollado por rexmhall09 y publicado en Hugging Face bajo licencia Apache-2.0. A diferencia de los modelos autorregresivos habituales, Tintype no predice tokens de izquierda a derecha, sino que genera pasajes completos en paralelo mediante oleadas de denoising sobre un lienzo con posiciones enmascaradas.
+Tintype Pocket es la variante pequena de la familia Tintype, un conjunto de modelos de difusion de texto enmascarada (masked diffusion) desarrollados por rexmhall09. A diferencia de los modelos autorregresivos clasicos, que generan token a token de izquierda a derecha, Tintype desarrolla un pasaje completo en oleadas paralelas: el usuario puede fijar palabras en cualquier posicion, rellenar huecos o reescribir cualquier fragmento manteniendo el contexto a ambos lados (infilling nativo).
 
-El modelo esta orientado a escritura creativa, poesia y prosa tecnica, con soporte nativo para infilling y reescritura de tramos concretos manteniendo el contexto a ambos lados. Su arquitectura es un transformer bidireccional de 8 capas, 8 cabezas y ancho 512, con vocabulario de 8.192 tokens Byte-Level BPE y una ventana de contexto de 256 tokens.
+El modelo tiene 149,7 millones de parametros, una arquitectura transformer bidireccional con RoPE y GeGLU, y una ventana de contexto de 256 tokens. Esta optimizado para ejecutarse en navegador y en movil mediante ONNX (cuantizacion 4-bit de unos 122 MB) y tambien en PyTorch con transformers. Su caso de uso principal es la escritura creativa interactiva y el infilling controlado.
 
-Su relevancia actual radica en que ejemplifica una alternativa ligera y eficiente al paradigma autorregresivo: al caber en un repositorio de 0,2 GB (126 MB en FP32 safetensors y 36 MB en ONNX INT8) y ejecutarse incluso en el navegador, resulta util para experimentar con difusion de texto, edicion controlada y relleno de huecos sin infraestructura de GPU dedicada.
+Es relevante ahora por dos motivos: propone una alternativa practica al paradigma autorregresivo para tareas de edicion de texto (donde el relleno bidireccional es naturalmente superior) y demuestra que un modelo de difusion de texto puede ejecutarse integramente en cliente, sin servidor, con un tamano de 150M. Forma parte de una familia de tres tamanos: Pocket (150M), Portrait (396M) y Folio (1.0B). La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional de difusion enmascarada (masked diffusion) |
-| Parametros totales | 31.467.008 (31,47 M) |
-| Parametros activos | No es MoE; no disponible |
+| Arquitectura | Transformer bidireccional de difusion de texto enmascarada (masked diffusion), con RoPE y GeGLU |
+| Parametros totales | 149,7 millones (149.655.232) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | FP32 (safetensors) e INT8 (ONNX) |
+| Tipos de cuantizacion | BF16 (safetensors) y 4-bit (ONNX, unos 122 MB) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP32, ~126 MB) y ONNX (INT8, ~36 MB) |
+| Formato de pesos | safetensors (BF16), ONNX (4-bit) |
+
+Datos adicionales de arquitectura: 22 capas, 12 cabezas de atencion, `d_model = 768`, `d_ff = 1152` en GeGLU, vocabulario de 50.368 tokens con BPE a nivel de byte. Tokens especiales: `[MASK]` = 50284, `[CLS]` = 50281, `[SEP]` = 50282.
 
 ## Arquitectura y entrenamiento
 
-Tintype emplea un transformer bidireccional de 8 capas, 8 cabezas de atencion y dimension de modelo `d_model = 512`, con capas FFN de tipo SwiGLU (`d_ff = 1536`). El tokenizador cuenta con un vocabulario de 8.192 tokens Byte-Level BPE, con el token especial `<|mask|>` identificado como ID 3 y BOS como ID 1. En lugar de la decodificacion autorregresiva, el modelo aplica difusion enmascarada: el lienzo se inicializa con tokens enmascarados y se desenmascara en oleadas paralelas (por ejemplo, 18 pasos con temperatura 0,75 y top-p 0,92), permitiendo fijar palabras en cualquier posicion, puentear huecos o reescribir tramos conservando el contexto circundante.
+Tintype Pocket es un transformer bidireccional nativo de difusion de texto enmascarada. En lugar de predecir el siguiente token, parte de una "plantilla" (canvas) con posiciones enmascaradas `[MASK]` delimitadas por `[CLS]` y `[SEP]`, y en cada paso desenmascara en paralelo un subconjunto de posiciones, refinando el contenido en sucesivas oleadas. La API `develop_ids` devuelve tambien un `wave_map` con el numero de oleada en que se genero cada token, lo que expone el proceso de difusion al usuario. El uso de atencion bidireccional completa con RoPE y bloques GeGLU es consistente con un modelo de difusion textual mas que con un autoregresivo causal.
 
-No se dispone de informacion detallada sobre el dataset de entrenamiento, numero de tokens, composicion del corpus ni procesos de RLHF/DPO en la model card. El modelo exporta tambien una variante ONNX cuantizada a INT8 (~36 MB) que, segun el autor, permite ejecucion local en el navegador a traves de la interfaz web tintype.rexmhall.com.
+Un detalle tecnico interesante es el soporte nativo de infilling: al poder fijar prefijo, sufijo y palabras intermedias, el modelo "puentea" huecos (`gap_tokens`) y reescribe fragmentos mientras mantiene el contexto en ambos lados, algo que requiere tecnicas especificas (FIM, relleno de rejilla) en modelos autorregresivos. El paquete acompanante `tintype` expone un metodo `bridge(prefix, suffix, gap_tokens=...)` que encapsula esta funcionalidad.
+
+No se proporciona informacion en la model card sobre numero de tokens de entrenamiento, composicion del dataset, procesos de RLHF/DPO ni datos de licenciamiento del corpus de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto paralela mediante difusion enmascarada, con control sobre posiciones fijadas en cualquier punto del lienzo.
-- Infilling y puentado de huecos (`bridge`): rellena espacios entre dos fragmentos dados manteniendo el contexto bilateral.
-- Reescritura de tramos ("dissolve and rewrite") conservando el texto anterior y posterior.
-- Escritura creativa, poesia y prosa tecnica, segun el proposito declarado por el autor.
-- Control de la generacion mediante parametros de muestreo (`steps`, `temperature`, `top_p`).
-- Funcion `develop_ids` que devuelve los tokens generados junto con el mapa de oleadas (`wave_map`) para inspeccionar el proceso de difusion.
-- Ejecucion local via PyTorch/Transformers, paquete `tintype` y ONNX en navegador.
-- Modelo unicamente en ingles; sin soporte declarado de tool calling, agentes, vision ni audio.
+- Generacion de texto creativo en inglesss con un paradigma de difusion en paralelo (no autorregresivo).
+- Infilling nativo: rellenar huecos entre prefijo y sufijo (`bridge`) con un numero arbitrario de tokens enmascarados.
+- Edicion controlada: fijar palabras en cualquier posicion, disolver y reescribir intervalos manteniendo el contexto a ambos lados.
+- Ajuste de temperatura y `top_p` en el proceso de muestreo de difusion.
+- Inferencia en navegador y movil mediante ONNX 4-bit (sin servidor).
+- Inferencia en PyTorch con transformers mediante `trust_remote_code=True`, y en el paquete `tintype` (Apple Silicon / CUDA).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo "thinking".
 
 ## Casos de uso
 
-- Rellenado de huecos en textos creativos: el metodo `bridge` permite fijar un inicio y un final de parrafo y generar el fragmento intermedio de hasta 32 tokens (u otro tamano de hueco) manteniendo coherencia con ambos lados.
-- Reescritura controlada de fragmentos: "disolver y reescribir" un tramo concreto de un texto sin alterar el resto del pasaje, util para edicion asistida de prosa.
-- Poesia interactiva y co-creacion: fijar palabras clave en cualquier posicion del lienzo y dejar que el modelo desarrolle en paralelo el resto del verso.
-- Prototipado en navegador: gracias al ONNX INT8 (~36 MB) y a la web UI local, permite probar generacion de texto sin servidor ni GPU, util para demos educativas de difusion de texto.
-- Generacion de prosa tecnica con vocabulario restringido: el vocabulario de 8.192 tokens y los 256 tokens de contexto encajan en fragmentos cortos como descripciones de parches, notas de version o documentacion concisa.
-- Investigacion sobre difusion de texto: la salida `wave_map` y los parametros de pasos/temperatura/top-p permiten estudiar el proceso de denoising enmascarado con un modelo pequeno entrenable en hardware modesto.
-- Filtrado y completado en pipelines de texto corto: completar plantillas o campos largos definidos con prefijo y sufijo en tareas de generacion estructurada de menos de 256 tokens.
+- **Escritura creativa asistida en navegador**: el modelo puede generar o reescribir pasajes de 256 tokens integramente en el cliente (Web UI `tintype.rexmhall.com`, sin servidor), usando ONNX 4-bit de 122 MB. Adecuado para talleres de escritura con privacidad total, ya que no hay envio de datos a servidores.
+- **Infilling de huecos narrativos**: dado un prefijo y un sufijo, `bridge(prefix, suffix, gap_tokens=32)` produce el texto intermedio. Util para ejercicios de continuacion, rellenar dialogos faltantes o completar parrafos documentales en un contexto de 256 tokens.
+- **Reescritura selectiva ("dissolve and rewrite")**: fijar palabras clave en posiciones concretas y regenerar el resto de un fragmento manteniendo las anclas. Util para pulir estilo o cambiar el tono sin reescribir manualmente.
+- **Prototipado educativo en aulas de ML**: demostrar en clase el paradigma de difusion textual frente al autorregresivo, con un modelo pequeno que corre en movil y expone la `wave_map` de cada oleada de generacion.
+- **Generacion local en dispositivos sin GPU**: en telefonos o portatiles sin aceleracion, la variante 4-bit ONNX de 122 MB es viable como endpoint ligero de generacion creativa.
+- **Investigacion en decodificacion de difusion**: modelos de este tamano permiten experimentar con estrategias de enmascarado, numero de pasos (`steps=16` en el ejemplo), temperatura y `top_p` sin coste elevado de computo.
+- **Autocompletado controlado en formularios o plantillas**: fijar el texto ya escrito y rellenar los campos faltantes mediante infilling, acotado al contexto de 256 tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Inferencia en FP32: los pesos ocupan ~126 MB, por lo que la VRAM necesaria es inferior a 1 GB y cabe en cualquier GPU consumer (incluso integradas) y en CPU.
-- Inferencia ONNX INT8: ~36 MB de pesos; ejecutable en CPU y en navegador via ONNX, sin GPU dedicada.
-- GPUs recomendadas: no se requiere ninguna GPU de datacenter; el modelo cabe con holgura en RTX 3060, RTX 4090 o superiores, y en placas integradas.
-- Opciones de despliegue: Transformers con `trust_remote_code=True`, paquete companion `tintype` desde GitHub, ejecucion ONNX en navegador (web UI local).
-- No se ha publicado informacion sobre latencia o throughput; no disponible.
-- No hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI, dado que la decodificacion por difusion enmascarada no encaja en los motores de inferencia autorregresivos habituales.
+- VRAM estimada: unos 300 MB en BF16 (safetensors de ~299 MB); unos 122 MB en ONNX 4-bit.
+- GPU recomendadas: no disponible en la informacion; la model card menciona Apple Silicon y CUDA para la variante de escritorio con el paquete `tintype`, sin modelos concretos.
+- Consumo: cabe en cualquier GPU consumer (por debajo de 1 GB de VRAM), y en movil o navegador mediante ONNX 4-bit (122 MB). La model card indica explicitamente "Fast browser & phone runs, lightweight CPU".
+- Opciones de despliegue: `transformers` + `AutoModel` con `trust_remote_code=True`; paquete `tintype` (`pip install git+https://github.com/rexmhall09/tintype.git`); ONNX Runtime para navegador/movil; endpoint compatible con la infraestructura de Hugging Face (`endpoints_compatible` en tags).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Paradigma | Licencia | Dispositivo |
-|---|---|---|---|---|---|
-| Tintype (rexmhall09) | 31,47 M | 256 tokens | Difusion enmascarada paralela | Apache-2.0 | PyTorch, ONNX INT8 |
-| Modelos de difusion de texto comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-| LLM autorregresivos pequenos (~30M) | no disponible | no disponible | Autorregresivo | no disponible | no disponible |
+Los modelos de la misma familia servidos por el mismo autor:
 
-No se dispone de datos para comparar con modelos concretos de la misma categoria o del mismo tamano; la informacion disponible solo describe Tintype.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tintype Pocket | 149,7M | 256 tokens | Difusion de texto enmascarada, navegador/movil | Apache-2.0 | Hugging Face (`rexmhall09/tintype-pocket`) |
+| Tintype Portrait | 396M | no disponible | Difusion de texto, escritura creativa de escritorio | no disponible | Hugging Face (`rexmhall09/tintype-portrait`) |
+| Tintype Folio | 1.0B | no disponible | Difusion de texto, maxima calidad local (PyTorch, Apple Silicon, CUDA) | no disponible | Hugging Face (`rexmhall09/tintype-folio`) |
+
+No se dispone de datos en la informacion proporcionada para comparar con modelos autorregresivos de tamano similar (p. ej. modelos de ~150M como GPT-2 small o SmolLM) en rendimiento, ni con otros modelos de difusion de texto open source.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay declaracion de capacidades multilingues.
-- Ventana de contexto muy corta (256 tokens), lo que limita tareas de razonamiento largo o documentos extensos.
-- Al ser un modelo pequeno (31,47 M) con vocabulario reducido (8.192 tokens), es esperable una calidad inferior a modelos autorregresivos de mayor tamano; no hay benchmarks que lo cuantifiquen.
-- Riesgo de alucinacion y de texto incoherente, especialmente en tramos generados largos o con parametros de muestreo agresivos; no existen tasas de evaluacion publicadas.
-- El contenido de la model card esta fechado el mismo dia de su publicacion (2026-12-30) con 0 descargas y 0 likes, por lo que el modelo no cuenta con validacion comunitaria.
-- No se ha detallado el proceso de entrenamiento ni la composicion del dataset, por lo que no se pueden evaluar sesgos de origen conocidos.
-- Licencia Apache-2.0 permite uso comercial sin restricciones indexadas por el autor, pero se recomienda revisar el codigo `trust_remote_code` del repo antes de desplegarlo, ya que requiere ejecutar codigo remoto.
-- El modelo no es compatible con pipelines estandar de generacion (`pipeline: no disponible`) y exige un flujo de inferencia especifico basado en el lienzo enmascarado.
-- No dispone de soporte de tool calling ni capacidades multimodales, por lo que no sirve para agentes o tareas de vision/audio.
+- **Idioma**: solo ingles. No hay evidencia de soporte multilingue; usarlo en castellano o en otros idiomas deberia tratarse como experimental.
+- **Contexto corto**: 256 tokens limitan el pasaje completo; no es adecuado para documentos largos ni conversaciones multi-turno extensas.
+- **Benchmarks ausentes**: no hay datos publicados de calidad (MMLU, HumanEval, GSM8K ni evaluaciones de perplexity) que permitan comparar con modelos autorregresivos de tamano equivalente.
+- **Modelo experimental**: 48 descargas y 1 like en el Hub en la fecha de actualizacion; ecosistema pequeno, dependencia de `trust_remote_code=True` (codigo remoto de terceras partes). Evaluar el codigo antes de desplegar en produccion.
+- **Riesgo de alucinacion**: esperable por tamano y naturaleza generativa; no hay informacion sobre alineacion, red-teaming ni filtrado de contenido.
+- **Licencia**: Apache-2.0 permite uso comercial, redistribucion y modificacion, siempre citando la licencia; no se especifican terminos de uso de los datos de entrenamiento en la model card.
+- **Compatibilidad**: la API del paquete (`Tintype.from_pretrained`, `bridge`) es especifica del proyecto `tintype`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- **Pipeline**: el Hub no asigna un pipeline (`transformers`, `text-generation` no aparece); hay que invocar el modelo con `AutoModel` y la tokenizacion del `tokenizer.json` incluido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rexmhall09/tintype
-- Web UI local: https://tintype.rexmhall.com
-- Repositorio en GitHub: https://github.com/rexmhall09/tintype
+- Hugging Face: https://huggingface.co/rexmhall09/tintype
+- Familia Tintype Pocket: https://huggingface.co/rexmhall09/tintype-pocket
+- Familia Tintype Portrait: https://huggingface.co/rexmhall09/tintype-portrait
+- Familia Tintype Folio: https://huggingface.co/rexmhall09/tintype-folio
+- Repositorio GitHub: https://github.com/rexmhall09/tintype
+- Demo web (Web UI): https://tintype.rexmhall.com

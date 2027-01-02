@@ -2,110 +2,138 @@
 
 ## Resumen
 
-MiniCPM-o 5.5 Tarkh Mobile v2 es una cuantizacion del backbone LLM de `openbmb/MiniCPM-o-5_5` realizada por Ruben Torney (RTorney) para el runtime Tarkh v2.5+. Se trata de un MoE disperso de 34,66B parametros (256 expertos enrutados, top-8, 1 compartido, 40 capas) con 262K de contexto nativo, comprimido a un unico fichero de 9,05 GiB en formato propietario `TARKH001` (TVQ) a 2,24 bits por peso, sin poda de expertos (0%).
+MiniCPM-o 5.5 Tarkh Mobile v2 es una familia de cuantizaciones de cuatro niveles (v2-S, v2-M, v2-L HQ y v2-XL HQ) del modelo multimodal openbmb/MiniCPM-o-5_5, publicada por Ruben Torney (RTorney) dentro del proyecto Tarkh. El objetivo es llevar un backbone LLM MoE disperso de 34.660B parámetros a dispositivos de borde —móviles Android e iOS, Raspberry Pi 5 y portátiles— sin podar ninguno de los 256 expertos enrutados por capa (0% de poda), mediante un formato propietario llamado TARKH001 que combina cuantización vectorial 4D-VQ, TVQ con Hessian-LDLQ y trellis partido T5/T6.
 
-El objetivo es ejecutar un LLM de gran tamano en hardware de borde sin GPU: ARM64 (NEON, SDOT, i8mm), x86-64 (AVX2), Android, iOS, macOS, Linux y Raspberry Pi 5 de 16 GB. Frente al checkpoint BF16 oficial del backbone (64,56 GiB) la reduccion es de 7,13x, y de 2,18x frente al GGUF Q4_K_M oficial (19,71 GiB).
+La familia cubre desde 7.58 GiB (v2-S, 1,88 bpw) hasta 22.66 GiB (v2-XL HQ, 5,62 bpw), frente a los 64.56 GiB del backbone en BF16 oficial. La relevancia inmediata es que el nivel v2-L HQ (13.93 GiB) y el v2-XL HQ (22.66 GiB) se sitúan en tamaño por debajo de los GGUF Q4_K_M (19.71 GiB) y Q8_0 (34.36 GiB) respectivamente, con métricas de calidad publicadas por el autor, y los niveles pequeños incorporan un drafter DSpark-Q4 de 269.6 MiB para decodificación especulativa con paridad codiciosa.
 
-Es relevante porque demuestra inferencia de un MoE de ~35B en CPU de placa unica con decodificacion sostenida por encima de 22 tok/s hasta 128K de contexto, mediante tecnicas propias de gestion de KV (`BinKV-Q4`, `MFlashKV-Edge`) y `Prompt-Lookup` sin drafter especulativo. El repo tiene 0 descargas y 0 likes en el momento de la consulta.
+El paquete incluye además visión Q8_0-Pad32 de 568.3 MiB y una librería de ejecución propia (`trellis`) con pesos preempaquetados para ARM64 (NEON/SDOT/i8mm) y x86-64 (AVX2+FMA). El repositorio ocupa 89.1 GB e incluye los cuatro niveles más los componentes auxiliares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE disperso hibrido: 30 capas Gated DeltaNet + 10 capas de atencion completa, 40 capas, 256 expertos enrutados (top-8) + 1 experto compartido |
-| Parametros totales | 34,66B (backbone LLM); 35,945B en el checkpoint completo con vision/audio/TTS/T2W |
-| Parametros activos | No disponible |
-| Longitud de contexto | 262K nativo; benchmarks hasta 128K |
-| Tipos de cuantizacion | TVQ en formato nativo `TARKH001` (2,24 bpw); el artefacto incluye `BinKV-Q4` para KV cache |
+| Arquitectura | Backbone LLM MoE disperso híbrido: 30 capas Gated DeltaNet + 10 capas Full Attention; 40 capas en total |
+| Parametros totales | 34.660B en el backbone LLM; 35.945B incluyendo visión, audio, TTS y T2W; metadatos del Hub para el tensor principal: 553.981.792 |
+| Parametros activos | No disponible (el autor indica 256 expertos enrutados por capa + 1 experto compartido, sin detallar cuántos se activan por token) |
+| Longitud de contexto | 262K nativo |
+| Tipos de cuantizacion | TARKH001: 4D-VQ con `k=6` y escalado Zipf por niveles (v2-S); TVQ (v2-M); 100% TVQ + Plain8-LDLQ (v2-L HQ); T6/T5 Split-Trellis + Plain8-LDLQ (v2-XL HQ). Visión: Q8_0-Pad32. Drafter: DSpark-Q4 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.tarkh` (TARKH001/TVQ) + `config.json`; no incluye safetensors ni GGUF |
-| Tamano del fichero de pesos | 9,05 GiB (9.718.367.040 bytes), SHA-256 `286d4a4b...eed3267` |
-| Sidecar opcional | `MiniCPM-o-5_5-Tarkh-v2.steer` (113 KiB, formato `TSTEER01`, desactivado por defecto) |
-| Runtime requerido | Tarkh v2.5+ |
-| Repo | 9,7 GB |
+| Formato de pesos | TARKH001 (librería `trellis`); empaquetado específico para ARM64 y x86-64 |
+
+Presupuestos de tamaño y precisión por nivel:
+
+| Nivel | Tamano | bpw | Compresion vs BF16 (64.56 GiB) | Compresion vs Q8_0 (34.36 GiB) | Compresion vs Q4_K_M (19.71 GiB) |
+|---|---|---|---|---|---|
+| v2-S | 7.58 GiB (8.14 GB) | 1.88 | 8.51x | 4.53x | 2.60x |
+| v2-M | 9.05 GiB (9.72 GB) | 2.24 | 7.13x | 3.80x | 2.18x |
+| v2-L HQ | 13.93 GiB (14.96 GB) | 3.45 | 4.63x | 2.47x | -29.3% |
+| v2-XL HQ | 22.66 GiB (24.33 GB) | 5.62 | 2.85x | -34.1% | - |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `openbmb/MiniCPM-o-5_5` combina un backbone LLM MoE de 34,66B parametros con 40 capas, de las cuales 30 son Gated DeltaNet y 10 son atencion completa, mas 256 expertos enrutados con top-8 y un experto compartido. El checkpoint completo de 35,945B incluye ademas componentes de vision, audio, TTS y T2W, pero este artefacto solo cuantiza el backbone de texto. El contexto nativo es de 262K tokens y no requiere shards externos de PLE.
+El modelo base MiniCPM-o-5_5 emplea un backbone LLM de tipo mixture-of-experts disperso con 40 capas: 30 capas de Gated DeltaNet (atención lineal con estado recurrente) y 10 capas de atención completa. Cada capa dispone de 256 expertos enrutados más un experto compartido. Esta combinación híbrida busca reducir el coste de atención en contextos largos (262K tokens nativos) manteniendo capacidad de recuperación en las capas de atención completa. El checkpoint completo asciende a 35.945B parámetros al incluir los módulos de visión, audio, TTS y texto-a-videollamada (T2W); el backbone LLM aislado suma 34.660B.
 
-Sobre el entrenamiento original (tokens, composicion del dataset, RLHF/DPO) no hay informacion en la model card. El trabajo de Tarkh consiste exclusivamente en cuantizacion post-entrenamiento al formato nativo `TARKH001` (TVQ) a 2,24 bpw, con prepacking para instrucciones SIMD de ARM64 (NEON/SDOT/i8mm) y x86-64 (AVX2), y sin poda de expertos. Incluye dos innovaciones de inferencia: `Prompt-Lookup` sin drafter especulativo y gestion automatica de KV (`BinKV-Q4` + `MFlashKV-Edge`) que reporta un 100,0% de acierto de cache hasta 128K. El sidecar `.steer` aplica steering conductual sobre 14 de 40 capas con el vector `r1_joint_L28_tail x1.00`, sin modificar los pesos; segun la card reduce la probabilidad de rechazo en 10 sondas de 68,0% a 0,0%, con KL de 0,0411 (P95 = 0,1403) y Top-1 del 97,2% en evaluacion teacher-forced.
+La aportación de Tarkh Mobile v2 no es un reentrenamiento, sino una recompresión del checkpoint BF16 oficial (milestones de 66.95 GiB / 71.89 GB en 1.721 tensores). El formato TARKH001 combina cuantización vectorial 4D-VQ, TVQ con descomposición Hessian-LDLQ con permutación RHT y trellis partido T5/T6 con un núcleo Plain8-LDLQ, reservando los tensores de mayor sensibilidad a mayor precisión. El autor declara 0% de tensores en 4 bits en v2-XL HQ y 0% de poda de expertos en todos los niveles. Adicionalmente se publican un drafter DSpark-Q4 (269.6 MiB, parámetros k=3 y pmin=0.55, paridad codiciosa bit-exacta verificada en los cuatro niveles) y un módulo de visión Q8_0-Pad32 de 568.3 MiB. No se indica en la información disponible si el modelo base recibió RLHF, DPO u otro tipo de alineación.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con ventana nativa de 262K tokens.
-- Razonamiento multi-paso y uso de contexto largo (evaluado hasta 128K en Raspberry Pi 5).
-- Cuantizacion con calidad controlada: la card reporta KL de 0,0411 y Top-1 del 97,2% frente al backbone cuantizado de referencia en sondas teacher-forced.
-- Decodificacion acelerada por `Prompt-Lookup` sin modelo drafter.
-- Gestion de KV en memoria y disco mediante `BinKV-Q4` y `MFlashKV-Edge`.
-- Steering conductual opcional en tiempo de ejecucion (`--steer`, `--steer-strength`).
-- Multimodalidad solo a traves de STT/TTS locales o del puente `tarkhos-omni` en LAN (24 kHz Token2Wav y flujos de vision); no forma parte de este fichero.
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multi-paso, con modo de razonamiento extendido en el modelo base.
+- Generación de código: el autor reporta métricas de HumanEval sobre los niveles cuantizados (97.11% de Top-1 teacher-forced en v2-L HQ, 136/164 = 82.93% en rollouts cerrados del mismo nivel).
+- Matemáticas: GSM8K y MATH-500 evaluados en rollouts de temperatura 0.
+- Visión: módulo Q8_0-Pad32 con OCR verificado (2/2 en el nivel v2-XL HQ) y soporte de entrada de vídeo en directo.
+- Audio y voz: el checkpoint base incluye componentes de audio, TTS y texto-a-videollamada (T2W); el autor reporta 238 ms de latencia de voz y 271 ms de barge-in en Galaxy S24 Ultra.
+- Full-duplex: conversación interactiva con interrupción del usuario (barge-in) y entrada de vídeo continua.
+- Tool calling y function calling: BFCL v4 Live evaluado (99/120 = 82.5% en v2-L HQ); 20/20 en pruebas JSON/Tool de v2-XL HQ.
+- Seguimiento de instrucciones: 19/20 en IFEval (v2-XL HQ).
+- Contexto largo: verificaciones a 8K, 32K y 64K (3/3 en v2-XL HQ y v2-L HQ), y escalado hasta 128K en Raspberry Pi 5.
+- Decodificación especulativa con el drafter DSpark-Q4 (k=3, pmin=0.55).
+- Ejecución solo en CPU para ARM64 (NEON/SDOT/i8mm) y x86-64 (AVX2+FMA).
 
 ## Casos de uso
 
-- Asistente de codigo en Raspberry Pi 5: la card reporta 28,94 tok/s de decodificacion sostenida y 22,16 a 64K con `Prompt-Lookup`, lo que permite autocompletado y edicion asistida en un dispositivo de 16 GB sin GPU.
-- Edicion sobre repositorios largos en local: con 128K de contexto y 601,3 MiB de KV (con 431,8 MiB de deriva a disco), se pueden cargar varios ficheros y mantener coherencia entre ellos en una maquina de escritorio x86-64.
-- Agentes off-line en movil Android o iOS: el formato esta prepacked para NEON/SDOT/i8mm y no necesita GPU, util para asistentes con datos en el dispositivo.
-- Procesado de contexto muy largo en borde: 262K nativo permite resumir actas, transcripciones o logs extensos en equipos sin acelerador.
-- Busqueda y Q&A sobre documentacion local: con 100% de acierto de cache `MFlashKV-Edge` hasta 128K, se reutiliza el mismo prefijo en consultas repetidas sin recomputar.
-- Experimentacion con steering conductual: el sidecar de 113 KiB permite activar o desactivar en caliente un vector sobre 14 capas para probar cambios de comportamiento sin re-cuantizar.
-- Inferencia CPU en servidores x86-64 con AVX2: alternativa en entornos sin GPU que necesitan un MoE de ~35B con licencia Apache-2.0.
+- Asistentes de voz full-duplex en móvil: el modelo base incluye TTS, entrada de audio y soporte de barge-in; con los niveles v2-S/v2-M (7.58–9.05 GiB) cabe en teléfonos de 12 GB como Galaxy S24 Ultra o iPhone 17 Pro, con latencias de 238 ms de voz y 271 ms de barge-in reportadas por el autor.
+- Análisis de vídeo en directo en Raspberry Pi 5: el nivel v2-S reporta 629 ms de latencia de vídeo en directo sobre Pi 5 con 16 GB gracias al módulo de visión Q8_0-Pad32 y a la ausencia de GPU.
+- Atención al cliente con contexto largo: los 262K tokens nativos permiten arrastrar historiales extensos o documentación de producto; el autor valida contextos de 8K, 32K y 64K (3/3) y hasta 128K en Pi 5.
+- Copiloto de código en portátil de 16 GB: el nivel v2-L HQ (13.93 GiB, 3.45 bpw) obtiene 136/164 (82.93%) en HumanEval según el autor, lo que permite ejecutar generación de código local sin GPU dedicada en portátiles con 16 GB de RAM.
+- Agentes con tool calling en producción: BFCL v4 Live 99/120 (82.5%) y 20/20 en pruebas JSON/Tool del nivel v2-XL HQ, suficiente para pipelines de agente con llamadas a funciones encadenadas sobre CPU x86-64 con AVX2.
+- Despliegue en estaciones de trabajo sin GPU: v2-XL HQ (22.66 GiB) está pensado para workstations y Macs de 24–32 GB, con 97.87% de Top-1 teacher-forced y PPL 4.045 frente a 4.029 del BF16 oficial.
+- Inferencia en dispositivos Android/iOS sin GPU: los pesos están preempaquetados para ARM64 con NEON/SDOT/i8mm, lo que permite ejecución íntegra en CPU en apps nativas.
+- Generación especulativa de baja latencia: el drafter DSpark-Q4 añade 269.6 MiB y decodificación especulativa con paridad codiciosa verificada, útil en entornos donde la latencia percibida es crítica (voz, agentes síncronos).
 
 ## Benchmarks y rendimiento
 
-Medidos end-to-end con `quanta_core` v2.5 en Raspberry Pi 5 de 16 GB a 2,40 GHz con sistema operativo de fabrica, ARM64 `DOTPROD + FP16`, `BinKV-Q4` + `MFlashKV-Edge`, sin GPU y con telemetria termica:
+Los datos provienen exclusivamente de la model card del autor (auditoría Tarkh v2.5). Se presentan tal cual, sin conversión ni ajuste.
 
-| Contexto | Prefill (pp) | Decode sostenido (tg) | Pico de decode | Memoria KV | Acierto MFlashKV | Spill a disco | Temperatura (inicio -> fin) |
-|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| 0,5K | 47,11 tok/s | 28,94 tok/s | 35,18 tok/s | 50,6 MiB | residente | 0,0 MiB | 63,7 -> 71,9 °C |
-| 16K | 43,03 tok/s | 27,33 tok/s | 32,30 tok/s | 144,4 MiB | 100,0% | 0,0 MiB | 64,2 -> 71,9 °C |
-| 32K | 38,22 tok/s | 27,22 tok/s | 31,76 tok/s | 286,9 MiB | 100,0% | 0,0 MiB | 64,8 -> 71,9 °C |
-| 64K | 42,33 tok/s | 22,16 tok/s | 27,05 tok/s | 571,9 MiB | 100,0% | 0,0 MiB | 64,2 -> 71,9 °C |
-| 128K | 35,31 tok/s | 23,36 tok/s | 26,76 tok/s | 601,3 MiB | 100,0% | 431,8 MiB | 64,8 -> 74,1 °C |
+Drift teacher-forced a 1 paso (20.480 tokens reservados):
 
-Sin drafter especulativo, la decodificacion autoregresiva pura es de 7,14 tok/s. No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni BFCL v4; la propia card indica que las evaluaciones cerradas Tier-2 se publican aparte.
+| Metrica | v2-XL HQ (22.66 GiB) | v2-L HQ (13.93 GiB) | BF16 oficial |
+|---|---|---|---|
+| Top-1 global 1-paso | 97.87% | 95.05% | referencia |
+| Top-1 HumanEval Code | 98.89% | 97.11% | no disponible |
+| Top-1 MATH-500 | 98.09% | no disponible | no disponible |
+| Top-5 global 1-paso | 99.94% | 99.82% | no disponible |
+| FKL | 0.01131 (P95 0.0256) | 0.04054 | no disponible |
+| PPL | 4.045 (+0.42%) | no disponible | 4.029 |
+| Flips HC90 | 2/13.803 (0.014%) | no disponible | referencia |
 
-| Requisito | Valor |
-|---|---|
-| Tamano de pesos | 9,05 GiB (9,72 GB) |
-| Compresion vs BF16 | 7,13x (-86,0%) |
-| Compresion vs GGUF Q4_K_M | 2,18x (-54,1%) |
+Rollouts cerrados (temp=0, seed=42) por nivel y referencia:
+
+| Benchmark | v2-XL HQ | v2-L HQ | v2-S | Q8_0 oficial |
+|---|---|---|---|---|
+| Grande total (484) | no disponible | 388/484 (80.17%) | 4,75 pp por debajo de v2-L (p=0.0044) | 385/484 (79.55%) |
+| HumanEval | no disponible | 136/164 (82.93%) | no disponible | no disponible |
+| GSM8K | 88/100 (88.0%) | 90/100 (90.0%) | no disponible | no disponible |
+| MATH-500 L3-L5 | 25/60 (41.67%) | 24/60 (40.0%) | no disponible | 24/60 |
+| BFCL v4 Live | no disponible | 99/120 (82.5%) | no disponible | no disponible |
+| JSON/Tool | 20/20 | no disponible | no disponible | no disponible |
+| IFEval | 19/20 | no disponible | no disponible | no disponible |
+| OCR con visión Pad32 | 2/2 | no disponible | no disponible | no disponible |
+| Contexto largo 8K/32K/64K | 3/3 | 3/3 | no disponible | no disponible |
+
+Comparaciones estadísticas declaradas: v2-L HQ frente a Q8_0 oficial, McNemar p = 0.7428 (+0.62 pp), descrito como paridad estadística; v2-XL HQ frente a Q8_0, p = 0.1214.
+
+Rendimiento en silicio real declarado por el autor: Galaxy S24 Ultra con v2-S, 25.4 t/s, 629 ms de vídeo en directo, 271 ms de barge-in y 238 ms de voz; Raspberry Pi 5 con v2-S, 28.9 t/s degradando a 23.4 t/s a 128K de contexto.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: ~9,05 GiB de pesos en CPU, mas KV de 50,6 MiB a 0,5K y 601,3 MiB a 128K (configuracion Raspberry Pi 5).
-- Raspberry Pi 5 de 16 GB es el objetivo declarado; la app movil requiere Android 12 GB+ de RAM.
-- x86-64 con AVX2 y ARM64 con NEON/SDOT/i8mm: no requiere GPU.
-- GPU dedicadas (A100, H100, RTX 4090): la informacion proporcionada no documenta ejecucion en GPU, ya que el formato `.tarkh` esta prepacked para CPU.
-- Despliegue: runtime propietario Tarkh v2.5+, en version movil Android, escritorio y Raspberry Pi 5. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento: 47,11 tok/s de prefill y 28,94 tok/s de decodificacion a 0,5K; 35,31 y 23,36 tok/s a 128K (Raspberry Pi 5).
+- VRAM/RAM estimada para inferencia según el nivel: v2-S 7.58 GiB (8.14 GB); v2-M 9.05 GiB (9.72 GB); v2-L HQ 13.93 GiB (14.96 GB); v2-XL HQ 22.66 GiB (24.33 GB). Añadir 568.3 MiB para el módulo de visión Q8_0-Pad32 y 269.6 MiB para el drafter DSpark-Q4 si se activan.
+- Objetivos declarados: v2-S y v2-M para teléfonos de 12 GB (Galaxy S24 Ultra, iPhone 17 Pro) y Raspberry Pi 5 de 16 GB; v2-L HQ para dispositivos de 16 GB, Raspberry Pi 5 y portátiles; v2-XL HQ para workstations y Macs de 24–32 GB.
+- GPU: el modelo está empaquetado para ejecución en CPU (ARM64 con NEON/SDOT/i8mm, x86-64 con AVX2+FMA). La model card no especifica requisitos de GPU ni modelos recomendados (A100, H100, RTX 4090); el autor menciona compatibilidad con Vulkan híbrido para el nivel v2-L HQ en dispositivos de 16 GB.
+- Cabe en GPU de consumo: no disponible como dato explícito; no se documentan pruebas con GPU de consumo en la información proporcionada.
+- Opciones de despliegue: librería `trellis` y repositorio `RubenTorney/tarkh` (formato TARKH001). La model card no menciona soporte para vLLM, llama.cpp, Ollama ni TGI; el formato no es GGUF pese a las etiquetas del Hub.
+- Latencia y throughput declarados: 25.4 t/s en Galaxy S24 Ultra (v2-S); 28.9 t/s a contexto corto y 23.4 t/s a 128K en Raspberry Pi 5 (v2-S); 629 ms de vídeo en directo, 271 ms de barge-in y 238 ms de voz en S24 Ultra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano de pesos | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Notas |
 |---|---|---|---|---|---|
-| MiniCPM-o-5_5 (BF16 oficial) | 34,66B LLM / 35,945B total | 262K | 64,56 GiB LLM (66,95 GiB total) | Apache-2.0 | safetensors BF16 |
-| MiniCPM-o-5_5 GGUF Q4_K_M oficial | 34,66B LLM | 262K | 19,71 GiB (4,89 bpw) | Apache-2.0 | GGUF |
-| MiniCPM-o-5_5 Tarkh Mobile v2 | 34,66B LLM (activos: no disponible) | 262K | 9,05 GiB (2,24 bpw) | Apache-2.0 | `.tarkh` (TARKH001/TVQ) |
+| MiniCPM-o 5.5 Tarkh Mobile v2-XL HQ | 34.66B en backbone MoE (0% poda) | 262K | 22.66 GiB | Apache-2.0 | T6/T5 Split-Trellis + Plain8-LDLQ; 97.87% Top-1 1-paso |
+| MiniCPM-o 5.5 Tarkh Mobile v2-L HQ | 34.66B en backbone MoE (0% poda) | 262K | 13.93 GiB | Apache-2.0 | 100% TVQ + Plain8; 388/484 en rollouts cerrados |
+| MiniCPM-o 5.5 GGUF Q8_0 (oficial) | 34.66B en backbone MoE | 262K | 34.36 GiB | Apache-2.0 | 385/484 en rollouts cerrados; McNemar p=0.7428 frente a v2-L HQ |
+| MiniCPM-o 5.5 GGUF Q4_K_M (oficial) | 34.66B en backbone MoE | 262K | 19.71 GiB | Apache-2.0 | 24/60 en MATH-500 L3-L5; v2-XL HQ lo supera con 25/60 |
+| MiniCPM-o 5.5 BF16 oficial | 35.945B totales / 34.66B backbone | 262K | 66.95 GiB (71.89 GB) | Apache-2.0 | Referencia de precisión; PPL 4.029 |
 
-Frente a los dos anteriores, la cuantizacion de Tarkh es 7,13x y 2,18x mas pequena respectivamente, pero requiere el runtime Tarkh v2.5+ y no soporta ecosistemas genericos como llama.cpp o vLLM. No hay comparativa publicada de benchmarks frente a esos artefactos en la informacion disponible.
+No se han identificado en la información disponible otros modelos comparables de la misma categoría (MoE híbrido multimodal de ~35B con cuantización propietaria para borde); las alternativas son variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Solo cuantiza el backbone LLM de texto, no el resto del multimodal (vision, audio, TTS, T2W); para voz o vision hace falta STT/TTS local o el puente `tarkhos-omni` en LAN.
-- Formato `.tarkh` propietario: dependencia obligatoria de Tarkh v2.5+; incompatible con llama.cpp, Ollama, vLLM o TGI.
-- No hay datos publicados de benchmarks estandar (MMLU, HumanEval+, GSM8K, BFCL v4) ni evaluaciones Tier-2 de ciclo cerrado frente a BF16 en la info disponible.
-- Las cifras de calidad del sidecar `.steer` son teacher-forced sobre 10 sondas; la propia card advierte que no sustituyen a rollouts completos.
-- El steering reduce la probabilidad de rechazo de 68,0% a 0,0% en esas sondas, lo que puede aumentar respuestas no filtradas si se activa; viene desactivado por defecto.
-- El repositorio tiene 0 descargas y 0 likes, con actualizacion tras la creacion el mismo dia: cuidado en produccion, artefacto muy reciente y poco validado.
-- Idiomas soportados no disponibles.
-- Bajo consumo de bits (2,24 bpw) implica perdida de precision que la card no cuantifica con benchmarks estandar.
-- En 128K se produce spill a disco de 431,8 MiB, con impacto en latencia segun almacenamiento.
+- Los benchmarks y las métricas de drift proceden de la auditoría del propio autor del modelo; no consta replicación independiente en la información disponible.
+- El formato TARKH001 es propietario y requiere la librería `trellis`; no es compatible con ecosistemas estándar (llama.cpp, vLLM, Ollama, TGI) según lo documentado, lo que limita la portabilidad a otras herramientas.
+- Idiomas soportados: no disponible. La evaluación multilingüe no está documentada, por lo que no hay garantía de calidad fuera del inglés en los benchmarks.
+- Los benchmarks reportados son mayoritariamente en inglés (HumanEval, GSM8K, MATH-500, BFCL, IFEval); el comportamiento en castellano no está verificado.
+- El nivel v2-S (1,88 bpw) presenta una caída declarada de 4,75 pp frente a v2-L HQ en la puntuación global de capacidad (p=0,0044), por lo que no es adecuado para tareas de razonamiento matemático o código de alta exigencia.
+- El repositorio ocupa 89,1 GB al incluir los cuatro niveles y los módulos auxiliares; el almacenamiento necesario durante la descarga supera ampliamente el de un único nivel.
+- La cuantización 4D-VQ/TVQ introduce degradación acumulada en generaciones largas; el autor reporta 0 errores y 0 bucles en las pruebas de rollouts, pero la evaluación se limita a los tamaños de prueba indicados (20 a 164 ítems por benchmark).
+- Los metadatos del Hub indican 553.981.792 parámetros de pesos completos, una cifra muy inferior a los 34.660B declarados en la model card; esta discrepancia debe verificarse antes de integrar el modelo en pipelines que dimensionen memoria a partir de los metadatos.
+- Licencia Apache-2.0 en el modelo base y en esta cuantización; no se documentan restricciones adicionales de uso comercial del formato o de la librería `trellis` en la información disponible.
+- Riesgo de alucinación: no se reportan evaluaciones específicas de veracidad o calibración; aplicar las precauciones habituales de un LLM de 34.66B con cuantización agresiva.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RTorney/MiniCPM-o-5_5-Tarkh-Mobile-v2
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-o-5_5
-- Runtime Tarkh: https://github.com/RubenTorney/tarkh
-- Web del autor: https://rubentorney.com
+- Repositorio Tarkh: https://github.com/RubenTorney/tarkh
+- Sitio del autor: https://rubentorney.com
+- Activos gráficos de auditoría incluidos en el repositorio: `./assets/tarkh_v25_minicpm_o55_4tier_l_xl.svg`, `./assets/tarkh_v25_minicpm_o55_live_duplex_r2b.svg`, `./assets/tarkh_v25_minicpm_o55_ram_and_dflash2.svg`

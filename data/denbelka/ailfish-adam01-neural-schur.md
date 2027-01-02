@@ -2,114 +2,99 @@
 
 ## Resumen
 
-AILFISH ADAM01 Neural Schur es un modelo de investigación de 4.779.563 parámetros desarrollado por denBelka, empaquetado en formato safetensors para PyTorch. Implementa un Transformer de operadores complejos con equivarianza bajo permutaciones S_p (`UniversalSchurReceiver`), diseñado para inferir propiedades estructurales de sistemas matriciales complejos mediante cálculo de complementos de Schur. No es un modelo de lenguaje: es un operador neural orientado a aprendizaje de operadores y generalización fuera de distribución.
+`ailfish-adam01-neural-schur` es un conjunto de pesos publicado por el usuario denBelka en Hugging Face bajo el paraguas del proyecto AILFISH (ADAM01). El checkpoint principal, `UniversalSchurReceiver`, es un transformer complejo con invarianza a permutaciones del grupo simétrico S_p, orientado al aprendizaje de operadores (*operator learning*) sobre complementos de Schur en sistemas físicos relacionales. Cuenta con aproximadamente 4,78 millones de parámetros en precisión fp16 (9,57 MB) y no es un modelo de lenguaje general: no genera texto libre ni mantiene conversaciones.
 
-El modelo se entrena sobre cuatro familias de física relacional distintas (`F1_Origin`, `F2_Chirality`, `F3_Carrier`, `F4_Cascade`) con puertos limitados a `p ∈ {3, 4}` y se evalúa en zero-shot sobre puertos no vistos `p = 5`. Incorpora una característica pseudoscalar quiral invariante bajo permutaciones (`C_3`) que permite distinguir orientaciones `W` frente a `W^T` cuando los espectros son idénticos.
+El modelo se entrena sobre el dataset `denBelka/ailfish-adam01-reef` (537.600 tareas declaradas) en cuatro familias físicas relacionales y se evalúa en cero disparos sobre puertos de dimensión no vista (`p = 5`). Su relevancia radica en que demuestra generalización fuera de distribución en la dimensión del operador, con precisión declarada del 95,75% en el régimen OOD `Family-8`. Sus aplicaciones son de nicho: análisis espectral estructural, detección de quiralidad en matrices, cascadas de Schur o clasificación de señales en redes de reef.
 
-Su relevancia actual radica en demostrar generalización dimensional out-of-distribution con un modelo de menos de 5 millones de parámetros: alcanza 95,75% en el split OOD `Family-8` y 99,75% en la familia de bifurcación de Schur, con ablaciones causales (`drop-B`) que descartan atajos.
+El repositorio incluye además un checkpoint auxiliar pequeño, `ReefLiveSeamNet` (19.238 parámetros, fp32), diseñado para detectar cortes o transiciones en datos reales de *reef* con particiones L46-L62 fuera de distribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de operadores complejos, equivariante S_p, con codificador de slots y módulo de complemento de Schur (`UniversalSchurReceiver`) |
-| Parametros totales | 4.779.563 (checkpoint principal); 3.327.371 (variante `NeuralSchurCascadeReceiver`); 19.238 (`ReefLiveSeamNet`) |
+| Arquitectura | Transformer complejo equivariante a permutaciones S_p (operator learning con complemento de Schur) |
+| Parametros totales | 4.779.563 (checkpoint principal `model.safetensors`); 19.238 (checkpoint auxiliar `ReefLiveSeamNet`) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica como contexto de texto; se procesan matrices y trayectorias espectrales) |
-| Tipos de cuantizacion | no disponible (checkpoints en fp16 y fp32; sin GGUF ni quantizaciones publicadas) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no disponible (no aplica: no procesa secuencias de texto) |
+| Tipos de cuantizacion | no disponible; pesos publicados en fp16 (principal) y fp32 (auxiliar) |
+| Idiomas soportados | no disponibles (el modelo no es de lenguaje natural) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; librería pytorch |
-| Fecha de creacion | 2026-12-14 |
-| Ultima actualizacion | 2026-12-29 |
-| Descargas | 432 |
-| Tamano del repo | 0.0 GB (checkpoint principal ~9,57 MB en fp16) |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-`UniversalSchurReceiver` es un Transformer complejo de 4 capas con `d_model=128` y 8 cabezas de atención, parametrizado según el quickstart de la model card. Separa las proyecciones `LayerNorm` para modos complejos dominantes (portadora al 100%) y subdominantes (señal débil al 20%) sobre ΔW(ω) = W(ω) − W(0). Añade una característica pseudoscalar quiral de 3 ciclos, `C_3(W) = Tr(D A D^2 A^2) − Tr(D A^T D^2 (A^T)^2)` con `D = diag(Re W(0))` y `A = Re W(0) − D`, invariante bajo permutaciones arbitrarias de puertos `P W P^T`, que invierte signo bajo reflexión de orientación (`W ↦ W^T`) y se anula en simetría de reflexión (caso `cannot_tell`). Esto resuelve el problema de que los espectros estándar cumplen `spec(W^T) ≡ spec(W)` y no distinguen quiralidad.
+`UniversalSchurReceiver` es un transformer sobre datos complejos con invarianza estricta a permutaciones arbitrarias de puertos (`P W P^T`). Emplea proyecciones `LayerNorm` separadas para modos dominantes (100% portadora) y subdominantes (20% de señal débil) sobre diferencias de operador ΔW(ω) = W(ω) − W(0). Como los espectros de valores propios y singulares son insensibles a la transposición (`spec(W^T) ≡ spec(W)`), el modelo aumenta las trayectorias espectrales con un pseudoscalar quiral de 3-ciclos definido en la model card como C_3(W) = Tr(D A D² A²) − Tr(D A^T D² (A^T)²), con D = diag(Re W(0)) y A = Re W(0) − D. Este funcional es invariante bajo permutaciones de puertos, cambia de signo bajo reflexión de orientación y se anula en simetría de reflexión.
 
-El entrenamiento de Run 02 se realizó de forma simultánea sobre cuatro familias (`F1..F4`), con 537.600 tareas, 1.400 pasos y 128,7 s en una Tesla T4 de Colab Pro, restringido a `p ∈ {3, 4}`. La evaluación es zero-shot sobre `p = 5`. El dataset asociado es `denBelka/ailfish-adam01-reef` (760 polyps). La variante `NeuralSchurCascadeReceiver` (3.327.371 parámetros) se especializa en una cascada de Schur de dos pasos `A → B → C` con modo débil al 20%. No se documenta RLHF, DPO ni datos de texto.
+El entrenamiento se realizó sobre 537.600 tareas de 4 familias distintas restringidas a `p ∈ {3, 4}` con 1.400 pasos y 128,7 segundos en una Tesla T4 de Colab Pro. La evaluación se lleva a cabo en cero disparos sobre `p = 5` no visto. No se menciona en la información disponible el uso de RLHF, DPO ni ajuste fino de instrucciones. El modelo se configura en código como `UniversalSchurReceiver(d_model=128, n_heads=8, n_layers=4, n_families=4)`.
 
 ## Capacidades
 
-- Inferencia de propiedades estructurales de matrices complejas (bifurcación de Schur, portadora compartida, cascada de Schur).
-- Clasificación quiral de orientación `W` frente a `W^T` bajo permutaciones aleatorias `S_p`.
-- Generalización dimensional zero-shot de `p ∈ {3, 4}` a `p = 5` no visto.
-- Robustez a ruido: mantiene 99,20% con `σ = 0.010` y decae a 66,60% con `σ = 0.030`.
-- Detección de costuras en datos reales de arrecife (`ReefLiveSeamNet`, `L1..45 → L46..62`).
-- Invari ancia a permutaciones de puertos mediante codificador de slots `S_p`-invariante.
-- No soporta tool calling, agentes, visión, audio ni generación de texto.
+- Clasificación y lectura de operadores de Schur complejos en sistemas relacionales con puertos permutados.
+- Inferencia de familia causal (origen de bifurcación, quiralidad, portadora compartida u cascada) en cero disparos para dimensión de puerto no vista (`p = 5`).
+- Detección de quiralidad de orientación (W frente a W^T) bajo permutaciones aleatorias S_p.
+- Seguimiento de señales débiles (modo al 20%) dentro de cascadas de Schur de dos pasos (A → B → C).
+- Clasificación binaria de cortes en datos reales tipo reef (checkpoint auxiliar `ReefLiveSeamNet`, particiones L46-L62).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidad multilingüe (no es un modelo de lenguaje).
+- No dispone de modo de pensamiento (*thinking*) ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Análisis de sistemas eléctricos multifásicos: el Transformer procesa matrices de admitancia con `p` puertos y predice modos dominantes y subdominantes mediante el complemento de Schur, generalizando a redes con un puerto adicional no visto en entrenamiento.
-- Detección de asimetría en redes de interconexión: la característica pseudoscalar `C_3` permite distinguir topologías orientadas (`W` frente a `W^T`) que comparten espectro, útil en verificación de integridad de matrices de acoplamiento.
-- Monitorización de infraestructura con datos ruidosos: la variante `NeuralSchurCascadeReceiver` mantiene 99,20% con ruido moderado (`σ = 0.010`) y permite seguir funcionando en régimen de estrés (`σ = 0.030`, 66,60%), adecuado para sensores con deriva.
-- Detección de anomalías en series de arrecife: `ReefLiveSeamNet` clasifica costuras en registros reales (`L46..L62`, 132 polyps, 13 vivos) con 98,48%, aplicable a pipelines de vigilancia ecológica con particiones no vistas.
-- Investigación en aprendizaje de operadores: sirve como banco de pruebas reproducible para estudiar equivarianza `S_p` y generalización dimensional con menos de 5 millones de parámetros.
-- Validación de modelos de física relacional: el protocolo de ablación causal (`drop-B` → 48,70%, suelo de azar) permite auditar que un modelo no depende de atajos antes de desplegarlo en simulación científica.
-- Enseñanza e investigación académica: el checkpoint fp16 de 9,57 MB se ejecuta en una GPU modesta, lo que facilita reproducir los experimentos en docencia o laboratorios con recursos limitados.
+- Análisis espectral de redes de sensores distribuidas: el modelo puede recibir matrices de acoplamiento entre puertos y clasificar la familia física subyacente incluso con un número de puertos mayor que el visto en entrenamiento (`p = 5` frente a `p ∈ {3, 4}`), gracias a la invarianza S_p.
+- Detección de quiralidad en grafos dirigidos: útil para identificar la orientación de un acoplamiento en redes donde solo se observan espectros simétricos; el pseudoscalar `C_3` y el modo de 3-ciclos permiten penalizar casos indistinguibles.
+- Monitorización de degradación en cascadas acopladas: el modo cascada (A → B → C) y el detector de modo débil permiten clasificar estados de una cadena de transformadores eléctricos o mecánicos cuando una señal cae al 20% de su amplitud nominal.
+- Validación de simuladores físicos: usar `UniversalSchurReceiver` como clasificador de referencia antes de lanzar un solver numérico más costoso, descartando configuraciones cuya familia se identifica a partir de características espectrales.
+- Investigación sobre generalización OOD en operator learning: útil como banco de pruebas reproducible (dataset `ailfish-adam01-reef`) para comparar arquitecturas equivariantes frente a baselines no equivariantes.
+- Clasificación de anomalías en datos de arrecifes o redes submarinas: el checkpoint `ReefLiveSeamNet` permite etiquetar particiones L46-L62 con 98,48% de precisión declarada en el subconjunto evaluado, después de entrenar con L1-L45.
+- Evaluación de robustez al ruido: la precisión cae del 99,20% (σ = 0,010) al 66,60% (σ = 0,030) en `p = 5`, lo que permite usar el modelo como sonda para cuantificar el umbral de ruido tolerable en un pipeline de adquisición.
 
 ## Benchmarks y rendimiento
 
-Resultados de `UniversalSchurReceiver` (4.779.563 parámetros):
-
-| Split / Familia | Puertos vistos en entrenamiento | Puertos de evaluacion | Precision |
+| Evaluacion | Puertos entrenamiento | Puertos evaluacion | Precision |
 |---|---|---|---|
-| Multi-Family Held-Out In-Distribution (global) | `p ∈ {3, 4}` | `p ∈ {3, 4}`, `σ = 0.005` | 96,94% (pico 97,31%) |
-| Zero-Shot Family-8 OOD (global) | `p ∈ {3, 4}` | `p = 5` no visto, `σ = 0.008` | 95,75% |
-| `F1_Origin` (bifurcacion de Schur) | `p ∈ {3, 4}` | `p = 5` no visto | 99,75% |
-| `F2_Chirality` (orientacion bajo `S_5`) | `p ∈ {3, 4}` | `p = 5` no visto | 83,25% (control exacto `S_5` = 90,36%) |
-| `F3_Carrier` (modo compartido bajo fondo `W_0`) | `p ∈ {3, 4}` | `p = 5` no visto | 100,00% |
-| `F4_Cascade` (cascada `A → B → C`, modo debil 20%) | `p ∈ {3, 4}` | `p = 5` no visto | 100,00% |
+| Multi-familia en distribucion (held-out) | p ∈ {3,4} | p ∈ {3,4}, σ = 0,005 | 96,94% (pico 97,31%) |
+| Family-8 OOD overall (F1..F4 unificado) | p ∈ {3,4} | p = 5 (no visto), σ = 0,008 | 95,75% |
+| F1_Origin (bifurcacion Schur de ancestro comun) | p ∈ {3,4} | p = 5 | 99,75% |
+| F2_Chirality (W frente a W^T, permutacion S_5) | p ∈ {3,4} | p = 5 | 83,25% (techo de Bayes S_5: 90,36%) |
+| F3_Carrier (modo propio compartido) | p ∈ {3,4} | p = 5 | 100,00% |
+| F4_Cascade (cascada de dos pasos, 20% señal debil) | p ∈ {3,4} | p = 5 | 100,00% |
+| `ReefLiveSeamNet` OOD real (L1..45 → L46..62) | L1..L45 (423 polipos) | L46..L62 (132 polipos) | 98,48% |
+| `NeuralSchurCascadeReceiver` held-out en distribucion | p ∈ {3,4} | p ∈ {3,4}, σ = 0,005 | 100,00% (1000/1000) |
+| `NeuralSchurCascadeReceiver` OOD dimension | p ∈ {3,4} | p = 5, σ = 0,010 | 99,20% |
+| `NeuralSchurCascadeReceiver` ruido intenso | p ∈ {3,4} | p = 5, σ = 0,030 | 66,60% |
+| Ablacion red-team `drop-B` (mascara `stage_B`) | p ∈ {3,4} | mascara intermedia | 48,70% (suelo 50%, sin atajos) |
 
-Resultados de `NeuralSchurCascadeReceiver` (3.327.371 parámetros):
-
-| Split / Prueba | Puertos vistos en entrenamiento | Puertos de evaluacion y ruido | Precision |
-|---|---|---|---|
-| Held-Out In-Distribution | `p ∈ {3, 4}` | `p ∈ {3, 4}`, `σ = 0.005` | 100,00% (1000/1000) |
-| Zero-Shot OOD (generalizacion dimensional) | `p ∈ {3, 4}` | `p = 5` no visto, `σ = 0.010` | 99,20% |
-| Estres de ruido fuerte (`σ = 0.030`) | `p ∈ {3, 4}` | `p = 5`, `σ = 0.030` | 66,60% (control SVD = 66,20% ± 1,5 pp) |
-| Ablacion causal (`drop-B`) | `p ∈ {3, 4}` | Enmascarar `stage_B` | 48,70% (suelo de 50%) |
-| `ReefLiveSeamNet` arrecife real OOD (`L46..L62`) | `L1..L45` (423 polyps) | `L46..L62` no visto (132 polyps, 13 vivos) | 98,48% (+ 8/8 en `L55 batch33`) |
-
-No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) porque el modelo no es de propósito general textual.
+No hay benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) porque el modelo no es de lenguaje natural. Las cifras anteriores son las declaradas por el autor en la model card y no han sido verificadas de forma independiente.
 
 ## Requisitos de hardware
 
-- Checkpoint principal: 4.779.563 parámetros en fp16, ~9,57 MB; inferencia trivial en CPU y GPU.
-- GPU recomendada: cualquier GPU con PyTorch; el autor entrenó en Tesla T4 de Colab Pro durante 128,7 s para 1.400 pasos.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, incluso integradas) por su tamaño inferior a 10 MB.
-- Opciones de despliegue: PyTorch con `safetensors.torch.load_file` (según quickstart); no hay formato GGUF, no es compatible con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el entrenamiento completo (537.600 tareas, 1.400 pasos) tardó 128,7 s en T4, lo que indica coste de inferencia por muestra insignificante.
+- VRAM estimada para inferencia del checkpoint principal fp16: ~10 MB de pesos; con activaciones y overhead de PyTorch, cabe con holgura por debajo de 1 GB en cualquier GPU consumer.
+- Checkpoint auxiliar `ReefLiveSeamNet` (fp32, 77,5 KB): cabe en CPU sin GPU.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050, RTX 2060, RTX 3050, RTX 4090, A100, H100, Tesla T4). El entrenamiento declarado se realizó en una Tesla T4 de Colab Pro.
+- Cabe en GPU consumer sin problemas: sí, en RTX 3060 y superiores; en CPU también es viable por su tamaño.
+- Opciones de despliegue: el checkpoint se distribuye solo como safetensors para PyTorch. No se ha publicado integración con vLLM, llama.cpp, Ollama ni TGI; el autor indica cargar con `safetensors.torch.load_file` y la clase `UniversalSchurReceiver` del repositorio GitHub.
+- Latencia y throughput: no disponibles en la información proporcionada; el autor solo indica 128,7 s para 1.400 pasos de entrenamiento en T4, sin datos de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables publicados con la misma arquitectura (Transformer de operadores complejos equivariante `S_p` para complementos de Schur). Los modelos de aprendizaje de operadores más cercanos (FNO, DeepONet) no aparecen en la información proporcionada, y no se facilitan sus datos. Por tanto:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `UniversalSchurReceiver` | 4.779.563 | no aplica | Apache 2.0 | Hugging Face |
-| Comparativa con FNO, DeepONet u otros | no disponible | no disponible | no disponible | no disponible |
-
-No disponible.
+No disponible. En la información proporcionada no se incluyen modelos comparables de operator learning con invarianza S_p o de clasificación sobre complementos de Schur.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio: entrenado exclusivamente en `p ∈ {3, 4}` con cuatro familias sintéticas; la generalización a `p ≥ 6` o a física distinta no está verificada.
-- `F2_Chirality` alcanza 83,25%, notablemente por debajo del techo Bayes exacto de `S_5` (90,36%), por lo que la clasificación quiral es el eslabón más débil.
-- En ruido fuerte (`σ = 0.030`), la precisión cae al 66,60%, equiparable al lector analítico SVD; no es adecuado para entornos de señal degradada.
-- La ablation `drop-B` muestra 48,70% (suelo de azar), lo que indica que el modelo no usa atajos, pero también que depende críticamente del módulo intermedio `stage_B` para su rendimiento.
-- No es un modelo de lenguaje; no soporta generación de texto, tool calling ni idiomas, por lo que no debe evaluarse con benchmarks NLP.
-- Licencia Apache 2.0 permite uso comercial y modificación, pero se recomienda atribución y verificación independiente antes de desplegar en producción.
-- Documentación dependiente del autor (model card y repositorio de GitHub); sin revisión de terceros publicada en la información disponible.
-- Tamaño del repo en el Hub marcado como 0.0 GB pese al safetensors de 9,57 MB; conviene verificar integridad con el SHA-256 documentado.
+- Modelo de nicho, no es un modelo de lenguaje: no responde a prompts, no genera texto y no debe evaluarse con benchmarks de LLM.
+- La generalización fuera de distribución se ha demostrado solo para la dimensión de puerto `p = 5`; el comportamiento para `p ≥ 6` no está caracterizado en la información disponible.
+- El rendimiento en la familia de quiralidad (F2) es del 83,25% frente a un techo de Bayes estimado del 90,36%, por lo que existe un margen de error considerable en tareas de orientación.
+- Robustez al ruido limitada: con σ = 0,030 la precisión cae al 66,60%, cerca de un clasificador trivial en las condiciones evaluadas.
+- Sesgos conocidos: no se documentan sesgos sociodemográficos porque el modelo no procesa texto ni datos humanos; sí puede heredar sesgos de la composición del dataset `ailfish-adam01-reef`, dominada por familias F1-F4 y particiones L1-L45.
+- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto, pero sí existe riesgo de clasificaciones incorrectas cuando la señal de entrada cae por debajo del umbral de ruido documentado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia; no impone restricciones de campo de uso.
+- Repositorio de tamaño 0,0 GB declarado en metadatos del Hub: comprobar el tamaño real de los archivos antes de descargar.
+- El autor indica que la clase `UniversalSchurReceiver` debe importarse de un módulo externo (`train_and_eval_universal_schur`) del repositorio GitHub; la model card no incluye el código completo en el Hub, lo que introduce dependencia de un tercero para reproducir la inferencia.
+- La cifra de precisión `ReefLiveSeamNet` (98,48%) parte de solo 13 muestras positivas en el conjunto de evaluación L46-L62, por lo que la incertidumbre estadística es alta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/denBelka/ailfish-adam01-neural-schur
-- Dataset Reef: https://huggingface.co/datasets/denBelka/ailfish-adam01-reef
-- Código y verificadores: https://github.com/dennis972544999450-prog/ailfish-adam01
-- Showcase del proyecto: https://ailfish.org/adam01/
-- Referencia del módulo de entrenamiento/evaluación en la model card: `train_and_eval_universal_schur` (no se ha facilitado URL directa)
+- Dataset canónico `ailfish-adam01-reef`: https://huggingface.co/datasets/denBelka/ailfish-adam01-reef
+- Repositorio GitHub del proyecto: https://github.com/dennis972544999450-prog/ailfish-adam01
+- Página de proyecto del autor: https://ailfish.org/adam01/

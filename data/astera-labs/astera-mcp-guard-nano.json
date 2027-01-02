@@ -60,7 +60,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 162,
+  "downloads_30d": 172,
   "trending_score": 0,
   "parameters": 10965506,
   "parameters_human": "11.0M",
@@ -118,31 +118,5 @@
       "value": 4.13
     }
   ],
-  "sources": [
-    {
-      "title": "Accueil - Astera",
-      "url": "https://astera.coop/",
-      "snippet": "Aujourd'hui, le pharmacien est à la fois professionnel de santé, entrepreneur, gestionnaire et manager. En tant que coopérative, la …"
-    },
-    {
-      "title": "Astera - AGORA - Identification",
-      "url": "https://agora.cerp.fr/",
-      "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles Astera. …"
-    },
-    {
-      "title": "Astera - AI-Powered Data Platform",
-      "url": "https://www.astera.com/",
-      "snippet": "Astera unifies ETL, data warehousing, and document automation in one no-code platform, so your team ships reliable data and AI …"
-    },
-    {
-      "title": "Agora - Astera",
-      "url": "https://astera.coop/digitaliser/e-solutions/agora/",
-      "snippet": "aux actualités du groupe Astera et de mon agence de proximité à tous les sites du groupe Astera : CERP Rouen Formation, LEO, …"
-    },
-    {
-      "title": "Astera",
-      "url": "https://monespacerh.astera.coop/",
-      "snippet": "JavaScript est requis. Ce navigateur Web ne prend pas en charge JavaScript ou JavaScript n'est pas activé dans ce navigateur Web."
-    }
-  ]
+  "sources": []
 }

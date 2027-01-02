@@ -2,89 +2,85 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-NVFP4 es una cuantizacion NVFP4 (FP4 de 4 bits con escalado por bloques, segun el formato de NVIDIA ModelOpt) del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario Xylolabs en Hugging Face. El modelo resultante es conversacional y de tipo image-text-to-text: acepta imagenes y texto como entrada y genera texto. La ficha de Hugging Face indica que el proceso incluye "abliteration" (ablacion de las direcciones de rechazo en los pesos) y que el resultado se distribuye como modelo "uncensored".
+Muse-Glimmer-1.5-30B-Uncensored-NVFP4 es una cuantización en NVFP4 de 8 bits del modelo multimodal Muse-Glimmer-1.5-30B de meta-models, publicada por Xylolabs. El modelo original es de tipo image-text-to-text, es decir, acepta entradas de imagen y texto y genera respuestas conversacionales. La versión de Xylolabs añade un proceso de "abliteration" y marcado como "uncensored", orientado a reducir las restricciones de contenido del modelo base.
 
-El repositorio ocupa 21,5 GB, se distribuye en formato safetensors para la libreria transformers y esta marcado como endpoint-compatible. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es Apache-2.0 y el modelo base pertenece al autor meta-models, por lo que la ficha tambien refleja la dependencia de la politica del modelo original.
-
-Su relevancia practica es la de una variante multimodal de 30.000 millones de parametros cuantizada a FP4, pensada para reducir la huella de memoria frente a los pesos en BF16 y ejecutarse en GPUs de centro de datos con soporte de FP4. No se dispone de informacion sobre arquitectura interna, longitud de contexto, datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
+La ficha se publica en Hugging Face el 21 de diciembre de 2026 y se actualiza el 1 de enero de 2027, con 394 descargas y 1 like. El repositorio ocupa 21,5 GB y usa el formato de pesos safetensors con la librería transformers. El acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face. La información disponible no incluye detalles sobre arquitectura interna, número de parámetros efectivos, contexto máximo ni datos de entrenamiento, por lo que varios apartados de esta ficha quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta de arquitectura: muse_glimmer; transformer multimodal image-text-to-text, detalle no especificado) |
-| Parametros totales | no disponible (el identificador indica 30B, no verificado; el recuento de parametros no esta verificado) |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; arquitectura interna no especificada) |
+| Parametros totales | no disponible (el nombre indica 30B, pero no se confirma en la ficha) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (FP4 de 4 bits con ModelOpt); la ficha tambien declara la etiqueta 8-bit |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | NVFP4 (FP4 de 8 bits, según tags nvfp4, fp4, 8-bit) |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers); tamano del repo: 21,5 GB |
-
-Otros atributos declarados en la ficha: pipeline image-text-to-text, etiquetas nvfp4, fp4, modelopt, quantized, abliterated, uncensored, multimodal, conversational, endpoints_compatible y region:us. Descargas: 452. Likes: 1. Creado el 2026-12-21 y actualizado el 2026-12-29.
+| Formato de pesos | safetensors |
+| Modelo base | meta-models/Muse-Glimmer-1.5-30B |
+| Libreria | transformers |
+| Pipeline | image-text-to-text |
+| Tamano del repo | 21,5 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion detallada en la informacion disponible sobre la arquitectura interna del modelo base: se desconoce si emplea atencion completa, atencion lineal, mezcla de expertos o una combinacion hibrida, asi como el numero de capas, cabezas o dimensiones ocultas. La etiqueta de arquitectura registrada es `muse_glimmer`, y el pipeline declarado es image-text-to-text, lo que confirma que el modelo procesa imagenes y texto de forma conjunta.
+No se dispone de información detallada sobre la arquitectura del modelo base ni sobre su proceso de entrenamiento. Los tags indican que se trata de un modelo multimodal de tipo image-text-to-text, empaquetado con transformers y pesos safetensors, y cuantizado en NVFP4 mediante modelopt. La cuantización NVFP4 forma parte de la familia de formatos FP4 de NVIDIA, pensados para reducir el uso de memoria en GPUs compatibles.
 
-Respecto al entrenamiento, no hay datos sobre el numero de tokens, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO en el modelo base. Lo que si es verificable en la ficha es el postprocesado aplicado por Xylolabs: cuantizacion NVFP4 mediante ModelOpt (FP4 de 4 bits con escalado por bloques, orientada a GPUs con aceleracion de FP4) y ablacion de pesos para reducir el comportamiento de rechazo. La ficha referencia dos articulos en arXiv (2504.13181 y 2609.19969) como documentacion asociada, pero su contenido no se ha podido consultar en la informacion disponible.
+La variante publicada por Xylolabs incluye los tags "abliterated" y "uncensored", lo que indica que se ha aplicado una modificación para reducir los mecanismos de rechazo del modelo base. No se especifica el método exacto de abliteration, el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Tampoco se detalla la innovación técnica del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multirroldo (etiqueta conversational).
-- Comprension de imagenes y texto combinados: el pipeline es image-text-to-text, por lo que admite entrada visual junto a instrucciones textuales.
-- Respuestas con rechazo reducido por ablacion de pesos (etiqueta abliterated/uncensored), lo que cambia el perfil de respuesta en solicitudes que el modelo base rechazaria.
-- Capacidad de ejecucion con transformers y compatibilidad declarada con endpoints (endpoints_compatible).
-- Soporte de cuantizacion NVFP4/FP4 para inferencia de baja precision.
-- No se especifica soporte de tool calling, function calling, agentes, modo de razonamiento extendido ni capacidades de audio.
-- Idiomas soportados: no disponibles.
+- Generación de texto conversacional en formato multi-turno.
+- Procesamiento de entradas de imagen y texto (image-text-to-text) para respuestas basadas en imágenes.
+- Soporte de cuantización NVFP4 para inferencia con menor huella de memoria.
+- Capacidades de razonamiento y código: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y multi-step reasoning: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): solo se confirma visión por el pipeline image-text-to-text; el resto no disponible.
+- Comportamiento "uncensored" por abliteration, orientado a reducir rechazos de contenido.
 
 ## Casos de uso
 
-- Analisis de documentos e imagenes en un flujo de revision interna: el modelo acepta pares imagen-texto y puede resumir capturas, graficos o paginas escaneadas junto a una pregunta textual, usando transformers como runtime y pesos safetensors de 21,5 GB.
-- Anotado y descripcion de imagenes a escala en pipelines de datos: al ser un modelo conversational image-text-to-text, puede generar descripciones y etiquetas para conjuntos de imagenes en un proceso por lotes sobre GPUs con soporte FP4.
-- Asistente conversacional con entrada visual en entornos de investigacion: util para prototipar dialogos en los que el usuario adjunta imagenes y mantiene contexto entre turnos; no se dispone de la longitud de contexto para dimensionar sesiones largas.
-- Evaluacion de tecnicas de abliteracion y cuantizacion: el modelo sirve como objeto de estudio para comparar el efecto de la ablacion y del FP4 frente al modelo base meta-models/Muse-Glimmer-1.5-30B en tareas de seguridad, calidad y coherencia.
-- Generacion de texto en entornos con memoria limitada frente a BF16: los pesos FP4 reducen la huella respecto a la precision completa, lo que permite desplegar una variante de 30B en GPUs donde la version BF16 no cabria.
-- Pruebas de despliegue en infraestructura NVIDIA con aceleracion FP4: la cuantizacion ModelOpt NVFP4 esta pensada para GPUs que ejecutan FP4 de forma nativa, por lo que es adecuada para validar latencia y throughput en ese hardware; los valores concretos no estan disponibles.
+- Asistente conversacional multimodal: el modelo puede mantener conversaciones multi-turno con entradas de imagen y texto, útil para asistentes que responden preguntas sobre imágenes adjuntas.
+- Análisis de documentos escaneados: al aceptar imagen y texto, puede extraer información de capturas o documentos y responder consultas sobre su contenido.
+- Atención al cliente con soporte visual: integrado en un chatbot que recibe capturas de pantalla o fotos del usuario y genera respuestas contextuales.
+- Prototipado de aplicaciones de visión conversacional: desarrolladores que necesitan un modelo image-text-to-text cuantizado para pruebas locales en GPUs compatibles con NVFP4.
+- Investigación sobre alineación y censura: la variante abliterated permite estudiar el comportamiento del modelo sin mecanismos de rechazo, en entornos controlados.
+- Despliegue con requisitos de memoria reducidos: la cuantización NVFP4 facilita la inferencia en GPUs con soporte FP4, reduciendo el tamaño de pesos respecto al modelo base.
+- Generación de descripciones de imágenes en pipelines de contenido: el modelo puede producir texto a partir de imágenes para etiquetado o resúmenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamano del repositorio es de 21,5 GB en safetensors, dato que sirve como referencia del espacio en disco y del piso de memoria de los pesos, pero el recuento de parametros no esta verificado y no se debe inferir VRAM exacta a partir de el.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Al tratarse de pesos NVFP4/FP4 generados con ModelOpt, el formato esta orientado a GPUs NVIDIA con soporte nativo de FP4.
-- Ejecucion en GPU de consumo: no disponible; no se confirma compatibilidad con GPUs consumer.
-- Opciones de despliegue: transformers (libreria declarada) y endpoints_compatible. No se mencionan llama.cpp, Ollama, vLLM ni TGI en la informacion disponible; la cuantizacion FP4 no es un formato GGUF.
-- Latencia y throughput: no disponibles.
-- Acceso: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 21,5 GB, pero no se confirma el tamaño de pesos ni la VRAM necesaria; el alcance del recuento de parámetros no está verificado.
+- GPU recomendadas: no disponible. La cuantización NVFP4 requiere GPUs con soporte para formatos FP4 de NVIDIA; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: transformers (librería indicada); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
-|---|---|---|---|---|---|
-| Xylolabs/Muse-Glimmer-1.5-30B-Uncensored-NVFP4 | no disponible (30B en el nombre, no verificado) | no disponible | NVFP4 / FP4 (ModelOpt) | apache-2.0 | Publicado, acceso gated |
-| meta-models/Muse-Glimmer-1.5-30B | no disponible (30B en el nombre, no verificado) | no disponible | no disponible | no disponible | Modelo base referenciado |
-
-No se dispone de datos de rendimiento, contexto ni licencia del modelo base en la informacion proporcionada, ni de otros modelos comparables de la misma categoria. La comparativa completa queda como no disponible.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento para establecer una comparativa.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no hay datos especificos del modelo; en general, la cuantizacion a 4 bits puede degradar la fidelidad de las respuestas frente a los pesos de referencia.
-- Sesgos conocidos: no disponibles. La ablacion de pesos modifica el comportamiento de rechazo, lo que puede aumentar la probabilidad de generar contenido danino o inapropiado; no se documenta ninguna evaluacion de seguridad del resultado.
-- El acceso esta restringido (gated): el uso requiere aceptar las condiciones en Hugging Face y el modelo base pertenece a meta-models, cuyas condiciones de uso no se detallan en la informacion disponible.
-- Licencia: se declara apache-2.0 para esta variante, pero no se confirma que esa licencia sea compatible con las condiciones del modelo base; conviene verificarlo antes de un uso comercial.
-- Idiomas soportados: no disponibles.
-- Longitud de contexto: no disponible, por lo que no se puede garantizar el comportamiento en conversaciones o documentos extensos.
-- La etiqueta 8-bit aparece junto a nvfp4/fp4 en la ficha, lo que genera ambiguedad sobre la precision real de los tensores; la informacion disponible no la resuelve.
-- El recuento de parametros no esta verificado segun la propia ficha; no se debe inferir tamano de pesos ni requisitos de VRAM a partir del identificador 30B.
-- No hay benchmarks publicados: no se recomienda desplegar en produccion sin una evaluacion propia de calidad y latencia.
+- La información disponible es escasa: no se confirman parámetros totales, contexto, idiomas ni benchmarks.
+- El modelo tiene acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargarlo.
+- La variante "uncensored" y "abliterated" puede generar contenido que el modelo base rechazaría; debe evaluarse su idoneidad para producción y cumplimiento normativo.
+- Riesgo de alucinación: no se dispone de datos específicos, pero es un riesgo inherente en modelos generativos multimodales.
+- La cuantización NVFP4 puede degradar la calidad respecto al modelo base en precisión completa; no hay datos de la magnitud de la degradación.
+- Licencia apache-2.0: permite uso comercial, pero deben revisarse las condiciones del modelo base y del acceso gated.
+- Idiomas soportados no disponibles, lo que impide garantizar cobertura multilingüe.
+- El alcance del recuento de parámetros no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Uncensored-NVFP4
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Articulo referenciado (arXiv 2504.13181): https://arxiv.org/abs/2504.13181
-- Articulo referenciado (arXiv 2609.19969): https://arxiv.org/abs/2609.19969
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B (referenciado en los tags; no se proporciona URL directa)
+- Papers referenciados en los tags: arxiv:2504.13181 y arxiv:2609.19969 (no se proporcionan enlaces completos)

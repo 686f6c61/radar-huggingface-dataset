@@ -2,106 +2,101 @@
 
 ## Resumen
 
-VoxCPM2-AX8860-llama.cpp es una distribucion optimizada del modelo de sintesis de voz VoxCPM2 (desarrollado originalmente por OpenBMB) para ejecutarse sobre la NPU del SoC Axera AX8860 mediante una bifurcacion de llama.cpp con soporte ggml-axera. El paquete lo publica AXERA-TECH e incluye pesos en formato GGUF, kernels precompilados para la NPU, binarios estaticos (`llama-server` y `llama-tts`) y scripts de ejecucion y benchmark. No se trata de un modelo nuevo, sino de una adaptacion de despliegue de un TTS de ~912 millones de parametros.
+VoxCPM2 en formato GGUF para AX8860/AX8860P es una adaptacion de AXERA-TECH del modelo de sintesis de voz VoxCPM2 de openbmb, empaquetada para ejecutarse integramente sobre la NPU de los SoC AX8860/AX8860P mediante el backend `ggml-axera` de llama.cpp. El modelo realiza sintesis de voz de 48 kHz en chino e ingles y clonacion de voz zero-shot a partir de un audio de referencia, sin necesidad de ajuste fino. El repositorio incluye los pesos cuantizados en 8 bits (`q8_0`), el proyector acustico y el vocoder AudioVAE de 48 kHz, junto con los binarios ARM64 y scripts de ejecucion y medicion.
 
-El modelo resuelve la sintesis de voz con clonacion zero-shot y salida en streaming, exponiendo una API compatible con OpenAI (`/v1/audio/speech`). Su relevancia practica esta en que demuestra inferencia TTS en hardware de borde (edge) con una NPU de 4 nucleos, alcanzando un RTF de aproximadamente 0,27, es decir, genera audio unas 3,7 veces mas rapido que tiempo real.
+El modelo base tiene 1.471.744.128 parametros segun los metadatos del Hub, con una arquitectura compuesta por un tronco de lenguaje de 28 capas mas un Residual LM de 8 capas, un modulo de generacion acustica por flow matching y un vocoder AudioVAE a 48 kHz. La relevancia de esta version radica en que demuestra inferencia TTS completa en dispositivo (100 % NPU, sin retorno a CPU) con un factor de tiempo real (RTF) de 0,171 en modo NVFP4 de 4 nucleos con 10 pasos de flow matching, es decir, unas 5,8 veces mas rapido que el tiempo real.
 
-La arquitectura combina un modelo de lenguaje base (3,2 GB en F16) con un modulo acustico (1,8 GB en F16) que integra un decodificador VAE de audio y un bucle de difusion de 9 pasos Euler. El contexto configurado en el servidor es de 8192 tokens. Los idiomas documentados en los ejemplos y pruebas son chino e ingles.
+La ficha se centra en la variante empaquetada por AXERA-TECH para su hardware; no cubre el modelo original de openbmb salvo como referencia comparativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basado en modelo de lenguaje + modulo acustico con VAE de audio y difusion (9 pasos Euler); inferencia via llama.cpp/ggml-axera |
-| Parametros totales | 912.440.644 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (valor de `-c` en el servidor de referencia) |
-| Tipos de cuantizacion | F16 (unico formato publicado en este repo) |
-| Idiomas soportados | chino e ingles (segun ejemplos y pruebas de la model card); no se declara lista oficial de idiomas |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (F16): `VoxCPM2-BaseLM-F16.gguf` y `VoxCPM2-Acoustic-F16.gguf` |
+| Arquitectura | Tronco tipo transformer de 28 capas + Residual LM de 8 capas, modulo de generacion acustica por flow matching y vocoder AudioVAE a 48 kHz |
+| Parametros totales | 1.471.744.128 (metadatos del Hub) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo TTS; cada frame genera 160 ms de audio) |
+| Tipos de cuantizacion | Q8_0 (GGUF); en ejecucion el backend AXERA soporta NVFP4 y MXFP8 en la NPU |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (`VoxCPM2-q8_0.gguf`, 1,46 GiB; `mmproj-VoxCPM2-q8_0.gguf`, 1,16 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta distribucion no documenta el entrenamiento del modelo base; la informacion disponible se centra en el despliegue. Sabemos que VoxCPM2 se compone de dos partes empaquetadas por separado: un modelo de lenguaje base (BaseLM) y un modulo acustico. El modulo acustico incluye un decodificador VAE de audio y un bucle de difusion que ejecuta 9 pasos Euler en una sola llamada al kernel de la NPU. La generacion se controla con parametros como `max_steps`, `inference_timesteps`, `cfg_value` y `temperature`, lo que sugiere muestreo con classifier-free guidance y un esquema iterativo de refinamiento acustico.
+La arquitectura combina un tronco de lenguaje autorregresivo de 28 capas con un Residual LM de 8 capas, un modulo de flow matching que genera representaciones acusticas a partir de los tokens linguisticos y un vocoder AudioVAE que produce audio a 48 kHz. El flujo de sintesis se controla con el parametro `--tts-flow-steps`, que permite elegir entre 10 pasos (mayor fidelidad) y 6 pasos (mayor velocidad). La clonacion de voz zero-shot se implementa mediante un codificador de hablante que extrae la identidad vocal de un WAV de referencia (`--tts-speaker-file`).
 
-La innovacion tecnica de este paquete es el motor de ejecucion: ocho kernels especificos para la NPU AX8860 (prefill del LM con paginas de 256 y 16 tokens, decode del LM, modelo de lenguaje residual con post-procesado y cabeza de parada, encoder local, bucle de difusion, y decoder y encoder del VAE de audio), junto con una bifurcacion de llama.cpp (`ZHEQIUSHUI/llama.cpp` en el commit `6613735ce`). No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+El repo no documenta detalles del entrenamiento del modelo base: no se indican el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se describe una innovacion de entrenamiento propia de esta variante; el trabajo de AXERA-TECH se centra en la adaptacion a su backend NPU (`ggml-axera`), que ejecuta tronco, generador acustico y vocoder integramente en la NPU. Segun la model card, la salida del vocoder en NPU muestra una similitud coseno de 0,999473 respecto a la ruta de referencia en CPU (MAE de 0,002180 sobre 222.720 muestras), y las 28 pruebas de audio a 48 kHz pasan una verificacion de reconocimiento automatico del habla con un 100 % de acierto.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto en chino e ingles.
-- Clonacion de voz zero-shot mediante audio de referencia (`ref_audio` en base64 WAV) y transcripcion opcional de referencia (`ref_text`).
-- Salida en streaming con baja latencia de primer paquete (0,18 s en ingles, 0,20 s en chino).
-- API compatible con OpenAI: endpoint `/v1/audio/speech` con formatos `wav` y `pcm`.
-- Control de generacion mediante semilla (`seed`), pasos de inferencia y temperatura.
-- Ejecucion en hardware de borde sobre NPU, sin GPU dedicada.
-- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada mas alla de la referencia de clonacion.
+- Sintesis de voz de alta fidelidad a 48 kHz en chino e ingles.
+- Clonacion de voz zero-shot a partir de un WAV de referencia, sin reentrenamiento.
+- Control del numero de pasos del modulo de flow matching (6 o 10) para equilibrar calidad y velocidad.
+- Ejecucion completamente en NPU del SoC AX8860/AX8860P, sin retorno a CPU.
+- Modos de precision NVFP4 y MXFP8 en la NPU, seleccionables por bandera (`AXERA_NVFP4`, `AXERA_BF16_NV4`).
+- Escalado esporadico de nucleos (4, 2 o 1) para coexistir con otros modelos en la misma placa (`AXERA_CORES`).
+- Compatibilidad con el ecosistema llama.cpp a traves de la herramienta `llama-tts`.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es estrictamente un modelo de texto a voz.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos empotrados: el modelo cabe en una NPU de 4 nucleos con unos 3,0 GB de memoria NPU y 6,3 GB de RSS en host, lo que permite integrar TTS local en equipos de borde sin depender de la nube.
-- Clonacion de voz para personalizacion de interfaces: con `ref_audio` se puede generar una voz concreta a partir de una grabacion de referencia, util para lectores de pantalla o asistentes con identidad de marca.
-- Locucion automatizada de contenidos: con un RTF de ~0,27, se pueden generar narraciones de varios minutos (por ejemplo, 32 s de audio en 8,58 s) para podcasts, audiolibros o notas de prensa.
-- Respuestas de voz en tiempo real en aplicaciones conversacionales: la latencia de primer paquete por debajo de 0,2 s y la salida PCM en streaming permiten encadenar STT, LLM y TTS en un pipeline de baja latencia.
-- Sistemas de megafonia o anuncios dinamicos en entornos industriales o de transporte: el despliegue sobre NPU evita GPUs y permite actualizar los textos locutados en tiempo de ejecucion.
-- Pruebas de accesibilidad y prototipado multilingue chino-ingles: el modelo cubre ambos idiomas en un mismo binario, lo que simplifica la generacion de contenido bilingue para validacion de interfaces.
+- Asistentes de voz en dispositivos empotrados: el modelo genera audio a 48 kHz directamente en la NPU del AX8860 con un RTF de 0,171, lo que permite integracion en sistemas con recursos limitados sin depender de la nube.
+- Clonacion de voz para accesibilidad: a partir de un audio de referencia del usuario se puede sintetizar locucion personalizada en chino o ingles, con cero ajuste fino.
+- Audiolibros y lectura automatica: las pruebas documentadas con frases largas de 52 caracteres (10-11 s de audio) generan salida continua sin truncamientos, lo cual es adecuado para parrafos extensos.
+- Interfaces conversacionales locales: el modo de 6 pasos con 4 nucleos ofrece un RTF de 0,132 (7,6 veces tiempo real), adecuado para interaccion por turnos con latencia baja percibida.
+- Sistemas de megafonia y avisos en remoto: el modo de 1 nucleo con RTF de 0,318-0,401 permite mantener la sintesis activa mientras el resto de la NPU atiende otras cargas.
+- Prototipado y evaluacion de TTS en hardware AXERA: los scripts `run.sh` y `bench.sh` permiten medir calidad y prestaciones antes de pasar a produccion en el dispositivo.
+- Escenarios bilingues china-ingles: el modelo genera locuciones coherentes en ambos idiomas con la misma configuracion de pesos.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a rendimiento de inferencia (RTF), no a benchmarks de calidad tipo MMLU o HumanEval, que no aplican a un modelo TTS.
+No se han publicado resultados de benchmarks de calidad del modelo base (como MMLU o WER) en la informacion disponible. Si se documentan mediciones de rendimiento en AX8860P con los pesos `q8_0` y la build `0e282f7eb`:
 
-| Peticion | Audio generado | Tiempo | RTF |
-|---|---:|---:|---:|
-| Ingles, frase corta | 3,36 s | 0,93 s | 0,276 |
-| Chino, frase corta | 3,20 s | 0,92 s | 0,286 |
-| Ingles, frase media | 8,16 s | 2,21 s | 0,270 |
-| Chino, frase media | 8,48 s | 2,34 s | 0,276 |
-| Ingles, frase larga | 22,24 s | 6,00 s | 0,270 |
-| Chino, frase larga | 32,00 s | 8,58 s | 0,268 |
+| Precision y nucleos | Pasos | Tronco + acustico (ms/frame) | Vocoder 48 kHz (ms/frame) | Total (ms/frame) | RTF | Tiempo real | CMM pico |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| NVFP4, 4 nucleos | 10 | 24,97-25,36 | 2,29-2,31 | 27,31-27,66 | 0,171-0,173 | 5,8x | 5,87-6,12 GiB |
+| NVFP4, 4 nucleos | 6 | 18,80-19,09 | 2,31 | 21,15-21,50 | 0,132-0,134 | 7,6x | 5,87-6,09 GiB |
+| MXFP8, 4 nucleos | 10 | 34,16-34,31 | 2,28 | 36,44-36,73 | 0,228-0,230 | 4,4x | 6,93-7,24 GiB |
+| MXFP8, 4 nucleos | 6 | 25,86-26,11 | 2,27 | 28,13-28,50 | 0,176-0,178 | 5,7x | 6,90-7,23 GiB |
+| NVFP4, 2 nucleos | 10 / 6 | 34,73 / 26,49 | 3,84 / 3,81 | 38,57 / 30,31 | 0,241 / 0,189 | 4,1x / 5,3x | 5,89-5,90 GiB |
+| NVFP4, 1 nucleo | 10 / 6 | 57,19 / 44,07 | 6,94 / 6,86 | 64,13 / 50,93 | 0,401 / 0,318 | 2,5x / 3,1x | 6,55-6,58 GiB |
+| MXFP8, 2 nucleos | 10 / 6 | 51,88 / 39,80 | 3,80 / 3,77 | 55,69 / 43,57 | 0,348 / 0,272 | 2,9x / 3,7x | 6,93-6,95 GiB |
+| MXFP8, 1 nucleo | 10 / 6 | 89,19 / 69,19 | 6,90 / 6,89 | 96,09 / 76,08 | 0,601 / 0,476 | 1,7x / 2,1x | 8,23-8,25 GiB |
 
-| Metrica adicional | Resultado |
-|---|---|
-| Primer paquete en streaming (ingles / chino) | 0,18 s / 0,20 s |
-| Tiempo hasta servidor listo | 62,5 s |
-| Memoria NPU (CMM) | ~3,0 GB |
-| Memoria host (RSS) | ~6,3 GB |
-| Estabilidad de memoria | Sin crecimiento en 60 peticiones mixtas (mitad con clonacion) |
-
-En cuanto a correctitud, 55 clips sintetizados (11 pasajes en chino e ingles, 5 semillas cada uno) se transcribieron con Qwen3-ASR sin perdida ni repeticion de frases, coincidiendo con la implementacion CPU oficial. No se han publicado resultados de benchmarks de calidad de audio (MOS, similitud de hablante) en la informacion disponible.
+La model card indica ademas una verificacion de calidad por reconocimiento automatico del habla: la transcripcion inversa de las 28 muestras de audio a 48 kHz resulto correcta en un 100 % de los casos.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC Axera AX8860 con NPU de 4 nucleos y runtime SDK en `/opt/lib`. La NPU queda monopolizada por el proceso.
-- Memoria NPU: aproximadamente 3,0 GB (CMM).
-- Memoria host: aproximadamente 6,3 GB de RSS.
-- Almacenamiento: repositorio de 5,2 GB (pesos F16 de 3,2 GB + 1,8 GB, binarios y kernels).
-- No se documenta soporte para GPU convencionales (A100, H100, RTX 4090) en este paquete; el motor es especifico de la NPU AX8860.
-- Despliegue: binarios `llama-server` y `llama-tts` incluidos, con `run.sh` y `bench.sh`; servidor con `-np 1` (peticiones serializadas), `-c 8192`, `-b 1024`, `-ngl 99`.
-- Throughput: procesamiento secuencial de peticiones; RTF ~0,27 en servicio end-to-end.
+- Plataforma objetivo: placa AX8860 o AX8860P (48 GiB o 112 GiB de CMM), con NPU AXERA y binarios ARM64 incluidos en el repositorio.
+- Memoria: el pico de CMM medido es de 5,87 GiB en NVFP4 con 4 nucleos, hasta 8,25 GiB en MXFP8 con 1 nucleo; el uso de memoria del sistema operativo anfitrion es de unos 1,54 GiB.
+- Almacenamiento: alrededor de 2,8 GiB para pesos y binarios; se recomienda reservar al menos 4 GiB con la cache de compilacion `axera_cache/`.
+- No es ejecutable en GPU de consumo (RTX, A100, H100) mediante este paquete: los binarios y el backend son especificos de AXERA.
+- Opciones de despliegue: linea de comandos `llama-tts` con el backend `ggml-axera`, o los scripts `run.sh` y `bench.sh` incluidos; no se documenta compatibilidad con vLLM, Ollama ni TGI para este paquete.
+- Latencia y throughput: segun la tabla anterior, el mejor caso es de 27,31-27,66 ms por frame (160 ms de audio) con NVFP4 a 4 nucleos y 10 pasos; con 6 pasos se reduce a 21,15-21,50 ms por frame.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Despliegue | Licencia | Notas |
-|---|---|---|---|---|---|
-| VoxCPM2-AX8860 (este) | ~912 M | 8192 | NPU AX8860 (llama.cpp) | no disponible | RTF ~0,27, clonacion zero-shot, streaming |
-| openbmb/VoxCPM2 (base) | ~912 M | no disponible | CPU/GPU (implementacion oficial) | no disponible | Referencia de calidad; sin cifras de rendimiento en esta informacion |
-| Alternativas TTS open source | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+No se dispone en la informacion proporcionada de datos de otros modelos TTS ejecutados sobre AX8860 o de resultados comparables del VoxCPM2 original de openbmb. La unica referencia disponible es el propio modelo base `openbmb/VoxCPM2`, del que este repositorio es una cuantizacion GGUF adaptada al backend NPU.
 
-No se dispone de datos de benchmarks comparativos con otros modelos TTS en la informacion proporcionada.
+| Modelo | Parametros | Contexto / salida | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VoxCPM2-AX8860-llama.cpp (AXERA-TECH) | 1.471.744.128 (q8_0 en GGUF) | Audio a 48 kHz; RTF 0,171 en NVFP4 4 nucleos | 5,8x tiempo real en 4 nucleos / 10 pasos | Apache-2.0 | Hugging Face, 393 descargas |
+| openbmb/VoxCPM2 | No disponible | No disponible | No disponible | No disponible | Hugging Face (repositorio base) |
+| Otras alternativas TTS | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio; es imprescindible verificar los terminos del modelo base `openbmb/VoxCPM2` antes de cualquier uso comercial.
-- La NPU de 4 nucleos queda ocupada en exclusiva; no se pueden ejecutar otros programas de NPU en paralelo.
-- Las peticiones se atienden de forma serializada (`-np 1`), lo que limita el throughput en escenarios multiusuario.
-- Solo se publican pesos en F16; no hay variantes cuantizadas de menor precision en este repo.
-- Idiomas documentados limitados a chino e ingles; no se declara cobertura multilingue adicional.
-- Riesgo de alucinacion o artefactos en la sintesis no cuantificado: no se publican metricas de MOS ni de similitud de hablante.
-- El tiempo de arranque del servidor es elevado (62,5 s), relevante para despliegues con reinicios frecuentes.
-- Dependencia de una bifurcacion concreta de llama.cpp y de kernels binarios especificos del SoC, lo que reduce la portabilidad.
+- Solo soporta chino e ingles; no hay informacion sobre otros idiomas.
+- No se documentan sesgos linguisticos ni demograficos del modelo base.
+- La clonacion de voz plantea riesgos de suplantacion y uso indebido; la licencia Apache-2.0 no impone restricciones adicionales, por lo que la responsabilidad de uso recae en el integrador.
+- El modelo es especifico del hardware AX8860/AX8860P; no funcionara en GPU x86 convencionales con los binarios incluidos.
+- El RTF depende de la configuracion de nucleos y pasos; las mediciones corresponden a la build `0e282f7eb` y pueden variar con otras versiones.
+- No se documentan limites de longitud de texto de entrada; los tests solo cubren frases de hasta 52 caracteres.
+- La salida depende de la calidad del WAV de referencia para la clonacion; no se especifican requisitos de muestreo, duracion o ruido.
+- Al ser una cuantizacion 8-bit, puede existir una ligera degradacion respecto al modelo base en precision, aunque la verificacion de ASR fue del 100 % en las 28 pruebas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/VoxCPM2-AX8860-llama.cpp
 - Modelo base: https://huggingface.co/openbmb/VoxCPM2
-- Bifurcacion de llama.cpp utilizada: https://github.com/ZHEQIUSHUI/llama.cpp (commit `6613735ce`)
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

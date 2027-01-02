@@ -2,122 +2,107 @@
 
 ## Resumen
 
-MedIR-RAG Fase 3 es un experimento academico de generacion de respuestas con recuperacion aumentada (RAG) construido sobre Qwen/Qwen2.5-3B-Instruct y ajustado mediante QLoRA (cuantizacion NF4) por Paulo A. Julio y Betania Sila, en el marco de la asignatura de Recuperacion de Informacion en Bases de Texto de la Universidade de Evora. El objetivo no es publicar un modelo listo para produccion, sino medir el coste computacional de generar respuestas con y sin adaptador QLoRA cuando el contexto recuperado se recorta a la ventana del modelo.
+MedIR-RAG Fase 3 es un adaptador LoRA (entrenado con QLoRA) sobre Qwen2.5-3B-Instruct, desarrollado por Paulo A. Julio y Betânia Silá en el marco de la asignatura Recuperación de Información en Bases de Texto de la Universidade de Évora. El modelo aborda la generación de respuestas aumentadas por recuperación (RAG) sobre preguntas biomédicas de PubMedQA, con el objetivo de estudiar el efecto de la cuantización NF4 y del adaptador LoRA en el tiempo de inferencia y el consumo de memoria.
 
-El trabajo evalua un corpus de 800 preguntas de PubMedQA en ingles, con un limite de contexto de 1.024 tokens y 150 tokens reservados para generacion. En 788 de las 800 preguntas el articulo de referencia aparecio entre los cinco primeros resultados de recuperacion y, tras recortar el contexto a 874 tokens de entrada, el modelo recibio al menos parte de ese articulo en 784 casos. El debate central es que ocurre cuando el sistema encuentra el articulo correcto pero la pasaje relevante no cabe en la ventana del modelo.
+El proyecto no busca tanto maximizar la calidad como medir de forma reproducible el compromiso entre memoria, latencia y fidelidad en un entorno de GPU de gama media (Tesla T4). Se ejecutaron 3 200 respuestas (800 preguntas × 4 configuraciones: FP16/NF4 con y sin adaptador) y se añadió un piloto de evaluación RAGAS con diez preguntas.
 
-El repositorio publicado no contiene los pesos del modelo ni del adaptador: la version publica solo incluye codigo, mediciones y el informe. El entrenamiento termino en 125 pasos con 2.000 ejemplos y la generacion se midio sobre una Tesla T4, con un pico de memoria de 2,216 GiB.
+Es relevante ahora porque documenta de forma abierta y reproducible una cadena RAG completa (recuperación, generación cuantizada, evaluación con juez local) sobre un modelo de 3B parámetros, un escenario habitual para equipos con recursos limitados. El repositorio de Hugging Face no contiene pesos (tamaño 0,0 GB); los artefactos (informe PDF, ZIP con código y CSV de resultados) son los que se distribuyen.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-3B-Instruct) |
-| Parametros totales | 3B (modelo base Qwen2.5-3B-Instruct) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens configurados en el experimento (reserva de 150 tokens para generacion; contexto efectivo de entrada de 874 tokens) |
-| Tipos de cuantizacion | NF4 (QLoRA) en el experimento; configuraciones FP16 planificadas pero pendientes |
-| Idiomas soportados | Portugues (pt) y ingles (en); las respuestas se generan en ingles |
-| Licencia | No disponible |
-| Formato de pesos | No disponible; el repositorio no distribuye pesos del adaptador |
+| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-3B-Instruct) con adaptador LoRA entrenado mediante QLoRA |
+| Parámetros totales | 3B (heredados del modelo base; el adaptador LoRA añade parámetros no disponibles) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1 024 tokens en la configuración de generación del estudio (150 reservados para la respuesta) |
+| Tipos de cuantización | FP16 y NF4 (bitsandbytes); el adaptador se evaluó en ambos modos |
+| Idiomas soportados | Portugués (pt) e inglés (en) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible en el repositorio (0,0 GB; el paquete no incluye pesos de entrenamiento ni respuestas individuales) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un transformer decoder-only de 3.000 millones de parametros, Qwen2.5-3B-Instruct (revision `aa8e72537993ba99e69dfaafa59ed015b17504d1`), y se adapta con QLoRA sobre cuantizacion NF4. El entrenamiento del adaptador se ejecuto durante 125 pasos con 2.000 ejemplos. El protocolo fija un limite de 1.024 tokens con reserva de 150 tokens para la generacion, lo que deja 874 tokens de entrada tras el recorte del contexto recuperado.
+El modelo es un adaptador LoRA sobre Qwen2.5-3B-Instruct, un transformer decoder-only de 3B parámetros. El adaptador se entrenó con QLoRA utilizando 2 000 ejemplos y 125 pasos de entrenamiento, en el contexto de la tarea PubMedQA. No se documentan la composición detallada del dataset, el número total de tokens de entrenamiento ni el uso de RLHF o DPO adicionales.
 
-El estudio se organiza en cuatro configuraciones experimentales: NF4 con adaptador QLoRA, NF4 sin adaptador, FP16 sin adaptador y FP16 con adaptador. El 29 de diciembre de 2026 solo estaba completa la primera (800 de 800 preguntas); la segunda (NF4 sin adaptador) estaba parcial con 214 de 800, y las dos configuraciones FP16 estaban pendientes. No se documenta en la informacion disponible la composicion del dataset de entrenamiento, el uso de RLHF o DPO ni innovaciones tecnicas adicionales.
+La innovación metodológica del trabajo no está en la arquitectura sino en la evaluación sistemática: las mismas 800 preguntas se pasaron por cuatro configuraciones (FP16 sin adaptador, FP16 con adaptador, NF4 sin adaptador, NF4 con adaptador) en una Tesla T4. El límite de contexto en generación fue de 1 024 tokens, reservando 150 para la respuesta. Además, se midió la recuperación de evidencia: el artículo de referencia apareció entre los cinco primeros resultados en 788 de 800 preguntas (98,5 %) y llegó al modelo tras el recorte de contexto en 784 casos (98,0 %).
 
 ## Capacidades
 
-- Generacion de respuestas en ingles condicionadas a pasajes recuperados (RAG) sobre corpus biomedicos de tipo PubMedQA.
-- Ajuste por QLoRA que reduce la longitud de respuesta: en la comparativa de las primeras 214 preguntas, el modelo con adaptador genero 61,6% menos tokens que sin adaptador.
-- Manejo de contexto recortado: el experimento mide explicitamente el efecto de truncar el articulo de referencia a 874 tokens de entrada.
-- Multilingue limitado: etiquetado para pt y en, con respuestas generadas en ingles.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion publicada.
+- Generación de texto en portugués e inglés orientada a preguntas biomédicas (PubMedQA).
+- Generación aumentada por recuperación: el adaptador está entrenado para responder a partir de evidencia recuperada.
+- Razonamiento sobre contexto documental limitado a la ventana de 1 024 tokens configurada en el estudio.
+- Soporte de cuantización NF4 y FP16 para despliegue con menor huella de memoria.
+- Evaluación reproducible con RAGAS 0.2.15 usando un juez local (Mistral-7B-Instruct-v0.3 en NF4) y embeddings all-MiniLM-L6-v2.
+- Capacidades heredadas del modelo base (Qwen2.5-3B-Instruct) como instruction following, pero no verificadas ni evaluadas en el marco del proyecto.
+- Soporte de tool calling, agentes o visión: no disponible.
 
 ## Casos de uso
 
-- Evaluacion academica de pipelines RAG: el modelo permite medir de forma reproducible el coste computacional (segundos por pregunta, ms por token, pico de memoria) de generar respuestas con y sin adaptador QLoRA sobre un corpus controlado de 800 preguntas.
-- Analisis del efecto del truncado de contexto: al limitar la entrada a 874 tokens, el estudio cuantifica cuantas respuestas pierden informacion porque el pasaje relevante no cabe en la ventana (solo 784 de 800 recibieron parte del articulo de referencia).
-- Comparativa de coste entre configuraciones de cuantizacion: las mediciones NF4 con y sin adaptador (12,11 s frente a 9,03 s por pregunta en las primeras 214) sirven como referencia para dimensionar experimentos de bajo presupuesto en GPU consumer.
-- Docencia de recuperacion de informacion: el paquete de codigo, CSV de mediciones y verificador sin GPU permiten reproducir calculos en clases de RI en bases de texto.
-- Punto de partida para adaptadores QLoRA en dominios biomedicos: el protocolo de entrenamiento (125 pasos, 2.000 ejemplos, NF4) es reutilizable como plantilla para otros corpus medicos en ingles.
-- Validacion de conjuntos de datos de QA biomedica: PubMedQA con umbrales top-5 y presencia tras corte permite auditar la calidad de un retriever antes de invertir en generacion.
-- Investigacion metodologica sobre evaluacion RAGAS: el trabajo planifica un piloto RAGAS local de diez preguntas, util como diseno preliminar de evaluacion de fidelidad.
+- Responder preguntas biomédicas con evidencia recuperada: el modelo se usa junto a un retriever sobre PubMed/PubMedQA para generar respuestas citando el contexto; es adecuado porque el adaptador se entrenó específicamente sobre esa tarea y el estudio midió la tasa de acierto de recuperación (98,0 % tras el recorte de contexto).
+- Despliegue en GPU de gama media: con cuantización NF4 el pico de memoria medido fue de 2,104 GiB sin adaptador y 2,216 GiB con adaptador en una Tesla T4, lo que permite ejecutar la cadena RAG en hardware asequible.
+- Prototipado de pipelines RAG con evaluación automática local: el repositorio incluye scripts y resultados RAGAS (fidelidad 0,2750, relevancia 0,8120, precisión del contexto 0,9750 en diez preguntas), útiles como plantilla de evaluación sin servicios externos.
+- Investigación sobre el compromiso cuantización/latencia: los CSV de comparación de las cuatro configuraciones (ms/pregunta, ms/token, pico de memoria) sirven para elegir entre FP16 y NF4 según el presupuesto de tiempo (3 433,81 ms/pregunta en FP16 con adaptador frente a 8 637,92 ms/pregunta en NF4 con adaptador).
+- Análisis de la relación entre precisión del contexto y fidelidad: el contraste entre precisión del contexto de 0,9750 y fidelidad de 0,2750 convierte al modelo en un caso de estudio sobre cuándo la recuperación correcta no garantiza respuestas fieles.
+- Reproducción académica y validación de código: el ZIP incluye caderno, gráficos y tests unitarios ejecutables con Python 3.9 o superior, útil para docencia o replicación de resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las unicas metricas publicadas son de recuperacion y de coste de inferencia:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos medidos en el trabajo son de rendimiento y evaluación RAG:
 
-| Metrica | Valor |
-|---|---|
-| Preguntas con articulo de referencia en top-5 | 788 de 800 |
-| Preguntas con al menos parte del articulo tras recorte a 874 tokens | 784 de 800 |
-| Pasos de entrenamiento | 125 (2.000 ejemplos) |
-| NF4 con adaptador QLoRA: preguntas medidas | 800 de 800 (concluida) |
-| NF4 con adaptador QLoRA: tokens generados | 27.277 |
-| NF4 con adaptador QLoRA: segundos por pregunta | 8,64 s |
-| NF4 con adaptador QLoRA: ms por token | 253,34 ms |
-| NF4 con adaptador QLoRA: pico de memoria | 2,216 GiB |
-| NF4 sin adaptador: preguntas medidas | 214 de 800 (parcial) |
-| FP16 sin adaptador: preguntas medidas | 0 de 800 (pendiente) |
-| FP16 con adaptador QLoRA: preguntas medidas | 0 de 800 (pendiente) |
-
-Comparativa en las primeras 214 preguntas (mismo inicio del test, sin muestreo aleatorio):
-
-| Configuracion NF4 | Tokens generados | Segundos por pregunta | ms por token | Pico en GiB |
+| Configuración | Tokens generados | Pico de memoria (GiB) | ms/pregunta | ms/token |
 |---|---:|---:|---:|---:|
-| Sin adaptador | 19.163 | 12,11 | 135,20 | 2,104 |
-| Con adaptador | 7.356 | 9,03 | 262,68 | 2,216 |
+| FP16 sin adaptador | 66 135 | 5,962 | 3 747,01 | 45,33 |
+| FP16 con adaptador | 25 882 | 6,134 | 3 433,81 | 106,14 |
+| NF4 sin adaptador | 72 688 | 2,104 | 12 187,25 | 134,13 |
+| NF4 con adaptador | 27 277 | 2,216 | 8 637,92 | 253,34 |
 
-El adaptador redujo el tiempo por pregunta un 25,4% y los tokens generados un 61,6%, pero aumento el tiempo por token. El autor advierte de que estas mediciones no permiten determinar cual de las dos configuraciones produjo respuestas mas fieles.
+Evaluación RAGAS local (10 preguntas, NF4 con adaptador, juez Mistral-7B-Instruct-v0.3 en NF4):
+
+| Métrica | Media | Válidas | Fallas |
+|---|---:|---:|---:|
+| Fidelidad | 0,2750 | 10/10 | 0 |
+| Relevancia de la respuesta | 0,8120 | 10/10 | 0 |
+| Precisión del contexto | 0,9750 | 10/10 | 0 |
+
+Notas medidas por los autores: NF4 reduce el pico de memoria un 64,7 % sin adaptador y un 63,9 % con adaptador frente a FP16; con NF4, añadir el LoRA reduce un 29,1 % el tiempo por pregunta, frente a un 8,4 % en FP16. La evaluación RAGAS se completó en 14 min 46 s (sin contabilizar instalación ni carga).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pico medido en la configuracion principal (NF4 con adaptador QLoRA) fue de 2,216 GiB en una Tesla T4; en NF4 sin adaptador, 2,104 GiB.
-- GPU utilizada: Tesla T4.
-- GPU consumer: por el consumo de memoria registrado (en torno a 2,2 GiB de pico en NF4), cabe en tarjetas consumer de gama media con al menos 4 GB de VRAM, aunque no se han publicado pruebas con esas tarjetas en la informacion disponible.
-- Modo FP16: pendiente de medicion (0 de 800 preguntas); no hay datos de memoria asociados.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. La exploracion se realizo con un cuaderno de analisis y un verificador que usa la biblioteca estandar de Python y funciona sin GPU.
-- Latencia y throughput: 253,34 ms por token y 8,64 s por pregunta en NF4 con adaptador sobre Tesla T4; 135,20 ms por token y 12,11 s por pregunta en NF4 sin adaptador.
-- Reproducibilidad: el verificador (`verificar.py`) y el CSV de mediciones (1.014 filas para 800 preguntas) permiten repetir la parte numerica sin GPU; la reejecucion completa de la inferencia requiere los datos y los recursos de entrenamiento correspondientes.
+- Memoria: aproximadamente 6 GiB de pico en FP16 y entre 2,1 y 2,2 GiB en NF4 (medido en Tesla T4).
+- GPU recomendadas: Tesla T4 (validada en el estudio), A100, H100 o RTX 4090; con NF4 cabe en GPUs de consumo con 8 GB de VRAM o más.
+- Cabe en GPU de consumo: sí en modo NF4 (pico ~2,2 GiB); en FP16 requiere aproximadamente 6 GiB.
+- Opciones de despliegue: no se documentan frameworks de servicio (vLLM, llama.cpp, Ollama, TGI) en el material disponible; el entrenamiento y la inferencia se hicieron con QLoRA y cuantización bitsandbytes NF4 en Tesla T4, con flujo reproducido en scripts de Python.
+- Latencia y throughput: 3 433,81 ms/pregunta en FP16 con adaptador y 8 637,92 ms/pregunta en NF4 con adaptador; 12 187,25 ms/pregunta en NF4 sin adaptador.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento de modelos comparables en la informacion disponible. La unica comparacion publicada es interna, entre configuraciones del mismo modelo base con y sin adaptador QLoRA:
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MedIR-RAG Fase 3 (este) | 3B + adaptador LoRA | 1 024 tokens en configuración de estudio | RAGAS: fidelidad 0,2750, relevancia 0,8120, precisión de contexto 0,9750 (10 preguntas) | no disponible | Repo HF sin pesos; artefactos en PDF/ZIP/CSV |
+| Qwen2.5-3B-Instruct (base) | 3B | no disponible en la información | no disponible | no disponible | Hugging Face (Qwen) |
+| Mistral-7B-Instruct-v0.3 | 7B | no disponible en la información | usado como juez en NF4 | no disponible | Hugging Face |
+| all-MiniLM-L6-v2 | no disponible | no disponible | embeddings para RAGAS | no disponible | Hugging Face |
 
-| Configuracion | Preguntas medidas | s/pregunta | ms/token | Tokens generados | Pico GiB |
-|---|---:|---:|---:|---:|---:|
-| NF4 con adaptador QLoRA | 800 | 8,64 | 253,34 | 27.277 | 2,216 |
-| NF4 sin adaptador | 214 | 12,11 | 135,20 | 19.163 | 2,104 |
-
-El modelo base subyacente es Qwen2.5-3B-Instruct, con limite de 1.024 tokens en este experimento, licencia no disponible en esta ficha y pesos del adaptador no publicados. No se identifican en la informacion proporcionada otros modelos de la misma categoria (RAG biomedico con QLoRA sobre Qwen2.5-3B) para comparar.
+No se han publicado comparativas directas con otros adaptadores RAG para PubMedQA en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no publica los pesos del adaptador ni los textos de PubMedQA; solo distribuye codigo, CSV de mediciones e informe. La reproduccion integral requiere los datos y los recursos de entrenamiento.
-- La experiencia tiene fines academicos y no valida respuestas para uso clinico.
-- Las mediciones de la comparativa con y sin adaptador corresponden a las primeras 214 preguntas del test, sin muestreo aleatorio, y no estan completas (faltan 586 preguntas).
-- Las configuraciones FP16 sin adaptador y FP16 con adaptador estan pendientes (0 de 800), por lo que no hay datos de memoria ni latencia en precision completa.
-- No hay puntuaciones RAGAS en esta version; el piloto RAGAS local (diez preguntas) esta previsto tras concluir las cuatro configuraciones.
-- Las mediciones no permiten concluir que configuracion produce respuestas mas fieles; unicamente describen coste computacional y longitud de salida.
-- La licencia no esta indicada en la ficha del repositorio; conviene verificar la licencia del modelo base Qwen2.5-3B-Instruct antes de cualquier uso comercial.
-- El contexto se limita a 1.024 tokens (874 de entrada tras reserva de 150 para generacion); en 4 de las 800 preguntas ni siquiera tras el recorte se recibio parte del articulo de referencia, y el informe dedica una seccion a tres situaciones en las que la respuesta perdio informacion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada. Riesgo de alucinacion: plausible en un modelo de 3B con contexto recortado, pero no cuantificado en los datos publicados.
-- El modelo no esta orientado a produccion: no se documentan despliegues con servidores de inferencia ni pruebas de latencia fuera de la Tesla T4.
+- El repositorio de Hugging Face tiene un tamaño de 0,0 GB y no incluye pesos de entrenamiento ni respuestas individuales; no es un modelo directamente descargable desde el repo.
+- La fidelidad RAGAS es muy baja (0,2750) frente a la precisión del contexto (0,9750), lo que indica riesgo de respuestas no fieles a la evidencia recuperada.
+- La evaluación RAGAS se hizo sobre una muestra de diez preguntas con semilla 42, por lo que no es generalizable a las 800 preguntas ni permite comparar la calidad de los cuatro modos.
+- La evaluación automática depende de un juez local (Mistral-7B-Instruct-v0.3 en NF4), lo que introduce sesgo del juez y errores de medición.
+- La longitud de contexto de 1 024 tokens en el estudio es reducida para documentación biomédica larga y puede descartar evidencia; 16 de 800 preguntas no llegaron a incluir el artículo de referencia tras el recorte.
+- La licencia no está declarada, por lo que no se puede certificar el uso comercial.
+- El proyecto está en fase de investigación académica (Fase 3), con la evaluación RAGAS incompleta en la subida original por interrupciones y cuota de GPU del Colab.
+- Riesgo de alucinación inherente a modelos de 3B en tareas biomédicas: no debe usarse en contextos clínicos sin revisión humana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/betasmaria/medir-rag-fase-3
+- Hugging Face: https://huggingface.co/betasmaria/medir-rag-fase-3
+- Informe final (PDF, en el repo): MedIR_Fase3_Relatorio.pdf
+- Código, cuaderno, gráficos y resultados (ZIP, en el repo): MedIR_Fase3_Codigo.zip
+- Comparación de cuatro configuraciones (CSV, en el repo): comparacao_4modos_800.csv
+- Resultados RAGAS (CSV, en el repo): ragas_piloto_10_resultados.csv
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Dataset PubMedQA: https://huggingface.co/datasets/qiaojin/PubMedQA
-- Fase 1 (recuperacion con BM25): https://huggingface.co/Pmacoy/medir-rag-m1
-- Fase 2 (adaptador BGE): https://huggingface.co/Pmacoy/medir-rag-bge-small-lora
-- Fase 2 (adaptador BiomedBERT): https://huggingface.co/Pmacoy/medir-rag-pubmedbert-ce-lora
-- Informe en PDF: ./MedIR_Fase3_Relatorio.pdf (en el repositorio)
-- Informe en Word: ./MedIR_Fase3_Relatorio.docx (en el repositorio)
-- Cuaderno de analisis: ./MedIR_Fase3.ipynb (en el repositorio)
-- Codigo y mediciones en ZIP: ./MedIR_Fase3_Codigo.zip (en el repositorio)
-- Verificador: ./verificar.py (en el repositorio)
-- Mediciones en CSV: ./medicoes.csv (en el repositorio)
-- Resumen de inferencia: ./nf4_adapter_stats.json (en el repositorio)
+- Otros enlaces (paper, blog, demo): no disponible

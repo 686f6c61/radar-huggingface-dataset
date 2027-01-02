@@ -2,57 +2,54 @@
 
 ## Resumen
 
-`rthshr/aarkaa-7b-adapter-v2` es un repositorio publicado en Hugging Face por el usuario `rthshr` que, por su nombre y su tamano (0,3 GB en formato safetensors), parece corresponder a un adaptador (probablemente LoRA u otra tecnica de ajuste eficiente de parametros) asociado a un modelo base de unos 7000 millones de parametros. El repositorio utiliza la libreria `transformers` y esta marcado como compatible con endpoints, pero no incluye informacion sobre el modelo base del que deriva ni sobre el procedimiento de adaptacion.
+aarkaa-7b-adapter-v2 es un ajuste fino (SFT) del modelo Qwen/Qwen2.5-7B-Instruct desarrollado por el usuario rthshr y publicado en Hugging Face el 30 de diciembre de 2026. Se trata de un adaptador derivado del modelo base de 7.000 millones de parametros de la familia Qwen2.5, entrenado con la libreria TRL (Transformers Reinforcement Learning) mediante supervision de instrucciones (SFT). El objetivo declarado es ofrecer una variante especializada del modelo base para tareas de generacion de texto conversacional.
 
-La model card es la plantilla generada automaticamente por Hugging Face, con todos los campos marcados como "[More Information Needed]". No se declara licencia, idiomas, arquitectura, datos de entrenamiento ni evaluaciones. Por tanto, esta ficha documenta unicamente lo verificable a partir de los metadatos del repositorio y senala explicitamente los vacios de informacion.
+El modelo se distribuye en formato safetensors mediante la libreria transformers y es compatible con endpoints de Hugging Face. El repositorio ocupa 3,2 GB, lo que corresponde al tamano tipico de un modelo de 7.000 millones de parametros en precision de 16 bits. Su relevancia actual radica en que demuestra el flujo de trabajo de ajuste fino supervisado sobre Qwen2.5-7B-Instruct con TRL, una de las herramientas mas extendidas para personalizar modelos abiertos.
 
-Su relevancia actual es limitada: se trata de un repositorio con cero descargas y cero likes en el momento de la consulta, sin documentacion tecnica publicada. Cualquier evaluacion en profundidad requiere contactar con el autor o inspeccionar directamente los pesos del adaptador.
+La informacion publicada es escasa: no se detallan el dataset de entrenamiento, los hiperparametros, la licencia ni los idiomas soportados. No obstante, al derivar de Qwen2.5-7B-Instruct, hereda la arquitectura y capacidades del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (se infiere un adaptador sobre un transformer de ~7B por el nombre del repositorio) |
-| Parametros totales | No disponible (el tamano del repo de 0,3 GB sugiere los parametros del adaptador, no del modelo base) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-7B-Instruct) |
+| Parametros totales | 7.000 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la ficha (el modelo base Qwen2.5-7B-Instruct soporta hasta 128.000 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible en la ficha |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Libreria | transformers |
-| Compatibilidad con endpoints | Si (tag `endpoints_compatible`) |
-| Region declarada | `us` |
+| Modelo base | Qwen/Qwen2.5-7B-Instruct |
+| Metodo de entrenamiento | SFT con TRL 1.21.0 |
+| Tamano del repositorio | 3,2 GB |
+| Framework | Transformers 5.27.1, PyTorch 2.14.1+cu130 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del adaptador ni del modelo base. El nombre `aarkaa-7b-adapter-v2` indica que se trata de un adaptador (adapter) de segunda version sobre un supuesto modelo base de 7B, pero ni la model card ni los metadatos confirman el modelo base, la tecnica de adaptacion (LoRA, QLoRA, IA3, DoRA u otra) ni la dimension del rank.
+El modelo es un ajuste fino del Qwen2.5-7B-Instruct, un transformer decoder-only de 7.000 millones de parametros. El entrenamiento se realizo mediante supervision de instrucciones (SFT) usando TRL, el framework de Hugging Face para aprendizaje por refuerzo y ajuste fino de modelos de lenguaje. Las versiones de framework registradas en la model card son TRL 1.21.0, Transformers 5.27.1, PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3.
 
-Tampoco se documentan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO. El unico tag tecnico presente es `arxiv:1910.09700`, que corresponde a la referencia de Lacoste et al. (2019) sobre el calculador de impacto medioambiental de Machine Learning, un elemento de la plantilla de Hugging Face y no una descripcion tecnica del modelo.
+No se especifica el numero de tokens de entrenamiento, la composicion del dataset, la duracion del entrenamiento, los hiperparametros ni si se aplicaron tecnicas de RLHF o DPO. La model card esta generada automaticamente por la plantilla de TRL, por lo que la seccion de procedimiento de entrenamiento aparece vacia. No se documenta ninguna innovacion tecnica adicional mas alla del ajuste fino estandar.
 
 ## Capacidades
 
-- Generacion de texto: no disponible (no se documenta el modelo base ni sus capacidades).
-- Razonamiento, codigo, matematicas y vision: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
-
-En ausencia de documentacion, no es posible confirmar ninguna capacidad concreta.
+- Generacion de texto conversacional en formato de chat con roles de usuario y asistente.
+- Hereda las capacidades del modelo base Qwen2.5-7B-Instruct, segun la documentacion del modelo original: razonamiento, generacion de codigo, matematicas y comprension de instrucciones complejas.
+- Soporte de tool calling y function calling, segun las capacidades declaradas del modelo base.
+- Capacidad multilingue: el modelo base Qwen2.5 soporta multiples idiomas, aunque la ficha no especifica cuales se conservan tras el ajuste fino.
+- No se documentan capacidades especiales propias del ajuste fino (modo de razonamiento, vision, audio, etc.).
+- No se declara soporte explicito de agentes o razonamiento multi-paso en la ficha, aunque el modelo base lo permite.
 
 ## Casos de uso
 
-No hay informacion suficiente para proponer casos de uso concretos y realistas. El repositorio no documenta el modelo base ni el proposito del adaptador. A continuacion se indican escenarios hipoteticos condicionados a que el adaptador se cargue sobre un modelo base compatible y documentado, advertencia que debe tenerse en cuenta:
-
-- Ajuste de un modelo base 7B para un dominio especifico: si el adaptador se aplica sobre un modelo base identificado, podria usarse para especializar respuestas en un sector concreto. Requiere confirmar la compatibilidad arquitectonica.
-- Experimentos academicos de adaptacion: util si el autor publica el modelo base y la configuracion de entrenamiento.
-- Despliegue ligero con `text-generation-inference` o `vLLM`: la marca `endpoints_compatible` sugiere que el repositorio se puede servir en infraestructura de Hugging Face, aunque el adaptador necesita un modelo base adicional.
-- Replicacion de experimentos: posible una vez documentada la procedencia del adaptador.
-- Evaluacion comparativa de tecnicas de adaptacion: solo si se dispone de los modelos base y adaptadores equivalentes.
-- Investigacion de cuantizacion de adaptadores: el formato safetensors de 0,3 GB permite estudios de fusion y cuantizacion, siempre que se conozca la arquitectura subyacente.
-
-Estas aplicaciones deben considerarse orientativas, pues carecen de documentacion oficial del autor.
+- Asistente conversacional en produccion: el modelo puede gestionar conversaciones multi-turno mediante su pipeline de chat; el contexto heredado del modelo base permite ventanas de hasta 128.000 tokens, adecuadas para hilos largos.
+- Ajuste de estilo y tono: al ser un SFT sobre Qwen2.5-7B-Instruct, permite personalizar el registro de respuesta para una marca o dominio concreto sin reentrenar desde cero.
+- Generacion de codigo asistida: el modelo base tiene capacidad de generacion de codigo; el SFT puede orientarse a convenciones de un repositorio especifico.
+- Integracion en endpoints compatibles: el tag endpoints_compatible indica que puede desplegarse en la infraestructura de inference endpoints de Hugging Face sin configuracion adicional.
+- Fine-tuning iterativo rapido: el repositorio sirve como punto de partida para nuevos ajustes SFT con TRL en pipelines de investigacion.
+- Prototipado de asistentes especializados en dominio: para equipos que necesitan validar un asistente de 7B con contexto largo antes de invertir en modelos mayores.
+- Evaluacion comparativa de SFT: util como referencia para medir el impacto de un ajuste fino supervisionado frente al modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -60,30 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base, cuyo tamano no se declara. Si el modelo base es de 7B en fp16, la inferencia requeriria aproximadamente 14-16 GB de VRAM; en cuantizacion 4 bits, alrededor de 4-6 GB. Estos valores son estimaciones genericas para modelos 7B y no estan confirmados por el autor.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: no disponible (dependera del modelo base; un modelo 7B cuantizado a 4 bits suele caber en RTX 3090, RTX 4090 o GPUs con 12 GB o mas).
-- Opciones de despliegue: `transformers` (libreria declarada), `text-generation-inference` (compatible con la tag `endpoints_compatible`). No se confirma soporte para `llama.cpp`, `Ollama` ni `vLLM` en ausencia de pesos convertidos a GGUF y de documentacion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en precision 16 bits (BF16/FP16): aproximadamente 14-16 GB para pesos mas memoria de activaciones y KV cache.
+- VRAM en cuantizacion 8 bits: aproximadamente 8-9 GB.
+- VRAM en cuantizacion 4 bits (GGUF Q4_K_M): aproximadamente 4-5 GB.
+- GPU recomendadas: A100 40 GB o H100 para batches grandes y contexto largo; L40S o RTX 6000 Ada para servicio en produccion; RTX 4090 (24 GB) para inferencia en FP16 con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 4090 en FP16, y en RTX 3090, RTX 4080 o RTX 4070 Ti en cuantizacion 4 u 8 bits.
+- Opciones de despliegue: transformers (pipeline oficial en la model card), vLLM, TGI y llama.cpp/Ollama (previa conversion a GGUF). Los tags del repositorio indican compatibilidad con endpoints de Hugging Face.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no documenta el modelo base ni las metricas de rendimiento, lo que impide identificar alternativas comparables de forma rigurosa. Cualquier comparacion seria especulativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| rthshr/aarkaa-7b-adapter-v2 | 7.000 millones | no disponible en ficha (base: 128.000 tokens) | no disponible | Hugging Face, repo de 3,2 GB |
+| Qwen/Qwen2.5-7B-Instruct | 7.000 millones | 128.000 tokens | Apache 2.0 (segun el modelo original) | Hugging Face, ampliamente desplegado |
+| Mistral-7B-Instruct | 7.000 millones | 32.000 tokens | Apache 2.0 | Hugging Face |
+| Llama 3.1 8B Instruct | 8.000 millones | 128.000 tokens | Llama 3.1 Community License | Hugging Face |
+
+El modelo se situa en la misma categoria que los instruct de 7-8B. Frente al modelo base Qwen2.5-7B-Instruct, anade un ajuste fino supervisado cuyas metricas no se han publicado; frente a Mistral-7B-Instruct y Llama 3.1 8B, hereda la ventana de contexto de 128.000 tokens del base Qwen2.5.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es una plantilla sin rellenar, con todos los campos como "[More Information Needed]".
-- Procedencia desconocida: no se declara el modelo base ni la tecnica de adaptacion, lo que impide verificar licencias y restricciones del modelo subyacente.
-- Licencia no disponible: no se puede garantizar el uso comercial del adaptador ni del modelo base.
-- Riesgo de alucinacion: no evaluable al no haber benchmarks ni descripcion del modelo base.
-- Sesgos conocidos: no disponibles.
-- Idiomas y contexto: no disponibles.
-- Madurez del repositorio: cero descargas y cero likes en el momento de la consulta, lo que sugiere un proyecto experimental o en fase inicial.
-- Reproducibilidad: sin semilla, hiperparametros ni datos de entrenamiento documentados, la reproducibilidad no esta garantizada.
-- Uso en produccion: desaconsejado hasta que el autor publique la informacion de procedencia, licencia y evaluacion.
+- No se documenta la licencia del ajuste fino; antes de uso comercial debe verificarse la licencia del modelo base Qwen2.5-7B-Instruct y la del repositorio.
+- No se especifica el dataset de entrenamiento, por lo que no puede evaluarse el riesgo de sesgos introducidos por el SFT.
+- Riesgo de alucinacion no cuantificado; el modelo base Qwen2.5 presenta alucinaciones en tareas factuales sin recuperacion.
+- No se indican los idiomas cubiertos; el SFT puede degradar capacidades multilingues del modelo base si el dataset era monolingue.
+- La model card aparece generada automaticamente por TRL sin secciones de datos, evaluacion o limitaciones; la reproducibilidad del entrenamiento no esta documentada.
+- El repositorio tiene 0 descargas en el momento de la consulta, lo que implica ausencia de validacion comunitaria.
+- El tag endpoints_compatible no garantiza que el despliegue sea correcto sin probar la configuracion de chat template.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rthshr/aarkaa-7b-adapter-v2
-- Referencia de impacto medioambiental citada en la plantilla: https://mlco2.github.io/impact#compute
-- Articulo de Lacoste et al. (2019) sobre impacto medioambiental: https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/rthshr/aarkaa-7b-adapter-v2
+- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Repositorio TRL: https://github.com/huggingface/trl

@@ -2,116 +2,115 @@
 
 ## Resumen
 
-Hy4.1-flash-FITQ2-2.5bpw-dense4bpw es una cuantización de segundo orden (FITQ 2.0) del modelo multimodal tencent/Hy4.1-flash, publicada por el usuario BobClawblaw. El checkpoint cuantizado reduce el modelo original de 220,26B parámetros totales a un repositorio de 86,76 GiB mediante una combinación de expertos MoE en 2,5 bits por peso (formato `fq2p5` con tablas trellis) y un backbone denso en 4 bits (MLX affine). El trabajo se orienta a desplegar un modelo de 220B en hardware local de una sola máquina: Apple M5 Ultra de 256 GB o una DGX Spark de 128 GB.
+Hy4.1-flash (FITQ 2.0 2.5 bpw `fq2p5`, Universal 4-Bit Backbone `dense4bpw`, `86.76 GiB`) es una cuantizacion del modelo `tencent/Hy4.1-flash` publicada por el usuario `BobClawblaw`. Se trata de un checkpoint derivado del modelo oficial (revision de pesos `e08355106a42`) que combina expertos MoE ruteados comprimidos a 2,5 bits por peso con un backbone denso de 4 bits y tablas Engram tambien de 4 bits.
 
-La relevancia del checkpoint radica en su empaquetado: incluye tablas Engram de 4 bits residentes, un drafter especulativo DFly2.1 de 5 capas y una torre de visión SigLIP2 en BF16 sin pérdida, todo en un único descargable que cabe en memoria unificada de 128 GB. El autor publica recetas reproducibles por plataforma (Metal y CUDA, TP=1 y TP=2 con RoCE) con informes de decodificación especulativa, y lo contrasta con el baseline BF16 del modelo oficial.
+El modelo base es un MoE de 220,26B de parametros totales con 42 capas que mezcla atencion MLA deslizante/dispersa (sliding/sparse), LatentMoE de 512 expertos con top-16, cuatro tablas Engram y un drafter DFly2.1 de 5 capas integrado, ademas de una torre de vision SigLIP2 ViT de 27 capas. La cuantizacion busca hacer viable la inferencia en un unico Apple M5 Ultra de 256 GB, en un unico NVIDIA DGX Spark de 128 GB o en dos DGX Spark con tensor parallel y RoCE.
 
-Al tratarse de un artefacto de cuantización, las capacidades, la longitud de contexto (131.072 tokens) y la licencia depended del modelo base tencent/Hy4.1-flash, no del cuantizador.
+Es relevante ahora porque demuestra que un modelo de la categoria de 220B con soporte de vision y decodificacion especulativa puede ejecutarse en hardware de escritorio de gama alta y en nodos DGX Spark con contexto de 128K, sin recurrir a BF16. El checkpoint se distribuye como un unico archivo de descarga de `86,76 GiB`, con metadatos firmados criptograficamente (`fitq_manifest.json`) para los tensores MoE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE (MLA con atención deslizante/dispersa + LatentMoE 512 expertos top-16) + torre de visión SigLIP2 ViT de 27 capas |
-| Parametros totales | 220,26B (modelo base); no disponible el reparto de la cuantización |
-| Parametros activos | no disponible (top-16 sobre 512 expertos por capa en 41 capas MoE) |
-| Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | FITQ 2.0 `fq2p5` 2,5 bpw trellis con `fitq_manifest.json` firmado; backbone denso 4 bits MLX affine (group_size=64); Engram 4 bits MLX affine (group_size=32); torre de visión BF16 sin pérdida |
+| Arquitectura | Transformer MoE hibrida: 42 capas de atencion MLA deslizante/dispersa + LatentMoE (512 expertos, top-16) + 4 tablas Engram + drafter DFly2.1 de 5 capas + torre de vision SigLIP2 ViT de 27 capas |
+| Parametros totales | 220,26B (modelo base); el repo cuantizado no declara un recuento de parametros propio |
+| Parametros activos | no disponible (la model card indica top-16 sobre 512 expertos, sin cifra de parametros activos) |
+| Longitud de contexto | 131.072 tokens (128K), segun las recipes verificadas |
+| Tipos de cuantizacion | FITQ 2.0 2,5 bpw (`fq2p5`, trellis) en los expertos MoE ruteados; MLX affine de 4 bits (`group_size=64`) en capa densa 0, atencion MLA/dispersa, expertos compartidos, `embed_tokens`, `lm_head` y drafter; MLX affine de 4 bits (`group_size=32`) en las 4 tablas Engram; torre de vision SigLIP2 ViT en BF16 sin perdida |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-1.0 (license: other) |
-| Formato de pesos | safetensors (tamaño del repo: 93,2 GB) |
+| Licencia | `tencent-hy-1.0` (etiquetada como `other` en el repo) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido de 42 capas que combina atención MLA con patrones deslizantes y dispersos con una capa MoE denominada LatentMoE de 512 expertos y enrutado top-16, presente en 41 de las 42 capas. Sobre eso se añaden cuatro tablas Engram (memoria de n-gramas estructural) y una torre de visión SigLIP2 ViT de 27 capas para tareas de imagen y texto. El checkpoint también incorpora un drafter especulativo DFly2.1 de 5 capas que habilita decodificación especulativa sin modelo auxiliar externo.
+El modelo base `tencent/Hy4.1-flash` declara 220,26B de parametros totales en 42 capas, con una arquitectura MoE que combina atencion MLA deslizante y dispersa (sliding/sparse) con LatentMoE de 512 expertos por capa y top-16 por token. A esas capas se anaden cuatro tablas Engram, un drafter DFly2.1 integrado de 5 capas para decodificacion especulativa y una torre de vision SigLIP2 ViT de 27 capas, lo que habilita el pipeline image-text-to-text.
 
-El autor no informa del volumen ni de la composición de los datos de entrenamiento, ni si hubo RLHF o DPO; esos detalles pertenecen a la model card oficial de tencent/Hy4.1-flash y no están disponibles en la información proporcionada. La innovación del checkpoint es la cuantización: los expertos MoE van en 2,5 bpw trellis, mientras que la capa densa 0, la atención MLA/dispersa, los expertos compartidos, `embed_tokens`, `lm_head` y el drafter DFly2.1 usan 4 bits MLX affine. Las tablas Engram suman 36,88 GiB a 4 bits y la visión se mantiene en BF16. El checkpoint está fijado a la revisión de pesos `76dcb64604b2f0fcf7919ae0c0bf37593dfb931d`.
+Esta ficha corresponde a la cuantizacion, no al entrenamiento: no se dispone de informacion sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica del checkpoint es la mezcla de precisiones: los 41 modulos MoE con expertos ruteados (512 expertos por capa) se comprimen con FITQ 2.0 a 2,5 bpw mediante cuantizacion trellis con manifiesto firmado criptograficamente, mientras que las capas sensibles (capa densa 0, atencion, expertos compartidos, embeddings, `lm_head` y drafter) se mantienen en 4 bits MLX affine con `group_size=64`. Las tablas Engram usan 4 bits con `group_size=32` y ocupan `36,88 GiB`. La torre SigLIP2 ViT queda en BF16 sin cuantizacion.
 
 ## Capacidades
 
-- Generación de texto y conversación multiturno (`conversational`).
-- Comprensión imagen-texto (`image-text-to-text`) mediante la torre SigLIP2 ViT.
-- Razonamiento y matemáticas: el autor publica lógica gate de 10 preguntas por plataforma, con 4/4 EXACT en decodificación especulativa (resultados por plataforma en la sección de benchmarks).
-- Generación de código: las recetas reportan un modo `code` con mayor rendimiento (109,7 tok/s en M5 Ultra).
-- Decodificación especulativa integrada con DFly2.1 (5 capas, ≈2,3-2,35 tokens por ronda).
-- Soporte de contexto largo de 131.072 tokens con caché KV estimada de 1,78 GiB.
-- Funcionamiento híbrido con tablas Engram residentes (4 bits) para memoria de n-gramas.
-- Capacidades multilingües: no disponible.
-- Tool calling / function calling: no disponible en la información proporcionada.
+- Generacion de texto conversacional con pipeline `image-text-to-text` y soporte multimodal imagen-texto mediante la torre SigLIP2 ViT.
+- Razonamiento y respuesta a preguntas, evaluado en las recipes de referencia con una prueba de logica de 10 preguntas.
+- Decodificacion especulativa nativa mediante el drafter DFly2.1 de 5 capas integrado en el checkpoint.
+- Contexto extendido de 131.072 tokens, con espacio de prompt cache en configuraciones de memoria concreta.
+- Cuantizacion con manifiesto firmado (`fitq_manifest.json`) para verificacion de integridad de los tensores MoE.
+- Etiquetas think: la model card no detalla modo de razonamiento explicito, por lo que no se confirma su disponibilidad.
+- Tool calling, function calling y uso en agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el repo no declara lista de idiomas.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de 220B en una sola máquina: con 86,76 GiB de pesos y 128K de contexto cabe en una M5 Ultra de 256 GB (54,8 GiB residenciales, 82,5 GiB de caché de prompt) y en una DGX Spark de 128 GB (59,52 GiB de modelo + 36,88 GiB de Engram residente y 15 GiB libres sin swap).
-- Asistente multimodal con imagen y texto: la torre SigLIP2 se conserva en BF16, por lo que el modelo mantiene la calidad de percepción del original mientras el resto se reduce.
-- Generación de código asistida con decodificación especulativa: la receta reporta 109,7 tok/s en M5 Ultra y 62,9 tok/s en 2x DGX Spark TP=2 para el modo código, útil para autocompletado o revisión en entornos de desarrollo.
-- Procesamiento de documentos largos: 131.072 tokens de contexto permiten análisis de contratos, informes o repositorios extensos sin troceado, con caché KV de 1,78 GiB.
-- Razonamiento lógico y evaluación reproducible: el autor publica un banco de 10 preguntas de lógica con informes por plataforma para comparar cuantizaciones y configuraciones de hardware.
-- Inferencia en clúster pequeño de dos nodos: con TP=2 sobre RoCE, cada rango usa 33,13 GiB de modelo + 18,44 GiB de Engram, permitiendo 50,0 tok/s (62,9 en código) con dos DGX Spark.
-- Investigación en cuantización agresiva (2,5 bpw) con MoE: el checkpoint es una referencia reproducible para medir el degradado de calidad frente al baseline BF16 del modelo oficial.
+- Inferencia de un MoE de 220B en un unico equipo de escritorio: con `86,76 GiB` de descarga y `54,8 GiB` de memoria wired en un Apple M5 Ultra de 256 GB, el modelo permite servir generacion de texto multimodal en local sin GPU dedicada ni cluster.
+- Servicio conversacional multimodal en un nodo DGX Spark de 128 GB: el reparto `59,52 GiB` de modelo mas `36,88 GiB` de Engram residente deja `15 GiB` disponibles sin swap, suficiente para atender peticiones image-text-to-text con 131K de contexto en un unico nodo.
+- Despliegue escalado con tensor parallel y RoCE en 2x DGX Spark: la configuracion TP=2 reparte `33,13 GiB` de modelo y `18,44 GiB` de Engram por rank, lo que reduce la memoria por nodo y facilita servir cargas concurrentes largas.
+- Analisis de documentos e imagenes largos: el contexto de 131.072 tokens permite cargar manuales, informes o paginas escaneadas como entrada de imagen-texto y mantener conversaciones multi-turno extensas sobre ese material.
+- Evaluacion de cuantizaciones y comparativas de precisión: el repo aporta recipes reproducibles y dossiers en vivo para 1x M5 Ultra, 1x DGX Spark y 2x DGX Spark, utiles para investigadores que miden el impacto de `fq2p5` frente al baseline BF16 sin perdida.
+- Generacion asistida con decodificacion especulativa en entornos de baja concurrencia: el drafter DFly2.1 integrado acelera la generacion en Metal y CUDA, y la recipe de referencia en BF16 reporta 24,1 tok/s con decodificacion especulativa y prefill de 2.007 en 4x DGX Spark.
+- Despliegue en Apple Silicon con Metal 4 NAX: la receta para M5 Ultra 256 GB cubre carga, cache de prompt y ejecucion con 4-bit DFly2.1, un escenario orientado a estaciones de trabajo de desarrollo.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de cualificación (`recipe-harness`) con throughput y decodificación especulativa. Son métricas de infraestructura, no de calidad tipo MMLU o HumanEval; no hay en la información proporcionada resultados de benchmarks de calidad del modelo base.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card si incluye metricas de ejecucion y memoria de las recipes verificadas:
 
-| Métrica | 1x M5 Ultra 256 GB | 1x DGX Spark 128 GB | 2x DGX Spark TP=2 | Official BF16 (M5 Ultra 512 GB) |
-|---|---|---|---|---|
-| Decode | 85,9 tok/s (1,58x vs 54,3 sin spec) | 31,7 tok/s (1,48x vs 21,4) | 50,0 tok/s (1,54x vs 32,4) | no disponible |
-| Código | 109,7 tok/s | 39,4 tok/s | 62,9 tok/s | no disponible |
-| Estructurado | 95,3 tok/s | 32,5 tok/s | 52,5 tok/s | no disponible |
-| Tokens/ronda spec | 2,35 | 2,30 | no disponible | no disponible |
-| Exactitud spec | 4/4 EXACT | 4/4 EXACT | 4/4 EXACT (parcial) | no disponible |
-| Carga | 27,9 s | no disponible | no disponible | no disponible |
-| Memoria | 54,8 GiB wired | 59,52 GiB modelo + 36,88 GiB Engram | 33,13 GiB + 18,44 GiB/rango | ~246 GiB wired |
+| Metrica | 1x Apple M5 Ultra 256 GB (Metal 4 NAX + DFly2.1) | 1x DGX Spark 128 GB (CUDA SM12.1 TP=1 + DFly2.1) | 2x DGX Spark 128 GB (CUDA SM12.1 TP=2 RoCE + DFly2.1) |
+|---|---|---|---|
+| Memoria | `54,8 GiB` wired, `82,5 GiB` de cache de prompt | `59,52 GiB` modelo + `36,88 GiB` Engram residente (`15 GiB` disponibles, `0` swap) | `33,13 GiB` modelo + `18,44 GiB` Engram por rank |
+| Contexto | 131.072 tokens | 131.072 tokens | 131.072 tokens |
+| Carga | `27,9 s` | no disponible | no disponible |
+| KV cache (131K) | no disponible | `1,78 GiB` | no disponible |
 
-No se han publicado resultados de benchmarks de calidad estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Como referencia del baseline BF16 sin perdida, la recipe de 4x DGX Spark TP=4 RoCE con DFly2.1 reporta 24,1 tok/s con decodificacion especulativa, 30,4/30,6 en la prueba de logica y prefill de 2.007.
 
 ## Requisitos de hardware
 
-- **VRAM:** el repositorio ocupa 86,76 GiB; el peso del modelo en memoria es ~54,8 GiB en Apple Silicon y ~59,52 GiB en DGX Spark, más 36,88 GiB de Engram residentes en el caso CUDA.
-- **GPU recomendadas:** Apple M5 Ultra de 256 GB (Metal 4 NAX), NVIDIA DGX Spark de 128 GB (CUDA SM12.1, TP=1) y 2x DGX Spark con RoCE (TP=2).
-- **GPU de consumo:** no disponible. No cabe en tarjetas de 24-48 GB por el tamaño del checkpoint.
-- **Despliegue:** motor TensorFold (commit de trabajo `6da6599eeeeee`), con recetas por plataforma en GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput:** 85,9 tok/s en M5 Ultra (109,7 en código), 31,7 tok/s en una DGX Spark (39,4 en código) y 50,0 tok/s en dos DGX Spark (62,9 en código). Carga de 27,9 s en M5 Ultra.
-- **Memoria libre:** 15 GiB disponibles sin swap en una DGX Spark de 128 GB con contexto de 131K (KV de 1,78 GiB).
+- VRAM/memoria necesaria: descarga unica de `86,76 GiB`. En Apple Silicon, `54,8 GiB` wired y `82,5 GiB` de espacio de cache de prompt en un M5 Ultra de 256 GB. En 1x DGX Spark de 128 GB, `59,52 GiB` de modelo mas `36,88 GiB` de Engram residente. En 2x DGX Spark TP=2, `33,13 GiB` de modelo y `18,44 GiB` de Engram por rank.
+- GPU recomendadas: Apple M5 Ultra de 256 GB (Metal 4 NAX), NVIDIA DGX Spark de 128 GB (GB10, CUDA SM12.1), y configuraciones 2x DGX Spark con RoCE para tensor parallel. El baseline BF16 requiere 1x M5 Ultra de 512 GB o 4x DGX Spark TP=4.
+- Cabe en GPU de consumo: no disponible. Las recipes verificadas solo cubren M5 Ultra y DGX Spark; no hay configuracion probada para RTX 4090 ni tarjetas consumer.
+- Opciones de despliegue: motor TensorFold (commit `6da6599eee` en la rama `feat/hy41-quant-3bpw-dense6bpw`), con soporte Metal y CUDA; las recipes de GitHub (`cantkow/hy41-flash-fitq2-2p5bpw-m5-ultra` y `cantkow/hy41-flash-fitq2-2p5bpw-dgx-spark`) documentan la puesta en marcha. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el unico dato publicado para BF16 es de 24,1 tok/s con decodificacion especulativa y prefill de 2.007 en 4x DGX Spark; para el checkpoint cuantizado no se publican cifras de tok/s. En M5 Ultra se reporta `27,9 s` de carga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Rendimiento |
+| Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4.1-flash-FITQ2-2.5bpw-dense4bpw (este) | 220,26B (base) | 131.072 | safetensors; FITQ 2,5 bpw + dense 4 bpw | tencent-hy-1.0 | 85,9 / 31,7 / 50,0 tok/s según hardware |
-| Hy4.1-flash-EXL3-2.5bpw-dense4bpw | no disponible | no disponible | EXL3 2,5 bpw `dense4bpw` | tencent-hy-1.0 | no disponible |
-| tencent/Hy4.1-flash (BF16 lossless) | 220,26B | 131.072 | BF16 safetensors | tencent-hy-1.0 | ~246 GiB wired en M5 Ultra 512 GB |
+| Hy4.1-flash FITQ 2.0 2.5 bpw `dense4bpw` (esta ficha) | 220,26B totales (base) | 131.072 | FITQ 2,5 bpw en MoE + 4-bit affine en backbone y Engram + BF16 en ViT | `tencent-hy-1.0` | Hugging Face, `86,76 GiB` |
+| Hy4.1-flash EXL3 2.5 bpw `dense4bpw` (`BobClawblaw`) | 220,26B totales (base) | no disponible | EXL3 2,5 bpw con backbone `dense4bpw` | `tencent-hy-1.0` | Hugging Face, formato hermano |
+| `tencent/Hy4.1-flash` (oficial, lossless BF16) | 220,26B totales | 131.072 | BF16 sin perdida | `tencent-hy-1.0` | Hugging Face |
+| Alternativas de terceros de 220B con vision y 128K | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de modelos de terceros comparables en la información proporcionada.
+La unica alternativa directamente comparable que aparece en la informacion disponible es el formato hermano EXL3 2,5 bpw `dense4bpw` del mismo autor, orientado a la misma huella de 2,5 bpw, y el modelo oficial BF16 como referencia de precision. No se compara con otros modelos de la misma categoria de terceros porque no hay datos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de cuantización de terceros: no hay garantía de equivalencia de calidad frente al BF16 oficial, especialmente en los expertos MoE a 2,5 bpw.
-- Licencia tencent-hy-1.0 (license: other): las condiciones para uso comercial dependen de la licencia del modelo base y deben revisarse antes de producción.
-- El manifest de cuantización se describe como firmado criptográficamente (`fitq_manifest.json`), pero no se publica la clave ni el procedimiento de verificación.
-- El checkpoint fija una revisión concreta (`76dcb646...`) y depende de un motor no estándar (TensorFold en una rama de trabajo); el soporte en ecosistemas estándar (vLLM, llama.cpp, Ollama) no está documentado.
-- Riesgo de alucinación y sesgos: no disponible; hay que remitirse a la model card de tencent/Hy4.1-flash.
-- Idiomas soportados no declarados en el repo: no se puede asumir cobertura multilingüe.
-- Requisitos de hardware elevados: 128-256 GB de memoria unificada; no apto para GPU de consumo.
-- Los resultados de cualificación son de rendimiento y de un test de lógica de 10 preguntas, no de calidad general; no hay benchmarks estándar publicados.
-- Tras el corte de la model card, el resultado del modo estructurado del caso 2x DGX Spark aparece truncado ("4/4 E..."); debe considerarse no verificado.
+- Alucinacion: no hay datos publicados de evaluacion factual ni de tasas de alucinacion; el riesgo debe asumirse como el de un modelo generativo sin informacion de calibracion.
+- Sesgos: no se documentan sesgos conocidos en la model card.
+- Idiomas: la lista de idiomas soportados no esta disponible en el repo, por lo que no se puede garantizar cobertura multilingue.
+- Restricciones de licencia: la licencia `tencent-hy-1.0` (etiquetada como `other`) condiciona el uso comercial; debe revisarse el archivo `LICENSE` adjunto antes de desplegar en produccion. El reparto por terceros de este checkpoint cuantizado puede tener condiciones adicionales.
+- El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Alcance de hardware limitado: la cuantizacion no tiene pruebas publicadas en GPU consumer; las recipes verificadas son exclusivamente Apple M5 Ultra y DGX Spark.
+- Integridad: los tensores MoE van acompanados de `fitq_manifest.json` firmado criptograficamente, pero la verificacion depende de la herramienta TensorFold y de la revision de pesos fijada (`76dcb64604b2f0fcf7919ae0c0bf37593dfb931d`).
+- La cuantizacion a 2,5 bpw puede degradar el rendimiento en tareas de razonamiento y codigo respecto al BF16 sin perdida; no se publican metricas comparativas de calidad.
+- El modelo requiere motor especifico (TensorFold y ramas concretas citadas en la model card); herramientas genericas de inferencia no estan validadas.
 
 ## Enlaces
 
-- Repositorio: https://huggingface.co/BobClawblaw/Hy4.1-flash-FITQ2-2.5bpw-dense4bpw
-- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Modelo hermano EXL3 2,5 bpw dense4bpw: https://huggingface.co/BobClawblaw/Hy4.1-flash-EXL3-2.5bpw-dense4bpw
-- Dossier M5 Ultra: https://recipes.c21r.com/target/hy41-flash-fitq2-2p5bpw-dense4bpw-m5-ultra-256/20261230-015315-logic/
-- Logic Gate M5 Ultra: https://recipes.c21r.com/logic/hy41-flash-fitq2-2p5bpw-dense4bpw-m5-ultra-256/
-- Receta M5 Ultra: https://github.com/cantkow/hy41-flash-fitq2-2p5bpw-m5-ultra
-- Dossier DGX Spark: https://recipes.c21r.com/target/hy41-flash-fitq2-2p5bpw-dense4bpw-1x-dgx-spark/20261230-004150-logic/
-- Logic Gate DGX Spark: https://recipes.c21r.com/logic/hy41-flash-fitq2-2p5bpw-dense4bpw-1x-dgx-spark/
-- Receta DGX Spark: https://github.com/cantkow/hy41-flash-fitq2-2p5bpw-dgx-spark
+- Repositorio en Hugging Face: https://huggingface.co/BobClawblaw/Hy4.1-flash-FITQ2-2.5bpw-dense4bpw
+- Modelo base oficial: https://huggingface.co/tencent/Hy4.1-flash
+- Formato hermano EXL3 2.5 bpw `dense4bpw`: https://huggingface.co/BobClawblaw/Hy4.1-flash-EXL3-2.5bpw-dense4bpw
+- Dossier M5 Ultra 256 GB: https://recipes.c21r.com/target/hy41-flash-fitq2-2p5bpw-dense4bpw-m5-ultra-256/20261230-015315-logic/
+- Dossier 1x DGX Spark: https://recipes.c21r.com/target/hy41-flash-fitq2-2p5bpw-dense4bpw-1x-dgx-spark/20261230-004150-logic/
 - Dossier 2x DGX Spark RoCE: https://recipes.c21r.com/target/hy41-flash-fitq2-2p5bpw-dense4bpw-2x-dgx-spark-roce/20261230-012547-logic/
-- Logic Gate 2x DGX Spark RoCE: https://recipes.c21r.com/logic/hy41-flash-fitq2-2p5bpw-dense4bpw-2x-dgx-spark-roce/
-- Baseline BF16 M5 Ultra 512 GB: https://recipes.c21r.com/target/hy41-flash-bf16-m5-ultra-512/
-- Baseline BF16 4x DGX Spark: https://recipes.c21r.com/target/hy41-flash-bf16-4x-dgx-spark-roce/
-- Motor TensorFold: https://github.com/cantkow/TensorFold/tree/feat/hy41-quant-3bpw-dense6bpw
+- Reporte BF16 M5 Ultra 512 GB: https://recipes.c21r.com/target/hy41-flash-bf16-m5-ultra-512/
+- Reporte BF16 4x DGX Spark RoCE: https://recipes.c21r.com/target/hy41-flash-bf16-4x-dgx-spark-roce/20261230-095049-logic/
+- Prueba de logica 10 preguntas (M5 Ultra): https://recipes.c21r.com/logic/hy41-flash-fitq2-2p5bpw-dense4bpw-m5-ultra-256/
+- Prueba de logica 10 preguntas (1x DGX Spark): https://recipes.c21r.com/logic/hy41-flash-fitq2-2p5bpw-dense4bpw-1x-dgx-spark/
+- Prueba de logica 10 preguntas (2x DGX Spark): https://recipes.c21r.com/logic/hy41-flash-fitq2-2p5bpw-dense4bpw-2x-dgx-spark-roce/
+- Receta GitHub M5 Ultra: https://github.com/cantkow/hy41-flash-fitq2-2p5bpw-m5-ultra
+- Receta GitHub DGX Spark: https://github.com/cantkow/hy41-flash-fitq2-2p5bpw-dgx-spark
+- Motor TensorFold (rama de cuantizacion): https://github.com/cantkow/TensorFold/tree/feat/hy41-quant-3bpw-dense6bpw
 - PR #12519 (Hy4 Tool Grammar): https://github.com/ashhart/TensorFold/pull/12519
 - PR #12520 (Lossless BF16 Metal): https://github.com/ashhart/TensorFold/pull/12520
 - PR #12521 (Lossless BF16 CUDA): https://github.com/ashhart/TensorFold/pull/12521
+- PR #12645 (CUDA DFly2.1): https://github.com/ashhart/TensorFold/pull/12645
+- PR #12646 (Metal Quant): https://github.com/ashhart/TensorFold/pull/12646
+- PR #12647 (CUDA Quant): https://github.com/ashhart/TensorFold/pull/12647

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "powerkick/openquil-paraphraser-v7-onnx",
+  "slug": "powerkick-openquil-paraphraser-v7-onnx",
+  "author": "powerkick",
+  "url": "https://huggingface.co/powerkick/openquil-paraphraser-v7-onnx",
+  "created_at": "2027-01-02T04:13:41.000Z",
+  "updated_at": "2027-01-02T04:14:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "t5",
+    "text2text-generation",
+    "paraphrase",
+    "openquil",
+    "en",
+    "base_model:google-t5/t5-small",
+    "base_model:quantized:google-t5/t5-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 94911541,
+  "storage_human": "95 MB",
+  "context_length": null,
+  "base_model": "google-t5/t5-small",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

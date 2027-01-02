@@ -5,7 +5,7 @@
   "author": "L3Digital",
   "url": "https://huggingface.co/L3Digital/Hy4.1-flash-abliterated-GPTQ-NVFP4-Basalt",
   "created_at": "2026-12-24T12:13:02.000Z",
-  "updated_at": "2026-12-31T16:39:41.000Z",
+  "updated_at": "2027-01-01T17:35:39.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 53449,
+  "downloads_30d": 63690,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

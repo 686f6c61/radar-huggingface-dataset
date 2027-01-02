@@ -5,7 +5,7 @@
   "author": "ANONTOKYOInc",
   "url": "https://huggingface.co/ANONTOKYOInc/UniFlow-IAD",
   "created_at": "2026-12-31T07:38:07.000Z",
-  "updated_at": "2026-12-31T08:44:50.000Z",
+  "updated_at": "2027-01-01T06:47:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -27,6 +27,8 @@
     "sensenova-u1.5",
     "image-to-text",
     "en",
+    "dataset:ANONTOKYOInc/UniFlow-IAD-Data",
+    "arxiv:2612.50087",
     "license:apache-2.0",
     "region:us"
   ],

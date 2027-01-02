@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Corydoras-1-3B-GGUF es la distribucion en formato GGUF de pesos cuantizados del modelo Corydoras-1-3B, publicado por el usuario mradermacher a partir del repositorio original de Kype720184. Se trata, por tanto, de un artefacto de conversion y cuantizacion y no de un modelo entrenado por el autor del repositorio: el trabajo de mradermacher consiste en generar versiones estaticas de los pesos en distintos niveles de precision para facilitar su ejecucion en CPU y GPU de consumo mediante llama.cpp y derivados.
+Corydoras-1-3B-GGUF es la version cuantizada en formato GGUF del modelo Kype720184/Corydoras-1-3B, un modelo de generacion de texto de aproximadamente 3.075 millones de parametros (3.07B) desarrollado por Kype720184. La cuantizacion la realiza mradermacher, un autor conocido en el ecosistema de Hugging Face por publicar versiones GGUF de modelos open source para su uso con llama.cpp y herramientas derivadas.
 
-El modelo subyacente es un transformer de aproximadamente 3.000 millones de parametros, segun indica el identificador, lo que lo situa en la franja de modelos pequenos aptos para inferencia local. La relevancia de este repositorio radica en que ofrece multiples cuantizaciones listas para descargar (desde Q2_K hasta Q8_0 e IQ4_XS), lo que permite elegir el equilibrio entre calidad y huella de memoria sin necesidad de ejecutar el proceso de cuantizacion.
+El modelo base esta construido sobre la arquitectura SmolLM3 (segun los tags de la model card) y se ha entrenado o ajustado con el dataset Kype720184/CorydorasData1.1 para tareas conversacionales en ingles. Su relevancia radica en que ofrece una opcion ligera, ejecutable en GPU de consumo y en CPU, con multiples niveles de cuantizacion que van desde 1.4 GB (Q2_K) hasta 6.3 GB (f16).
 
-No obstante, la informacion publicada es muy escasa: el repositorio no declara licencia, idiomas ni pipeline, y la model card solo contiene metadatos del proceso de cuantizacion. Cualquier evaluacion en produccion deberia partir de la documentacion del modelo original, no de este repositorio.
+Al tratarse de una cuantizacion estatica, no se dispone de informacion detallada sobre el entrenamiento original, la longitud de contexto o los idiomas soportados mas alla de lo indicado en los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle no disponible) |
-| Parametros totales | 3B (segun el nombre del modelo; dato no confirmado en la model card) |
-| Parametros activos | No aplica (no consta que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer (derivada de SmolLM3, segun tags) |
+| Parametros totales | 3.075.098.624 (aprox. 3.07B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (segun metadatos del modelo base) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | GGUF (Transformers-compatible) |
 
 ## Arquitectura y entrenamiento
 
-La model card no aporta informacion sobre la arquitectura interna del modelo original: no se indican tipo de atencion, dimensiones, numero de capas, funcion de activacion ni uso de tecnicas como atencion lineal o decodificacion especulativa. El sufijo del identificador (1-3B) sugiere un modelo de 3.000 millones de parametros, pero este dato no viene acompanado de documentacion tecnica verificable en el repositorio.
+El modelo base sigue la arquitectura SmolLM3, un transformer de tipo decoder-only. Los metadatos indican que el ajuste se realizo parcialmente con la libreria Unsloth, lo que sugiere un proceso de fine-tuning eficiente en memoria sobre el modelo original. El dataset utilizado es Kype720184/CorydorasData1.1, cuyos detalles de composicion, numero de tokens o tecnicas de alineacion (RLHF, DPO) no estan disponibles en la informacion proporcionada.
 
-Respecto al entrenamiento, se desconoce por completo el corpus utilizado, el numero de tokens, la composicion del dataset y si se aplicaron fases de ajuste como SFT, RLHF o DPO. La unica informacion tecnica disponible corresponde al proceso de conversion y cuantizacion: los metadatos indican `convert_type: hf`, `quantize_version: 2` y `output_tensor_quantised: 1`, lo que confirma que los pesos se convirtieron desde un checkpoint en formato Hugging Face y que los tensores de salida fueron cuantizados. El repositorio original del modelo es `Kype720184/Corydoras-1-3B`.
+La cuantizacion publicada es estatica (quantize_version: 2, output_tensor_quantised: 1), es decir, generada sin recalibracion por pesos (imatrix). El autor indica que las cuantizaciones ponderadas o con imatrix no estan disponibles en el momento de publicacion. El repo ocupa 27.8 GB en total, principalmente por incluir multiples variantes GGUF.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguajes de 3B, aunque no se documentan detalles.
-- Razonamiento, codigo y matematicas: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se declara lista de idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto conversacional multi-turno en ingles.
+- Ajuste para casos de uso conversacionales (tag "conversational").
+- Compatible con Text Generation Inference (TGI) y con el ecosistema llama.cpp via GGUF.
+- Razonamiento basico y generacion de codigo (capacidad esperable de la base SmolLM3, no verificada en la model card).
+- Soporte de tool calling y function calling: no disponible.
+- Capacidad de agentes o multi-step reasoning: no disponible.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Modo "thinking": no disponible (no se menciona en la model card).
 
 ## Casos de uso
 
-- Inferencia local en equipos sin GPU dedicada: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de 3B en CPU con llama.cpp usando alrededor de 2 a 2,5 GB de memoria, lo que resulta adecuado para prototipos en portatiles.
-- Prototipado rapido de aplicaciones conversacionales: cargar la version Q8_0 en un servidor con una unica GPU permite validar flujos de generacion de texto antes de invertir en infraestructura.
-- Despliegue en el borde (edge computing): las variantes Q2_K y Q3_K reducen la huella a aproximadamente 1,2 a 1,6 GB, utiles en dispositivos con memoria limitada.
-- Pruebas de integracion con llama.cpp, Ollama o LM Studio: al ser GGUF, el modelo se integra directamente en estos runtimes para validar pipelines de inferencia.
-- Evaluacion comparativa de cuantizaciones: disponer de todos los niveles de cuantizacion en un mismo repositorio permite medir la degradacion de calidad entre Q2_K y Q8_0 sobre la misma arquitectura.
-- Experimentacion academica con modelos de escala pequena: util como linea base en estudios sobre eficiencia de cuantizacion o sobre el impacto del tamano en tareas de generacion.
+- Prototipado local en portatil con CPU: las variantes Q4_K_S (1.9 GB) o Q4_K_M (2.0 GB) permiten ejecutar el modelo con llama.cpp o Ollama en equipos sin GPU dedicada, ideales para pruebas de concepto y desarrollo offline.
+- Chat conversacional ligero embebido en aplicaciones de escritorio: con un peso inferior a 2.5 GB en cuantizacion Q5, el modelo se puede integrar en asistentes locales sin depender de servicios en la nube.
+- Despliegue en entornos con VRAM reducida: la version Q8_0 (3.4 GB) cabe en GPU de 6 GB (por ejemplo, RTX 2060 o GTX 1660 Ti) y permite respuestas de mayor calidad que las cuantizaciones Q3/Q4.
+- Pipelines de generacion de texto por lotes en CPU: para tareas de clasificacion, resumen o generacion de respuestas en ingles donde la latencia no es critica, el modelo de 3B en formato Q4 ofrece un buen equilibrio entre coste y calidad.
+- Evaluacion comparativa de tecnicas de cuantizacion: al ofrecer 12 variantes desde Q2_K hasta f16, es util para investigar el impacto de la cuantizacion en la perplejidad y calidad de respuesta.
+- Educacion y experimentacion en fine-tuning: al ser un modelo pequeño y con licencia AGPL, sirve como base para ejercicios academicos de ajuste fino con Unsloth o LoRA, aunque la licencia impone obligaciones de copyleft.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +53,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (3B, aproximada segun cuantizacion): Q2_K en torno a 1,2-1,6 GB; Q4_K_M en torno a 1,8-2,3 GB; Q8_0 en torno a 3,1-3,6 GB; x-f16 en torno a 6-6,5 GB. Estimaciones derivadas del tamano del modelo, no publicadas por el autor.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano, una RTX 3060 de 8 GB o superior deberia alojar cualquier cuantizacion con holgura.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4 GB o mas para cuantizaciones de 4 bits o inferiores; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF (LM Studio, text-generation-webui). vLLM y TGI no consumen GGUF de forma nativa sin conversion previa a otro formato.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (segun cuantizacion, con overhead de contexto):
+  - Q2_K (1.4 GB): ~2 GB de VRAM o RAM.
+  - Q3_K_M / IQ4_XS (1.7–1.8 GB): ~2.5 GB.
+  - Q4_K_S / Q4_K_M (1.9–2.0 GB): ~3 GB.
+  - Q5_K_M (2.3 GB): ~3.5 GB.
+  - Q6_K (2.6 GB): ~4 GB.
+  - Q8_0 (3.4 GB): ~5 GB.
+  - f16 (6.3 GB): ~7 GB.
+- GPU recomendadas: cualquier GPU con 4–8 GB de VRAM (RTX 3050, RTX 4060, RTX 3060) puede ejecutar las cuantizaciones Q4 a Q8; A100 o H100 solo son utiles para inferencia por lotes a gran escala.
+- Cabe en GPU de consumo: si, en practicamente toda GPU moderna de 4 GB o superior con las cuantizaciones Q4, y en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, text-generation-webui, TGI (segun tags), y transformers con pesos HF.
+- Latencia y throughput estimados: no disponibles (no se publican datos de velocidad).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Corydoras-1-3B-GGUF | 3B (segun nombre) | No disponible | No disponible | GGUF | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Corydoras-1-3B-GGUF | 3.07B | no disponible | AGPL-3.0 | Hugging Face (GGUF) |
+| SmolLM3 (base probable) | no disponible en la informacion | no disponible | no disponible | Hugging Face |
+| Kype720184/Corydoras-1-3B | 3.07B | no disponible | AGPL-3.0 | Hugging Face (pesos HF) |
 
-No se dispone de informacion suficiente para identificar modelos comparables fiables, dado que no se conoce la licencia, el contexto ni el rendimiento de este modelo.
+No se dispone de datos de rendimiento comparativo con otros modelos de tamano similar (Llama 3.2 3B, Qwen2.5 3B, Phi-3.5 mini) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario consultar el repositorio original `Kype720184/Corydoras-1-3B` antes de cualquier despliegue.
-- Idiomas no especificados: no se garantiza soporte de castellano ni de otros idiomas distintos del que se haya usado en el entrenamiento.
-- Sin datos de entrenamiento ni evaluaciones: no existen referencias de rendimiento, lo que impide estimar fiabilidad en tareas concretas.
-- Riesgo de alucinacion: inherente a los modelos generativos de 3B; la ausencia de evaluaciones agrava la incertidumbre.
-- Cuantizaciones agresivas: Q2_K y Q3_K pueden degradar notablemente la calidad frente a Q8_0 o x-f16; conviene validar la idoneidad del nivel elegido.
-- Modelo derivado: el repositorio es una conversion de terceros; los problemas de calidad o seguridad deben atribuirse al modelo original.
-- Actualizacion muy reciente (2026-12-30) con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validacion independiente.
+- Licencia AGPL-3.0: obliga a liberar el codigo fuente de aplicaciones que integren el modelo y se distribuyan en red, lo que puede ser restrictivo para uso comercial propietario.
+- Idiomas: solo ingles segun los metadatos; no hay garantia de calidad en castellano.
+- Longitud de contexto desconocida: no se especifica, por lo que no se debe asumir una ventana larga para tareas con documentos extensos.
+- Riesgo de alucinacion: inherente a modelos de 3B; se recomienda validacion humana en produccion.
+- Sesgos: no se documentan, pero al ser un fine-tuning sobre dataset propio (CorydorasData1.1) de composicion desconocida, puede heredar sesgos del dataset.
+- Cuantizaciones Q2_K y Q3_K_S con calidad degradada evidente; el autor recomienda Q4_K_S o Q4_K_M para uso general.
+- No se proporcionan datos de benchmarks, por lo que no se puede verificar su rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Corydoras-1-3B-GGUF
-- Modelo original: https://huggingface.co/Kype720184/Corydoras-1-3B
+- Modelo base: https://huggingface.co/Kype720184/Corydoras-1-3B
+- Dataset: https://huggingface.co/datasets/Kype720184/CorydorasData1.1
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Corydoras-1-3B-GGUF
+- Repositorio de solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

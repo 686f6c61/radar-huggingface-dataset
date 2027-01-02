@@ -2,105 +2,99 @@
 
 ## Resumen
 
-w2v-BERT Malagasy (versión int8 ONNX) es un modelo de reconocimiento automático del habla (ASR) para malgache, desarrollado por el usuario Flo976. Se trata de una cuantización dinámica a int8 en formato ONNX del modelo base `Flo976/w2v-bert-malagasy` (versión 3, diciembre de 2026), construido sobre la arquitectura Wav2Vec2-BERT (w2v-BERT 2.0) con cabeza CTC.
+`Flo976/w2v-bert-malagasy-onnx-int8` es una versión cuantizada a int8 y exportada a ONNX del modelo de reconocimiento automático del habla (ASR) para malgache `Flo976/w2v-bert-malagasy`, desarrollado por el usuario Flo976 dentro del proyecto abierto "Feo, open voice AI for Malagasy". El modelo está pensado para inferencia en CPU sin dependencia de PyTorch, lo que reduce el tamaño en disco de 2,4 GB a 612 MB y el pico de memoria RAM de 3,2 GB a 1,6 GB, manteniendo una precisión prácticamente idéntica al original cuando se combina con un modelo de lenguaje KenLM.
 
-El objetivo es permitir inferencia en CPU sin depender de PyTorch: según el autor, consigue hasta 2,6 veces menos latencia en dos hilos de una CPU reciente con instrucciones VNNI, la mitad de memoria RAM (1,6 GB frente a 3,2 GB) y una cuarta parte del tamaño en disco (612 MB frente a 2,4 GB), sin pérdida significativa de precisión (WER de 11,42 % con KenLM en test frente a 11,46 % del modelo fp32 original).
+La relevancia de esta ficha radica en que el malgache es un idioma con recursos muy limitados en herramientas de voz; esta versión int8 hace viable el despliegue en hardware modesto, incluidos portátiles y contenedores sin GPU. Los pesos corresponden a la versión 4 del modelo (diciembre de 2026), con mejoras en diez variedades regionales y en lectura. El modelo base emplea la arquitectura w2v-BERT 2.0 con cabeza CTC, y esta variante conserva el mismo grafo computacional que las versiones anteriores.
 
-Es relevante porque el malgache es un idioma de bajos recursos, con pocos modelos ASR públicos de calidad. Esta versión cuantizada facilita el despliegue en entornos sin GPU y con restricciones de memoria, e incluye soporte opcional de un modelo de lenguaje de 4-gramas (KenLM) para mejorar las transcripciones.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2-BERT (w2v-BERT 2.0) con cabeza CTC, exportada a ONNX (opset 17) y cuantizada a int8 |
-| Parámetros totales | No disponible (el repo pesa 1,8 GB en total; el archivo `model.onnx` cuantizado indica 612 MB en la model card) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada de audio; evaluado en locuciones de 2 a 8 s) |
-| Tipos de cuantización | int8 (QInt8 dinámica per channel en nodos MatMul, Gemm y Conv) |
-| Idiomas soportados | Malgache (código `mg`) |
+| Arquitectura | w2v-BERT 2.0 (w2v-BERT) con cabeza CTC |
+| Parametros totales | no disponible (el repo ocupa 612 MB en int8; el original fp32 ocupa 2,4 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entradas de audio de 2-8 s evaluadas; clips de más de 8 s no medidos en int8) |
+| Tipos de cuantizacion | int8 (ONNX) |
+| Idiomas soportados | malgache (mg) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`model.onnx`, con pesos int8) |
+| Formato de pesos | ONNX (model.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura Wav2Vec2-BERT (w2v-BERT 2.0) con una cabeza de clasificación CTC, orientada a reconocimiento de voz end-to-end. La versión aquí descrita es una exportación a ONNX del modelo original (precisión fp32 verificada con una diferencia máxima de 2e-5 en los logits frente a PyTorch) seguida de una cuantización dinámica a int8 con `onnxruntime.quantization.quantize_dynamic` en modo per channel sobre los nodos MatMul, Gemm y Conv. El autor probó también una variante per tensor y cuantización dinámica nativa de PyTorch; esta última perdió 0,74 puntos de WER de forma significativa, por lo que se descartó.
+La arquitectura subyacente es w2v-BERT 2.0, un modelo de representación del habla auto-supervisado que combina capas convolucionales con bloques transformer y una cabeza de clasificación CTC para transcripción directa. Esta variante ha sido cuantizada a int8 y exportada a ONNX mediante `onnxruntime`, manteniendo el grafo y el tamaño de las versiones anteriores. El procesador de audio asociado es `Wav2Vec2BertProcessor` de la librería `transformers`.
 
-La versión 3 del modelo base (diciembre de 2026) también se entrenó con diez variedades regionales del malgache. No se dispone en la información proporcionada de detalles sobre el corpus de entrenamiento (número de tokens, composición, uso de RLHF o DPO). El modelo está acompañado por un KenLM de 4-gramas (`Flo976/malagasy-kenlm-4gram-v2`) utilizable en decodificación CTC mediante `pyctcdecode`.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO. El proyecto incluye un modelo de lenguaje de 4 gramos (`Flo976/malagasy-kenlm-4gram-v3`) que se emplea como decodificador externo para mejorar la precisión del CTC con `pyctcdecode`. Además, la versión 4 del modelo incorpora mejoras específicas en diez variedades regionales del malgache y en tareas de lectura, según indica la model card.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en malgache con salida CTC y vocabulario de caracteres.
-- Decodificación greedy o con modelo de lenguaje KenLM de 4-gramas para reducir errores.
-- Inferencia en CPU sin dependencias de PyTorch, mediante `onnxruntime`.
-- Procesamiento de audio a 16 kHz mono con `Wav2Vec2BertProcessor`.
-- Evaluación publicada en locuciones cortas (2-8 s); también apto para clips más largos aunque sin métricas específicas publicadas para la versión int8.
-- No soporta tool calling, agentes, visión ni audio generativo.
+- Reconocimiento automático del habla en malgache con salida de texto transcripción directa mediante CTC.
+- Decodificación greedy o con modelo de lenguaje KenLM externo, que reduce el WER de 12,36 % a 10,07 % en frases cortas.
+- Funcionamiento en CPU (onnxruntime) sin necesidad de GPU ni PyTorch, con tiempos de latencia reducidos hasta 2,7 veces respecto al modelo fp32 original en CPUs con instrucciones VNNI.
+- Manejo de clips cortos (2-8 s) validado en 1.497 frases; no se ha medido el rendimiento en clips de más de 8 s en esta versión int8.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión/audio adicional). Es un modelo de ASR puro.
+- Capacidad multilingüe limitada exclusivamente al malgache.
 
 ## Casos de uso
 
-- Transcripción offline en dispositivos sin GPU: el modelo cabe en 1,6 GB de RAM y 612 MB de disco, por lo que puede ejecutarse en portátiles o servidores modestos con `onnxruntime` en CPU.
-- Procesamiento por lotes de archivos de audio malgaches en pipelines de datos: integrable con Python y `Wav2Vec2BertProcessor` para transcribir corpus de entrenamiento o archivos históricos.
-- Sistemas de subtitulado para contenido en malgache en entornos con recursos limitados, usando decodificación con KenLM para mejorar la precisión (WER de 11,42 % en test).
-- Aplicaciones de accesibilidad (dictado o lectura de voz) en malgache, aprovechando la reducción de latencia en CPUs con instrucciones VNNI (625 ms medianos en 2 hilos para una locución de 4,8 s).
-- Servicio HTTP ligero de ASR desplegado en contenedores sin dependencias de CUDA ni PyTorch, reduciendo el tamaño de imagen frente a un despliegue con el modelo original.
-- Investigación en ASR de bajos recursos: base reproducible para comparar cuantizaciones o combinaciones con KenLM en malgache.
+- Transcripción de voz en dispositivos sin GPU: el modelo corre en CPU con 1,6 GB de RAM, lo que permite integrarlo en aplicaciones de escritorio o móviles que transcriban grabaciones en malgache sin conexión a servidores.
+- Atención al ciudadano en canales de voz: dado que el modelo funciona en contenedores CPU (por ejemplo, el tier cpu-basic de Hugging Face Spaces), se puede desplegar como servicio de transcripción para grabaciones de atención telefónica en malgache.
+- Subtitulado automático de contenido audiovisual en malgache: clips cortos de 2-8 s se transcriben con un WER del 10 % cuando se usa el modelo KenLM, adecuado para generar subtítulos en vídeos educativos o informativos.
+- Procesamiento de llamadas en archivos históricos: el modelo permite transcribir grabaciones de entrevistas o archivos orales en malgache con consumo reducido de memoria (1,6 GB máximo), facilitando su ejecución en servidores de bajo coste.
+- Integración en pipelines de análisis de datos: al estar exportado a ONNX, se puede incrustar en entornos sin dependencia de PyTorch (por ejemplo, aplicaciones .NET o Java con ONNX Runtime) para flujos de transcripción dentro de procesos de negocio.
+- Transcripción de notas de voz para usuarios con discapacidad auditiva: al correr localmente en CPU, se puede usar en herramientas de mensajería o asistentes personales sin enviar audio a la nube.
+- Investigación lingüística sobre el malgache: el modelo proporciona una línea base de ASR cuantizada y de bajo coste para registrar y estudiar variedades regionales, con métricas publicadas por el autor (por ejemplo, 48,52 % WER en habla regional con KenLM).
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 1.497 locuciones cortas (2-8 s) del conjunto de test y 1.496 de validación, normalizando referencias e hipótesis (minúsculas, sin acentos ni puntuación), con bootstrap emparejado al 95 % de confianza:
+La model card proporciona resultados de WER sobre 1.497 frases cortas (2-8 s) y 200 clips de habla regional. La comparación es entre el modelo fp32 original y esta versión int8 ONNX, ambos evaluados con el mismo conjunto de datos y normalización.
 
-| Métrica | Test greedy | Test KenLM | Validación greedy | Validación KenLM |
+| Modelo | Frases cortas, greedy | Frases cortas, KenLM | Regional, greedy | Regional, KenLM |
 |---|---|---|---|---|
-| fp32 (original) | 12,17 % | 11,46 % | 11,96 % | 11,27 % |
-| int8 ONNX (este) | 12,26 % | 11,42 % | 12,14 % | 11,31 % |
-| Diferencia | +0,09 [−0,15; +0,34] | −0,04 [−0,29; +0,20] | +0,18 [−0,06; +0,44] | +0,04 [−0,18; +0,27] |
+| fp32 (original) | 12,15 % | 10,08 % | 50,65 % | 48,47 % |
+| int8 ONNX (este) | 12,36 % | 10,07 % | 51,15 % | 48,52 % |
+| Diferencia | +0,21 [−0,03, +0,51] | −0,01 [−0,23, +0,21] | +0,50 [+0,15, +0,89] | +0,05 [−0,46, +0,41] |
 
-Ninguna diferencia es significativa.
-
-Rendimiento medido en un Intel Core Ultra 7 265K (una locución de 4,8 s de media, `CUDA_VISIBLE_DEVICES=""`):
-
-| | fp32 PyTorch | int8 ONNX |
-|---|---|---|
-| Latencia mediana, 2 hilos | 1.695 ms | 625 ms (2,7×) |
-| Latencia mediana, 4 hilos | 1.133 ms | 487 ms (2,3×) |
-| RAM pico | 3,2 GB | 1,6 GB |
-| Tamaño en disco | 2,4 GB | 612 MB |
-
-En una máquina de 2 vCPU de Hugging Face Space (`cpu-basic`), el modelo int8 tardó 3,0 s frente a 1,85 s del fp32 para una frase de 5 s (más lento).
+No se han publicado resultados de benchmarks en la información disponible para tareas estándar como MMLU, HumanEval o GSM8K (no aplicables a un modelo ASR).
 
 ## Requisitos de hardware
 
-- RAM: 1,6 GB pico en CPU, según medición del autor.
-- Disco: 612 MB para `model.onnx` (repo total 1,8 GB).
-- GPU: no requiere GPU; la inferencia es con `CPUExecutionProvider` de `onnxruntime`.
-- CPU recomendada: procesadores con instrucciones VNNI (p. ej. Intel Core Ultra 7 265K con AVX-VNNI), donde el modelo logra las mayores aceleraciones.
-- CPU sin VNNI: puede ser más lento que el fp32 original (caso medido en 2 vCPU de un Space de Hugging Face).
-- Ajuste de hilos: `opts.intra_op_num_threads` según los núcleos disponibles (2 o 4 hilos medidos).
-- Opciones de despliegue: `onnxruntime` en Python, script `infer_int8.py` incluido, decodificación con `pyctcdecode` y KenLM; no apto para vLLM, TGI ni llama.cpp (es un modelo ASR, no un LLM).
-- Throughput y latencias: ver tabla de rendimiento del apartado anterior.
+- VRAM estimada para inferencia: no aplica (modelo CPU-only; 1,6 GB de pico de RAM en CPU con dos hilos).
+- GPU recomendadas: no aplica; el modelo está pensado para CPU. No se proporcionan datos para ejecución en GPU.
+- Si cabe en consumer GPU: no aplica (no está orientado a GPU; el modelo ocupa 612 MB en disco).
+- Opciones de despliegue: ONNX Runtime (`onnxruntime`), con `Wav2Vec2BertProcessor` de `transformers` para el preprocesado. Opcionalmente `pyctcdecode` 0.5.0 con KenLM para decodificación con modelo de lenguaje.
+- Latencia y throughput estimados: en un Intel Core Ultra 7 265K con 2 hilos, latencia mediana de 625 ms (2,7 veces más rápido que fp32, 1.695 ms); con 4 hilos, 487 ms (2,3 veces más rápido). En una máquina de 2 vCPU de Hugging Face Space (cpu-basic), esta versión tardó 3,0 s para una frase de 5 s, frente a 1,85 s del fp32 (más lenta). El rendimiento depende del procesador, especialmente de las instrucciones VNNI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Comentarios |
-|---|---|---|---|---|---|
-| Flo976/w2v-bert-malagasy-onnx-int8 (este) | w2v-BERT 2.0 + CTC | Malgache | CC-BY-4.0 | ONNX int8 | WER 11,42 % con KenLM en test |
-| Flo976/w2v-bert-malagasy | w2v-BERT 2.0 + CTC | Malgache | CC-BY-4.0 | PyTorch fp32 | WER 11,46 % con KenLM; 2,4 GB en disco |
-| Otros modelos ASR para malgache | No disponible | Malgache | No disponible | No disponible | No hay datos en la información proporcionada |
+| Característica | Este modelo (int8 ONNX v4) | `Flo976/w2v-bert-malagasy` (fp32) | Otros modelos ASR malgache (no disponibles) |
+|---|---|---|---|
+| Arquitectura | w2v-BERT 2.0 + CTC | w2v-BERT 2.0 + CTC | no disponible |
+| Tamaño | 612 MB en disco | 2,4 GB en disco | no disponible |
+| Contexto / duración | 2-8 s evaluados (no medido >8 s) | 2-8 s evaluados (modelo original) | no disponible |
+| WER (frases cortas, KenLM) | 10,07 % | 10,08 % | no disponible |
+| Licencia | CC-BY-4.0 | CC-BY-4.0 | no disponible |
+| Dispositivo | CPU (ONNX) | CPU (PyTorch) | no disponible |
+
+No se dispone de información sobre otros modelos ASR específicos para malgache en la información proporcionada; la comparativa se limita al modelo original fp32 y a las alternativas del ecosistema del proyecto (por ejemplo, el modelo de TTS o el KenLM, que no son comparables en tarea).
 
 ## Limitaciones y advertencias
 
-- El idioma soportado es exclusivamente malgache (`mg`); no se ha validado para otros idiomas.
-- Las métricas publicadas corresponden a locuciones cortas (2-8 s); los clips de más de 8 s y las diez variedades regionales no se han medido específicamente con esta versión int8.
-- El rendimiento depende del hardware: en CPUs sin instrucciones VNNI (por ejemplo, 2 vCPU de cpu-basic) el modelo int8 puede ser más lento que el fp32 (3,0 s frente a 1,85 s en una frase de 5 s).
-- El autor recomienda medir en el hardware objetivo antes de desplegar la versión int8.
-- Es un modelo ASR con CTC: no incluye capacidades de diálogo, tool calling, visión ni razonamiento; el riesgo de alucinación se manifiesta como errores de transcripción (sustituciones, inserciones, omisiones), especialmente en audio ruidoso o con acentos regionales no evaluados.
-- Licencia CC-BY-4.0: se permite uso comercial con atribución al autor original.
-- Las etiquetas de decodificación con `pyctcdecode` requieren log-probabilidades (log-softmax de los logits), no los logits en bruto; el script `infer_int8.py` ya lo maneja.
-- Versión 3 del modelo (diciembre de 2026): versiones anteriores pueden tener pesos y resultados distintos.
+- El modelo solo está entrenado para malgache; no soporta otros idiomas ni entrada multilingüe.
+- El WER en habla regional es alto (48,52 % con KenLM), muy superior al de frases cortas en malgache estándar; no se recomienda para transcripción de variedades regionales sin una revisión humana posterior.
+- El rendimiento de la cuantización int8 depende del hardware: en CPUs sin instrucciones VNNI (por ejemplo, máquinas virtuales básicas de Space), puede ser más lento que la versión fp32. Hay que medir en el hardware objetivo antes de migrar.
+- La decodificación con `pyctcdecode` 0.5.0 tenía un bug (issue 120) que descartaba la última frase de una grabación; el script `infer_int8.py` incluye una corrección, pero otros entornos deben aplicar el parche manualmente.
+- No se han medido clips de más de 8 s con esta versión int8; los resultados en audio largo no están garantizados y podrían requerir segmentación.
+- No cuenta con puntuación automática de salida; el proyecto tiene un modelo separado de puntuación (`Flo976/malagasy-punctuation`) que no está incluido en este repositorio.
+- La licencia CC-BY-4.0 exige atribución al autor; es permisiva para uso comercial, pero hay que cumplir los términos de atribución.
+- Riesgo de alucinación: como modelo CTC, puede generar transcripciones incorrectas en audio ruidoso o con acentos no vistos, pero no produce texto inventado fuera de la señal de audio de la misma forma que los modelos generativos.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Flo976/w2v-bert-malagasy-onnx-int8)
-- [Modelo base fp32](https://huggingface.co/Flo976/w2v-bert-malagasy)
-- [Modelo KenLM de 4-gramas](https://huggingface.co/Flo976/malagasy-kenlm-4gram-v2)
-- [Demo en Hugging Face Spaces](https://huggingface.co/spaces/Flo976/malagasy-asr-demo)
+- [Hugging Face: Flo976/w2v-bert-malagasy-onnx-int8](https://huggingface.co/Flo976/w2v-bert-malagasy-onnx-int8)
+- [Modelo original fp32: Flo976/w2v-bert-malagasy](https://huggingface.co/Flo976/w2v-bert-malagasy)
+- [Espacio de demostración de ASR malgache](https://huggingface.co/spaces/Flo976/malagasy-asr-demo)
+- [Espacio de traducción Feo](https://huggingface.co/spaces/Flo976/feo)
+- [Modelo de lenguaje KenLM 4-gram v3](https://huggingface.co/Flo976/malagasy-kenlm-4gram-v3)
+- [Modelo de puntuación](https://huggingface.co/Flo976/malagasy-punctuation)
+- [Modelo de texto a voz (TTS) malgache](https://huggingface.co/Flo976/malagasy-tts)
+- [Issue 120 de pyctcdecode (corrección del decodificador)](https://github.com/kensho-technologies/pyctcdecode/issues/120)

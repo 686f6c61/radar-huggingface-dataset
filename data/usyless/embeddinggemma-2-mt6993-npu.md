@@ -2,101 +2,88 @@
 
 ## Resumen
 
-EmbeddingGemma 2 — MediaTek MT6993 NPU es una compilación no oficial del modelo `google/embeddinggemma-2` de Google, empaquetada por el usuario `usyless` para ejecutarse en la NPU del SoC MediaTek MT6993 (Dimensity 9500). A diferencia de las distribuciones habituales en formato PyTorch o GGUF, esta build emplea la librería LiteRT-LM (v2.5.0) junto con el Neuropilot SDK de MediaTek (v9.0.3), lo que permite la inferencia on-device en dispositivos Android equipados con dicho chip.
+EmbeddingGemma 2 — MediaTek MT6993 NPU es una compilación no oficial, precompilada, del modelo `google/embeddinggemma-2` para la NPU del SoC MediaTek MT6993 (Dimensity 9500), orientada a ejecución 100 % on-device en Android. El artefacto lo publica el usuario `usyless` bajo licencia Apache 2.0 y se distribuye en la librería `litert-lm`, con un repositorio de 1,6 GB.
 
-La tarea declarada en el pipeline es `feature-extraction`, es decir, generación de embeddings a partir de texto e imagen. La build incluida mantiene las torres de texto y visión en FP16, y excluye la torre de audio respecto al modelo base. El repositorio ocupa 1,6 GB y distribuye pesos verificados con un hash SHA-256 concreto.
+El modelo resuelve el problema de ejecutar extracción de características (embeddings) multimodal —texto y visión— sobre la NPU de un móvil, evitando el coste de CPU y GPU. Según la model card, la precisión es muy cercana a la del original con mejoras significativas de velocidad frente a CPU o GPU. La torre de audio se ha omitido en esta compilación.
 
-El interés de esta ficha radica en que documenta un caso real de portado de un modelo de embeddings de Google a NPU móvil con restricciones de contexto (1024 tokens para texto, 140 para visión) y un parque de hardware muy concreto (Dimensity 9500). Es relevante para desarrolladores que integran búsqueda semántica o recuperación multimodal en aplicaciones Android sin salir del dispositivo.
+La relevancia actual es doble: por un lado, demuestra el flujo de conversión de un modelo de la familia Gemma a LiteRT-LM y Neuropilot SDK para NPU MediaTek; por otro, fija límites de contexto reducidos (1024 tokens de texto y 140 de visión) que condicionan su uso en producción. No es un modelo nuevo entrenado, sino un cuantizado y empaquetado para un runtime y un SoC concretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `google/embeddinggemma-2`, compilado con LiteRT-LM) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | Texto: 1024 max; Visión: 140 max |
-| Tipos de cuantizacion | FP16 (torre de texto y torre de visión, ambas en NPU) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base: google/embeddinggemma-2; empaquetado para LiteRT-LM) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | Texto: 1024 max / Vision: 140 max |
+| Tipos de cuantizacion | FP16 (torre de texto en NPU y torre de vision en NPU) |
+| Idiomas soportados | No disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`), compilados para NPU MediaTek MT6993 |
-| Runtime | LiteRT-LM v2.5.0 / Neuropilot SDK v9.0.3 |
-| Modalidades | texto + visión (audio excluido en esta build) |
-| SoC objetivo | MediaTek MT6993 (Dimensity 9500) |
-| Dispositivo probado | Oppo Find X9 Pro con ColorOS 17 |
-| SHA-256 | `f3c2136b6518ecaee5d1e7ec66bca56f6d130b6ffbbcc78b47b1ef14287b73df` |
-| Tamaño del repo | 1,6 GB |
+| Formato de pesos | LiteRT-LM (compilado para NPU MediaTek MT6993); tamano del repo: 1,6 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay información pública en el repositorio sobre la arquitectura interna del modelo base `google/embeddinggemma-2` (número de capas, dimensión de embedding, mecanismo de atención o datos de entrenamiento). La model card solo especifica la etapa de compilación: la build se ha generado aplicando un cuaderno de Google Colab publicado en el repositorio `usyless/usysnap`, cuyo propósito es adaptar el pipeline de visión para que sea seguro en FP16 y empaquetar las torres de texto y visión para la NPU del MT6993 mediante LiteRT-LM y Neuropilot.
+La model card no documenta la arquitectura interna del modelo base `google/embeddinggemma-2` ni su proceso de entrenamiento: número de tokens, composición del dataset, RLHF/DPO o innovaciones técnicas no están disponibles. Lo que sí se detalla es el proceso de compilación: se ha usado un notebook de Google Colab publicado por el autor en el repositorio `usyless/usysnap` (`scripts/colab/embeddinggemma2_mt6993_npu.ipynb`), con el que se parchea la pipeline de visión para que sea segura en FP16.
 
-Como decisión de empaquetado destacable, la torre de audio se ha omitido en esta versión, de modo que el modelo resultante cubre únicamente embeddings texto-imagen. No se documentan procesos de alineamiento (RLHF, DPO) ni datos de entrenamiento adicionales propios de esta build; la cuantización a FP16 es la única transformación numérica declarada.
+La compilación se realizó con LiteRT-LM v2.5.0 y Neuropilot SDK v9.0.3 sobre el SoC MediaTek MT6993. El resultado son dos torres cuantizadas en FP16 y ejecutadas en la NPU: la torre de texto (contexto máximo de 1024 tokens) y la torre de visión (contexto máximo de 140 tokens). La torre de audio quedó excluida del artefacto subido. La verificación del binario se realizó en un Oppo Find X9 Pro con ColorOS 17, con SHA-256 `f3c2136b6518ecaee5d1e7ec66bca56f6d130b6ffbbcc78b47b1ef14287b73df`.
 
 ## Capacidades
 
-- Extracción de características (embeddings) para texto, con contexto máximo de 1024 tokens.
-- Extracción de características para imagen, con un máximo de 140 tokens de contexto visual.
-- Ejecución on-device en la NPU del MediaTek MT6993 vía LiteRT-LM.
-- Integración con el runtime `usysnap`, cliente que consume esta build.
-- No soporta tool calling, agentes ni multi-step reasoning: es un modelo de embeddings, no un modelo generativo conversacional.
-- Capacidades multilingües: no disponibles en la información del repositorio.
-- Audio no soportado en esta build (torre omitida).
+- Extracción de características (embeddings) de texto y de imágenes, no generación de texto ni de código.
+- Procesamiento multimodal de texto e imagen; la modalidad de audio no está incluida en esta compilación.
+- Ejecución acelerada en la NPU del MediaTek MT6993, con menos consumo y latencia que CPU o GPU según la model card.
+- Integración nativa con el runtime LiteRT-LM y con la aplicación `usysnap`, que el autor usa para cargar el modelo.
+- Compatibilidad restringida a Android sobre ColorOS 17, validada en Oppo Find X9 Pro.
+- No se documenta soporte de tool calling, función calling, agentes, razonamiento multi-paso ni modo de thinking.
+- No se documenta cobertura de idiomas; al ser un modelo de embeddings, la cobertura multilingüe dependería del modelo base y no se facilita dato al respecto.
 
 ## Casos de uso
 
-- Búsqueda semántica local en apps Android: se generan embeddings de documentos del usuario con la torre de texto (hasta 1024 tokens) y se indexan en el dispositivo, evitando enviar contenido sensible a un servidor.
-- Recuperación aumentada (RAG) en aplicaciones offline: el modelo permite indexar bases de conocimiento grandes y recuperar fragmentos relevantes por similitud vectorial sin conexión, aprovechando la NPU para reducir consumo energético.
-- Búsqueda visual por imagen en galerías del dispositivo: la torre de visión (hasta 140 tokens) permite vectorizar miniaturas y consultarlas con texto o con otra imagen directamente en local.
-- Deduplicación y clústering de contenido: embeddings generados on-device sirven para agrupar noticias, correos o notas similares sin salir del terminal.
-- Clasificación y filtrado semántico en pipelines de notificaciones: el modelo puntúa la relevancia de cada ítem frente a un perfil vectorial precalculado, con latencia contenida al ejecutarse en NPU.
-- Recomendación de contenido en apps de lectura: se calculan embeddings de artículos y del historial del usuario para sugerir lecturas afines dentro del dispositivo.
-- Moderación de contenido en local: embeddings de texto permiten detectar similitud con patrones previamente etiquetados como sensibles sin subir el contenido a la nube.
+- Búsqueda semántica local en Android: generar embeddings de notas o documentos y recuperar por similitud dentro de la aplicación, con contexto de 1024 tokens por fragmento. La ventaja es mantener los datos en el dispositivo y aprovechar la NPU.
+- Clasificación de textos cortos en producción: correos, tickets, etiquetas o feedback de usuario mediante similitud con prototipos, sin llamada a servidor.
+- Deduplicación y clustering de documentos o historiales en apps de notas: las distancias entre embeddings permiten agrupar sin salir del teléfono.
+- Recuperación de información visual (RAG de imagen): indexar miniaturas o capturas con la torre de visión, con contexto máximo de 140 tokens por imagen, paritan búsquedas locales por similitud.
+- Asistente de galería: búsqueda en fotos del usuario mediante descripciones en lenguaje natural, combinando embeddings de imagen y de texto.
+- Filtrado de contenido en dispositivos de bajo consumo: preclasificación de mensajes por similariad con ejemplos etiquetados, ejecutada en la NPU para no interrumpir el uso del móvil.
+- Firma y verificación de embeddings reproducibles: el SHA-256 público permite validar integridad del artefacto en despliegues industriales de aplicaciones Android.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica cualitativamente que la precisión es "muy similar al original" y que las mejoras de velocidad frente a CPU o GPU son significativas, pero no se aportan métricas cuantitativas.
 
 ## Requisitos de hardware
 
-- GPU/NPU: MediaTek MT6993 (Dimensity 9500). Requiere NPU compatible con el Neuropilot SDK v9.0.3; no se ha validado en otros SoCs.
-- Almacenamiento: el repositorio ocupa 1,6 GB, más el espacio adicional del runtime LiteRT-LM.
-- RAM: no disponible en la información del repositorio.
-- Dispositivo de referencia: Oppo Find X9 Pro con ColorOS 17.
-- Runtime y despliegue: LiteRT-LM v2.5.0 con Neuropilot SDK v9.0.3; cliente de ejemplo `usysnap`.
-- No es compatible con vLLM, llama.cpp, Ollama ni TGI: los pesos están compilados para la NPU del MT6993, no en formatos genéricos.
-- Latencia y throughput: no disponibles.
+- VRAM equivalente: no aplica, se ejecuta en la NPU del MediaTek MT6993; el repositorio de pesos ocupa 1,6 GB.
+- GPU recomendadas: no aplica; el artefacto está compilado para la NPU del SoC MT6993 (Dimensity 9500). No hay builds para A100, H100 ni RTX 4090.
+- En GPU de consumo: no ejecutable en este formato; habría que recurrir al modelo base `google/embeddinggemma-2` en su formato original.
+- Despliegue: LiteRT-LM v2.5.0 sobre Neuropilot SDK v9.0.3, lanzado desde la aplicación `usysnap`. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Dispositivo validado: Oppo Find X9 Pro con ColorOS 17.
+- Latencia y throughput: no disponibles en la model card.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente para comparar con modelos de embeddings on-device equiparables (por ejemplo, variantes de EmbeddingGemma o E5-small desplegadas en móvil), ya que el repositorio no publica métricas de calidad ni de rendimiento comparadas. La única referencia es el modelo base declarado, `google/embeddinggemma-2`, del que esta build es una cuantización/portado:
+| Modelo | Parametros | Contexto | Licencia | Distribucion |
+|---|---|---|---|---|
+| usyless/embeddinggemma-2-mt6993-npu | No disponible | Texto: 1024; Vision: 140 | apache-2.0 | Solo NPU MediaTek MT6993 (LiteRT-LM) |
+| google/embeddinggemma-2 (base) | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | Pesos del modelo base; ejecutable en CPU/GPU |
+| Modelos de embeddings con soporte NPU Android | No disponible | No disponible | No disponible | No disponible |
 
-| Aspecto | embeddinggemma-2-mt6993-npu | google/embeddinggemma-2 (base) |
-|---|---|---|
-| Tarea | feature-extraction | feature-extraction |
-| Licencia | apache-2.0 | no disponible en este repo (heredada, apache-2.0) |
-| Formato | LiteRT-LM para NPU MT6993 | no disponible en este repo |
-| Modalidades | texto + visión (audio excluido) | no disponible en este repo |
-| Contexto texto / visión | 1024 / 140 | no disponible en este repo |
-| Disponibilidad | solo NPU MT6993, cliente usysnap | hub oficial de Google |
+Los datos del modelo base y de alternativas comparables no se proporcionan en la información disponible; no se pueden ofrecer cifras fiables de parámetros, contexto ni licencia más allá de lo indicado.
 
 ## Limitaciones y advertencias
 
-- Build no oficial: el autor indica explícitamente que se trata de una compilación no oficial («Unofficial pre-compiled build»), por lo que el soporte y la trazabilidad dependen de un único mantenedor.
-- Lock-in de hardware: solo funciona en el SoC MediaTek MT6993 con Neuropilot SDK v9.0.3 y LiteRT-LM v2.5.0; no hay portabilidad documentada a otros chips.
-- Contexto muy limitado para texto (1024 tokens) y para visión (140 tokens), lo que restringe la indexación de documentos largos o imágenes complejas.
-- Torre de audio omitida en esta build; los casos de uso multimodales de audio no son viables.
-- No hay información publicada sobre sesgos, tasas de alucinación ni idiomas soportados.
-- Riesgo de degradación numérica por conversión a FP16 y cuantización, no medida con benchmarks en el repositorio.
-- Licencia apache-2.0 en el repositorio de esta build; no se documentan aquí restricciones adicionales del modelo base, pero conviene verificar la licencia de `google/embeddinggemma-2` antes de uso comercial.
-- Dependencia de un cliente concreto (`usysnap`); no se describe integración con SDK de Android estándar ni con APIs de ML Kit.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; falta validación comunitaria.
+- Sesgos: no evaluados ni documentados; al derivar de un modelo base, los sesgos de éste y del dataset de entrenamiento son trasladables.
+- Alucinación: aunque la tarea es de embeddings (sin generación libre), los vectores pueden no distinguir matices semánticos finos; no se han publicado estudios de calidad de recuperación.
+- Contexto muy limitado: 1024 tokens de texto y 140 de visión implican truncar o fragmentar documentos e imágenes, con pérdida de información.
+- Idioma: no hay datos de idiomas soportados; no se puede garantizar rendimiento multilingüe.
+- Licencia: Apache 2.0 en este artefacto, pero es necesario verificar la licencia y condiciones del modelo base `google/embeddinggemma-2` antes de uso comercial.
+- Compatibilidad estricta: solo para la NPU del MediaTek MT6993 con LiteRT-LM v2.5.0 y Neuropilot SDK v9.0.3; no funciona en otras GPU, CPU de escritorio ni SoC.
+- Modalidades reducidas: la torre de audio se ha eliminado; no se deben esperar capacidades de audio.
+- Creado hace pocos días (29-30 de diciembre de 2026) y con 10 descargas: el modelo carece de rodaje comunitario; conviene validar la integridad con el SHA-256 y probar antes de llevarlo a producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/usyless/embeddinggemma-2-mt6993-npu
+- Modelo en Hugging Face: https://huggingface.co/usyless/embeddinggemma-2-mt6993-npu
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Cliente/runtime usysnap: https://github.com/usyless/usysnap
-- Cuaderno de compilación: https://github.com/usyless/usysnap/blob/main/scripts/colab/embeddinggemma2_mt6993_npu.ipynb
-- LiteRT-LM: https://ai.google.dev/edge/litert-lm
-- Neuropilot SDK de MediaTek: https://neuropilot.mediatek.com/
+- Repositorio de compilación: https://github.com/usyless/usysnap
+- Notebook de compilación: https://github.com/usyless/usysnap/blob/main/scripts/colab/embeddinggemma2_mt6993_npu.ipynb

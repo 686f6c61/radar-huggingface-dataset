@@ -2,97 +2,101 @@
 
 ## Resumen
 
-mobius-1-flash-GGUF es la distribucion cuantizada en formato GGUF de mobius-1-flash, un modelo base publicado por vllm-sr y empaquetado para llama.cpp por Xylolabs. Con 7.937.729.024 parametros de pesos completos (aproximadamente 7,9 mil millones), el modelo no genera texto libre: responde preguntas de eleccion, si/no y puntuacion sobre un texto, lo que encaja con su etiqueta de pipeline zero-shot-classification y su descripcion como "decision model" conversacional.
+`mobius-1-flash-GGUF` es la version cuantizada en formato GGUF del modelo `vllm-sr/mobius-1-flash`, publicada por Xylolabs para su uso con llama.cpp. El modelo base esta disenado para responder preguntas de opcion multiple, si/no y puntuacion sobre un texto (tareas de *decision* o *zero-shot classification*), no como un generador de texto abierto al uso. Es, por tanto, un modelo especializado en clasificacion y evaluacion de respuestas mas que en generacion libre.
 
-La relevancia de esta publicacion reside en la cuantizacion: reduce el peso de 8,5 GB (Q8_0) a 5,1 GB (Q4_K_M) manteniendo una concordancia del 98,79 % con el modelo BF16 en la variante Q4_K_M, con una KL media de 0,00251 y un 88,36 % de respuestas correctas sobre 1.229 preguntas con respuesta conocida. Para desarrolladores que necesitan clasificacion o decision de bajo coste en local, es una alternativa ejecutable sin GPU de datacenter.
+Los pesos completos suman 7.937.729.024 parametros (aproximadamente 7,9 mil millones). La arquitectura no es un transformer estandar: el modelo almacena 32 capas pero, segun la model card, llama.cpp ejecuta 12 de ellas dos veces, replicando el comportamiento de la implementacion original. Requiere una rama especifica de llama.cpp de Xylolabs hasta que se integre la PR 35867 de llama.cpp con el codigo de mobius-1-flash.
 
-El modelo se distribuye bajo licencia Apache-2.0, igual que la version upstream, y el repositorio ocupa 20,1 GB en total. La model card no detalla la longitud de contexto oficial, los idiomas soportados ni los datos de entrenamiento.
+Es relevante ahora porque Xylolabs publica metricas detalladas de fidelidad de cuantizacion frente a BF16 (acuerdo de respuestas y divergencia KL) medidas sobre 4.559 preguntas en una NVIDIA H200, lo que permite evaluar con datos concretos el coste de comprimir el modelo a distintos tamanos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (transformador con 32 capas almacenadas; llama.cpp ejecuta 12 de ellas dos veces, segun la model card) |
+| Arquitectura | no disponible (modelo de decision; 32 capas almacenadas, 12 ejecutadas dos veces) |
 | Parametros totales | 7.937.729.024 |
-| Parametros activos | No aplica (no se declara que sea MoE) |
-| Longitud de contexto | No disponible (el ejemplo de arranque usa `-c 8192`) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M (ficheros GGUF) |
-| Idiomas soportados | No disponible |
+| Parametros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no disponible (el ejemplo de despliegue usa `-c 8192`) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (con imatrix) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la topologia interna del modelo base vllm-sr/mobius-1-flash. La model card indica que cada fichero GGUF almacena 32 capas y que llama.cpp ejecuta 12 de ellas dos veces, igual que hace el modelo original; este detalle sugiere una arquitectura con reutilizacion de capas, pero no se especifica el tipo de atencion, la familia de transformer ni la dimension de los estados ocultos.
+La model card no describe en detalle la arquitectura del modelo base `vllm-sr/mobius-1-flash`, mas alla de indicar que cada archivo GGUF almacena 32 capas y que llama.cpp ejecuta 12 de esas capas dos veces, tal como hace el modelo original. Esta peculiaridad de ejecucion implica que el calculo no sigue el patron recto de un transformer convencional y exige una implementacion especifica en el runtime.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del corpus, ni si se aplico RLHF, DPO o cualquier otro ajuste de alineacion. Las cuantizaciones emplean tecnicas imatrix (el tag `imatrix` aparece en el repositorio) y estan generadas con el pipeline tensix-bfp-gptq de Xylolabs. Requiere una rama propia de llama.cpp, con soporte pendiente de integrarse en el proyecto principal mediante el PR 35867 y una capa adicional con el codigo especifico de mobius-1-flash.
+Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La cuantizacion emplea tecnicas con imatrix (la etiqueta `imatrix` aparece en los tags del repositorio) y se ha validado frente al modelo BF16 en una NVIDIA H200 sobre 4.559 preguntas pertenecientes a 1.765 peticiones, midiendo acuerdo exacto con BF16, divergencia KL de las probabilidades de respuesta y tasa de acierto en las 1.229 preguntas con respuesta conocida.
 
 ## Capacidades
 
 - Respuesta a preguntas de eleccion multiple sobre un texto.
-- Respuesta a preguntas de si/no.
-- Respuesta a preguntas de puntuacion (score).
-- Clasificacion zero-shot segun la etiqueta de pipeline del Hub.
-- Uso conversacional (etiqueta `conversational`), orientado a la toma de decisiones.
-- Exposicion via API HTTP compatible con OpenAI mediante el endpoint `/v1/systemone` de la rama de llama-server de Xylolabs.
-- No se declaran capacidades de generacion de texto abierta, codigo, matematicas, vision, audio, tool calling ni agentes multietapa.
+- Respuesta a preguntas de si/no sobre un texto.
+- Asignacion de puntuaciones a textos o respuestas (tarea de *score*).
+- Clasificacion zero-shot, segun la etiqueta `pipeline_tag` del Hub.
+- Uso conversacional, segun la etiqueta `conversational` del repositorio.
+- Procesamiento de cada pregunta como un unico batch: las instrucciones de despliegue exigen configurar `-b` y `-ub` al tamano del contexto.
+- Generacion de texto libre, razonamiento abierto, codigo, matematicas, vision, tool calling y modo *thinking*: no consta que el modelo soporte estas capacidades; la model card solo describe tareas de decision.
 
 ## Casos de uso
 
-- Clasificacion de tickets de soporte: el modelo compara cada texto con las categorias definidas por el usuario y devuelve la opcion, si/no o la puntuacion de relevancia, con un solo lote por pregunta y sin generar texto libre.
-- Enrutado de peticiones internas: decidir entre dos o mas rutas (equipo, servicio, nivel de prioridad) mediante preguntas de eleccion sobre la descripcion de la incidencia.
-- Filtrado de contenido y moderacion previa: formular preguntas de si/no sobre politicas concretas (spam, toxicidad, contenido sensible) y usar la probabilidad de respuesta como umbral.
-- Verificacion de datos en oleadas: puntuar si un registro cumple criterios (por ejemplo, si un correo es comercial o personal) antes de enviarlo a un pipeline posterior.
-- Evaluacion de respuestas de otro modelo: plantear preguntas de si/no tipo "responde la respuesta al problema" para construir un juez automatico ligero ejecutado en local.
-- Backoffice y sistemas con requisitos de privacidad: ejecutar la decision en la misma maquina del usuario (ordenador de sobremesa con GPU o portatil) sin salida a internet, gracias al peso de 5,1 GB de Q4_K_M.
-- Pruebas A/B de decisiones: comparar probabilidades entre cuantizaciones (Q8_0 frente a Q4_K_M) con la metrica KL y de concordancia que documenta el repositorio para fijar la cuantizacion minima aceptable.
+- Clasificacion de tickets de soporte: el modelo responde preguntas de eleccion multiple del tipo "a que categoria pertenece este texto", lo que permite enrutar incidencias a equipos sin necesidad de un modelo generativo.
+- Verificacion de respuestas en pipelines de control de calidad: dadas una pregunta de referencia y una respuesta candidata, el modelo devuelve si es correcta (preguntas si/no) o la puntua, util para filtrar salidas de otros sistemas.
+- Evaluacion automatizada de asistentes conversacionales: las preguntas de *score* permiten construir un juez ligero que puntua respuestas sobre registros de conversaciones, ejecutandose en local con llama.cpp.
+- Moderacion y cribado de contenido: formulando preguntas si/no sobre textos entrantes, el modelo actua como clasificador binario de politicas antes de escalar al revisor humano.
+- Monitorizacion de respaldos y logs: el ejemplo de la model card consulta "que ha pasado con un backup", lo que ilustra el uso como modelo de decision sobre estado operativo de sistemas.
+- Orquestacion de agentes en local: con el servidor `llama-server` levantado en un equipo de desarrollo, un agente puede usar el endpoint `/v1/systemone` para tomar decisiones de eleccion multiple sin depender de una API externa.
+- Clasificacion en entornos con GPU de consumo: al disponer de cuantizaciones Q4_K_M de 5,1 GB, el modelo puede desplegarse en estaciones de trabajo modestas para tareas de cribado.
 
 ## Benchmarks y rendimiento
 
-Las mediciones publicadas corresponden a 4.559 preguntas de 1.765 peticiones ejecutadas en una NVIDIA H200. La "concordancia" es la proporcion de preguntas cuya respuesta coincide con la del modelo BF16, la KL compara las probabilidades de respuesta con BF16 y las respuestas correctas se contabilizan sobre 1.229 preguntas con solucion conocida.
+Metricas de cuantizacion publicadas por el autor, medidas sobre 4.559 preguntas de 1.765 peticiones en una NVIDIA H200. "Acuerdo" es el porcentaje de preguntas con la misma respuesta que BF16; KL compara las probabilidades de respuesta con BF16; los aciertos se cuentan sobre 1.229 preguntas con respuesta conocida.
 
-| Cuantizacion | Tamaño | Concordancia con BF16 | KL media | Respuestas correctas |
+| Cuantizacion | Tamano | Acuerdo con BF16 | KL media | Aciertos |
 |---|---:|---:|---:|---:|
-| Xylolabs Q8_0 | 8,5 GB | 99,50 % | 0,00018 | 89,10 % |
-| Xylolabs Q6_K | 6,5 GB | 99,30 % | 0,00051 | 89,26 % |
-| Xylolabs Q4_K_M | 5,1 GB | 98,79 % | 0,00251 | 88,36 % |
+| Xylolabs Q8_0 | 8,5 GB | 99,50% | 0,00018 | 89,10% |
+| Xylolabs Q6_K | 6,5 GB | 99,30% | 0,00051 | 89,26% |
+| Xylolabs Q5_K_M | 5,8 GB | 99,36% | 0,00076 | 89,18% |
+| Xylolabs Q4_K_M | 5,1 GB | 98,79% | 0,00251 | 88,36% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparativas con modelos de la misma categoria.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamaño del fichero GGUF mas el estado de contexto. Con contexto de 8192 y la KV cache completa, el Q4_K_M (5,1 GB) requiere del orden de 6-7 GB; Q6_K (6,5 GB) requiere del orden de 7,5-8,5 GB; Q8_0 (8,5 GB) requiere del orden de 9,5-10,5 GB. Son estimaciones, no cifras publicadas por el autor.
-- La model card solo documenta una ejecucion de referencia en NVIDIA H200 con las metricas de la seccion anterior.
-- Encaje en GPU de consumo: Q4_K_M cabe en GPU de 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070 y superiores) siempre que se ajuste el contexto; Q8_0 necesita 12 GB o mas. En macOS puede ejecutarse sin CUDA, segun indica la model card al omitir `-DGGML_CUDA=ON`.
-- Despliegue: obligatoriamente la rama de llama.cpp de Xylolabs y su binario `llama-server`, con `-ngl 99 -np 1 -c 8192 -b 8192 -ub 8192`; cada pregunta debe caber en un solo lote, de modo que los parametros `-b` y `-ub` deben igualar al contexto. La integracion en la rama principal de llama.cpp depende de los PR 35867 y del codigo de mobius-1-flash.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 8,5 GB con Q8_0, 6,5 GB con Q6_K, 5,8 GB con Q5_K_M y 5,1 GB con Q4_K_M, a los que hay que sumar la memoria del contexto (el ejemplo de despliegue emplea `-c 8192`).
+- GPU recomendadas: la validacion se ha realizado en NVIDIA H200; no se indican recomendaciones especificas para otras GPU.
+- GPU de consumo: las cuantizaciones Q4_K_M (5,1 GB) y Q5_K_M (5,8 GB) caben en GPU de consumo con 8 GB o mas de VRAM; Q8_0 (8,5 GB) requiere al menos 10-12 GB.
+- Opciones de despliegue: llama.cpp con la rama de Xylolabs (incluye `llama-server`); en Mac se omite `-DGGML_CUDA=ON` en la compilacion; el endpoint de inferencia es `/v1/systemone`.
+- Restriccion de despliegue: cada pregunta debe caber en un unico batch, por lo que `-b` y `-ub` deben igualarse al contexto; el ejemplo usa `-np 1`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables de la misma categoria (modelos de clasificacion y decision de alrededor de 8.000 millones de parametros) para establecer una comparativa con cifras fiables.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (modelos de decision o clasificacion zero-shot de ~8 mil millones de parametros), y el formato de inferencia propio (`/v1/systemone`) no permite comparaciones directas con clasificadores estandar sin datos adicionales.
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento |
-|---|---|---|---|---|---|
-| mobius-1-flash-GGUF (Q4_K_M) | 7.937.729.024 | No disponible | GGUF | Apache-2.0 | 88,36 % de respuestas correctas en su propia evaluacion |
-| vllm-sr/mobius-1-flash (BF16) | No disponible | No disponible | No disponible | Apache-2.0 | Referencia de la evaluacion anterior |
-| Modelos alternativos de clasificacion local | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad en GGUF |
+|---|---:|---|---|---|
+| mobius-1-flash-GGUF | 7.937.729.024 | no disponible | Apache-2.0 | Si |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado para responder preguntas cerradas sobre un texto; no consta que genere texto libre, codigo ni razonamiento abierto, y no debe usarse como modelo conversacional generico.
-- Riesgo de alucinacion en respuestas de eleccion y de puntuacion no cuantificado en la documentacion publicada: la concordancia con BF16 no mide la correccion factual.
-- Idioma y dominio de entrenamiento no declarados; el comportamiento fuera de la distribucion esperada es desconocido.
-- Longitud de contexto oficial no publicada; el ejemplo de despliegue usa 8192 tokens y cada pregunta debe caber en un unico lote, lo que limita el tamano del texto a clasificar.
-- Dependencia de una rama no oficial de llama.cpp: sin los cambios de la rama y el PR 35867, el modelo no carga en los binarios estandar del proyecto.
-- Licencia Apache-2.0 sin restricciones adicionales declaradas, pero el uso en produccion exige revisar `LICENSE` y `NOTICE`, y las condiciones del modelo base vllm-sr/mobius-1-flash.
-- El repositorio tiene 0 descargas y 0 me gusta en el momento de la consulta, sin evidencia de uso en produccion por terceros.
-- La cuantizacion Q4_K_M reduce la concordancia al 98,79 % y las respuestas correctas al 88,36 %; para decisiones sensibles conviene Q8_0 o la version BF16.
+- El modelo no es un generador de texto general: la model card lo describe como respuesta a preguntas de eleccion, si/no y puntuacion. Usarlo como chatbot o generador libre no es su proposito.
+- Requiere una rama especifica de llama.cpp de Xylolabs; no funcionara con llama.cpp upstream hasta que se integre la PR 35867 y el codigo de mobius-1-flash.
+- La ejecucion repite 12 capas dos veces, lo que implica un comportamiento de inferencia no estandar y un coste de calculo superior al que sugiere el numero de capas.
+- Cada pregunta debe procesarse en un unico batch, con `-b` y `-ub` iguales al contexto; configuraciones con batching pequeno produciran resultados incorrectos.
+- La cuantizacion Q4_K_M reduce el acuerdo con BF16 al 98,79% y multiplica por mas de diez la KL media frente a Q8_0 (0,00251 frente a 0,00018); para tareas sensibles es preferible Q6_K o Q8_0.
+- Tasa de acierto de referencia: en torno al 88-89% en las preguntas con respuesta conocida, por lo que el modelo se equivoca aproximadamente en una de cada nueve preguntas.
+- Sesgos, riesgos de alucinacion especificos e idiomas soportados: no disponible.
+- Licencia Apache-2.0, compatible con uso comercial; deben revisarse los avisos `LICENSE` y `NOTICE` del repositorio y la model card del modelo base.
+- Descargas registradas en el Hub: 778; 3 likes. El repositorio ocupa 25,9 GB en total.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/mobius-1-flash-GGUF
+- Modelo GGUF: https://huggingface.co/Xylolabs/mobius-1-flash-GGUF
 - Modelo base: https://huggingface.co/vllm-sr/mobius-1-flash
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/mobius-1-flash-gguf/
 - Rama de llama.cpp de Xylolabs: https://github.com/XylolabsInc/llama.cpp/tree/fa83b9be74c242e6112a88498b9c46972f1ec2ab
-- Pull request de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/35867
-- Resultados de evaluacion: https://huggingface.co/Xylolabs/mobius-1-flash-GGUF/blob/main/BENCHMARKS.md
-- Precision por tamaño (CSV): https://huggingface.co/Xylolabs/mobius-1-flash-GGUF/blob/main/accuracy-by-size.csv
+- PR de llama.cpp pendiente: https://github.com/ggml-org/llama.cpp/pull/35867
+- Detalles de pruebas: `BENCHMARKS.md` en el repositorio del modelo
+- Precisión por tamano (CSV): `accuracy-by-size.csv` en el repositorio del modelo
+- Repositorio de referencia de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

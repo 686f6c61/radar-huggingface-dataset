@@ -5,7 +5,7 @@
   "author": "AXERA-TECH",
   "url": "https://huggingface.co/AXERA-TECH/Qwen3.5-9B-AX8860-llama.cpp",
   "created_at": "2026-11-04T02:59:18.000Z",
-  "updated_at": "2026-12-30T19:25:57.000Z",
+  "updated_at": "2027-01-01T11:32:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 6587,
+  "downloads_30d": 8148,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

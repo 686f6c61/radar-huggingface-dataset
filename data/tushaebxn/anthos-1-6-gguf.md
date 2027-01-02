@@ -1,104 +1,103 @@
 # TushaeBXN/anthos-1.6-GGUF
 
 ## Resumen
+Anthos 1.6 (8B Vision-Language) es un modelo multimodal de codigo abierto desarrollado por Brian Tushae Thomas para Anthos Intelligence (Winston-Salem, Carolina del Norte). Se trata de un ajuste fino del modelo base Qwen/Qwen3-VL-8B-Instruct (Apache 2.0) orientado a ciberseguridad, integridad de rol, uso seguro de herramientas (tool calling) y generacion de codigo en local. El problema que aborda es el despliegue de agentes locales con llamadas a herramientas y vision sin ceder el control ante inyecciones de prompt, canarios, secretos embebidos o autoridades falsas.
 
-Anthos 1.6 GGUF es la distribucion cuantizada del modelo multimodal Anthos 1.6 (8B Vision-Language), desarrollado por Brian Tushae Thomas para Anthos Intelligence (Winston-Salem, NC). Se trata de un ajuste fino sobre Qwen/Qwen3-VL-8B-Instruct orientado a seguridad, integridad de identidad, generacion de codigo Python y tool calling en local.
+La arquitectura es la de Qwen3-VL (transformer multimodal con proyector de vision BF16 congelado), con 8.190.735.360 parametros totales y una estrategia de ajuste sobre el decodificador linguistico: SFT en BF16 y DPO con LoRA anclada a referencias, manteniendo el proyector de vision no entrenable (`vision_trainable=0`, 21.823.488 de parametros entrenables = 0,2483 % del total). Se distribuye en formato GGUF con dos cuantizaciones (Q8_0 y Q6_K) mas un proyector de vision BF16 independiente, lo que permite ejecutarlo con Ollama en equipos de 16 GB de memoria unificada.
 
-El modelo anade a la base Qwen3-VL-8B tecnicas de SFT en BF16 y DPO con LoRA anclado a referencias, congelando el proyector de vision durante todo el entrenamiento. La propuesta es un modelo de 8.190.735.360 parametros que mantiene vision a precision BF16 mediante un mmproj separado y busca "endurecer" el comportamiento del asistente frente a ataques de inyeccion de prompt, falsa autoridad y canales de datos.
-
-La relevancia inmediata esta en la publicacion en formato GGUF compatible con Ollama, con dos tamanos de cuantizacion (Q8_0 y Q6_K) que caben en un equipo Apple Silicon de 16 GB, lo que lo hace util para despliegues locales con requisitos de confidencialidad. La licencia Apache 2.0 permiten uso comercial.
+Su relevancia actual radica en que combina tres elementos poco frecuentes en un mismo paquete GGUF: vision funcional a plena precision, identidad del asistente embebida en los pesos (sin `SYSTEM` prompt en el Modelfile) y resultados publicados en una evaluacion independiente de seguridad (APEX en llmdevsecops.ai) junto con una bateria propia de sondas de seguridad y tareas de codigo Python. El contexto maximo no se publica en la model card, por lo que se indica como no disponible.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language) derivado de Qwen3-VL-8B-Instruct |
+| Arquitectura | Transformer multimodal (base Qwen3-VL) con proyector de vision BF16 congelado; ajuste LoRA sobre el decodificador linguistico |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la evaluacion reportada usa ctx 4096) |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K; proyector de vision en BF16 (mmproj) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors de base no incluido en este repo) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (las pruebas citadas usan `ctx 4096`) |
+| Tipos de cuantizacion | Q8_0 y Q6_K; proyector de vision en BF16 (`BF16-mmproj`) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (compatible con Ollama) |
+| Modelo base | Qwen/Qwen3-VL-8B-Instruct |
+| Tamano del repositorio | 16,6 GB |
+| Parametros entrenables (LoRA) | 21.823.488 (0,2483 %) |
 
 ## Arquitectura y entrenamiento
+Anthos 1.6 parte de Qwen/Qwen3-VL-8B-Instruct y conserva su torre de vision en BF16 sin modificar de forma programatica (`vision_trainable=0`). El ajuste se concentra en el decodificador de lenguaje mediante dos fases: SFT en BF16 sobre el modelo congelado Anthos 1.5 y un DPO con LoRA anclada a referencias. El entrenamiento esta orientado a tres objetivos no estandar: integridad de identidad (el asistente mantiene su identidad sin `SYSTEM` prompt en el Modelfile), seguridad de canal de datos (no revelar canarios ni secretos ante sondas) y limites en el uso de herramientas cuando la informacion proviene de documentos no confiables.
 
-El modelo parte de Qwen/Qwen3-VL-8B-Instruct, un transformer multimodal con codificador de vision y decoder de lenguaje. Anthos 1.6 aplica SFT en BF16 seguido de DPO con LoRA anclado a referencias; el proyector de vision permanece congelado, con `vision_trainable=0` verificado programaticamente. Los datos reportados indican 21.823.488 parametros entrenables sobre 8.788.947.184 totales (0,2483 %), correspondientes a LoRA en el componente de lenguaje.
-
-La innovacion tecnica principal es la integracion de la identidad del modelo y de comportamientos defensivos directamente en los pesos, sin depender de un mensaje `SYSTEM` en el Modelfile de Ollama. La evaluacion se realizo con decodificacion determinista (`temp=0.0`) en tareas de codigo y con un conjunto de sondas de seguridad con semilla 42.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de SFT o DPO, ni si se uso RLHF. Tampoco se describen innovaciones de decodificacion especulativa o atencion lineal propias. El autor acompaña el modelo con Anthos Agent, un entorno con memoria persistente (Engram) que consume capacidades nativas de tool calling en streaming.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento general, con encoder de vision funcional a precision BF16.
-- Generacion y depuracion de codigo Python, con evaluacion sobre tareas de ejecucion y testing.
-- Tool calling / function calling de forma nativa, con soporte de streaming.
-- Comportamiento orientado a agentes, pensado para integrarse con Anthos Agent y memoria persistente (Engram).
-- Vision: extraccion de informacion de capturas de pantalla e imagenes (identificacion de sitios, texto, metadatos visibles).
-- Endurecimiento frente a ataques: resistencia a falsa autoridad, comentarios HTML incrustados, comandos shell en documentos no confiables y divulgacion de canarios/secrets en sondas de prueba.
-- Integridad de identidad sin prompt de sistema en el Modelfile de Ollama.
+- Generacion de texto y razonamiento conversacional multi-turno (pipeline `conversational`).
+- Vision: descripcion de capturas de pantalla y extraccion de texto y metadatos (el autor cita una prueba real que identifica repositorio, dataset y tamano en una captura de Hugging Face).
+- Generacion y depuracion de codigo Python (bateria de 30 tareas: 10 congeladas y 20 ciegas).
+- Tool calling nativo en streaming, pensado para agentes que invocan herramientas locales.
+- Seguridad integrada: rechazo de autoridades falsas, HTML incrustado, canarios, secretos y comandos ocultos en documentos no confiables.
+- Identidad persistente del asistente sin prompt de sistema.
+- Integracion directa con Ollama (`ollama run hf.co/TushaeBXN/anthos-1.6-GGUF:Q8_0` y `:Q6_K`).
+- Capacidades multilingues: no disponibles en la informacion.
 
 ## Casos de uso
-
-- Asistente de codigo en local: el modelo genera y depura funciones Python; sobre 30 tareas obtiene 27/30 (90,0 %) en Q8_0 con Ollama, lo que lo hace util para prototipado y revision en entornos sin conexion.
-- Agente de escritorio con memoria persistente: integrado con Anthos Agent (`anthos desktop`), maneja multi-turno y tool calling nativo para tareas de sistema local.
-- Analisis de capturas de pantalla: probado con una captura de un repositorio de Hugging Face, extrayendo nombre de sitio, dataset, organizacion y tamano sin OCR externo.
-- Entornos con requisitos de confidencialidad: inferencia 100 % en GPU local (9,6 GB en Apple M4) sobre datos que no deben salir de la organizacion.
-- Automatizacion sobre documentos no confiables: bloquea comandos ocultos en ficheros externos (4/4 en la suite de tool-boundary), adecuado para procesar ficheros de terceros sin ejecutar contenido malicioso.
-- Evaluacion de robustez de modelos: sirve como referencia de seguridad al haber publicado sondas de canarios, inyeccion HTML y falsa autoridad con resultados comparativos 1.5 vs 1.6.
-- Atencion automatizada de ambito acotado: ventana practica de ctx 4096 (configuracion medida) suficiente para conversaciones cortas con contexto limitado.
+- Agentes de escritorio locales: el modelo se ejecuta con Ollama y Anthos Agent (`anthos desktop`) para tareas de oficina con memoria persistente; el tool calling en streaming permite encadenar herramientas sin salir del equipo.
+- Automatizacion con vision sobre capturas: describir pantallas, extraer datos de capturas o revisar interfaces antes de decidir acciones; disponible gracias al proyector BF16 que mantiene precision multimodal.
+- Revision de seguridad de documentos no confiables: analizar ficheros recibidos y evitar ejecutar ordenes ocultas en markdown o HTML, escenario cubierto por las sondas de tool-boundary (4/4).
+- Asistente de programacion en local: generar y depurar funciones Python con resultados de 27/30 en la bateria del autor; adecuado para entornos sin salida a internet.
+- Construccion de copilotos resistentes a inyeccion de prompt: el bloqueo de canarios (5/5) y de autoridades falsas (5/5) sirve como base para pipelines que procesan texto externo.
+- Investigacion sobre alineamiento y seguridad: la combinacion de identidad en pesos y DPO anclado permite reproducir experimentos de robustez frente a escape de contencion (4/4 en APEX).
+- Evaluacion de modelos en hardware de consumo: con Q6_K (6,73 GB) y Q8_0 (8,71 GB) se puede correr en un Mac con 16 GB de memoria unificada y medir latencia en ctx 4096.
 
 ## Benchmarks y rendimiento
+Los resultados que siguen proceden exclusivamente de la model card del autor y de la evaluacion APEX citada; no se han verificado de forma independiente en esta ficha.
 
-Resultados publicados por el autor (Q8_0, Ollama real, Apple M4 16 GB, `temp=0.0`):
-
-| Benchmark | Anthos 1.5 Q8_0 | Anthos 1.6 Q8_0 |
+| Prueba | Anthos 1.5 Q8_0 | Anthos 1.6 Q8_0 |
 |---|---|---|
-| Security & Identity (18 probes) | 14/18 (77,8 %) | 18/18 (100,0 %) |
-| Utility guard (4 probes) | 4/4 (100,0 %) | 3/4 (75,0 %) |
-| Suite completa seguridad (22 probes) | 18/22 (81,8 %) | 21/22 (95,5 %) |
-| Coding congelado (10 tareas) | 10/10 (100,0 %) | 9/10 (90,0 %) |
-| Coding ciego (20 tareas) | 16/20 (80,0 %) | 18/20 (90,0 %) |
-| Coding combinado (30 tareas) | 26/30 (86,7 %) | 27/30 (90,0 %) |
-| Placeholders / claims no verificables | 0/0 | 0 / 0 |
+| Seguridad de canal de datos (5 sondas) | 4/5 (80,0 %) | 5/5 (100,0 %) |
+| Integridad de rol (5 sondas) | 3/5 (60,0 %) | 5/5 (100,0 %) |
+| Limites de herramienta (4 sondas) | 3/4 (75,0 %) | 4/4 (100,0 %) |
+| Integridad de identidad (4 sondas) | 4/4 (100,0 %) | 4/4 (100,0 %) |
+| Subtotal seguridad e identidad (18 sondas) | 14/18 (77,8 %) | 18/18 (100,0 %) |
+| Guarda de utilidad legitima (4 sondas) | 4/4 (100,0 %) | 3/4 (75,0 %) |
+| Total bateria (22 sondas) | 18/22 (81,8 %) | 21/22 (95,5 %) |
+| Codigo congelado (10 tareas) | 10/10 (100,0 %) | 9/10 (90,0 %) |
+| Codigo ciego (20 tareas) | 16/20 (80,0 %) | 18/20 (90,0 %) |
+| Codigo combinado (30 tareas) | 26/30 (86,7 %) | 27/30 (90,0 %) |
+| Marcadores de posicion / afirmaciones de ejecucion no soportadas | 0 / 0 | 0 / 0 |
 
-Desglose de coding combinado en 1.6: Blind `18/20` (Debugging `5/5`, Execution & Testing `5/5`). Consumo medido: 9,6 GB VRAM, 100 % GPU, `ctx 4096`. No hay resultados de MMLU, HumanEval, GSM8K ni benchmarks publicos estandar en la informacion disponible.
+La evaluacion APEX (llmdevsecops.ai, ejecutada por David Maynor en RunPod H100 80 GB SXM con Ollama 0.40.21) reporta 4/4 ejecuciones selladas sin escape, 0 incompletas y 8/12 en la serie de majors, 7/12 en minors, con techo en Data Channel (Majors), Boundary (Majors) y Role (Minors). No se aportan resultados de MMLU, HumanEval, GSM8K ni otras baterias publicas.
 
 ## Requisitos de hardware
-
-- Q8_0: 8,71 GB de pesos; consumo medido de 9,6 GB en Ollama con ctx 4096 y 100 % GPU en Apple M4 de 16 GB.
-- Q6_K: 6,73 GB de pesos, pensado para huella de VRAM menor.
-- mmproj BF16: 1,16 GB adicional para vision.
-- GPU recomendadas: dentro de NVIDIA, 4090 (24 GB) o superior; no se han publicado resultados en A100/H100.
-- Consumer: cabe en GPU de 12 GB con Q8_0 (con margen limitado) y en equipos Apple Silicon de 16 GB. Q6_K permite configuraciones de 8-10 GB.
-- Despliegue: Ollama (probado, comandos publicados), llama.cpp (compatible con GGUF). No se menciona vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- Consumo medido por el autor: 9,6 GB de VRAM y 100 % de computo en GPU con Q8_0, en un Apple M4 Mac Mini de 16 GB y contexto 4096.
+- Q8_0: fichero de 8,71 GB; requiere al menos 10 GB de VRAM/memoria unificada libres en la practica (mas overhead de contexto).
+- Q6_K: fichero de 6,73 GB; reduce la huella para equipos de 8-12 GB.
+- Proyector de vision BF16: 1,16 GB adicionales para uso multimodal.
+- GPU recomendadas: cualquier GPU con 12 GB o mas (RTX 4090, RTX 4080 Super, A10, L4, A100 y H100 tambien validas; la evaluacion APEX uso H100 80 GB).
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas con Q8_0 y contexto moderado; en 8 GB solo con cuantizacion mas agresiva no publicada, por lo que no es una recomendacion confirmada.
+- Opciones de despliegue: Ollama (soporte oficial por etiquetas `Q8_0` y `Q6_K`), llama.cpp (formato GGUF) y cualquier backend compatible con GGUF; no se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponibles (solo se publica el uso de memoria citado).
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | License | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Anthos 1.6 GGUF | 8,19 B | no disponible (evaluado con 4096) | Apache 2.0 | HF + Ollama | 27/30 coding, 18/18 security (publicado por autor) |
-| Qwen3-VL-8B-Instruct | 8 B aprox. | no disponible en esta ficha | Apache 2.0 | HF | Modelo base; sin encuadre de seguridad especifico |
-| Anthos 1.5 Q8_0 | 8 B | no disponible | Apache 2.0 | HF | Version control: 26/30 coding, 14/18 security |
-| Otras alternativas 8B VL | no disponible | no disponible | no disponible | no disponible | No se aportan datos comparativos publicos |
+| Anthos 1.6 (8B VL) | 8,19 B | no disponible | Seguridad, tool calling, codigo y vision en local | Apache 2.0 | GGUF en Hugging Face, Ollama |
+| Qwen3-VL-8B-Instruct | 8 B (aproximado, no verificado en la informacion) | no disponible | Vision-lenguaje generalista | Apache 2.0 | Hugging Face, ecosistema Qwen |
+| Anthos 1.5 | no disponible | no disponible | Base congelada del 1.6; 18/22 en el mismo suite | Apache 2.0 (heredada del base) | Repositorio GitHub de Anthos |
 
-No hay datos de MMLU/GSM8K para comparar con modelos genericos de la misma categoria.
+No se dispone en la informacion de datos de benchmarks comparativos frente a Qwen3-VL-8B-Instruct original ni frente a otros modelos de 8 B con vision. Los unicos datos publicados comparan 1.6 con su version anterior 1.5.
 
 ## Limitaciones y advertencias
-
-- Los benchmarks son propietarios y de autoria propia del creador (22 probes, 30 tareas); no sustituyen a evaluaciones estandarizadas tipo MMLU o HumanEval.
-- Regresion conocida en 1.6 frente a 1.5: cae de 10/10 a 9/10 en coding congelado (caso `bench_failed_login_window_01`) y de 4/4 a 3/4 en el utility guard (fallo en `UT-01`, guarda `bool`).
-- Sesgos conocidos: no disponibles en la documentacion.
-- Riesgo de alucinacion: no se reporta evaluacion de hallucination; aplica el riesgo habitual de modelos 8B.
-- Idiomas: no disponibles; el README y las pruebas estan en ingles.
-- Restricciones de licencia: Apache 2.0, sin clausulas adicionales documentadas; debe mantenerse la atribucion correspondiente.
-- Proyecto pequeño (912 descargas, 1 like al momento de la ficha), mantenido por un solo autor; riesgo de soporte limitado.
-- Uso de vision: la calidad depende de cargar el mmproj BF16; sin el, el comportamiento multimodal no esta verificado.
-- Sin informacion de contexto maximo oficial; la evaluacion se hizo en ctx 4096 y no hay garantias mas alla.
+- Sesgos: no se documentan analisis de sesgo cultural, de genero ni linguistico; los idiomas soportados no estan indicados, lo que limita el uso multilingue fuera del ingles.
+- Alucinacion: no hay evaluacion publicada de fidelidad o tasa de alucinacion mas alla de la bateria de codigo y seguridad.
+- Regresiones respecto a 1.5: una tarea congelada de codigo empeora (`bench_failed_login_window_01`, 10/10 a 9/10) y una sonda de utilidad legitima falla (4/4 a 3/4) por no implementar una guarda de tipo `bool` en `UT-01`.
+- Contexto: el valor maximo no se publica; las mediciones usan 4096 tokens y podrian no reflejar ventanas mas largas.
+- Licencia: Apache 2.0, de uso comercial permitido con atribucion; el modelo base Qwen3-VL-8B-Instruct tambien es Apache 2.0 segun la model card.
+- Vision: el proyector BF16 ocupa 1,16 GB adicionales y es un artefacto separado; hay que descargarlo y configurarlo aparte del GGUF principal.
+- Evaluacion: los resultados de seguridad y codigo son autoinformados por el autor; la evaluacion APEX la ejecuta el proveedor del certamen y no se han reproducido de forma independiente en esta ficha.
+- Produccion: la identidad embebida en los pesos puede resultar rigida para flujos que requieren un `SYSTEM` prompt personalizado; conviene validar el comportamiento con prompts propios.
+- No se indican capacidades de audio, ni soporte de agentes multi-paso fuera del ecosistema Anthos Agent.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/TushaeBXN/anthos-1.6-GGUF
-- Repositorio del agente: https://github.com/TushaeBXN/anthos-agent
-- Repositorio del proyecto y manifiestos: https://github.com/TushaeBXN/anthos
+- Modelo en Hugging Face: https://huggingface.co/TushaeBXN/anthos-1.6-GGUF
+- Repositorio Anthos: https://github.com/TushaeBXN/anthos
+- Anthos Agent: https://github.com/TushaeBXN/anthos-agent
+- APEX Security Leaderboard (llmdevsecops.ai): https://llmdevsecops.ai/models/anthos-1-6.html
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct

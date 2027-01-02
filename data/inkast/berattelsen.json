@@ -5,7 +5,7 @@
   "author": "Inkast",
   "url": "https://huggingface.co/Inkast/berattelsen",
   "created_at": "2026-12-30T06:38:01.000Z",
-  "updated_at": "2027-01-01T03:33:52.000Z",
+  "updated_at": "2027-01-01T20:28:40.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
     "en"
   ],
   "tags": [
+    "onnx",
     "dictionary",
     "lexicon",
     "swedish",
@@ -31,11 +32,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 241349756,
-  "storage_human": "241 MB",
+  "storage_bytes": 569560936,
+  "storage_human": "570 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

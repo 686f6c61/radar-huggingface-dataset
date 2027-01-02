@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "lovetech-ai/bioforensics-patch-nano",
+  "slug": "lovetech-ai-bioforensics-patch-nano",
+  "author": "lovetech-ai",
+  "url": "https://huggingface.co/lovetech-ai/bioforensics-patch-nano",
+  "created_at": "2027-01-01T22:11:56.000Z",
+  "updated_at": "2027-01-01T22:14:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-feature-extraction",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "bioforensics",
+    "biomedical",
+    "scientific-figures",
+    "image-forensics",
+    "local-descriptor",
+    "keypoint-matching",
+    "research-integrity",
+    "pytorch",
+    "image-feature-extraction",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 446026,
+  "parameters_human": "446026",
+  "storage_bytes": 6610999,
+  "storage_human": "7 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Stage 3 5-Gate Verification (1,400 Pairs)",
+      "dataset": "Stage 3 Forensics Benchmark",
+      "metric": "TPR @ 0 False Positives (0 / 800 negs)",
+      "value": 83
+    },
+    {
+      "task": "Stage 3 5-Gate Verification (1,400 Pairs)",
+      "dataset": "Stage 3 Forensics Benchmark",
+      "metric": "5-Gate Pos TPR",
+      "value": 87.5
+    },
+    {
+      "task": "Stage 3 5-Gate Verification (1,400 Pairs)",
+      "dataset": "Stage 3 Forensics Benchmark",
+      "metric": "ROC-AUC",
+      "value": 0.9523
+    },
+    {
+      "task": "10,000-Way Held-Out Biological Patch Matching",
+      "dataset": "BioPatch-10k (128-d)",
+      "metric": "Recall@1",
+      "value": 57.57
+    },
+    {
+      "task": "10,000-Way Held-Out Biological Patch Matching",
+      "dataset": "BioPatch-10k (128-d)",
+      "metric": "MMA",
+      "value": 80.16
+    }
+  ],
+  "sources": []
+}

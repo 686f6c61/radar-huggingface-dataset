@@ -1,100 +1,118 @@
 # nabshah/Gemma-4-26B-A4B-it-GGUF-8.8G-MCKP-QAD
 
 ## Resumen
-Gemma-4-26B-A4B-it-GGUF-8.8G-MCKP-QAD es una cuantizacion GGUF de 8,81 GiB (9,46 GB, 3,00 bpw) del modelo google/gemma-4-26B-A4B-it, publicada por el usuario nabshah. El modelo base es un transformer MoE de 30 capas y 128 expertos con 25.233.142.046 parametros totales y 4B parametros activos, disenado para generacion de texto y razonamiento en ingles. La cuantizacion busca ejecutar el modelo con margen para la cache KV en Macs Apple Silicon de 16 GB de RAM y GPUs de 12 GB.
 
-La relevancia de esta publicacion radica en su pipeline de recuperacion de precision en tres fases: asignacion MCKP guiada por KLD end-to-end en cuatro dominios (matematicas, codigo, tool calling y prosa), imatrix intercalada de cuatro dominios y QAD de solo escalas sobre super-bloques 3D MoE con profesor BF16. Segun el autor, esta ultima fase reduce el KLD de WikiText-2 en un 47,6 % (de 2,6515 a 1,3905).
+Gemma-4-26B-A4B-it-GGUF-8.8G-MCKP-QAD es una cuantizacion GGUF en precision mixta del modelo Google Gemma 4 (variante instruct, 26.000 millones de parametros totales, 4.000 millones activos en arquitectura MoE de 128 expertos y 30 capas). La ha publicado el usuario nabshah, no Google, y su objeto es comprimir el modelo a unos 3,00 bits por peso (8,81 GiB / 9,46 GB) para que pueda ejecutarse en portatiles Apple Silicon de 16 GB de RAM y GPUs de 12 GB con margen para la caché KV.
 
-El modelo conserva capacidades de razonamiento matematico competitivo (76,67 % en AIME 2026 pass@1, 23/30) y de generacion de codigo y uso de herramientas, aunque la torre de vision se ha omitido en esta variante GGUF. No tiene descargas ni likes registrados en el Hub en el momento de la consulta.
+El problema que resuelve es el de inferencia local con presupuesto de memoria: un modelo MoE de 26B en BF16 ocupa unos 50,5 GB, inviable en un portatil; esta build lo reduce a menos de una quinta parte mediante cuantizacion guiada por sensibilidad y destilacion posterior a la cuantizacion, sacrificando el tower de vision (es un GGUF solo texto) y manteniendo un rendimiento declarado de 23/30 en AIME 2026 (76,67 % pass@1) frente al 88,3 % del modelo base en BF16.
+
+Es relevante porque demuestra que los modelos MoE grandes pueden ejecutarse en hardware de consumo con cuantizaciones agresivas (tipos IQ2_XXS e IQ4_NL con imatrix) y porque el autor publica metricas de fidelidad de cuantizacion (KLD en cuatro dominios) y una prueba verificada de velocidad en un M1 Pro de 16 GB (26,86 tok/s en decodificacion).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (30 capas, 128 expertos), cuantizado en GGUF |
-| Parametros totales | 25.233.142.046 (metadatos del Hub) |
-| Parametros activos | 4B (A4B) |
-| Longitud de contexto | No especificada en la model card; los ejemplos de ejecucion usan -c 16384 y -c 32768 |
-| Tipos de cuantizacion | IQ4_NL, IQ2_XXS, Q4_K, IQ3_S, Q5_0, IQ3_XXS, IQ2_S, IQ2_XS, IQ4_XS (3,00 bpw globales) |
+| Arquitectura | Transformer Mixture-of-Experts (30 capas, 128 expertos), derivada de google/gemma-4-26B-A4B-it |
+| Parametros totales | 25.233.142.046 (25,2 B) |
+| Parametros activos | 4 B (A4B) |
+| Longitud de contexto | Configurable; el ejemplo de servidor usa 32.768 tokens, el CLI 16.384 y la prueba de humo 2.048 |
+| Tipos de cuantizacion | Precision mixta a ~3,00 bpw con capas IQ2_XXS e IQ4_NL, imatrix y destilacion post-cuantizacion (MCKP-QAD) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Gemma |
-| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
+| Formato de pesos | GGUF (llama.cpp), tamano de repo 9,5 GB; 8,81 GiB (9,46 GB) de peso en disco |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer de mezcla de expertos con 30 capas y 128 expertos por capa, 25,23B parametros totales y 4B activos. La variante GGUF aplica una asignacion de presupuesto de bits por tensor resuelta como problema de mochila multiple (MCKP) bajo un limite de 8,85 GiB, con KLD exacto de vocabulario completo (262K) en 512 tokens de contexto sobre cuatro dominios: matematicas (CoT), codigo (MBPP), JSON de tool calling y prosa (WikiText-2).
 
-Los tensores de salida de los 30 modulos MoE ffn_down_exps usan IQ4_NL (4,50 bpw, bloques de 32 elementos), mientras que ffn_gate_up_exps usa IQ2_XXS (2,06 bpw). Los 205 tensores de atencion y MLP denso compartido emplean Q4_K (103), IQ3_S (56), Q5_0 (18), IQ4_NL (12), IQ3_XXS (12), IQ2_S (3) e IQ2_XS (1). El token_embd va en IQ4_XS (4,25 bpw). Se uso una imatrix de llama.cpp con 64 fragmentos intercalados de los cuatro dominios, y posteriormente un QAD de solo escalas sobre super-bloques 3D MoE: codigos cuantizados congelados, escalas FP16 super-bloque (d/dmin), normalizacion y per_expert_scale destilados frente al profesor BF16 con 512 secuencias diversas y lr=4e-4, parcheando el binario GGUF bit a bit. No se detalla la composicion del dataset original de entrenamiento ni el uso de RLHF o DPO en la model card.
+El modelo base es un transformer MoE de 30 capas y 128 expertos con 4.000 millones de parametros activos por token, lo que permite una velocidad cercana a la de un modelo de 4B a pesar de alojar 26B de pesos. Esta build conserva la arquitectura y os descarta el submodelo de vision, por lo que solo admite entrada de texto. La cuantizacion se ha realizado con seleccion de precision mixta guiada por sensibilidad (las capas mas delicadas se mantienen en precisiones mayores, tipo IQ4_NL, y el resto se comprime con IQ2_XXS) y calibracion mediante imatrix.
+
+La innovacion tecnica del autor es la destilacion posterior a la cuantizacion: tras cuantizar, se aplica una fase de recuperacion (post-quantization distillation recovery) que, segun sus datos de KLD held-out en WikiText-2 con top-64, reduce la divergencia de 2,65150 a 1,39050, un 47,6 % menos. El autor anuncia un informe tecnico completo no publicado; no hay informacion sobre datos de entrenamiento del modelo base (numero de tokens, composicion del dataset ni si hubo RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles.
-- Razonamiento matematico competitivo (AIME 2026).
-- Generacion de codigo, evaluada con MBPP.
-- Tool calling y salida estructurada en JSON.
-- Razonamiento de multiples pasos (la plantilla de chat y razonamiento se activa con --jinja; la model card menciona etiquetas think).
-- Ejecucion local en llama.cpp con backend Metal en Apple Silicon.
-- Capacidades de vision: no disponibles (torre de vision omitida en esta variante).
+
+- Generacion de texto conversacional y razonamiento en modo "thinking" (la model card indica usar `--jinja` para aplicar la plantilla de chat y pensamiento de Gemma 4; las etiquetas de pensamiento no se reproducen aqui).
+- Matematicas de competicion de alto nivel: 76,67 % pass@1 en MathArena AIME 2026 (23/30).
+- Generacion de codigo y respuesta a prompts de tipo MBPP, con fidelidad de cuantizacion medida.
+- Emision de JSON para tool calling / function calling (dominio "Tool JSON" evaluado con KLD 0,92105).
+- Conversaciones multi-turno y agentes (etiqueta conversational, chat template de Gemma 4).
+- Capacidades multilingues limitadas al ingles segun los metadatos: el espacio de vocabulario (262K) es amplio, pero solo se declara espanol/ingles/otros no disponibles y el idioma declarado es `en`.
+- Capacidad de razonamiento en cadena larga (hasta 65.000 tokens de salida en la evaluacion AIME; el contexto de trabajo practico es de 16.384 a 32.768 tokens en hardware de 16 GB).
+- Sin soporte de vision en esta build (tower multimodal omitido).
 
 ## Casos de uso
-- **Razonamiento matematico local en portatiles**: con 3,00 bpw y 4B parametros activos, el modelo puede ejecutar cadenas de razonamiento matematico prolongadas en Macs de 16 GB sin desbordar a swap; el autor verifico 23/30 en AIME 2026 con 65K tokens maximos.
-- **Generacion de codigo en entornos con VRAM limitada**: las proyecciones ffn_down_exps en IQ4_NL preservan la fidelidad de codigo (KLD 0,88921 en MBPP, 74,41 % de acuerdo top-1), lo que permite usarlo para autocompletado y generacion de funciones en GPUs de 12 GB.
-- **Tool calling y agentes ligeros**: la asignacion MCKP concede presupuesto a los tensores implicados en JSON de herramientas (KLD 0,92105, 76,54 % de acuerdo top-1), adecuado para servidores locales OpenAI-compatibles con llama-server.
-- **Servidor de inferencia local**: llama-server con -c 32768 permite atender conversaciones multi-turno desde aplicaciones de escritorio en hardware de consumo.
-- **Asistente conversacional en ingles con presupuesto de memoria estricto**: el modelo cabe en 9,46 GB en disco con unos 7 GiB de margen en un MacBook Pro M1 Pro de 16 GB, lo que deja espacio para otras aplicaciones.
-- **Evaluacion rapida de cuantizaciones**: el repositorio incluye trazas JSON de AIME 2026 y de KLD por dominio, utiles para comparar tecnicas de cuantizacion en un pipeline de investigacion.
+
+- Razonamiento matematico offline en portatil: problemas de competicion como los de AIME 2026 resueltos en un M1 Pro de 16 GB a 26,86 tok/s, sin conexion y sin GPU dedicada, con la cadena de razonamiento completa.
+- Asistente conversacional local con memoria limitada: se pueden usar contextos de 16K a 32K en 16 GB gracias al coste bajo por token de un MoE activo de 4B, suficiente para pegar documentacion extensa en el prompt.
+- Servidor compatible con OpenAI en red local: `llama-server --jinja -c 32768 --port 8080` expone el modelo como API para herramientas tipo cliente de OpenAI, util en pruebas integradas y entornos con datos sensibles.
+- Evaluacion comparativa de cuantizaciones: la ficha incluye KLD por dominio y trazas JSON de AIME 2026, lo que permite a un equipo reproducir la perdida de calidad frente a BF16 (88,3 % AIME 2026) con los mismos scripts.
+- Generacion de JSON para pipelines de tools: el dominio de Tool JSON presenta KLD 0,92105 y 76,54 % de acuerdo top-1, razonable para prototipos de function calling en entornos donde no se quiere pagar API.
+- Prueba de humo de infraestructura ML: el autor documenta tiempo de carga (14,17 s) y throughput, lo que sirve para validar portatiles nuevos o configuraciones de llama.cpp antes de cargar un modelo mayor.
+- Prototipado de agentes multi-paso con presupuesto de memoria: el modelo puede encadenar llamadas a herramientas y reflexion en modo thinking dentro de 32K de contexto.
 
 ## Benchmarks y rendimiento
-Datos declarados por el autor (no verificados):
 
-| Benchmark | Modelo / version | Tamano | bpw | Resultado |
-|---|---|---:|---:|---|
-| AIME 2026 (pass@1) | google/gemma-4-26B-A4B-it BF16 | 50,5 GB | 16,0 | 88,3 % |
-| AIME 2026 (pass@1) | Esta cuantizacion GGUF | 9,46 GB (8,81 GiB) | 3,00 | 76,67 % (23/30) |
-| AIME 2026 | bartowski IQ2_XXS | 9,66 GB | ~3,06 | No publicado |
-| AIME 2026 | unsloth UD-IQ2_XXS | 9,92 GB | ~3,14 | No publicado |
+Datos declarados por el autor (no verificados) en el model-index de la model card.
 
-Fidelidad de cuantizacion (KLD exacto de vocabulario completo 262K, 512 tokens de contexto):
+| Benchmark | Modelo / build | Tamano | AIME 2026 | Acuerdo top-1 |
+|---|---|---:|---:|---:|
+| MathArena AIME 2026 | google/gemma-4-26B-A4B-it (BF16 ref) | 50,5 GB | 88,3 % | no disponible |
+| MathArena AIME 2026 | Este GGUF (MCKP-QAD) | 9,46 GB | 76,67 % (23/30; arranco 23/23) | no disponible |
+| MathArena AIME 2026 | bartowski IQ2_XXS | 9,66 GB | no publicado | no disponible |
+| MathArena AIME 2026 | unsloth UD-IQ2_XXS | 9,92 GB | no publicado | no disponible |
 
-| Dominio | KLD exacto | Acuerdo top-1 |
+Fidelidad de cuantizacion (KLD exacta sobre vocabulario completo de 262K, contexto 512, cuatro dominios):
+
+| Dominio | KLD exacta | Acuerdo top-1 |
 |---|---:|---:|
 | Math CoT | 0,69154 | 78,89 % |
-| Code (MBPP) | 0,88921 | 74,41 % |
+| Codigo (MBPP) | 0,88921 | 74,41 % |
 | Tool JSON | 0,92105 | 76,54 % |
-| Prose (WikiText-2) | 1,78414 | 49,41 % |
+| Prosa (WT2) | 1,78414 | 49,41 % |
 | Media 4 dominios | 1,07148 | 69,81 % |
 
-Recuperacion QAD (KLD top-64 en WikiText-2, hold-out): de 2,65150 antes de QAD a 1,39050 despues (-47,6 %).
+Recuperacion por destilacion post-cuantizacion (KLD top-64 en WT2 held-out): de 2,65150 antes a 1,39050 despues (-47,6 %).
 
-Prueba de humo local en MacBook Pro M1 Pro de 16 GB (llama-completion -ngl 99 -c 2048 --temp 0): carga en 14,17 s, prefill 12,75 tok/s, decodificacion 26,86 tok/s, con acierto exacto en 27*26+15=717 y unos 7 GiB de margen.
+Prueba de humo en 16 GB Apple Silicon (MacBook Pro M1 Pro, `llama-completion -ngl 99 -c 2048 --temp 0`): carga 14,17 s, prefill 12,75 tok/s, decodificacion 26,86 tok/s; comprobacion aritmetica `27*26+15 = 717` exacta, sin swap y ~7 GiB de margen.
+
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-- **VRAM/almacenamiento**: 8,81 GiB (9,46 GB) de pesos; el autor indica que cabe en Macs de 16 GB y GPUs de 12 GB con espacio para cache KV.
-- **GPU recomendadas**: Apple Silicon (verificado en M1 Pro de 16 GB con Metal), GPUs de 12 GB o mas (por ejemplo RTX 3060 12 GB, RTX 4070 Ti, RTX 4090, A100, H100); no se aportan mediciones en GPU discreta.
-- **GPUs de consumo**: si, en tarjetas de 12 GB o superiores y en Macs de 16 GB.
-- **Despliegue**: llama.cpp (llama-cli y llama-server), con -ngl 99 y --jinja; otros motores no se mencionan, aunque el repositorio aparece como compatible con endpoints.
-- **Latencia y throughput**: verificados en M1 Pro: 12,75 tok/s de prefill y 26,86 tok/s de decodificacion en contexto de 2048; no hay cifras para GPU discreta.
+
+- VRAM / memoria unificada: 8,81 GiB de pesos; en un Mac de 16 GB el autor reporta ~7 GiB de margen libre con contexto 2.048. Con contextos de 16K-32K se debe recalcular la cache KV y vigilar el consumo.
+- GPUs recomendadas: el autor apunta a GPUs de 12 GB (p. ej. RTX 3060 12 GB, RTX 4070 12 GB) y a portatiles Apple Silicon de 16 GB (M1 Pro validado). No se publican pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en GPUs de 12 GB o mas con contextos moderados; en Apple Silicon de 16 GB es el objetivo de diseno.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server` con `--jinja`), integrable en Ollama y TGI si aceptan GGUF (la card solo documenta llama.cpp).
+- Latencia y throughput medidos: en M1 Pro 16 GB, 26,86 tok/s de decodificacion y 12,75 tok/s de prefill con contexto 2.048; no hay datos para GPUs dedicadas.
+- Almacenamiento: repo de 9,5 GB; un solo archivo GGUF de 9,46 GB (8,81 GiB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Formato | Tamano | Contexto | Rendimiento AIME 2026 | Licencia |
-|---|---|---|---:|---:|---:|---:|---|
-| Esta cuantizacion (MCKP + 3D MoE Scale-QAD) | 25,23B | 4B | GGUF 3,00 bpw | 9,46 GB | 16K-32K en ejemplos | 76,67 % | Gemma |
-| bartowski IQ2_XXS | 25,23B | 4B | GGUF ~3,06 bpw | 9,66 GB | no disponible | no publicado | Gemma |
-| unsloth UD-IQ2_XXS | 25,23B | 4B | GGUF ~3,14 bpw | 9,92 GB | no disponible | no publicado | Gemma |
-| google/gemma-4-26B-A4B-it BF16 | 25,23B | 4B | safetensors | 50,5 GB | no disponible | 88,3 % | Gemma |
+| Modelo | Parametros (total/activo) | Formato / tamano | AIME 2026 | Licencia |
+|---|---|---:|---:|---|
+| Este GGUF (nabshah, MCKP-QAD) | 25,2B / 4B | GGUF, 9,46 GB | 76,67 % | Gemma |
+| google/gemma-4-26B-A4B-it (BF16) | 25,2B / 4B | safetensors, 50,5 GB | 88,3 % | Gemma |
+| bartowski IQ2_XXS | 25,2B / 4B | GGUF, 9,66 GB | no publicado | Gemma |
+| unsloth UD-IQ2_XXS | 25,2B / 4B | GGUF, 9,92 GB | no publicado | Gemma |
+
+Las tres cuantizaciones compiten en el mismo rango de tamano; la de nabshah es ~200 MB mas pequena que la de bartowski y ~460 MB mas pequena que la de unsloth, con la particularidad de usar precision mixta y destilacion post-cuantizacion y de omitir el tower de vision. No hay modelos comparables no derivados de Gemma 4 documentados en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Cuantizacion a 3,00 bpw: la perdida de fidelidad frente al BF16 es sustancial en prosa (KLD 1,78414 y solo 49,41 % de acuerdo top-1), aunque menor en matematicas, codigo y tool JSON.
-- En AIME 2026 la caida frente al BF16 es de unos 11,6 puntos porcentuales (88,3 % a 76,67 %); el autor indica tres truncamientos en contexto largo.
-- La torre de vision se ha omitido, por lo que no hay capacidades multimodales.
-- Solo ingles como idioma declarado.
-- Licencia Gemma: conviene revisar sus terminos de uso comercial y de atribucion antes de desplegar en produccion.
-- Los resultados de benchmarks y KLD son declarados por el autor y no estan verificados.
-- Riesgo de alucinacion inherente al modelo base de 4B parametros activos, sin datos especificos de evaluacion en la model card.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente del binario.
-- El contexto maximo del modelo base no se documenta en la model card; los ejemplos usan 16K y 32K.
+
+- Perdida notable de calidad en prosa: KLD 1,78414 y acuerdo top-1 de 49,41 % en WikiText-2, muy por debajo de los dominios de matematicas, codigo y JSON. Para generacion de texto libre la degradacion es significativa.
+- AIME 2026 cae 11,6 puntos frente a BF16 (76,67 % frente a 88,3 %); el autor atribuye 23/23 aciertos iniciales y 3 truncamientos por contexto largo, pero los datos no estan verificados (`verified: false`).
+- Sin capacidad de vision: el tower multimodal se ha eliminado para caber en 16 GB.
+- Idiomas: solo ingles declarado. Aunque el vocabulario es amplio (262K), no hay evaluacion multilingue publicada.
+- Licencia Gemma: antes de uso comercial conviene revisar la politica de uso prohibido y los terminos de la licencia de Google, que es la que se hereda del modelo base.
+- Es una cuantizacion de terceros no oficial de Google; el informe tecnico de MCKP-QAD esta anunciado pero no disponible, lo que impide auditar el metodo.
+- Riesgo de alucinacion esperable en un modelo de ~3 bpw en tareas fuera de los dominios calibrados (matematicas, codigo, JSON).
+- Requiere `--jinja` para aplicar correctamente la plantilla de chat y pensamiento de Gemma 4; sin el, las respuestas pueden degradarse.
+- El repositorio tiene 1 like y 1.262 descargas; el soporte y la mantenibilidad son limitados.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/nabshah/Gemma-4-26B-A4B-it-GGUF-8.8G-MCKP-QAD
+
+- Modelo en Hugging Face: https://huggingface.co/nabshah/Gemma-4-26B-A4B-it-GGUF-8.8G-MCKP-QAD
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Traza AIME 2026: benchmarks/aime2026_gemma4_26b_8.8g_mckp_qad_gguf.json (en el repositorio)
-- Traza KLD: benchmarks/kld_gemma4_26b_8.8g_mckp_qad_gguf.json (en el repositorio)
+- Traza JSON de AIME 2026: benchmarks/aime2026_gemma4_26b_8.8g_mckp_qad_gguf.json (en el repositorio del modelo)
+- Traza JSON de KLD: benchmarks/kld_gemma4_26b_8.8g_mckp_qad_gguf.json (en el repositorio del modelo)
+- Grafica Pareto: assets/gemma4_26b_pareto.svg (en el repositorio del modelo)
+- Dataset de evaluacion: https://huggingface.co/datasets/MathArena/aime_2026
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

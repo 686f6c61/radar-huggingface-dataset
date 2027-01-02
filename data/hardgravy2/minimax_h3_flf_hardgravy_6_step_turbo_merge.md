@@ -2,112 +2,92 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA resultante de la fusión de tres LoRA previos para el modelo de generación de vídeo MiniMax H3: los LoRA «turbo» de lightx2v y de larryvrh, más el LoRA de fotorrealismo para H3 de JonXL. Lo publica el usuario HardGravy2 en Hugging Face y está orientado a su uso en ComfyUI, para generar clips cortos a partir de prompts en lenguaje natural con solo seis pasos de muestreo.
+Minimax_H3_FLF_HardGravy_6_Step_Turbo_Merge es un LoRA (adaptador de pesos) experimental publicado por el usuario HardGravy2 para la familia de modelos de generacion de video MiniMax H3, distribuido en formato compatible con ComfyUI. No es un modelo base autonomo: es una mezcla ("merge") de tres LoRA turbo de terceros (lightx2v y larryvrh, pika y pi turbo LoRA, y un LoRA de fotorrealismo de JonXL) destilada para generar video con solo 6 pasos de muestreo.
 
-El interés practico del autor es la eficiencia en hardware modesto: lo ha ejecutado en una NVIDIA RTX A4000 Ampere de 16 GB con un coste aproximado de 330 segundos por cada 10 segundos de vídeo a 0,5 MP, usando el nodo de atención SLA. Según el autor, la calidad de audio y vídeo y la adherencia al prompt mejoran respecto a cualquier LoRA turbo individual.
+El objetivo es acelerar la inferencia de MiniMax H3 en hardware modesto: segun el autor, funciona en una GPU de 16 GB (RTX A4000 Ampere) con el nodo de atencion SLA, produciendo unos 330 segundos por cada 10 segundos de video a 0,5 megapixeles. El autor declara que la calidad de video/audio y el seguimiento de prompts mejoran respecto a cualquier LoRA turbo entrenado individualmente probado por el.
 
-La relevancia es acotada: se trata de un artefacto comunitario sin benchmarks publicados, con 0 descargas y 8 «me gusta» en el momento de redactar esta ficha, sin pipeline declarado y bajo licencia minimax-h3-cla. El propio autor advierte de que no puede reproducir la fusión y de que no ofrece soporte.
+El repositorio ocupa 1,9 GB e incluye un workflow de prueba (`h3_fast.json`). Es relevante como caso practico de destilacion de pasos y mezcla de adaptadores en el ecosistema de video generativo open weight, aunque con garantias de reproducibilidad muy limitadas: el autor no conserva la formula de mezcla ni los workflows para replicarla.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fusión de adaptadores LoRA sobre el modelo base MiniMax H3 (generación de vídeo); arquitectura interna del modelo base no disponible |
-| Parametros totales | No disponible (adaptador LoRA; no se publica rango ni número de parámetros entrenables) |
-| Longitud de contexto | No disponible (no aplica a un adaptador de generación de vídeo) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | minimax-h3-cla (license_name declarado; license: other) |
-| Formato de pesos | No disponible (no se especifica en la model card; el repositorio es de 1,2 GB) |
-| Uso previsto | ComfyUI, con el workflow h3_fast.json incluido en el repositorio |
-| Pasos de muestreo probados | 6 (sampler Euler, scheduler Simple, shift sin definir) |
-| Descargas | 0 |
-| Me gusta | 8 |
-| Fecha de publicacion | 2026-09-06 |
-| Ultima actualizacion | 2026-09-08 |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base MiniMax H3; arquitectura del base no disponible en la informacion |
+| Parametros totales | no disponible (pesos del adaptador: no disponible; repo de 1,9 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el autor reporta inferencia a 0,5 MP en 16 GB de VRAM) |
+| Idiomas soportados | no disponible (el autor menciona prompts en lenguaje natural) |
+| Licencia | minimax-h3-cla (licencia "other" en la model card, con enlace a la LICENSE de MiniMax-H3) |
+| Formato de pesos | no disponible (compatible con ComfyUI; workflow `h3_fast.json` incluido) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado desde cero, sino de una fusión (merge) de adaptadores LoRA ya existentes. Según la model card, combina los LoRA turbo de lightx2v y larryvrh con el LoRA de fotorrealismo para H3 de JonXL. No se documentan ni el rango de los LoRA, ni los módulos objetivo, ni el método de fusión: el autor indica explícitamente que no dispone de una fórmula de merge que pueda compartir, que el resultado surgió de un accidente afortunado durante las pruebas y que ya no conserva los workflows necesarios para reproducirlo.
+Se trata de un adaptador LoRA obtenido por mezcla (merge) de adaptadores ya existentes: los LoRA turbo de lightx2v y larryvrh, los LoRA turbo "pika" y "pi", y el LoRA de fotorrealismo de JonXL para H3. No hay entrenamiento con datos propios: la "innovacion" es la combinacion de adaptadores para obtener un comportamiento turbo de 6 pasos con mejor adherencia al prompt y mejor calidad audiovisual percibida. El autor no ofrece ni la formula de merge ni los workflows que lo reproduzcan: lo describe como un accidente afortunado durante las pruebas.
 
-Tampoco se publican datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO), algo esperable al no haber entrenamiento propio. La única información operativa es la configuración de inferencia probada: sampler Euler, scheduler Simple, 6 pasos, shift sin definir, con el nodo de atención SLA y el workflow h3_fast.json incluido en el repositorio.
+Los parametros de muestreo probados son: sampler Euler, scheduler Simple, 6 pasos y shift sin definir (no set). El uso de un nodo de atencion SLA se presenta como clave para el rendimiento en una Ampere de 16 GB. No hay informacion sobre el proceso de destilacion subyacente, el conjunto de datos ni el regimen de entrenamiento de los LoRA originales en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de vídeo de clips cortos (el autor reporta unos 10 segundos de salida) a partir de prompts en lenguaje natural, sobre el modelo base MiniMax H3 y dentro de ComfyUI.
-- Generación conjunta de audio y vídeo: el autor afirma mejoras notables en la calidad de audio y vídeo frente a LoRA turbo individuales.
-- Mejora reportada de la adherencia al prompt («prompt adherence») respecto a otros LoRA turbo, sin métricas que lo respalden.
-- Sesgo hacia resultados fotorrealistas por la incorporación del LoRA de fotorrealismo de JonXL.
-- Inferencia acelerada: 6 pasos de muestreo, con un tiempo de aproximadamente 330 s por 10 s de vídeo a 0,5 MP en una RTX A4000 de 16 GB.
-- No es un modelo de lenguaje: no hay soporte documentado de tool calling, function calling, uso como agente, razonamiento multi-paso ni capacidades multilingües.
-- No se documentan capacidades de visión más allá de las propias del modelo base de vídeo, ni modos especiales (thinking mode, audio independiente, etc.).
+- Generacion de video a partir de prompts en lenguaje natural, operando sobre el modelo base MiniMax H3 (el LoRA no funciona solo).
+- Generacion de audio asociado al video, segun menciona el autor ("audio and video quality").
+- Inferencia rapida: pensada para 6 pasos de muestreo (modo turbo destilado).
+- Adherencia a prompts mejorada respecto a LoRA turbo individuales, segun testeo limitado del autor.
+- Fotorrealismo: incorpora un LoRA especifico de fotorrealismo (JonXL H3).
+- Integracion con ComfyUI mediante workflow JSON incluido.
+- Compatibilidad con nodo de atencion SLA en GPUs Ampere.
+- Tool calling, function calling, agentes y modo de razonamiento: no disponibles / no aplica (modelo de generacion de video).
+- Idiomas: no disponible (sin datos sobre cobertura multilingue).
 
 ## Casos de uso
 
-- Generación rápida de clips para redes sociales: el adaptador permite producir piezas de unos 10 segundos a 0,5 MP en 6 pasos, con prompts en lenguaje natural, lo que encaja en flujos de publicación frecuente.
-- Previsualización y storyboard: útil para validar encuadres, iluminación y composición antes de renderizar versiones de mayor resolución o con más pasos.
-- Iteración creativa en local: al haberse ejecutado en una RTX A4000 de 16 GB, permite trabajar sin depender de GPU en la nube para pruebas de concepto.
-- Pruebas de fotorrealismo: la fusión con el LoRA de fotorrealismo de JonXL está pensada para escenas de aspecto fotográfico, aprovechable en demos de producto o retrato sintético.
-- Generación de vídeo con audio para material interno: el autor reporta mejora en audio y vídeo, lo que resulta útil para prototipos con sonido sin postproducción adicional.
-- Automatización por lotes en ComfyUI: al existir un workflow (h3_fast.json), se puede encadenar la generación repetitiva de variaciones de un mismo prompt cambiando semillas o parámetros.
-- Experimentación con fusiones de LoRA turbo: sirve como referencia cualitativa para investigadores que estudien la combinación de adaptadores de aceleración y estilo.
-- Validación de pipelines de bajo coste: permite medir tiempos y calidad en GPUs de 16 GB antes de escalar a hardware mayor.
+- Prototipado de clips de video en local: con 16 GB de VRAM se generan clips cortos (10 s a 0,5 MP en ~330 s) para iterar sobre prompts y encuadres sin depender de servicios en la nube.
+- Generacion rapida de clips para redes sociales: el modo turbo de 6 pasos reduce el coste por iteracion, adecuado para borradores o variaciones de una misma toma antes de un render final con mas pasos.
+- Exploracion creativa con ComfyUI: el workflow `h3_fast.json` permite cargar el LoRA directamente en un grafo existente de H3 y ajustar el pipeline sin reentrenar.
+- Integracion en pipelines de I+D sobre destilacion de pasos: sirve como punto de partida para experimentar con mezclas de LoRA turbo y medir el compromiso calidad/velocidad en un modelo base de generacion de video.
+- Demostraciones con audio sincronizado: al mencionar el autor mejoras en audio y video, puede emplearse para generar clips con pista de audio en aplicaciones de storyboard o animatic.
+- Pruebas de atencion eficiente: valora configuraciones con nodos de atencion SLA sobre GPUs Ampere, util para estudiar throughput en hardware limitado.
+- Banco de pruebas de fotorrealismo: el componente JonXL apunta a escenas fotorrealistas, util en experimentos de generacion de imagen en movimiento con estetica realista.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento aportado por el autor es el tiempo de inferencia:
-
-| Metrica | Valor |
-|---|---|
-| Hardware de prueba | NVIDIA RTX A4000 Ampere, 16 GB |
-| Resolución de salida | 0,5 MP |
-| Pasos de muestreo | 6 |
-| Sampler / scheduler | Euler / Simple |
-| Nodo de atención | SLA attention |
-| Tiempo por 10 s de vídeo | ~330 s |
-| Shift | No definido |
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento aportado es una medicion anecdótica del autor: aproximadamente 330 segundos por cada 10 segundos de salida a 0,5 megapixeles, en una RTX A4000 Ampere de 16 GB con nodo de atencion SLA y 6 pasos (Euler/Simple).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se publica un mínimo oficial. El único dato disponible es que se ha ejecutado con éxito en una GPU de 16 GB (RTX A4000 Ampere).
-- GPU recomendadas: no hay lista oficial; la única GPU documentada es la RTX A4000 de 16 GB.
-- Compatibilidad con GPU de consumo: no confirmada. No hay verificación publicada en tarjetas como RTX 4080, 4090 o similares.
-- Opciones de despliegue: ComfyUI, con el nodo de atención SLA y el workflow h3_fast.json del repositorio. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, que además no son aplicables a generación de vídeo.
-- Latencia y throughput: aproximadamente 330 segundos por cada 10 segundos de vídeo a 0,5 MP y 6 pasos en RTX A4000, según el autor.
-- Dependencia de nodos adicionales: el uso del nodo SLA attention está explicitado en la model card, por lo que conviene verificar su disponibilidad en la instalación de ComfyUI.
+- VRAM: el autor reporta inferencia funcional con 16 GB (RTX A4000 Ampere) generando a 0,5 MP. La VRAM del modelo base MiniMax H3 completo no esta especificada en la informacion disponible.
+- GPU recomendadas: RTX A4000 (16 GB, Ampere) como referencia probada. Otras GPUs Ampere o posteriores no estan confirmadas.
+- Consumo de almacenamiento: el repositorio ocupa 1,9 GB, sin contar los pesos del modelo base.
+- Opciones de despliegue: ComfyUI con el workflow `h3_fast.json` incluido y el nodo de atencion SLA. No se documentan otros runners (vLLM, diffusion pipelines propios, etc.).
+- Latencia y throughput: ~330 s por 10 s de video a 0,5 MP en RTX A4000 con 6 pasos.
 
 ## Comparativa con modelos similares
 
-No hay benchmarks ni datos técnicos comparables publicados. La única comparación posible es con los adaptadores que componen la fusión, según lo indicado en la model card:
+No hay un conjunto suficiente de datos en la informacion proporcionada para construir una comparativa numerica con LoRA turbo alternativos. Los nombres que el autor cita como fuentes de la mezcla (LoRA turbo de lightx2v y larryvrh, LoRA turbo pika y pi, LoRA de fotorrealismo de JonXL) son las alternativas naturales, pero no se ofrecen parametros, contexto ni benchmarks de ninguno de ellos.
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Minimax_H3_FLF_HardGravy_6_Step_Turbo_Merge | Fusión de LoRA sobre MiniMax H3 | No disponible | No aplica | ~330 s / 10 s de vídeo a 0,5 MP en RTX A4000 | minimax-h3-cla | Hugging Face, repo de 1,2 GB |
-| LoRA turbo de lightx2v | LoRA componente | No disponible | No disponible | No disponible | No disponible | No disponible |
-| LoRA turbo de larryvrh | LoRA componente | No disponible | No disponible | No disponible | No disponible | No disponible |
-| LoRA de fotorrealismo de JonXL (H3) | LoRA componente | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-El autor afirma que la calidad de audio y vídeo y la adherencia al prompt mejoran respecto a «cualquier otro LoRA turbo individual», pero se trata de una valoración subjetiva sin mediciones publicadas.
+| Adaptador | Parametros | Pasos de muestreo | Licencia | Estado en la informacion |
+|---|---|---|---|---|
+| Minimax_H3_FLF_HardGravy_6_Step_Turbo_Merge | no disponible | 6 (probado) | minimax-h3-cla | Publicado en HF (0 descargas, 14 likes) |
+| LoRA turbo lightx2v / larryvrh (fuente) | no disponible | no disponible | no disponible | Referenciado por el autor |
+| LoRA turbo pika / pi (fuente) | no disponible | no disponible | no disponible | Referenciado por el autor |
+| LoRA fotorrealismo JonXL H3 (fuente) | no disponible | no disponible | no disponible | Referenciado por el autor |
 
 ## Limitaciones y advertencias
 
-- Reproducibilidad nula: el autor no conserva los workflows ni la fórmula de fusión, por lo que no se puede replicar el resultado ni auditar su composición.
-- Soporte no ofrecido: la propia model card indica que no se ofrece ni se implica ningún tipo de soporte.
-- Validación limitada: el autor declara tener poco tiempo y no haber probado el adaptador de forma extensa.
-- Sin benchmarks ni evaluación independiente: no hay métricas objetivas de calidad, adherencia al prompt o fidelidad temporal.
-- Adopción mínima: 0 descargas y 8 «me gusta» en la fecha de la ficha, sin pipeline declarado.
-- Licencia restrictiva potencial: la licencia minimax-h3-cla es una licencia comunitaria del modelo base; deben revisarse sus condiciones antes de cualquier uso comercial, ya que la model card no detalla los términos.
-- Idiomas no documentados: no se especifica el comportamiento multilingüe de los prompts; el autor trabaja con lenguaje natural sin indicar el idioma.
-- Sesgos no evaluados: no existe información sobre sesgos demográficos, culturales o de representación en los resultados generados.
-- Riesgo de artefactos: no se documenta ninguna evaluación de artefactos visuales, coherencia temporal ni sincronización audio-vídeo; la valoración de mejora es puramente cualitativa.
-- Significado del sufijo «FLF» no explicado en la model card.
-- Dependencia de terceros: requiere ComfyUI, el nodo de atención SLA y el modelo base MiniMax H3, sujetos a sus propias versiones y licencias.
-- Fechas del repositorio (creación 2026-09-06, actualización 2026-09-08) tal como figuran en los metadatos de Hugging Face.
+- Reproducibilidad nula: el autor no conserva la formula de merge ni los workflows originales, por lo que no se puede regenerar ni ajustar el adaptador.
+- Testeo limitado: el autor declara explicitamente que no ha podido probarlo en profundidad y que no ofrece soporte.
+- Dependencia total del modelo base MiniMax H3: el LoRA no es autonomo y requiere cargar los pesos del base con su licencia aplicable.
+- Licencia restrictiva: la licencia minimax-h3-cla ("other") debe revisarse antes de cualquier uso comercial; no se detalla en la ficha el alcance permitido.
+- Sin datos de benchmarks ni evaluaciones objetivas: las afirmaciones de calidad son impresiones del autor.
+- Sin informacion sobre sesgos, idiomas ni estabilidad en prompts largos.
+- Funcionalidad acotada: es un adaptador de generacion de video con audio, no un modelo de lenguaje; no aplica a tareas de razonamiento, codigo o tool calling.
+- Advertencia de rendimiento: los tiempos reportados corresponden a una unica configuracion de GPU, resolucion y pasos; no extrapolables.
+- Tamano de clip limitado por hardware: 0,5 MP y 10 s en el caso de prueba; resoluciones y duraciones mayores no estan validadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HardGravy2/Minimax_H3_FLF_HardGravy_6_Step_Turbo_Merge
-- Texto de la licencia minimax-h3-cla: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Modelo base MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Workflow de prueba incluido en el repositorio: h3_fast.json (dentro del propio repositorio de Hugging Face)
-- Las búsquedas web realizadas no devolvieron ningún resultado relacionado con este modelo, por lo que no se aportan enlaces externos adicionales.
+- Hugging Face: https://huggingface.co/HardGravy2/Minimax_H3_FLF_HardGravy_6_Step_Turbo_Merge
+- Licencia MiniMax-H3 (enlazada desde la model card): https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Workflow de prueba (archivo dentro del repo): `h3_fast.json`
+- Repositorios de los LoRA originales (lightx2v, larryvrh, JonXL): no disponibles en la informacion proporcionada

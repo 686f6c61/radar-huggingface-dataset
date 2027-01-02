@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Pgmz-AI-1.7b-Python-coder.v1-GGUF",
+  "slug": "mradermacher-pgmz-ai-1-7b-python-coder-v1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Pgmz-AI-1.7b-Python-coder.v1-GGUF",
+  "created_at": "2027-01-01T20:20:46.000Z",
+  "updated_at": "2027-01-01T20:31:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Pgmz-AI/Pgmz-AI-1.7b-Python-coder.v1",
+    "base_model:quantized:Pgmz-AI/Pgmz-AI-1.7b-Python-coder.v1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 15960037248,
+  "storage_human": "16.0 GB",
+  "context_length": 40960,
+  "base_model": "Pgmz-AI/Pgmz-AI-1.7b-Python-coder.v1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

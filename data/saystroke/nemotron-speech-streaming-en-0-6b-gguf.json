@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "Saystroke/nemotron-speech-streaming-en-0.6b-gguf",
+  "slug": "saystroke-nemotron-speech-streaming-en-0-6b-gguf",
+  "author": "Saystroke",
+  "url": "https://huggingface.co/Saystroke/nemotron-speech-streaming-en-0.6b-gguf",
+  "created_at": "2027-01-01T21:33:14.000Z",
+  "updated_at": "2027-01-01T21:33:16.000Z",
+  "license": "nvidia-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "transcribe.cpp",
+    "saystroke",
+    "speech-to-text",
+    "streaming",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:nvidia/nemotron-speech-streaming-en-0.6b",
+    "base_model:quantized:nvidia/nemotron-speech-streaming-en-0.6b",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 618079745,
+  "parameters_human": "618.1M",
+  "storage_bytes": 729650176,
+  "storage_human": "730 MB",
+  "context_length": null,
+  "base_model": "nvidia/nemotron-speech-streaming-en-0.6b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Battle Royale 2000 : Free Download, Borrow, and Streaming : Internet ...",
+      "url": "https://archive.org/details/Battle_Royale_2000",
+      "snippet": "Feb 4, 2022 · Set in a dystopian near future where adults are determined to teach a hard lesson to unruly and disruptive senior high …"
+    }
+  ]
+}

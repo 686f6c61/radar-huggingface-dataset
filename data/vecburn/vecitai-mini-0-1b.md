@@ -1,84 +1,87 @@
 # Vecburn/VecitAI-Mini-0.1B
 
 ## Resumen
-VecitAI-Mini-0.1B es un modelo de lenguaje pequeno de 99.011.328 parametros (~0,1B) desarrollado por Vecburn a partir de un esqueleto Llama y publicado con licencia Apache 2.0. Su proposito explicito no es la generacion de texto generalista, sino explicar en lenguaje claro los resultados de pruebas de encendido (hot-fire) de motores cohete y sugerir que comprobar a continuacion. Vecburn lo integra dentro de un software de analisis que combina comprobaciones fisicas, patrones de fallo conocidos y comparacion con una prueba nominal, ejecutandose de forma completamente offline.
 
-Es relevante ahora por dos motivos: primero, demuestra el patron de modelos de dominio vertical y muy pequenos (sub-1B) orientados a tareas acotadas sobre datos sensibles que no pueden salir de la infraestructura del cliente; segundo, su tamano permite inferencia en CPU doméstica o en GPU consumer modesta, lo que encaja con el requisito de despliegue local sin internet. La fecha de creacion en el Hub es el 30 de diciembre de 2026.
+VecitAI-Mini-0.1B es un modelo de lenguaje conversacional de 99 millones de parámetros desarrollado por Vecburn, una empresa centrada en software para el análisis de datos de ensayos de encendido (hot-fire) de motores cohete. El modelo está diseñado específicamente para explicar en lenguaje llano los resultados de estos ensayos y proponer comprobaciones siguientes, operando de forma offline: puede leer los datos del ensayo, pero no modificarlos.
+
+Se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors y arquitectura tipo LLaMA (según los tags del repositorio), y está etiquetado únicamente para inglés. Con un tamaño de repositorio de 0,4 GB y 99.011.328 parámetros de pesos completos según los metadatos del Hub, su naturaleza compacta lo hace apto para despliegue local en el equipo del cliente sin conexión a internet.
+
+Su relevancia actual radica en el nicho al que se dirige: asistentes técnicos de dominio muy específico (análisis de fallos en ensayos de motores cohete) que priorizan privacidad de datos y ejecución local frente a capacidades generalistas de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (tags: `llama`, `transformers`) |
-| Parametros totales | 99.011.328 (~0,1B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | LLaMA (transformer decoder-only, según tags del Hub) |
+| Parametros totales | 99.011.328 (~99 M) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion posterior en GGUF, pero el autor no la publica) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | ~0,4 GB |
-| Pipeline | text-generation |
-| Libreria | transformers |
-| Compatibilidad de despliegue | text-generation-inference, endpoints compatibles |
+| Formato de pesos | safetensors (repo de 0,4 GB) |
 
 ## Arquitectura y entrenamiento
-La model card y los metadatos del Hub indican una arquitectura de tipo Llama (transformer causual, probablemente autoregresiva estandar) con 99.011.328 parametros de peso completo, empaquetada en safetensors y etiquetada para inferencia con transformers y text-generation-inference. No se aporta informacion sobre numero de capas, dimensiones de atencion, cabezas, uso de RoPE, GQA ni longitud de contexto configurada.
 
-No se han publicado detalles de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si hubo ajuste supervisado, RLHF, DPO u otra fase de alineamiento. Tampoco se documentan innovaciones tecnicas particulares (decodificacion especulativa, atencion lineal, memoria asociativa u otras). Todo lo anterior queda como "no disponible" y no debe inferirse a partir del nombre o del tamano.
+La model card no proporciona detalles sobre la arquitectura interna más allá del tag `llama` y la librería `transformers`. Se trata, por tanto, de un transformer decoder-only con nomenclatura y configuración compatible con la familia LLaMA, de aproximadamente 99 millones de parámetros entrenables. No se especifica si utiliza grouped-query attention, RoPE u otras variantes concretas.
+
+Tampoco se documenta información sobre el entrenamiento: número de tokens, composición del dataset, si hubo ajuste con RLHF, DPO o instrucciones supervisadas, ni innovaciones técnicas destacables. El posicionamiento del modelo (explicación de resultados de ensayos hot-fire) sugiere un ajuste orientado a ese dominio concreto, pero el detalle de ese ajuste no está disponible en la información proporcionada.
 
 ## Capacidades
-- Generacion de texto en ingles, orientada a conversacion (`conversational`) y a la explicacion de resultados de pruebas de hot-fire.
-- Interpretacion de datos de prueba de encendido de motores cohete dentro del pipeline Vecburn: comprobaciones fisicas, patrones de fallo conocidos y comparacion contra una prueba nominal.
-- Sugerencia de siguientes comprobaciones a realizar, a partir de los resultados ya analizados (capacidad de asistencia a diagnosis).
-- Lectura de datos de prueba sin capacidad de modificarlos (el modelo es de solo lectura en su contexto de producto).
-- Ejecucion offline, sin acceso a internet, por su tamano y por su uso dentro de software local.
-- Capacidades no documentadas: tool calling, function calling, agentes, razonamiento multi-paso, matematicas avanzadas, generacion de codigo, vision, audio o modo de pensamiento extendido. No disponible en la informacion proporcionada.
+
+- Generación de texto conversacional en inglés (pipeline `text-generation`, tag `conversational`).
+- Explicación en lenguaje llano de resultados de ensayos de encendido de motores cohete y sugerencia de comprobaciones siguientes, según la model card.
+- Operación offline sobre datos locales del equipo, sin conexión a internet; el modelo lee datos de ensayo pero no puede modificarlos (según la descripción del autor).
+- Compatibilidad con `text-generation-inference` y endpoints compatibles (tags `text-generation-inference` y `endpoints_compatible`).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: únicamente inglés.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
-- Explicacion de resultados de hot-fire en lenguaje claro: en el software Vecburn, el modelo resume curvas y alineaciones en texto comprensible para tecnicos no especialistas, tras las comprobaciones fisicas previas.
-- Sugerencia de siguientes comprobaciones: dado un resultado anomalo, el modelo propone que revisar en la siguiente iteracion, apoyandose en los patrones de fallo del sistema.
-- Comparacion guiada de pruebas: ayuda a poner en contexto la diferencia entre la prueba actual y una prueba nominal, siempre acompanado del motor de comparacion fisico externo.
-- Asistencia a equipos de propulsion que necesitan analisis local en un entorno aislado, sin internet, requisito habitual cuando los datos de prueba son confidenciales o regulados.
-- Desarrollo de asistentes conversacionales de dominio acotado: la combinacion de contexto corto y dominio tecnico hace del modelo un candidato para prototipos de chat interno sobre datos propios ya procesados.
-- Investigacion en modelos sub-1B: sirve como referencia reproducible (licencia Apache 2.0, repo de 0,4 GB) para estudios de destilacion, cuantizacion o evaluacion de modelos muy pequenos en tarea especifica.
-- Integracion en herramientas de escritorio con recursos limitados: el peso del modelo permite empaquetarlo dentro de una aplicacion Electron o similar que corra en portatiles de ingenieria sin GPU dedicada.
+
+- Explicación de resultados de ensayos hot-fire: el modelo traduce los datos brutos del ensayo a descripciones en lenguaje llano, lo que facilita que ingenieros y responsables de programa entiendan el estado del motor sin analizar las trazas manualmente.
+- Sugerencia de comprobaciones de seguimiento: tras un ensayo, el modelo propone qué revisar a continuación (patrones de fallo conocidos, comparaciones con ensayos nominales), actuando como asistente de diagnóstico preliminar dentro del flujo de trabajo del equipo.
+- Despliegue offline en instalaciones con datos sensibles: al ejecutarse en el propio ordenador del equipo sin internet, encaja en entornos donde los datos de ensayo no pueden salir de la red local, ya sea por confidencialidad o por requisitos de seguridad.
+- Asistente de documentación técnica interna: la ventana de contexto y el ajuste al dominio permiten redactar resúmenes de incidencias o notas de ensayo en inglés a partir de los datos cargados, aunque la longitud de contexto exacta no está publicada.
+- Integración en herramientas de escritorio de Vecburn: el formato safetensors y la compatibilidad con `transformers` permiten incrustar el modelo en aplicaciones locales del fabricante o de terceros mediante la API estándar de Hugging Face.
+- Prototipado de asistentes de dominio específico: con 99 M de parámetros y 0,4 GB de repositorio, sirve como base ligera para experimentar con ajuste fino en dominios técnicos similares (mecánica de fluidos, pruebas de vibración, telemetría) en una sola GPU de consumo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en FP16/BF16: ~0,4 GB solo de pesos; con KV cache y overhead de runtime, techo practico en torno a 1 a 2 GB para secuencias moderadas.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 0,15 a 0,25 GB de pesos; en 4 bits, por debajo de 0,1 GB, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: cualquier GPU consumer es suficiente (RTX 3060, RTX 4090, etc.); tambien es viable en CPU moderna, dado el numero tan bajo de parametros.
-- Cabe en GPU consumer: si, con amplio margen; en modelos sub-1B la limitacion practica no es la VRAM sino el ancho de banda de memoria y el hecho de que el cuello de botella pasa a ser el runtime.
-- Opciones de despliegue documentadas: transformers, text-generation-inference y endpoints compatibles (tag `endpoints_compatible`). No se mencionan llama.cpp, Ollama ni vLLM; la conversion a GGUF es posible en teoria, pero no esta publicada por el autor.
-- Latencia y throughput estimados: no disponible; no se aportan cifras de tokens por segundo ni de tiempo de primera token.
+
+- VRAM estimada para inferencia: con ~99 M de parámetros, en fp16/bf16 serían unos 0,2 GB de pesos; en fp32, unos 0,4 GB. El repo ocupa 0,4 GB, coherente con pesos en fp32 o con metadatos adicionales. El overhead de KV cache dependerá de la longitud de contexto, que no está disponible.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre es suficiente; incluso CPUs modernas pueden ejecutarlo con latencia aceptable dado su tamaño.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer (GTX 1050 Ti en adelante, RTX 20/30/40/50, integradas con suficiente memoria).
+- Opciones de despliegue: `transformers` (librería nativa), `text-generation-inference` (tag explícito), y por conversión a GGUF podría usarse con llama.cpp u Ollama, aunque la disponibilidad de cuantizaciones GGUF no está confirmada en la información proporcionada.
+- Latencia y throughput estimados: no disponible; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| VecitAI-Mini-0.1B | 99M | no disponible | Hot-fire de motores cohete | Apache 2.0 | Integrado en software Vecburn; offline; solo ingles |
-| SmolLM2-135M | 135M | 8K (segun su model card) | Generalista | Apache 2.0 | Alternativa generalista de tamano similar; sin especializacion en propulsion |
-| Qwen2.5-0.5B | ~0,5B | 32K (segun su model card) | Generalista multilingue | Apache 2.0 | Mas grande y con contexto mucho mayor; no especializado en datos de hot-fire |
-| TinyLlama-1.1B | 1,1B | 2K (segun su model card) | Generalista | Apache 2.0 | Referencia habitual de modelos ~1B; mayor coste de inferencia |
+| VecitAI-Mini-0.1B | ~99 M | no disponible | Apache 2.0 | Hugging Face (145 descargas, 2 likes) | Especializado en ensayos hot-fire, solo inglés |
+| SmolLM2-135M (HuggingFaceTB) | 135 M | 8192 tokens (según su model card pública) | Apache 2.0 | Hugging Face | Generalista, multilingüe, ampliamente evaluado |
+| Qwen2.5-0.5B | ~494 M | 32 768 tokens | Apache 2.0 | Hugging Face | Generalista, multilingüe, mejor rendimiento pero mayor tamaño |
 
-Los datos de contexto de los modelos comparados corresponden a sus model cards publicas y no a la informacion proporcionada para este modelo; se incluyen solo como orientacion de categoria.
+No se dispone de datos comparativos de rendimiento entre estos modelos y VecitAI-Mini-0.1B en la información proporcionada. La comparativa se limita a parámetros, licencia y disponibilidad observables.
 
 ## Limitaciones y advertencias
-- Contexto desconocido: no se publica la longitud maxima de contexto, lo que impide planificar integraciones que requieran ventanas largas.
-- Solo ingles: el tag de idioma es `en`; no hay soporte declarado de castellano ni de otros idiomas.
-- Riesgo de alucinacion: un modelo de 99M parametros entrenado para un dominio tecnico concreto tiende a generar explicaciones plausibles pero incorrectas si se le consulta fuera de su distribucion de entrenamiento o con datos no vistos.
-- No es un sistema autonomo de seguridad: la model card indica que el modelo lee datos de prueba pero no los modifica; las comprobaciones fisicas y la comparacion con pruebas nominales las realiza el software Vecburn, no el modelo. No debe usarse el texto generado como unica fuente para decisiones de propulsion.
-- Sin informacion de entrenamiento: no se conocen datos de entrenamiento, sesgos identificados, ni procesos de alineamiento o filtrado, lo que impide evaluar sesgos de forma rigurosa.
-- Licencia Apache 2.0: permite uso comercial y derivados con atribucion y aviso de cambios; no hay restricciones de uso adicionales declaradas en la informacion disponible.
-- Sin benchmarks: no hay evidencia publicada de rendimiento cuantitativo frente a alternativas.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: muy poca validacion externa por parte de la comunidad.
+
+- Idiomas: solo inglés; no hay soporte documentado para castellano ni otros idiomas.
+- Sesgos conocidos: no disponibles; el entrenamiento y la composición del dataset no se documentan.
+- Riesgo de alucinación: con 99 M de parámetros y sin benchmarks publicados, el riesgo de generar explicaciones plausibles pero incorrectas sobre resultados de ensayos es relevante; en un contexto de diagnóstico de fallos de motores cohete, cualquier salida debe verificarse contra los datos reales y las comprobaciones de física del software de Vecburn.
+- Longitud de contexto desconocida: no permite planificar el tamaño máximo de los datos de ensayo que pueden pasarse de una vez.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con las obligaciones habituales de atribución y aviso de cambios.
+- Caveats para producción: el modelo está pensado para leer datos y explicarlos, pero no para modificar ni ejecutar acciones; no hay información sobre cuantizaciones oficiales, evaluación de seguridad ni robustez ante entradas anómalas.
+- Tamaño reducido: su capacidad de razonamiento general es limitada frente a modelos de varios miles de millones de parámetros; debe usarse acotado a su dominio.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Vecburn/VecitAI-Mini-0.1B
-- Web de Vecburn: https://vecburn.com
+
+- Hugging Face: https://huggingface.co/Vecburn/VecitAI-Mini-0.1B
+- Web del fabricante: https://vecburn.com
 - Demo: https://demo.vecburn.com
 - Chat: https://chat.vecburn.com
-- Banner del modelo: https://i.ibb.co/5hXYkLjv/banner.png

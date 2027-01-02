@@ -2,143 +2,110 @@
 
 ## Resumen
 
-KTS-Bilge-9B-Reasoning-GGUF es la distribucion cuantizada en formato GGUF del modelo KTS-Bilge-9B-Reasoning (version v3 Apex), un modelo de 9.031 millones de parametros derivado de BILGEM-AI/Bilge-9B-base y ajustado por el autor independiente AlperKTS. Esta disenado especificamente para razonamiento hibrido bilingue turco-ingles, con modo de razonamiento explicito (etiquetas think), soporte de tool calling y especializacion en matematicas, seguridad informatica e instrucciones en turco.
+KTS-Bilge-9B-Reasoning-GGUF es la distribucion cuantizada en formato GGUF del modelo KTS-Bilge-9B-Reasoning, una variante afinada para razonamiento y llamada a herramientas sobre la base BILGEM-AI/Bilge-9B-base. Lo publica el autor independiente AlperKTS y se distribuye con licencia bilge-community-1.0. El modelo base procede de TUBITAK BILGEM, aunque la model card aclara que esta version es una adaptacion comunitaria y no una publicacion oficial del organismo.
 
-El modelo parte de la arquitectura Qwen3ForCausalLM en la variante de 9B y ofrece una ventana de contexto de 40.960 tokens. La version GGUF se ha generado con llama.cpp b12977 y cuantizacion calibrada mediante un imatrix bilingue turco-ingles (89 chunks, c=512, perplejidad 5,7826 +- 0,09920). Incluye ajustes embebidos para compatibilidad con llama.cpp, Ollama y LM Studio, como tokenizer.ggml.pre=llama-bpe y penalty_repeat=1.0.
+Se trata de un transformer denso de unos 9.031 millones de parametros (aproximadamente 9B) con una ventana de contexto de 40.960 tokens, orientado al turco y al ingles. Su interes practico esta en que ofrece modelos de 9B con 40K de contexto en cuantizaciones que caben en GPUs de consumo (desde unos 4,66 GiB en IQ4_XS hasta unos 8,94 GiB en Q8_0) y con soporte de modo de pensamiento mediante etiquetas think.
 
-Su relevancia actual radica en cubrir un nicho poco atendido: modelos de razonamiento de 9B con buen rendimiento en turco y capacidad de tool calling (81,27% strict_json en modo thinking off), ademas de refuerzo especifico en dominio de ciberseguridad (CyberMetric-2000 con 74,75%). La licencia bilge-community-1.0 impone condiciones adicionales que conviene revisar antes de uso comercial.
+El repositorio ofrece seis cuantizaciones preparadas con imatrix calibrada en turco e ingles (BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M e IQ4_XS), un Modelfile para Ollama y configuraciones recomendadas para llama.cpp y LM Studio. Es relevante ahora por la escasa oferta de modelos de razonamiento bien afinados para turco, con conjuntos de datos de instruccion, matematicas, seguridad y tool calling especificamente turcos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer decoder-only) |
+| Arquitectura | Transformer denso (informacion detallada de capas y atencion no disponible) |
 | Parametros totales | 9.031.693.312 (~9B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 40.960 tokens |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M (recomendada), Q4_K_M, mas variantes FP8 y MLX 4-bit/8-bit publicadas aparte |
-| Idiomas soportados | turco (tr), ingles (en) |
-| Licencia | bilge-community-1.0 (other; ver bilge.gov.tr/license) |
-| Formato de pesos | GGUF (tambien safetensors/MLX/FP8 en repos hermanos) |
-
-| Fichero GGUF | Tamano | BPW | VRAM recomendada |
-|---|---:|---:|---|
-| BF16 | 16,83 GiB | - | 20 GB+ |
-| Q8_0 | 8,94 GiB | - | 12 GB+ |
-| Q6_K | 6,91 GiB | 6,56 | 10 GB+ |
-| Q5_K_M | 6,00 GiB | 5,70 | 8-12 GB |
-| Q4_K_M | 5,15 GiB | 4,89 | 8 GB |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (calibracion imatrix en turco/ingles) |
+| Idiomas soportados | Turco (tr) e ingles (en) |
+| Licencia | bilge-community-1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (cuantizaciones en el repo; tambien existen FP8, NVFP4 y MLX 4/8 bits en repos hermanos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es BILGEM-AI/Bilge-9B-base con arquitectura Qwen3ForCausalLM de 9.031 millones de parametros y 40.960 tokens de contexto. Sobre el se aplico el ajuste KTS-Bilge-9B-Reasoning (v3 Apex) y posteriormente la cuantizacion con llama.cpp b12977 usando un imatrix generado con 89 chunks de calibracion bilingue turco-ingles (perplejidad 5,7826 +- 0,09920), construido con texto de comprension lectora, matematicas, codigo, seguimiento de instrucciones, preguntas de opcion multiple y ejemplos de tool calling.
+La model card no detalla el numero de capas, el tipo de atencion ni la composicion exacta del dataset de preentrenamiento del modelo base. Se sabe que KTS-Bilge-9B-Reasoning es un ajuste sobre BILGEM-AI/Bilge-9B-base, del que hereda la arquitectura y el contexto de 40.960 tokens.
 
-El pipeline de fine-tuning emplea un conjunto amplio de datasets turcos: SFT conversacional (Marul-SFT-TR, turkish-chat-sft-v4, Turkce-Atlas-Instruct, turkish-reasoning-distilled-sft, Bilge-Turkish-CoT-50K), matematicas y razonamiento con cadenas de pensamiento (gsm8k_tr, DAPO-Math-14k-Turkish, turkish-mcq-rlvr), tool calling (ituperceptron y bilalabic), ciberseguridad (Trendyol Cybersecurity y Fenrir-v2.1) y ajuste por preferencias (turkhish-instruct-reasoning-dpo-3.4m, helpsteer3-tr). La combinacion de SFT y DPO junto con datos de razonamiento con CoT y RLVR sugiere un proceso en fases que refuerza la generacion de cadenas de razonamiento de forma explicita. La cuantizacion conserva tokenizacion llama-bpe y sampling repetido embebido para uso directo en llama.cpp, Ollama y LM Studio.
+El ajuste se realizo sobre un conjunto de datos predominantemente turco que combina SFT, razonamiento destilado, chain-of-thought, matematicas, tool calling, seguridad y preferencias: Marul-SFT-TR, turkish-chat-sft-v4, turkish-reasoning-distilled-sft, Bilge-Turkish-CoT-50K, Turkce-Atlas-Instruct, gsm8k_tr, ituperceptron/turkish-tool-calling, bilalabic/turkish-tool-calling, Trendyol-Cybersecurity-Instruction-Tuning, Cybersecurity-Dataset-Fenrir-v2.1, turkish-instruct-reasoning-dpo-3.4m, helpsteer3-tr, DAPO-Math-14k-Turkish y turkish-mcq-rlvr. La presencia de datasets de DPO, DAPO y RLVR indica etapas de optimizacion de preferencias y aprendizaje por refuerzo con recompensas verificables orientadas a matematicas y preguntas de opcion multiple.
+
+Las cuantizaciones GGUF se generaron con llama.cpp (build b12977) usando un fichero imatrix_tr.gguf de 10,77 MiB calibrado con 89 fragmentos de texto turco e ingles (comprension lectora, matematicas, codigo, seguimiento de instrucciones y tool calling), con c=512 y 45.509 tokens de calibracion. La model card no especifica si las cuantizaciones han sido verificadas contra el original mediante prueba de perplejidad; solo reporta la PPL de la calibracion (5,7826 +/- 0,09920).
 
 ## Capacidades
 
-- Generacion de texto bilingue turco-ingles de alta calidad con contexto largo (40.960 tokens).
-- Razonamiento explicito mediante etiquetas think con un modo thinking ON/OFF conmutable; con thinking activo mejora en GSM8K-TR (78,09% frente a 59,67% en 5-shot base) y ARC-Challenge-TR (77,39%).
-- Razonamiento matematico: GSM8K-TR y GSM8K-EN con CoT; apto para problemas de aritmetica multietapa.
-- Generacion de codigo con soporte de HumanEval (44,97% avg@4), orientado a Python pero sin datos especificos de otros lenguajes.
-- Tool calling / function calling con salida JSON estricta: 81,27% en Turkish Tool-Use Eval en modo thinking off (strict_json 95,27%), y 75,16% con thinking on.
-- Razonamiento de multiples pasos y agentes: combina tool calling y CoT, apropiado para flujos multi-turno con estado.
-- Conocimiento especializado en ciberseguridad: CyberMetric-2000 (74,75%) y Turkish Cyber Controls (34% global, 63% official_titles).
-- Seguridad de instrucciones y robustez conversacional: 22/22 en Apex UX, Safety & Neg-RAG sin fugas de identidad.
-- Modo conversacional con plantilla de chat compatible con endpoints Hub.
+- Generacion de texto y razonamiento en turco e ingles con modo de pensamiento opcional mediante etiquetas think.
+- Razonamiento paso a paso activable o desactivable (razonamiento "on/off" y control de esfuerzo en llama-server).
+- Tool calling y function calling, con datasets de entrenamiento especificos de tool calling en turco.
+- Seguimiento de instrucciones y conversacion multiturno.
+- Razonamiento matematico (entrenado con gsm8k_tr, DAPO-Math-14k-Turkish y MCQ con RLVR).
+- Conocimiento y clasificacion en seguridad y ciberseguridad (datasets Trendyol y Fenrir-v2.1).
+- Soporte de plantillas Jinja (flag --jinja en llama-server) y ejecucion directa en llama.cpp, Ollama y LM Studio.
 
 ## Casos de uso
 
-- Atencion al cliente en turco: el modelo gestiona conversaciones multi-turno con 40.960 tokens de contexto, ideal para historicos largos de tickets, historial de pedidos e instrucciones de politica de servicio. Su ajuste en SFT conversacional turco (Marul-SFT-TR, turkish-chat-sft-v4) reduce la tasa de respuestas incoherentes en turco.
-- Agentes de automatizacion con tool calling: su 95,27% strict_json con thinking off permite integrarlo como orquestador de funciones (consultas a API, creacion de registros, envio de correos) en pipelines donde la precision del esquema JSON es critica y la latencia importa.
-- Asistente de analisis de seguridad: con el ajuste en Trendyol Cybersecurity y Fenrir-v2.1 y su resultado de 74,75% en CyberMetric-2000, sirve como copiloto para clasificar alertas, sugerir comandos de mitigacion o responder preguntas sobre normativa de seguridad en turco.
-- Tutoria matematica paso a paso: en modo thinking activo alcanza 78,09% en GSM8K-TR; util para plataformas educativas que necesitan explicar el razonamiento en turco a estudiantes de secundaria.
-- Generacion de codigo asistida en IDEs: pese a su HumanEval moderado (44,97%), es adecuado para autocompletado y explicacion de fragmentos en turco cuando el usuario prefiere comentarios y documentacion en ese idioma.
-- Evaluacion automatica y generacion de examenes: el modelo puede redactar preguntas de opcion multiple, calibrar dificultad y justificar respuestas gracias a la ventana de 40K tokens para incluir el material de estudio completo.
-- Despliegue en portatiles: la variante Q4_K_M (5,15 GiB) cabe en GPUs consumer de 8 GB y funciona en Ollama/LM Studio, lo que permite asistentes locales privados con datos confidenciales en turco.
+- Asistente de atencion al cliente en turco: permite gestionar conversaciones multiturno con hasta 40.960 tokens de contexto, suficiente para arrastrar historiales largos o documentacion de producto, y con tool calling para consultar pedidos o sistemas internos.
+- Pipelines de codigo con herramientas: puede actuar como orquestador que decide que funcion invocar en un flujo de CI/CD o de automatizacion interna gracias a su entrenamiento especifico en tool calling turco, y su despliegue en llama-server con modo razonamiento ajustable.
+- Tutoria de matematicas en turco: entrenado con gsm8k_tr, DAPO-Math-14k-Turkish y MCQ con recompensa verificable, es adecuado para resolver y explicar problemas paso a paso en un entorno educativo local o autoalojado.
+- Clasificacion y asistencia en ciberseguridad: los datasets de instruccion en seguridad (Trendyol y Fenrir-v2.1) lo orientan a tareas de analisis de incidentes, triaje de alertas o explicacion de conceptos de seguridad, integrable en herramientas de SOC autogestionadas.
+- Despliegue local en portatiles o workstations de consumo: las cuantizaciones IQ4_XS (4,66 GiB) y Q4_K_M (5,15 GiB) permiten ejecutar el modelo en GPUs de 6-8 GB de VRAM con Ollama o LM Studio, util para prototipos y desarrollo sin conexion.
+- Analisis de documentos largos en turco: con 40K de contexto se pueden procesar informes, contratos o articulos extensos para resumen, extraccion de datos o preguntas sobre el contenido con cuantizaciones de calidad media (Q5_K_M o Q6_K).
 
 ## Benchmarks y rendimiento
 
-Resultados BF16 (protocolo estandarizado ipekbayrak/bilge-benchmark-audit, thinking off, greedy, repetition_penalty=1.0):
+La model card indica que se midieron resultados sobre el modelo BF16 de origen con el protocolo ipekbayrak/bilge-benchmark-audit (lm-eval + vLLM) con el modo de pensamiento desactivado, pero los valores concretos no aparecen en la informacion disponible.
 
-| Benchmark | Metrica | v3 Apex BF16 |
-|---|---|---:|
-| HellaSwag-TR | acc_norm (0-shot) | 64,74% |
-| TurkishMMLU | 0-shot / 5-shot | 41,44% / 48,44% |
-| Belebele-TR | 0-shot | 74,22% |
-| PIQA-TR | acc_norm (0-shot) | 73,07% |
-| ARC-TR | MC / acc_norm | 71,16% / 46,50% |
-| GSM8K-TR | 5-shot base strict / flex | 59,67% / 60,05% |
-| IFEval-TR | prompt / inst (strict) | 40,29% / 50,57% |
+| Benchmark | Resultado |
+|---|---|
+| Protocolo bilge-benchmark-audit (BF16, modo sin pensar) | Valores no disponibles en la informacion proporcionada |
 
-Resultados internos con thinking activo (vLLM, seed=42, rp=1.0, T=0,6, top_p=0,95, top_k=20, max_tokens=4096):
+Rendimiento de inferencia reportado en la model card (RTX 3090, metricas del propio autor para las cuantizaciones GGUF):
 
-| Benchmark | Modo | N | Aciertos | Resultado |
-|---|---|---:|---:|---:|
-| GSM8K-TR | thinking on | 1319 | 1030 | 78,09% |
-| ARC-Challenge-TR | thinking on | 1172 | 907 | 77,39% |
-| GSM8K-EN | thinking on | 1319 | 951 | 72,10% |
-| TurkishMMLU | thinking on | 900 | 480 | 53,33% |
-| HumanEval | thinking on (avg@4) | 164 | - | 44,97% |
-| Turkish Tool-Use Eval | thinking on | 785 | 590 | 75,16% (strict_json 80,95%) |
-| Turkish Tool-Use Eval | thinking off | 785 | 638 | 81,27% (strict_json 95,27%) |
-| CyberMetric-2000 | thinking off | 2000 | 1495 | 74,75% |
-| Turkish Cyber Controls | thinking off | 100 | 34 | 34,00% (official_titles 63%, annotated_tr 100%) |
-| Apex UX Safety Neg-RAG | hibrido | 22 | 22 | 100,00% |
-
-Throughput medido en RTX 3090 (según model card):
-
-| Cuantizacion | Velocidad (t/s) |
-|---|---:|
-| Q8_0 (thinking off / on) | 71,9 / 75,9 |
-| Q6_K (off) | 96,3 |
-| Q5_K_M (off) | 98,5 |
-| Q4_K_M (off / on) | 124,8 / 116,8 |
+| Cuantizacion | Tamano | VRAM recomendada | Velocidad (sin pensar) | Velocidad (con etiquetas think) |
+|---|---:|---|---|---|
+| BF16 | 16,83 GiB | 20 GB+ | no disponible | no disponible |
+| Q8_0 | 8,94 GiB | 12 GB+ | 71,9 t/s | 75,9 t/s |
+| Q6_K | 6,91 GiB | 10 GB+ | 96,3 t/s | no disponible |
+| Q5_K_M | 6,00 GiB | 8-12 GB | 98,5 t/s | no disponible |
+| Q4_K_M | 5,15 GiB | 8 GB | 124,8 t/s | 116,8 t/s |
+| IQ4_XS | 4,66 GiB | 6-8 GB | 138,5 t/s | 124,3 t/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M ~8 GB (5,15 GiB de pesos + cache KV), Q5_K_M 8-12 GB, Q6_K 10 GB+, Q8_0 12 GB+, BF16 20 GB+.
-- GPU recomendadas: RTX 3090 (valores medidos), RTX 4090, A10, L4, A100 40/80 GB, H100 para mayor throughput.
-- Cabe en GPU consumer: si, RTX 3060 12 GB, RTX 4070 12 GB, RTX 4080, RTX 4090 y cualquier GPU con 8 GB o mas usando Q4_K_M.
-- Opciones de despliegue: llama.cpp (b12977), Ollama, LM Studio, vLLM (para BF16 y variantes FP8), TGI (safetensors) y MLX en Apple Silicon (repos MLX 4-bit y 8-bit).
-- Latencia y throughput: 124,8 t/s en Q4_K_M y 71,9 t/s en Q8_0 con thinking off sobre RTX 3090; el modo thinking incrementa la latencia efectiva porque genera tokens internos antes de responder.
+- VRAM estimada: 20 GB o mas para BF16; 12 GB o mas para Q8_0; 10 GB o mas para Q6_K; 8-12 GB para Q5_K_M; 8 GB para Q4_K_M; 6-8 GB para IQ4_XS.
+- GPU recomendadas: RTX 3090 (referencia de las metricas publicadas), H100 o A100 para despliegues en servidor; el modelo cabe en GPUs de consumo como RTX 3080/4070 (10-12 GB) con Q6_K/Q8_0 o en GPUs de 6-8 GB con IQ4_XS/Q4_K_M.
+- Opciones de despliegue: llama.cpp (probado con build b12977, con flags --jinja, --reasoning y --reasoning-effort), Ollama (comando ollama run hf.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF:Q5_K_M), LM Studio (configuracion indicada por el autor) y endpoint compatible en el Hub.
+- Ajustes recomendados por el autor: repeat_penalty=1.0 (valores superiores como 1.0 producen degradacion del turco y de los bloques think), presence_penalty=0.5, temperature=0.6, top-p=0.95, top-k=20, min-p=0.05.
+- Throughput: medido en RTX 3090 para las cuantizaciones GGUF (ver tabla de la seccion anterior). Latencia y throughput en otras GPU no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Notas |
-|---|---|---|---|---|---|
-| KTS-Bilge-9B-Reasoning (v3 Apex) | 9B | 40.960 | bilge-community-1.0 | razonamiento turco-ingles, tool calling, ciberseguridad | foco turco |
-| Qwen3-8B | 8B | 32.768-40.960 (segun variante) | Apache 2.0 | generalista multilingue con thinking | referencia arquitectonica |
-| Llama 3.1 8B Instruct | 8B | 131.072 | Llama 3.1 Community | generalista | soporte turco menos especifico |
-| Gemma 2 9B IT | 9B | 8.192 | Gemma Terms | generalista | contexto corto |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---:|---|---|---|---|---|
+| KTS-Bilge-9B-Reasoning-GGUF | ~9B | 40.960 | tr, en | bilge-community-1.0 | GGUF (6 cuantizaciones) | Razonamiento y tool calling en turco; cuantizaciones imatrix tr/en |
+| BILGEM-AI/Bilge-9B-base | ~9B | no disponible | tr, en (segun autor) | no disponible | no disponible | Modelo base oficial TUBITAK BILGEM del que deriva |
+| KTS-Bilge-9B-Reasoning (BF16) | ~9B | 40.960 | tr, en | bilge-community-1.0 | safetensors/BF16 | Version no cuantizada del mismo autor |
 
-Datos comparativos detallados de rendimiento frente a estos modelos con protocolo equivalente: no disponibles en la informacion proporcionada. La ventaja especifica del modelo KTS-Bilge es su especializacion turca (Belebele-TR 74,22%, Turkish Tool-Use 81,27%), que no suele estar optimizada en modelos generalistas.
+No se han identificado en la informacion proporcionada otros modelos comparables de razonamiento en turco con cuantizaciones GGUF; los datos de rendimiento relativo frente a terceros no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- Licencia bilge-community-1.0: no es Apache ni MIT. Revisar condiciones de atribucion y uso comercial en bilge.gov.tr/license antes de integrarlo en produccion.
-- No es una publicacion oficial de TUBITAK / BILGEM; es una version comunitaria independiente de KTS.
-- Riesgo de alucinacion: como cualquier LLM 9B, en matematicas y hechos factuales turcos puede inventar; los 78% en GSM8K-TR son consistentes con error ~22%.
-- TurkishMMLU 41,44% (0-shot) indica conocimiento general limitado; no recomendado como fuente de consulta factual sin verificacion.
-- Modo thinking con cierre incompleto de etiqueta think: la model card advierte de casos sin cierre; conviene validar en produccion que la etiqueta finalice correctamente.
-- HumanEval 44,97%: no apto como generador de codigo autonomo en contexto profesional; usar como asistencia con revision humana.
-- Turkish Cyber Controls 34%: rendimiento bajo en controles de ciberseguridad; no usar como unico filtro en politicas de seguridad.
-- Contexto largo (40.960) nominal: en la practica el modelo puede degradarse en tareas de recuperacion de informacion mas alla de 16-32K; evaluar con datos propios.
-- Solo turco e ingles; no se han publicado datos para otros idiomas.
-- La cuantizacion Q4_K_M introduce degradacion respecto a BF16 en turco aglutinante; la model card recomienda Q5_K_M para mejor calidad morfologica.
-- Los benchmarks internos usan protocolo distinto al estandarizado y no son directamente comparables con la primera tabla.
-- El modelo no tiene vision ni audio; solo texto.
+- Sesgos y calidad del turco: el modelo se entrena con colecciones de datos turcos de terceros cuyo sesgo o calidad no se documenta; no hay analisis de sesgo publicado.
+- Alucinacion y modo razonamiento: el autor recomienda repeat_penalty=1.0; valores superiores provocan degradacion en los bloques think y en las terminaciones morfologicas del turco. No se aportan pruebas de PPL del GGUF frente al BF16.
+- Contexto: 40.960 tokens anunciados, pero los parametros de ejemplo usan -c 8192 en llama-server; la calidad en ventanas largas no esta documentada.
+- Idiomas: solo turco e ingles; el rendimiento en idiomas adicionales, incluido el espanol, no esta medido.
+- Licencia: bilge-community-1.0 (marcada como "other"). Es necesario revisar el enlace de licencia (https://bilge.gov.tr/license) antes de usarlo en produccion o comercialmente; las condiciones exactas no se detallan en la informacion disponible.
+- Advertencia institucional: el autor aclara que no es una publicacion oficial de TUBITAK/BILGEM.
+- Metricas: los benchmarks de calidad (bilge-benchmark-audit) se anuncian sin valores publicados, por lo que la comparativa con otros modelos queda pendiente.
+- Tool calling: aunque esta entrenado en datasets de llamada a herramientas turcos, no se documentan tasas de exito ni pruebas enllamadores concretos.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF
+- Repo GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF
 - Modelo BF16: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning
 - Version FP8: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-FP8
-- MLX 4-bit: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-4bit
-- MLX 8-bit: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-8bit
-- Version Sohbet: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet-GGUF
-- Version archivada v1: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF/tree/v1
-- Modelo base BILGEM: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Cuaderno Colab: https://colab.research.google.com/gist/alperktt/73b535507abbc667cf8b9df4f0523bbf/KTS_Bilge_9B_Reasoning_Colab.ipynb
+- Version NVFP4: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-NVFP4
+- Version MLX 8-bit: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-8bit
+- Version MLX 4-bit: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-4bit
+- Archivo v1: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF/tree/v1
+- Modelo base oficial: https://huggingface.co/BILGEM-AI/Bilge-9B-base
 - Licencia: https://bilge.gov.tr/license
-- Benchmark audit (referencia externa): ipekbayrak/bilge-benchmark-audit
+- Notebook Colab: https://colab.research.google.com/gist/alperktt/73b535507abbc667cf8b9df4f0523bbf/KTS_Bilge_9B_Reasoning_Colab.ipynb
+- Repositorio de auditoria de benchmarks citado: https://github.com/ipekbayrak/bilge-benchmark-audit

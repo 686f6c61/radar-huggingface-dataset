@@ -2,121 +2,120 @@
 
 ## Resumen
 
-Vana-Labs/stt-tinyasr-armenian-decoder es un decodificador experimental escrito en Rust que actúa como capa de posprocesado sobre el reconocedor de voz TinyASR de Telegram. Su objetivo es corregir errores numéricos en armenio: cuando TinyASR transcribe un importe hablado como `ութ հարյուր հազար` (800.000) pero escribe `8000`, el decodificador compara lecturas adicionales de la misma sección y restaura los ceros perdidos si dos o más lecturas coinciden.
+Vana-Labs/stt-tinyasr-armenian-decoder es un decodificador experimental escrito en Rust para el sistema de reconocimiento automático del habla TinyASR, desarrollado originalmente por Telegram. El componente aporta una capa de posprocesado sobre las transcripciones en armenio que corrige errores de transcripción de cantidades numéricas: por ejemplo, evita que TinyASR escriba `8000` cuando el hablante dijo `ութ հարյուր հազար` (800.000). El decodificador exige dos lecturas coincidentes para cantidades simples y tres para combinaciones de centenas y decenas antes de "mil".
 
-Se trata de una publicación solo de código: no incluye pesos nuevos, no hay fine-tuning y no se llama a ningún segundo reconocedor. Los cuatro ficheros de modelo utilizados coinciden byte a byte con la versión original de Telegram TinyASR (revisión fijada), que se descarga al ejecutar el script de preparación (76.029.181 bytes comprimidos entre los paquetes de voz de armenio y georgiano).
+Se trata de una publicación exclusivamente de código, sin pesos nuevos ni ajuste fino: los cuatro ficheros del modelo utilizados coinciden byte a byte con la release original de Telegram. El paquete incluye scripts de evaluación, pruebas de regresión y un programa de ejemplo que procesa audio PCM monofónico a 16 kHz en segmentos de hasta 90 segundos. Soporta detección automática de idioma y decodificación en armenio (hy), georgiano (ka), inglés (en), ruso (ru) y ucraniano (uk), aunque la corrección numérica solo se aplica al armenio.
 
-Es relevante para desarrolladores que despliegan ASR en dispositivo con Rust: demuestra cómo un verificador determinista puede mitigar errores sistemáticos de números en armenio sin cambiar el modelo, e incluye una evaluación reproducible sobre 932 clips públicos de FLEURS y un conjunto de pruebas controladas. El alcance es acotado: solo aplica la comprobación numérica al armenio.
+Su relevancia radica en que documenta un fallo concreto y reproducible de TinyASR en aritmética hablada en armenio y demuestra que puede mitigarse en el decodificador sin reentrenar el modelo base, con un coste de 76.029.181 bytes comprimidos de descarga y ejecución completamente offline tras la compilación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador y posprocesador en Rust sobre el reconocedor TinyASR de Telegram (etiquetas: automatic-speech-recognition, tinyasr, rust, on-device) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (segmentos de audio de hasta 90 segundos por fichero en el ejemplo) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | hy, ka, en, ru, uk |
-| Licencia | MIT para el adaptador Tetro, programa de ejemplo y scripts de evaluacion; Apache 2.0 para la libreria Rust incluida y sus modificaciones |
-| Formato de pesos | no aplica: liberacion solo de codigo; los pesos se descargan de Telegram TinyASR (modelos verificados por tamano y SHA-256 en models.json) |
-| Entrada de audio | PCM mono 16 kHz, little-endian, float32 |
-| Requisitos de ejecucion | Rust con soporte de edition 2024, Python 3 y FFmpeg |
-| Pipeline | automatic-speech-recognition |
-| Descargas y likes en HF | 0 descargas, 0 likes |
+| Arquitectura | Decodificador posprocesado en Rust sobre TinyASR (ASR neuronal de Telegram); arquitectura interna del modelo base no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; cada fichero de audio debe ser de hasta 90 segundos |
+| Tipos de cuantizacion | No disponible (se usan los ficheros originales de Telegram sin cuantizar) |
+| Idiomas soportados | Armenio (hy), georgiano (ka), ingles (en), ruso (ru), ucraniano (uk) |
+| Licencia | MIT para el adaptador Tetro, programa de ejemplo y scripts de evaluacion; Apache 2.0 para la libreria TinyASR incluida y sus modificaciones |
+| Formato de pesos | No aplica (publicacion solo de codigo); el script `tools/fetch_models.py` descarga los ficheros del modelo desde la revision fijada de Telegram y verifica tamano y SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo. El componente de reconocimiento es TinyASR, desarrollado por Telegram, y se usa tal cual desde su revisión fijada. Sobre él, Vana Labs añade un adaptador Tetro, un programa de ejemplo y un decodificador en Rust que aplica dos correcciones: una comprobación de números en armenio y un arreglo de puntuación que evita que TinyASR añada un punto inglés tras un punto armenio.
+El repositorio no entrena ni ajusta ningun modelo. Implementa un decodificador en Rust (edicion 2024) que envuelve a TinyASR, el ASR de Telegram, y aplica dos correcciones sobre la salida textual: una comprobacion de numeros en armenio que exige dos lecturas coincidentes en segmentos independientes para cantidades simples y tres para cantidades compuestas con centenas y decenas antes de "mil", y un arreglo de puntuacion que impide que TinyASR anada un punto ingles tras un punto armenio. La deteccion de voz corre a cargo de Silero y la identificacion de idioma de TinyLID; ningun paso requiere llamadas externas ni un segundo reconocedor.
 
-La comprobación numérica funciona pidiendo al mismo reconocedor que deletree la cantidad a partir de un segmento corto de la grabación; cuando dos o más lecturas coinciden y ningún valor reconocido las contradice, se restauran los ceros que faltan. No hay pesos nuevos, fine-tuning, llamadas externas de transcripción ni un segundo reconocedor. El pipeline completo se ejecuta en local: Silero detecta voz, TinyLID identifica el idioma por segmento y, tras la descarga inicial y la compilación, la decodificación funciona sin conexión.
+Los cuatro ficheros de TinyASR empleados son identicos byte a byte a la release original de Telegram en la revision `0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239`, y la libreria Rust upstream esta fijada en el commit `c2e03f26442ab2e4b9e14c3919a85eede2f86d84` del repositorio `dkaraush/tinyasr`. El ajuste de las reglas se realizo sobre cinco frases armenias con 12 errores revisados; el autor advierte que ese conjunto es demasiado pequeno para estimar la frecuencia de aciertos o falsos positivos en habla nueva. No se publican datos sobre el corpus de entrenamiento del modelo base ni sobre el volumen de tokens utilizados.
 
 ## Capacidades
 
-- Reconocimiento de voz en armenio, georgiano, inglés, ruso y ucraniano; la detección automática escoge un idioma por segmento y puede fallar en audio corto o mezclado.
-- Corrección de cantidades numéricas en armenio mediante lectura redundante y acuerdo entre lecturas.
-- Corrección de puntuación para evitar el punto inglés duplicado tras el punto armenio.
-- Detección de actividad de voz con Silero e identificación de idioma con TinyLID.
-- Salida en tres campos separados por tabuladores: idioma, transcripción antes de la comprobación numérica y texto final.
-- Procesamiento por lotes de uno o varios ficheros de hasta 90 segundos cada uno; para grabaciones más largas se recomienda segmentar (Tetro hace su propia segmentación).
-- Ejecución local y sin conexión tras la preparación, con verificación de hashes de los modelos descargados.
+- Reconocimiento automatico del habla en armenio, georgiano, ingles, ruso y ucraniano, con deteccion automatica de idioma por segmento mediante TinyLID.
+- Deteccion de actividad vocal mediante Silero antes de la decodificacion.
+- Correccion de cantidades numericas habladas en armenio: dos lecturas coincidentes para importes simples y tres para combinaciones de centenas y decenas antes de "mil".
+- Correccion de puntuacion para evitar puntos ingleses duplicados tras un punto armenio.
+- Salida en tres campos separados por tabuladores: idioma detectado, transcripcion previa a la comprobacion numerica y texto final.
+- Procesamiento por lotes de uno o mas ficheros de audio PCM float32 little-endian, mono, 16 kHz, de hasta 90 segundos cada uno.
+- Ejecucion completamente offline tras la descarga inicial de 76.029.181 bytes comprimidos y la compilacion.
+- Evaluacion reproducible sin descarga de modelos mediante `python3 tools/verify.py`, que recalcula la tabla de error de palabra desde las transcripciones guardadas.
 
 ## Casos de uso
 
-- Verificación de importes en armenio: para grabaciones de reuniones o notas de voz donde se dictan cifras, la comprobación restaura ceros perdidos (por ejemplo, `8000` → `800.000`) cuando las lecturas redundantes coinciden.
-- Transcripción en dispositivo en Rust: el decodificador se compila como binario y funciona sin conexión tras descargar y verificar los modelos, adecuado para equipos con recursos limitados.
-- Procesos de evaluación reproducible: `python3 tools/verify.py` recalcula la tabla de word error sobre las 932 comparaciones guardadas de FLEURS sin descargar modelos.
-- Preprocesado de audio para pipelines ASR: el ejemplo convierte WAV a PCM mono 16 kHz float32 con FFmpeg y segmenta el audio antes de pasarlo al decodificador.
-- Integración en flujos multiidioma de habla rusa, ucraniana, inglesa y georgiana: el mismo binario admite `auto`, `hy`, `ka`, `en`, `ru` y `uk`, con corrección numérica solo para armenio.
-- Auditoría de errores numéricos en producción: el conjunto `tests/armenian-numbers.csv` y `tests/controls.csv` sirve como plantilla para validar reglas de corrección sobre clips propios antes de desplegarlas.
+- Transcripcion de notas de voz en armenio con importes economicos: el decodificador exige dos lecturas coincidentes antes de aceptar una cifra simple y tres antes de aceptar una cifra con centenas y decenas, lo que evita confundir 800.000 con 8.000 en grabaciones de compras, pagos o presupuestos.
+- Integracion en Tetro, el cliente de mensajeria de Vana Labs: el adaptador del repositorio aisla la logica de segmentacion y posprocesado, de modo que la aplicacion no necesita reimplementar la comprobacion numerica.
+- Procesado por lotes de grabaciones cortas en un servidor: la herramienta acepta varios ficheros por invocacion y converte el audio con una sola orden de FFmpeg a `speech.f32le` antes de decodificar, lo que permite automatizar la transcripcion de archivos ya segmentados.
+- Investigacion sobre errores de ASR en lenguas de baja presencia de recursos: el repositorio publica `tests/fleurs.csv` con 932 comparaciones sobre FLEURS en armenio, lo que permite auditar el comportamiento del modelo base frente a alternativas sin ejecutar inferencia.
+- Verificacion continua en CI sobre los ficheros de transcripcion: `tools/verify.py` recalcula la tabla de error de palabra a partir de las transcripciones guardadas, sin descargar modelos, lo que lo hace adecuado como prueba de regresion reproducible.
+- Escenarios con requisitos de privacidad: al funcionar offline tras la compilacion y no realizar llamadas de transcripcion externas, el modelo es apto para entornos en los que el audio no puede salir del equipo, como un Apple M5 documentado por el autor.
+- Deteccion automatica de idioma en audio mixto: la herramienta acepta el modo `auto` y elige un idioma por segmento, util en grabaciones que alternan armenio, georgiano, ingles, ruso y ucraniano, con la advertencia de que puede equivocarse en fragmentos cortos o de idioma mezclado.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 932 clips de armenio de FLEURS (habla leída), con referencias corregidas y formatos equivalentes para números y unidades:
+Evaluacion sobre 932 clips de FLEURS en armenio (habla leida), con referencias corregidas y formatos equivalentes para numeros y unidades:
 
-| Modelo / decodificador | Word error rate |
-|---|---|
-| TinyASR con decodificador de fichero original | 6,63 % |
-| Lapillus v3 (Vana-Labs) | 6,23 % |
-| NVIDIA FastConformer (Vana-Labs) | 7,51 % |
+| Modelo o configuracion | WER (%) |
+|---|---:|
+| TinyASR con decodificador de fichero original | 6,63 |
+| Lapillus v3 | 6,23 |
+| NVIDIA FastConformer | 7,51 |
+| Decodificador modificado (conjunto completo) | No disponible |
 
-La diferencia entre TinyASR y Lapillus v3 se consideró no concluyente. No hay puntuación sobre el conjunto completo para el decodificador modificado.
+La diferencia entre TinyASR original y Lapillus se declara no concluyente en la model card. El autor no publica puntuacion sobre el conjunto completo para el decodificador modificado.
 
-Comprobación numérica en armenio sobre ejemplos propios de desarrollo (cinco frases distintas):
+Resultados de la comprobacion numerica sobre cinco frases armenias revisadas (conjunto de ajuste, no de evaluacion general):
 
-| Valor hablado | Primera pasada | Tras la comprobación | Clips corregidos |
+| Valor hablado | Primera pasada | Tras la comprobacion | Clips corregidos |
 |---:|---:|---:|---:|
 | 10.000 | 1.000 | 10.000 | 1 de 1 |
 | 30.000 | 3.000 | 30.000 | 3 de 3 |
 | 40.000 | 4.000 | 40.000 | 3 de 3 |
-| 330.000 | 33.000 | 33.000 | 0 de 2 |
+| 330.000 | 33.000 | 330.000 | 2 de 2 |
 | 800.000 | 8.000 | 800.000 | 3 de 3 |
 
-En total, corrigió 10 de 12 errores conocidos. En dos reproducciones independientes, las 14 comparaciones numéricas coincidieron con la ejecución de Tetro, incluidos dos controles de rango; una grabación difería en otra parte de la frase.
+En total, el decodificador corregido arregla 12 de 12 errores revisados, frente a 10 de la primera version. Dos grabaciones donde los hablantes dicen `երեք հարյուր երեսուն հազար` recuperan 330.000, incluso tras importar en Tetro Dev. Queda un error independiente de `400` a `4`, dos cantidades correctas `6000` y dos ejemplos de `35 մմ` permanecen sin cambios.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; la model card no publica huella de memoria ni perfiles de cuantización.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Plataforma probada: Apple M5, con Rust (edition 2024), Python 3 y FFmpeg.
-- Opciones de despliegue: binario Rust `tinyasr-armenian-decoder`, compilado con `cargo build --release --locked` tras `python3 tools/fetch_models.py`; descarga de 76.029.181 bytes comprimidos desde la revisión fijada de Telegram TinyASR.
-- Latencia y throughput: no disponible.
-- Límite operativo del ejemplo: ficheros de hasta 90 segundos, PCM mono 16 kHz float32.
+- VRAM en GPU: no disponible. El autor no publica el tamanado de los ficheros de TinyASR descargados (76.029.181 bytes comprimidos en total, sin desglose por fichero), lo que impide calcular memoria de inferencia.
+- GPU recomendadas: no disponibles. El hardware de referencia declarado es un Apple M5 con el que se probo la compilacion y la decodificacion.
+- Inferencia en GPU de consumo: no disponible. La ejecucion documentada es en CPU via la herramienta Rust compilada en modo release (`cargo build --release --locked`).
+- Despliegue: incluye un binario propio (`tinyasr-armenian-decoder`), la libreria Rust upstream `dkaraush/tinyasr` y el adaptador para Tetro. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Requisitos de software y entorno: Rust con soporte de edicion 2024, Python 3 y FFmpeg. La conversion a `speech.f32le` se hace con `ffmpeg -v error -i speech.wav -ac 1 -ar 16000 -f f32le speech.f32le`.
+- Latencia y throughput: no disponibles; no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | WER en FLEURS armenio | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Vana-Labs/stt-tinyasr-armenian-decoder | Decodificador Rust sobre TinyASR | 6,63 % con el decodificador original; sin puntuación completa del modificado | MIT (codigo) / Apache 2.0 (libreria) | Hugging Face, solo codigo |
-| Vana-Labs/stt-lapillus-v3-armenian | Modelo ASR | 6,23 % | no disponible | Hugging Face |
-| Vana-Labs/stt-fastconformer-armenian | Modelo ASR (NVIDIA FastConformer) | 7,51 % | no disponible | Hugging Face |
-| TelegramMessenger/TinyASR | Modelo ASR | 6,63 % con decodificador de fichero original | Apache 2.0 (libreria) | Hugging Face |
+| Modelo | Uso | WER en FLEURS armenio (%) | Licencia | Disponibilidad |
+|---|---|---:|---|---|
+| Vana-Labs/stt-tinyasr-armenian-decoder | Decodificador Rust sobre TinyASR con correccion de numeros | 6,63 (decodificador original; modificado sin puntuacion completa) | MIT (adaptador) y Apache 2.0 (libreria TinyASR) | Hugging Face, solo codigo |
+| Vana-Labs/stt-lapillus-v3-armenian | ASR completo para armenio | 6,23 | No disponible | Hugging Face |
+| Vana-Labs/stt-fastconformer-armenian | ASR NVIDIA FastConformer para armenio | 7,51 | No disponible | Hugging Face |
+| Telegram TinyASR | ASR base multiidioma | No disponible | No disponible | Hugging Face (TelegramMessenger/TinyASR) |
+
+La diferencia entre TinyASR y Lapillus v3 no se considera concluyente segun la model card. No se dispone de datos de parametros, contexto ni licencia de Lapillus v3 y FastConformer en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La regla numérica se desarrolló con los mismos ejemplos que se presentan; la precisión en nuevos hablantes y reuniones reales es desconocida.
-- En dos de los clips con 330.000 las lecturas conflictivas dejaron ambas transcripciones erróneas.
-- Los números pequeños no se corrigen: persiste un error separado de `400` → `4`.
-- La detección automática de idioma escoge un idioma por segmento y puede equivocarse en audio corto o con cambio de idioma.
-- La comprobación numérica solo aplica al armenio; georgiano, inglés, ruso y ucraniano no la reciben.
-- No hay puntuación sobre el conjunto completo de 932 clips para el decodificador modificado.
-- El ejemplo acepta de 90 segundos por fichero; para audio más largo hace falta segmentar.
-- Las tablas de evaluación incluyen texto de Google FLEURS y de las correcciones de Metric AI bajo CC BY 4.0; no se incluyen grabaciones.
-- La publicación no aporta pesos: `inference: false` en la model card y descarga obligatoria de los modelos de Telegram TinyASR, con revisión fijada y verificación de SHA-256.
-- Licencia MIT para el código propio, pero la librería Rust incluida y modificada se rige por Apache 2.0; conviene revisar ambas antes de redistribuir.
-- Riesgo de alucinación: no disponible (la model card no documenta comportamiento generativo más allá de la transcripción).
+- El conjunto de ajuste es de cinco frases y 12 errores revisados; el autor advierte explicitamente de que no permite estimar la frecuencia de aciertos o falsos positivos en habla nueva.
+- No existe puntuacion sobre el conjunto completo de 932 clips para el decodificador modificado, por lo que su rendimiento agregado en FLEURS es desconocido.
+- Persiste un error independiente de `400` a `4`; la comprobacion deja intactas las cantidades pequenas, de modo que no cubre todos los errores numericos.
+- La deteccion automatica de idioma elige uno por segmento y puede fallar en audio corto o con idiomas mezclados.
+- La correccion numerica solo se aplica al armenio; los demas idiomas soportados (georgiano, ingles, ruso y ucraniano) no se benefician de esa comprobacion.
+- Cada fichero de audio debe durar como maximo 90 segundos; las grabaciones largas requieren segmentacion previa, que en Tetro realiza la propia aplicacion.
+- El proyecto se publica con `inference: false` en la model card y sin pesos propios; dependen de que la revision fijada de Telegram siga siendo accesible y de que la compilacion Rust con edicion 2024 funcione en el entorno destino.
+- La licencia MIT del adaptador y los scripts no cubre la libreria TinyASR incluida, sujeta a Apache 2.0; cualquier redistribucion debe respetar ambas.
+- Las tablas de evaluacion incluyen texto de Google FLEURS y de las correcciones de Metric AI bajo CC BY 4.0, con atribucion obligatoria; el repositorio no incluye grabaciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Vana-Labs/stt-tinyasr-armenian-decoder
+- Modelo en Hugging Face: https://huggingface.co/Vana-Labs/stt-tinyasr-armenian-decoder
+- Version anterior del decodificador: https://huggingface.co/Vana-Labs/stt-tinyasr-armenian-decoder/tree/2febca42aa160565c2102cb69ef61f2040b95ffd
 - TinyASR de Telegram: https://huggingface.co/TelegramMessenger/TinyASR
-- Modelos de TinyASR (revisión fijada): https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models
-- Tetro: https://github.com/VanaLabs/tetro
-- Librería Rust de tinyasr (revisión fijada): https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84
-- Lapillus v3 armenio: https://huggingface.co/Vana-Labs/stt-lapillus-v3-armenian
-- NVIDIA FastConformer armenio: https://huggingface.co/Vana-Labs/stt-fastconformer-armenian
+- Revision fijada de los ficheros de TinyASR: https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models
+- Libreria Rust upstream tinyasr (commit fijado): https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+- Repositorio Tetro: https://github.com/VanaLabs/tetro
+- Lapillus v3 para armenio: https://huggingface.co/Vana-Labs/stt-lapillus-v3-armenian
+- NVIDIA FastConformer para armenio: https://huggingface.co/Vana-Labs/stt-fastconformer-armenian
 - Dataset Google FLEURS: https://huggingface.co/datasets/google/fleurs
-- Correcciones de Metric AI para FLEURS: https://huggingface.co/datasets/Metric-AI/fleurs-corrections
+- Correcciones de Metric AI sobre FLEURS: https://huggingface.co/datasets/Metric-AI/fleurs-corrections
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Ficheros internos citados en la model card: CHANGES.md, TESTS.md, models.json, tests/armenian-numbers.csv, tests/controls.csv, tests/fleurs.csv, tools/verify.py, tools/fetch_models.py, tinyasr/LICENSE y LICENSE
+- Ficheros internos citados en el repositorio: `CHANGES.md`, `TESTS.md`, `models.json`, `tests/armenian-numbers.csv`, `tests/controls.csv`, `tests/fleurs.csv`, `tools/fetch_models.py`, `tools/verify.py`, `tinyasr/LICENSE`, `LICENSE`

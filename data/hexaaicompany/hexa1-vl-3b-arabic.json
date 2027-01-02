@@ -5,7 +5,7 @@
   "author": "HexaAiCompany",
   "url": "https://huggingface.co/HexaAiCompany/Hexa1-VL-3B-Arabic",
   "created_at": "2026-12-31T11:09:01.000Z",
-  "updated_at": "2026-12-31T11:09:30.000Z",
+  "updated_at": "2027-01-01T19:43:07.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Hexa-Company/Hexa1-VL-3B-Arabic",
+  "renamed_at": "2027-01-02T04:06:07.064Z",
   "benchmarks": [],
   "sources": []
 }

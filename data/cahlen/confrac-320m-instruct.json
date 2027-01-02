@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "cahlen/confrac-320m-instruct",
+  "slug": "cahlen-confrac-320m-instruct",
+  "author": "cahlen",
+  "url": "https://huggingface.co/cahlen/confrac-320m-instruct",
+  "created_at": "2027-01-02T01:20:53.000Z",
+  "updated_at": "2027-01-02T02:37:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "code",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "confrac",
+    "text-generation",
+    "code",
+    "python",
+    "continued-fractions",
+    "transfer-operator",
+    "rlvr",
+    "grpo",
+    "model-soup",
+    "small-language-model",
+    "single-gpu",
+    "apache-2.0",
+    "custom_code",
+    "en",
+    "dataset:cahlen/confrac-distill-verified-v12",
+    "base_model:cahlen/confrac-320m-base",
+    "base_model:finetune:cahlen/confrac-320m-base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 247728258,
+  "parameters_human": "247.7M",
+  "storage_bytes": 1691525473,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "cahlen/confrac-320m-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval (164 problems, Greedy pass@1)",
+      "metric": "pass@1 (R=3, 56 eff. layers)",
+      "value": 28.66
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval (164 problems, Greedy pass@1)",
+      "metric": "pass@1 (R=2, 38 eff. layers)",
+      "value": 28.05
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval (164 problems, Greedy pass@1)",
+      "metric": "Syntax Error Rate (R=3)",
+      "value": 1.83
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "MBPP Sanitized (257 problems, Greedy pass@1)",
+      "metric": "pass@1 (R=2, 38 eff. layers)",
+      "value": 48.25
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "MBPP Sanitized (257 problems, Greedy pass@1)",
+      "metric": "pass@1 (R=3, 56 eff. layers)",
+      "value": 45.91
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "MBPP Sanitized (257 problems, Greedy pass@1)",
+      "metric": "Syntax Error Rate (R=2)",
+      "value": 0.39
+    }
+  ],
+  "sources": []
+}

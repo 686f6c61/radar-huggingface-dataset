@@ -2,115 +2,116 @@
 
 ## Resumen
 
-`keptn/hy4.1-flash-ktq` es un conjunto de contenedores cuantizados KTQ-v1 (Knapsack Trellis Quant) generados por el usuario keptn a partir del modelo multimodal `tencent/Hy4.1-flash` (`HYV4FlashForConditionalGeneration`). La cuantización esta pensada para el runtime Radiance 2.14.0+ mediante los plugins `radiance-ktq`, con soporte especifico para GPUs AMD RDNA 4 (`gfx1201`) y decodificacion especulativa.
+hy4.1-flash-ktq (KTQ-v1) es una cuantización mixta de precisión del modelo multimodal tencent/Hy4.1-flash, publicada por el proyecto KTQuant (usuario keptn) y empaquetada para el runtime Radiance en GPUs AMD RDNA 4 (gfx1201). El modelo base es un MoE multimodal de tipo image-text-to-text con torre de visión SigLIP2, y esta versión lo redistribuye en contenedores `.rad` de tres niveles (`m620`, `m540`, `m480`) pensados para ejecutarse en configuraciones TP4 de 4x 32 GiB VRAM con contexto de 131K tokens.
 
-El modelo base es un MoE multimodal con 42 capas y 512 expertos enrutados por capa, torre de vision SigLIP2 en BF16, una tabla Engram `ktq_eblock` sin perdida de 81,15 GiB que se sirve desde disco o RAM de host sin ocupar VRAM y un borrador DFly2.1 de 5 capas. Se distribuyen tres variantes de tamano denominadas m620, m540 y m480, con tamanos totales en disco entre 172,521 y 194,525 GiB y tamanos sin Engram (el que determina la VRAM real) de 91,37 a 113,38 GiB.
+El problema que resuelve es la imposibilidad de cargar el modelo original en hardware de consumo o de gama profesional: la referencia BF16 ocupa 373.43 GiB en disco y 292.28 GiB en VRAM, mientras que el tier más agresivo (`m480`) reduce el uso a 91.37 GiB de VRAM / 172.52 GiB de disco. Además incorpora un tablero Engram `ktq_eblock` sin pérdida de 81.15 GiB servido desde disco o RAM de host (0 VRAM), un drafter especulativo DFly2.1 de 5 capas y plugins multi-cohort que, según el autor, aún están en desarrollo y testing.
 
-La relevancia actual es experimental: se trata de una vista previa temprana que requiere soporte multi-cohorte con router sigmoide en `radiance-ktq` (PR #711, version `ktq-2.14.0-r0.7.18+`), aun no finalizado en todo el hardware y las configuraciones de ejecucion. El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la ficha, y no se declare disponibilidad para GPUs de NVIDIA ni para runtimes distintos de Radiance.
+Es relevante ahora porque abre la inferencia de un MoE multimodal grande a estaciones AMD RDNA 4 con TP4, algo que hasta hace poco solo estaba cubierto por ecosistemas CUDA, y porque permite elevar el contexto a 131K tokens con KV en BF16 usando cuantización de 1/8 de bit-por-peso en pasos fraccionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (`HYV4FlashForConditionalGeneration`), 42 capas, LatentMoE con 512 expertos por capa, torre de vision SigLIP2 (BF16) y borrador especulativo DFly2.1 de 5 capas |
+| Arquitectura | MoE multimodal con torre de visión SigLIP2 (BFL de BF16 preservado); trunk denso y expertos enrutados cuantizados en KTQ-v1 (cub + mad) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion; las pruebas de despliegue mencionan `131K`/`131K+` de KV en BF16 |
-| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant): trunk denso calibrado `cub K8.0`, expertos en cohortes hibridas `cub` (K >= 4.500) y `mad` (K <= 4.375), tablas Engram sin perdida (`ktq_eblock`) y pesos KV en BF16 |
+| Longitud de contexto | 131072 tokens (131K BF16 KV en tieres m620/m540; 131K+ en m480) |
+| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant, pasos fraccionales de 1/8 bpw), cub K8.0 en trunk denso, cub + mad en expertos enrutados, cub K7.0 en drafter especulativo; Engram `ktq_eblock` sin pérdida (lossless) |
 | Idiomas soportados | no disponible |
-| Licencia | `other` (propietaria/definida por el autor, no especificada) |
-| Formato de pesos | contenedores `.rad` (formato Radiance) |
+| Licencia | other |
+| Formato de pesos | `.rad` (contenedores Radiance); repo de 589.6 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura hereda el diseno del modelo base: un transformer multimodal de 42 capas con capas LatentMoE de 512 expertos enrutados y una torre de vision SigLIP2 que se mantiene intacta en BF16 en todos los contenedores. Ademas, el autor conserva un borrador especulativo DFly2.1 de 5 capas calibrado con `cub K7.0` y una tabla Engram `ktq_eblock` sin perdida de 81,15 GiB, que se sirve desde disco o desde RAM de host con 0 VRAM ocupada.
+El modelo base Hy4.1-flash es un transformer multimodal MoE con pipeline image-text-to-text. La versión KTQ-v1 conserva íntegra la torre de visión SigLIP2 en BF16, la tabla Engram `ktq_eblock` (81.15 GiB, sin pérdida, con 0 VRAM), y ciertas capas críticas en BF16 (`blk.0`, `output.weight`, `attn_kv_a`, `attn_kv_b`, `ffn_latent_out`). Las capas densas del trunk se calibran a `cub K8.0` (sin pesos `a8g128` pre-horneados). Los expertos enrutados usan una combinación balanceada multi-cohort de `cub` + `mad`, con refit de `down_proj` mediante Coupled-SwiGLU.
 
-La cuantizacion Wave 3 aplica decisiones diferenciadas por componente. Las pesos de `blk.0`, `output.weight`, `attn_kv_a`, `attn_kv_b` y `ffn_latent_out` se mantienen en BF16 puro, mientras que el trunk denso de `blk.1..41` usa `cub K8.0` calibrado con activaciones `ktq.act.*=f16`. Cada capa divide sus 512 expertos en tres cohortes con tasas en pasos de 1/8, repartiendo `cub` y `mad` con un suelo de especialista uniforme del 50% y un 50% de ponderacion por energia de enrutamiento con amortiguacion de raiz cuadrada. La calibracion empleo 2,38M de tokens sin solapamiento con la evaluacion, incluido un 12,05% de muestras reales de SigLIP2 en BF16, y cubre los 20.992 expertos enrutados con un minimo de 267 impactos. Como post-proceso, se reajustaron los `T_d` mediante regresion ridge de etapa 2 acoplada a SwiGLU con clamps (`limit = 10.0`) y validacion cruzada en datos reservados, con una aceptacion de expertos del 97% al 100%.
-
-No se detalla el volumen total de tokens de entrenamiento original del modelo base ni si hubo RLHF o DPO. La informacion disponible se centra en el proceso de calibracion de la cuantizacion, no en el entrenamiento del modelo fundamental.
+La innovación principal es el propio esquema KTQ-v1 (Knapsack Trellis Quant), que cuantiza con pasos fraccionales de 1/8 de bit-por-peso y cohortes de precisión mixta gestionadas mediante plugins multi-cohort (`ktqi`, PR #711 de radiance-ktq, que requiere `ktq-2.14.0-r0.7.18+`). También se incluye un drafter especulativo DFly2.1 de 5 capas calibrado en `cub K7.0`, usado con `num-speculative-tokens: 5` para decodificación especulativa. No se han publicado datos de entrenamiento, número de tokens ni composición del dataset en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto e interaccion multimodal de imagen a texto (`pipeline_tag: image-text-to-text`), con la torre SigLIP2 preservada en BF16.
-- Razonamiento y procesamiento de lenguaje natural de largo alcance: las pruebas documentan evaluacion sobre `wikitext-2-raw-v1` y `eval160_v2_4k` con hasta 4.000 posiciones por documento, y despliegues con hasta 131K tokens de KV en BF16.
-- Decodificacion especulativa integrada mediante el borrador DFly2.1 de 5 capas incluido en el contenedor.
-- Seleccion de experto por router sigmoide con soporte multi-cohorte, requiere el PR #711 de `radiance-ktq`.
-- No se documentan capacidades de tool calling ni de uso como agente en la informacion disponible.
-- No se documentan capacidades de audio ni modos de razonamiento explicitos ("thinking mode").
-- Idiomas soportados no disponibles.
+- Generación de texto y razonamiento multimodal image-text-to-text (pipeline declarado `image-text-to-text`).
+- Procesamiento de visión mediante la torre SigLIP2 conservada en BF16.
+- Inferencia con contexto largo: hasta 131K tokens con KV en BF16 (131K+ en el tier m480).
+- Decodificación especulativa nativa mediante el drafter DFly2.1 (5 tokens especulativos configurados).
+- Decodificación y prefill exactos en FP16 por defecto según el autor.
+- Soporte multi-GPU por tensor paralelo (TP4) con `tp-wire: exact` y P2P activado.
+- Desplazamiento de componentes fuera de VRAM (Engram en disco o RAM, embeddings y torre de visión en RAM).
+- Capacidades multilingües: no disponibles.
+- Tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local multimodal en estaciones con GPUs AMD RDNA 4: el paquete permite ejecutar un modelo MoE de 42 capas y 512 expertos por capa en un nodo con cuatro Radeon AI PRO R9700 (32 GiB cada una) mediante TP4, con la variante m480 en modo All-VRAM a partir de 91,37 GiB sin Engram.
-- Investigacion en cuantizacion de MoE: los contenedores ofrecen tres niveles de compresion calibrados contra una referencia BF16 exacta, lo que permite medir el impacto de las cohortes `cub`/`mad` en perplejidad y KLD sobre benchmarks reproducibles (`wikitext-2-raw-v1`, `eval160_v2_4k`).
-- Evaluacion de decodificacion especulativa: al incluir el borrador DFly2.1, sirve para validar tasas de aceptacion y latencias en generacion autoregresiva sobre hardware AMD RDNA 4.
-- Servicio de contexto largo en memoria de host: la variante m620 con `host-pool-mib: 24576` habilita un KV en BF16 de 131K tokens apoyandose en la tabla Engram servida desde RAM de host, util para procesamiento de documentos extensos o conversaciones multi-turno largas.
-- Validacion de pipelines Radiance sobre CUDA/HIP: el paquete permite probar la ruta de ejecucion `tp-wire: exact` y la cuantizacion `ktq_eblock` en un despliegue real antes de integrarla en produccion.
-- Pruebas de tolerancia a cuantizacion en modelos de vision-lenguaje: al conservar SigLIP2 en BF16 y cuantizar solo el trunk y los expertos, sirve para aislar la perdida de calidad atribuible a la compresion del area de lenguaje frente a la percepcion visual.
+- Atención al cliente multimodal: gestión de conversaciones multi-turno con imágenes y contexto de hasta 131K tokens, usando el tier m540 en 4x32 GiB con KV en BF16 y `max-model-len: 131072`.
+- Análisis de documentos con imagen y texto: OCR, extracción de tablas y resumen de facturas o informes usando la torre SigLIP2 y el contexto largo; adecuado porque la torre de visión se mantiene en BF16 sin pérdida de calidad.
+- Despliegue en estaciones AMD RDNA 4: servicio de inferencia local en 4x Radeon AI PRO R9700 con Radiance 2.14.0 y `radiance-ktq`, aprovechando `embedding-placement: ram` y `vision-tower-placement: ram`.
+- Generación asistida con decodificación especulativa: entornos con latencia sensible donde el drafter DFly2.1 permite reducir el coste por token con `num-speculative-tokens: 5`.
+- Evaluación offline de calidad de cuantización: los tableros KLD y PPL publicados (wikitext-2 y eval160) permiten comparar tiers y decidir el equilibrio VRAM/calidad antes de producción.
+- Inferencia de contexto muy largo en batch pequeño: con `max-num-seqs: 4` y `max-num-batched-tokens: 4096`, se adapta a escenarios de análisis caso por caso con poca concurrencia y contexto grande.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados comparan los contenedores cuantizados frente a una referencia pura `BF16 + ktq_eblock` (373,430 GiB totales, 292,28 GiB sin Engram) con `kld-top: 512 + tail` sobre 4x AMD Radeon AI PRO R9700 (Radiance 2.14.0 + ktq-2.14.0-r0.7.16 + PR #711).
+El autor publica evaluaciones de fidelidad de la cuantización (KLD y PPL frente a la referencia BF16 + ktq_eblock, 373.43 GiB en disco / 292.28 GiB en VRAM) ejecutadas sobre 4x AMD Radeon AI PRO R9700 (`gfx1201`, Radiance 2.14.0, `spec=0`, prefill FP16 exacto).
 
-### wikitext-2-raw-v1 (488 documentos, 295.601 posiciones, PPL de referencia 33,225)
+Resultados en `wikitext-2-raw-v1` (488 documentos, 295,601 posiciones, PPL de referencia 33.225):
 
-| Modelo | Total GiB | Sin Engram GiB | Prefill | Mean KLD | Mediana | p99 | p99.9 | Max | Top-1 | PPL (ratio) |
-|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| `BF16 + ktq_eblock` (referencia) | 373,430 | 292,28 | `bf16` | 0,000000 | 0,000000 | 0,0000 | 0,0000 | 0,000 | 100,00% | 33,225 (1,0000x) |
-| `hy41-flash-ktq-v1-m620.rad` | 194,525 | 113,38 | `f16` | 0,100116 | 0,010431 | 1,6384 | 8,4830 | 25,489 | 90,86% | 33,291 (1,0020x) |
-| `hy41-flash-ktq-v1-m620.rad` | 194,525 | 113,38 | por defecto | 0,106623 | 0,011073 | 1,7512 | 9,1603 | 25,072 | 90,61% | 33,316 (1,0027x) |
-| `hy41-flash-ktq-v1-m540.rad` | 182,024 | 100,87 | `f16` | 0,113287 | 0,013418 | 1,8257 | 9,0570 | 26,857 | 90,04% | 33,655 (1,0129x) |
-| `hy41-flash-ktq-v1-m540.rad` | 182,024 | 100,87 | por defecto | 0,114710 | 0,013844 | 1,8348 | 9,1975 | 26,233 | 89,86% | 33,468 (1,0073x) |
-| `hy41-flash-ktq-v1-m480.rad` | 172,521 | 91,37 | `f16` | 0,128276 | 0,017680 | 1,9207 | 9,1240 | 26,301 | 89,02% | 33,492 (1,0080x) |
-| `hy41-flash-ktq-v1-m480.rad` | 172,521 | 91,37 | por defecto | 0,128369 | 0,017815 | 1,9067 | 9,1716 | 26,042 | 88,94% | 33,272 (1,0014x) |
+| Tier | VRAM / Disco | Mean KLD | Mediana | p99 | Top-1 | PPL |
+|---|---:|---:|---:|---:|---:|---:|
+| m620 | 113.38 / 194.53 GiB | 0.100116 | 0.010431 | 1.6384 | 90.86% | 33.291 |
+| m540 | 100.87 / 182.02 GiB | 0.113287 | 0.013418 | 1.8257 | 90.04% | 33.655 |
+| m480 | 91.37 / 172.52 GiB | 0.128276 | 0.017680 | 1.9207 | 89.02% | 33.492 |
 
-### eval160_v2_4k (160 documentos, 249.780 posiciones, PPL de referencia 34,662)
+Resultados en `eval160_v2_4k` (160 documentos, 249,780 posiciones, PPL de referencia 34.662):
 
-| Modelo | Total GiB | Sin Engram GiB | Prefill | Mean KLD | Mediana | p99 | p99.9 | Max | Top-1 | PPL (ratio) |
-|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| `BF16 + ktq_eblock` (referencia) | 373,430 | 292,28 | `bf16` | 0,000000 | 0,000000 | 0,0000 | 0,0000 | 0,000 | 100,00% | 34,662 (1,0000x) |
-| `hy41-flash-ktq-v1-m620.rad` | 194,525 | 113,38 | `f16` | 0,187162 | 0,003375 | 5,2202 | 15,3215 | 30,568 | 91,27% | 34,836 (1,0050x) |
-| `hy41-flash-ktq-v1-m620.rad` | 194,525 | 113,38 | por defecto | 0,188416 | 0,003602 | 5,3078 | 14,8443 | 29,026 | 91,29% | 34,800 (1,0040x) |
-| `hy41-flash-ktq-v1-m540.rad` | 182,024 | 100,87 | `f16` | 0,195086 | 0,004873 | 5,2574 | 15,1377 | 29,809 | 90,61% | 34,893 (1,0067x) |
+| Tier | VRAM / Disco | Mean KLD | Mediana | p99 | Top-1 | PPL |
+|---|---:|---:|---:|---:|---:|---:|
+| m620 | 113.38 / 194.53 GiB | 0.187162 | 0.003375 | 5.2202 | 91.27% | 34.836 |
+| m540 | 100.87 / 182.02 GiB | 0.195086 | 0.004873 | 5.2574 | 90.61% | 34.893 |
+| m480 | 91.37 / 172.52 GiB | 0.212120 | 0.007325 | 5.5972 | 89.62% | 35.117 |
 
-El resto de filas de `eval160_v2_4k` para la variante m540 y la m480 no estan disponibles en la informacion proporcionada. No hay datos de MMLU, HumanEval ni GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el tamano sin Engram es lo que determina la VRAM real, con 113,38 GiB para m620, 100,87 GiB para m540 y 91,37 GiB para m480. La tabla Engram de 81,15 GiB ocupa 0 VRAM si se sirve desde disco o RAM de host.
-- GPU recomendadas: cuatro AMD Radeon AI PRO R9700 de 32 GiB en configuracion TP4, segun la documentacion del autor. No se documenta soporte para NVIDIA (A100, H100, RTX 4090).
-- Configuraciones verificadas: m620 con `TP4 + host-pool-mib: 24576` (KV BF16 de 131K), m540 con TP4 All-VRAM (KV BF16 de 131K) y m480 con TP4 All-VRAM (KV BF16 de 131K+).
-- Requisitos de software: Radiance 2.14.0 o superior y `radiance-ktq` `ktq-2.14.0-r0.7.18+` con el PR #711 compilado.
-- No cabe en GPUs de consumo dadas las dimensiones de los contenedores; no hay variantes para hardware menor en esta preview, aunque el autor menciona una futura clase `m380` de menos de 155 GiB.
-- Runtimes de despliegue: Radiance con los plugins `radiance-ktq` para AMD RDNA 4 (`gfx1201`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM mínima para el tier más agresivo (m480): 91.37 GiB (sin contar el Engram, que va en disco o RAM de host).
+- VRAM para el tier intermedio (m540): 100.87 GiB; para el tier de máxima calidad (m620): 113.38 GiB.
+- Disco: 172.52 GiB (m480), 182.02 GiB (m540), 194.53 GiB (m620); repositorio completo de 589.6 GB.
+- GPU objetivo: AMD RDNA 4 `gfx1201`, configuración TP4 de 4x 32 GiB; el autor ha validado en 4x AMD Radeon AI PRO R9700.
+- RAM de host recomendada: ≥ 192 GiB si se coloca el Engram en RAM en lugar de disco (`engram-placement: ram`); con `disk` se usan 0 VRAM y el GPU sizing se calcula solo con la columna Non-Engram.
+- Opciones de despliegue: runtime oficial StillDeadcode/Radiance `2.14.0` con plugins `ktquant/radiance-ktq` (PR #711, `r0.7.18+`). Opciones como vLLM, llama.cpp, Ollama o TGI no están soportadas en la información disponible (formato `.rad` propietario).
+- Ajustes de despliegue sugeridos: `tp: 4`, `tp-wire: exact`, `p2p: on`, `max-model-len: 131072`, `max-num-seqs: 4`, `max-num-batched-tokens: 4096`, `num-speculative-tokens: 5`.
+- Latencia y throughput estimados: no disponibles; solo se documenta decodificación y prefill exactos en FP16 y el uso de decodificación especulativa con 5 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| `keptn/hy4.1-flash-ktq` | no disponible (42 capas, 512 expertos por capa) | no disponible (131K de KV BF16 en despliegue) | contenedor `.rad` KTQ-v1 | `other` | AMD RDNA 4, 4x R9700 |
-| `tencent/Hy4.1-flash` (base) | no disponible | no disponible | BF16 (`373,430 GiB` con `ktq_eblock`) | no disponible | `no disponible` |
-| Referencia `BF16 + ktq_eblock` | mismo modelo base | no disponible | BF16 sin cuantizacion del trunk | no disponible | `no disponible` |
+El único punto de comparación publicado es la referencia BF16 original del propio modelo base:
 
-No hay mas alternativas comparables documentadas en la informacion proporcionada.
+| Modelo | VRAM / Disco | Mean KLD (wikitext-2) | Top-1 (wikitext-2) | Licencia |
+|---|---:|---:|---:|---|
+| tencent/Hy4.1-flash (BF16 + ktq_eblock, referencia) | 292.28 / 373.43 GiB | 0 (referencia) | 100% | no disponible en esta ficha |
+| keptn/hy4.1-flash-ktq `m620` | 113.38 / 194.53 GiB | 0.100116 | 90.86% | other |
+| keptn/hy4.1-flash-ktq `m540` | 100.87 / 182.02 GiB | 0.113287 | 90.04% | other |
+| keptn/hy4.1-flash-ktq `m480` | 91.37 / 172.52 GiB | 0.128276 | 89.02% | other |
+
+No se conocen otros modelos cuantizados equivalentes del mismo modelo base ni alternativas comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es una vista previa temprana: el autor advierte de que los plugins multi-cohorte `hyv4flash` siguen en pruebas y ajuste activo y no estan finalizados para todo el hardware ni configuracion de ejecucion.
-- Requiere un PR no fusionado o una version especifica (`ktq-2.14.0-r0.7.18+`, PR #711) de `radiance-ktq`; sin ese requisito los contenedores no cargan.
-- Hardware restringido: solo se documenta ejecucion en AMD RDNA 4 (`gfx1201`) con Radiance; no hay soporte declarado para CUDA ni para runtimes populares como vLLM o llama.cpp.
-- Los contenedores pesan entre 172,521 y 194,525 GiB en disco, con 91,37 a 113,38 GiB de VRAM efectiva en nodos de cuatro GPU, lo que descarta entornos de usuario individual.
-- Riesgo de alucinacion: no disponible. La perdida de calidad medida es baja pero no nula; el Top-1 baja del 100% a un 88,94% (m480 en `wikitext-2`) con KLD medio de hasta 0,128 y p99.9 de hasta 15,3 en `eval160_v2_4k`.
-- La licencia es `other` y no se especifican terminos de uso comercial; hay que revisar la del repositorio original `tencent/Hy4.1-flash` antes de desplegar en produccion.
-- La tabla Engram se sirve desde disco o RAM de host; aunque no consume VRAM, requiere memoria de host o almacenamiento suficiente y se anade a la huella del sistema, con impacto en latencia no documentado.
-- Idiomas soportados e informacion sobre sesgos no estan disponibles.
-- El repositorio tiene 0 descargas y 0 likes; no hay evidencia de uso en produccion ni validacion externa.
+- Se trata de un early preview experimental: los plugins multi-cohort `hyv4flash` y `ktq-v1` siguen en desarrollo activo y no están finalizados para todas las configuraciones de hardware y runtime.
+- Requiere la rama/PR #711 de `radiance-ktq` y una versión mínima `ktq-2.14.0-r0.7.18+`; sin esa combinación el contenedor no se carga.
+- Hardware actualmente limitado a AMD RDNA 4 (`gfx1201`) con Radiance 2.14.0; no hay soporte declarado para CUDA ni otras arquitecturas.
+- La licencia figura como `other` y no se detalla el texto de la licencia en la información disponible; hay que revisar las condiciones del modelo base (tencent/Hy4.1-flash) antes de uso comercial.
+- La cuantización introduce degradación medible: el tier m480 baja a 89.02% de Top-1 en wikitext-2 y a 89.62% en eval160, con KLD de 0.128 y 0.212 respectivamente; conviene validar la calidad en la tarea concreta antes de producción.
+- Los idiomas soportados no están declarados, por lo que el comportamiento multilingüe es desconocido.
+- Requiere infraestructura de disco y RAM considerable (hasta 172-194 GiB en disco, ≥192 GiB de RAM de host si el Engram va en memoria), además de 4x 32 GiB de VRAM.
+- No hay benchmarks estándar publicados (MMLU, HumanEval, GSM8K), por lo que solo se puede evaluar fidelidad respecto al modelo base.
+- No se documenta soporte de tool calling ni de agentes; no asumirlo disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/keptn/hy4.1-flash-ktq
+- Repositorio Hugging Face: https://huggingface.co/keptn/hy4.1-flash-ktq
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
 - Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
-- Plugins `radiance-ktq`: https://git.stilldeadco.de/ktquant/radiance-ktq
-- Pull request #711 (soporte multi-cohorte con router sigmoide): https://git.stilldeadco.de/ktquant/radiance-ktq/pulls/711
+- Plugins radiance-ktq: https://git.stilldeadco.de/ktquant/radiance-ktq
+- PR #711 (soporte multi-cohort sigmoid-router): https://git.stilldeadco.de/ktquant/radiance-ktq/pulls/711
+- Checksums: https://huggingface.co/keptn/hy4.1-flash-ktq/blob/main/SHA256SUMS
+- Contacto: mail@ktquant.org

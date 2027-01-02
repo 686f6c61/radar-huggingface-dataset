@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": 1711376384,
   "parameters_human": "1.71B",
-  "storage_bytes": 254891413340,
-  "storage_human": "254.9 GB",
+  "storage_bytes": 1753217043468,
+  "storage_human": "1753.2 GB",
   "context_length": 8192,
   "base_model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
   "formats": [

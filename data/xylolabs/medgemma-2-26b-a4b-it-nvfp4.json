@@ -49,5 +49,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Best Local LLMs - December 2026 : r/LocalLLaMA - Reddit",
+      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1ywjlws/best_local_llms_december_2026/",
+      "snippet": "vor 3 Tagen ... While MedGemma 1.5 would adhere to the SOAP format and zero else, MedGemma 2 ... Even though it's pitched as a vision model, i just feed it ..."
+    }
+  ]
 }

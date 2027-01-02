@@ -2,56 +2,61 @@
 
 ## Resumen
 
-Volta-12X-AmPLIfy-Inkling-2-Small-NVFP4-12xV100-SXM2-PP3xTP4 es un empaquetado de pesos y motor de inferencia publicado por el autor ProprietaryLegal (PLI Labs, Nick Mermiges) que permite ejecutar una cuantización NVFP4 del modelo Inkling 2 Small (base: btbtyler09/Inkling-2-Small-NVFP4) sobre doce tarjetas Tesla V100-SXM2 de 32 GB. El modelo subyacente es un transformer de arquitectura MoE (Mixture of Experts) con decodificación especulativa ("speculative-decoding" y "drafter" en la documentación).
+Volta-12X-AmPLIfy-Inkling-2-Small-NVFP4-12xV100-SXM2-PP3xTP4 es un paquete de pesos e ingeniería de inferencia publicado por el usuario ProprietaryLegal (PLI Labs, Nick Mermiges) para ejecutar el modelo Inkling 2 Small (arquitectura MoE) cuantizado en NVFP4 sobre doce tarjetas Tesla V100-SXM2 de 32 GB. No es un modelo entrenado desde cero: es una conversión y calibración del checkpoint `btbtyler09/Inkling-2-Small-NVFP4`, redistribuido con una disposición de pesos específica para Volta (sm70) y pensada para consumirse con el motor propietario del autor.
 
-El problema que resuelve es la incompatibilidad entre las cuantizaciones NVFP4 y las GPU Volta (SM70): el repo proporciona kernels CUDA específicos, un reparto de capas en paralelo (PP3 x TP4, tres grupos de cuatro V100 unidos por NVLink) y un formato de pesos propietario que no se puede abrir con Transformers estándar. Incluye además programas de conversión y calibración locales.
+El problema que resuelve es que el formato NVFP4 original no es directamente utilizable en GPUs V100, que carecen de soporte nativo para ese formato y para varias instrucciones de las generaciones posteriores. El autor aporta kernels CUDA propios que leen los pesos de expertos en un layout adaptado a Volta, reparte el modelo en tres tableros NVLink de cuatro tarjetas (paralelismo de pipeline 3 × tensor 4) e incluye decodificación especulativa mediante un drafter.
 
-Es relevante ahora porque demuestra ejecución práctica de un MoE cuantizado a NVFP4 en hardware Volta descatalogado para IA moderna, con mediciones de rendimiento (más de 500 tokens/s en generación de código a ventana 1K) y contextos de hasta 252K tokens. La licencia declarada es Apache 2.0.
+Su relevancia es acotada pero específica: permite servir un MoE grande con NVFP4 sobre hardware V100 de segunda mano, un caso de uso atípico en 2026. La contrapartida es que los ficheros no se pueden abrir como un checkpoint estándar de Transformers y requieren el motor enlazado, x86-64 Linux, al menos 130 GiB de memoria host y unos 400 GB de almacenamiento libre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con mixture of experts) y decodificacion especulativa con drafter |
+| Arquitectura | MoE (Mixture of Experts), transformer; cuantizacion NVFP4 con matrices densas calibradas en 8 y 9 bits |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 252.000 tokens medidos en generacion; prompts probados hasta 420K tokens |
-| Tipos de cuantizacion | NVFP4 en pesos de expertos; matrices densas calibradas en 8 y 9 bits |
+| Longitud de contexto | no disponible (se han medido y publicado pruebas con prompts de hasta 251.893 tokens y lectura de prompts de hasta 420K tokens) |
+| Tipos de cuantizacion | NVFP4 (formato base), matrices densas calibradas a 8 y 9 bits, pesos de expertos reorganizados para sm70 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | formato propietario del motor (packs denominados "pack" y "pack-89"), no compatible con Transformers; SHA256SUMS para verificacion |
+| Licencia | apache-2.0 |
+| Formato de pesos | Layout propietario para el motor del autor (no compatible con Transformers estándar); repo de 354 GB, 594 ficheros, con `SHA256SUMS` |
+| Paralelismo de despliegue | PP3 x TP4 sobre 12× V100-SXM2 32 GB (3 grupos NVLink de 4 tarjetas) |
+| Decodificacion especulativa | Si, mediante drafter incluido en el paquete |
+| Imagenes/vision | No incluida (el autor indica que se omitio el procesamiento de imagen) |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es Inkling 2 Small en su variante cuantizada NVFP4 (base: btbtyler09/Inkling-2-Small-NVFP4), un modelo MoE con dos etapas de cuantizacion: NVFP4 para los expertos y matrices densas calibradas en 8 y 9 bits en el directorio `pack-89`, que incluye "cuatro pequeños shards de ranking". El empaquetado añade un drafter para decodificación especulativa y organiza los pesos en un layout específico para Volta (SM70) que leen los kernels CUDA del motor.
+El modelo subyacente es Inkling 2 Small, un transformer de tipo Mixture of Experts. El autor no documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; el paquete es únicamente una conversión y calibración del checkpoint NVFP4 de terceros. La contribución técnica propia es de inferencia: kernels CUDA que leen los pesos de los expertos en un layout diseñado para Volta, un reparto del modelo en tres etapas de pipeline sobre grupos NVLink de cuatro GPUs, y matrices densas calibradas en 8 y 9 bits en el directorio `pack-89`, separadas de los pesos base en `pack`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Sí se documenta un proceso de calibración local (los programas de conversión y calibración se distribuyen en el repo), y se advierte que una calibración distinta puede producir bytes diferentes a los publicados.
+El paquete incluye además programas de conversión y calibración, de modo que un usuario puede recalibrar localmente, aunque el autor advierte que una calibración local puede producir bytes distintos a los publicados. La decodificación especulativa se apoya en un drafter que comparte espacio con los pesos servidos mediante enlaces locales creados por el descargador; las medidas publicadas del 26 de diciembre de 2026 son anteriores a dos reparaciones del drafter.
 
 ## Capacidades
 
-- Generación de texto en varios dominios medidos: prosa, texto legal, código y razonamiento (columnas "Prose", "Law", "Code", "Reasoning").
-- Modo de razonamiento activable por petición (en las pruebas se activó solo en la columna de razonamiento).
-- Generación de código medida en varias tareas: clase Python con tests unitarios, esquema SQL con consultas, script Python y función Rust.
-- Decodificación especulativa mediante drafter incluido (se documentan dos reparaciones al drafter entre el 26 y el 29 de diciembre de 2026).
-- Procesamiento de contexto largo: prompts de lectura de hasta 420K tokens y generación con ventanas de 251.893 tokens.
-- Soporte de conversaciones multi-turno de hasta cuatro chats concurrentes.
-- No se documentan capacidades de visión (el autor indica explícitamente que omitió el procesamiento de imágenes), audio, tool calling ni function calling.
+- Generación de texto, con pruebas propias en prosa, texto legal, código (Python, SQL, Rust) y razonamiento.
+- Modo de razonamiento activable por petición (columna "Reasoning" en las mediciones del autor).
+- Generación de código en varios lenguajes, con tareas de clase Python con tests unitarios, esquema SQL con consultas y funciones Rust.
+- Contexto largo: se han medido sesiones con hasta 251.893 tokens de apertura y lectura de prompts de hasta 420K tokens.
+- Decodificación especulativa integrada en el motor para aumentar el throughput.
+- Capacidades multilingües: no disponibles (el campo de idiomas del repo está vacío).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidad de visión: no incluida en este paquete (se omitió el procesamiento de imagen).
 
 ## Casos de uso
 
-- Atención con contexto largo: el servidor del repo lee prompts de hasta 420K tokens, lo que permite alimentar contratos, expedientes o repositorios completos y hacer preguntas sobre ellos sin trocear el documento.
-- Generación de código en repositorios grandes: con ventanas medidas de 251.893 tokens y velocidades de 290 tokens/s en código (T=1), el modelo puede resolver tareas como escribir una clase Python con sus tests unitarios o un esquema SQL con consultas en una sola pasada sobre el código existente.
-- Redacción jurídica asistida: la columna "Law" mantiene entre 250 y 327 tokens/s incluso a 252K de contexto, adecuada para revisar cláusulas o redactar escritos largos con estilo consistente.
-- Razonamiento en cadena: el modo de razonamiento a 1K de contexto alcanza 413,7 tokens/s (T=0) y 320,2 tokens/s (T=1) a 252K, útil para tareas analíticas multi-paso.
-- Servidor de inferencia multiusuario: las pruebas con cuatro chats concurrentes de código (Python, SQL, Rust) validan el despliegue como servicio loopback con `scripts/bench.sh` y parada con `scripts/stop.sh`.
-- Recuperación de hardware antiguo: el empaquetado permite reutilizar doce V100-SXM2 de 32 GB con NVLink para servir un MoE cuantizado, evitando la compra de GPU modernas cuando ya existe ese inventario.
-- Calibración y cuantización propia: el repo distribuye conversión y calibración para adaptar los pesos NVFP4 a distintas configuraciones de memoria de las V100.
+- Servicio de chat sobre contexto extenso: con ventanas medidas de hasta ~252K tokens de apertura se pueden mantener conversaciones largas con documentos completos cargados en el prompt, a velocidades de 218-277 tokens/s en prosa según contexto y temperatura, sobre las 12 V100.
+- Asistencia en redacción legal: el autor mide la categoría "Law" con 250-327 tokens/s entre 1K y 252K tokens, lo que resulta adecuado para generación de borradores y análisis de contratos en un entorno con infraestructura V100 ya amortizada.
+- Generación de código en un pipeline interno: las mediciones de código alcanzan 290-510 tokens/s; el modelo puede servir tareas de escritura de clases, scripts y funciones en Python, SQL y Rust a través del servidor HTTP en loopback que expone el motor.
+- Razonamiento multi-paso con modo thinking: la columna "Reasoning" mide 320-414 tokens/s, útil para sesiones donde se habilita el modo de razonamiento de forma selectiva por petición.
+- Despliegue en clústeres con V100 heredadas: organizaciones con granjas de V100-SXM2 de 32 GB pueden reutilizar el hardware para servir un MoE cuantizado en NVFP4 sin migrar a A100/H100, siempre que dispongan de 12 tarjetas y tres grupos NVLink.
+- Evaluación e investigación de cuantización NVFP4 en sm70: el repo incluye los programas de conversión y calibración, por lo que sirve para reproducir y comparar calibraciones en Volta.
+- Servicio multisesión: el autor publica una gráfica de velocidad combinada para una a cuatro sesiones concurrentes de código, lo que indica soporte para atender varias conversaciones en el mismo servidor.
+- Referencia de ingeniería de paralelismo PP×TP: útil para equipos que quieran replicar un esquema PP3xTP4 sobre NVLink en otras arquitecturas Volta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica mediciones de velocidad del servidor (tokens de salida por segundo, media tras el primer fragmento, límite de 500 tokens por respuesta) del 26 de diciembre de 2026, sobre doce V100-SXM2 ejecutando tres grupos NVLink de cuatro tarjetas:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor publica únicamente mediciones de latencia y throughput de su servidor sobre 12 V100-SXM2, en loopback HTTP, el 26 de diciembre de 2026:
 
-| Tokens de apertura | Temperatura | Prosa | Derecho | Código | Razonamiento |
+| Tokens de apertura | Temperatura | Prosa (tok/s) | Law (tok/s) | Code (tok/s) | Reasoning (tok/s) |
 |---|---|---|---|---|---|
 | 1.024 | 0 | 277,2 | 327,0 | 509,9 | 413,7 |
 | 1.024 | 1 | 274,9 | 327,0 | 488,6 | 387,1 |
@@ -62,41 +67,44 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) 
 | 251.893 | 0 | 232,9 | 271,4 | 289,6 | 321,1 |
 | 251.893 | 1 | 218,1 | 250,5 | 290,5 | 320,2 |
 
+Condiciones de medida declaradas: media de tokens de salida por segundo tras el primer fragmento del stream; dos preguntas por celda con límite de 500 tokens de salida cada una; modo razonamiento activado solo en la columna correspondiente. Ajustes del hardware: grupo de entrada con límite de potencia de 185 W y reloj de memoria de 1.053 MHz por tarjeta; grupo intermedio a 185 W y 877 MHz; grupo de salida a 200 W y 1.053 MHz; comunicación entre grupos por PCIe.
+
 ## Requisitos de hardware
 
-- Doce tarjetas Tesla V100-SXM2 de 32 GB, organizadas en tres grupos NVLink de cuatro tarjetas (PP3 x TP4). Los grupos entre sí se comunican por PCIe.
-- CPU x86-64 con Linux; memoria de host disponible de al menos 130 GiB.
-- Almacenamiento libre de aproximadamente 400 GB; el repo Hugging Face ocupa 354,0 GB (594 ficheros).
-- No cabe en GPU de consumo: el tamaño de despliegue (más de 350 GB de pesos y doce tarjetas) es incompatible con RTX 4090, 3090 o similares, que además no son SM70.
-- Opción de despliegue: únicamente el motor propio del repo (clonado desde GitHub, con `scripts/install.sh`, `scripts/bench.sh` y `scripts/stop.sh`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Configuración de pruebas: grupo de entrada a 185 W con memoria a 1.053 MHz; grupo intermedio a 185 W y 877 MHz; grupo de salida a 200 W y 1.053 MHz. Rendimiento: entre 218 y 510 tokens/s según dominio y contexto.
-- Latencia: no disponible de forma desagregada; el autor mide la media tras el primer fragmento de la respuesta en streaming.
+- GPU: doce Tesla V100-SXM2 de 32 GB, organizadas en tres grupos NVLink de cuatro tarjetas (PP3 x TP4); comunicación entre grupos por PCIe.
+- Memoria host: al menos 130 GiB disponibles.
+- Almacenamiento: aproximadamente 400 GB libres (repo de 354.036.729.041 bytes en 594 ficheros).
+- Sistema operativo: x86-64 Linux.
+- No cabe en GPU de consumo (RTX 4090, etc.): el paquete está diseñado exclusivamente para sm70 y su disposición de pesos y kernels no es ejecutable en arquitecturas posteriores con el motor proporcionado.
+- Despliegue: requiere el motor propio del autor (`scripts/install.sh`, servidor HTTP en loopback, `scripts/bench.sh` y `scripts/stop.sh`); no es compatible con vLLM, llama.cpp, Ollama ni TGI en esta forma, ni se puede cargar como un checkpoint estándar de Transformers.
+- Rendimiento: 218-510 tokens/s de salida según tarea, contexto y temperatura, medidos en un único servidor sobre las 12 V100; una a cuatro sesiones concurrentes de código soportadas según las gráficas publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables documentados en la información proporcionada. La comparación natural sería con una cuantización estándar GGUF o con el modelo base btbtyler09/Inkling-2-Small-NVFP4 sin reparto para doce V100, pero no hay datos de rendimiento de esas variantes en la información disponible.
+No disponible. La información proporcionada no incluye modelos comparables en la misma categoría (mismo tamaño, misma tarea o mismo formato NVFP4 sobre Volta), por lo que no es posible ofrecer una comparativa con cifras contrastadas.
 
 ## Limitaciones y advertencias
 
-- Los ficheros no se pueden abrir como un checkpoint ordinario de Transformers: requieren el motor del repo enlazado.
-- No se incluye procesamiento de imágenes; las capacidades son solo de texto.
-- Los pesos están en un layout específico para Volta (SM70) y solo se han probado en una máquina y con doce V100-SXM2; no hay pruebas en otras configuraciones.
-- Una calibración local puede producir bytes distintos de los medidos, por lo que el rendimiento publicado no está garantizado tras recalibrar.
-- El tipo de cuantización NVFP4 y el reparto PP3 x TP4 condicionan la precisión; no se han publicado evaluaciones de calidad (benchmarks de razonamiento o código) que permitan cuantificar la pérdida.
-- Riesgo de alucinación: no documentado; al ser un modelo de solo texto sin benchmarks publicados, la fiabilidad en dominios legales o de código no está validada por mediciones independientes.
-- Idiomas soportados no disponibles: no consta evaluación multilingüe; las pruebas publicadas solo cubren inglés, inferido del contenido de las tareas descritas.
-- Restricciones de licencia: Apache 2.0 en el empaquetado; el autor no documenta restricciones adicionales, aunque la licencia del modelo base cuantizado no consta de forma independiente en la información disponible.
-- El título del repo menciona explícitamente "AmPLIfy" y la página del autor la denomina "V100 Megaspeed Honeypot": conviene revisar el propósito del nombre antes de desplegarlo en producción.
+- No es un checkpoint estándar: los ficheros solo funcionan con el motor enlazado; no se pueden abrir con la librería `transformers` convencional.
+- Requiere una infraestructura muy concreta (12× V100-SXM2 32 GB en tres grupos NVLink de 4, 130 GiB de RAM host, 400 GB de disco), lo que descarta su uso en la mayoría de entornos.
+- El autor solo ha probado el servidor en una máquina; no hay pruebas de escalado ni de robustez publicadas.
+- Las mediciones son anteriores a dos reparaciones del drafter en la fecha indicada; el rendimiento publicado con decodificación especulativa debe reproducirse con la versión actual.
+- Una calibración local puede producir bytes diferentes a los publicados, con consecuencias desconocidas sobre la calidad.
+- El procesamiento de imagen se ha omitido: no hay capacidades de visión en este paquete.
+- Idiomas soportados no disponibles; no hay evidencia publicada de cobertura multilingüe más allá de las pruebas en inglés del autor.
+- No hay benchmarks de calidad (MMLU, HumanEval, GSM8K) publicados; solo mediciones de velocidad. El riesgo de alucinación no está cuantificado.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache-2.0 declarada, lo que en principio permite uso comercial, pero conviene verificar las condiciones del modelo base (`btbtyler09/Inkling-2-Small-NVFP4`) y las del motor propietario del autor antes de desplegar.
+- Caso de uso marginal con 0 descargas y 0 likes en el momento de la consulta; la comunidad de usuarios es inexistente, por lo que el soporte depende del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ProprietaryLegal/Volta-12X-AmPLIfy-Inkling-2-Small-NVFP4-12xV100-SXM2-PP3xTP4
-- Checksum: https://huggingface.co/ProprietaryLegal/Volta-12X-AmPLIfy-Inkling-2-Small-NVFP4-12xV100-SXM2-PP3xTP4/blob/main/SHA256SUMS
-- Repositorio del motor y servidor: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-Inkling-2-Small-NVFP4-12x32GB-PP3xTP4
-- Diseño de kernels CUDA: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-Inkling-2-Small-NVFP4-12x32GB-PP3xTP4/blob/main/docs/design.md
-- Requisitos de ejecución y orden de tarjetas: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-Inkling-2-Small-NVFP4-12x32GB-PP3xTP4/blob/main/RUNNING.md
-- Conversión y calibración: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-Inkling-2-Small-NVFP4-12x32GB-PP3xTP4/blob/main/RUNNING.md#convert-from-the-original-checkpoint
+- Hugging Face: https://huggingface.co/ProprietaryLegal/Volta-12X-AmPLIfy-Inkling-2-Small-NVFP4-12xV100-SXM2-PP3xTP4
+- Modelo base: https://huggingface.co/btbtyler09/Inkling-2-Small-NVFP4
+- Repositorio del motor: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-Inkling-2-Small-NVFP4-12x32GB-PP3xTP4
+- Requisitos de ejecución: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-Inkling-2-Small-NVFP4-12x32GB-PP3xTP4/blob/main/RUNNING.md
+- Diseño de los kernels CUDA: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-Inkling-2-Small-NVFP4-12x32GB-PP3xTP4/blob/main/docs/design.md
+- Sumas de verificación: https://huggingface.co/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-Inkling-2-Small-NVFP4-12x32GB-PP3xTP4/blob/main/SHA256SUMS
 - Herramienta de descarga: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-Inkling-2-Small-NVFP4-12x32GB-PP3xTP4/blob/main/tools/model.py
-- Web del autor (PLI Labs): https://proprietarylegal.com/labs.html
-- Builds para V100: https://proprietarylegal.com/v100-builds.html
-- Modelo base: btbtyler09/Inkling-2-Small-NVFP4 (sin URL directa en la información proporcionada)
+- PLI Labs: https://proprietarylegal.com/labs.html
+- Builds V100: https://proprietarylegal.com/v100-builds.html

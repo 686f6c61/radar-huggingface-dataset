@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "desirealai/Krea2_actions",
+  "slug": "desirealai-krea2_actions",
+  "author": "desirealai",
+  "url": "https://huggingface.co/desirealai/Krea2_actions",
+  "created_at": "2027-01-01T23:16:56.000Z",
+  "updated_at": "2027-01-02T00:24:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 355909684284,
+  "storage_human": "355.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,102 +1,79 @@
 # Faiys/crucible-69m
 
 ## Resumen
-CRUCIBLE-69M es un modelo de lenguaje pequeno (SLM) de 69,1 millones de parametros, desarrollado por el usuario Faiys y construido desde cero en PyTorch. Emplea una arquitectura experimental decoupled looped: un transformador con pilas centrales recurrentes que comparten pesos, atencion con GQA nativo y capas recurrentes Gated DeltaNet-2 de estado matricial. El objetivo del autor es explorar hasta donde puede llegar un modelo genuinamente pequeno (69M) mediante diseno arquitectonico y entrenamiento limpio, en lugar de acercarse al limite de los 100M.
+CRUCIBLE-69M es un modelo de lenguaje pequeno (SLM) experimental de 69,10 millones de parametros desarrollado por Faiys desde cero en PyTorch. No usa un transformer vanilla, sino una arquitectura propia "looped" y desacoplada en tres manifiestos (`x`, `y`, `z`), con atencion GQA nativa, capas recurrentes Gated DeltaNet-2 y un bloque central compartido que se repite (`K=3` en entrenamiento, extrapolable hasta `K=8` mediante embeddings sinusoidales de paso).
 
-El modelo se encuentra en fase de preentrenamiento base (Stage 1), entrenado sobre mezclas de datos que incluyen conversaciones Q&A, texto enciclopedico, DCLM-Baseline, Orca Math y OpenMathInstruct-2. No esta todavia ajustado por instrucciones y su codigo de inferencia no se ha publicado. Actualmente se publican solo los checkpoints en formato `.pt` personalizado, por lo que no es compatible con `AutoModelForCausalLM` de `transformers`. Es relevante ahora como ejemplo de arquitectura alternativa a la vanilla Transformer en el rango sub-100M, con tecnicas como thought tapes recurrentes, enrutado contrafactual y objetivos auxiliares de incertidumbre.
+El proyecto es deliberadamente pequeno (69M frente a los modelos que se acercan al limite de 100M) y busca maximizar la profundidad efectiva y la capacidad de razonamiento por parametro mediante diseno arquitectonico, no anadiendo parametros. Segun la model card, la v1 esta archivada y el desarrollo activo ha pasado a una arquitectura sucesora (CRUCIBLE Burger, v3).
+
+Su relevancia ahora es experimental y educativa: el repo libera el codigo completo (`crucible.py`) con entrenamiento, evaluacion, chat y autotest, los checkpoints y el tokenizador. Es un checkpoint base de etapa 1 (no ajustado con SFT/chat), por lo que se comporta mejor como modelo de continuacion. Destaca por servir de banco de pruebas reproducible de ideas poco comunes (Muon, Gated DeltaNet, loops adaptativos, deep supervision jerarquica, cabeza de duda calibrada).
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles recurrentes y atencion GQA; capas Gated DeltaNet-2 y atencion XDGAttention |
+| Arquitectura | Transformer looped desacoplado con tres manifiestos (`x`/`y`/`z`), Gated DeltaNet-2 causal, GQA nativa, bloque central compartido con `K=3` loops (24 capas efectivas) |
 | Parametros totales | 69.096.868 (69,10M) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (entrenado con `seq_len = 1024`) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (`en`) |
+| Parametros activos | No aplica (no es MoE); parametros de inferencia ~68,83M |
+| Longitud de contexto | No disponible de forma explicita; entrenamiento con `seq_len = 1024` |
+| Tipos de cuantizacion | No disponible (checkpoints en `bfloat16`/`fp16`) |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
 | Licencia | No disponible |
-| Formato de pesos | Checkpoints PyTorch personalizados (`.pt`: `best_ema.pt`, `best.pt`, `latest.pt`); no safetensors ni GGUF |
+| Formato de pesos | PyTorch `.pt` personalizados (`best_ema.pt`, `best.pt`, `final.pt`, `latest.pt`); no cargan con `AutoModelForCausalLM` |
 
-Especificaciones adicionales:
-- Layout de capas: `L = (3, 6, 3)` x 3 bucles centrales (24 capas efectivas).
-- Profundidad elastica: entrenado con `K=3`, extrapolable hasta `K=8` mediante embeddings sinusoidales de paso.
-- Dimensiones de manifold: `d_x = 160`, `d_y = 640`, `d_z = 256` (`d_ff = 1600`).
-- Atencion: `n_q = 10`, `n_kv = 2`, `head_dim = 64` (GQA nativo).
-- Condicionamiento y puente: `lora_rank = 12`, `bridge_inner_dim = 256`.
-- Vocabulario: 16.384 tokens, ByteLevel BPE (`<|user|>`, `<|assistant|>`, `<|end|>`, `<|endoftext|>`).
-- Logit softcap: 30,0 (estilo Gemma 2/3).
+Otras especificaciones de la model card: dimensiones de manifiesto `d_x=160` / `d_y=640` / `d_z=256` (`d_ff=1600`); atencion `n_q=10`, `n_kv=2`, `head_dim=64`; `lora_rank=12`, `bridge_inner_dim=256`; vocabulario de 16.384 tokens ByteLevel BPE con tokens especiales `<|user|>`, `<|assistant|>`, `<|end|>`, `<|endoftext|>`; logit softcap de 30,0.
 
 ## Arquitectura y entrenamiento
-CRUCIBLE-69M sustituye el transformer vanilla por una arquitectura decoupled looped con estado tri-manifold (`x`, `y`, `z`), separando vias de representacion y conectandolas con capas `CrossManifoldBridge` pre/post y skips convexos ancla. Incluye capas Gated DeltaNet-2 con memoria recurrente de estado matricial de complejidad `O(1)` en decodificacion, con compuertas desacopladas de decaimiento, borrado y escritura por canal, entrenadas mediante descomposicion paralela chunked WY exacta. La atencion XDGAttention combina queries emparejadas DIFF V2, GQA nativo sin copia, residuales de valor ResFormer, XSA y gating de cabeza de salida SDPA.
+La arquitectura separa las representaciones en tres vias conectadas por capas `CrossManifoldBridge` pre/post y saltos convexos de ancla. El bloque central se comparte en loops recurrentes (`L = (3, 6, 3)` x 3 loops = 24 capas efectivas) condicionado por un `HyperLoRAConditioner` y `DeltaKVWriteback`, y enrutado por token con un `CounterfactualFalsificationRouter`. La memoria recurrente es un Gated DeltaNet-2 de estado matricial con complejidad `O(1)` en decodificacion, con compuertas desacopladas de decay, erase y write por canal y entrenamiento mediante descomposicion WY paralela por chunks. La atencion (`XDGAttention`) combina queries emparejadas DIFF V2, GQA nativa sin copia, residuos de valor ResFormer, XSA y gating SDPA en la cabeza de salida.
 
-La pila central recursiva comparte pesos entre bucles de razonamiento (`K=3` en entrenamiento), condicionada con `HyperLoRAConditioner` y `DeltaKVWriteback`, y enrutada dinamicamente por token mediante `CounterfactualFalsificationRouter`. Los objetivos auxiliares incluyen supervison profunda jerarquica por bucle (solo tokens activos, con annealing tardio), perdida auxiliar de estado de creencia NextLat-JEPA (hinge de varianza invariante a escala y decorrelacion de covarianza) y una cabeza de duda calibrada para prediccion de incertidumbre/error por token.
-
-El entrenamiento usa el optimizador Muon (matrices 2D ocultas, Newton-Schulz-5) junto con AdamW (embeddings, normas, compuertas, routers), con schedule WSD (warmup de 1.000 pasos), LR pico de AdamW 4e-4 y Muon 1,5e-3, weight decay 0,05 y 0,01 respectivamente. Batch efectivo de 32.768 tokens/step con `seq_len = 1024`, en `bfloat16` nativo (L4) o `fp16` (2x T4 DDP), con EMA shadow en CPU (`decay=0,995` actualizado cada 10 pasos). La mezcla de datos de preentrenamiento v2 (~2,08B tokens) combina Q&A conversacional con texto enciclopedico y de continuacion; v3 escala a ~3,5B tokens anadiendo DCLM-Baseline, Orca Math y OpenMathInstruct-2.
+La model card cita como objetivos auxiliares la deep supervision jerarquica entre loops (solo tokens activos, con annealing al final), una perdida de estado de creencia NextLat-JEPA (hinge de varianza invariante a escala y decorrelacion de covarianza) y una "Calibrated Doubt Head" para estimar incertidumbre por token. El entrenamiento usa Muon (matrices 2D ocultas, Newton-Schulz-5) junto con AdamW (embeddings, normas, compuertas, routers), esquema WSD con `warmup = 1.000`, picos de learning rate de `4e-4` (AdamW) y `1,5e-3` (Muon), weight decay de `0,05` y `0,01`, batch efectivo de 32.768 tokens por paso y `seq_len = 1024`, en `bfloat16` (L4) o `fp16` (DDP con 2x T4), con EMA en sombra sobre CPU (`decay = 0,995`, cada 10 pasos). La mezcla de datos esta descrita de forma parcial: pretraining temprano (v2, ~2.080 millones de tokens) con conversaciones de Q&A/instrucciones y texto plano; la informacion disponible se corta ahi, por lo que no consta el total de tokens de la v1 ni la composicion completa.
 
 ## Capacidades
-- Generacion de texto base auto-regresiva en ingles (modelo no ajustado por instrucciones).
-- Razonamiento multi-paso mediante bucles recurrentes compartidos (`K=3` en entrenamiento, extrapolable a `K=8`).
-- Memoria recurrente de estado matricial de complejidad `O(1)` en decodificacion para contexto extendido.
-- Prediccion de incertidumbre por token mediante la cabeza de duda calibrada (`doubt_auroc = 0,863` reportado en el paso 13.500).
-- Capacidad matematica en fase emergente por el entrenamiento en Orca Math y OpenMathInstruct-2.
-- Capacidad conversacional embrionaria por el formato con tokens `<|user|>`, `<|assistant|>`, `<|end|>`.
-- Sin soporte confirmado de tool calling, agentes, vision ni audio (no disponibles en la informacion).
-- Multilingue: solo ingles (`en`).
+- Generacion de texto autoregresiva y continuacion de prompts (checkpoint base de etapa 1, sin SFT).
+- Conversacion con plantilla de chat basica mediante los tokens especiales `<|user|>`, `<|assistant|>`, `<|end|>`.
+- Profundidad de inferencia elastica: entrenado a `K=3`, extrapolable hasta `K=8` con embeddings sinusoidales de paso.
+- Memoria recurrente de estado matricial (Gated DeltaNet-2) con coste de decodificacion constante.
+- Estimacion de incertidumbre por token mediante la "Calibrated Doubt Head" (`--show-doubt`).
+- Auto-guiado contrastivo en generacion (`--auto-guidance`).
+- Soporte de tool calling, agentes, vision, audio y modo thinking: no disponible segun la model card.
+- Multilingue: solo ingles.
 
 ## Casos de uso
-- Investigacion arquitectonica comparativa: reproduccion y evaluacion de una alternativa al transformer vanilla en el rango sub-100M, util para validar tecnicas como Gated DeltaNet-2 y bucles compartidos frente a transformers estandar.
-- Fine-tuning instructivo experimental: partir del checkpoint base `best_ema.pt` para realizar SFT propio y medir si un modelo de 69M alcanza tareas basicas de instruccion.
-- Evaluacion de incertidumbre y calibracion: usar la cabeza de duda para construir sistemas que filtren respuestas de baja confianza en entornos controlados.
-- Prototipos de generacion de texto en dispositivos con recursos muy limitados, una vez disponible el runner de inferencia, aprovechando el tamano de 69M y la decodificacion `O(1)`.
-- Estudio de extrapolacion de profundidad: evaluar el comportamiento con `K` de 3 a 8 para medir ganancias de razonamiento sin aumentar parametros.
-- Base para ablaciones academicas: servir como punto de partida para comparar optimizadores Muon+AdamW frente a AdamW puro en modelos de menos de 100M.
-- Linea base en experimentos de preentrenamiento con mezclas de datos (DCLM+Orca Math+OpenMathInstruct-2) para medir el efecto en perdidas y benchmarks.
+- Investigacion de arquitecturas no estandar: el repo incluye `crucible.py` con modelo, entrenamiento y evaluacion, por lo que sirve para reproducir y ablar ideas como Muon, Gated DeltaNet o loops adaptativos en un entorno controlado de 69M de parametros.
+- Experimentos de profundidad de inferencia elastica: permite medir el efecto de `K=3` frente a `K=4..8` y del auto-guiado contrastivo en calidad y latencia sin reentrenar.
+- Docencia y formacion en LLM: al ser autocontenido y caber en GPU de consumo, se puede estudiar el ciclo completo (tokenizacion BPE de 16.384, preentrenamiento, EMA, checkpoints) en un solo archivo de codigo.
+- Pruebas de calibracion de incertidumbre: la cabeza de duda calibrada permite evaluar deteccion de errores por token en tareas de continuacion y Q&A corta.
+- Generacion de texto corto en ingles con presupuesto minimo: continuaciones y respuestas breves de hasta ~128 tokens con baja huella de memoria.
+- Baseline de comparacion para SLMs: con 69,10M de parametros y arquitectura documentada, sirve como referencia para medir mejoras de futuros modelos por debajo de 100M.
 
 ## Benchmarks y rendimiento
-Resultados oficiales reportados en el paso 22.500 (~737,3M tokens, ~21,6% de una epoca en `v3`, `best_ema.pt`, `K=3`, sin Auto-Guidance):
-
-| Tarea | N | Acc% | Norm% | Delta vs paso 10.500 | Aleatorio |
-|---|---:|---:|---:|---:|---:|
-| `arc_easy` | 2.376 | 41,29% | 36,62% | +0,30% | 25,0% |
-| `arc_challenge` | 1.172 | 19,71% | 24,83% | +1,54% | 25,0% (no disponible completo) |
-
-Perdidas de validacion:
-- Paso 13.500 (~442M tokens, v2): raw `ce = 2,2635` (`ppl = 9,62`), `doubt_auroc = 0,863`, EMA `ce = 2,1702` (`ppl = 8,76`).
-- Paso 22.500 (~737,3M tokens, v3): mejor `ce ≈ 2,0940`.
-
-No se han publicado mas resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en bf16/fp16: ~140 MB de pesos (69M x 2 bytes) mas estados KV/estado recurrente y overhead; en fp32 ~280 MB. No se han publicado cifras oficiales.
-- Cabe con holgura en cualquier GPU consumer (GTX 1060 6GB, RTX 3060, RTX 4090) y en CPU.
-- GPU de desarrollo referidas por el autor: NVIDIA L4 (bfloat16) y 2x T4 (fp16 DDP), ambas aptas para entrenamiento con batch de 32K tokens.
-- Opciones de despliegue: no disponible actualmente; no hay formato GGUF, safetensors ni scripts de vLLM/llama.cpp/Ollama/TGI publicados. Solo checkpoints `.pt` personalizados que requieren el codigo del autor.
-- Latencia y throughput estimados: no disponibles. La arquitectura promete decodificacion `O(1)` por la memoria recurrente matricial, pero sin cifras publicadas.
-- El repo ocupa 117,8 GB, lo cual sugiere checkpoints completos de entrenamiento con optimizador; para inferencia solo es necesario descargar el checkpoint recomendado (`best_ema.pt`).
+- VRAM estimada: el checkpoint en `bfloat16` ocupa aproximadamente 138 MB de pesos (69,10M de parametros a 2 bytes); en `fp16` es identico. El coste de activaciones y del estado de Gated DeltaNet es pequeno, pero no hay cifras oficiales publicadas.
+- GPU recomendadas por el autor: NVIDIA L4 (`bfloat16`) y 2x T4 con DDP (`fp16`) durante entrenamiento; en inferencia cualquier GPU compatible con PyTorch en `bfloat16` o `fp16`.
+- Cabe en GPU de consumo: si, por tamano de pesos cabe en GPUs de consumo tipo RTX 4090, aunque el autor no publica requisitos especificos para inferencia en consumo.
+- Opciones de despliegue: no hay soporte de vLLM, llama.cpp, Ollama ni TGI; el unico camino documentado es ejecutar `crucible.py` con PyTorch (`pip install torch tokenizers huggingface_hub numpy`), no `AutoModelForCausalLM`.
+- Latencia y throughput: no disponibles. Los checkpoints estan en `bfloat16` y el repo mide 130,9 GB, por lo que la descarga completa es inviable en muchos entornos; se recomienda descargar solo `crucible.py`, `best_ema.pt`, `config.json` y `tokenizer/*` con `allow_patterns`.
 
 ## Comparativa con modelos similares
+No se han publicado benchmarks del modelo y la informacion disponible no incluye modelos comparables directos. La model card menciona como objetivo competir con SLMs por debajo de 100M de parametros, pero no nombra alternativas concretas.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CRUCIBLE-69M | 69,1M | no disponible | no disponible | `.pt` personalizado | Preentrenamiento base (sin SFT) |
-| Comparables (SLM sub-100M del mismo autor no publicados) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos verificables de modelos comparables en la informacion proporcionada; cualquier comparativa con otros SLM sub-100M exigiria consultar sus respectivas fichas y reproducir las mismas evaluaciones.
+| CRUCIBLE-69M (v1) | 69,10M | no disponible (entrenado a 1024) | sin benchmarks | no disponible | Hugging Face (`Faiys/crucible-69m`) |
+| Alternativas de <100M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Es un modelo en preentrenamiento base: no esta ajustado por instrucciones ni tiene modo chat funcional publicado.
-- El codigo de arquitectura y de inferencia no es publico todavia; los `.pt` no cargan con `transformers` ni `AutoModelForCausalLM`.
-- Rendimiento bajo en conocimiento factual y razonamiento: `arc_easy` normalizado 36,62%, `arc_challenge` 24,83%, muy por debajo de modelos mayores.
-- Entrenado solo en ingles; sin capacidades multilingues verificadas.
-- Perplejidad todavia alta (mejor `ce ≈ 2,0940` en el paso 22.500) al 21,6% de una epoca en v3.
-- No hay licencia declarada: uso comercial incierto hasta que el autor la publique.
-- Riesgo de alucinacion alto por tamano y etapa de entrenamiento; no recomendado para produccion sin evaluacion adicional.
-- La extrapolacion de profundidad (`K` de 3 a 8) y los objetivos auxiliares no tienen validacion exhaustiva publicada.
-- El tamano del repo (117,8 GB) implica descargas pesadas; conviene usar `hf_hub_download` con el fichero especifico.
-- No hay garantias de reproducibilidad de benchmarks ni metricas de seguridad publicadas.
+- No es un modelo ajustado para chat: es un checkpoint base de etapa 1; los prompts funcionan mejor como continuaciones o Q&A breves.
+- Licencia no disponible: no se puede asumir uso comercial permitido; es necesario contactar con el autor.
+- Solo ingles; no hay datos de soporte multilingue.
+- Longitud de contexto no especificada: el entrenamiento se realizo con `seq_len = 1024`, por lo que ventanas mayores no estan garantizadas.
+- Riesgo de alucinacion alto por su tamano (69M) y por no haber pasado por RLHF/DPO.
+- Los checkpoints son `.pt` personalizados: no son compatibles con `transformers`/`AutoModelForCausalLM` ni con cuantizaciones GGUF existentes; exigen codigo propio para inferencia.
+- Repo de 130,9 GB: la descarga completa es costosa; use `allow_patterns`.
+- Extrapolacion a `K=8` es una afirmacion del autor sin resultados publicados que la respalden.
+- Proyecto archivado (v1); no cabe esperar mantenimiento ni correccion de errores.
+- No hay datos de sesgo ni de evaluacion de seguridad.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Faiys/crucible-69m
-- Checkpoints referidos por el autor: `best_ema.pt`, `best.pt`, `latest.pt` en el mismo repositorio
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/Faiys/crucible-69m
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

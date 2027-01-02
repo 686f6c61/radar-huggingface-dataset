@@ -2,93 +2,99 @@
 
 ## Resumen
 
-AKIO-10M es el primer modelo de lenguaje nativo desarrollado por K-Ai (Kortex AI), un transformer decoder-only de 10.081.536 parámetros entrenado desde inicialización aleatoria, sin pesos preentrenados de ningún otro modelo. Está diseñado como modelo base para investigación y educación en indonesio, inglés y japonés, con una longitud de contexto de 512 tokens y un tokenizador SentencePiece BPE de 8000 piezas con byte-fallback.
+AKIO-10M es un modelo de lenguaje causal de 10.081.536 parámetros desarrollado por K-Ai (Kortex AI) como la primera generación de su familia AKIO, denominada Haru. Se trata de un transformer decoder-only entrenado desde inicialización aleatoria, sin reutilizar pesos de otros modelos, sobre textos en indonesio, inglés y japonés. Su propósito declarado es la investigación y la experimentación educativa con modelos multilingües pequeños y nativos.
 
-El modelo emplea una arquitectura compacta de 10 capas, dimensión oculta 256, 4 cabezas de atención y FFN de 704, con RMSNorm pre-norm, RoPE, SwiGLU y embeddings atados. Se entrenó sobre 47.125.334 tokens procedentes de Wikipedia (id, en, ja), TinyStories y GSM8K, en una única ejecución de 3000 pasos con precisión mixta float16 sobre una Tesla T4. Su relevancia radica en ser un ejercicio de reproducibilidad completa y transparente: código, datos, configuración y evaluación están documentados en el repositorio.
+La arquitectura emplea pre-norm RMSNorm, RoPE, SwiGLU y embeddings compartidos, con 10 capas, dimensión oculta de 256, 4 cabezas de atención y FFN de 704. La longitud de contexto es de 512 tokens y usa un tokenizador SentencePiece BPE de 8000 piezas con byte-fallback. El entrenamiento se realizó con 47.125.334 tokens de corpus (Wikipedia en id/en/ja, TinyStories y GSM8K) en precisión mixta FP16 sobre una Tesla T4.
 
-No es un asistente conversacional ni está listo para producción. Es un modelo de continuación de texto con conocimiento factual débil y sin ajuste por instrucciones, pensado para experimentación con modelos multilingües pequeños entrenados desde cero.
+Su relevancia es acotada: no es un asistente conversacional ni está listo para producción, sino un artefacto reproducible (semilla 1337, notebook de Colab) que documenta el entrenamiento completo de un LM multilingüe desde cero con licencia CC-BY-SA-4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, pre-norm RMSNorm, RoPE, SwiGLU, embeddings atados, sin biases |
-| Parametros totales | 10.081.536 (10,08 M) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only, pre-norm RMSNorm, RoPE, SwiGLU, embeddings compartidos, sin sesgos |
+| Parametros totales | 10.081.536 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizaciones) |
-| Idiomas soportados | Indonesio (id), inglés (en), japonés (ja) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | safetensors (model.safetensors) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card no documenta cuantizaciones GGUF/INT8) |
+| Idiomas soportados | indonesio (id), inglés (en), japonés (ja) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | safetensors (model.safetensors) + tokenizador akio_sp.model (SentencePiece) |
+| Capas / hidden / cabezas / FFN | 10 / 256 / 4 / 704 |
+| Tokenizador | SentencePiece BPE, 8000 piezas, byte-fallback |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 10 capas con dimensión oculta 256, 4 cabezas de atención y FFN de 704. Utiliza normalización RMSNorm en configuración pre-norm, codificación posicional rotatoria (RoPE), activación SwiGLU, embeddings de entrada y salida atados y ausencia total de sesgos en las capas lineales. El tokenizador es SentencePiece BPE con 8000 piezas y byte-fallback, entrenado para los tres idiomas.
+El modelo es un transformer decoder-only con normalización pre-norm mediante RMSNorm, codificación posicional rotatoria (RoPE), activación SwiGLU en la FFN y embeddings de entrada/salida compartidos, sin términos de sesgo. La configuración concreta es de 10 capas, 256 dimensiones ocultas, 4 cabezas de atención y 704 unidades en la FFN, lo que da los 10.081.536 parámetros verificados programáticamente.
 
-El entrenamiento se realizó desde inicialización aleatoria con objetivo de modelado de lenguaje causal (entropía cruzada next-token), optimizador AdamW, warmup con decaimiento coseno y gradient clipping. La ejecución `small` constó de 3000 pasos con batch efectivo de 32 secuencias de 512 tokens, sobre un corpus de 47.125.334 tokens. Se usó precisión mixta float16 en una Tesla T4, con PyTorch 2.14.1, sentencepiece 0.2.3, datasets 5.0.1 y safetensors 0.8.0. Los datos provienen exclusivamente de fuentes públicas: Wikipedia en indonesio, inglés y japonés (20231101), TinyStories y GSM8K. No se emplearon datos privados ni se aplicó RLHF, DPO ni ajuste por instrucciones.
+El entrenamiento consistió en modelado de lenguaje causal con entropía cruzada next-token, optimizador AdamW, warmup con decaimiento coseno y clipping de gradiente. Se ejecutó el modo `small` durante 3000 pasos de optimizador con lotes de 32 × 1 acumulación × 512 tokens, sobre un corpus de 47.125.334 tokens en FP16 mixto en una Tesla T4. Las fuentes de datos fueron Wikipedia (configs 20231101.id/en/ja), TinyStories (inglés) y GSM8K (inglés, usado también como evaluación held-out). No se emplearon datos privados ni fases de RLHF/DPO; no hay ajuste de instrucciones.
 
 ## Capacidades
 
-- Generación de texto por continuación de prompt (modelado de lenguaje causal) en indonesio, inglés y japonés.
-- Capacidad multilingüe limitada a los tres idiomas del corpus de entrenamiento.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento agéntico ni multi-step reasoning.
-- No tiene modo de razonamiento explícito (etiquetas think) ni capacidades de visión o audio.
-- No está ajustado por instrucciones: no sigue directrices, solo continúa texto.
-- Capacidades matemáticas y de comprensión lectora mínimas según el propio autor; no se evaluaron benchmarks de código ni de instrucciones.
+- Continuación de texto en indonesio, inglés y japonés (modelado causal next-token).
+- Generación autoregresiva con muestreo configurable (temperatura, top-k, top-p, eos).
+- Capacidad multilingüe básica limitada a los tres idiomas declarados, con tokenizador byte-fallback.
+- No es un modelo de chat: no sigue instrucciones ni tiene ajuste de seguridad.
+- No dispone de tool calling, function calling ni soporte de agentes.
+- No dispone de modo de razonamiento, visión, audio ni etiquetas think.
+- Capacidades matemáticas, de comprensión lectora y de código mínimas y no evaluadas.
 
 ## Casos de uso
 
-- Investigación educativa sobre entrenamiento desde cero: el repositorio incluye notebook reproducible (`AKIO_10M_GPU_T4.ipynb`), manifiesto de datasets y configuración, lo que permite estudiar el ciclo completo de entrenamiento de un LM pequeño en una GPU consumer.
-- Experimentación con tokenizadores multilingües: útil para comparar el comportamiento de un SentencePiece BPE de 8000 piezas con byte-fallback en indonesio, inglés y japonés sobre textos cortos.
-- Estudio de dinámicas de entrenamiento: con 3000 pasos y 47 M de tokens, sirve como caso base para analizar curvas de pérdida, perplejidad y efecto de hiperparámetros en modelos de ~10 M de parámetros.
-- Evaluación de técnicas de decodificación: permite probar temperature, top-k y top-p sobre un modelo de continuación puro sin sesgo de ajuste por instrucciones.
-- Docencia sobre arquitecturas transformer: la implementación propia (`akio_model.py`) con RMSNorm, RoPE y SwiGLU es un ejemplo didáctico de una arquitectura decoder-only moderna sin dependencias de `transformers`.
-- Prototipado de pipelines de generación de texto en entornos con recursos muy limitados: el modelo cabe en cualquier GPU consumer y puede ejecutarse en CPU, útil para validar infraestructura de inferencia antes de escalar a modelos mayores.
-- Análisis de sesgos y reproducción de datos de entrenamiento: al estar documentados los datasets y sus licencias, permite auditar qué conocimiento y sesgos provienen de Wikipedia, TinyStories y GSM8K.
+- Investigación educativa sobre entrenamiento desde cero: reproducir el pipeline completo (notebook de Colab, semilla 1337) para estudiar cómo evoluciona la pérdida y la perplejidad en un LM pequeño multilingüe.
+- Estudio de tokenizadores multilingües: analizar el comportamiento del SentencePiece BPE de 8000 piezas con byte-fallback frente a idiomas como el indonesio y el japonés en un contexto de 512 tokens.
+- Experimentos de normalización y arquitectura: usar la configuración concreta (RMSNorm pre-norm, RoPE, SwiGLU, embeddings compartidos) como línea base controlada para comparar ablaciones a escala de ~10M parámetros.
+- Generación de texto sintético de baja fidelidad para pruebas de pipelines: validar infraestructura de inferencia (carga de safetensors, decodificación SentencePiece) antes de escalar a modelos mayores.
+- Benchmarks de referencia en entornos docentes: medir pérdida de validación (3,169) y perplejidad por token (23,778) como ejemplo reproducible de evaluación en modelos pequeños.
+- Prototipado de demos de continuación de texto: mostrar en clase la generación con temperatura 0,8, top-k 40 y top-p 0,9, incluyendo sus fallos factuales y de coherencia como material didáctico.
+- Análisis de licencias y procedencia de datasets: el repositorio incluye `dataset_manifest.json` y `license_report.md` para estudiar el impacto de licencias CC-BY-SA y CDLA-Sharing en modelos derivados.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Pérdida de validación (todos los idiomas) | 3,169 |
-| Perplejidad de validación (por token) | 23,778 |
-| Pérdida en texto held-out de GSM8K-test | 2,174 |
+| Perdida de validacion (todos los idiomas) | 3,169 |
+| Perplejidad de validacion (por token) | 23,778 |
+| Perdida de texto en GSM8K-test held-out | 2,174 |
 
-Ventanas de 512 tokens, pérdida media next-token. La perplejidad por token depende del tokenizador y no debe compararse con otros modelos. No se evaluaron benchmarks de comprensión lectora, código ni seguimiento de instrucciones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K accuracy) en la información disponible.
+Nota de la model card: las ventanas son de 512 tokens y la métrica es pérdida media next-token; la perplejidad por token depende del tokenizador y no debe compararse con otros modelos. No se evaluaron benchmarks de comprensión lectora, código ni seguimiento de instrucciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en float16 (10 M de parámetros), holgadamente por debajo de cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el entrenamiento se realizó en una Tesla T4.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090, etc.) y también en CPU.
-- Opciones de despliegue: al ser una arquitectura personalizada no compatible con `transformers`, requiere cargar `akio_model.py` del repositorio con safetensors y sentencepiece. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Inferencia en FP16: el modelo ocupa aproximadamente 20 MB en pesos (10,08M parámetros × 2 bytes), por lo que cabe holgadamente en cualquier GPU consumer, incluso en iGPU o CPU.
+- Entrenamiento: la model card documenta ejecución en Tesla T4; no se indican requisitos adicionales.
+- GPU recomendadas: cualquier GPU con al menos unos pocos cientos de MB de VRAM; se recomienda A100/H100 solo si se desea escalar el tamaño de lote o ejecutar entrenamientos prolongados.
+- Cabida en consumer GPU: sí, en RTX 4090, RTX 3060, GTX 1650 y similares, así como en CPU.
+- Despliegue: arquitectura personalizada (no `transformers`); se requiere descargar el repositorio y usar `akio_model.py` con `safetensors` y `sentencepiece`. No hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| AKIO-10M | 10,08 M | 512 | id, en, ja | CC-BY-SA-4.0 | Hugging Face, arquitectura propia |
-| TinyStories-1M (ejemplo de la categoría) | ~1 M | 512 | en | MIT (según el dataset) | Hugging Face |
-| Modelos SmolLM2-135M | 135 M | 8192 | en (principalmente) | Apache 2.0 | Hugging Face |
+| AKIO-10M | 10,08M | 512 | CC-BY-SA-4.0 | Hugging Face (arquitectura propia) | Base LM multilingüe id/en/ja, no ajustado a instrucciones |
+| AKIO-30M | no disponible | no disponible | no disponible | Mencionado como hermano en la model card | Misma familia Haru |
+| AKIO-60M | no disponible | no disponible | no disponible | Mencionado como hermano en la model card | Misma familia Haru |
 
-No se dispone de datos comparativos de rendimiento entre AKIO-10M y alternativas de su categoría en la información proporcionada. La comparativa se limita a parámetros, contexto, idiomas, licencia y disponibilidad; los benchmarks de los modelos alternativos no están incluidos en la información disponible.
+No se dispone de datos comparativos de rendimiento con otros modelos de escala similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Con ~10 M de parámetros, el conocimiento factual es débil y se esperan errores frecuentes, repeticiones e incoherencias.
-- No está ajustado por instrucciones ni por seguridad: continúa texto y no sigue directrices.
-- La cobertura de indonesio y japonés es limitada por el tamaño del corpus.
-- Puede reproducir sesgos presentes en Wikipedia, TinyStories y GSM8K.
-- Las capacidades matemáticas, de comprensión lectora y de código son mínimas y no se evaluaron con benchmarks estándar.
-- La licencia CC-BY-SA-4.0 impone atribución y share-alike; las licencias de los datasets de entrenamiento (CC-BY-SA-3.0, GFDL, CDLA-Sharing-1.0, MIT) pueden añadir condiciones adicionales de atribución o redistribución.
+- Con ~10M parámetros el conocimiento factual es muy débil y son frecuentes los errores, repeticiones e incoherencias.
+- No está ajustado a instrucciones: continúa texto en lugar de obedecer peticiones; no hay ajuste de seguridad.
+- Corpus de entrenamiento pequeño (47,1M tokens) con cobertura limitada de indonesio y japonés; puede reproducir sesgos de los datos.
+- Capacidades matemáticas, de comprensión lectora y de código mínimas y sin benchmark.
+- La licencia CC-BY-SA-4.0 impone atribución y share-alike; las licencias de los datasets (CC-BY-SA-3.0, GFDL, CDLA-Sharing-1.0, MIT) pueden afectar a la redistribución.
+- Arquitectura personalizada sin integración con `transformers`: requiere código propio para cargar y servir el modelo.
 - No debe usarse para decisiones que afecten a personas ni como asistente en producción.
-- No es compatible con `transformers`; requiere código propio para cargar el modelo.
+- La perplejidad publicada no es comparable con la de otros modelos al depender del tokenizador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/K-Ai-Official/AKIO-10M
+- Modelo en Hugging Face: https://huggingface.co/K-Ai-Official/AKIO-10M
+- Modelo hermano AKIO-30M: https://huggingface.co/K-Ai-Official/AKIO-30M
+- Modelo hermano AKIO-60M: https://huggingface.co/K-Ai-Official/AKIO-60M
 - Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
 - Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Repositorio/notebook de reproducibilidad: `AKIO_10M_GPU_T4.ipynb`, `akio_model.py`, `dataset_manifest.json`, `license_report.md` y `evaluation_report.json` incluidos en el repositorio del modelo.

@@ -1,94 +1,84 @@
 # tamperproofai/cohere-transcribe-2.0-nano-seal
 
 ## Resumen
+`tamperproofai/cohere-transcribe-2.0-nano-seal` es un paquete de reconocimiento automatico del habla (ASR) publicado por Tamper Proof AI que empaqueta el checkpoint base `CohereLabs/cohere-transcribe-2.0-nano` en el formato propietario `SEALPKG1`. El modelo subyacente es un Conformer de 450 millones de parametros orientado a transcripcion de voz, y el valor diferencial del paquete no es la arquitectura sino la proteccion criptografica de los pesos: los 294 tensores se almacenan cifrados con ChaCha8 y reparto de secretos, con una entropia declarada de al menos 7,99 bits por byte.
 
-`tamperproofai/cohere-transcribe-2.0-nano-seal` es un paquete de pesos cifrado en formato `SEALPKG1` que encapsula el encoder ASR de tipo Conformer de `CohereLabs/cohere-transcribe-2.0-nano`, un modelo de reconocimiento automático del habla. Lo publica la organización `tamperproofai` como una variante "seal" del modelo base de CohereLabs, con el objetivo de garantizar integridad y autenticidad de los pesos mediante cifrado autenticado (AEAD).
+La propuesta resuelve un problema de despliegue en produccion: distribuir un modelo ASR propietario o sensible sin exponer checkpoints en texto plano en disco ni en memoria masiva, evaluando los pesos directamente desde kernels nativos C++17/Metal/SIMD a traves de `libseal_plugin`. La integridad es fail-closed: cualquier modificacion de un bit en `model.sealpkg` aborta la carga antes de ejecutar inferencia.
 
-El problema que resuelve es la cadena de confianza en el despliegue de modelos: un paquete sellado permite verificar que los pesos no han sido manipulados antes de cargarlos, con rechazo fail-closed ante cualquier alteración (verificado con rechazo por etiqueta AEAD). El repositorio ocupa 0,5 GB y el paquete sellado se documenta como 502,63 MiB.
-
-Es relevante porque demuestra un patrón de distribución de modelos con integridad criptográfica verificable, aplicado a un encoder de reconocimiento de voz con equivalencia funcional casi exacta frente a PyTorch FP32 (`cos = 0.994976`). El modelo base está etiquetado con licencia Apache 2.0 y pipeline `automatic-speech-recognition`.
+Es relevante ahora porque combina un modelo ASR compacto (450M, viable en Apple Silicon) con una capa de proteccion de artefactos que no es habitual en el ecosistema Hugging Face. No obstante, la informacion publicada es escasa en lo relativo a prestaciones, idiomas y benchmarks, y la licencia es una demo publica con restricciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (encoder ASR), según la model card del paquete |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Conformer (speech ASR) |
+| Parametros totales | 450M |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el paquete se distribuye en formato propietario `SEALPKG1` (cifrado) |
+| Tipos de cuantizacion | no disponible; el paquete se distribuye en formato propietario `SEALPKG1` (503 MB) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `SEALPKG1` (paquete cifrado con AEAD); el modelo base subyacente no especifica formato en la información disponible |
+| Licencia | `other` / `tamperproof-public-demo` |
+| Formato de pesos | `SEALPKG1` (`model.sealpkg`, 294 tensores cifrados con ChaCha8 split-share); el checkpoint base es `CohereLabs/cohere-transcribe-2.0-nano` |
+
+Datos adicionales del paquete: version `0.4.0`, SHA-256 del artefacto `5bed7985e7b8a3c99b7bc028188a89f9f22aba9c0760ba2896eb26469db576d7`, tamano del repositorio 1,3 GB, libreria declarada `mlx`.
 
 ## Arquitectura y entrenamiento
+El modelo base es un Conformer de 450 millones de parametros, una arquitectura que combina bloques convolucionales y mecanismos de auto-atencion, habitual en reconocimiento de voz por su capacidad de modelar dependencias locales y globales en la señal de audio. El paquete `SEALPKG1` no modifica la arquitectura: envuelve los 294 tensores del checkpoint en un esquema de cifrado autenticado con reparto de secretos y los evalua mediante `libseal_plugin` en kernels nativos, sin materializar los pesos en texto plano ni en disco ni en RAM de forma masiva.
 
-La model card identifica el componente como un encoder ASR de arquitectura Conformer, derivado del modelo base `CohereLabs/cohere-transcribe-2.0-nano`. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se especifica la dimensión de las capas, el número de cabezas de atención ni la ventana de contexto de audio.
-
-La innovación destacable de esta variante no está en la arquitectura del modelo, sino en el mecanismo de integridad: los pesos se empaquetan en un contenedor cifrado `SEALPKG1` con autenticación AEAD, de modo que cualquier modificación del paquete provoca rechazo en la carga (verificado como fail-closed). La model card reporta una equivalencia funcional frente a PyTorch FP32 de `cos = 0.994976`, y una transcripción de prueba verificada sobre `en_us-1671__row_000110.wav`: "Congress began funding the Obscenity Initiative in fiscal 2005 and specified that the FBI must devote 10 agents to adult pornography."
+No se dispone de informacion sobre volumen de datos de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas del checkpoint base en la informacion proporcionada. La innovacion destacable del paquete publicado es exclusivamente la capa de proteccion e integridad: verificacion AEAD fail-closed (`SEAL-E203`), aborto con `exit_code = 3` ante alteracion de un bit y evaluacion en registro desde kernels C++17/Metal/SIMD.
 
 ## Capacidades
-
-- Reconocimiento automático del habla (ASR) mediante un encoder Conformer, según el pipeline declarado `automatic-speech-recognition`.
-- Transcripción de audio en inglés: la única evidencia funcional publicada es una transcripción de prueba en inglés (`en_us-1671__row_000110.wav`).
-- Verificación de integridad de pesos mediante paquete cifrado `SEALPKG1` con rechazo fail-closed ante manipulación.
-- Equivalencia funcional casi exacta con la implementación PyTorch FP32 del modelo base (`cos = 0.994976`).
-- Soporte de tool calling, agentes, razonamiento multi-paso, visión, audio generativo o modo de pensamiento: no disponible en la información proporcionada.
+- Reconocimiento automatico del habla (pipeline `automatic-speech-recognition`).
+- Transcripcion de audio mediante un Conformer de 450M parametros.
+- Verificacion criptografica de integridad del artefacto antes de la carga (`seal verify`, `seal.verify()`).
+- Carga y ejecucion mediante runtime propietario `seal` y `libseal_plugin`.
+- Evaluacion de pesos cifrados sin checkpoint en texto plano en disco ni en RAM masiva.
+- No se documentan capacidades de tool calling, function calling, agentes, modo thinking, vision, audio generativo ni multilingueismo; no disponible.
 
 ## Casos de uso
-
-- **Transcripción de reuniones y actas en inglés**: el encoder ASR puede convertir audio en texto para generar actas automáticas; el paquete sellado garantiza que el modelo desplegado en la infraestructura interna no ha sido alterado.
-- **Subtitulado de contenido audiovisual**: integrado en un pipeline de procesado de vídeo para producir subtítulos en inglés; la verificación AEAD permite auditar la integridad del modelo en cada despliegue.
-- **Cadena de custodia en transcripciones legales o periciales**: en entornos donde las transcripciones pueden tener valor probatorio, el sello criptográfico del modelo aporta trazabilidad sobre la versión exacta de pesos utilizada.
-- **Despliegue en entornos regulados con control de integridad**: organizaciones que exigen verificación de artefactos antes de cargarlos en producción pueden usar el rechazo fail-closed como control de seguridad en la carga del modelo.
-- **Pipelines de transcripción de voz a texto para análisis de llamadas**: procesado por lotes de grabaciones en inglés con un encoder ligero (paquete de 0,5 GB), adecuado para despliegue en servidores con recursos moderados.
-- **Reproducibilidad de experimentos de ASR**: investigadores que necesitan fijar exactamente los pesos utilizados pueden verificar el hash SHA-256 del paquete (`78d913dd6c3032e5375ddd77ac05f730d2eebf85e2e6825bb070bc5adb367381`) y la equivalencia numérica frente a FP32.
-- **Generación de datos para entrenamiento de ASR**: transcripción masiva de corpus de audio en inglés como paso previo a la anotación o al filtrado de datasets.
+- Transcripcion de reuniones en local en Apple Silicon: el modelo de 450M y el runtime MLX permiten ejecutar ASR en un portatil con chip de la serie M sin depender de la nube, manteniendo el audio y los pesos protegidos en el dispositivo.
+- Distribucion de un ASR propietario a clientes: el paquete `SEALPKG1` permite entregar un modelo entrenado o ajustado sin exponer el checkpoint en texto plano, con verificacion de integridad en el arranque del cliente.
+- Cumplimiento y cadena de custodia en entornos regulados: la verificacion AEAD fail-closed y el SHA-256 publico del artefacto permiten demostrar que el binario de inferencia no ha sido alterado antes de procesar datos sensibles.
+- Integracion en pipelines de transcripcion por lotes: el pipeline `automatic-speech-recognition` y la API `seal.verify()`/`seal.load()` permiten automatizar la carga verificada dentro de un job de procesamiento de audio.
+- Prototipado de ASR en macOS: la instalacion en dos lineas (wheel `tamperproof-0.4.0-cp310-abi3-macosx_15_0_arm64.whl` mas `huggingface_hub`) reduce la friccion para evaluar el modelo en un entorno de desarrollo.
+- Evaluacion de esquemas de proteccion de modelos: el paquete sirve como referencia tecnica para equipos que quieran comparar el coste de evaluar pesos cifrados en registro frente a un checkpoint convencional.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta dos métricas de verificación técnica:
-
-| Metrica | Valor |
-|---|---|
-| Equivalencia funcional vs. PyTorch FP32 (coseno) | 0.994976 |
-| Rechazo ante manipulación (1-bit) | Verificado fail-closed (rechazo por etiqueta AEAD) |
-| Tamano del paquete | 502,63 MiB |
-| SHA-256 del paquete | `78d913dd6c3032e5375ddd77ac05f730d2eebf85e2e6825bb070bc5adb367381` |
-
-No hay datos de WER, MMLU, HumanEval ni GSM8K, que además no aplican a un modelo ASR salvo la tasa de error de palabra.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El paquete pesa 502,63 MiB, lo que sugiere un modelo pequeño que probablemente cabe en GPU de consumo, pero no se confirma el consumo real en memoria tras deserializar.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: probablemente sí por el tamaño del paquete (0,5 GB), aunque no está confirmado ni se especifica el runtime necesario para deserializar `SEALPKG1`.
-- Opciones de despliegue: no disponible. El formato `SEALPKG1` es propietario y no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- Carga del paquete: 503 MB de artefacto `model.sealpkg`; el repositorio completo ocupa 1,3 GB.
+- Plataforma soportada explicitamente: macOS sobre Apple Silicon (wheel `macosx_15_0_arm64`, Python 3.10 ABI3) con aceleracion Metal.
+- VRAM estimada: no disponible de forma explicita; un Conformer de 450M en precision estandar se situa en el orden de 1-2 GB, pero el esquema de evaluacion en registro con pesos cifrados puede requerir memoria adicional no cuantificada en la documentacion.
+- GPU recomendadas: no disponible. No se documenta soporte para A100, H100 ni RTX 4090; el runtime publicado es exclusivamente para macOS ARM64.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon; no hay informacion sobre GPU NVIDIA de consumo.
+- Opciones de despliegue: runtime propietario `seal` 0.4.0 con `libseal_plugin` y libreria `mlx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tamperproofai/cohere-transcribe-2.0-nano-seal` | no disponible | no disponible | Apache 2.0 | `SEALPKG1` cifrado | Variante sellada del modelo base; 0,5 GB |
-| `CohereLabs/cohere-transcribe-2.0-nano` | no disponible | no disponible | no disponible en la información | no disponible | Modelo base del que deriva esta variante |
-| Otras alternativas ASR de tamano nano | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| `tamperproofai/cohere-transcribe-2.0-nano-seal` | 450M | no disponible | `SEALPKG1` cifrado | `tamperproof-public-demo` | Hugging Face, runtime propietario macOS ARM64 |
+| `CohereLabs/cohere-transcribe-2.0-nano` | 450M | no disponible | no disponible | no disponible | Hugging Face (checkpoint base) |
+| Otras alternativas ASR de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparativa directa posible es frente al propio modelo base `CohereLabs/cohere-transcribe-2.0-nano`, del que esta variante es un fine-tune/empaquetado según los tags (`base_model:finetune`). No se dispone de datos de rendimiento del base para comparar.
+La comparativa con modelos de terceros no esta disponible en la informacion proporcionada. El unico contraste documentado es frente a su checkpoint base, del que se diferencia por la capa de cifrado e integridad y por requerir el runtime `seal` en lugar de una carga estandar.
 
 ## Limitaciones y advertencias
-
-- **Idioma**: la única evidencia funcional es una transcripción en inglés; no se declaran idiomas soportados, por lo que el uso multilingüe no está verificado.
-- **Formato propietario**: los pesos están en `SEALPKG1`, un contenedor cifrado no estándar; sin la herramienta de deserialización de `tamperproofai` el modelo no es cargable en runtimes convencionales.
-- **Ausencia de benchmarks**: no hay WER ni métricas de calidad publicadas, solo una transcripción de ejemplo; no se puede evaluar el rendimiento real frente a alternativas.
-- **Riesgo de alucinación en ASR**: no se documentan tasas de error ni comportamiento en audio ruidoso, con acentos o con solapamiento de hablantes.
-- **Licencia**: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `CohereLabs/cohere-transcribe-2.0-nano`, cuyos términos no se detallan aquí.
-- **Madurez del repositorio**: 0 descargas y 0 likes en el momento de la consulta; es un artefacto recién publicado, sin comunidad ni soporte documentado.
-- **Trazabilidad criptográfica**: la seguridad del sello depende de la gestión de claves por parte de `tamperproofai`; no se documenta el esquema de claves ni el proceso de verificación.
-- **Sin datos de hardware**: no se especifican requisitos de VRAM, latencia ni compatibilidad con frameworks de inferencia, lo que dificulta planificar un despliegue en producción.
+- La licencia es `tamperproof-public-demo`, una licencia `other` de demo publica: no se detallan los terminos de uso comercial y deben revisarse antes de cualquier despliegue en produccion.
+- El runtime publicado es un wheel para macOS Apple Silicon (`macosx_15_0_arm64`, Python 3.10 ABI3): no hay soporte documentado para Linux, Windows ni GPU NVIDIA.
+- Dependencia de un plugin propietario (`libseal_plugin`) y de un SDK de publicacion de pago para empaquetar checkpoints propios; riesgo de dependencia de proveedor.
+- No se documentan idiomas soportados, lo que impide evaluar cobertura multilingue o el tratamiento de acentos y dialectos.
+- No hay benchmarks publicados: el rendimiento en WER y la latencia son desconocidos y deben medirse antes de adoptar el modelo.
+- Riesgo de alucinacion en transcripcion: no documentado; en ASR conviene validar con audios representativos del dominio real.
+- El cifrado en registro puede incrementar el coste computacional frente a una evaluacion convencional; no se cuantifica en la documentacion.
+- El repositorio tiene 0 descargas y 1 like: el ecosistema y la validacion comunitaria son minimos.
+- El SHA-256 y el recuento de tensores deben verificarse en el momento de la integracion, ya que cualquier desviacion provoca el aborto de la carga por diseño fail-closed.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/tamperproofai/cohere-transcribe-2.0-nano-seal
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Papers, blogs, repositorios o demos adicionales: no disponible en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/tamperproofai/cohere-transcribe-2.0-nano-seal
+- Checkpoint base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Sitio del proveedor: https://tamperproof.io
+- Contacto para el SDK de publicacion: https://tamperproof.io/contact/
+- Descarga del runtime `seal` 0.4.0 (macOS ARM64): https://tamperproof.io/downloads/tamperproof-0.4.0-cp310-abi3-macosx_15_0_arm64.whl

@@ -2,120 +2,123 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-Heretic-DFlash2-zhTW-v2 es un modelo borrador (drafter) de decodificacion especulativa basada en difusion por bloques, desarrollado por el usuario momokokong y publicado en Hugging Face. No es un modelo de lenguaje autonomo: se trata de un drafter de 5 capas que acelera la generacion de `NemoChonk-Nano-95B-A7B-Heretic` mediante decodificacion especulativa DFlash2, un mecanismo de difusion de bloques que propone varios tokens simultaneamente antes de que el modelo principal los verifique.
+NemoChonk-Nano-95B-Heretic-DFlash2-zhTW-v2 es un modelo borrador (*drafter*) de decodificación especulativa basada en difusión por bloques, con 5 capas, desarrollado por el usuario momokokong sobre el modelo base synthetic0x/NemoChonk-Nano-95B-A7B-Heretic. No es un modelo generativo completo, sino un componente auxiliar que predice bloques de tokens para acelerar la inferencia del modelo principal en el runtime spark.cu (versión v12.0.0-zhtw), orientado a hardware DGX Spark (GB10, arquitectura sm_121a).
 
-El modelo esta afinado especificamente para el runtime `spark.cu v12.0.0-zhtw` sobre hardware DGX Spark (GB10, arquitectura sm_121a) y para generar texto en chino tradicional (zh-TW). El repo pesa 1,1 GB y los metadatos del Hub reportan 559.838.464 parametros, coherentes con un drafter pequeno en lugar de un modelo base de 95B: el "95B-A7B" del nombre describe el modelo principal para el que fue entrenado, no el tamano del drafter.
+Su relevancia actual radica en que combina entrenamiento con cuantización consciente (WHT16-NVFP4 QAT con STE fake-quant) que replica exactamente el comportamiento de cuantización del runtime de inferencia, eliminando la brecha de cuantización a NVFP4 hasta +0,0013 puntos. Está especializado en chino tradicional (zh-TW) y se distribuye en safetensors con licencia MIT.
 
-Su relevancia practica esta en dos detalles tecnicos: entreno con cuantizacion NVFP4 en tiempo de entrenamiento (QAT con STE fake-quant) replicando exactamente la cuantizacion del runtime, y segun la model card consigue eliminar la brecha de cuantizacion (gap de +0,0013 frente a BF16), ademas de reportar cifras de rendimiento en maquina real de hasta ~104,96 tok/s de media en generacion especulativa.
+Los metadatos del Hub registran 559.838.464 parámetros en los pesos completos y un tamaño de repositorio de 2,2 GB (frente a 1,04 GiB del safetensors principal), con 51 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 5 capas, drafter de difusion por bloques DFlash2 para decodificacion especulativa |
-| Parametros totales | 559.838.464 (metadatos del Hub, safetensors) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible para el drafter; ventana interna `window=2048` |
-| Tipos de cuantizacion | NVFP4 (QAT con STE fake-quant y WHT16), BF16 (referencia de entrenamiento) |
-| Idiomas soportados | chino tradicional (zh-TW) y mezcla con ingles segun los datos de entrenamiento; no disponible detallado |
+| Arquitectura | Difusion por bloques (block-diffusion) de 5 capas; block_size=16, window=2048, q=16, kv=2, inter=6144 |
+| Parametros totales | 559.838.464 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Ventana de 2048 tokens (parametro window de config.json); contexto del modelo base no disponible |
+| Tipos de cuantizacion | NVFP4 (WHT16-NVFP4 QAT con STE fake-quant); BF16 como referencia |
+| Idiomas soportados | no disponibles en metadatos; entrenado y especializado en chino tradicional (zh-TW) segun la model card |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`, 1.119.685.712 bytes / 1,04 GiB) |
-
-Otros parametros del `config.json` del drafter: `block_size=16`, `window=2048`, `q=16`, `kv=2`, `inter=6144`. SHA-256 de `model.safetensors`: `168c81e52797d5767dd138f5bc964854397579f59af313d1ff74f04ebe3c0fa8`.
+| Formato de pesos | safetensors (model.safetensors, 1.119.685.712 bytes / 1,04 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter DFlash2 de 5 capas con difusion por bloques (`block_size=16`): propone bloques de tokens que el modelo principal verifica en paralelo. La ventana interna es de 2048, con `q=16`, `kv=2` y dimension intermedia de 6144; los parametros `alpha_T0[0..4]` registrados en `train_history.json` (Ep 6 Live QAT) son `[0.6480, 0.4804, 0.3897, 0.3311, 0.2800]`.
+El modelo es un borrador de decodificación especulativa DFlash2 de 5 capas con arquitectura de difusión por bloques: genera bloques de 16 tokens simultáneamente (block_size=16), con ventana de atención de 2048 tokens, 16 cabezas de query, 2 de clave/valor y dimensión intermedia de 6144. Se utiliza como drafter junto a `--eagle3-mtp` y `--dflash` en el runtime spark.cu, y requiere la variable de entorno `SPARK_V12_START_EAGLE=1` y el preset `v12-crown` con `--zh-tw-bias -3.0`.
 
-El entrenamiento se realizo con DDP en dos nodos DGX Spark (GB10, sm_121a): 6 epochs, 1.740 steps y ~2h30m15s de duracion, sobre un split de `shard0.df5` con 4.655 secuencias repartidas en 2.327 por nodo (`gx10-65a9` y `gx10-5f79`). Las tecnicas destacadas son: QAT NVFP4 con STE fake-quant y WHT16 alineado 1:1 con la ruta de carga `src/model.cu::load_dflash2()` del runtime; una perdida con `early_boost` que pondera x1,75 los primeros 4 tokens del bloque (posiciones 0..3) con gamma=0,85; y EMA FP32 en Rank 0 con factor 0,995, evaluando en cada epoch tanto QAT en vivo como EMA QAT y quedandose con la mejor. El ganador final fue `live_ep6`.
+El entrenamiento se realizó con DDP en dos nodos DGX Spark (GB10 sm_121a, hosts gx10-65a9 y gx10-5f79) durante 6 épocas y 1.740 pasos, con un tiempo total de 2 h 30 min 15 s. El conjunto de datos proviene de `shard0.df5` (datos de destilación en chino tradicional y mixtos), dividido en 4.655 secuencias (2.327 por nodo). Las técnicas clave son: cuantización consciente WHT16-NVFP4 con STE fake-quant alineada 1:1 con `src/model.cu::load_dflash2()`; una pérdida ponderada `early_boost` que aplica un factor 1,75 a las posiciones 0-3 de cada bloque con decaimiento gamma=0,85; y EMA en FP32 en el rango 0 (0,995), evaluando Live QAT y EMA QAT en cada época. El ganador fue `live_ep6`.
 
-En `val.df5` (7.840 bloques), Step 0 en BF16 obtiene `AL_K15_T0 = 2.5992`, `AL_K15_T1 = 2.2260` (media 2,4126); Step 0 QAT mejora ligeramente a 2,5869 / 2,2157 (media 2,4013, con `nvfp4_gap = -0,0113`). `live_ep6` alcanza 2,7437 / 2,3701 (media 2,5569, +0,1556 sobre el punto de partida), frente a la referencia BF16 del ganador (2,7408 / 2,3704 / 2,5556), con una brecha NVFP4 de +0,0013.
+En validación (`val.df5`, 7.840 bloques), el Step 0 en BF16 obtuvo AL_K15_T0 = 2,5992, AL_K15_T1 = 2,2260 y puntuación 2,4126; el Step 0 en QAT/NVFP4 obtuvo 2,5869 / 2,2157 / 2,4013 (brecha NVFP4 de -0,0113). El ganador final, Ep 6 Live QAT, alcanzó 2,7437 (+0,1568), 2,3701 (+0,1544) y 2,5569 (+0,1556), frente a la referencia BF16 de 2,7408 / 2,3704 / 2,5556, dejando la brecha NVFP4 en +0,0013. Los coeficientes `alpha_T0[0..4]` en Ep 6 Live QAT son [0,6480, 0,4804, 0,3897, 0,3311, 0,2800].
 
 ## Capacidades
 
-- Generacion de propuestas especulativas para el modelo principal `NemoChonk-Nano-95B-A7B-Heretic` mediante decodificacion por difusion de bloques DFlash2.
-- No es un modelo generativo autonomo: no se debe usar como modelo principal de chat, razonamiento o codigo sin el modelo objetivo.
-- Alineado con la cuantizacion NVFP4 del runtime `spark.cu` (WHT16 + STE fake-quant) para reducir la perdida de calidad frente a BF16.
-- Especializacion en chino tradicional (zh-TW), con mezcla de ingles en los datos de entrenamiento y soporte del flag `--zh-tw-bias -3.0` del runtime.
-- Integracion con el modo EAGLE (`SPARK_V12_START_EAGLE=1`) y el preset `v12-crown` de `spark.cu v12.0.0-zhtw`.
-- En las pruebas de maquina reportadas por el autor, el conjunto principal + drafter pasa comprobaciones de calidad de vision (`all_vision_passed = True`), herramientas (`Tools = 3/3`), pureza de idioma (`Purity = 0/0`, `cn_it = 2`) y `tb32_980 = True`; estas capacidades corresponden al sistema completo, no al drafter aislado.
+- Decodificación especulativa por bloques: predice bloques de 16 tokens para acelerar el modelo principal NemoChonk-Nano-95B-A7B-Heretic.
+- Especialización en chino tradicional: entrenado para reducir la deriva hacia chino simplificado (la model card reporta "0 簡體" en la variante soup70-v13 y Purity = 0/0).
+- Soporte de decodificación EAGLE-3 MTP combinada con DFlash2 en el runtime spark.cu v12.0.0-zhtw.
+- Cuantización NVFP4 nativa alineada con el runtime: entrenamiento con STE fake-quant que reproduce la cuantización de inferencia.
+- Servicio de inferencia con prompts de sistema JSON estructurado (según la model card, `struct_json_en_t0 = 153,42` y `struct_json_zhtw_t0 = 125,86`).
+- Integración con configuración de sesgo de idioma (`--zh-tw-bias -3.0`) en el runtime.
+- No genera texto de forma autónoma: requiere el modelo base para la generación final.
 
 ## Casos de uso
 
-- Servicio de generacion de texto en chino tradicional sobre DGX Spark: cargando el drafter con `--dflash` y `SPARK_V12_START_EAGLE=1`, el sistema acelera la decodificacion de `NemoChonk-Nano-95B-A7B-Heretic`; el autor reporta ~104,96 tok/s de media en diagnostico (`zh_tw_prose_t1 = 93,08 tok/s`).
-- Generacion de JSON estructurado en servicios de API: las pruebas reportan 153,42 tok/s en `struct_json_en_t0` y 125,86 / 118,01 tok/s en `struct_json_zhtw_t0` / `t1`, utiles para endpoints con salida estructurada.
-- Atencion al cliente en zh-TW con concurrencia moderada: el drafter mantiene el rendimiento en concurrencia (`conc_4_zh = 180,46 tok/s`) y soporta el sesgo de idioma `--zh-tw-bias -3.0`.
-- Prellenado de prompts largos en pipelines RAG: las cifras reportadas de prefill son 9.509,4 / 10.769,6 / 10.673,4 tok/s para 8k / 32k / 64k, lo que ayuda en cargas con contextos extensos.
-- Integracion en proxies de inferencia que sirvan el modelo principal en GB10 con `spark.cu`: el drafter es un componente desplegable que no requiere GPU adicional respecto al modelo objetivo, al ocupar ~1,04 GiB.
-- Investigacion en decodificacion especulativa: el repo incluye el script `train_dflash2_zhtw_v2_ddp.py` y `train_history.json`, utiles para reproducir la receta QAT + EMA y estudiar el impacto de la cuantizacion en drafters.
-- Evaluacion comparativa de calidad de drafter bajo cuantizacion: la metrica `val.df5` sobre 7.840 bloques sirve como referencia para medir si otros drafters eliminan la brecha NVFP4.
+- Aceleración de inferencia en chino tradicional en DGX Spark: se despliega como drafter junto a NemoChonk-Nano-95B-A7B-Heretic en spark.cu v12.0.0-zhtw con `--preset v12-crown`; según la model card, en Arm 27 se obtuvieron 104,96 tok/s de media diagnóstica y 93,08 tok/s en prosa zh-TW.
+- Servicio concurrente multi-usuario: la model card reporta 180,46 tok/s con 4 vías concurrentes en chino (conc_4_zh) y hasta 229,03 tok/s en C4 de Tech2Wild, adecuado para despliegues con sesiones simultáneas.
+- Generación JSON estructurada en producción: el drafter mantiene la longitud de bloque de 16 tokens en salidas JSON, con 153,42 tok/s en JSON en inglés y 125,86 tok/s en JSON zh-TW.
+- Prefill de prompts largos: prefill de 9.509,4 / 10.769,6 / 10.673,4 tok/s para 8k / 32k / 64k tokens, útil para cargas con entrada larga.
+- Herramientas y llamadas a funciones: la model card reporta Tools = 3/3 en pruebas de tool calling, por lo que sirve en pipelines de agentes que requieran aceleración especulativa.
+- Variante soup70-v13 para máxima concurrencia: fusiona 0,70 del DFlash2-zhTW-v2 con 0,30 de andginja/NemoChonk-Nano-95B-A7B-DFlash2-v13, con 195,65 tok/s en conc_4_zh y 372,97 tok/s en diag.c8_zh, útil en servidores de alto rendimiento.
+- Despliegue en evaluaciones de visión: la model card registra Vision all_vision_passed = True al combinarse con el modelo base, apropiado para tareas multimodales en chino tradicional.
 
 ## Benchmarks y rendimiento
 
-Validacion en `val.df5` (7.840 bloques; valores de la model card):
+Los resultados de la model card son métricas de validación y de rendimiento del runtime, no benchmarks estándar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks estándar en la información disponible.
 
-| Etapa | AL_K15_T0 | AL_K15_T1 | Media (T0+T1)/2 | nvfp4_gap |
+Validación `val.df5` (7.840 bloques):
+
+| Fase | AL_K15_T0 | AL_K15_T1 | Puntuación (T0+T1)/2 | Brecha NVFP4 |
 |---|---:|---:|---:|---:|
-| Step 0 (BF16) | 2,5992 | 2,2260 | 2,4126 | no aplica |
+| Step 0 (BF16) | 2,5992 | 2,2260 | 2,4126 | — |
 | Step 0 (QAT / NVFP4) | 2,5869 | 2,2157 | 2,4013 | -0,0113 |
-| Ep 1 Live / EMA QAT | 2,5829 / 2,6202 | 2,2285 / 2,2501 | 2,4057 / 2,4352 | no disponible |
-| Ep 2 Live / EMA QAT | 2,6143 / 2,6482 | 2,2692 / 2,2863 | 2,4417 / 2,4672 | no disponible |
-| Ep 3 Live / EMA QAT | 2,6643 / 2,6792 | 2,3203 / 2,3194 | 2,4923 / 2,4993 | no disponible |
-| Ep 4 Live / EMA QAT | 2,7136 / 2,7097 | 2,3420 / 2,3448 | 2,5278 / 2,5273 | no disponible |
-| Ep 5 Live / EMA QAT | 2,7287 / 2,7324 | 2,3619 / 2,3603 | 2,5453 / 2,5464 | no disponible |
+| Ep 1 (Live / EMA QAT) | 2,5829 / 2,6202 | 2,2285 / 2,2501 | 2,4057 / 2,4352 | — |
+| Ep 2 (Live / EMA QAT) | 2,6143 / 2,6482 | 2,2692 / 2,2863 | 2,4417 / 2,4672 | — |
+| Ep 3 (Live / EMA QAT) | 2,6643 / 2,6792 | 2,3203 / 2,3194 | 2,4923 / 2,4993 | — |
+| Ep 4 (Live / EMA QAT) | 2,7136 / 2,7097 | 2,3420 / 2,3448 | 2,5278 / 2,5273 | — |
+| Ep 5 (Live / EMA QAT) | 2,7287 / 2,7324 | 2,3619 / 2,3603 | 2,5453 / 2,5464 | — |
 | Ep 6 Live QAT (ganador) | 2,7437 (+0,1568) | 2,3701 (+0,1544) | 2,5569 (+0,1556) | +0,0013 |
-| Referencia BF16 del ganador | 2,7408 | 2,3704 | 2,5556 | no aplica |
+| Referencia BF16 | 2,7408 | 2,3704 | 2,5556 | — |
 
-Rendimiento en maquina real (`spark.cu v12.0.0-zhtw`, `SPARK_V12_START_EAGLE=1`, segun la model card):
+Rendimiento medido en spark.cu v12.0.0-zhtw (Arm 27, `SPARK_V12_START_EAGLE=1`):
 
-| Metrica | Valor |
+| Prueba | Valor |
 |---|---:|
 | diag_mean | 104,96 tok/s |
 | zh_tw_prose_t1 | 93,08 tok/s |
 | struct_json_en_t0 | 153,42 tok/s |
-| struct_json_zhtw_t0 / t1 | 125,86 / 118,01 tok/s |
+| struct_json_zhtw_t0 | 125,86 tok/s |
+| struct_json_zhtw_t1 | 118,01 tok/s |
 | conc_4_zh | 180,46 tok/s |
-| Tech2Wild C1 | 141,02 / 128,40 |
-| Tech2Wild C2 / C3 / C4 | 169,84 / 205,54 / 229,03 |
+| Tech2Wild C1 / C2 / C3 / C4 | 141,02/128,40 / 169,84 / 205,54 / 229,03 tok/s |
 | Prefill 8k / 32k / 64k | 9.509,4 / 10.769,6 / 10.673,4 tok/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; los datos anteriores miden el drafter dentro del sistema y su calidad de prediccion de bloques, no capacidades del modelo base.
+Variante soup70-v13 en spark.cu v12.1.0-zhtw (Arm 29c): conc_4_zh 195,65 tok/s (vs zhTW-v2 183,17 y v13 179,05); diag.c8_zh 372,97 tok/s (vs 329,46 y 335,44); T2W C1 agg 130,39 tok/s; openclaw_zh_emoji_t1 91,50 tok/s; tb32_980 = True; Purity 0/0 (cn_it = 2).
 
 ## Requisitos de hardware
 
-- Peso del repo: 1,1 GB; el drafter ocupa ~1,04 GiB, por lo que se suma al modelo principal que se sirva.
-- Entrenado y probado en DGX Spark con GB10 (sm_121a); el runtime referenciado es `spark.cu v12.0.0-zhtw`.
-- El despliegue documentado usa `spark-cu` con `SPARK_V12_START_EAGLE=1`, `--preset v12-crown`, `--zh-tw-bias -3.0`, `--eagle3-mtp` y `--dflash`.
-- VRAM estimada para el drafter: ~1 GiB adicional a la del modelo `NemoChonk-Nano-95B-A7B-Heretic`; la VRAM total del sistema no esta disponible en la informacion proporcionada.
-- No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI; el unico runtime referenciado es `spark.cu`.
-- Cabe en GPU de consumo por tamano del drafter, pero su utilidad depende de ejecutar el modelo principal y el runtime `spark.cu`; no se documentan pruebas en RTX 4090 u otras GPU consumer.
-- Latencia y throughput: los valores reportados en el apartado de benchmarks (~105 tok/s de media, prefill ~10k tok/s hasta 64k) corresponden al conjunto principal + drafter en GB10.
+- Hardware objetivo: DGX Spark con GB10 (sm_121a). La model card no documenta otros aceleradores.
+- El drafter pesa 559.838.464 parámetros; el repositorio completo ocupa 2,2 GB y `model.safetensors` 1,04 GiB. El modelo base al que acompaña (95B-A7B) no está incluido en este repositorio.
+- Modos numéricos soportados: BF16 (referencia de entrenamiento) y NVFP4 (cuantización de inferencia con QAT).
+- Cabe en GPU de consumo: no disponible; la model card no documenta compatibilidad con RTX 4090 u otras GPUs consumidoras.
+- Opciones de despliegue: runtime propietario `spark.cu` (repositorio HF `momokokong/NemoChonk-Nano-95B-Heretic-spark-cu-v12-DGX-Spark` y fork en GitHub `momokokong/spark.cu`, rama `v12.0.0-heretic-visfix-cjk`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y rendimiento: ver tabla de benchmarks (104,96 tok/s de media diagnóstica en single-stream; hasta 372,97 tok/s en 8 vías concurrentes con soup70-v13).
+- Entrenamiento: 2 nodos DGX Spark (GB10 sm_121a) con DDP; el script `train_dflash2_zhtw_v2_ddp.py` está incluido en el repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|---|
-| NemoChonk-Nano-95B-Heretic-DFlash2-zhTW-v2 | Drafter DFlash2 | 559,8 M | `window=2048` | val.df5 media 2,5569; diag 104,96 tok/s | MIT | Hugging Face (0 descargas, 0 likes) |
-| NemoChonk-Nano-95B-A7B-Heretic | Modelo base | 95B (no confirmado en la informacion) | no disponible | Referencia BF16 val.df5 2,5556 | no disponible | Hugging Face (`synthetic0x`) |
-| NemoChonk-Nano-95B-Heretic-spark-cu-v12-DGX-Spark | Runtime/artefacto relacionado | no disponible | no disponible | no disponible | MIT | Hugging Face (`momokokong`) |
-| Otros drafters EAGLE3 / MTP | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto / bloque | Rendimiento (conc_4_zh / diag.c8_zh) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DFlash2-zhTW-v2 (este repo, raíz) | 559.838.464 | Ventana 2048, bloque 16 | 183,17 / 329,46 tok/s | MIT | Hugging Face |
+| soup70-v13 (subdirectorio de este repo) | No disponible (fusión 70/30) | No disponible | 195,65 / 372,97 tok/s | MIT | Hugging Face |
+| andginja/NemoChonk-Nano-95B-A7B-DFlash2-v13 | No disponible | No disponible | 179,05 / 335,44 tok/s | No disponible | Hugging Face |
+| Modelo base: synthetic0x/NemoChonk-Nano-95B-A7B-Heretic | No disponible en esta ficha | No disponible | No aplica (modelo generativo) | No disponible | Hugging Face |
 
-No se dispone de otros drafters comparables en la informacion proporcionada; la comparacion con el modelo base es la mas relevante porque el drafter solo tiene sentido dentro de ese sistema.
+Las cifras de rendimiento comparativo proceden de los experimentos Arm 29c vs 29a/29b en spark.cu v12.1.0-zhtw documentados en la model card. No hay datos disponibles de otros drafters de la misma categoría fuera de la familia NemoChonk.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: usarlo sin `NemoChonk-Nano-95B-A7B-Heretic` y sin `spark.cu v12.0.0-zhtw` carece de sentido y puede dar resultados degenerados.
-- Altamente especializado en chino tradicional (zh-TW) y en los datos de `shard0.df5`; el soporte para otros idiomas y dominios no esta documentado.
-- Depende de hardware GB10/sm_121a y del runtime `spark.cu`; no hay conversiones a GGUF ni integraciones con vLLM, llama.cpp o TGI.
-- La evaluacion se apoya en metricas propias (`AL_K15_T0`, `AL_K15_T1`, `val.df5`) y en pruebas de maquina del autor; no hay benchmarks estandar ni evaluacion independiente.
-- El repo no tiene descargas ni likes en el Hub en el momento de la consulta, por lo que no existe validacion de la comunidad.
-- Licencia MIT: permite uso comercial y modificacion, pero conviene revisar la cadena de licencias del modelo base `synthetic0x/NemoChonk-Nano-95B-A7B-Heretic` antes de produccion.
-- Como drafter, sus errores se manifiestan como rechazos de verificacion (menor velocidad), no como salida incorrecta directa; sin embargo, un emparejamiento incorrecto de checkpoint o de flags (`--eagle3-mtp`, `--dflash`) puede degradar la calidad o provocar fallos de carga.
-- Riesgo de alucinacion del sistema completo: no hay evaluacion de seguridad ni de sesgos en la informacion disponible.
+- No es un modelo generativo: es un drafter de decodificación especulativa; su uso requiere el modelo base NemoChonk-Nano-95B-A7B-Heretic y el runtime spark.cu.
+- Dependencia estricta del runtime: la cuantización WHT16-NVFP4 QAT se entrenó para replicar `src/model.cu::load_dflash2()`; su uso fuera de spark.cu podría degradar la calidad o no funcionar.
+- Especialización en chino tradicional: los idiomas oficialmente soportados no están declarados en los metadatos del Hub; la model card indica enfoque zh-TW con recurso de sesgo de idioma (`--zh-tw-bias -3.0`).
+- Licencia MIT, sin restricción documentada para uso comercial; sin embargo, el modelo base tiene una licencia no documentada en esta información, por lo que conviene verificarla antes de un despliegue comercial.
+- Sesgos conocidos: no disponibles (la model card no documenta evaluación de sesgos).
+- Riesgo de alucinación: no disponible como evaluación; está acotado por el modelo base, no por el drafter.
+- Ventana de atención limitada a 2048 tokens en el drafter; el contexto efectivo depende del modelo base.
+- Documentación y examen limitados: 51 descargas, 1 like, sin pipeline declarado; el autor no publica tarjetas de evaluación con benchmarks estándar.
+- La variante soup70-v13 convive en el mismo repositorio y se fusiona con un tercero (andginja/...-v13) cuyo SHA-256 está publicado; la raíz conserva el DFlash2-zhTW-v2 original (mayor en single-stream, DIAG MEAN 109,50).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/momokokong/NemoChonk-Nano-95B-Heretic-DFlash2-zhTW-v2
-- Runtime spark.cu (repo HF): https://huggingface.co/momokokong/NemoChonk-Nano-95B-Heretic-spark-cu-v12-DGX-Spark
-- Fork de GitHub (rama `v12.0.0-heretic-visfix-cjk`): https://github.com/momokokong/spark.cu/tree/v12.0.0-heretic-visfix-cjk
+- Hugging Face del modelo: https://huggingface.co/momokokong/NemoChonk-Nano-95B-Heretic-DFlash2-zhTW-v2
+- Repositorio del runtime spark.cu v12 (HF): https://huggingface.co/momokokong/NemoChonk-Nano-95B-Heretic-spark-cu-v12-DGX-Spark
+- Fork de spark.cu (GitHub, rama v12.0.0-heretic-visfix-cjk): https://github.com/momokokong/spark.cu/tree/v12.0.0-heretic-visfix-cjk
 - Modelo base: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
+- Modelo DFlash2-v13 usado en soup70-v13: https://huggingface.co/andginja/NemoChonk-Nano-95B-A7B-DFlash2-v13

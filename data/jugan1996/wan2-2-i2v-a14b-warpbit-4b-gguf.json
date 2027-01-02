@@ -5,7 +5,7 @@
   "author": "Jugan1996",
   "url": "https://huggingface.co/Jugan1996/Wan2.2-I2V-A14B-WarpBit-4b-GGUF",
   "created_at": "2026-12-30T04:18:50.000Z",
-  "updated_at": "2027-01-01T12:50:01.000Z",
+  "updated_at": "2027-01-02T01:07:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-video",
@@ -31,10 +31,10 @@
   "trending_score": 0,
   "parameters": 14288903308,
   "parameters_human": "14.29B",
-  "storage_bytes": 38213055403,
+  "storage_bytes": 38224344733,
   "storage_human": "38.2 GB",
   "context_length": null,
-  "base_model": "Wan-AI/Wan2.2-I2V-A14B",
+  "base_model": "Wan-AI/Wan2.2-I2V-A14B, Wan-AI/Wan2.2-I2V-A14B-Diffusers",
   "formats": [
     "diffusers",
     "gguf"

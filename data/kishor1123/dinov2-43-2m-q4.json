@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "kishor1123/dinov2-43.2m-q4",
+  "slug": "kishor1123-dinov2-43-2m-q4",
+  "author": "kishor1123",
+  "url": "https://huggingface.co/kishor1123/dinov2-43.2m-q4",
+  "created_at": "2027-01-02T02:39:01.000Z",
+  "updated_at": "2027-01-02T02:39:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "image-classification",
+    "vision",
+    "dinov2",
+    "4-bit",
+    "dataset:ILSVRC/imagenet-1k",
+    "base_model:facebook/dinov2-with-registers-base",
+    "base_model:finetune:facebook/dinov2-with-registers-base",
+    "license:apache-2.0",
+    "model-index",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22466408,
+  "parameters_human": "22.5M",
+  "storage_bytes": 23450656,
+  "storage_human": "23 MB",
+  "context_length": null,
+  "base_model": "facebook/dinov2-with-registers-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ImageNet-1K",
+      "metric": "Top-1 accuracy",
+      "value": 83.82
+    },
+    {
+      "task": null,
+      "dataset": "ImageNet-1K",
+      "metric": "Top-5 accuracy",
+      "value": 97.05
+    }
+  ],
+  "sources": []
+}

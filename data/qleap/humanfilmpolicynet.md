@@ -2,110 +2,79 @@
 
 ## Resumen
 
-HumanFiLMPolicyNet es una familia de tres redes neuronales de predicción de jugadas de shogi desarrolladas por qleap. A diferencia de los motores de shogi orientados a jugar al nivel máximo, estos modelos predicen qué jugada realizaría un jugador humano de un nivel de habilidad concreto, lo que permite construir comentarios de partidas realistas o comportamientos de bots que imitan aficionados. Cada modelo recibe una posición del tablero y un nivel objetivo y devuelve una distribución de probabilidad sobre las 2.187 etiquetas de jugada de dlshogi.
+HumanFiLMPolicyNet es una red de política (policy network) para shogi desarrollada por el usuario qleap y publicada en Hugging Face. El modelo emplea una arquitectura FiLM (Feature-wise Linear Modulation) y se distribuye en formatos ONNX y safetensors, con soporte para ejecución en WebAssembly (wasm), lo que sugiere un enfoque orientado a inferencia ligera en navegador o entornos con recursos limitados. El repositorio ocupa aproximadamente 0,6 GB y está disponible bajo licencia MIT, si bien el acceso es restringido y requiere aceptar condiciones en Hugging Face.
 
-La familia incluye tres variantes de arquitectura FiLM SE-ResNet: 6B64 (527.035 parámetros), 6B96 (1.127.851) y 10B128-Rank13 (3.461.851). Las dos primeras condicionan el nivel inyectando la calificación normalizada como un plano extra del tensor de entrada; la tercera incorpora un codificador de 67 dimensiones para nivel propio y del rival, control de tiempo y color, con 13 bandas de rango. Todos los pesos se distribuyen en safetensors, ONNX (fp32, fp16 e int8), checkpoints `.pt` y un formato compacto `.mhp` para un runtime WASM con SIMD.
+El modelo resuelve la tarea de predecir movimientos legales y probables en shogi, un juego de tablero de alta complejidad combinatoria cuyo espacio de estados es considerablemente mayor que el del ajedrez. La combinación de FiLM —una técnica de condicionamiento por modulación de características— con exportación a ONNX y wasm lo hace relevante para aplicaciones de análisis de partidas en cliente, motores de shogi embebidos y experimentación en entornos web sin dependencia de GPU.
 
-El modelo es relevante porque combina tamaño reducido (el repositorio ocupa unos 0,1 GB) con precisión Top-1 superior al 46% en predicción de jugadas humanas: 48,17% para 6B64 en nivel aficionado, 49,52% para 6B96 y 51,54% macro en 18 estratos de nivel para 10B128-Rank13. Su licencia MIT y la disponibilidad de builds ONNX e IS8 lo hacen adecuado para inferencia en CPU y para aplicaciones web o de escritorio.
+No se dispone de información publicada sobre el conjunto de datos de entrenamiento, el número de parámetros ni el rendimiento en benchmarks, por lo que esta ficha se limita a los datos verificables del repositorio y de las etiquetas disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FiLM SE-ResNet (bloques residuales con Squeeze-and-Excitation y modulacion FiLM) |
-| Parametros totales | 527.035 (6B64) / 1.127.851 (6B96) / 3.461.851 (10B128-Rank13) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (es un modelo de política por posición y no de secuencia) |
-| Tipos de cuantizacion | fp32, fp16 e int8 (cuantizacion dinamica con pesos uint8 en ONNX) |
-| Idiomas soportados | no disponible (salida de probabilidades sobre jugadas; sin texto) |
+| Arquitectura | FiLM (Feature-wise Linear Modulation), red de política para shogi |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el modelo opera sobre representaciones de tablero, no sobre secuencias de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX (fp32, fp16, int8), `.pt`, `.mhp` (runtime WASM SIMD) |
+| Formato de pesos | safetensors, ONNX, wasm; etiquetas adicionales: safetensors |
+
+Otros datos del repositorio: ID `qleap/HumanFiLMPolicyNet`, tamaño aproximado 0,6 GB, acceso restringido (gated), 0 descargas, 1 like, creado el 2026-12-30 y actualizado el 2027-01-01.
 
 ## Arquitectura y entrenamiento
 
-Los tres modelos son redes neuronales convolucionales FiLM SE-ResNet de tipo topología "policy network" para shogi, con 6 o 10 bloques residuales y un ancho de canal de 64, 96 o 128. Las variantes 6B64 y 6B96 reciben un único tensor `[B, 58, 9, 9]` en el que el canal 57 codifica la calificación del jugador mediante `clamp((rating - 900) / 1500, 0, 1)`. La variante 10B128-Rank13 sustituye ese diseño por un tensor de tablero `[B, 9, 9, 57]` en formato NHWC y un vector de condicionamiento `cond` `[B, 4]` con nivel propio, nivel del rival, identificador de control de tiempo y flag de color (sente). Internamente, los niveles se agrupan en 13 bandas y la rama FiLM modula las activaciones de la red.
+La arquitectura declarada es FiLM, un mecanismo que aplica transformaciones lineales afines (escala y desplazamiento) a las activaciones de una red para condicionar su comportamiento en función de una entrada auxiliar. En el contexto de una policy network para shogi, esto suele emplearse para condicionar la predicción de movimientos sobre el estado del tablero o sobre características del jugador. No se dispone de detalles sobre el número de capas, dimensión de los canales ni funciones de activación empleadas.
 
-La entrada representa el tablero en 57 canales: piezas propias y del rival (canales 0–13 y 14–27), conteos de piezas en la mano normalizados (28–34 y 35–41), indicadores binarios de piezas en la mano (42–48 y 49–55) y un indicador de jaque sobre el jugador que mueve (56). El tablero se canoniza para que siempre juegue negras. La salida son logits en bruto de forma `[B, 2187]` con etiquetas de jugada de dlshogi, que el usuario debe enmascarar con las jugadas legales y normalizar con softmax.
-
-La model card no detalla el corpus de entrenamiento, el número de tokens o posiciones, ni si se empleó aprendizaje por refuerzo, DPO u otras técnicas de ajuste. Sí indica que existe un `config.json`, un `metrics.json` y un `eval_report.json` por variante. La variante 10B128-Rank13 obtiene un 0% de top-1 ilegales en evaluación macro sobre 18 estratos (30k–9d × 10m/3m/10s), gracias al enmascarado de jugadas legales en el pipeline de evaluación.
+Tampoco hay información publicada sobre el corpus de entrenamiento: número de partidas, composición del dataset, uso de refuerzo, destilación desde un motor de búsqueda o técnicas de regularización. La presencia de artefactos ONNX y wasm indica que el proyecto prioriza la portabilidad y la inferencia en entornos sin GPU, pero no se ha documentado el procedimiento de exportación ni las optimizaciones aplicadas.
 
 ## Capacidades
 
-- Predicción de jugadas humanas de shogi (0-ply) como distribución de probabilidad sobre 2.187 etiquetas de jugada.
-- Condicionamiento por nivel de habilidad: escala continua para 6B64/6B96 y bandas discretas de rango (30k–9d) más nivel del rival en 10B128.
-- Condicionamiento por control de tiempo en la variante 10B128 (10 minutos, 3 minutos, byoyomi de 10 segundos y desconocido).
-- Distinción de color de turno (sente/gote) mediante indicador explícito en 10B128.
-- Control de legalidad: los modelos no son generativos, sino clasificadores; el enmascarado de jugadas ilegales se aplica fuera del modelo.
-- Inferencia en CPU con ONNX Runtime (fp32, fp16, int8) y en runtime WASM SIMD vía `.mhp`.
-- No dispone de generación de texto, visión, audio, tool calling ni capacidades de agente.
+- Predicción de movimientos en shogi mediante una red de política (policy network).
+- Condicionamiento de la predicción mediante modulación FiLM.
+- Inferencia en formato ONNX, apto para ejecución en múltiples runtimes (ONNX Runtime, WebAssembly).
+- Ejecución en navegador o entornos wasm, sin necesidad de GPU dedicada.
+- Distribución de pesos en safetensors para carga segura en Python.
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües, ya que no es un modelo de lenguaje.
+- No se ha documentado un modo de búsqueda o value head asociado.
 
 ## Casos de uso
 
-- Comentario automático de partidas: dado el tablero y el nivel del jugador, el modelo predice la jugada más probable y permite señalar errores o aciertos frente a la jugada realizada. La integración MITO Shogi usa el runtime WASM para generar comentarios en cliente.
-- Bots de shogi que imitan aficionados: en lugar de usar un motor de fuerza máxima, el sistema muestrea de la distribución condicionada al nivel objetivo, produciendo partidas con error humano realista para entrenar o practicar.
-- Ajuste de dificultad por rango: en aplicaciones educativas se selecciona el `self_rank` en `cond` (o el plano 57) para adaptar la fuerza del bot a 13 bandas de 30k a 9d.
-- Detección de anomalías en partidas online: comparar la probabilidad asignada a la jugada realizada con la distribución esperada para el nivel declarado permite señalar jugadas improbables para ese rango, como ayuda en revisiones de fair play.
-- Análisis de aperturas y errores por nivel: filtrar posiciones por estrato de rango y ver qué jugadas concentran probabilidad ayuda a construir materiales didácticos de shogi por nivel.
-- Integración en el navegador: los ficheros `.mhp` y `.int8.onnx` permiten ejecutar la red en entornos sin GPU, por ejemplo en aplicaciones web o de escritorio con WASM SIMD.
-- Evaluación comparativa de políticas: usar la NLL y el top-1 por estrato como métrica para comparar modelos de predicción humana en shogi dentro de un pipeline de investigación.
+- Análisis de partidas en navegador: el modelo puede cargarse como artefacto ONNX o wasm en una aplicación web para sugerir movimientos o señalar errores en partidas guardadas, sin requerir backend ni GPU.
+- Motores de shogi embebidos en aplicaciones de escritorio: la exportación a ONNX permite integrar la red de política en clientes ligeros mediante ONNX Runtime, reduciendo la huella de memoria frente a frameworks completos.
+- Herramientas educativas de shogi: la red puede ofrecer recomendaciones de movimiento en tiempo real en una interfaz didáctica, aprovechando la portabilidad wasm para su despliegue en aulas o entornos sin infraestructura.
+- Investigación en aprendizaje por refuerzo para juegos de tablero: el modelo sirve como política base o inicial en experimentos de self-play, al estar disponible en safetensors y con licencia MIT.
+- Selección de movimientos en entornos con restricciones de cómputo: al no depender de búsqueda profunda ni de GPU, la red puede actuar como generador de candidatos en dispositivos de bajos recursos.
+- Prototipado rápido de interfaces de análisis: el formato wasm facilita incrustar la inferencia en demos y cuadernos interactivos sin instalar dependencias pesadas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card:
-
-| Modelo | Estrato | Top-1 | Top-3 | Top-5 | NLL |
-|---|---|---:|---:|---:|---:|
-| HumanFiLMPolicyNet-6B64 | Amateur | 48,17% | 74,76% | 84,15% | 1,7601 |
-| HumanFiLMPolicyNet-6B64 | Master | 46,75% | 73,18% | 82,90% | 1,7816 |
-| HumanFiLMPolicyNet-6B96 | Amateur | 49,52% | 75,98% | 85,05% | 1,7097 |
-| HumanFiLMPolicyNet-6B96 | Master | 47,16% | 74,18% | 84,01% | 1,7440 |
-| HumanFiLMPolicyNet-10B128-Rank13 | Macro 18 estratos (30k–9d × 10m/3m/10s) | 51,54% | 77,87% | 86,91% | 1,5804 |
-
-Paridad de cuantización de 10B128-Rank13 frente a PyTorch en CPU:
-
-| Variante | Diferencia máxima absoluta de logit | Acuerdo top-1 (legal / bruto) |
-|---|---:|---:|
-| `onnx` (fp32) | 3,1e-05 | 100,00% / 100,00% |
-| `fp16.onnx` | 2,4e-02 | 99,98% / 99,80% |
-| `int8.onnx` | 1,70 | 97,80% / 91,11% |
-
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la información disponible, ya que el modelo no es de texto.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los modelos son muy pequeños. 6B64 ocupa 2,1 MB en fp32 y 629 KB en int8; 6B96 ocupa 4,5 MB en fp32 y 1,2 MB en int8; 10B128 ocupa 14,0 MB en fp32 y 3,7 MB en int8. La memoria de inferencia en GPU es del orden de decenas de megabytes incluyendo activaciones de batch pequeño.
-- GPU recomendadas: no requiere GPU; cualquier A100, H100, RTX 4090, RTX 3090 o incluso GPU integrada puede ejecutarlo con holgura. La ejecución en CPU con ONNX Runtime es el caso de uso principal.
-- Cabe en cualquier GPU de consumo, incluida una GTX 1050 Ti o una iGPU con soporte de ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU, con ejecución fp32, fp16 o int8), runtime WASM SIMD propio para `.mhp` (paquete `@mito-shogi/commentary`), y PyTorch mediante los ficheros `.pt` o safetensors (con permutación de pesos Conv2d en 10B128 para pasar de layout MLX a PyTorch).
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Dado el tamaño (sub-100 MB), se espera un coste de inferencia muy bajo por posición, pero no hay cifras publicadas.
+- VRAM estimada: no disponible; el repositorio ocupa 0,6 GB, lo que sugiere que la inferencia puede ejecutarse en CPU y en memoria principal sin GPU dedicada.
+- GPU recomendadas: no se especifican. Al tratarse de una red de política de tamaño moderado y con artefactos ONNX/wasm, es probable que cualquier GPU consumer sea suficiente, pero no hay datos verificables.
+- Cabe en GPU consumer: no hay confirmación explícita, pero el tamaño del repositorio (0,6 GB) y el soporte wasm apuntan a que el modelo está diseñado para ejecutarse en entornos de bajos recursos, incluidos CPU.
+- Opciones de despliegue: ONNX Runtime, entornos WebAssembly (wasm), carga directa de safetensors en Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que son específicos de modelos de lenguaje.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| HumanFiLMPolicyNet-6B64 | 527.035 | Predicción de jugadas humanas de shogi | MIT | Hugging Face, ONNX y WASM |
-| HumanFiLMPolicyNet-6B96 | 1.127.851 | Predicción de jugadas humanas de shogi | MIT | Hugging Face, ONNX y WASM |
-| HumanFiLMPolicyNet-10B128-Rank13 | 3.461.851 | Predicción de jugadas humanas de shogi condicionada por rango y reloj | MIT | Hugging Face, ONNX |
-| Motores de búsqueda tipo dlshogi o Stockfish (shogi) | Millones | Jugar al máximo nivel de fuerza | Diversas (GPL en algunos motores) | Repos públicos |
-
-No se han encontrado en la información proporcionada modelos comparables específicos de predicción de jugadas humanas en shogi, como los de la familia AlphaHuman o HumanPolicyNet. Cualquier comparación con esos trabajos quedaría sin datos contrastables aquí.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. No disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo predice jugadas humanas, no jugadas óptimas: no sirve como motor de fuerza y no debe evaluarse por Elo de juego.
-- La salida son logits sin máscara de legalidad. Si se omite el enmascarado de jugadas ilegales y el softmax, pueden aparecer probabilidades sobre jugadas ilegales.
-- En 6B64 y 6B96 el condicionamiento por nivel se limita a un plano escalar normalizado, con menor granularidad que las 13 bandas de 10B128.
-- La cuantización int8 reduce el acuerdo top-1 a 97,80% sobre jugadas legales (91,11% en bruto) y puede alterar decisiones en posiciones ambiguas.
-- Los pesos Conv2d de 10B128 en safetensors usan layout MLX `(O, kH, kW, I)` y requieren permutación a `(O, I, kH, kW)` para PyTorch; olvidar esto produce resultados incorrectos sin aviso.
-- No hay información sobre sesgos raciales, de género o culturales; en un dominio de tablero de shogi los sesgos relevantes serían de estilo de juego por nivel y región, no documentados.
-- Riesgo de alucinación: no aplica en el sentido de texto, aunque el modelo puede asignar alta probabilidad a jugadas sorprendentes o erróneas si la posición es atípica.
-- Licencia MIT: permite uso comercial, redistribución y modificación con atribución y sin garantía. No hay restricciones de uso comercial documentadas en la model card.
-- El modelo no cubre variantes de shogi distintas del estándar de 9x9 y no procesa texto ni otros idiomas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación externa documentada más allá de la model card.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- No hay documentación sobre sesgos, tasa de acierto, calidad de las recomendaciones ni comportamiento en posiciones atípicas.
+- Al ser una policy network sin value head documentada ni búsqueda asociada, la calidad de los movimientos sugeridos puede ser inferior a la de un motor de shogi completo.
+- No se ha documentado el conjunto de entrenamiento, por lo que se desconoce la cobertura de estilos de juego, aperturas y niveles de habilidad.
+- La licencia MIT permite uso comercial y modificación, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de redistribuir.
+- No se ha documentado compatibilidad con versiones específicas de ONNX Runtime ni de runtimes wasm, lo que puede requerir pruebas de integración.
+- Ausencia de benchmarks publicados impide estimar su rendimiento frente a motores clásicos de shogi.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qleap/HumanFiLMPolicyNet
-- Aplicación MITO Shogi: https://app.mito-shogi.com/
-- Paquete de runtime WASM: `@mito-shogi/commentary`
-- No se proporcionaron enlaces a papers, blogs, repositorios ni demos adicionales en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

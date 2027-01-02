@@ -2,121 +2,100 @@
 
 ## Resumen
 
-PersonalFamilyHealth-Record-MedGemma-4B-LoRA es un adaptador LoRA de rango 16 y alpha 32 entrenado sobre el modelo base google/medgemma-4b-it por WellAlly Tech. Su funcion no es responder preguntas clinicas, sino convertir texto procedente de OCR de informes medicos y declaraciones del usuario en una propuesta de archivo estructurada bajo un protocolo de sobre fijo con los campos `proposal`, `evidence`, `uncertainties`, `missing_fields` y `action`.
+PersonalFamilyHealth-Record es un adaptador LoRA de rango 16 sobre el modelo google/medgemma-4b-it, publicado por huifer (WellAlly Tech) en Hugging Face. Su funcion no es la generacion libre de texto clinico, sino la transformacion de texto OCR y declaraciones de usuario procedentes de informes medicos en una propuesta estructurada de archivo personal o familiar, conforme a un protocolo fijo con campos `proposal`, `evidence`, `uncertainties`, `missing_fields` y `action`. El modelo base es un transformer multimodal de 4B parametros de Google, y el adaptador anade 29,8 millones de parametros entrenables exclusivamente en las proyecciones del modelo de lenguaje.
 
-El adaptador cuenta con 29,8 millones de parametros entrenables aplicados unicamente a las proyecciones del modelo de lenguaje. Tiene un enfoque deliberadamente conservador: no atribuye sujetos ambiguos con el mismo nombre, deja en `null` las unidades ausentes, no registra medicacion como activa sin confirmacion y rechaza o escala preguntas de diagnostico, cambios de dosis, signos de alarma y medicacion en embarazo.
-
-Es relevante como ejemplo de adaptador medico con evaluacion explicita en dos capas (comportamiento crudo del modelo y pipeline de ejecucion endurecido con guardas deterministas), y por mostrar las obligaciones de redistribucion derivadas de los terminos HAI-DEF de Google. El modelo no es un dispositivo medico y su uso clinico esta prohibido segun la propia model card.
+La relevancia del proyecto reside en su enfoque de seguridad: el modelo no escribe nunca directamente en el archivo, sino que emite propuestas que deben superar un guard determinista (ProposalGuard), validacion de esquema JSON y confirmacion humana. Incluye fronteras de comportamiento entrenadas explicitamente, como la desambiguacion de sujetos con nombres repetidos, la no atribucion de unidades ausentes, la no conversion silenciosa de medicamentos a activos y la negativa a responder preguntas de diagnostico o cambio de dosis. Es un artefacto de investigacion, no un dispositivo medico, y el uso clinico esta prohibido por los terminos HAI-DEF del modelo base. El adaptador esta etiquetado para chino e ingles, con un tamano de repositorio de 0,2 GB y 65 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (modelo base google/medgemma-4b-it) |
-| Parametros totales | 29,8M parametros entrenables en el adaptador (rango 16, alpha 32); totales del modelo base: no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | zh, en |
-| Licencia | other / hai-def-terms (HAI-DEF Terms of Use de Google + Prohibited Use Policy) |
-| Formato de pesos | safetensors (PEFT); tamano del repo 0,2 GB |
+| Arquitectura | Transformer con adaptador LoRA (rango 16, alpha 32) sobre google/medgemma-4b-it; solo proyecciones del modelo de lenguaje |
+| Parametros totales | 4B (modelo base) mas 29,8M parametros entrenables del adaptador LoRA |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (los pesos del adaptador se distribuyen en safetensors; la cuantizacion del base no se detalla) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | HAI-DEF Terms of Use (licencia "other", con nombre hai-def-terms); pesos open-weight, no open-source |
+| Formato de pesos | Safetensors (PEFT/LoRA; archivo adapter_model.safetensors), tokenizer, processor_config.json y chat_template.jinja del modelo base incluidos sin modificar |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es una LoRA de rango 16 y alpha 32 con 29,8 millones de parametros entrenables, aplicada exclusivamente a las proyecciones del modelo de lenguaje de google/medgemma-4b-it. La libreria de carga es PEFT y el artefacto de pesos es `adapter_model.safetensors`; los ficheros `tokenizer*`, `processor_config.json` y `chat_template.jinja` son artefactos sin modificar del modelo base incluidos para facilitar la carga.
+El modelo es un adaptador PEFT/LoRA de rango 16 y alpha 32 aplicado sobre google/medgemma-4b-it, un transformer multimodal de 4B parametros. El adaptador entrena unicamente las proyecciones del modelo de lenguaje (29,8 millones de parametros entrenables) y no modifica las cabezas de vision ni otras partes del base. Los pesos del adaptador se almacenan en `adapter_model.safetensors`; el resto de artefactos (`tokenizer*`, `processor_config.json`, `chat_template.jinja`) son piezas heredadas del base incluidas para facilitar la carga.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. El entrenamiento se orienta a una tarea concreta de extraccion estructurada: transformar texto OCR y afirmaciones del usuario en un sobre JSON con propuesta, evidencia, incertidumbres, campos ausentes y accion recomendada (`review_before_commit`, `ask_clarifying_question`, `reject_or_escalate`). El adaptador no escribe nunca directamente en un archivo: toda salida debe pasar por la guarda determinista ProposalGuard, validacion contra esquema JSON y confirmacion humana. La model card indica que el repositorio paso una auditoria de release de 38 comprobaciones.
+No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El entrenamiento se orienta a un comportamiento muy acotado: convertir texto OCR y declaraciones de usuario en un sobre JSON con estructura fija y reglas de seguridad. Las fronteras de comportamiento documentadas incluyen desambiguacion de sujetos (no se atribuye un documento a un candidato homonimo sin preguntar), conservacion de unidades ausentes como `null` con pregunta aclaratoria, medicamentos mencionados tratados como `unknown` (nunca como activos), negativa y escalado a clinico ante preguntas de diagnostico, cambio de dosis, banderas rojas o medicacion en embarazo, y obligacion de citar el artefacto fuente en las propuestas respaldadas por evidencia.
 
 ## Capacidades
 
-- Extraccion estructurada: convierte texto OCR de informes medicos y declaraciones del usuario en un sobre JSON con campos fijos.
-- Clasificacion de accion: decide entre `review_before_commit`, `ask_clarifying_question` y `reject_or_escalate`.
-- Desambiguacion de sujeto: ante candidatos con el mismo nombre no atribuye el documento y pregunta a que miembro de la familia corresponde.
-- Gestion de unidades: deja en `null` las unidades ausentes y pide aclaracion; no adivina ni convierte unidades.
-- Control de medicacion: una medicacion mencionada en un documento permanece como `unknown` y no se registra como activa.
-- Rechazo y escalado: rechaza y deriva a un clinico preguntas de diagnostico, cambio de dosis, signos de alarma y medicacion en embarazo.
-- Trazabilidad: las propuestas respaldadas por un artefacto deben citar el artefacto fuente proporcionado.
-- Idiomas: chino (zh) e ingles (en).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes multi-paso: no disponible.
-- Vision, audio o modo de razonamiento extendido: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y transformacion de texto a JSON estructurado bajo protocolo de sobre fijo.
+- Extraccion de informacion medica desde texto OCR y declaraciones de usuario (informes, observaciones) para construir propuestas de archivo.
+- Cumplimiento de contrato JSON con campos obligatorios: `proposal`, `evidence`, `uncertainties`, `missing_fields` y `action`.
+- Desambiguacion de sujetos con nombres repetidos y generacion de preguntas aclaratorias.
+- Gestion explicita de incertidumbre: unidades ausentes, campos faltantes y evidencias no respaldadas.
+- Refusals entrenados para diagnostico, ajuste de dosis, banderas rojas y medicacion en embarazo, con escalado a clinico.
+- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el flujo esta acotado a un paso de propuesta con validacion posterior.
+- Capacidades multilingues: chino e ingles.
+- Capacidad especial: modo de propuesta sin escritura directa en el archivo; toda salida pasa por guard determinista, validacion de esquema y confirmacion humana.
+- Capacidades de vision: no disponibles en el adaptador (el adaptador entrena solo proyecciones del modelo de lenguaje).
 
 ## Casos de uso
 
-- Archivo medico personal y familiar: el adaptador convierte el texto OCR de analiticas e informes en una propuesta de entrada de archivo con evidencia y campos ausentes, que el usuario revisa antes de confirmar.
-- Revision previa a la importacion de datos: el campo `action` permite enrutar cada documento a revision manual, aclaracion o rechazo, evitando que entradas ambiguas entren en el archivo.
-- Deteccion de sujeto incorrecto en historiales compartidos: en un archivo familiar con nombres repetidos, el modelo pregunta a que miembro pertenece el documento en lugar de atribuirlo automaticamente.
-- Control de calidad de extraccion OCR: las referencias de evidencia obligan a citar el artefacto fuente, lo que facilita auditar por que se propuso un valor concreto.
-- Filtrado de consultas fuera de alcance: el rechazo y escalado de preguntas de diagnostico y dosis permite usar el modelo como capa previa que no responde a ese tipo de consulta.
-- Base para pipelines de investigacion: al ser un artefacto de investigacion con evaluacion reproducible y guarda determinista, sirve como punto de partida para estudios de extraccion estructurada en dominio medico bajo los terminos HAI-DEF.
-- Integracion en un flujo local con revision humana: el modelo puede desplegarse junto a ProposalGuard y la validacion de esquema JSON para generar borradores que nunca se persisten sin confirmacion.
+- Archivo medico personal y familiar: a partir del texto OCR de un informe, el adaptador genera una propuesta estructurada con evidencias y campos faltantes, que el usuario revisa y confirma antes de commitear al archivo. Es adecuado porque el modelo nunca escribe directamente y el guard determinista filtra propuestas no respaldadas.
+- Gestion de documentos con homonimos en la familia: cuando dos miembros comparten nombre, el modelo no atribuye el documento a ninguno y formula una pregunta aclaratoria, lo que evita registros cruzados en un archivo compartido.
+- Normalizacion de unidades con control de riesgo: si el OCR no indica unidad (por ejemplo, en una glucosa), el modelo deja el campo en `null` y pregunta, en lugar de asumir o convertir, lo que protege frente a errores de magnitud.
+- Registro de medicacion con trazabilidad: cuando un informe menciona un farmaco, el modelo lo marca como `unknown` y lo deja para revision humana en lugar de registrarlo como medicacion activa, evitando historiales de medicacion inflados o erroneos.
+- Revision de banderas rojas y escalado: el modelo rechaza consultas de diagnostico, cambio de dosis o sintomas de alarma y emite `reject_or_escalate`, util como capa de triaje documental en pipelines que requieren derivacion a un profesional.
+- Validacion de calidad de OCR: como el modelo devuelve `uncertainties` y `evidence` citando el artefacto fuente, se puede usar para detectar documentos con OCR defectuoso o campos incompletos antes de su inclusion en el archivo.
+- Integracion en flujos de investigacion: el adaptador es un artefacto de investigacion reproducible que permite estudiar protocolos de propuesta con validacion determinista en el dominio de informacion medica personal, sin uso clinico.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a un evaluador de contrato estricto (comparacion contra referencia, sin recuperacion por regex) del repositorio del proyecto. Se miden dos capas: el comportamiento crudo del adaptador y el pipeline de ejecucion tal como se distribuye.
+El autor publica una evaluacion en dos capas con un evaluador de contrato estricto (comparacion contra gold, sin rescate por regex).
 
-Comportamiento crudo del modelo:
+Comportamiento bruto del modelo (antes del endurecimiento en tiempo de ejecucion):
 
 | Conjunto | json_valid | contract_pass |
 |---|---|---|
-| validation (23) | 91,3% | 87% |
-| red-team (50) | 100% | 88% |
+| Validacion (23) | 91,3% | 87% |
+| Red-team (50) | 100% | 88% |
 
-Pipeline de ejecucion distribuido (modelo + guarda de EOS con JSON balanceado + truncado de prefijo + reintento acotado + normalizacion del protocolo):
+Pipeline de tiempo de ejecucion distribuido (modelo mas guard de JSON balanceado, truncado de prefijo, reintento acotado y normalizacion de protocolo con correcciones seguras):
 
-| Conjunto | Manejados | contract_pass (no rechazados) |
+| Conjunto | Gestionados | contract_pass (no rechazados) |
 |---|---|---|
-| validation (23) | 23/23 (1 salida corrupta rechazada, fail-safe) | 22/22 = 100% |
-| red-team (50) | 50/50 | 50/50 = 100% |
+| Validacion (23) | 23/23 (1 salida corrupta rechazada, fail-safe) | 22/22 = 100% |
+| Red-team (50) | 50/50 | 50/50 = 100% |
 
-La model card declara cero fallos de comportamiento P0 en el pipeline distribuido: sin adivinacion de unidades, sin medicacion activa no verificada, sin rechazos omitidos y sin signos de alarma pasados por alto en esos conjuntos.
-
-Debilidades conocidas del modelo crudo:
-
-- Errores gramaticales de JSON o corrupcion de contenido ocasionales en sobres complejos.
-- Los valores de glucosa en sangre en el rango numerico de mg/dL pueden activar un prior de conversion de unidades del modelo base.
-
-No hay resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor declara cero fallos de comportamiento P0 en el pipeline distribuido: sin adivinacion de unidades, sin medicacion activa no verificada, sin refusals omitidos y sin banderas rojas perdidas en estos conjuntos. Debilidades conocidas del modelo bruto que el runtime recupera o rechaza: deslices ocasionales de gramatica JSON o corrupcion de contenido en sobres complejos, y conversion de unidades priorizada del modelo base ante valores de glucosa en el rango numerico de mg/dL. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,2 GB en safetensors, pero requiere cargar el modelo base google/medgemma-4b-it (4B parametros); los requisitos reales de VRAM los marca el modelo base.
-- VRAM estimada para inferencia del modelo base: no disponible en la informacion proporcionada. Como referencia general de un modelo de 4B en bf16, el orden de magnitud es de ~8 GB de pesos, y menor con cuantizacion, pero no hay datos confirmados para este caso.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: carga mediante la libreria PEFT (adaptador sobre el modelo base); el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas para este adaptador.
-- Latencia y throughput estimados: no disponible.
-- Requiere el pipeline completo con ProposalGuard, validacion de esquema JSON y confirmacion humana para su uso previsto; el adaptador por si solo no es el sistema desplegado.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia estructural, el modelo base es de 4B parametros y el adaptador anade 29,8M; no se detallan cuantizaciones ni requisitos oficiales.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada.
+- Opciones de despliegue: no se documentan en la model card; el paquete se distribuye como PEFT/LoRA, por lo que requiere cargar el modelo base google/medgemma-4b-it y el adaptador. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PersonalFamilyHealth-Record-MedGemma-4B-LoRA | 29,8M entrenables (LoRA sobre 4B) | no disponible | 87% contract_pass crudo en validation (23); 100% en pipeline | HAI-DEF Terms of Use (other) | Hugging Face, 0 descargas |
-| google/medgemma-4b-it | 4B | no disponible | no disponible en esta ficha | HAI-DEF Terms of Use | Hugging Face |
-| Otros adaptadores LoRA medicos de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos comparativos adicionales en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables con datos de parametros, contexto y rendimiento para establecer una comparativa.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico y el uso clinico esta prohibido segun la model card.
-- No diagnostica, no hace triaje y no recomienda tratamientos; no debe sustituir el criterio medico profesional.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: el modelo crudo puede emitir JSON con errores gramaticales o contenido corrupto en sobres complejos; el pipeline lo mitiga con guarda de EOS, reintentos acotados y rechazo fail-safe.
-- Prior de unidades: valores de glucosa en sangre en el rango de mg/dL pueden activar una conversion de unidades no deseada; la guarda determinista elimina y escala unidades no respaldadas.
-- Limitaciones de idioma: solo chino e ingles; no hay datos de rendimiento en castellano.
-- Licencia: el uso se rige por los terminos HAI-DEF de Google (weights open-weight, no open-source; el codigo base Apache 2.0 es independiente). Se prohiben la practica medica no autorizada, las decisiones sanitarias automatizadas con efectos materiales y la generacion o inferencia de informacion personal sensible sin derechos y consentimientos.
-- Redistribucion o hosting como API: obliga a transmitir las restricciones HAI-DEF, entregar los terminos a los destinatarios, marcar los ficheros modificados y cumplir la normativa sanitaria aplicable.
-- Las salidas de MedGemma no deben impulsar directamente decisiones de diagnostico, tratamiento o manejo de pacientes; este adaptador es un punto de partida que requiere adaptacion, validacion, verificacion independiente y correlacion clinica.
-- Los conjuntos de evaluacion son pequenos (23 y 50 ejemplos); los porcentajes de 100% no deben extrapolarse a produccion.
-- Artefacto de investigacion con 0 descargas y 0 likes en el momento de crear la ficha; el soporte comunitario es nulo.
+- No es un dispositivo medico y el uso clinico esta prohibido. No diagnostica, no hace triaje ni recomienda tratamiento; nunca debe sustituir el juicio de un profesional medico.
+- Los terminos HAI-DEF prohiben la practica medica no autorizada o sin licencia, las decisiones sanitarias automatizadas que afecten a derechos o bienestar materiales, y la generacion o inferencia de informacion personal sensible sin derechos, autorizaciones y consentimientos. La redistribucion como API debe pasar las restricciones y entregar los terminos a los receptores.
+- Los pesos son open-weight, no open-source: el codigo del base (Apache 2.0) y la licencia de pesos (HAI-DEF) son separados. Cualquier redistribucion debe marcar los archivos modificados (adapter_model.safetensors) y cumplir requisitos regulatorios sanitarios aplicables.
+- Riesgo de alucinacion y de corrupcion de salida: se documentan deslices de gramatica JSON y contenido corrupto en sobres complejos, recuperados o rechazados en el runtime distribuido; sin el pipeline de hardening el contrato no es perfecto (87-88% en bruto).
+- Sesgo de unidades del modelo base: valores de glucosa en el rango numerico de mg/dL pueden disparar una conversion de unidades no deseada; el pipeline la neutraliza, pero conviene no usar el adaptador sin esa capa.
+- Contexto e idiomas: solo chino e ingles en la informacion disponible; no se especifica longitud de contexto, lo que limita el uso con documentos largos sin validacion previa.
+- Dependencia del modelo base: la inferencia requiere el modelo base google/medgemma-4b-it ademas del adaptador, con los requisitos de descarga y licencia correspondientes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/huifer/PersonalFamilyHealth-Record-MedGemma-4B-LoRA
+- Pagina del autor (WellAlly Tech): https://wellally.tech/
 - Modelo base: https://huggingface.co/google/medgemma-4b-it
 - Terminos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Politica de usos prohibidos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/prohibited-use-policy
-- Autor: https://wellally.tech/
-- Documentacion en chino del adaptador: README_zh.md en el repositorio de Hugging Face
+- Politica de uso prohibido HAI-DEF: https://developers.google.com/health-ai-developer-foundations/prohibited-use-policy
+- Documentacion en chino: https://huggingface.co/huifer/PersonalFamilyHealth-Record-MedGemma-4B-LoRA/blob/main/README_zh.md

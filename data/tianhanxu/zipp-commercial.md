@@ -1,94 +1,91 @@
 # tianhanxu/zipp-commercial
 
 ## Resumen
-ZIPP-Commercial es un checkpoint del modulo de refinamiento ZIPP (ZIPP: Fast and Pixel-Precise Refinement of 3D Reconstructions), desarrollado por Tianhan Xu y Tatsuya Harada. No es un modelo autonomo de reconstruccion 3D: refina la salida de un modelo feed-forward de Structure-from-Motion (SfM) hasta precision de pixel y devuelve camaras y nubes de puntos dispersas. Se publica como variante con licencia MIT para uso comercial, pensada para emparejarse con backends feed-forward que tambien permitan uso comercial, como VGGT-1B-Commercial de Meta.
+ZIPP-Commercial es un checkpoint de refinamiento de reconstrucciones 3D feed-forward que produce poses de camara y nubes de puntos dispersas con precision de pixel. Lo desarrollan Tianhan Xu y Tatsuya Harada, y se publica en Hugging Face bajo el identificador `tianhanxu/zipp-commercial`, dentro de la tuberia `image-to-3d`. No es un modelo generativo de texto ni un LLM, sino un modulo de vision por computador que se acopla a un backbone feed-forward de reconstruccion como VGGT-1B-Commercial.
 
-El problema que resuelve es la falta de precision geometrica de los modelos feed-forward de reconstruccion 3D: partiendo de la prediccion inicial de VGGT-1B-Commercial, ZIPP eleva el AUC de pose en ETH3D (AUC@1, modo `--hr`) del 5,6 % al 77,3 %, y en Texture-Poor SfM (AUC@3) del 3,5 % al 66,6 %. El checkpoint se inicializa con los pesos VGG19-BN de torchvision y se entrena sobre BlendedMVS, Hypersim y TartanAir V2.
+El modelo parte de una reconstruccion inicial aproximada y la refina combinando estructura por movimiento (SfM), estimacion de poses de camara y ajuste de haces (bundle adjustment). Su relevancia practica reside en que mejora de forma muy marcada la precision de la pose frente al backbone base: en ETH3D, el AUC@1 pasa de 5,6 a 77,3, y en Texture-Poor SfM el AUC@3 pasa de 3,5 a 66,6. Esta variante "Commercial" existe para permitir uso comercial, ya que el checkpoint original se publica como `tianhanxu/zipp`.
 
-Es relevante ahora porque cierra una brecha habitual en pipelines de fotogrametria y reconstruccion 3D: obtener poses de camara precisas y puntos dispersos con un modelo rapido (feed-forward) en lugar de un pipeline SfM clasico con bundle adjustment iterativo, y con una ruta de licencias compatible con producto comercial.
+La model card no aporta datos de arquitectura de red, numero de parametros ni longitud de contexto porque no aplica; el repo ocupa 0,0 GB en Hugging Face y el checkpoint se descarga en el primer uso. La licencia del checkpoint es MIT, pero depende de VGGT-1B-Commercial, que tiene su propia licencia y hay que solicitar acceso por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de refinamiento sobre backbone VGG19-BN (torchvision), acoplada a un backend feed-forward de SfM (VGGT-1B) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagenes; numero maximo de vistas no disponible) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (entrada visual, sin salida de texto) |
-| Licencia | MIT (el checkpoint); VGGT-1B-Commercial tiene licencia propia |
-| Formato de pesos | `.pt` (PyTorch) para ZIPP-Commercial; `.safetensors` para el backend VGGT-1B-Commercial |
+| Arquitectura | No disponible (modelo de refinamiento SfM/bundle adjustment sobre backbone feed-forward; inicializado con pesos VGG19-BN de torchvision) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision 3D, no procesa texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (entrada de imagenes, salida de camaras y puntos 3D) |
+| Licencia | MIT (checkpoint); VGGT-1B-Commercial tiene licencia propia |
+| Formato de pesos | No disponible (libreria pytorch; checkpoint descargado desde Hugging Face en el primer uso) |
 
 ## Arquitectura y entrenamiento
-ZIPP actua como etapa de refinamiento sobre la prediccion de un modelo feed-forward de reconstruccion 3D. El checkpoint se inicializa con los pesos VGG19-BN de torchvision, lo que implica un backbone convolucional tipo VGG usado como extractor de caracteristicas para guiar el refinamiento de poses y puntos. La salida del sistema completo son matrices de camara y una nube de puntos dispersa con precision de pixel. El backend feed-forward es seleccionable por linea de comandos (`--ff-backend vggt-1b`), y el checkpoint de ZIPP se carga con `--ff-ckpt`; si no se especifica, se descarga la version no comercial de VGGT-1B.
+ZIPP refina una reconstruccion 3D feed-forward hasta precision de pixel y devuelve camaras y puntos dispersos. La model card no detalla la topologia de la red ni el numero de parametros, pero indica que el checkpoint se inicializo con los pesos VGG19-BN de torchvision, lo que apunta a un componente de extraccion de caracteristicas basado en una CNN VGG-19. El modulo se acopla a un backend feed-forward compatible (en la documentacion se usa `vggt-1b-commercial`, y en el repositorio de codigo se menciona tambien VGGT y VGGT-Omega).
 
-El entrenamiento se realizo sobre tres conjuntos de datos: BlendedMVS (CC BY 4.0), Hypersim (CC BY-SA 3.0) y TartanAir V2 (CC BY 4.0). La model card no detalla el numero de tokens, el numero de iteraciones, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF/DPO (no aplicables a este tipo de modelo). Tampoco se documenta en la informacion disponible el numero de parametros del checkpoint ni innovaciones tecnicas adicionales mas alla del propio esquema de refinamiento. El repositorio en Hugging Face ocupa 0,0 GB, por lo que el peso exacto del archivo `zipp_commercial.pt` no esta disponible.
+El entrenamiento se realizo sobre tres conjuntos de datos: BlendedMVS (CC BY 4.0), Hypersim (CC BY-SA 3.0) y TartanAir V2 (CC BY 4.0). No se especifican el numero de tokens ni de imagenes, la composicion exacta del dataset, ni si se empleo RLHF o DPO (no aplica en este tipo de modelo). Los detalles metodologicos completos estan en el paper arXiv:2612.33552 y en el repositorio de codigo asociado.
 
 ## Capacidades
-- Reconstruccion 3D feed-forward refinada: recibe un conjunto de imagenes y devuelve poses de camara y nube de puntos dispersa.
-- Estimacion de pose de camara (camera pose estimation) con precision de pixel.
-- Refinamiento tipo bundle adjustment implicito, sin optimizacion iterativa explicita por parte del usuario.
-- Structure-from-motion (SfM) a partir de vistas multiples, incluyendo escenas con poca textura (evaluado en Texture-Poor SfM).
-- Integracion con backend feed-forward VGGT-1B (seleccionable mediante `--ff-backend vggt-1b`).
-- Salida consumible por pipelines de fotogrametria (camaras + puntos dispersos como entrada de etapas posteriores de densificacion o mallas).
-- No dispone de generacion de texto, tool calling, capacidades de agente, razonamiento multi-paso ni vision-lenguaje.
-- No dispone de soporte multilingue (no hay salida textual).
+- Refinamiento de reconstrucciones 3D feed-forward hasta precision de pixel.
+- Estimacion de poses de camara a partir de imagenes.
+- Estructura por movimiento (SfM) y ajuste de haces (bundle adjustment).
+- Salida de camaras y nubes de puntos dispersas.
+- Reconstruccion 3D a partir de imagenes (tarea `image-to-3d`).
+- Integracion con backends feed-forward externos como VGGT-1B-Commercial.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
-- Fotogrametria de producto en e-commerce: a partir de 20-50 fotos de un objeto, el pipeline VGGT-1B-Commercial + ZIPP-Commercial estima poses precisas y puntos dispersos que alimentan una etapa de densificacion (por ejemplo, COLMAP o Gaussian Splatting). La mejora de AUC de pose en ETH3D (77,3 % frente a 5,6 %) permite reducir el numero de imagenes necesarias y evitar fallos de registro.
-- Escaneo rapido con movil para AR: el usuario captura un video y el pipeline obtiene poses de camara fiables para colocar contenido aumentado sobre la escena; el modo `--hr` y la precision de pixel reducen el desalineamiento visible.
-- Reconstruccion de escenas con poca textura (interiores, paredes lisas, maquetas): la evaluacion en Texture-Poor SfM (66,6 % AUC@3) lo hace adecuado para escenas donde los metodos clasicos basados en caracteristicas sufren.
-- Preliminar a entrenamiento de NeRF o 3D Gaussian Splatting: ZIPP-Clommercial suministra poses y puntos dispersos iniciales; la calidad de las poses es determinante para evitar artefactos en la reconstruccion densa.
-- Automatizacion de captura en inspeccion industrial: la precision de pixel en camaras permite medir desplazamientos o deformaciones de una pieza a lo largo de varias pasadas, usando las poses como sistema de referencia.
-- Pipelines de investigacion o producto que exigen trazabilidad de licencias comerciales: al ser MIT y estar disenado para emparejarse con VGGT-1B-Commercial, permite desplegar reconstruccion 3D en produccion sin dependencias no comerciales.
-- Generacion de activos 3D para simulacion o robotica: la salida de camaras y puntos dispersos constituye la base geometrica de escenas sinteticas o mapas de ocupacion; la velocidad del esquema feed-forward reduce el coste frente a SfM clasico.
+- Reconstruccion 3D con licencia comercial: equipos que necesitan una tuberia SfM/bundle adjustment apta para uso comercial pueden emparejar ZIPP-Commercial con VGGT-1B-Commercial y evitar las restricciones de checkpoints de investigacion.
+- Fotogrametria de escenas con poca textura: en Texture-Poor SfM el AUC@3 sube de 3,5 a 66,6 frente al backbone base, lo que hace al modelo adecuado para superficies lisas o repetitivas donde los metodos clasicos fallan.
+- Escaneo 3D de interiores y arquitectura: entrenado parcialmente con Hypersim (escenas sinteticas interiores) y BlendedMVS, encaja en pipelines de reconstruccion de interiores para gemelos digitales.
+- Refinamiento de poses para datasets de entrenamiento: el modelo puede refinar poses estimadas por un backbone feed-forward y servir para generar anotaciones de camara mas precisas en pipelines propios.
+- Reconstruccion GPS-denied o aerea: el uso de TartanAir V2 (entornos sinteticos variados) y datos de drones lo hace util en inspeccion aerea o robotica donde no hay senal de posicionamiento.
+- Restauracion de precision en reconstrucciones existentes: dado un modelo feed-forward ya integrado, basta anadir ZIPP-Commercial para elevar la precision de pose sin cambiar el backend (`--ff-backend vggt-1b-commercial`).
+- Pipelines de fotogrametria con requisitos de licencia abierta: al ser MIT, se puede desplegar en productos comerciales siempre que se gestione por separado la licencia de VGGT-1B-Commercial.
 
 ## Benchmarks y rendimiento
-Pose AUC (%) partiendo de VGGT-1B-Commercial; los valores se extraen directamente de la model card:
 
-| Conjunto / metrica | VGGT-1B-Commercial | + ZIPP (no comercial) | + ZIPP-Commercial |
+Pose AUC (%) partiendo de VGGT-1B-Commercial:
+
+| Conjunto / metrica | VGGT-1B-Commercial | + ZIPP | + ZIPP-Commercial |
 |---|---|---|---|
-| ETH3D, AUC@1 (`--hr`) | 5,6 | 77,4 | 77,3 |
-| Texture-Poor SfM, AUC@3 | 3,5 | 68,4 | 66,6 |
+| ETH3D, AUC@1 (`--hr`) | 5.6 | 77.4 | 77.3 |
+| Texture-Poor SfM, AUC@3 | 3.5 | 68.4 | 66.6 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. No hay datos de latencia ni de throughput en la model card.
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible en la model card. El sistema completo combina VGGT-1B-Commercial (modelo de ~1B de parametros, segun su nombre) con el refinador ZIPP; el requisito de memoria es, por tanto, dominado por el backend feed-forward y por el numero de imagenes procesadas a la vez.
-- GPU recomendadas: no disponibles de forma explicita. Por el tamano del backend (1B) son razonables GPUs de datacenter (A100, H100) para lotes grandes de imagenes, y GPUs de gama alta de consumo (RTX 4090, RTX 3090) para lotes pequenos; no hay medidas publicadas por el autor.
-- GPU de consumo: no se documenta si cabe en tarjetas de 8-12 GB; dependeria de la cuantizacion del backend, que no esta soportada de forma documentada en el checkpoint `.pt`.
-- Despliegue: la model card solo documenta ejecucion via el repositorio de codigo (`zipp images/ -o out/ --ckpt checkpoints/zipp_commercial.pt --ff-backend vggt-1b --ff-ckpt checkpoints/vggt-1b-commercial/model.safetensors`), con descarga de pesos mediante `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card; depende del backend feed-forward (VGGT-1B-Commercial) y del tamano de las imagenes de entrada.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Dispositivos consumer: no se indica si cabe en GPU consumer; al depender de un backbone de 1B de parametros, el requisito real lo marca VGGT-1B-Commercial, no ZIPP-Commercial en si.
+- Opciones de despliegue: ejecucion via `zipp` CLI del repositorio de codigo (`zipp images/ -o out/ --ckpt tianhanxu/zipp-commercial --ff-backend vggt-1b-commercial`), con autenticacion previa con `hf auth login`; no se documentan servidores de inferencia como vLLM, TGI u Ollama (no aplican por ser un modelo 3D).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Licencia | Comercial | Refinamiento de pose |
+| Modelo | Tipo | Licencia | Backend requerido | Resultado ETH3D AUC@1 | Resultado Texture-Poor AUC@3 |
 |---|---|---|---|---|---|
-| ZIPP-Commercial + VGGT-1B-Commercial | Refinador SfM + backend feed-forward | 1B en el backend (aprox., por el nombre); refinador no disponible | MIT (ZIPP) + licencia propia (VGGT-1B-Commercial) | Si | Si, con AUC@1 de 77,3 % en ETH3D |
-| ZIPP + VGGT-1B (no comercial) | Igual que la anterior | Igual | No comercial | No | Si, 77,4 % AUC@1 en ETH3D |
-| VGGT-1B-Commercial sin refinamiento | Modelo feed-forward de SfM | 1B (aprox., por el nombre) | Propia | Si | No; AUC@1 de 5,6 % en ETH3D |
-| COLMAP + bundle adjustment clasico | Pipeline SfM iterativo | no aplica | BSD (COLMAP) | Si | Si, mediante optimizacion iterativa (sin datos comparativos en la informacion disponible) |
+| VGGT-1B-Commercial (solo) | Reconstruccion feed-forward | Propia (acceso bajo solicitud) | No aplica | 5.6 | 3.5 |
+| ZIPP | Refinamiento 3D | No disponible en detalle | VGGT / VGGT-Omega | 77.4 (+ZIPP) | 68.4 (+ZIPP) |
+| ZIPP-Commercial | Refinamiento 3D | MIT | VGGT-1B-Commercial | 77.3 | 66.6 |
 
-La comparativa con COLMAP se incluye solo como referencia de categoria; no hay numeros comparativos publicados en la informacion disponible. La unica comparacion con datos es ZIPP-Commercial frente a ZIPP no comercial y frente a VGGT-1B-Commercial sin refinar, con la tabla de AUC indicada arriba.
+No se han identificado otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
-- No es un modelo autonomo: requiere un backend feed-forward compatible y pesos adicionales. Sin `--ff-ckpt` se descarga la version no comercial de VGGT-1B, lo que invalida la ruta comercial.
-- La licencia MIT cubre solo el checkpoint de ZIPP-Commercial. El uso comercial completo depende de la licencia de VGGT-1B-Commercial, que es independiente y requiere solicitar acceso.
-- Los datos de entrenamiento incluyen Hypersim, con licencia CC BY-SA 3.0; el autor remite a `THIRD_PARTY.md` para las obligaciones sobre modelos y datos de terceros.
-- Rendimiento ligeramente inferior en la variante comercial frente a la no comercial: 77,3 frente a 77,4 en ETH3D y 66,6 frente a 68,4 en Texture-Poor SfM.
-- No hay datos publicados sobre sesgos, alucinacion geometrica, dominios de fallo fuera de ETH3D y Texture-Poor SfM, ni sobre comportamiento con escenas dinamicas, reflexivos o con muy pocas vistas.
-- No se documentan requisitos de hardware, latencia ni consumo de memoria; la planificacion de produccion debe hacerse midiendo en el entorno objetivo.
-- El repositorio en Hugging Face ocupa 0,0 GB y tiene 0 descargas y 0 likes en el momento de la consulta; el paquete de pesos debe descargarse y validarse antes de usarlo en produccion.
-- No tiene capacidades de texto, agentes ni tool calling; cualquier integracion conversacional debe hacerse con otro modelo.
-- La referencia al articulo (arXiv 2612.33552) es la unica fuente tecnica del metodo; no se ha verificado en esta ficha el contenido del paper.
+- Dependencia obligatoria de VGGT-1B-Commercial: el checkpoint no funciona por si solo y hay que solicitar acceso a ese modelo, con su propia licencia distinta de MIT.
+- Licencia: el checkpoint es MIT, pero es necesario revisar y respetar la licencia de VGGT-1B-Commercial y el archivo THIRD_PARTY.md del repositorio antes de uso comercial.
+- Datos de entrenamiento con licencias heterogeneas: BlendedMVS y TartanAir V2 (CC BY 4.0) y Hypersim (CC BY-SA 3.0), con posibles obligaciones de atribucion o comparticion que conviene revisar.
+- Rendimiento ligeramente inferior al ZIPP original en los benchmarks indicados (77.3 frente a 77.4 en ETH3D AUC@1; 66.6 frente a 68.4 en Texture-Poor SfM AUC@3).
+- No hay informacion sobre sesgos, alucinacion, rango de uso, resolucion maxima de imagen o limitaciones de escena.
+- Repo de 0,0 GB en Hugging Face: los pesos se descargan en el primer uso, por lo que no hay comprobaciones de integridad documentadas en la model card.
+- Documentacion tecnica escasa: no se detallan arquitectura, parametros, hardware ni latencia, lo que dificulta estimar coste de despliegue.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/tianhanxu/zipp-commercial
-- Backend comercial VGGT-1B-Commercial: https://huggingface.co/facebook/VGGT-1B-Commercial
-- Licencia de VGGT-1B-Commercial: https://huggingface.co/facebook/VGGT-1B-Commercial/blob/main/LICENSE
-- Checkpoint ZIPP no comercial (mencionado en la comparativa): https://huggingface.co/tianhanxu/zipp
+- Hugging Face: https://huggingface.co/tianhanxu/zipp-commercial
+- Checkpoint ZIPP (original): https://huggingface.co/tianhanxu/zipp
+- VGGT-1B-Commercial: https://huggingface.co/facebook/VGGT-1B-Commercial
 - Paper: https://arxiv.org/abs/2612.33552
 - Codigo: https://github.com/xth430/zipp
 - Pagina del proyecto: https://xth430.github.io/zipp/
-- Lista de modelos y datos de terceros: https://github.com/xth430/zipp/blob/main/THIRD_PARTY.md
+- Licencia de VGGT-1B-Commercial: https://huggingface.co/facebook/VGGT-1B-Commercial/blob/main/LICENSE
+- Terceros: https://github.com/xth430/zipp/blob/main/THIRD_PARTY.md

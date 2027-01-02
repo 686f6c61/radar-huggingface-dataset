@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Saystroke/medasr-gguf",
+  "slug": "saystroke-medasr-gguf",
+  "author": "Saystroke",
+  "url": "https://huggingface.co/Saystroke/medasr-gguf",
+  "created_at": "2027-01-01T22:00:03.000Z",
+  "updated_at": "2027-01-01T22:00:32.000Z",
+  "license": "health-ai-developer-foundations",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "medical",
+    "saystroke",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:google/medasr",
+    "base_model:quantized:google/medasr",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 105316112,
+  "parameters_human": "105.3M",
+  "storage_bytes": 127712448,
+  "storage_human": "128 MB",
+  "context_length": null,
+  "base_model": "google/medasr",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

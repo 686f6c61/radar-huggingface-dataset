@@ -1,80 +1,99 @@
 # DylpickleResearch/Agent-Venus-35BA3B-W4A16-AutoRound
 
 ## Resumen
-Agent-Venus-35BA3B-W4A16-AutoRound es una cuantizacion de 4 bits del modelo inclusionAI/Agent-Venus-35BA3B, un fine-tune orientado a tareas de agente construido sobre Qwen/Qwen4-35B-A3B (arquitectura MoE de 35.000 millones de parametros totales y 3.000 millones activos, con capacidad de imagen-a-texto). La cuantizacion la publica el usuario DylpickleResearch y emplea AutoRound con pesos int4 simetricos (grupo de 128) y empaquetado `auto_round:auto_gptq`, con calibracion especifica para GPU Intel Arc Battlemage (Arc Pro B60, B65 y B70).
 
-El checkpoint reduce el almacenamiento a 32,94 GiB (35,37 GB) y usa un diseno hibrido: los expertos enrutados y las capas MTP van en int4 g128, la tabla PLE de n-gramas en int4 g32, y el tronco y el codificador visual se conservan en BF16 sin perdida. Segun el autor, AutoRound reduce el error cuadratico medio de cuantizacion un 75,98% de media frente a RTN en las 41 capas, lo que hace viable ejecutar el modelo en una unica Arc Pro B60 de 24 GB con 64 GB de RAM del sistema.
+Agent-Venus-35BA3B-W4A16-AutoRound es una cuantizacion int4 calibrada en GPU del modelo inclusionAI/Agent-Venus-35BA3B, un fine-tune agentico completo de Qwen/Qwen4-35B-A3B. Lo publica DylpickleResearch en un formato propietario denominado Xenithium, disenado especificamente para GPUs Intel Arc Battlemage (Arc Pro B60, B65 y B70). La cuantizacion emplea el algoritmo AutoRound con packing auto_gptq y grupo simetrico de 128 elementos para los expertos enrutados, ademas de una tabla PLE n-gram en int4 con escalas FP16 por grupo de 32.
 
-Es relevante porque demuestra un flujo completo de cuantizacion para modelos MoE agenticos multilingues con vision en GPU de consumo profesional no habitual (Intel Battlemage), un nicho hasta ahora desatendido por los toolchains estandar como vLLM o llama.cpp.
+El modelo resuelve el cuello de botella de memoria de un MoE de 35B parametros con 3B activos al reducirlo a 32,94 GiB en disco y a un entorno de ejecucion apto para una unica GPU de 24 GiB junto a un equipo con 32 GB de RAM, gracias a la descarga de la tabla PLE en memoria principal. La relevancia actual reside en su encaje en el ecosistema de inferencia local de Intel mediante Xenithium v0.5.0, que no es compatible con transformers, vLLM, SGLang ni llama.cpp.
+
+La ficha refleja que el checkpoint conserva capacidades de razonamiento, generacion de codigo, tool calling y vision (torre de vision en BF16), y ofrece decodificacion especulativa nativa con la capa MTP incluida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (GDN, QSA), mezcladores HC, modulos MTP y tabla PLE de n-gramas; torre de vision |
-| Parametros totales | 35.000 millones (35B-A3B) |
-| Parametros activos | 3.000 millones (aproximado, segun nomenclatura A3B) |
-| Longitud de contexto | 196.608 tokens (segun ejemplo de arranque con `--context 196608`) |
-| Tipos de cuantizacion | Expertos enrutados y MTP: int4 g128 simetrico (`auto_round:auto_gptq`); tabla PLE: int4 g32 con escalas FP16 por grupo; tronco y vision en BF16 sin perdida; KV cache `int8-v4` |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (41 ficheros de expertos y MTP, 8 de PLE, 2 de tronco) en disposicion nativa Xenithium / B-Line |
+| Arquitectura | MoE transformer (Qwen4/A3B) con capas GDN, QSA y mezcladores HC; torre de vision BF16 y capa MTP |
+| Parametros totales | 35B (35BA3B segun el nombre del modelo base) |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | Hasta 320K (configuracion probada); 196608 recomendado como valor seguro en 24 GiB |
+| Tipos de cuantizacion | int4 g128 simetrico (expertos enrutados y MTP, packing auto_round:auto_gptq); int4 g32 con escalas FP16 (tabla PLE); tronco almacenado en BF16 y convertido a int8 en tiempo de carga; KV int8-v4 opcional |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (layout Xenithium: experts-LNN, ple-int4, trunk-NN, mtp-experts) |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura de Qwen/Qwen4-35B-A3B: Mixture of Experts con diez bloques recurrentes (40 capas, identificadas como L00 a L39 en los ficheros de expertos), gated delta network (GDN), attention con query-sparse (QSA) y mezcladores HC. El checkpoint del autor aade un modulo de prediccion multi-token (MTP) que actua como drafter para decodificacion especulativa (`--mtp self`) y una tabla PLE de n-gramas en int4 g32 con busqueda de recorte sobre escalas FP16. El tronco, el codificador visual, los embeddings, el `lm_head`, los routers y los expertos compartidos permanecen en BF16.
 
-La cuantizacion aplica AutoRound con SignSGD durante 200 iteraciones, decaimiento lineal de learning rate y seguimiento del mejor loss por experto, optimizando desplazamientos de redondeo en [-0,5, 0,5] y recortes por grupo en [0,5, 1,0] con activaciones falsamente cuantizadas a 8 bits (grupo 128 para x, grupo 64 para la proyeccion SwiGLU). La calibracion se alinea con el router. No se documenta en la informacion proporcionada el proceso de post-entrenamiento del base (RLHF, DPO, numero de tokens), aunque se trata de un fine-tune agentico de inclusionAI.
+El modelo base es un fine-tune agentico de Qwen/Qwen4-35B-A3B, un Mixture of Experts con 35B parametros totales y 3B activos. La arquitectura combina expertos enrutados con una capa MTP para decodificacion especulativa, ratios GDN (gated delta networks), QSA y mezcladores HC, junto con una torre de vision preservada en BF16 y una tabla PLE n-gram que actua a modo de memoria por lookup. Esta ultima es la pieza principal de la compresion: pasa de 19,7 GiB en int8 a 10,73 GiB en int4 y puede residir en RAM del host.
+
+La cuantizacion se realizo con AutoRound sobre los expertos enrutados y la capa MTP: 256 filas de calibracion por experto (lote 64), unit-RMS normalizadas y alineadas con el vector del router, con 200 iteraciones de SignSGD por experto que optimizan los offsets de redondeo y el recorte por grupo con activaciones A8 fake-cuantizadas. La reduccion media de MSE frente a RTN ronda el 76% (rango -85,0% a -72,7% en 41 capas). El checkpoint admite decodificacion W4A16 y prefill W4A8 en Xenithium; el tronco se mantiene sin perdida y las GEMM del tronco se convierten a int8 al cargar. No se dispone de informacion sobre volumen total de tokens de entrenamiento del modelo base ni sobre fases de RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto y razonamiento multi-paso orientado a agentes.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`).
-- Soporte de decodificacion especulativa mediante capa MTP integrada o drafter externo compatible (Qwen4 DFlash-2 / DBlaze-V4 con `--drafter-feature attention-input`).
-- Razonamiento de agente con contexto muy largo (hasta 196.608 tokens).
-- Capacidad multilingue: no disponible.
-- Tool calling y function calling: no documentado explicitamente en la informacion proporcionada, aunque el modelo base esta orientado a tareas de agente.
-- Capacidades de thinking mode: no disponible.
+
+- Generacion de texto con modo de pensamiento separado (temperatura de razonamiento distinta de la de salida), con etiquetas think.
+- Razonamiento matematico y de proposito general: en la prueba del autor resuelve correctamente un problema de razonamiento de 300 tokens generados.
+- Generacion de codigo y prompts largos: soporta 320K tokens de contexto en las pruebas publicadas.
+- Tool calling y function calling en formato OpenAI, con finish_reason "tool_calls" y JSON limpio.
+- Comportamiento agentico y razonamiento multi-paso, orientado a tareas de agente.
+- Capacidades multilingues no documentadas en la informacion disponible.
+- Vision image-text-to-text: la torre de vision se conserva en BF16, pero el autor indica que las entradas de imagen aun no se han probado de extremo a extremo en este repack.
+- Decodificacion especulativa nativa con la drafter MTP embebida (--mtp self), con tasas de aceptacion del 50-56%.
 
 ## Casos de uso
-- Agentes de automatizacion de escritorio y navegador: el modelo puede gestionar conversaciones de larga duracion y mantener el estado del plan gracias a sus 196.608 tokens de contexto y su soporte de imagen para inspeccionar capturas de pantalla.
-- Atencion al cliente multimodal: permite recibir imagenes (capturas, tickets, fotografias de producto) junto con texto y responder en un mismo hilo, con baja huella de VRAM en una sola Arc Pro B60.
-- Analisis de documentos extensos con imagenes: escaneo de contratos o informes que combinan paginas escaneadas y texto, aprovechando el contexto largo y el codificador visual conservado en BF16.
-- Despliegue en estaciones de trabajo con GPU Intel: equipos con Arc Pro B60/B65/B70 pueden servir el modelo con Xenithium server en local, sin depender de CUDA, con 64 GB de RAM y `--ple-ram 1`.
-- Agentes de investigacion con retrieval: el modelo puede actuar como planificador en pipelines RAG, generando busquedas y sintetizando resultados con el contexto amplio.
-- Evaluacion e investigacion de cuantizacion: sirve como caso de referencia para estudiar la perdida de precision de AutoRound en MoE agenticos con tablas PLE de n-gramas y decodificacion especulativa.
+
+- Atencion al cliente automatizada: gestiona conversaciones multi-turno con hasta 196K-320K tokens de contexto, lo que permite pegar el historial y la documentacion de producto sin trocear; la licencia Apache-2.0 permite uso comercial sin restricciones.
+- Agentes de linea de comandos (CLI): el tool calling OpenAI-compatible con JSON limpio y la respuesta en 0,81 s de wall time para una llamada run_shell lo hace apto para bucles de agente que ejecutan comandos de forma autonoma.
+- Generacion de codigo en produccion: con 320K de contexto puede ingerir repositorios o ficheros extensos (la prueba usa una prompt de 6.587 tokens con 256 tokens de salida y 4.885 tok/s de prefill); opcionalmente con un drafter DFlash-2/DBlaze-V4 adicional para acelerar la decodificacion.
+- Asistente local de programacion en estaciones de trabajo con GPU Intel Arc: el consumo de memoria (unos 3,5-4 GiB de VRAM para el tronco int8 mas KV) deja espacio para caché KV extensa en una Arc Pro B60 de 24 GiB.
+- Despliegue en un unico nodo con RAM moderada: gracias a la tabla PLE int4 en RAM (10,73 GiB) puede arrancar en equipos de 32 GB de RAM que no podrian con la version int8 de 19,7 GiB.
+- Prototipado de agentes con vision: la torre de vision BF16 esta presente y puede habilitar tareas de captura de pantalla o analisis de UI, si bien el autor advierte que falta validacion extremo a extremo de imagen en este repack.
+- Investigacion de cuantizacion de MoE: sirve como referencia reproducible de AutoRound con calibracion libre de datos alineada al router y con objetivo W4A8 SwiGLU.
+- Despliegue con razonamiento controlado: la separacion de temperatura de pensamiento y salida permite tareas de planificacion donde el modelo delibera internamente antes de emitir la respuesta final.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la mejora de MSE frente a RTN por capa: media de -75,98% en las 41 capas (rango de -72,7% a -85,0%). La tabla completa queda truncada en la model card; las capas L00 a L34 se documentan con valores entre -72,7% y -76,9%.
+
+El autor publica mediciones de servidor con Xenithium v0.5.0 sobre 1 x Intel Arc Pro B60 24 GiB, Ryzen 5 5600G, 64 GB DDR4, Debian 13 e Intel oneAPI 2026.2.1, con contexto de 320K, KV int8-v4, PLE en RAM y MTP propio. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+| Carga de trabajo | Prefill | Decode | Aceptacion MTP | Notas |
+|---|---:|---:|---:|---|
+| Razonamiento matematico corto (73 prompt / 300 gen) | 490 tok/s (149 ms TTFT) | 111,1 tok/s | 56,0% (188/336) | Respuesta correcta (48 km/h) |
+| Tool call OpenAI (run_shell) | - | 0,81 s de pared total | - | JSON con finish_reason tool_calls |
+| Prompt de codigo largo (6.587 prompt / 256 gen) | 4.885,9 tok/s (1,35 s TTFT) | 121,3 tok/s | 50,7% (149/294) | Contexto 320K, PLE en RAM |
+
+Los datos comparativos con otros modelos no estan disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
-- VRAM para inferencia: 6,19 GiB de tronco y vision en BF16 mas cargas activas reducidas; con el diseño de Xenithium, el modelo cabe en una unica Arc Pro B60 de 24 GB con `--tp 1 --card 0 --slots 1 --context 196608 --kv int8-v4`.
-- RAM del sistema: 64 GB recomendados; con `--ple-ram 1`, la tabla PLE (10,73 GiB) se mantiene en RAM del host.
-- GPU recomendadas: Intel Arc Pro B60 (24 GB), B65 y B70 (Battlemage), con la pila Xenithium v0.5.0 o superior.
-- Cabe en GPU de consumo: si, en Arc Pro B60 (24 GB) y superiores; no hay soporte documentado para GeForce RTX 4090 u otras GPU NVIDIA mediante esta distribucion.
-- Opciones de despliegue: binario propio `xenithium-server` (documentado); no se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponible.
+
+- VRAM: el tronco en BF16 ocupa 6,19 GiB en disco y se convierte a int8 al cargar, unos 3,5-4 GiB de VRAM; el resto del presupuesto lo consumen la caché KV int8-v4 y buffers. Configuracion probada en una sola GPU de 24 GiB con contexto de 196608 y opcionalmente 320K.
+- RAM del host: unos 11 GiB reservados por la tabla PLE int4 (opcion --ple-ram 1), lo que permite sistemas con 32 GB de RAM; el peso en disco completo es de 35,4 GB.
+- GPU recomendadas: Intel Arc Pro B60, B65 y B70 (Battlemage) con Xenithium v0.5.0 o superior. No se indica soporte para A100, H100 ni RTX 4090, ya que el cargador no funciona en transformers, vLLM, SGLang ni llama.cpp.
+- Despliegue: exclusivamente mediante Niluthon/Xenithium (cliente servidor, con opciones --tp, --kv, --ple-ram, --mtp, --lm-head int4-rescore y drafter externo DFlash-2/DBlaze-V4). El cargador alternativo nxtlvlyt/b-line no soporta aun ple-int4.
+- Latencia y throughput: segun las pruebas del autor, 111-121 tok/s en decodificacion con MTP activo, TTFT de 149 ms en prompt corto y 1,35 s en prompt de 6.587 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento conocido | Licencia | Compatibilidad |
 |---|---|---|---|---|---|
-| Agent-Venus-35BA3B-W4A16-AutoRound (objeto) | 35B totales / 3B activos | 196.608 tokens | Mejora MSE -75,98% vs RTN; sin benchmarks publicados | Apache 2.0 | Hugging Face |
-| inclusionAI/Agent-Venus-35BA3B (base) | 35B / 3B | no disponible | No disponible | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (modelo origen) | 35B / 3B | no disponible | No disponible | no disponible | Hugging Face |
+| Agent-Venus-35BA3B-W4A16-AutoRound (esta ficha) | 35B totales / 3B activos | Hasta 320K | 111-121 tok/s decode con MTP en Arc B60 | Apache-2.0 | Xenithium v0.5.0+ |
+| inclusionAI/Agent-Venus-35BA3B (base, sin cuantizar) | 35B / 3B | No disponible | No disponible | Apache-2.0 | Transformers y otros motores (no detallado) |
+| Qwen/Qwen4-35B-A3B (modelo padre) | 35B / 3B | No disponible | No disponible | No disponible | No disponible |
+| Otras cuantizaciones comunitarias del mismo base | 35B / 3B | No disponible | No disponible | No disponible | No disponible |
 
-Otros modelos agenticos MoE de tamano comparable: no disponible en la informacion proporcionada.
+La comparativa cuantitativa frente a modelos alternativos no esta disponible en la informacion consultada.
 
 ## Limitaciones y advertencias
-- El modelo es una cuantizacion int4 de un modelo agentico: aunque AutoRound minimiza el error de pesos, no se han publicado evaluaciones de calidad generativa posteriores a la cuantizacion.
-- Compatibilidad restringida: la disposicion B-Line es nativa de Xenithium y Battlemage; no funciona en CUDA, ROCm ni en llama.cpp sin conversion previa.
-- Idiomas soportados no documentados; el rendimiento multilingue no esta verificado.
-- Riesgo de alucinacion y sesgos del modelo base: no cuantificado en la informacion proporcionada.
-- La tabla PLE y los expertos en int4 requieren gestion explicita de memoria; un arranque sin `--ple-ram 1` puede elevar la VRAM por encima de los 24 GB de una B60.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el proceso de entrenamiento original de Qwen4 deben verificarse por separado.
-- La decodificacion especulativa con drafter externo (DFlash-2 / DBlaze-V4) exige un checkpoint adicional y `--drafter-feature attention-input`; no se documenta su calidad.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad, usar con cautela en produccion.
+
+- Incompatibilidad de motores: el checkpoint emplea el layout nativo Xenithium (experts-LNN, ple-int4, trunk-NN) y no carga en transformers, vLLM, SGLang ni llama.cpp. Requiere Xenithium v0.5.0 o posterior.
+- El proyecto de cargador alternativo nxtlvlyt/b-line aun no incluye lector ple-int4, por lo que no es una via de ejecucion valida.
+- Vision sin validar: la torre de vision esta presente en BF16, pero las entradas de imagen no se han probado de extremo a extremo en este repack.
+- Riesgo de bucles en razonamiento: el autor menciona que la penalizacion de presencia alta (1,5) se uso solo como prueba de estres; para esquemas JSON estrictos recomienda los valores por defecto del modelo base (temperatura 1,0, top_p 0,95, top_k 20, sin penalizacion).
+- Idiomas soportados sin documentar; no hay informacion sobre sesgos conocidos en la fuente.
+- Riesgo de alucinacion no cuantificado en las pruebas publicadas; solo hay un ejemplo de razonamiento resuelto correctamente.
+- La cuantizacion afecta a los expertos enrutados y a la capa MTP (int4) y al tronco (conversion a int8 en carga); cualquier comparacion de calidad con el modelo base no esta documentada en la informacion disponible.
+- El rendimiento reportado corresponde a una sola configuracion de hardware y a 320K de contexto; en contextos mas largos o con hardware inferior no hay datos.
+- La licencia Apache-2.0 cubre el checkpoint y se incluye el fichero LICENSE del modelo base; no se indican restricciones adicionales para uso comercial.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/DylpickleResearch/Agent-Venus-35BA3B-W4A16-AutoRound
-- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-- Repositorio de Xenithium: no disponible en la informacion proporcionada.
-- Paper de AutoRound: no disponible en la informacion proporcionada.
+
+- https://huggingface.co/DylpickleResearch/Agent-Venus-35BA3B-W4A16-AutoRound
+- https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- https://github.com/Niluthon/Xenithium

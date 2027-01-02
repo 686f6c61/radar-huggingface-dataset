@@ -2,89 +2,89 @@
 
 ## Resumen
 
-LEMUR language packs es un repositorio de diccionarios y frecuencias de palabras en varios idiomas publicado por JEMUAI para su aplicacion LEMUR (disponible en uselemur.com). No se trata de un modelo de lenguaje neuronal, sino de un conjunto de datos de recursos lexicos empaquetados por idioma y version, con archivos comprimidos que la aplicacion verifica mediante su hash SHA-256 antes de usarlos.
+LEMUR language packs es un repositorio de datos lingüísticos publicado por JEMUAI para la aplicación LEMUR (orientada al aprendizaje de idiomas). No es un modelo de lenguaje en el sentido habitual: contiene diccionarios y frecuencias de palabras empaquetados por idioma y versión, junto con una base de datos SQLite de ejemplos gramaticales y ficheros de voz con licencias propias. El repositorio ocupa 0,2 GB y cubre ocho idiomas: español, inglés, francés, alemán, italiano, portugués, coreano y chino.
 
-El repositorio cubre pares de idiomas (por ejemplo, `es-en` para hispanohablantes que aprenden ingles y `en-es` para angloparlantes que aprenden espanol) y adapta contenido de Wiktionary, CC-CEDICT para chino y Open English WordNet junto con el Multilingual Central Repository para ingles. Incluye todas las formas flexionadas de cada palabra y frecuencias derivadas de datos propios de LEMUR, de frases de Tatoeba y de Wiktionary.
+La relevancia de este paquete reside en su función como capa de datos offline verificable: la aplicación LEMUR comprueba cada fichero descargado contra el SHA-256 con el que se publicó, lo que permite distribuir diccionarios y frecuencias léxicas con integridad comprobable. Los diccionarios se adaptan de Wiktionary (extraído por kaikki.org), CC-CEDICT para chino y Open English WordNet junto con el Multilingual Central Repository para inglés, con expansión de todas las formas flexionadas de cada palabra.
 
-Es relevante ahora para desarrolladores que trabajan en aplicaciones de aprendizaje de idiomas o procesamiento lexico multilingue y necesitan diccionarios con formas flexivas y frecuencias de uso bajo licencias abiertas (CC BY-SA 4.0). El tamano del repositorio es de 0,2 GB y el pipeline, los parametros y los benchmarks no estan disponibles porque no es un modelo neuronal.
+No se trata de un modelo entrenado ni de pesos neuronales: no hay arquitectura de red, parámetros, ventana de contexto ni benchmarks. Los ficheros se distribuyen en formato safetensors según las etiquetas del repositorio, aunque la model card describe ficheros `.xz` de diccionarios y una base SQLite; la correspondencia exacta entre ambos formatos no está detallada en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (conjunto de datos de diccionarios y frecuencias, no es un modelo neuronal) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | es, en, fr, de, it, pt, ko, zh (pares de idiomas) |
-| Licencia | CC BY-SA 4.0 (la licencia del diccionario aplica a los language packs; los archivos bajo `voices/` tienen su propio LICENSE y NOTICE.md) |
-| Formato de pesos | safetensors (tag del repositorio); los language packs se distribuyen como archivos `.xz` en `<pack>/<version>/<file>.xz` |
+| Arquitectura | No aplica: paquete de datos linguisticos (diccionarios, frecuencias y ejemplos gramaticales), no un modelo neuronal |
+| Parametros totales | No disponible (no es un modelo de parametros) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | es, en, fr, de, it, pt, ko, zh (ocho idiomas) |
+| Licencia | CC BY-SA 4.0 para diccionarios y frecuencias; licencias propias por fichero en `voices/` y por oracion en `grammar_examples.sqlite` |
+| Formato de pesos | safetensors segun las etiquetas del repositorio; la model card describe ficheros `.xz` por idioma y version (`<pack>/<version>/<file>.xz`) y una base SQLite `grammar_examples.sqlite` |
 
 ## Arquitectura y entrenamiento
 
-No aplica arquitectura de red neuronal: se trata de recursos lexicos derivados de fuentes abiertas. Los diccionarios se adaptan de Wiktionary (CC BY-SA 4.0 y GFDL, extraidos por kaikki.org), de CC-CEDICT (CC BY-SA 4.0, de MDBG) para chino y de Open English WordNet (CC BY 4.0) junto con el Multilingual Central Repository (CC BY 3.0) para ingles. Los datos se seleccionan, acortan, combinan y se expanden para incluir todas las formas de cada palabra.
+No hay arquitectura de red neuronal ni proceso de entrenamiento. El paquete se construye por adaptación y fusión de fuentes léxicas abiertas: Wiktionary (CC BY-SA 4.0 y GFDL, extraído por kaikki.org), CC-CEDICT de MDBG (CC BY-SA 4.0) para chino y Open English WordNet (CC BY 4.0) junto con el Multilingual Central Repository (CC BY 3.0) para inglés. Sobre esas fuentes se realiza selección, recorte, unión y generación de todas las formas de cada palabra; la adaptación resultante se publica bajo CC BY-SA 4.0.
 
-Las frecuencias son recuentos propios de LEMUR, de frases de Tatoeba (CC BY 2.0 FR) y de Wiktionary. No se menciona entrenamiento, ajuste fino ni refuerzo (RLHF/DPO). La adaptacion resultante se publica bajo CC BY-SA 4.0. La estructura del repositorio organiza cada pack por idioma y version, con archivos comprimidos `.xz` que la aplicacion valida con el SHA-256 de publicacion.
+Las frecuencias de uso son recuentos propios de LEMUR combinados con recuentos de frases de Tatoeba (CC BY 2.0 FR) y de Wiktionary. La organización es por carpeta de idioma y versión, con pares direccionales como `es-en` (español para angloparlantes) y `en-es` (inglés para hispanohablantes). La base `grammar_examples.sqlite` almacena sin editar las frases de las lecciones de gramática, cada una con su autor, obra, enlace y licencia, y la tabla `meta` identifica las fuentes.
 
 ## Capacidades
 
-- Diccionarios multilingues con todas las formas flexionadas de cada palabra.
-- Frecuencias de uso derivadas de corpus propios de LEMUR, Tatoeba y Wiktionary.
-- Organizacion por pares de idiomas (por ejemplo, `es-en` y `en-es`) y por versiones.
-- Verificacion de integridad mediante SHA-256 de cada archivo liberado.
-- Cobertura de ocho idiomas: espanol, ingles, frances, aleman, italiano, portugues, coreano y chino.
-- Archivos de voz en `voices/` con licencia y avisos propios.
-- No dispone de generacion de texto, razonamiento, tool calling, agentes ni vision: no es un modelo de lenguaje.
+- Suministro de diccionarios bilingües y monolingües por par de idiomas y versión, con formas flexionadas generadas.
+- Frecuencias léxicas para ordenar vocabulario por uso real.
+- Verificación de integridad mediante SHA-256 por fichero en el cliente LEMUR.
+- Corpus de ejemplos gramaticales en SQLite con trazabilidad de autor, obra, enlace y licencia por oración.
+- Ficheros de voz bajo `voices/` con LICENSE y NOTICE.md propios.
+- Cobertura de ocho idiomas, incluidos coreano y chino (este último con segmentación léxica procedente de CC-CEDICT).
+- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente: no es un modelo generativo.
 
 ## Casos de uso
 
-- Aplicaciones de aprendizaje de idiomas: LEMUR usa estos packs para mostrar definiciones, formas flexionadas y frecuencias de palabras en los pares de idiomas disponibles (`es-en`, `en-es`, etc.).
-- Diccionarios offline en cliente: los archivos `.xz` pueden descargarse y validarse localmente con SHA-256, lo que permite consulta sin conexion.
-- Busqueda y ordenacion por frecuencia: los recuentos de uso permiten priorizar vocabulario comun en ejercicios y listas de estudio.
-- Procesamiento lexico multilingue: desarrolladores que necesiten formas flexionadas de palabras en ocho idiomas pueden reutilizar los packs bajo CC BY-SA 4.0.
-- Investigacion en linguistica de corpus: las frecuencias combinadas de LEMUR, Tatoeba y Wiktionary sirven para analisis cuantitativos de vocabulario.
-- Integracion en herramientas de aprendizaje de chino: el uso de CC-CEDICT (MDBG) proporciona entradas lexicas para chino con adaptacion de formas.
-- Verificacion de integridad en pipelines de distribucion: la comprobacion por SHA-256 de cada version permite detectar archivos corruptos o manipulados.
+- Aplicación de aprendizaje de idiomas offline: LEMUR descarga el paquete del idioma objetivo y valida cada `.xz` contra su SHA-256 antes de cargarlo, lo que permite funcionar sin conexión con integridad comprobable.
+- Construcción de listas de vocabulario graduadas: las frecuencias combinadas de LEMUR, Tatoeba y Wiktionary permiten ordenar el léxico por frecuencia de uso y generar mazos o lecciones por nivel.
+- Motor de búsqueda y lematización en aplicaciones de lectura: los diccionarios con todas las formas flexionadas permiten resolver una palabra conjugada o declinada a su lema sin un analizador morfológico adicional.
+- Ejercicios de gramática con atribución: `grammar_examples.sqlite` aporta frases reales con autor, obra, enlace y licencia, aptas para mostrar créditos correctos en cada ejercicio.
+- Investigación lingüística comparada: los recuentos por idioma y las formas generadas permiten estudios de frecuencia léxica y cobertura entre los ocho idiomas soportados.
+- Integración en pipelines de datos multilingües: el empaquetado por `<pack>/<version>/<file>.xz` facilita versionar y desplegar actualizaciones léxicas de forma reproducible.
+- Síntesis de voz en la app: los ficheros de `voices/` con sus licencias y avisos propios permiten distribuir audio por idioma respetando la atribución correspondiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio no es un modelo evaluable con MMLU, HumanEval, GSM8K ni métricas equivalentes; los únicos datos cuantitativos disponibles son el tamaño del repositorio (0,2 GB), el número de descargas (0) y el número de likes (1) en Hugging Face.
 
 ## Requisitos de hardware
 
-- No requiere GPU: es un conjunto de datos de diccionarios, no un modelo neuronal.
-- VRAM estimada: no aplica (0 GB).
-- GPU recomendadas: no aplica; el procesamiento es de CPU y E/S de disco.
-- Espacio en disco: el repositorio ocupa 0,2 GB; el consumo real depende de los packs y versiones descargados (archivos `.xz`).
-- Despliegue: descarga directa de los archivos `.xz` por pack y version; no aplica vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: dependen de la descompresion y del acceso a disco; no se han publicado datos.
+- VRAM: no aplica; no hay inferencia neuronal. El consumo es de almacenamiento y memoria del cliente que carga los diccionarios.
+- Almacenamiento: el repositorio completo ocupa 0,2 GB; el uso real depende de los paquetes de idioma descargados.
+- GPU: no se requiere ninguna GPU (ni A100, ni H100, ni RTX 4090). Funciona en CPU y en dispositivos móviles.
+- Despliegue: la carga se realiza desde la aplicación LEMUR o mediante cualquier cliente capaz de descomprimir `.xz` y leer SQLite; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen del cliente y del tamaño del diccionario cargado.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LEMUR language packs | Diccionarios y frecuencias | 8 (pares) | CC BY-SA 4.0 | Hugging Face y uselemur.com |
-| Wiktionary / kaikki.org | Diccionarios derivados de Wiktionary | Amplio | CC BY-SA 4.0 y GFDL | Web y descargas |
-| CC-CEDICT (MDBG) | Diccionario chino-ingles | Chino e ingles | CC BY-SA 4.0 | Web y descargas |
-| Open English WordNet | Base lexica del ingles | Ingles | CC BY 4.0 | Web y descargas |
+| Paquete | Tipo | Idiomas | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LEMUR language packs (JEMUAI) | Diccionarios, frecuencias y ejemplos gramaticales | 8 (es, en, fr, de, it, pt, ko, zh) | 0,2 GB | CC BY-SA 4.0 (con licencias propias por fichero) | Hugging Face |
+| Wiktionary / kaikki.org | Volcado lexicografico | Cientos | No disponible | CC BY-SA 4.0 y GFDL | Web |
+| CC-CEDICT (MDBG) | Diccionario chino-ingles | 1 par | No disponible | CC BY-SA 4.0 | Web |
+| Open English WordNet | Red lexica del ingles | 1 | No disponible | CC BY 4.0 | Web |
 
-LEMUR se distingue por combinar estas fuentes en packs por idioma y version, con formas flexionadas expandidas, frecuencias propias y verificacion SHA-256 para la aplicacion cliente.
+La comparativa se limita a las fuentes de las que deriva el paquete; no se dispone de datos sobre otros paquetes de datos lingüísticos equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde preguntas; es un recurso de diccionarios y frecuencias.
-- Los packs derivan de Wiktionary, CC-CEDICT, Open English WordNet y el Multilingual Central Repository; no se implica aval de ninguna de esas fuentes.
-- La licencia CC BY-SA 4.0 de los language packs exige atribucion y compartir bajo la misma licencia las adaptaciones; los archivos de `voices/` tienen su propia licencia y NOTICE.md.
-- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de adopcion ni de calidad validada por la comunidad.
-- El campo de pipeline, los parametros y los benchmarks no estan disponibles en la informacion proporcionada.
-- La cobertura por idioma depende de la existencia y version del pack correspondiente; no se detalla la lista completa de pares en la informacion disponible.
+- No es un modelo de lenguaje: no genera texto ni resuelve tareas de razonamiento; quien busque un LLM debe descartarlo.
+- Ambigüedad de formato: las etiquetas de Hugging Face indican `safetensors`, pero la model card describe ficheros `.xz` y SQLite; conviene inspeccionar el repositorio antes de integrarlo.
+- Licencia copyleft: CC BY-SA 4.0 obliga a atribución y a compartir las obras derivadas bajo la misma licencia, lo que puede afectar a productos propietarios que adapten los diccionarios.
+- Licencias heterogéneas: cada oración de `grammar_examples.sqlite` conserva su propia licencia (CC BY 2.0 FR, 2.5, 3.0, 4.0, CC BY-SA 2.0 KR, 3.0, 4.0, MIT, CC0 o dominio público) y los ficheros de `voices/` tienen LICENSE y NOTICE.md propios; es obligatorio revisarlos por separado.
+- Sin aval de las fuentes: la model card indica explícitamente que no se implica respaldo alguno por parte de Wiktionary, Tatoeba, MDBG ni los demás originadores.
+- Cobertura desigual: la calidad y amplitud dependen de la fuente por idioma; el chino se apoya en CC-CEDICT y el inglés en WordNet, mientras que los demás idiomas dependen de Wiktionary.
+- Sin datos de calidad: no hay métricas de cobertura, precisión de frecuencias ni evaluación de los ejemplos gramaticales en la información disponible.
+- Adopción mínima: 0 descargas y 1 like en el momento de la consulta, sin documentación de soporte ni issues públicos conocidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JEMUAI/lemur-language-packs
-- Aplicacion LEMUR: https://uselemur.com
-- kaikki.org (extraccion de Wiktionary): no se proporciona enlace explicito en la informacion disponible
-- CC-CEDICT (MDBG): no se proporciona enlace explicito en la informacion disponible
-- Open English WordNet: no se proporciona enlace explicito en la informacion disponible
-- Tatoeba: no se proporciona enlace explicito en la informacion disponible
+- Repositorio en Hugging Face: https://huggingface.co/JEMUAI/lemur-language-packs
+- Sitio de la aplicación LEMUR: https://uselemur.com
+- kaikki.org (extracción de Wiktionary): https://kaikki.org
+- CC-CEDICT (MDBG): https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+- Open English WordNet: https://en-word.net

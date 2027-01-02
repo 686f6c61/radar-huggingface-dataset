@@ -1,93 +1,87 @@
 # tomb1012/qwen3-reranker-4b-android-proxy-lora
 
 ## Resumen
+`tomb1012/qwen3-reranker-4b-android-proxy-lora` es un adaptador LoRA de PEFT sobre el modelo base Qwen/Qwen3-Reranker-4B, desarrollado por el usuario tomb1012. Su objetivo es clasificar expedientes estáticos de APKs Android (resumen de manifiesto y binarios, perfil ligero de call-graph y flujo de datos entre endpoints, y las funciones Java y C/Go descompiladas con mayor atención) y discriminar SDKs encubiertos de proxy residencial frente a aplicaciones benignas con mucho tráfico de red.
 
-`tomb1012/qwen3-reranker-4b-android-proxy-lora` es un adaptador LoRA de PEFT sobre el modelo base `Qwen/Qwen3-Reranker-4B`, publicado por el usuario tomb1012 el 30 de diciembre de 2026. Su proposito es clasificar expedientes estaticos de APK Android (resumen de manifiesto, perfil del binario nativo y funciones Java y C/Go descompiladas de mayor atencion) como SDK de proxy residencial encubierto frente a aplicaciones benignas con mucho trafico de red.
-
-El adaptador se ha entrenado con 1.124 APK etiquetados (580 proxies repartidos en 69 familias de SDK y 544 APK limpios, de negativos duros y de malware no proxy), agrupados por componentes conexas para evitar fugas por clones refirmados. Incorpora aumento por borrado de cabeceras (header-dropout) para que las predicciones se apoyen en codigo descompilado y no en nombres de paquete o permisos.
-
-Es relevante porque aborda un problema concreto del analisis de seguridad movil: distinguir proxies residenciales encubiertos de falsos positivos habituales (stubs de empaquetadores como Ijiami, 360 Jiagu, Bangcle o Legu, CDN de video P2P, clientes Tor salientes, VPN independientes, etc.). El adaptador ocupa 0,1 GB en el repositorio y mantiene la licencia Apache 2.0 del modelo base.
+El adaptador se entrenó con 1.336 APKs y 518 componentes conectados, con 785 proxies de 78 familias de SDK y 551 ejemplos no proxy, e incorpora datos de contexto de call-graph y roles de endpoints. Su relevancia práctica radica en la detección de proxyware en Android, un vector emergente de monetización de ancho de banda y tráfico de salida para terceros, con protocolos de alerta automática y cola de revisión. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT LoRA sobre transformer decoder Qwen3 (Qwen/Qwen3-Reranker-4B) |
-| Parametros totales | No disponible en el adaptador; el modelo base se denomina Qwen3-Reranker-4B (4.000 millones de parametros segun nomenclatura, dato no confirmado en la model card) |
+| Arquitectura | Adaptador LoRA sobre Qwen/Qwen3-Reranker-4B (transformer con LoRA PEFT); r=16, lora_alpha=32, módulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj |
+| Parametros totales | No disponible para el adaptador; modelo base Qwen3-Reranker-4B (tamaño 4B declarado en el ID) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (adaptador entrenado en bf16: `r=16`, `lora_alpha=32`) |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors con configuracion PEFT (libreria `peft`) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PEFT LoRA en safetensors, entrenado en bf16 |
 
 ## Arquitectura y entrenamiento
+El adaptador se construye sobre Qwen/Qwen3-Reranker-4B, un modelo Qwen3 de 4.000 millones de parámetros orientado a reranking, al que se aplica un LoRA con rango 16 y alpha 32 cuyos módulos objetivo cubren las proyecciones de atención y MLP del transformer. Se entrenó en bf16 con suavizado de etiquetas de 0,02 para calibración. El pipeline de datos combina dos fases: en la etapa 1, un MIL de atención con doble rama y compuertas sobre representaciones NetRes 768/512 reserva slots para primitivas de red genéricas y selecciona funciones por norma residual de una PCA de subespacio limpio, alcanzando un AUROC de 0,8559 y un PR-AUC de 0,9001 en validación cruzada agrupada de 3 folds; en la etapa 2, los expedientes incorporan alcanzabilidad por disparadores (BOOT_RECEIVER, APP_ONCREATE, BG_SERVICE, VPN_SERVICE, UI_ACTIVITY, JNI_EXPORT), recuentos de roles de endpoint y contexto de callers/callees a un salto.
 
-El adaptador es un LoRA de rango 16 con `lora_alpha=32` y precision bf16 aplicado sobre los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` de `Qwen/Qwen3-Reranker-4B`. El modelo base es un reranker de Qwen3 que se utiliza en modo generativo: se construye una instruccion (Instruct), una consulta (Query) y un documento (Document, el expediente del APK), y se compara la probabilidad asignada a los tokens "yes" y "no" para obtener una puntuacion.
-
-El corpus de entrenamiento consta de 1.124 APK etiquetados: 580 proxies residenciales de 69 familias de SDK y 544 APK limpios, negativos duros y malware no proxy. Los ejemplos se agruparon por componentes conexas (`cc_group_id` a partir de certificado de firma, nombre de paquete y hash del bundle DEX) para evitar que clones refirmados apareciesen a la vez en entrenamiento y evaluacion. Se aplico aumento por borrado de cabeceras: 50 % de expedientes completos, 35 % solo codigo sin manifiesto ni nombres de fichero y 15 % con cabecera neutra ficticia mas codigo, de modo que el adaptador aprenda de las funciones descompiladas y no de indicios superficiales. En la version 4.2 se amplio la cobertura de negativos duros excluyendo explicitamente stubs de empaquetadores comerciales (Ijiami, 360 Jiagu, Bangcle, Legu), CDN de video P2P (ByteFog, ForceTV, TVBus, AceStream, SwarmCloud, gomobile TorrServer), clientes Tor salientes (`arti`), caches de streaming en localhost, trampolines de hook nativos de ShadowHook (`*_proxy`), networking estandar Ktor/libcurl y clientes VPN, bonding de enlaces o anti-DPI (WireGuard, Blokada, `tun2socks`, ByeDPI, `quic-go`).
+El entrenamiento incluye aumento por caída de cabecera (50 % expediente completo, 35 % solo código sin manifiesto y 15 % cabecera neutral con código) y normalización de nombres de función ofuscados (`sub_0x...` a `FUN_ADDR`) para evitar atajos. Los negativos difíciles excluyen explícitamente stubs de empaquetadores comerciales (Ijiami, 360 Jiagu, Bangcle, Legu), CDN de IPTV/P2P, clientes Tor de salida, cachés locales, SDK de DLNA/mirroring, trampolines de hooking, bibliotecas de red estándar y clientes VPN de usuario legítimos (OpenVPN, WireGuard, Blokada, tun2socks, ByeDPI, Cloudflare WARP).
 
 ## Capacidades
-
-- Clasificacion binaria de expedientes estaticos de APK Android en la tarea especifica de deteccion de proxies residenciales encubiertos frente a falsos positivos.
-- Puntuacion tipo reranker: compara los tokens "yes" y "no" condicionados a una instruccion y una consulta, lo que permite umbrales de alerta y colas de revision.
-- Funcionamiento en modo solo codigo: la evaluacion incluye una variante sin manifiesto (Code-Only) con AUROC identico al expediente completo, lo que indica robustez frente al borrado de cabeceras.
-- Integracion mediante PEFT: se carga sobre el modelo base con `PeftModel.from_pretrained`.
-- No es un modelo de proposito general: no se documentan capacidades de generacion libre, razonamiento abierto, tool calling, agentes, vision, audio ni multilinguismo.
+- Clasificación binaria de expedientes estáticos de APK Android como proxy residencial encubierto frente a aplicaciones benignas con mucho tráfico de red.
+- Detección de agentes de monetización de ancho de banda y túneles SOCKS5/HTTP CONNECT/backconnect de destino arbitrario.
+- Análisis de código descompilado Java y C/Go con contexto de call-graph de un salto.
+- Extracción de roles de endpoint: vpn_tun, loopback_bind, dynamic_connect, net_fed_dynamic_connect y remote_relay_loop.
+- Evaluación de alcanzabilidad por disparadores de arranque y componentes de fondo.
+- Funcionamiento en modo sin manifiesto (solo código) gracias al aumento de datos.
+- Clasificación por lotes en pipelines de soporte a la detección.
+- No dispone de capacidades generativas de texto general, tool calling, agentes ni visión según la información disponible.
 
 ## Casos de uso
-
-- **Triaje en tiendas de aplicaciones o plataformas de distribucion de APK:** puntuar cada APK con el adaptador y enviar a cola de revision manual los que superen el umbral 0,50; con el umbral 0,90 se obtienen alertas automaticas con cero falsos positivos en la evaluacion publicada.
-- **Analisis de seguridad movil en empresas (BYOD):** escanear aplicaciones internas y de terceros para detectar SDK de monetizacion de ancho de banda antes de permitir su despliegue en dispositivos corporativos.
-- **Investigacion de fraude publicitario y trafico de red:** identificar familias de SDK que convierten dispositivos en nodos de salida de proxys residenciales, usando el dataset companero de embeddings a nivel de funcion (`tomb1012/android-residential-proxy-embeddings`).
-- **Pipelines de analisis estatico automatizado:** el modelo consume la salida de un analizador estatico (manifiesto, perfil binario y funciones de mayor atencion) y devuelve una puntuacion; encaja como etapa de clasificacion dentro de un flujo CI/CD de revision de binarios.
-- **Reduccion de falsos positivos en reglas heuristicas:** el adaptador esta entrenado para responder "no" ante empaquetadores, CDN de video P2P, clientes Tor salientes, VPN independientes y trampolines de hook, casos que suelen disparar alertas falsas en detectores basados en cadenas o permisos.
-- **Investigacion academica sobre deteccion de malware y abuso de red:** el adaptador y su dataset companero sirven como linea base reproducible con particionado por componentes conexas para evitar fugas por clones refirmados.
-- **Analisis forense de paquetes sospechosos:** ante un APK confiscado o reportado, el modelo clasifica el expediente y distingue un proxy residencial de un cliente VPN legitimo o de un stub de proteccion de codigo.
+- Vetting de aplicaciones en tiendas de terceros: clasificar cada APK antes de su publicación y priorizar alertas automáticas con umbral de 0,90 y cola de revisión con umbral de 0,50.
+- Detección de proxyware en parques corporativos móviles: analizar los APKs instalados en flotas BYOD y revisar los casos marcados para confirmar SDKs de proxy residencial.
+- Análisis de seguridad en equipos de respuesta a incidentes: procesar expedientes de APKs sospechosas con contexto de call-graph para identificar componentes de salida de tráfico.
+- Investigación de fraude publicitario y tráfico anómalo: localizar SDKs que implementan relays hacia destinos arbitrarios que no coinciden con los negativos conocidos como CDN o cachés locales.
+- Detección de proxy en televisiones y TV boxes: aplicar el modelo a un segmento específico con un AUROC de holdout de 0,9104 y 0 falsos positivos con umbral alto en 50 aplicaciones limpias.
+- Filtrado de falsos positivos en pipelines de empaquetadores: comprobar stubs de Ijiami y similares para reducir alertas de protecciones legítimas (máxima puntuación de 0,0637 en los stubs com.szdq.*).
+- Triaje de familias nuevas de SDK: usar el modo code-only y la cola de revisión para priorizar análisis manual de familias no vistas (13/27 con alerta automática y 18/27 en cola en el conjunto de 5 familias excluidas).
+- Enriquecimiento de datasets de seguridad: generar etiquetas preliminares para construir corpus de entrenamiento y evaluación de detectores de proxy en Android.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en un holdout equilibrado 2x2 de 159 APK estrictamente no vistos (39 proxies moviles, 45 apps moviles limpias, 25 proxies de TV-box, 50 apps de TV-box limpias), con umbrales fijados de antemano:
+| Conjunto (`159` APKs no vistos) | Proxies / Limpias | Stage-1 AUROC | AUROC combinado (PR-AUC) | Alerta automática completo (`>=0.90`) | Alerta automática solo código (`>=0.90`) | Alerta consensuada (`min>=0.90`) | Cola de revisión (`>=0.50`) |
+|---|---:|---:|---:|---|---|---|---|
+| Solo móviles | 39 / 45 | 0,8598 | 0,8778 (0,9155) | 31/39 (79,5 %), 0/45 FP | 29/39 (74,4 %), 0/45 FP | 28/39 (71,8 %), 0/45 FP | 33/39 (84,6 %), 2/45 FP |
+| Solo TV-box | 25 / 50 | 0,9024 | 0,9104 (0,8570) | 15/25 (60,0 %), 0/50 FP | 13/25 (52,0 %), 0/50 FP | 13/25 (52,0 %), 0/50 FP | 18/25 (72,0 %), 1/50 FP |
+| Todos los APKs | 64 / 95 | 0,8771 | 0,8910 (0,8947) | 46/64 (71,9 %), 0/95 FP (precisión 100 %) | 42/64 (65,6 %), 0/95 FP (precisión 100 %) | 41/64 (64,1 %), 0/95 FP (precisión 100 %) | 51/64 (79,7 %), 3/95 FP (precisión 94,4 %) |
 
-| Particion (159 APK no vistos) | Proxies / Limpios | AUROC combinado | Auto-alerta (>= 0,90) | Cola de revision (>= 0,50) |
-|---|---:|---:|---|---|
-| Solo movil | 39 / 45 | 0,863 | 53,8 % recall (21/39), 0 FP (100 % precision) | 71,8 % recall (28/39), 1 FP (96,6 % precision) |
-| Todos los 159 APK | 64 / 95 | 0,864 | 43,8 % recall (28/64), 0 FP (100 % precision) | 59,4 % recall (38/64), 2 FP (95,0 % precision) |
-| Todos los 159 APK (solo codigo, sin manifiesto) | 64 / 95 | 0,864 | 40,6 % recall (26/64), 0 FP (100 % precision) | No disponible |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En familias de SDK completamente nuevas (27 APKs en 5 familias excluidas del entrenamiento), la tasa de alerta automática completa es de 13/27 (48,1 %), la de solo código de 10/27 (37,0 %) y la de cola de revisión de 18/27 (66,7 %). En la comprobación de stubs del empaquetador Ijiami en lote de 4 no se registraron falsos positivos de nivel 1 (máxima puntuación 0,0637 en com.szdq.*).
 
 ## Requisitos de hardware
-
-- **VRAM estimada:** no disponible en la model card; al tratarse de un adaptador sobre un modelo base de 4.000 millones de parametros, la inferencia en bf16 ronda los 8-10 GB de VRAM (estimacion habitual para esa clase de tamano, no publicada por el autor).
-- **GPU recomendadas:** no publicadas; por tamano del modelo base cabria en GPU de datacenter (A100, H100) y, en bf16 o cuantizacion, en tarjetas de consumo de VRAM alta como RTX 4090 o RTX 3090 (estimacion, no verificada).
-- **GPU de consumo:** el adaptador en si ocupa 0,1 GB, pero el modelo base cargado en bf16 requiere mas memoria que una GPU de 8 GB convencional; no hay datos oficiales de requisitos.
-- **Opciones de despliegue:** carga mediante `transformers` + `peft` (ejemplo de quickstart publicado). No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI; el adaptador esta en formato PEFT safetensors, no en GGUF.
-- **Latencia y throughput:** no disponibles.
+- VRAM estimada en inferencia: el adaptador añade un sobrecoste pequeño al modelo base de 4B; en bf16 se requiere aproximadamente 8-10 GB de VRAM, no confirmado en la información disponible.
+- GPU recomendadas: no disponibles en la ficha; para un modelo de 4B en bf16 es habitual usar A100, H100 o RTX 4090.
+- GPU de consumo: probablemente cabe en tarjetas de 16-24 GB en bf16, aunque no se proporcionan mediciones específicas.
+- Opciones de despliegue: carga mediante PEFT y Transformers (`PeftModel.from_pretrained` sobre `Qwen/Qwen3-Reranker-4B`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- El adaptador ocupa 0,2 GB en el repositorio; se necesita además el modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tomb1012/qwen3-reranker-4b-android-proxy-lora | LoRA sobre base de 4B (nominal) | No disponible | Clasificacion de APK (proxy residencial) | Apache 2.0 | Hugging Face, 0 descargas al momento de la ficha |
-| Qwen/Qwen3-Reranker-4B | Base de 4B (nominal) | No disponible | Reranking generico | Apache 2.0 | Hugging Face |
-| tomb1012/android-residential-proxy-embeddings | No aplica (dataset) | No disponible | Embeddings a nivel de funcion para la misma tarea | No disponible | Hugging Face (dataset) |
+| tomb1012/qwen3-reranker-4b-android-proxy-lora | 4B (base) + LoRA | No disponible | AUROC de holdout 0,8910; PR-AUC 0,8947; 71,9 % de detección con 0 falsos positivos en alerta automática | Apache 2.0 | Hugging Face, 38 descargas |
+| Qwen/Qwen3-Reranker-4B | 4B | No disponible | No disponible | No disponible | Hugging Face |
+| Otros detectores de proxy en Android | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de otros modelos comparables publicados en la informacion proporcionada.
+La ficha solo proporciona el modelo base Qwen/Qwen3-Reranker-4B como referencia; no se dispone de datos comparativos de otros detectores específicos de proxy en Android.
 
 ## Limitaciones y advertencias
-
-- **Modelo muy especifico:** solo clasifica proxys residenciales en expedientes de APK Android; fuera de esa tarea no debe usarse como modelo de proposito general.
-- **Recall moderado en auto-alerta:** con umbral 0,90 solo se detecta el 43,8 % de proxies en la particion global y el 53,8 % en movil; el resto pasa a la cola de revision (59,4 % global) o queda por debajo del umbral.
-- **Idiomas no documentados:** la model card no indica idiomas soportados; la instruccion y la consulta estan en ingles.
-- **Dependencia de un analizador estatico externo:** el rendimiento depende de la calidad del expediente (manifiesto, perfil binario y funciones de mayor atencion) que alimente al modelo.
-- **Posibles falsos negativos en SDK no representados:** el entrenamiento cubre 69 familias de SDK; familias nuevas o tecnicas no vistas pueden escapar a la deteccion.
-- **Licencia Apache 2.0 sin restricciones comerciales explicitas**, heredada del modelo base; no se documentan terminos adicionales del autor.
-- **Sin datos de sesgo, alucinacion ni contexto maximo** en la informacion proporcionada; al ser un clasificador generativo "yes/no", el riesgo de alucinacion se limita a respuestas fuera del conjunto esperado, sin cuantificar.
-- **Exposicion minima en la comunidad:** 0 descargas y 0 likes al momento de la ficha; no hay validacion independiente de los resultados publicados.
+- Sesgos y cobertura: el conjunto de entrenamiento se limita a 1.336 APKs, 78 familias de SDK y 2.486 componentes conectados; el rendimiento cae en familias nuevas (48,1 % de alerta automática completa).
+- Riesgo de falsos negativos: en TV-box la alerta automática completa es del 60,0 % con umbral 0,90, frente al 79,5 % en móviles.
+- Riesgo de falsos positivos en la cola de revisión: 3/95 falsos positivos en la cola con umbral 0,50 (precisión 94,4 %).
+- La evaluación depende de una extracción estática previa de manifiesto, binarios, call-graph y código descompilado; el modelo no analiza el APK directamente.
+- La licencia Apache 2.0 se declara en el repositorio, aunque la ficha no aporta términos específicos sobre el uso del adaptador en producción.
+- El modelo es un clasificador de texto/reranking especializado; no está destinado a generación general, agentes ni tool calling.
+- No se declaran idiomas soportados ni longitud de contexto; no se recomienda asumir capacidades multilingües.
+- Los umbrales (0,90 y 0,50) están prebloqueados en la evaluación; cambiarlos exige recalibrar los falsos positivos y las tasas de detección.
 
 ## Enlaces
-
-- Hugging Face (adaptador): https://huggingface.co/tomb1012/qwen3-reranker-4b-android-proxy-lora
+- Repositorio del modelo en Hugging Face: https://huggingface.co/tomb1012/qwen3-reranker-4b-android-proxy-lora
+- Dataset complementario: https://huggingface.co/datasets/tomb1012/android-residential-proxy-embeddings
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Reranker-4B
-- Dataset companero: https://huggingface.co/datasets/tomb1012/android-residential-proxy-embeddings

@@ -2,83 +2,82 @@
 
 ## Resumen
 
-El modelo `dexbench-wm-fd-force-open-roi-v2-tl01-tlr2-s0-bs64-40k` es un checkpoint de pesos finales de tipo EMA (media móvil exponencial) publicado por el usuario `easyminnn` en Hugging Face. Por la nomenclatura de la ruta de entrenamiento (`cosmos3-tactile-wam/dexbench`) y del repositorio de código (`cosmos-framework`), se trata de un world model orientado a manipulación diestra (dexterous manipulation) con modalidad táctil y de fuerza, entrenado sobre el entorno de benchmark DEXBENCH.
+`dexbench-wm-fd-force-open-roi-v2-tl01-tlr2-s0-bs64-40k` es un checkpoint de politicas (weights de EMA finales, iteracion 40.000) publicado por el usuario `easyminnn` en Hugging Face, con un repositorio de 32.0 GB. Por el nombre y la model card, se trata de un modelo entrenado con el framework `cosmos-framework` (rama `dexbench-wm-fd-train-20261228`) para la tarea DexBench relacionada con manipulacion de fuerza y regiones de interes (ROI), dentro de un esquema de "world model" / "tactile world-action model" segun la referencia al directorio `cosmos3-tactile-wam/dexbench/`.
 
-El artefacto publicado corresponde exclusivamente a los pesos de la política en precisión bf16 en formato torch DCP, en la iteración 40 000 (`iter_000040000`), sin estado de optimizador. Su relevancia es acotada: se trata de un checkpoint de investigación reproducible (configuración y comando de lanzamiento incluidos) más que de un modelo de propósito general desplegable por desarrolladores.
+La ficha disponible es muy escasa: el repositorio contiene unicamente los pesos finales de politica en formato bf16 y pytorch DCP (sin estado del optimizador), y el autor remite al repositorio de codigo y a la configuracion de entrenamiento (`config.yaml`, `launch_info.yaml`) para reproducir la ejecucion. No se publican en la informacion disponible datos sobre arquitectura, parametros, contexto, licencia, idiomas ni benchmarks; por tanto, muchos campos de la especificacion figuran como "no disponible".
 
-No hay información pública sobre arquitectura interna, número de parámetros exacto, contexto, idiomas, licencia ni resultados de evaluación en el material disponible.
+El modelo es relevante como artefacto reproducible de investigacion en robotica de manipulacion con tacto/fuerza: permite inspeccionar o reanudar el entrenamiento de un policy de DexBench, aunque su uso directo en produccion requiere consultar el repositorio de codigo del autor y verificar la licencia aplicable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (world model / política de manipulación según la nomenclatura del run; arquitectura base no documentada) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en bf16) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | torch DCP (distributed checkpoint) en bf16 |
-| Modalidad | Manipulación diestra con señal de fuerza ("force", "tactile-wam") |
-| Iteración del checkpoint | 40 000 (`iter_000040000`), pesos EMA finales |
-| Tamaño del repositorio | 32,0 GB |
+| Arquitectura | no disponible (referenciada en el repositorio `cosmos-framework`, subdirectorio `cosmos3-tactile-wam/dexbench`; la model card no describe la arquitectura) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en bf16; no se mencionan GGUF, AWQ, GPTQ ni similares) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la metadata de Hugging Face no declara licencia) |
+| Formato de pesos | PyTorch DCP (bf16); ruta `iter_000040000/model`; sin estado del optimizador |
+| Itreracion del checkpoint | 40.000 (EMA final, `FinalEMAWeights`) |
+| Tamano del repositorio | 32.0 GB |
+| Codigo de entrenamiento | `github.com/jiminlx/cosmos-framework` @ `4bf6916fb8c502aa95dc8bbd86af8e4234049661` (rama `dexbench-wm-fd-train-20261228`) |
+| Config de entrenamiento | `config.yaml` y `launch_info.yaml` en el repo |
 
 ## Arquitectura y entrenamiento
 
-El material disponible solo documenta el proceso de publicación, no la arquitectura. El identificador del run (`cosmos3-tactile-wam`) sugiere un world model táctil basado en la familia Cosmos, y el subdirectorio `dexbench` apunta a entrenamiento o evaluación sobre el benchmark dexterous DEXBENCH. Las siglas del nombre (`fd-force-open-roi-v2-tl01-tlr2-s0-bs64-40k`) corresponden a hiperparámetros del experimento: tasa de aprendizaje (`tlr2`), semilla (`s0`), tamaño de batch 64 (`bs64`) y 40 000 iteraciones (`40k`).
+No se dispone de descripcion tecnica de la arquitectura en la informacion proporcionada. La model card solo indica que el checkpoint corresponde a los pesos finales de politica (EMA) tras 40.000 iteraciones de un entrenamiento cuyo código esta en `cosmos-framework` y cuya configuracion (`config.yaml`, `launch_info.yaml`) y directorio de ejecucion original (en almacenamiento NAVER DDN) se citan como referencias.
 
-Los pesos publicados son únicamente los EMA finales, escritos por la rutina `FinalEMAWeights`, en bf16 y en formato torch DCP, sin estado de optimizador. El repositorio de código asociado es `github.com/jiminlx/cosmos-framework` en el commit `8fe00c3bfa44f15caa4b08909e1d633fa1b0839b`, y se incluyen `config.yaml` y `launch_info.yaml` para reproducir el entrenamiento. No se documentan el número de tokens o episodios de entrenamiento, la composición del dataset ni el uso de técnicas de ajuste como RLHF o DPO.
+El nombre del directorio raiz (`cosmos3-tactile-wam/dexbench`) sugiere un "tactile world-action model" sobre una linea base "cosmos3", orientado a tareas de manipulacion en el benchmark DexBench con informacion de fuerza y ROI, pero esto es una inferencia a partir de la nomenclatura y no un dato publicado. No hay informacion sobre número de tokens o episodios de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Política de control para manipulación diestra en entornos simulados (inferido de la nomenclatura `dexbench` y `tactile-wam`).
-- Procesamiento de señal táctil y de fuerza (`tactile`, `force`).
-- World modeling: predicción del estado del entorno, inferido del sufijo `wm`.
-- No hay evidencia de capacidades de generación de texto, razonamiento lingüístico, código, matemáticas, visión general, tool calling, agentes o multilingüismo.
+- No se han publicado capacidades detalladas del modelo en la informacion disponible.
+- Segun la nomenclatura y el contexto del framework, cabria esperar capacidades de politica (policy) para tareas de manipulacion de fuerza sobre DexBench; sin embargo, la model card no documenta ninguna capacidad concreta.
+- No hay informacion sobre soporte de tool calling, agentes, razonamiento multi-paso, multilingue, vision, audio ni modo "thinking".
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: cargar los pesos EMA y la configuración (`config.yaml`, `launch_info.yaml`) para replicar la iteración 40 000 del run dentro de `cosmos-framework`, útil para validar resultados de un paper o informe técnico interno.
-- Evaluación en DEXBENCH: emplear el checkpoint como política base para medir tasas de éxito en tareas de manipulación diestra del benchmark.
-- Línea base para comparativas: usar este checkpoint como referencia frente a nuevas versiones del mismo run (por ejemplo, con distinta tasa de aprendizaje o tamaño de batch) para analizar el efecto de hiperparámetros.
-- Investigación en aprendizaje con señal táctil: estudiar políticas que integran retroalimentación de fuerza en tareas de agarre o contacto, comparando con variantes sin modalidad táctil.
-- Ajuste fino posterior: partir de los pesos EMA bf16 para continuar el entrenamiento con datos propios de manipulación diestra, al no incluir estado de optimizador se evita arrastrar estados antiguos.
-- Auditoría de reproducibilidad: verificar el commit de código y el commit de dependencias para replicar el pipeline de entrenamiento en un entorno controlado.
+- Investigacion reproducible en robotica: cargar los pesos en el repositorio `cosmos-framework` para reproducir o inspeccionar la ejecucion de 40.000 iteraciones documentada en la model card.
+- Reanudacion de entrenamiento: al conocer la rama y el commit exacto del codigo, se puede continuar o afinar el policy partiendo de los pesos EMA finales.
+- Evaluacion de policies de manipulacion con fuerza: integrar el checkpoint en el pipeline de evaluacion de DexBench del framework para medir el rendimiento en tareas de fuerza y ROI.
+- Comparacion de variantes de entrenamiento: usar este checkpoint (tl01, tlr2, s0, bs64, 40k) frente a otras ejecuciones del mismo framework para analizar el efecto de hiperparametros.
+- Analisis de artefactos de investigacion: revisar el formato de almacenamiento (PyTorch DCP en bf16, EMA final) como referencia para pipelines propios de checkpoints.
+- Auditoria de reproducibilidad: verificar que la ejecucion se corresponde con el commit y la configuracion publicados en `config.yaml` y `launch_info.yaml`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 32,0 GB de pesos en bf16, lo que implica del orden de 60–70 GB de VRAM para inferencia sin cuantizar si se cargan todos los tensores a la vez; el desglose exacto de parámetros no está disponible.
-- Cuantizaciones alternativas: no se han publicado conversiones a GGUF, int8 ni int4; habría que generarlas manualmente.
-- GPU recomendadas: no disponible. Por el tamaño de los pesos, el despliegue en bf16 requeriría GPU de la clase A100 80 GB o H100 80 GB; no cabría en GPUs de consumo como RTX 4090 (24 GB) sin cuantización ni particionado.
-- Opciones de despliegue: no hay integración documentada con vLLM, llama.cpp, Ollama ni TGI. El formato torch DCP implica carga mediante el framework de entrenamiento `cosmos-framework`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible directamente; el repositorio ocupa 32.0 GB en bf16 (sin estado del optimizador), por lo que cargar los pesos completos requiere del orden de decenas de GB de memoria, a confirmar segun el modelo exacto.
+- GPU recomendadas: no disponible; con un artefacto de 32.0 GB en bf16 se necesitaria, previsiblemente, alguna GPU de clase数据中心 (A100/H100) o multiples GPU, pero no hay datos publicados.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (el autor indica el repositorio `cosmos-framework` como codigo de entrenamiento; no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este checkpoint (`dexbench-wm-fd-force-open-roi-v2-...`) | Pesos de política / world model táctil para DEXBENCH | torch DCP bf16 | no disponible | Hugging Face, 0 descargas, 0 likes |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada.
 
-No se dispone de información sobre modelos de la misma categoría (world models táctiles o políticas de manipulación diestra) para establecer una comparativa numérica.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `dexbench-wm-fd-force-open-roi-v2-tl01-tlr2-s0-bs64-40k` | no disponible | no disponible | no disponible | no disponible | Hugging Face (13 descargas, 1 like) |
+| Alternativas similares | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no hay autorización explícita de uso comercial; en producción debe tratarse como uso no permitido hasta confirmación del autor.
-- Solo se publican pesos EMA finales sin estado de optimizador, por lo que no es posible reanudar el entrenamiento exactamente donde se dejó.
-- El README indica que al subir los pesos había 6 cambios sin commitear en el repositorio de código, lo que compromete la reproducibilidad estricta del run.
-- No hay documentación de la arquitectura, del dataset ni de métricas, por lo que no se puede evaluar su calidad empírica ni su robustez.
-- El modelo está destinado a investigación en manipulación diestra simulada; no hay evidencia de que funcione en robótica real ni en dominios generales.
-- Sin cuantizaciones publicadas puede ser inviable desplegarlo en hardware de consumo.
-- Riesgo de alucinación y sesgos: no evaluable con la información disponible.
+- No se declara licencia en la metadata de Hugging Face: el uso comercial no esta autorizado de forma explicita y debe verificarse con el autor o el repositorio de codigo.
+- Es un checkpoint de investigacion publicado hace pocos dias (30 de diciembre de 2026) con muy poca traccion (13 descargas, 1 like): no hay validacion externa ni benchmarks publicados.
+- La model card no documenta arquitectura, parametros, idiomas, sesgos, riesgo de alucinacion ni limitaciones de contexto; use el modelo solo con precaucion.
+- El checkpoint contiene unicamente pesos EMA de politica en bf16 sin estado del optimizador; no es directamente ejecutable sin el codigo de `cosmos-framework` en el commit indicado.
+- Existe riesgo de desalineacion si se utiliza una version distinta del codigo o una configuracion diferente a la documentada en `launch_info.yaml`.
+- No hay datos sobre sesgos conocidos ni sobre comportamiento fuera de la distribucion de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/easyminnn/dexbench-wm-fd-force-open-roi-v2-tl01-tlr2-s0-bs64-40k
-- Repositorio de código: https://github.com/jiminlx/cosmos-framework (commit `8fe00c3bfa44f15caa4b08909e1d633fa1b0839b`)
-- Archivos incluidos en el repo: `config.yaml`, `launch_info.yaml`, `iter_000040000/model`
+- Codigo de entrenamiento: https://github.com/jiminlx/cosmos-framework (commit `4bf6916fb8c502aa95dc8bbd86af8e4234049661`, rama `dexbench-wm-fd-train-20261228`)
+- Configuracion y launch info: `config.yaml` y `launch_info.yaml` en el repositorio del modelo o en el repositorio de codigo

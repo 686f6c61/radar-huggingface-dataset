@@ -1,110 +1,99 @@
 # hataphu/zipformer-k2-vi-cskh-v8
 
 ## Resumen
+El modelo hataphu/zipformer-k2-vi-cskh-v8 es un sistema de reconocimiento automático del habla (ASR) en vietnamita basado en una arquitectura Zipformer2 Transducer, desarrollado por el usuario hataphu y publicado en Hugging Face. Está específicamente ajustado (fine-tuned) para transcripción de llamadas de centro de atención al cliente (CSKH) con audio telefónico de 8 kHz, conversaciones naturales y ruido de fondo. Se distribuye en formato ONNX (FP32 e INT8) para su ejecución con sherpa-onnx en CPU sin necesidad de GPU.
 
-`hataphu/zipformer-k2-vi-cskh-v8` es un modelo de reconocimiento automático del habla (ASR) en vietnamita basado en Zipformer2 Transducer, desarrollado por el usuario hataphu y fine-tuneado con la herramienta icefall/k2 a partir de `zzasdf/icefall-asr-gigaspeech2-vi-zipformer`. Está especializado en audio de telefonía y centros de atención al cliente (CSKH, chăm sóc khách hàng), es decir, grabaciones a 8 kHz con ruido, solapamiento de hablantes y conversación natural, un dominio donde los modelos ASR genéricos pierden precisión.
+El modelo parte del checkpoint zzasdf/icefall-asr-gigaspeech2-vi-zipformer y se ha entrenado con k2/icefall sobre aproximadamente 127,5 horas de datos tras aplicar aumento de velocidad (×0,9, ×1,0, ×1,1), equivalentes a unas 42 horas de audio original. Con unos 151 millones de parámetros y un vocabulario BPE de 2000, el modelo es no-streaming: procesa cada segmento tras aplicar VAD. Su relevancia radica en queReduce el CER en llamadas reales de soporte unas tres veces respecto a TinyASR (8,50% frente a 23,52–25,18%), aunque en voz leída y dialectos públicos otros modelos generalistas mantienen una ligera ventaja.
 
-El modelo tiene aproximadamente 151 millones de parámetros (encoder de unos 148,6M, decoder de 1,3M y joiner de 1,0M), opera en modo no streaming sobre segmentos cortados mediante VAD y se distribuye en formato ONNX (FP32 e INT8) para ejecutarse en CPU con sherpa-onnx mediante `OfflineRecognizer`, sin necesidad de GPU. Su relevancia práctica reside en que ofrece una alternativa ligera y desplegable en local para transcripción de llamadas en vietnamita con licencia Apache 2.0, aunque con una serie de advertencias importantes: las etiquetas de entrenamiento y evaluación son automáticas (no humanas) y el modelo está sobreajustado a un dominio muy estrecho.
+La salida es texto en mayúsculas, sin puntuación ni cifras (los números se deletrean), lo que permite un postprocesado determinista con scripts incluidos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Zipformer2 Transducer (configuración "large" de icefall), no streaming |
-| Parametros totales | ~151 millones (encoder ~148,6M, decoder ~1,3M, joiner ~1,0M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica como ventana de tokens; se procesan segmentos cortados por VAD de hasta 15 segundos |
-| Tipos de cuantizacion | FP32 e INT8 (ambos exportados a ONNX) |
+| Arquitectura | Zipformer2 Transducer (encoder, decoder, joiner), no-streaming |
+| Parámetros totales | ~151 millones (encoder ~148,6M, decoder ~1,3M, joiner ~1,0M) |
+| Parámetros activos | No es MoE |
+| Longitud de contexto | No disponible (procesa segmentos; entrenamiento con frases ≤15 s) |
+| Tipos de cuantización | FP32 e INT8 (ONNX) |
 | Idiomas soportados | Vietnamita (vi) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (FP32 e INT8) para sherpa-onnx; pesos originales de icefall en PyTorch |
-| Vocabulario | BPE de 2000 tokens; salida en mayúsculas, sin puntuación ni dígitos (números escritos en palabras) |
-| Entrada de audio | 16 kHz mono, fbank de 80 dimensiones calculadas por sherpa-onnx; remuestreo automático para audio de 8 kHz |
-| Modelo de lenguaje externo | No incluido (el RNNLM empeoraba la precisión en el dominio de call center) |
-| Tamano del repositorio | 0,8 GB |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (sherpa-onnx); repo de 0,8 GB |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura Zipformer2 Transducer con configuración "large" de icefall, evaluada como no-streaming: el sistema procesa fragmentos completos delimitados previamente mediante detección de actividad de voz (VAD). El encoder concentra el grueso de los parámetros (~148,6M) y el joiner/decoder son compactos (~1,3M y ~1,0M respectivamente). La entrada esperada es audio mono a 16 kHz con fbank de 80 dimensiones, que sherpa-onnx calcula internamente remuestreando automáticamente llamadas telefónicas de 8 kHz cuando se proporciona la tasa correcta en `accept_waveform(sr, audio)`.
 
-El modelo sigue la arquitectura Zipformer2 Transducer (encoder-decoder-joiner) implementada en icefall/k2. El encoder Zipformer2 combina capas downsampled con atención lineal y convoluciones, lo que reduce el coste computacional frente a un transformer estándar; el decoder y el joiner son ligeros. El modelo es no streaming: cada segmento de audio, previamente delimitado con VAD, se transcribe de una vez.
-
-El ajuste fino se realizó en varias rondas usando icefall/k2 sobre el checkpoint `epoch-32-avg-10` del modelo base `zzasdf/icefall-asr-gigaspeech2-vi-zipformer`. Los datos de entrenamiento son principalmente grabaciones de llamadas reales de atención al cliente, segmentadas en frases de hasta 15 segundos, complementadas con una pequeña parte de datos públicos de habla vietnamita. La versión v8 usó aproximadamente 127,5 horas tras aumentación de velocidad (factores ×0,9, ×1,0 y ×1,1), equivalentes a unas 42 horas de audio original. Es fundamental señalar que las etiquetas del dominio de llamadas son automáticas: una parte proviene de un servicio STT comercial y unas 22 horas son etiquetas pseudoetiquetadas (solo se conservaron segmentos donde dos versiones anteriores del modelo coincidían). Los datos de llamadas son internos y no se publican.
+El entrenamiento parte del checkpoint zzasdf/icefall-asr-gigaspeech2-vi-zipformer (epoch-32-avg-10) y se ha realizado con icefall/k2 en varias rondas. Los datos proceden principalmente de grabaciones de llamadas reales de centros de atención al cliente, segmentadas en frases de hasta 15 segundos, más una pequeña porción de voz vietnamita pública. Las etiquetas de las llamadas son automáticas: una parte generada por un servicio STT comercial y unas 22 horas mediante etiquetas falsas que conservaban solo tramos donde dos versiones previas del propio modelo coincidían. Los datos de llamadas son internos y no se publican. El modelo no incluye modelo de lenguaje; según el autor, añadir un RNNLM empeora la precisión en el dominio de las llamadas.
 
 ## Capacidades
-
-- Transcripción de voz a texto en vietnamita, orientada a audio telefónico de 8 kHz con ruido y solapamiento de hablantes.
-- Reconocimiento de segmentos completos (no streaming) con beam search configurable (beam 4, 8, 16).
-- Salida en mayúsculas, sin puntuación y con los números escritos en palabras (por ejemplo, "MỘT TRĂM HAI MƯƠI").
-- Expansión de abreviaturas mediante la función `expand_text()` de `postprocess_abbrev.py` (por ejemplo, `CTY`, `CSKH`, `TNHH`).
-- Remuestreo automático de audio de 8 kHz a 16 kHz al invocar `accept_waveform(sr, audio)` con la frecuencia real del archivo.
-- Sin soporte de tool calling, agentes, visión, audio generativo ni capacidades multimodales adicionales.
-- No incluye modelo de lenguaje externo integrado.
+- Reconocimiento automático del habla en vietnamita para voz telefónica de 8 kHz y conversaciones naturales con ruido.
+- Transcripción por segmentos tras VAD (no-streaming): apto para llamadas particionadas.
+- Soporte de cuantización INT8 para despliegue en CPU; FP32 como alternativa de mayor precisión.
+- Salida en mayúsculas sin puntuación ni cifras; los números se escriben como texto.
+- Incluye utilidades de postprocesado (`postprocess_abbrev.py`, `expand_text()`) para expandir abreviaturas frecuentes como `CTY`, `CSKH`, `KW`, `TNHH`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales (audio, visión) más allá del ASR.
+- No dispone de modo "thinking".
 
 ## Casos de uso
-
-- Transcripción de llamadas de call center: el modelo está fine-tuneado específicamente para audio telefónico de 8 kHz con ruido, y su salida en mayúsculas sin puntuación es adecuada para indexación y búsqueda sobre registros de llamadas.
-- Análisis de calidad de atención al cliente: al transcribir conversaciones y expandir abreviaturas con `expand_text()`, se pueden generar informes de cumplimiento y detectar guiones repetidos en lotes de llamadas.
-- Despliegue en CPU sin GPU: gracias al formato ONNX INT8 y sherpa-onnx, se puede ejecutar en servidores sin acelerador o incluso en dispositivos embebidos, reduciendo costes frente a modelos basados en GPU.
-- Pipelines de transcripción offline por lotes: es compatible con `OfflineRecognizer` y beam search, por lo que encaja en procesos nocturnos de transcripción masiva de grabaciones archivadas.
-- Sistemas de búsqueda sobre conversaciones: las transcripciones en mayúsculas sin puntuación permiten normalizar y la expansión de abreviaturas mejora la recuperación en consultas de usuarios.
-- Prototipado de ASR en vietnamita para dominios telefónicos: su licencia Apache 2.0 y su tamaño (0,8 GB de repositorio) lo hacen adecuado para experimentos internos; se recomienda medir CER sobre datos propios antes de producción.
-- Integración con VAD en pipelines de transcripción en tiempo casi real: como el modelo es no streaming, se utiliza VAD para segmentar llamadas y transcribir cada frase de hasta 15 segundos.
+- Transcripción de llamadas de atención al cliente: el modelo procesa grabaciones de 8 kHz en segmentos de hasta 15 s tras VAD, con CER ~8,5% en llamadas reales, ideal para generar transcripciones masivas sin GPU.
+- Analítica de contact center: alimentar un pipeline de búsqueda y categorización de reclamaciones usando los ficheros ONNX INT8 sobre CPU, reduciendo costes de infraestructura.
+- Sistemas de escritorio o embebidos: la versión INT8 se ejecuta con sherpa-onnx en CPU y permite integraciones en local sin dependencias de nube.
+- Enrutamiento inteligente de llamadas: la transcripción rápida por segmento puede alimentar reglas o clasificadores de intención en tiempo casi real.
+- Auditoría de calidad y cumplimiento: transcripción automática de llamadas para supervisiones y revisiones de calidad con marcas de tiempo por segmento.
+- Investigación en ASR vietnamita: base de partida para explorar fine-tuning sobre nuevos dominios telefónicos con k2/icefall.
+- Procesado de voz ofimática cuando se requiera texto normalizado: el postprocesado `expand_text()` convierte abreviaturas y expande cifras para presentaciones legibles.
 
 ## Benchmarks y rendimiento
+Los resultados publicados en la model card son de CER (caracteres sin espacios, agregados y sensibles a mayúsculas/puntuación ignoradas) sobre conjuntos de desarrollo y test con llamadas separadas por partición de llamadas.
 
-Los datos publicados por el autor, medidos en CER sobre cadenas sin espacios y agregadas por conjunto, son los siguientes:
+| Conjunto / modo | CER |
+|---|---|
+| Test (1.711 frases, 64 llamadas) – PyTorch, beam 4 | 8,79% |
+| Test – modelo base sin fine-tuning, greedy | 18,59% |
+| Dev (543 frases) – PyTorch, greedy | 5,28% |
+| Test (primeras 400 frases) – ONNX INT8, beam 4 / 8 / 16 | 9,34% / 9,16% / 9,13% |
+| Test (400 frases equidistantes) – ONNX INT8, beam 8, con `expand_text()` | 8,50% |
 
-| Conjunto | Decodificacion | CER |
-|---|---|---|
-| Test – 1.711 frases, 64 llamadas (divididas por llamada) | PyTorch, beam 4 | 8,79% |
-| Test – modelo base sin fine-tune | PyTorch, greedy | 18,59% |
-| Dev – 543 frases | PyTorch, greedy | 5,28% |
-| Test, muestra de 400 frases | ONNX INT8, beam 4 / 8 / 16 | 9,34% / 9,16% / 9,13% |
-| Vi_Tele_test, parte `test` – 36 frases largas | ONNX INT8, beam 8 | 12,20% |
+Comparativa frente a TinyASR (CER / WER en %, sin distinción de mayúsculas y sin puntuación):
 
-Comparativa con TinyASR (paquete vietnamita, sin fine-tune) sobre todo `Thienpkae/Vi_Tele_test` (240 frases, ~56 minutos):
-
-| Parte | Frases | v8 ONNX INT8 (CER/WER %) | v8 ONNX FP32 (CER/WER %) | TinyASR completa | TinyASR streaming |
+| Conjunto | Frases | v8 (ONNX INT8) | TinyASR (full) | TinyASR (streaming) | Mejor |
 |---|---|---|---|---|---|
-| `test` | 36 | 12,20 / 15,30 | 12,08 / 15,17 | 8,70 / 11,61 | 8,75 / 11,52 |
-| `validation` | 36 | 6,52 / 7,91 | 6,61 / 7,96 | 5,54 / 6,76 | 5,32 / 6,41 |
-| `train` | 168 | 7,81 / 10,86 | 7,55 / 10,55 | 5,89 / 8,38 | 5,88 / 8,38 |
-| Agregado | 240 | 8,35 / 11,17 | 8,16 / 10,94 | 6,30 / 8,68 | 6,27 / 8,61 |
+| Llamadas reales de call-center (internas) | 400 | **8,50 / 10,65** | 25,18 / 28,09 | 23,52 / 26,57 | v8 |
+| Vi_Tele_test – voz leída | 240 | 8,35 / 11,17 | 6,30 / 8,68 | **6,27 / 8,61** | TinyASR |
+| ViMD test – 63 provincias | 2.026 | 7,09 / 9,66 | 6,51 / 8,42 | **6,46 / no disponible** | TinyASR |
 
-El propio autor advierte que en este conjunto TinyASR tiene un error menor que la versión v8. Si se elimina la palabra "phẩy" del transcript y de la salida, los valores agregados son: v8 INT8 6,09 / 9,31; v8 FP32 5,91 / 9,09; TinyASR completa 3,97 / 6,76; TinyASR streaming 3,94 / 6,69.
+Nota: las etiquetas de test y dev son automáticas, no humanas, por lo que los valores absolutos están condicionados por el ruido de etiqueta y resultan más fiables para comparativas relativas.
 
 ## Requisitos de hardware
-
-- Inferencia en CPU: el modelo se distribuye en ONNX (FP32 e INT8) para sherpa-onnx y no requiere GPU. El tamaño de checkpoint es de ~151M parámetros, lo que sitúa la memoria de trabajo en el orden de cientos de megabytes en FP32 y bastante menos en INT8.
-- VRAM estimada en GPU: no se han publicado cifras; con ~151M parámetros y cuantización INT8, el modelo cabe cómodamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.), aunque el flujo previsto por el autor es CPU.
-- Opciones de despliegue: sherpa-onnx `OfflineRecognizer` (soporte nativo), con los modelos ONNX exportados por icefall; no se documentan despliegues específicos con vLLM, Ollama o TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no publicados. El coste computacional de un encoder Zipformer2 de este tamaño es reducido en CPU moderna, pero el autor no aporta mediciones de latencia ni de factor de tiempo real.
+- VRAM estimada: el modelo es INT8 y ~151M parámetros, apto para CPU; con FP32 el peso ronda 600 MB y la memoria de trabajo puede mantenerse por debajo de 1–2 GB.
+- GPU recomendadas: no requiere GPU; funciona en cualquier CPU moderna. En caso de usar GPU, cualquier tarjeta con ≥2 GB de VRAM (GTX 1650, RTX 3060, A100, H100) es suficiente.
+- Cabe en GPU de consumo sin problema (incluidas RTX 4090, RTX 3050 y equipos con gráfica integrada).
+- Opciones de despliegue: sherpa-onnx `OfflineRecognizer` (principal), además de los ficheros ONNX exportados; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada. El repo pesa 0,8 GB y el uso principal es CPU, lo que orienta hacia baja latencia en entornos sin GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / modo | Resultado en Vi_Tele_test (CER agregado) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `hataphu/zipformer-k2-vi-cskh-v8` | ~151M | No streaming, segmentos VAD ≤15 s | 8,35% (INT8, beam 8) | Apache 2.0 | Hugging Face, ONNX |
-| `zzasdf/icefall-asr-gigaspeech2-vi-zipformer` (modelo base) | ~151M (misma familia) | No streaming | 18,59% en el test del autor (greedy, modelo sin fine-tune) | No disponible | Hugging Face |
-| TinyASR – paquete vietnamita (TelegramMessenger/TinyASR) | No disponible | Streaming/completa, WebAssembly | 6,30% completa / 6,27% streaming en Vi_Tele_test | No disponible | Hugging Face y GitHub (dkaraush/tinyasr) |
+| Modelo | Parámetros | Contexto / modo | CER en llamadas | CER en voz leída | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| zipformer-k2-vi-cskh-v8 | ~151M | No-streaming, segmentos VAD | **8,50%** | 8,35% | Apache-2.0 | Hugging Face (ONNX + script) |
+| TinyASR (vi, original) | No disponible | Streaming | 23,52–25,18% | **6,27–6,30%** | No disponible | Hugging Face (TelegramMessenger/TinyASR) |
+| zzasdf/icefall-asr-gigaspeech2-vi-zipformer (base) | No disponible | No-streaming | 18,59% (test interno) | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- El modelo está fine-tuneado para un dominio muy estrecho (call center, telefonía de 8 kHz). En voz limpia, locución de noticias o dialectos poco representados puede rendir peor que el modelo base.
-- Las etiquetas del entrenamiento y de los conjuntos de test y dev son automáticas, no transcritas por humanos; el CER absoluto está afectado por el ruido de etiquetas y solo es fiable como comparación relativa.
-- En la comparativa publicada, TinyASR obtiene menor CER que este modelo en Vi_Tele_test, un conjunto que el propio autor señala que no representa telefonía de call center.
-- La salida es siempre en mayúsculas, sin puntuación y con números escritos en palabras; las abreviaturas deben expandirse con `expand_text()` para una lectura correcta.
-- No incluye modelo de lenguaje externo; en este dominio el autor comprobó que un RNNLM reduce la precisión.
-- No es streaming: requiere segmentación previa con VAD para procesar audio en fragmentos de hasta 15 segundos.
-- Riesgo de alucinación y errores de transcripción en grabaciones con solapamiento de hablantes, como se refleja en los conjuntos evaluados.
-- Aunque la licencia es Apache 2.0, los datos de audio de call center empleados en el entrenamiento son internos y no se publican; el modelo debe evaluarse sobre datos propios antes de usarse en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha: no hay evidencia pública de adopción ni de estabilidad en producción.
+- Mirada estrecha: rendimiento óptimo solo en llamadas telefónicas de 8 kHz; en voz leída, noticias o dialectos poco representados es peor que modelos generalistas (0,4–2,2 puntos CER por debajo de TinyASR).
+- Salida sin puntuación, en mayúsculas y con números en palabras; requiere postprocesado para aplicaciones que necesiten texto normalizado.
+- Riesgo de alucinación y errores en etiquetas automáticas: el entrenamiento y la evaluación usan etiquetas generadas automáticamente, por lo que la precisión absoluta no está garantizada en datos propios.
+- Sesgos derivados de los datos: procede de un dominio concreto (atención al cliente) y puede degradarse en otros sectores o acentos.
+- Licencia Apache-2.0: permite uso comercial, pero el autor declara que los datos de llamadas son internos y no se publican; verificar compliance si se redistribuye.
+- No incluye modelo de lenguaje; en dominios telefónicos funciona mejor sin RNNLM, pero en otros dominios podría beneficiarse de uno.
+- Compatibilidad: la versión ONNX INT8 introduce una pequeña pérdida (CER 8,50–9,34% según configuración) frente a PyTorch en FP32.
+- No es streaming: requiere segmentación con VAD previa.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/hataphu/zipformer-k2-vi-cskh-v8
+- Hugging Face: https://huggingface.co/hataphu/zipformer-k2-vi-cskh-v8
 - Modelo base: https://huggingface.co/zzasdf/icefall-asr-gigaspeech2-vi-zipformer
-- Sherpa-ONNX: https://github.com/k2-fsa/sherpa-onnx
-- Icefall: https://github.com/k2-fsa/icefall
+- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- icefall: https://github.com/k2-fsa/icefall
+- TinyASR (referencia comparativa): https://huggingface.co/TelegramMessenger/TinyASR
 - Dataset Vi_Tele_test: https://huggingface.co/datasets/Thienpkae/Vi_Tele_test
-- TinyASR (modelo): https://huggingface.co/TelegramMessenger/TinyASR
-- TinyASR (repositorio): https://github.com/dkaraush/tinyasr
+- Dataset ViMD: https://huggingface.co/datasets/nguyendv02/ViMD_Dataset

@@ -5,7 +5,7 @@
   "author": "EdgeFirst",
   "url": "https://huggingface.co/EdgeFirst/yolo26-det",
   "created_at": "2026-03-18T18:14:25.000Z",
-  "updated_at": "2026-12-31T23:09:08.000Z",
+  "updated_at": "2027-01-02T00:01:18.000Z",
   "license": "agpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 943,
+  "downloads_30d": 952,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

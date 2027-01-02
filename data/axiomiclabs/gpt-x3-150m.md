@@ -1,106 +1,102 @@
 # AxiomicLabs/GPT-X3-150M
 
 ## Resumen
+GPT-X3-150M es un modelo de lenguaje base de 149,4 millones de parametros desarrollado por AxiomicLabs. Se construye sobre la arquitectura hibrida TX5, que combina capas GDN2 (un mecanismo recurrente de estado) con capas de atencion gated GQA en proporcion 3:1, un enfoque que reduce el coste de atencion respecto a un transformer denso clasico manteniendo capacidad de recuperacion de contexto.
 
-GPT-X3-150M es un modelo de lenguaje base de pequeno tamano (149,4 millones de parametros) desarrollado por Axiomic Labs como tercera generacion de su familia GPT-X. Emplea una arquitectura hibrida denominada TX5, que combina capas GDN2 (atención lineal de estado) con capas de atención completa gated GQA en una proporcion 3:1, sumando 24 capas en total. El modelo se entrena desde cero con un presupuesto de 75.000 millones de tokens de computo y una ventana de contexto de 2048 tokens.
+El modelo se entrena desde cero con un presupuesto de calculo de 75.000 millones de tokens y un vocabulario de 65.536 tokens tomado del tokenizer de LFM2.5. Segun la model card, es el primer modelo por debajo de 150 millones de parametros en superar un Intelligence Index de 30 en el Open SLM Leaderboard de AxiomicLabs (33,05), superando a SmolLM2-135M con aproximadamente 27 veces menos tokens de entrenamiento.
 
-Su relevancia reside en la eficiencia de datos: segun el autor, supera a SmolLM2-135M de Hugging Face en el Intelligence Index utilizando aproximadamente 27 veces menos tokens de entrenamiento (75B frente a 2T). Ademas, se posiciona como el primer modelo por debajo de 150M de parametros en superar un Intelligence Index de 30, liderando la Open SLM Leaderboard con 33,05 puntos. El modelo esta publicado bajo licencia Apache 2.0 y orientado exclusivamente al idioma ingles.
-
-La ficha se basa en la model card publicada por el autor, que incluye especificaciones de arquitectura, desglose de parametros y resultados de benchmarks propios. No se dispone de informacion adicional fuera de la proporcionada.
+Su relevancia actual esta en el segmento de modelos pequenos: sirve como base para fine-tuning, prototipado rapido y despliegue en entornos con VRAM limitada, con licencia Apache 2.0 que facilita uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TX5 hibrida (GDN2 + gated GQA, proporcion 3:1) |
+| Arquitectura | TX5 hibrida: GDN2 + gated GQA (proporcion 3:1), 24 capas |
 | Parametros totales | 149.400.930 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (block_size) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Longitud de contexto | 2.048 tokens (block_size) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
+GPT-X3-150M usa la arquitectura TX5, un stack hibrido de 24 capas con 18 bloques GDN2 y 6 bloques de atencion gated GQA, es decir, tres capas GDN2 por cada capa de atencion completa. La dimension de embedding es de 576, con 9 cabezas GDN2 y 9 cabezas de consulta GQA (3 cabezas KV, ratio 3:1), dimension de cabeza de 64 y rotary en 32 de las 64 dimensiones. Las capas GQA incorporan OffsetRMSNorm en queries y keys mas una puerta de salida; las ablaciones citadas en la model card indican que el mecanismo XSA de la generacion anterior resultaba redundante con el gating de atencion. Los MLP son SwiGLU con ratio 2,75 (1.584 unidades), activaciones SiLU, normalizacion RMSNorm, embeddings atados y dropout 0.
 
-La arquitectura TX5 consta de 24 capas que alternan tres capas GDN2 por cada capa de atencion completa gated GQA (18 GDN2 + 6 gated GQA). Las capas GQA incorporan normalizacion de query y key mediante OffsetRMSNorm y RoPE aplicado sobre 32 de las 64 dimensiones de cabeza, con 9 cabezas de query y 3 cabezas KV (agrupacion 3:1). Las embeddings estan atadas (tied) y el vocabulario es de 65.536 tokens, usando el tokenizador de LFM2.5 sin token BOS. La activacion es SiLU, la normalizacion RMSNorm y el dropout es cero. El MLP SwiGLU tiene un ratio oculto de 2,75 (1.584 unidades).
-
-El entrenamiento se realizo en 143.052 pasos sobre dos GPUs, con un batch global de 524.288 tokens de computo por paso. Durante el primer 30% del entrenamiento se empleo prediccion de seis tokens objetivo por posicion (TST), para pasar despues a prediccion estandar del siguiente token. El total asciende a 75.000 millones de tokens de computo y aproximadamente 187.500 millones de tokens brutos. El optimizador es una combinacion de Muon (para pesos matriciales) y AdamW (para embeddings, normas y sesgos). La mezcla de datos es fija con nueve fuentes, en lugar de progresiva, para evitar problemas de adaptacion en modelos pequenos.
+El entrenamiento cubre 143.052 pasos, con un batch global de 524.288 tokens de calculo por paso. Durante el primer 30 % se emplea entrenamiento TST de seis tokens (prediccion de seis tokens objetivo por posicion) y despues se pasa a prediccion de siguiente token, sumando 75.000 millones de tokens de calculo y unos 187.500 millones de tokens brutos. El optimizador es hibrido Muon + AdamW: Muon para matrices y AdamW para embeddings, normas y sesgos. Los datos provienen de una mezcla fija de nueve fuentes, entre ellas nvidia/Nemotron-ClimbMix, openbmb/UltraData-Code, openbmb/UltraData-Math, AxiomicLabs/SFTset-SLM, AxiomicLabs/FactBase-DCLM e IFM/TxT360-v2. El entrenamiento se ejecuto en dos GPU.
 
 ## Capacidades
-
-- Generacion de texto en ingles con un modelo base (no ajustado para instrucciones de forma explicita, aunque entrenado con datasets SFT).
-- Razonamiento aritmetico basico y resolucion de problemas matematicos (evaluado con ArithMark-3, 50,90%).
-- Comprension lectora y sentido comun (HellaSwag 46,16%, PIQA 71,33%).
-- Razonamiento cientifico de nivel basico (ARC-Easy 59,64%, ARC-Challenge 31,31%).
-- Capacidad multilingue limitada: solo ingles declarado.
-- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso.
-- No se documenta modo thinking, vision ni audio.
-- Entrenado sobre datasets de codigo y matematicas (UltraData-Code, UltraData-Math), aunque no se publican benchmarks especificos de codigo.
+- Generacion de texto en ingles como modelo base (no es un instruct, salvo por los conjuntos de SFT citados en la mezcla de datos).
+- Razonamiento aritmetico basico: la model card reporta 50,90 % en ArithMark-3, el mejor valor de su franja de tamano en la tabla mostrada.
+- Razonamiento de sentido comun y comprension lectora estimada via HellaSwag (46,16 %), ARC-Easy (59,64 %), ARC-Challenge (31,31 %) y PIQA (71,33 %).
+- Contexto corto de 2.048 tokens, adecuado para tareas de ventana pequena.
+- Soporte de codigo heredado de las fuentes de datos (UltraData-Code), aunque no se publican benchmarks especificos de programacion.
+- Tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles.
 
 ## Casos de uso
-
-- Prototipado rapido de asistentes conversacionales en ingles: el modelo cabe en cualquier GPU consumer y permite iterar sobre prompts y flujos conversacionales con contexto de 2048 tokens, suficiente para dialogos de varios turnos cortos.
-- Clasificacion y etiquetado de texto: al ser un modelo base entrenado con datos diversos, puede adaptarse mediante fine-tuning ligero para tareas de analisis de sentimiento, categorizacion o extraccion de entidades en ingles.
-- Generacion de texto en dispositivos con recursos limitados: sus 149M de parametros permiten despliegue en CPU o GPUs de gama baja, ideal para aplicaciones embebidas o edge computing.
-- Educacion e investigacion: sirve como banco de pruebas para estudiar arquitecturas hibridas GDN2/GQA y tecnicas de eficiencia de datos en modelos pequenos.
-- Generacion de codigo asistida en entornos con restricciones de hardware: aunque no se publican resultados de HumanEval, el entrenamiento sobre UltraData-Code sugiere cierta capacidad para autocompletar fragmentos simples.
-- Tareas de razonamiento aritmetico basico: con un 50,90% en ArithMark-3, puede emplearse en calculos sencillos o como componente en pipelines de validacion matematica.
-- Fine-tuning para dominios especificos: la licencia Apache 2.0 y el tamano reducido facilitan el ajuste sobre datos propietarios para sectores como legal, sanitario o financiero en ingles.
+- Clasificacion y etiquetado de texto a gran escala: con 149 millones de parametros, puede ejecutarse en CPU o en GPU de gama baja para procesar lotes masivos de documentos cortos con coste minimo.
+- Clasificacion de sentimiento y moderacion preliminar: la ventana de 2.048 tokens cubre comentarios y resenas estandar; el modelo sirve como primera pasada antes de un modelo mayor.
+- Fine-tuning especifico de dominio: al ser un base model con licencia Apache 2.0 y solo 149 millones de parametros, se puede reentrenar completo con SFT en una sola GPU orientada al consumidor para nichos concretos (soporte, legal breve, catalogos).
+- Completado de plantillas y generacion de texto auxiliar en entornos embebidos: util en aplicaciones con presupuesto de memoria reducido donde un modelo de miles de millones no cabe.
+- Generacion de funciones de Python sencillas en pipelines de CI/CD: aunque no se publican resultados de HumanEval, las fuentes UltraData-Code y el tokenizer de 65k pueden aprovecharse tras un SFT ligero para autocompletado de fragmentos cortos.
+- Investigacion educativa y reproducibilidad: el entrenamiento documentado (143.052 pasos, mezcla fija de nueve fuentes, optimizador hibrido Muon + AdamW) lo convierte en una referencia para estudiar tecnicas de eficiencia en modelos pequenos.
+- Prototipado de asistentes conversacionales de bajo coste: con la ventana de 2.048 tokens se pueden gestionar turnos breves de chat tras aplicar una capa de alineamiento SFT o DPO.
 
 ## Benchmarks y rendimiento
+Datos tomados de la model card (Open SLM Leaderboard de AxiomicLabs):
 
 | Modelo | Parametros | Int Index | HellaSwag | ARC-Easy | ARC-Challenge | PIQA | ArithMark-3 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| GPT-X3-150M | 149M | 33,05 | 46,16% | 59,64% | 31,31% | 71,33% | 50,90% |
-| LFM2.5-350M-Base | 354,5M | 30,50 | 44,98% | 68,86% | 40,96% | 67,68% | 35,90% |
-| Boris-2-Preview-1 | 144M | 27,91 | 45,23% | 58,38% | 29,95% | 69,21% | 37,60% |
-| cagliostro-v3.5 | 146,35M | 27,49 | 43,41% | 53,75% | 29,35% | 68,06% | 45,30% |
-| SmolLM2-135M | 135M | 27,13 | 43,22% | 58,63% | 29,69% | 68,44% | 39,20% |
-| Gemma-3-270M | 268,1M | 25,16 | 41,33% | 57,11% | 28,24% | 68,66% | 35,60% |
-| MobileLLM-R1-140M-base | 140M | 24,64 | 33,84% | 49,92% | 24,74% | 63,22% | 65,70% |
-| GPT-2 Medium | 354,8M | 19,68 | 39,33% | 43,35% | 24,91% | 66,10% | 34,60% |
+| AxiomicLabs GPT-X3-150M | 149M | 33,05 | 46,16 % | 59,64 % | 31,31 % | 71,33 % | 50,90 % |
+| LiquidAI LFM2.5-350M-Base | 354,5M | 30,50 | 44,98 % | 68,86 % | 40,96 % | 67,68 % | 35,90 % |
+| OpenCerebral Boris-2-Preview-1 | 144M | 27,91 | 45,23 % | 58,38 % | 29,95 % | 69,21 % | 37,60 % |
+| Bench Labs cagliostro-v3.5 | 146,35M | 27,49 | 43,41 % | 53,75 % | 29,35 % | 68,06 % | 45,30 % |
+| HuggingFace SmolLM2-135M | 135M | 27,13 | 43,22 % | 58,63 % | 29,69 % | 68,44 % | 39,20 % |
+| Google Gemma-3-270M | 268,1M | 25,16 | 41,33 % | 57,11 % | 28,24 % | 68,66 % | 35,60 % |
+| Facebook MobileLLM-R1-140M-base | 140M | 24,64 | 33,84 % | 49,92 % | 24,74 % | 63,22 % | 65,70 % |
 
-El Intelligence Index normaliza por azar HellaSwag, ARC combinado, PIQA y ArithMark-3, con pesos de 1,00, 1,00, 1,00 y 0,65 respectivamente. Los datos provienen de la Open SLM Leaderboard del autor.
+El Intelligence Index normaliza HellaSwag, ARC combinado, PIQA y ArithMark-3 con pesos de 1,00, 1,00, 1,00 y 0,65 respectivamente. Segun la model card, GPT-X3-150M supera a SmolLM2-135M en el indice con 75.000 millones de tokens de entrenamiento frente a 2 billones. Los datos de MMLU, HumanEval y GSM8K no se publican en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en fp16: aproximadamente 0,3 GB para los pesos (149M x 2 bytes), mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,15 GB; en 4 bits, unos 0,08 GB (estimaciones teoricas, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) o incluso CPU para inferencia en tiempo real.
-- Cabe holgadamente en GPUs consumer e integradas; tambien en dispositivos moviles con cuantizacion agresiva.
-- Opciones de despliegue: transformers (libreria nativa), llama.cpp y Ollama si se generan pesos GGUF (no confirmado), vLLM y TGI para serving (compatibilidad no verificada).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en FP16/BF16: aproximadamente 300 MB solo para pesos (0,6 GB de repo), mas overhead de activaciones y cache KV; en la practica, por debajo de 1 GB.
+- Cuantizacion: aunque no se listan formatos de cuantizacion publicados, al ser safetensors bajo transformers se puede convertir a GGUF (q4, q5, q8) para reducir el consumo por debajo de los 200 MB.
+- GPU recomendadas: cualquier GPU con >= 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4090 sobrada); tambien funciona en CPU si se cuantiza.
+- Cabe holgadamente en GPU de consumo: si, en practicamente cualquier GPU moderna y en muchos mini-PCs con NPU.
+- Opciones de despliegue: transformers (libreria oficial), llama.cpp y Ollama tras conversion a GGUF, TGI y vLLM (con transformers backend), por citar las habituales.
+- Latencia y throughput: no disponibles en la informacion proporcionada; con 149M de parametros y 2.048 de contexto, en una RTX 4090 se esperan decenas o cientos de tokens por segundo, pero no hay cifra publicada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Int Index | Licencia | Disponibilidad |
 |---|---:|---:|---:|---|---|
-| GPT-X3-150M | 149M | 2048 | 33,05 | Apache 2.0 | Hugging Face |
-| SmolLM2-135M | 135M | 8192 (tipico) | 27,13 | Apache 2.0 | Hugging Face |
-| LFM2.5-350M-Base | 354,5M | no disponible | 30,50 | no disponible | Hugging Face |
-| Gemma-3-270M | 268,1M | no disponible | 25,16 | Gemma license | Hugging Face |
+| GPT-X3-150M | 149M | 2.048 | 33,05 | Apache 2.0 | Hugging Face |
+| SmolLM2-135M | 135M | no disponible | 27,13 | no disponible en la informacion | Hugging Face |
+| LFM2.5-350M-Base | 354,5M | no disponible | 30,50 | no disponible en la informacion | Hugging Face |
+| Gemma-3-270M | 268,1M | no disponible | 25,16 | no disponible en la informacion | Hugging Face |
+| MobileLLM-R1-140M-base | 140M | no disponible | 24,64 | no disponible en la informacion | Hugging Face |
 
-GPT-X3-150M lidera el Intelligence Index entre los modelos de su categoria segun los datos del autor, superando a SmolLM2-135M y a modelos de mayor tamano como LFM2.5-350M-Base y Gemma-3-270M. Sin embargo, su contexto de 2048 tokens es inferior al de SmolLM2-135M, que soporta ventanas mas amplias.
+GPT-X3-150M lidera la comparativa en el Intelligence Index pero saca ventaja sobre LFM2.5-350M-Base y SmolLM2-135M, sobre todo en ArithMark-3 (50,90 % frente a 35,90 % y 39,20 %); en ARC-Easy y ARC-Challenge, sin embargo, es superado por LFM2.5-350M-Base (68,86 % y 40,96 %). Frente a MobileLLM-R1-140M-base, este ultimo obtiene 65,70 % en ArithMark-3 pero cae a 33,84 % en HellaSwag.
 
 ## Limitaciones y advertencias
-
-- Modelo base no ajustado explicitamente para seguir instrucciones; puede requerir fine-tuning para tareas conversacionales.
-- Entrenado exclusivamente en ingles; no se garantiza un rendimiento aceptable en otros idiomas.
-- Ventana de contexto limitada a 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en tareas factuales o matematicas complejas.
-- No se documentan sesgos especificos, pero al entrenarse con datos web y sinteticos puede heredar sesgos de esas fuentes.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Los benchmarks provienen de la leaderboard del propio autor, lo que puede introducir sesgo de seleccion o metodologia no independiente.
-- No se dispone de informacion sobre cuantizaciones oficiales ni compatibilidad verificada con frameworks de serving como vLLM o TGI.
+- Modelo base entrenado sobre todo en ingles; no se reporta soporte multilingue, por lo que el rendimiento en castellano no esta garantizado.
+- Ventana de contexto de solo 2.048 tokens, insuficiente para tareas de razonamiento largo o documentos extensos.
+- El autor indica la existencia de una version nueva (AxiomicLabs/GPT-X3.1-150M) que conviene evaluar antes de fijar produccion sobre esta.
+- Las capacidades de agente, tool calling y function calling no estan documentadas; no conviene asumirlas sin evaluacion propia.
+- Al tratarse de un modelo base, la alineacion inicial (evitar alucinaciones, formatos rigurosos, seguridad) requiere SFT/DPO adicional antes del despliegue.
+- Riesgo de alucinacion consustancial a un modelo pequeno (149M); se recomienda validar salidas criticas con un modelo superior.
+- Los benchmarks mostrados provienen de un leaderboard gestionado por el propio autor (Open SLM Leaderboard); conviene contrastar con evaluaciones independientes.
+- La cuantizacion no esta documentada oficialmente; las conversiones a GGUF deben validarse por perdida de precision.
+- El modelo requiere custom_code en transformers; revisar compatibilidad de la version de la libreria antes de integrar en produccion.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/AxiomicLabs/GPT-X3-150M
 - Open SLM Leaderboard: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard
-- Dataset Nemotron-ClimbMix: https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix
-- Dataset UltraData-Code: https://huggingface.co/datasets/openbmb/UltraData-Code
-- Dataset UltraData-Math: https://huggingface.co/datasets/openbmb/UltraData-Math
-- Dataset SFTset-SLM: https://huggingface.co/datasets/AxiomicLabs/SFTset-SLM
-- Dataset FactBase-DCLM: https://huggingface.co/datasets/AxiomicLabs/FactBase-DCLM
-- Dataset TxT360-v2: https://huggingface.co/datasets/IFM/TxT360-v2
+- Version nueva: https://huggingface.co/AxiomicLabs/GPT-X3.1-150M
+- Datasets citados:
+  - https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix
+  - https://huggingface.co/datasets/openbmb/UltraData-Code
+  - https://huggingface.co/datasets/openbmb/UltraData-Math
+  - https://huggingface.co/datasets/AxiomicLabs/SFTset-SLM
+  - https://huggingface.co/datasets/AxiomicLabs/FactBase-DCLM
+  - https://huggingface.co/datasets/IFM/TxT360-v2

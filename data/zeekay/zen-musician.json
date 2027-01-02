@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "zeekay/zen-musician",
+  "slug": "zeekay-zen-musician",
+  "author": "zeekay",
+  "url": "https://huggingface.co/zeekay/zen-musician",
+  "created_at": "2027-01-01T21:02:41.000Z",
+  "updated_at": "2027-01-01T21:02:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-audio",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "zeekay-edition - text-to-audio - text-to-music - zen - zenlm - hanzo - music-generation - audio",
+    "text-to-audio",
+    "en",
+    "base_model:zenlm/zen-musician",
+    "base_model:finetune:zenlm/zen-musician",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6224613376,
+  "parameters_human": "6.22B",
+  "storage_bytes": 12451022490,
+  "storage_human": "12.5 GB",
+  "context_length": null,
+  "base_model": "zenlm/zen-musician",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

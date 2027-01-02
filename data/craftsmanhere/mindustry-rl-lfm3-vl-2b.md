@@ -1,89 +1,98 @@
 # craftsmanHere/Mindustry-RL-LFM3-VL-2B
 
 ## Resumen
-Mindustry-RL-LFM3-VL-2B es una política de aprendizaje por refuerzo (REINFORCE) entrenada para jugar al videojuego Mindustry, no un modelo de lenguaje generativo al uso. El autor, craftsmanHere, exporta una cabeza de política de apenas 29.208 bytes (`policy.safetensors`) que elige una de cuatro órdenes posibles a partir del estado vivo del juego; los controladores en Java se encargan de ejecutar la orden (movimiento, selección de objetivos, construcción y pasos del tutorial).
 
-El "LFM3-VL-2B" del nombre hace referencia a LiquidAI/LFM3-VL-2B, un modelo congelado que se usó únicamente en fase offline para puntuar 344 entradas sintéticas (tarjetas de misión y de situación, sin capturas de pantalla ni resultados reales) y generar embeddings en caché. Durante el juego no se necesita ni ese modelo, ni sus pesos, ni GPU, ni PyTorch: solo Python 3.10+, JDK 17+ y las librerías numpy y safetensors.
+Mindustry-RL-LFM3-VL-2B es un experimento de aprendizaje por refuerzo que adapta el modelo de visión y lenguaje LiquidAI LFM3-VL-2B como acondicionador de una política de juego para Mindustry, el juego de estrategia y automatización de fábricas. El autor, craftsmanHere, mantiene congelados los pesos de LFM3-VL-2B y entrena únicamente una pequeña cabeza de política que ajusta las puntuaciones de cuatro órdenes de alto nivel a partir de rasgos extraídos de tarjetas de misión y situación, procesadas offline por el modelo de visión.
 
-El repositorio tiene un tamaño de 0,1 GB (mayoritariamente vídeo y diagramas en `media/`), 0 descargas y 0 likes en el momento de la consulta, y carece de licencia declarada. Su relevancia es más metodológica que práctica: documenta de forma transparente un experimento RL con resultados discretos, ya que la política entrenada solo captura 1 de 35 misiones en evaluación greedy.
+El artefacto entrenado y distribuido en el repositorio no es un checkpoint completo del modelo de lenguaje, sino un fichero `policy.safetensors` de 29.208 bytes que puede ejecutarse con NumPy y `safetensors`, sin necesidad de PyTorch, de GPU ni de los propios pesos de LFM3. La ejecución real del juego se delega en scripts Java que se comunican con el servidor de Mindustry v146 en modo headless.
+
+Su relevancia es metodológica más que de rendimiento: documenta con detalle un flujo completo de RL sobre un modelo de visión-lenguaje congelado, incluyendo la evaluación honesta de que la política entrenada no mejora la selección codiciosa de órdenes respecto a la inicial y solo captura 1 de 35 misiones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de política (softmax de 4 acciones) sobre embeddings en caché de LFM3-VL-2B + 20 valores de estado en vivo; controladores en Java |
-| Parametros totales | No disponible (el fichero exportado `policy.safetensors` ocupa 29.208 bytes) |
+| Arquitectura | Cabeza de política (MLP implícita no detallada) sobre rasgos congelados de LiquidAI LFM3-VL-2B |
+| Parametros totales | 29.208 bytes de pesos en `policy.safetensors` para la cabeza de política; pesos del modelo base no incluidos |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; decide por estado de juego) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors de precisión nativa del head) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (`policy.safetensors`) |
+| Formato de pesos | safetensors (`policy.safetensors`); scripts Java y Python para el entorno de ejecución |
 
 ## Arquitectura y entrenamiento
-La política es una cabeza entrenable que combina features precalculadas con 20 valores de estado en vivo del juego para ajustar las puntuaciones de cuatro órdenes. En Serpulo las órdenes son acumular recursos, construir torretas Duo, fortificar o lanzar una salida aérea; en Erekir son desarrollar logística de mineral, ampliar energía y silicio, defender o movilizar tanques. La señal de features proviene de LFM3-VL-2B (commit `f0d0e1d`), que puntuó offline 344 entradas sintéticas de imagen/texto: cuatro órdenes candidatas para cada una de 36 tarjetas de misión y 50 tarjetas de situación, sin capturas ni resultados reales. Los embeddings y puntuaciones se cachearon y el modelo base permaneció congelado.
 
-El entrenamiento se realizó con REINFORCE: una partida por misión nombrada con semilla 7301, limitada a 28.900 ticks, que produjo 137 decisiones, 0 capturas, 4 derrotas y 31 timeouts (retorno descontado acumulado de −0,039). Solo se actualizó la cabeza con Adam cada lote de siete partidas (learning rate 0,000375, límite de norma de gradiente 1, peso de entropía 0,025). La recompensa por decisión combina una puntuación terminal (+3 captura, −2 derrota, 0 en otro caso) más `0,97 × potencial_siguiente − potencial_actual`, donde el potencial mide salud del núcleo, núcleos enemigos, unidades supervivientes, construcción, inventario, bajas, oleadas y objetivos. El descuento es de 0,97 por decisión, con resta de la media móvil de retornos previos en el mismo planeta.
+El sistema se compone de tres piezas. Primero, LiquidAI LFM3-VL-2B, en la revisión `f0d0e1d`, puntúa offline cuatro órdenes posibles para cada una de 36 tarjetas de misión y 50 tarjetas de situación, generando 344 entradas sintéticas de imagen y texto sin capturas de pantalla ni resultados de partidas reales. De esas tarjetas se guardan tanto las puntuaciones como los embeddings numéricos. Segundo, una cabeza de política entrenada combina esos rasgos guardados con 20 valores en vivo del estado del juego para puntuar cuatro órdenes específicas por planeta: en Serpulo, acumular recursos, construir torretas Duo, fortificar o lanzar una incursión aérea; en Erekir, desarrollar logística de minerales, ampliar energía y producción de silicio, defender o movilizar tanques. Tercero, scripts Java ejecutan la orden elegida en el motor real de Mindustry v146 en modo headless, gestionando movimiento, apuntado, construcción y pasos de tutorial.
+
+El entrenamiento usa REINFORCE sobre la cabeza de política, con actualizaciones cada lote de siete partidas, convirtiendo las puntuaciones en probabilidades mediante softmax y muestreando una orden para explorar alternativas. Las partidas de entrenamiento usan los mismos mapas que la evaluación pero con semillas distintas; la semilla 9901 se reserva para evaluación. La evaluación cubre 35 inicios independientes, 18 en Serpulo y 17 en Erekir, con un total de 1 captura, 22 derrotas, 12 tiempos agotados y una suma de retornos descontados de −35,755. En la comparación antes y después del entrenamiento sobre Ground Zero, Frozen Forest, Onset e Intersect, ambas políticas capturan solo Ground Zero (1/4) y la suma de retornos descontados pasa de −0,814 a −0,753, una diferencia que el propio autor no considera evidencia de mejora.
 
 ## Capacidades
-- Selección de una de cuatro órdenes estratégicas en Mindustry a partir del estado vivo del juego.
-- Juego headless sobre el motor real de Mindustry v146, descargado y verificado contra `engine.sha256` en el primer uso.
-- Ejecución de órdenes mediante controladores Java incluidos: movimiento, targeting, construcción y pasos del tutorial.
-- Compatibilidad con dos planetas y sus campañas: Serpulo (18 misiones) y Erekir (17 misiones).
-- Soporte del tutorial de Erekir (`--sector onset`) y de ejecuciones acotadas (`--max-ticks 7300`).
-- No dispone de generación de texto, visión en tiempo real, tool calling ni capacidades de agente fuera del bucle de juego.
+
+- Selección de órdenes de alto nivel en Mindustry entre cuatro opciones por planeta (Serpulo y Erekir), a partir de rasgos de tarjetas de misión y situación y de 20 valores de estado en vivo.
+- Ejecución de la orden elegida mediante scripts Java contra el servidor de Mindustry v146 en modo headless, incluyendo movimiento, apuntado, construcción y pasos de tutorial.
+- Evaluación offline de tarjetas ilustradas de misión y situación usando LFM3-VL-2B con pesos congelados.
+- Juego greedy determinista por defecto, con muestreo softmax disponible durante el entrenamiento.
+- Inferencia de la cabeza de política sin PyTorch ni GPU, usando solo NumPy y `safetensors`.
+- No se documentan capacidades de generación de texto libre, tool calling, agentes multi-paso, multilingüismo ni visión en tiempo real dentro del artefacto distribuido.
 
 ## Casos de uso
-- Investigación en RL aplicado a videojuegos: sirve como ejemplo reproducible de pipeline REINFORCE con features congeladas de un VLM y entorno real headless, útil para comparar metodologías de entrenamiento.
-- Evaluación de políticas de juego automatizado: el script `play.py` permite lanzar partidas con semilla fija (`--seed 9901`) y medir capturas, derrotas y timeouts sobre las 35 misiones.
-- Benchmarking de agentes en Mindustry: la tabla de resultados por planeta (Serpulo 18 misiones, Erekir 17) establece una línea base pública frente a la que comparar nuevas políticas.
-- Educación en sistemas de control basados en estado: la arquitectura (features cacheadas + valores en vivo → softmax de 4 acciones) es un caso didáctico de cómo separar percepción costosa y decisión ligera.
-- Integración en scripts de automatización de pruebas del motor: el runner compila fuentes Java y ejecuta Mindustry v146 de forma headless, útil para validar cambios del servidor sin interfaz gráfica.
-- Reproducción de experimentos con hardware mínimo: al no requerir GPU ni PyTorch, cualquier máquina con Python 3.10+ y JDK 17+ puede reproducir la evaluación de la política.
+
+- Reproducción de experimentos de RL sobre modelos de visión-lenguaje congelados: el repositorio permite descargar la política y el runner con `hf download craftsmanHere/Mindustry-RL-LFM3-VL-2B --exclude 'media/*'` y ejecutar `python play.py --sector groundZero --seed 9901` con Python 3.10+, JDK 17+ y los paquetes `numpy` y `safetensors`.
+- Investigación sobre extracción de rasgos de tarjetas mediante VLM offline: el flujo de puntuar 36 tarjetas de misión y 50 de situación con LFM3-VL-2B y guardar embeddings es replicable para otros dominios con decisiones discretas.
+- Docencia y demostraciones de REINFORCE: la cabeza de política de 29.208 bytes y las actualizaciones cada siete partidas ofrecen un caso compacto y trazable de RL con recompensas dispersas.
+- Benchmarking de agentes en entornos de estrategia con servidor headless: el runner descarga y verifica el JAR de Mindustry v146 contra `engine.sha256` y compila las fuentes Java, lo que facilita ejecuciones reproducibles en CI.
+- Análisis de colapso de política: el hallazgo de que la política elige la misma orden principal en las 252 instantáneas grabadas sirve como estudio de caso sobre estancamiento en RL con acciones discretas.
+- Evaluación de costes de despliegue sin GPU: la política se ejecuta en CPU con NumPy, útil para entornos donde no hay acelerador disponible y solo se necesita la capa de decisión.
 
 ## Benchmarks y rendimiento
-Evaluación greedy con semilla 9901 sobre las mismas misiones nombradas del entrenamiento (semilla reservada, mapas no): un inicio independiente por mapa, con límite de 180.000 ticks para mapas con objetivo de oleadas y 72.000 en el resto (36.100 para Origin, Stronghold, Siege y Crossroads).
 
-| Planeta | Misiones | Capturas | Derrotas | Timeouts | Retorno descontado |
-| --- | ---: | ---: | ---: | ---: | ---: |
+Resultados de la evaluación del autor en 35 inicios independientes en modo práctica, con semilla 9901 reservada para evaluación y juego greedy por defecto:
+
+| Planeta | Misiones | Capturas | Derrotas | Tiempos agotados | Suma de retornos descontados |
+|---|---:|---:|---:|---:|---:|
 | Serpulo | 18 | 1 | 16 | 1 | −26,324 |
 | Erekir | 17 | 0 | 6 | 11 | −9,431 |
-| **Total** | **35** | **1** | **22** | **12** | **−35,755** |
+| Total | 35 | 1 | 22 | 12 | −35,755 |
 
-Comparación antes/después del entrenamiento en Ground Zero, Frozen Forest, Onset e Intersect con la misma semilla y plazos: ambas políticas capturan solo Ground Zero (1/4), y la suma de retornos descontados pasa de −0,814 a −0,753. La orden de mayor puntuación permaneció idéntica en los 252 estados registrados, por lo que el entrenamiento no demuestra mejora en juego greedy.
-
-| Actualización Adam | 1 | 2 | 3 | 4 | 5 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Decisiones | 28 | 28 | 26 | 27 | 28 |
-| Pérdida de política | −1,079477 | 1,896985 | 0,010588 | no disponible (dato truncado en la model card) | no disponible |
+Once de los doce tiempos agotados obtuvieron retornos positivos por progreso parcial, aunque ninguno contó como captura. En la comparación antes y después del entrenamiento sobre Ground Zero, Frozen Forest, Onset e Intersect con la misma semilla y límites de tiempo, ambas políticas capturaron solo Ground Zero (1/4) y la suma de retornos descontados pasó de −0,814 a −0,753. Sobre 252 estados grabados idénticos, las políticas inicial y entrenada coincidieron en la orden principal en todas las ocasiones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM: no se requiere GPU; la inferencia de la política es en CPU con numpy (fichero de 29.208 bytes) más la ejecución del motor Java.
-- GPU recomendadas: ninguna imprescindible; cualquier CPU moderna es suficiente.
-- Cabe en cualquier equipo de consumo: el cuello de botella es el motor Mindustry headless (JVM), no la red neuronal.
-- Requisitos de software: Python 3.10+, JDK 17+ con `java` y `javac` en el PATH, `numpy` y `safetensors`, y la CLI de Hugging Face para la descarga.
-- Opciones de despliegue: ejecución directa con `python play.py --sector groundZero --seed 9901`; no hay integración con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles. El límite de 180.000 ticks por misión determina la duración; el trabajo asíncrono del motor puede alterar resultados incluso con la misma semilla.
+
+- La cabeza de política (`policy.safetensors`, 29.208 bytes) se ejecuta en CPU con NumPy y `safetensors`; no requiere GPU ni PyTorch.
+- El repositorio ocupa 0,1 GB en total, excluyendo los ficheros multimedia de `media/*`.
+- Se requiere Python 3.10 o superior, la CLI de Hugging Face y un JDK 17 o superior con `java` y `javac` en el PATH.
+- El runner descarga el servidor de Mindustry v146 desde GitHub y lo verifica con `engine.sha256`; se recomienda reservar espacio en disco y permitir la descarga en el primer arranque.
+- La generación offline de rasgos con LFM3-VL-2B no forma parte del runner distribuido; si se desea reproducir esa fase, sus requisitos de VRAM no están documentados en la información disponible.
+- Opciones de despliegue documentadas: ejecución directa con `play.py` (modo headless del servidor Java). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
-No se han identificado en la información disponible políticas RL públicas para Mindustry ni modelos comparables en la misma categoría (agentes de juego con features de VLM congelado), por lo que la comparativa cuantitativa no está disponible. Como referencia funcional, el propio LFM3-VL-2B (LiquidAI) es un modelo de visión-lenguaje de 2B parámetros, pero no es equivalente: aquí solo se emplea como extractor offline de features, no como agente.
+
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Mindustry-RL-LFM3-VL-2B | Cabeza de política RL sobre VLM congelado | 29.208 bytes (cabeza) | No disponible | 1/35 capturas; 22 derrotas; 12 timeouts | No disponible | Hugging Face, 79 descargas, 1 like |
+| LiquidAI LFM3-VL-2B | Modelo de visión-lenguaje | No disponible en la información | No disponible | Puntuación offline de tarjetas; no juega por sí mismo | No disponible en la información | Hugging Face, revisión `f0d0e1d` |
+| Política inicial (antes de entrenar) | Cabeza de política sin RL | No disponible | No disponible | 1/4 en la comparación antes/después; mismas decisiones que la entrenada en 252 estados | No disponible | Incluida implícitamente en el experimento |
 
 ## Limitaciones y advertencias
-- Rendimiento muy bajo en evaluación greedy: 1 captura de 35 misiones, 22 derrotas y 12 timeouts; el autor señala explícitamente que el entrenamiento no demuestra mejora en juego greedy.
-- Colapso de estrategia: la política elige siempre acumular en Serpulo y defender en Erekir; nunca cambia de estrategia ni reduce el número de núcleos enemigos.
-- Evaluación sobre los mismos mapas del entrenamiento (solo la semilla es nueva): los resultados no garantizan generalización a mapas inéditos.
-- No es un modelo de lenguaje: no tiene contexto textual, ni soporte multilingüe declarado, ni uso fuera del bucle de Mindustry.
-- Ausencia de licencia declarada: no hay condiciones explícitas para uso comercial o redistribución, lo que impide asumir permisos.
-- Dependencia externa del motor Mindustry v146 (descargado de GitHub en el primer uso) y de JDK 17+; cambios en el motor pueden romper el runner.
-- No abre la interfaz de escritorio ni controla una partida existente: solo ejecuta partidas en un guardado de práctica nuevo.
-- El "2B" del nombre puede inducir a error: no se cargan parámetros de 2B durante el juego.
-- Compatibilidad informativa: el nombre normalizado "LFM3" en el repo corresponde al tag `lfm3-vl`; verificar la correspondencia con `LiquidAI/LFM3-VL-2B` en el commit citado.
+
+- La política entrenada no supera a la inicial en selección greedy: en 252 estados grabados idénticos eligió la misma orden principal en todas las ocasiones, y en la comparación antes/después ambas capturaron solo Ground Zero (1/4).
+- El autor indica explícitamente que la pequeña mejora en la suma de retornos descontados (−0,814 a −0,753) no establece que el entrenamiento haya mejorado el juego greedy.
+- En la evaluación de 35 inicios solo se capturó 1 misión, con 22 derrotas y 12 tiempos agotados; el número de núcleos enemigos nunca descendió.
+- El motor realiza parte del trabajo de forma asíncrona, por lo que incluso ejecuciones con la misma semilla pueden diferir.
+- Las 344 entradas sintéticas de tarjetas de misión y situación no incluían capturas de pantalla ni resultados de partidas, lo que limita la fiabilidad de las puntuaciones offline.
+- El límite de tiempo es de 180.000 ticks de simulación en misiones con objetivo de oleadas, 72.000 ticks en el resto y 36.100 ticks en Origin, Stronghold, Siege y Crossroads; agotar el límite cuenta como timeout.
+- La licencia no está declarada en la información disponible, por lo que el uso comercial no puede asumirse.
+- El repositorio no distribuye los pesos de LFM3-VL-2B ni una implementación del pipeline de generación de rasgos, solo la cabeza de política y el runner de juego.
+- Los requisitos de VRAM, latencia, sesgos e idiomas no están documentados.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/craftsmanHere/Mindustry-RL-LFM3-VL-2B
-- Vídeo de demostración (90 s): https://huggingface.co/craftsmanHere/Mindustry-RL-LFM3-VL-2B/resolve/main/media/mindustry-rl-90s.mp4
-- Diagrama de entrenamiento (PNG): https://huggingface.co/craftsmanHere/Mindustry-RL-LFM3-VL-2B/resolve/main/media/training.png
+
+- Modelo en Hugging Face: https://huggingface.co/craftsmanHere/Mindustry-RL-LFM3-VL-2B
+- Modelo base LiquidAI LFM3-VL-2B (revisión `f0d0e1d`): https://huggingface.co/LiquidAI/LFM3-VL-2B/tree/f0d0e1df7bbbfad5bee7ea013f07ab1e9045645e
+- Vídeo del experimento: https://huggingface.co/craftsmanHere/Mindustry-RL-LFM3-VL-2B/resolve/main/media/mindustry-rl-90s.mp4
+- Diagrama de entrenamiento: https://huggingface.co/craftsmanHere/Mindustry-RL-LFM3-VL-2B/resolve/main/media/training.png
 - Fuente Mermaid del diagrama: https://huggingface.co/craftsmanHere/Mindustry-RL-LFM3-VL-2B/resolve/main/media/training.mmd
-- Modelo base congelado (LiquidAI/LFM3-VL-2B, commit `f0d0e1d`): https://huggingface.co/LiquidAI/LFM3-VL-2B/tree/f0d0e1df7bbbfad5bee7ea013f07ab1e9045645e
-- Release de Mindustry v146: https://github.com/Anuken/Mindustry/releases/tag/v146
+- Servidor Mindustry v146: https://github.com/Anuken/Mindustry/releases/tag/v146
 - Documentación de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli

@@ -2,102 +2,101 @@
 
 ## Resumen
 
-`Gavin-chen/gemma-4-E4B-it-Q3_8-Q2_8-GGUF` es un repositorio de checkpoints GGUF pre-cuantizados de **Gemma 4 E4B Instruct**, generados por el usuario Gavin-chen a partir del BF16 nativo de `unsloth/gemma-4-E4B-it-GGUF` (14,02 GiB). El autor aplica una familia propia de cuantización en cuatro niveles (`Q3_8`, `Q3_16`, `Q2_8`, `Q2_16`) basada en micro-bloques con códigos espejo asimétricos, `QK = 256` y matriz de importancia (`imatrix`) de Unsloth, sin dependencias de kernels `IQ`.
+`Gavin-chen/gemma-4-E4B-it-Q3_8-Q2_8-GGUF` es un repositorio de checkpoints GGUF pre-cuantizados de Gemma 4 E4B Instruct, derivados directamente del BF16 nativo de `unsloth/gemma-4-E4B-it-GGUF` (14,02 GiB) usando la matriz de importancia de Unsloth (`imatrix_unsloth.gguf_file`). El autor, Gavin-chen, aplica una familia propia de cuantización asimétrica de microbloques con espejo de codebook (nomenclatura `Q3_8`, `Q3_16`, `Q2_8`, `Q2_16`, con `QK = 256` y diseño 2x SoA alineado a 2 bytes), sin dependencias de kernels `IQ`.
 
-El interés del repositorio no reside en el modelo base, sino en el formato experimental: requiere un fork específico de `llama.cpp` (`Gavin0725/llama.cpp-q3_8`) para cargar los tensores, porque el upstream todavía no ha integrado el tipo de tensor. Los metadatos del Hub reportan 7.518.069.290 parámetros totales y un tamaño de repositorio de 16,9 GB (suma de las cuatro variantes publicadas).
+El interés práctico de esta publicación es la reducción agresiva de tamaño: el variant más pequeño (`Q2_16`) ocupa 3,46 GiB, frente a los 14,02 GiB del BF16 original, permitiendo inferencia en GPU de consumo de 8 GB como una RTX 4060. Según los datos de la model card, el formato `Q3_16` logra en esa GPU 4.465,3 t/s en prefill (`pp512`) y 72,43 t/s en decode (`tg128`), cifras superiores a la referencia `UD-Q3_K_XL` de Unsloth (3.734,5 / 57,61 t/s) con un tamaño casi idéntico.
 
-Es relevante ahora porque propone una alternativa de cuantización agresiva (3,46-4,42 GiB por fichero) con ganancias de throughput medibles frente a los formatos `UD-*` de Unsloth en una RTX 4060 de 8 GB, y porque abre la puerta a discusión en el RFC/PR de `llama.cpp` sobre formatos de bajo ancho de bits. El repositorio no registra descargas ni likes en el momento de la consulta.
+El repositorio incluye 7.518.069.290 parámetros en los metadatos del Hub y un tamaño total de 16,9 GB, y requiere un fork específico de `llama.cpp` (`Gavin0725/llama.cpp-q3_8`) para cargar los formatos `Q3_8`/`Q3_16`/`Q2_8`/`Q2_16`, ya que el `llama.cpp` upstream todavía no los soporta de forma nativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 E4B, con Per-Layer Embeddings); detalles internos no disponibles en la información proporcionada |
+| Arquitectura | Transformer con Per-Layer Embeddings (PLE) de Gemma 4 E4B (derivado de la familia Gemma 4); cuantizacion micro-bloque asimetrica con codebook espejo (`QK = 256`, 2x SoA) |
 | Parametros totales | 7.518.069.290 (metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q3_8, Q3_16, Q2_8, Q2_16 (micro-bloque asimétrico con `QK = 256`, 2-byte aligned, imatrix de Unsloth) |
-| Idiomas soportados | No disponibles en la ficha del Hub; el modelo base es Instruct (Gemma 4) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | GGUF (variantes `gemma-4-E4B-it-Q3_8.gguf`, `Q3_16`, `Q2_8`, `Q2_16`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q3_8, Q3_16, Q2_8, Q2_16 (cuantizacion propia del autor); referencia comparada con Q6_K, UD-Q3_K_XL, UD-Q2_K_XL y UD-IQ2_M de Unsloth |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (compatible con fork `llama.cpp-q3_8`; etiquetado como `endpoints_compatible`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva de **Gemma 4 E4B Instruct**, un transformer de 7,52 mil millones de parámetros con **Per-Layer Embeddings (PLE)**: el modelo base incluye tensores `per_layer_token_embd.weight` (2.205 MiB) y `token_embd.weight` (525 MiB) que dominan el tamaño del fichero. El autor no entrena ningún modelo; únicamente cuantiza el BF16 nativo usando una matriz de importancia (`imatrix_unsloth.gguf_file`) y una familia de tipos GGUF propia en cuatro niveles, con precisión mixta estática y sin kernels `IQ`.
+El modelo subyacente es Gemma 4 E4B Instruct, un transformer de la familia Gemma 4 con una característica distintiva: bloques de Per-Layer Embeddings (PLE) de gran tamaño, donde `per_layer_token_embd.weight` ocupa 2.205 MiB y `token_embd.weight` 525 MiB en BF16. La model card indica que estos dos tensores representan aproximadamente el 60% del tamaño del fichero cuando se cuantiza con `llama-quantize` por defecto y se mantienen en `Q6_K`, dejando solo 1.548 MiB para los 308 pesos del núcleo Transformer.
 
-Los detalles de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO, contexto) no se incluyen en la información proporcionada. Una nota técnica sí queda registrada: con la cuantización por defecto de `llama-quantize`, PLE y embeddings consumen el 60 % del tamaño del fichero y solo quedan 1.548 MiB para los 308 tensores core del transformer, lo que explica que Unsloth `UD-*` puntúe mejor en Top-1 al comprimir PLE/embd y destinar más presupuesto a capas core. La evaluación se realizó sobre 30c Chat-Aligned WikiText-2 con una RTX 4060 de 8 GB, usando `gemma-4-E4B-it-Q6_K.gguf` (6,59 GiB, PPL = 56,95) como referencia.
+El proceso de cuantización de Gavin-chen parte de BF16 nativo y aplica una matriz de importancia de Unsloth (`imatrix_unsloth.gguf_file`) sobre una familia de cuatro niveles (`Q3_8`, `Q3_16`, `Q2_8`, `Q2_16`) definida como cuantización de micro-bloques asimétrica con codebook espejo y sesgo cero, con `QK = 256`, layout 2x SoA alineado a 2 bytes y precisión mixta estática por defecto, sin dependencias de kernels `IQ`. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF/DPO: esos detalles corresponden al modelo base y no aparecen en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional (variante Instruct).
-- Inferencia local en `llama.cpp` mediante el fork `Gavin0725/llama.cpp-q3_8`; los GGUFs no cargan en `llama.cpp` upstream.
-- Decodificación con `llama-cli -cnv` (modo conversacional) y parámetros estándar de generación.
-- Capacidades de razonamiento, código, matemáticas, tool calling, agentes o multimodalidad: **no disponibles** en la información proporcionada para este checkpoint; el autor solo documenta validación mediante "Smoke Test".
-- Multilingüismo: **no disponible**.
+- Generación de texto conversacional en inglés: la model card describe el modelo como `conversational` y el smoke test del autor se ejecuta con `llama-cli -cnv`.
+- Inferencia sobre el modelo base Gemma 4 E4B Instruct: razonamiento, código, matemáticas y multimodalidad dependen de las capacidades del modelo base, que no están documentadas en esta información y por tanto no se pueden confirmar aquí.
+- Ejecución con cuantización muy agresiva (Q3/Q2) manteniendo alineación Top-1 con `Q6_K` de entre el 55,50% y el 77,50% según el variant (datos del autor).
+- Compatibilidad con endpoints: el repositorio está etiquetado como `endpoints_compatible`.
+- No se documentan capacidades de tool calling, function calling, agentes, modo thinking, visión ni audio en la información proporcionada.
 
 ## Casos de uso
 
-- **Despliegue local en GPU consumer de 8 GB**: los ficheros Q3_8 (4,42 GiB) y Q3_16 (4,28 GiB) caben en una RTX 4060 de 8 GB con el resto de memoria para overhead de CUDA y contexto, lo que permite servir un modelo de 7,5B en hardware de gama media.
-- **Inferencia en servidores con VRAM limitada**: la variante Q2_8 (3,56 GiB) reduce la huella lo suficiente para compartir GPU entre varias instancias o ejecutar en tarjetas de 4-6 GB con cuantización agresiva.
-- **Evaluación comparativa de formatos de cuantización**: el repositorio publica métricas de RMS Δp y Same-Top-1 frente a Q6_K, útil para investigadores que quieran reproducir la comparación entre Q3_8/Q3_16/Q2_8/Q2_16 y la familia `UD-*` de Unsloth.
-- **Prototipado de pipelines en CPU**: la PR upstream #35964 es "CPU-first" y el autor ha diseñado los tipos sin kernels `IQ`; en escenarios sin GPU puede probarse la ejecución pura en CPU.
-- **Tests de regresión de runtime**: el Smoke Test marcado como PASS (excepto Q2_16, que tiene nota aparte) sirve como caso de prueba mínimo para validar el fork de `llama.cpp` tras compilar.
-- **Experimentación académica con imatrix**: la combinación de `imatrix` de Unsloth y micro-bloques asimétricos permite estudiar la relación entre presupuesto de bits, calidad (Same-Top-1) y velocidad en modelos de 7,5B.
+- Inferencia local en GPU de consumo: con 4,42 GiB (`Q3_8`) o 3,56 GiB (`Q2_8`) cabe en una RTX 4060 de 8 GB y deja margen para el contexto KV, permitiendo ejecutar un modelo de ~7,5B parámetros en hardware doméstico.
+- Prototipado de asistentes conversacionales en local: el formato está orientado a chat (`-cnv`) y la licencia Apache 2.0 facilita pruebas sin restricciones de uso comercial derivadas de la cuantización.
+- Evaluación comparativa de esquemas de cuantización: el repositorio incluye métricas de RMS Δp y Top-1 frente a `Q6_K`, útil para investigadores que quieran estudiar el impacto de la compresión en modelos con PLE grandes.
+- Despliegue en entornos sin soporte de kernels `IQ`: al no depender de kernels `IQ`, los formatos son adecuados para backends o hardware donde esos kernels no están disponibles o son lentos.
+- Servicio en CPU o GPU modestas: las cifras de `pp512` y `tg128` en RTX 4060 (entre 4.046 y 4.502 t/s en prefill y 64,6 a 75,5 t/s en decode) orientan el dimensionamiento para aplicaciones de baja latencia por petición.
+- Integración con `llama.cpp` en pipelines de CI: el repositorio incluye `BENCHMARK_REPORT.md` y un script reproducible de compilación con CMake/Ninja, útil para validar regresiones de precisión tras cambios en la cuantización.
 
 ## Benchmarks y rendimiento
 
-Evaluación frente a `gemma-4-E4B-it-Q6_K.gguf` (6,59 GiB, 30c Chat-Aligned PPL = 56,95) en RTX 4060 8 GB con CUDA.
+Datos de la model card, evaluados en RTX 4060 de 8 GB sobre WikiText-2 alineado a chat (30c), comparados con `gemma-4-E4B-it-Q6_K.gguf` (6,59 GiB, PPL alineada = 56,95):
 
-| Modelo | Tamano | RMS Delta p vs Q6_K | Same Top-1 vs Q6_K | pp512 (t/s) | tg128 (t/s) | Smoke Test |
+| Variante | Tamaño | RMS Δp vs Q6_K | Same Top-1 vs Q6_K | pp512 (t/s) | tg128 (t/s) | Smoke test |
 |---|---:|---:|---:|---:|---:|---|
-| gemma-4-E4B-it-Q3_8 | 4,42 GiB | 14,44 % | 77,50 % | 4.114,5 | 66,92 | PASS |
-| gemma-4-E4B-it-Q3_16 | 4,28 GiB | 15,91 % | 73,74 % | 4.465,3 | 72,43 | PASS |
-| Unsloth UD-Q3_K_XL (referencia) | 4,26 GiB | 11,25 % | 81,83 % | 3.734,5 | 57,61 | — |
-| gemma-4-E4B-it-Q2_8 | 3,56 GiB | 24,17 % | 60,01 % | 4.046,6 | 75,54 | PASS |
-| Unsloth UD-Q2_K_XL (referencia) | 3,48 GiB | 19,61 % | 68,38 % | 3.729,4 | 63,36 | — |
-| gemma-4-E4B-it-Q2_16 | 3,46 GiB | 27,18 % | 55,50 % | 4.502,8 | 64,63 | Nota aparte |
-| Unsloth UD-IQ2_M (referencia) | 3,29 GiB | 20,82 % | 65,97 % | 3.393,0 | 59,53 | — |
+| `gemma-4-E4B-it-Q3_8.gguf` | 4,42 GiB | 14,44% | 77,50% | 4.114,5 | 66,92 | PASS |
+| `gemma-4-E4B-it-Q3_16.gguf` | 4,28 GiB | 15,91% | 73,74% | 4.465,3 | 72,43 | PASS |
+| Unsloth `UD-Q3_K_XL` (referencia) | 4,26 GiB | 11,25% | 81,83% | 3.734,5 | 57,61 | no disponible |
+| `gemma-4-E4B-it-Q2_8.gguf` | 3,56 GiB | 24,17% | 60,01% | 4.046,6 | 75,54 | PASS |
+| Unsloth `UD-Q2_K_XL` (referencia) | 3,48 GiB | 19,61% | 68,38% | 3.729,4 | 63,36 | no disponible |
+| `gemma-4-E4B-it-Q2_16.gguf` | 3,46 GiB | 27,18% | 55,50% | 4.502,8 | 64,63 | ver nota |
+| Unsloth `UD-IQ2_M` (referencia) | 3,29 GiB | 20,82% | 65,97% | 3.393,0 | 59,53 | no disponible |
 
-A igual tamaño (~4,28 GiB frente a ~4,26 GiB), `Q3_16` obtiene +19,6 % en prefill (4.465 frente a 3.734 t/s) y +25,7 % en decode (72,43 frente a 57,61 t/s) respecto a `UD-Q3_K_XL`. En calidad, los formatos del autor quedan por debajo de `UD-*` en Same-Top-1 (77,50 % frente a 81,83 % en Q3_8; 60,01 % frente a 68,38 % en Q2_8), atribuido a la política de no comprimir PLE/embeddings por defecto. Se recomienda, según la card, usar `Q3_8`/`Q3_16`/`Q2_8` o configurar `--target-size`/`--tensor-type` para comprimir PLE y liberar presupuesto hacia las capas core. No se presentan resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor señala que el smoke test de `Q2_16` tiene una nota asociada que no se detalla en la información proporcionada.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: 3,29-3,56 GiB para Q2_16/Q2_8; 4,26-4,42 GiB para Q3_16/Q3_8; a ello hay que sumar el KV cache y el overhead de CUDA, no cuantificados en la información disponible.
-- **GPU probada**: RTX 4060 8 GB, con los cuatro ficheros cargando y ejecutando correctamente (throughput según tabla de benchmarks).
-- **GPU recomendadas**: cualquier GPU con entre 6 y 8 GB de VRAM puede alojar estos ficheros; no se aportan datos para A100, H100 o RTX 4090.
-- **Consumer GPU**: sí; los cuatro ficheros caben en RTX 4060 de 8 GB. Para tarjetas de 4-6 GB, solo Q2_8/Q2_16 son viables sin offload.
-- **Opciones de despliegue**: el fork `Gavin0725/llama.cpp-q3_8` (requerido); el PR upstream #35964 (CPU-first) aún no está fusionado; no se confirma compatibilidad con vLLM, Ollama, TGI ni otros runtimes.
-- **Latencia y throughput**: 4.046-4.503 t/s de prefill (pp512) y 64,6-75,5 t/s de decode (tg128) en RTX 4060 8 GB con CUDA.
+- VRAM estimada: 4,42 GiB (`Q3_8`), 4,28 GiB (`Q3_16`), 3,56 GiB (`Q2_8`) y 3,46 GiB (`Q2_16`) solo para pesos; hay que añadir la caché KV del contexto elegido.
+- GPU recomendadas: las pruebas del autor se realizan en una RTX 4060 de 8 GB, donde los cuatro formatos caben con margen para contexto. No hay mediciones publicadas en A100, H100 ni otras GPU de datacenter.
+- Cabe en GPU de consumo: sí, al menos en RTX 4060 de 8 GB; por tamaño de pesos, también en tarjetas de 6 GB y superiores, aunque no se documenta su comportamiento exacto.
+- Opciones de despliegue: requiere el fork `Gavin0725/llama.cpp-q3_8` compilado con CMake/Ninja (`-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native -DGGML_NATIVE=ON`); el repositorio está etiquetado como `endpoints_compatible`. No se confirma compatibilidad con vLLM, Ollama o TGI en la información disponible.
+- Latencia y throughput: en RTX 4060, entre 4.046,6 y 4.502,8 t/s en prefill (`pp512`) y entre 64,63 y 75,54 t/s en decode (`tg128`) según el variant.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Same Top-1 vs Q6_K | Throughput (pp512 / tg128) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| gemma-4-E4B-it Q3_8 (este repo) | 4,42 GiB | 77,50 % | 4.114,5 / 66,92 | gemma | Fork llama.cpp-q3_8 |
-| gemma-4-E4B-it Q3_16 (este repo) | 4,28 GiB | 73,74 % | 4.465,3 / 72,43 | gemma | Fork llama.cpp-q3_8 |
-| Unsloth UD-Q3_K_XL | 4,26 GiB | 81,83 % | 3.734,5 / 57,61 | gemma | llama.cpp / Ollama |
-| Unsloth UD-Q2_K_XL | 3,48 GiB | 68,38 % | 3.729,4 / 63,36 | gemma | llama.cpp / Ollama |
-| Unsloth UD-IQ2_M | 3,29 GiB | 65,97 % | 3.393,0 / 59,53 | gemma | llama.cpp / Ollama |
+| Modelo | Tamaño | Licencia | Rendimiento relativo (Top-1 vs Q6_K) | Confirmación de funcionamiento |
+|---|---:|---|---:|---|
+| `Q3_8` (este repo) | 4,42 GiB | apache-2.0 | 77,50% | Sí (smoke test PASS) |
+| `Q3_16` (este repo) | 4,28 GiB | apache-2.0 | 73,74% | Sí (smoke test PASS) |
+| `Q2_8` (este repo) | 3,56 GiB | apache-2.0 | 60,01% | Sí (smoke test PASS) |
+| `Q2_16` (este repo) | 3,46 GiB | apache-2.0 | 55,50% | Nota no detallada |
+| Unsloth `UD-Q3_K_XL` | 4,26 GiB | apache-2.0 (heredada) | 81,83% | no disponible |
+| Unsloth `UD-Q2_K_XL` | 3,48 GiB | apache-2.0 (heredada) | 68,38% | no disponible |
+| Unsloth `UD-IQ2_M` | 3,29 GiB | apache-2.0 (heredada) | 65,97% | no disponible |
 
-Los cuatro formatos del autor comparten base (`unsloth/gemma-4-E4B-it-GGUF`, Gemma 4 E4B Instruct) y licencia `gemma`; la ventaja es de velocidad y la desventaja de calidad (Same-Top-1) frente a la familia `UD-*` de Unsloth. Longitud de contexto no está disponible para ninguna de las variantes en esta información.
+No se dispone de datos para comparar con otros modelos base de tamaño similar fuera de la familia Gemma 4 E4B.
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad limitada de runtime**: los ficheros `Q3_8`, `Q3_16`, `Q2_8` y `Q2_16` requieren el fork `Gavin0725/llama.cpp-q3_8`. No cargan en `llama.cpp` upstream ni, presumiblemente, en Ollama, LM Studio o vLLM hasta fusión del PR #35964.
-- **Calidad degradada**: las pérdidas de Same-Top-1 frente a Q6_K son considerables (22,5 % para Q3_8; 44,5 % para Q2_16), y las variantes Q2_8/Q2_16 quedan por detrás de `UD-Q2_K_XL`/`UD-IQ2_M`. No se recomiendan para tareas sensibles a fidelidad factual.
-- **Política por defecto de PLE/embd**: el propio autor advierte que, con los ajustes por defecto, PLE y embeddings consumen el 60 % del fichero, dejando el 308 tensores core con 1.548 MiB; conviene recomprimir PLE o usar `Q3_8`/`Q3_16`/`Q2_8`.
-- **Q2_16 marcado con nota**: la card indica "Note below" en el Smoke Test de Q2_16 sin detallar el motivo exacto; no se recomienda para producción sin validación adicional.
-- **Riesgo de alucinación y sesgos**: no se aportan evaluaciones específicas del modelo base en la información disponible; aplican los del modelo Gemma 4 E4B Instruct.
-- **Idiomas y contexto**: no documentados para este repositorio. Verificar antes de usar en producción multilingüe o con ventanas largas.
-- **Licencia Gemma**: uso comercial sujeto a los Gemma Terms of Use; restricciones detalladas no figuran en la información proporcionada.
-- **Madurez del formato**: 0 descargas y 0 likes en el momento de la consulta; el RFC/PR de `llama.cpp` sigue abierto y la comunidad no ha validado el formato fuera del entorno del autor.
-- **Tamaño del repo**: 16,9 GB en total; las descargas de los cuatro ficheros simultáneamente superan el doble del tamaño de una sola variante.
+- Compatibilidad restringida: los formatos `Q3_8`, `Q3_16`, `Q2_8` y `Q2_16` solo se cargan con el fork `Gavin0725/llama.cpp-q3_8`; el `llama.cpp` upstream no los soporta de forma nativa (RFC y PR abiertos pero no mergeados según la model card).
+- Pérdida de calidad significativa frente a `Q6_K`: entre 14,44% y 27,18% de RMS Δp y entre 22,5% y 44,5% de desacuerdo Top-1 según el variant. Los formatos Q2 son especialmente agresivos y no se recomiendan para tareas sensibles a la fidelidad.
+- La cuantización con `llama-quantize` por defecto mantiene los embeddings PLE (60% del fichero) en `Q6_K`, dejando poco presupuesto para los pesos del núcleo Transformer; las referencias `UD-*` de Unsloth comprimen mejor esa parte y por eso obtienen mayor Top-1 a tamaño similar.
+- No se documenta el datacard de seguridad, mitigaciones de sesgo ni tasas de alucinación; el modelo hereda las limitaciones del Instruct original sin información adicional.
+- El modelo base pertenece a la familia Gemma de Google y puede estar sujeto a términos adicionales no reflejados en la licencia Apache 2.0 declarada en el repositorio; conviene verificar antes de un uso comercial.
+- No se especifican idiomas soportados ni longitud de contexto; no se debe asumir cobertura multilingüe más allá de la del modelo base.
+- No hay mediciones fuera de una RTX 4060 de 8 GB; el rendimiento en otras arquitecturas de GPU o en CPU no está verificado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Gavin-chen/gemma-4-E4B-it-Q3_8-Q2_8-GGUF
-- Modelo base (Unsloth): https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF
-- Fork de `llama.cpp`: https://github.com/Gavin0725/llama.cpp-q3_8
-- RFC / discusión upstream: https://github.com/ggml-org/llama.cpp/discussions/35883
-- PR upstream CPU-first: https://github.com/ggml-org/llama.cpp/pull/35964
-- Informe completo de benchmarks: https://github.com/Gavin0725/llama.cpp-q3_8/blob/master/BENCHMARK_REPORT.md
+- Hugging Face: https://huggingface.co/Gavin-chen/gemma-4-E4B-it-Q3_8-Q2_8-GGUF
+- Modelo base: https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF
+- Fork de llama.cpp: https://github.com/Gavin0725/llama.cpp-q3_8
+- Informe de benchmarks: https://github.com/Gavin0725/llama.cpp-q3_8/blob/master/BENCHMARK_REPORT.md
+- RFC upstream: https://github.com/ggml-org/llama.cpp/discussions/35883
+- PR upstream: https://github.com/ggml-org/llama.cpp/pull/35964

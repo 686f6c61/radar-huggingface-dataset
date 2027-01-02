@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Saystroke/moonshine-base-zh-gguf",
+  "slug": "saystroke-moonshine-base-zh-gguf",
+  "author": "Saystroke",
+  "url": "https://huggingface.co/Saystroke/moonshine-base-zh-gguf",
+  "created_at": "2027-01-01T21:32:59.000Z",
+  "updated_at": "2027-01-01T21:34:14.000Z",
+  "license": "moonshine-community-license",
+  "license_family": "non-commercial",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "transcribe.cpp",
+    "saystroke",
+    "speech-to-text",
+    "automatic-speech-recognition",
+    "zh",
+    "base_model:moonshine-ai/moonshine-base-zh",
+    "base_model:quantized:moonshine-ai/moonshine-base-zh",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 61513920,
+  "parameters_human": "61.5M",
+  "storage_bytes": 77476544,
+  "storage_human": "77 MB",
+  "context_length": null,
+  "base_model": "UsefulSensors/moonshine-base-zh",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

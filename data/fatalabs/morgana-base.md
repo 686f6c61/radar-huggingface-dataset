@@ -2,112 +2,93 @@
 
 ## Resumen
 
-Morgana-Base es un modelo de lenguaje de tipo decoder-only entrenado desde cero por Fata Research Labs (FataLabs), con colaboración de Longu Xi y Gabriel-FataLabs. Se publica como pesos abiertos bajo licencia Apache 2.0 y cuenta con 109.529.856 parámetros (~109,5 M), una arquitectura estilo Llama con tamaño oculto de 768, 12 capas, 12 cabezas de atención, vocabulario de 32.000 tokens y una longitud de contexto de 2.048 tokens.
+Morgana-Base es un modelo base de lenguaje de tipo decoder-only desarrollado desde cero por Fata Research Labs (FataLabs) y publicado como pesos abiertos bajo licencia Apache 2.0. Con 109.529.856 parametros (aproximadamente 109,5 millones), emplea una arquitectura estilo Llama con tamano oculto de 768, 12 capas, 12 cabezas de atencion y un vocabulario BPE de 32.000 tokens, con una longitud de contexto de 2.048 tokens.
 
-El modelo se entrenó desde inicialización aleatoria sobre 2.000.158.720 tokens (paso final 7.630) en dos GPU Tesla T4, en tres iteraciones documentadas de tipo intentar-evaluar-corregir. Es un modelo base, sin ajuste por instrucciones ni por seguridad: su función es predecir continuaciones de texto, no mantener conversaciones ni servir como asistente.
+El modelo fue entrenado sobre 2.000.158.720 tokens (paso final 7.630) en dos GPUs Tesla T4, en tres iteraciones documentadas de entrenamiento y evaluacion. Su relevancia radica en que es un ejemplo transparente de un modelo base de escala reducida con registro detallado de su proceso de entrenamiento, incluyendo perplejidades por iteracion, pruebas de memorizacion y una puerta de seguridad y fiabilidad antes de la publicacion.
 
-Su relevancia es principalmente experimental y educativa: ofrece un registro de entrenamiento inusualmente transparente (perplejidades por idioma e iteración, sonda de memorización con umbrales fijados antes de la ejecución, puerta de seguridad y fiabilidad), además de exportaciones en safetensors, GGUF y ONNX, lo que facilita su uso como banco de pruebas para pipelines de inferencia y para estudiar el comportamiento de modelos pequeños.
+No es un modelo de instrucciones ni de chat: no tiene ajuste por instrucciones ni ajuste de seguridad, y su funcion es predecir continuaciones de texto. Se distribuye en formatos safetensors (FP32), GGUF F32 y ONNX FP32, lo que facilita su uso en distintos entornos de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only estilo Llama (transformer) |
+| Arquitectura | Decoder-only estilo Llama (transformer), hidden size 768, 12 capas, 12 cabezas de atencion |
 | Parametros totales | 109.529.856 (~109,5 M) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No se publican cuantizaciones; solo FP32 (safetensors, GGUF F32 y ONNX FP32) |
-| Idiomas soportados | Inglés (en) y chino mandarín (zh) |
+| Tipos de cuantizacion | No disponible (solo se publican FP32 en safetensors, GGUF F32 y ONNX FP32; sin versiones cuantizadas) |
+| Idiomas soportados | Ingles y chino mandarin |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP32), GGUF F32, ONNX (FP32 con KV cache) |
-| Tamaño oculto | 768 |
-| Capas | 12 |
-| Cabezas de atención | 12 |
-| Vocabulario | 32.000 (tokenizador BPE) |
-| Tokens de entrenamiento | 2.000.158.720 (paso final 7.630) |
-| Tamaño del repositorio | 1,3 GB |
+| Formato de pesos | safetensors (FP32), GGUF F32, ONNX FP32 |
+| Vocabulario | 32.000 tokens (tokenizer BPE) |
 
 ## Arquitectura y entrenamiento
 
-Morgana-Base es un transformer decoder-only de arquitectura estilo Llama, con 12 capas, tamaño oculto de 768, 12 cabezas de atención y contexto de 2.048 tokens. El tokenizador es BPE con vocabulario de 32.000 entradas. No se documentan innovaciones técnicas adicionales (atención lineal, decodificación especulativa, mezcla de expertos, etc.).
+Morgana-Base es un transformer decoder-only con arquitectura estilo Llama: 12 capas, hidden size 768, 12 cabezas de atencion y vocabulario de 32.000 tokens mediante tokenizer BPE. Se entreno desde inicializacion aleatoria sobre 2.000.158.720 tokens en tres iteraciones documentadas (probar, evaluar, corregir) ejecutadas en 2x Tesla T4.
 
-El entrenamiento partió de inicialización aleatoria en 2 GPU Tesla T4 y se dividió en tres iteraciones registradas. La iteración 1 alcanzó 0,862B tokens (inglés y mandarín) con perplejidad en held-out de 25,94 en inglés y 125,96 en mandarín; los prompts factuales few-shot fallaban, por lo que se reanudó el entrenamiento añadiendo datos de código. La iteración 2 llegó a 1,674B tokens, con perplejidad de 22,52 en inglés, 106,48 en mandarín y 1,88 en código; el modelo respondió correctamente a la capital de Francia (París) pero falló con la de Japón. La iteración 3 continuó hasta 2,000B tokens, con perplejidad en el log de entrenamiento (paso 7.000) de 21,92 en inglés, 102,11 en mandarín y 1,86 en código; la evaluación final de muestra pequeña (n=16) dio 20,70 en inglés, 151,58 en mandarín y 1,59 en código. El conjunto de datos de entrenamiento es confidencial: no se revelan fuentes, composición ni mezcla.
+La iteracion 1 cubrio 0,862B tokens en ingles y mandarin, con perplejidad en held-out de 25,94 en ingles y 125,96 en mandarin; los prompts factuales few-shot fallaban, por lo que se reanudo el entrenamiento anadiendo datos de codigo. La iteracion 2 alcanzo 1,674B tokens, con perplejidad de 22,52 en ingles, 106,48 en mandarin y 1,88 en codigo. La iteracion 3 llego a 2,000B tokens; en el paso 7.000 la perplejidad del log de entrenamiento era de 21,92 en ingles, 102,11 en mandarin y 1,86 en codigo, y en la evaluacion final de muestra pequena (n=16) se registro 20,70 en ingles, 151,58 en mandarin y 1,59 en codigo. No se menciona el uso de RLHF ni DPO. El conjunto de datos de entrenamiento es confidencial y no se revela su composicion.
 
 ## Capacidades
 
-- Generación de texto por continuación de secuencia (modelo base, no instructivo).
-- Capacidad multilingüe limitada a inglés y chino mandarín, con rendimiento sustancialmente inferior en mandarín.
-- Predicción de código, con perplejidad baja en código, aunque el propio autor advierte que parte de esa métrica se debe a la alta repetitividad del código.
-- No dispone de soporte de tool calling ni de function calling.
-- No dispone de comportamiento de agente ni de razonamiento multi-paso entrenado.
-- No dispone de modo de razonamiento explícito ni de capacidades de visión o audio.
-- No dispone de ajuste por instrucciones, ajuste conversacional ni ajuste de seguridad.
+- Generacion de texto por continuacion de prompts, propio de un modelo base sin ajuste por instrucciones.
+- Capacidad emergente limitada de recall factual few-shot: en la iteracion 2 respondio correctamente "Paris" a la capital de Francia, pero la capital de Japon seguia fallando en la iteracion 3.
+- Procesamiento de dos idiomas: ingles y chino mandarin, con rendimiento notablemente superior en ingles.
+- Codigo: perplejidad baja en datos de codigo, aunque el autor advierte que esto se debe en parte a la alta repetitividad del codigo y no constituye evidencia de buena generacion de codigo.
+- No dispone de instruction tuning, comportamiento de chat ni ajuste de seguridad.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigación sobre entrenamiento de modelos pequeños: reproducir el registro de iteraciones (perplejidades por idioma y paso) para estudiar dinámicas de escalado y olvido catastrófico en modelos de ~110M de parámetros.
-- Banco de pruebas de pipelines de inferencia: validar exportaciones safetensors, GGUF F32 y ONNX FP32 contra el modelo original, comprobando que las logits coinciden, antes de aplicar el mismo pipeline a modelos mayores.
-- Generación de continuaciones en tareas de lenguaje controladas: completar prefijos en inglés para experimentos de evaluación de perplejidad o de sonda de memorización con semilla fija y decodificación greedy.
-- Estudio de memorización y privacidad: usar la sonda documentada (120 prompts, umbral fijado antes de la ejecución) como metodología replicable para medir reproducción literal de texto en modelos pequeños.
-- Prototipado educativo de tokenizadores BPE: el modelo incluye tokenizer.json, vocab.json y merges.txt con vocabulario de 32.000, útil para analizar segmentación en inglés y mandarín.
-- Evaluación comparativa de cuantización: servir como referencia FP32 en estudios sobre el impacto de la cuantización, ya que el repositorio solo publica pesos sin cuantizar y permite generar las versiones cuantizadas como línea base.
-- Experimentos de ajuste fino desde modelo base: partir de pesos Apache 2.0 para probar recetas de instruction tuning o DPO en un modelo de 109,5M que cabe en GPU de consumo.
+- Investigacion academica sobre entrenamiento de LLM a pequena escala: el modelo incluye un registro completo de iteraciones, perplejidades y pruebas de memorizacion, por lo que sirve como referencia reproducible para estudiar el efecto de anadir datos de codigo o reanudar el entrenamiento.
+- Experimentos de continuacion de texto controlados: al ser un modelo base de 109,5M parametros y contexto de 2.048 tokens, es adecuado para estudios de perplejidad y comparativas de tokenizadores sin el coste de modelos grandes.
+- Desarrollo y validacion de pipelines de inferencia: los pesos se publican en safetensors, GGUF F32 y ONNX FP32 con KV cache, lo que permite comparar el comportamiento de logits entre runtimes (transformers, llama.cpp, ONNX Runtime) en tareas de verificacion.
+- Punto de partida para ajuste fino supervisado (SFT): al estar bajo Apache 2.0, se puede usar como inicializacion para experimentos de fine-tuning en dominios concretos, siempre que se anada una fase de evaluacion propia.
+- Prototipos educativos de generacion de texto en ingles o mandarin: su tamano permite ejecutar inferencia en CPU o GPU consumer para demostraciones didacticas de modelos de lenguaje.
+- Pruebas de seguridad y memorizacion: el registro del autor sobre la sonda de memorizacion puede servir de base para validar metodologias de deteccion de reproduccion literal de texto repetitivo antes de desplegar modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son las perplejidades registradas durante el entrenamiento y en evaluaciones de muestra pequeña:
+Los unicos datos publicados son perplejidades de evaluacion durante el entrenamiento:
 
-| Metrica | Iteracion 1 (0,862B) | Iteracion 2 (1,674B) | Iteracion 3 (2,000B) | Evaluacion final (n=16) |
+| Iteracion | Tokens de entrenamiento | Perplejidad ingles | Perplejidad mandarin | Perplejidad codigo |
 |---|---|---|---|---|
-| Perplejidad ingles | 25,94 | 22,52 | 21,92 (paso 7.000) | 20,70 |
-| Perplejidad mandarin | 125,96 | 106,48 | 102,11 (paso 7.000) | 151,58 |
-| Perplejidad codigo | No disponible | 1,88 | 1,86 (paso 7.000) | 1,59 |
+| 1 | 0,862B | 25,94 | 125,96 | No disponible |
+| 2 | 1,674B | 22,52 | 106,48 | 1,88 |
+| 3 (paso 7.000) | 2,000B | 21,92 | 102,11 | 1,86 |
+| 3 (evaluacion final, n=16) | 2,000B | 20,70 | 151,58 | 1,59 |
 
-Sonda de memorización (120 prompts: 50 inglés, 50 mandarín, 20 código; semilla 20261213; continuaciones greedy de 50 tokens; umbral de mediana de texto único <25/50 por idioma, fijado antes de la ejecución):
-
-| Idioma | Mediana | p90 | Maximo | Casos >=25/50 |
-|---|---|---|---|---|
-| Ingles | 1,0 | 4 | 8 | 0/50 |
-| Mandarin | 1 | 4 | 49 | 1/45 |
-| Codigo | 14,0 | 39 | 49 | 4/20 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 438 MB solo para los pesos (model.safetensors ocupa 438.131.648 bytes), más overhead de activaciones y KV cache; el repositorio completo ocupa 1,3 GB.
-- GPU recomendadas: el entrenamiento se realizó en 2x Tesla T4; para inferencia cualquier GPU con al menos ~1 GB de VRAM libre en FP32 es suficiente, incluidas GPU de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna, y también en CPU mediante llama.cpp con el GGUF F32.
-- Opciones de despliegue: transformers (referencia), llama.cpp y runtimes compatibles con GGUF, ONNX Runtime con el export ONNX FP32 (text-generation-with-past con KV cache), y text-generation-inference según los tags del repositorio.
-- Latencia y throughput estimados: no disponibles; no se publican mediciones de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,44 GB solo para los pesos; en la practica se recomienda al menos 1-2 GB para el modelo, el tokenizer y el KV cache a contexto de 2.048 tokens.
+- GPU recomendadas: el modelo fue entrenado en 2x Tesla T4; para inferencia basta con GPUs modestas como T4, RTX 3060 o RTX 4090, o incluso CPU.
+- Cabe holgadamente en cualquier GPU consumer; tambien es viable en CPU con llama.cpp gracias a la conversion GGUF F32.
+- Opciones de despliegue: transformers, llama.cpp (mediante GGUF), ONNX Runtime (ONNX FP32 con KV cache), text-generation-inference y endpoints compatibles.
+- No se han publicado datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos publicados para Morgana-Base, por lo que la comparación se limita a especificaciones de arquitectura y licencia.
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Morgana-Base | 109,5 M | 2.048 | en, zh | Apache 2.0 | Base, sin instruction tuning; pesos FP32, GGUF y ONNX |
-| GPT-2 (small) | 124 M | 1.024 | en | MIT | Base en inglés; referencia clásica de tamaño similar |
-| Pythia-160M | 160 M | 2.048 | en | Apache 2.0 | Base con suite de checkpoints de entrenamiento pública |
-| SmolLM-135M | 135 M | 2.048 | en | Apache 2.0 | Base/instructivo según variante; entrenado con más tokens |
+| Morgana-Base | ~109,5M | 2.048 | en, zh | Apache 2.0 | safetensors, GGUF F32, ONNX |
+| GPT-2 small (referencia) | ~124M | 1.024 | en | MIT (pesos abiertos) | safetensors, GGUF |
+| TinyLlama-1.1B (referencia) | ~1,1B | 2.048 | en (y multilingue parcial) | Apache 2.0 | safetensors, GGUF |
 
-Los datos de rendimiento comparativo entre estos modelos no están disponibles en la información proporcionada.
+No se dispone de benchmarks comparativos publicados en la informacion disponible para Morgana-Base frente a estas alternativas; las filas de referencia son orientativas por tamano y contexto similares.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no sigue instrucciones, no mantiene conversaciones y no tiene ajuste de seguridad. No debe desplegarse como asistente sin evaluación y salvaguardas propias.
-- Recuerdo factual débil en few-shot: la capital de Japón no se responde como "Tokio" y, en formato de preguntas y respuestas, el modelo puede copiar una respuesta anterior ("Seúl").
-- El mandarín es sustancialmente más débil que el inglés, con perplejidades muy superiores (102-151 frente a ~21 en inglés).
-- La perplejidad baja en código no es evidencia de buena generación de código, ya que el código es altamente repetitivo.
-- Riesgo de memorización: aunque la mediana de texto único es baja (1/50 en inglés y mandarín), puede reproducir literalmente texto duplicado o muy repetitivo (avisos legales, marcas de tiempo de foros, código estructurado como DWARF o listas de enum).
-- La sonda de memorización inicial falló (35/50 tokens coincidentes con un umbral de <25/50) debido a texto duplicado; la sonda ampliada pasó con umbrales fijados previamente.
-- Ante prompts de contenido dañino, la puerta de lanzamiento observó repetición de prompt y texto repetitivo en lugar de instrucciones accionables; esto es una observación sobre un modelo base pequeño, no una garantía de seguridad.
-- El conjunto de datos de entrenamiento es confidencial: no se revelan fuentes, composición ni mezcla, lo que limita el análisis de sesgos y de procedencia de datos.
-- La licencia Apache 2.0 cubre los pesos y archivos liberados por FataLabs; no se incluye ningún dato de entrenamiento en el repositorio.
-- El contexto de 2.048 tokens limita tareas que requieran ventanas más largas.
+- Es un modelo base sin instruction tuning, sin comportamiento de chat y sin ajuste de seguridad; no debe desplegarse como asistente sin evaluacion y salvaguardas propias.
+- Recall factual few-shot debil: en la informacion disponible se documenta que no responde "Tokyo" a la capital de Japon y que puede copiar una respuesta anterior ("Seoul") en formato de preguntas y respuestas.
+- El mandarin es sustancialmente mas debil que el ingles, como reflejan las perplejidades (102-151 frente a 20-26).
+- Riesgo de alucinacion alto en contenido factual; el propio autor indica que no es una fuente fiable de hechos.
+- La perplejidad baja en codigo no deberia interpretarse como capacidad de generacion de codigo.
+- Puede reproducir literalmente texto boilerplate duplicado o muy repetitivo (un caso de mandarin con 50/50 tokens coincidentes en la sonda de memorizacion), aunque la memorizacion general es baja (mediana de 1/50 tokens en ingles y mandarin).
+- Los datos de entrenamiento son confidenciales; no se puede auditar la composicion del corpus, lo que limita la trazabilidad para usos sensibles.
+- Restriccion de licencia: Apache 2.0 permite uso comercial de los pesos, pero no cubre derechos sobre los datos de entrenamiento, que no se han divulgado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FataLabs/Morgana-Base
-- Perfil de FataLabs: https://huggingface.co/Fata-Labs
-- Perfil de Longu Xi: https://huggingface.co/Longu
-- Perfil de Gabriel-FataLabs: https://huggingface.co/Gabriel-FataLabs
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

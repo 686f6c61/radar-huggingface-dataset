@@ -2,106 +2,113 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-EXL3-4bpw es una cuantizacion de 4 bits por peso (4.0 bpw) del checkpoint oficial Qwen/Qwen3.8-Flash-Next, publicada por el usuario BobClawblaw mediante el cuantizador TensorFold EXL3 v3 con calibracion Full-Hessian. El modelo base es un Mixture of Experts con 48 capas (36 de atencion lineal GDN y 12 de atencion dispersa QSA), 512 expertos enrutados con top-10, `hidden_size=2560`, torre de vision nativa y una tabla PLE FP8 de 20 millones de entradas.
+Qwen3.8-Flash-Next-EXL3-4bpw es una cuantización EXL3 de 4,0 bits por peso (`mul1`, codebook de halves=8) del checkpoint oficial Qwen/Qwen3.8-Flash-Next, publicada por el usuario BobClawblaw dentro de la librería TensorFold. El objetivo declarado es ejecutar el modelo nativamente con una ventana de contexto de 1M (1.048.576) tokens en una única Apple M5 Ultra de 256 GB o 512 GB mediante Metal 4 NAX, combinando backbone en Q8, tabla PLE FP8 mapeada a disco, torre de visión preservada en BF16 y decodificación especulativa DFlash2.
 
-La ficha tiene como objetivo habilitar inferencia nativa con 1M de tokens de contexto (1.048.576) en un unico Apple M5 Ultra de 256 GB mediante Metal 4 NAX, con backbone Q8, PLE FP8 mapeado a disco, soporte de vision y decodificacion especulativa DFlash2. El paquete en disco ocupa aproximadamente 119 GiB: unos 73 GB de pesos para GPU y 51,2 GB de PLE.
+El modelo base es un MoE de 48 capas (36 capas GDN lineales y 12 de atención dispersa QSA) con 512 expertos enrutados y top-10, `hidden_size=2560` y `moe_intermediate_size=640`, además de torre de visión nativa y una tabla PLE FP8 de 20 millones de entradas. La cuantización ocupa aproximadamente 119 GiB en disco (unos 73 GB de pesos de GPU más 51,2 GB de PLE), lo que la sitúa fuera del alcance de GPUs de consumo convencionales y la orienta a estaciones Apple Silicon de gran memoria unificada.
 
-Su relevancia actual reside en que demuestra que un MoE de gran escala puede servirse a contexto de un millon de tokens sobre hardware de consumo profesional (Apple Silicon), con resultados verificados de recuperacion de agujas multiples (12/12) y decodificacion especulativa con aceleracion de 1,80x.
+Su relevancia radica en que demuestra una ruta viable para servir un MoE multimodal de gran tamaño con contexto de un millón de tokens en hardware de escritorio de Apple, con resultados verificados por el autor (NIAH 12/12, GSM8K-50 49/50, MMLU 51/57) y una ganancia de 1,91x en throughput gracias a la decodificación especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido: 36 capas GDN (atencion lineal) + 12 capas QSA (atencion dispersa) |
-| Parametros totales | no disponible (el recuento del repo no esta verificado; no se infiere tamano) |
-| Parametros activos | no disponible (top-10 sobre 512 expertos enrutados) |
-| Longitud de contexto | 1.048.576 tokens (configurado; nativo 262.144 ampliado) |
-| Tipos de cuantizacion | EXL3 4.0 bpw (`mul1`, `halves=8`) para expertos; backbone BF16/Q8; PLE FP8 |
+| Arquitectura | MoE híbrido del base Qwen3.8-Flash-Next: 48 capas (36 GDN lineales + 12 QSA de atención dispersa), 512 expertos enrutados, top-10; torre de visión nativa; cabeza MTP |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado y el autor advierte de no inferir tamaño a partir de él) |
+| Parametros activos | no disponible (top-10 de 512 expertos enrutados; cifra exacta no publicada) |
+| Longitud de contexto | 1.048.576 tokens configurados (`max_position_embeddings`, ampliado desde 262.144); RoPE nativo con `rope_theta=10.000.000` y `partial_rotary_factor=0,25` |
+| Tipos de cuantizacion | EXL3 4,0 bpw (`mul1`, `halves=8`) en expertos enrutados; backbone Q8/BF16; PLE en FP8; torre de visión y cabeza MTP en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como `other`) |
-| Formato de pesos | safetensors (libreria `tensorfold`) |
+| Licencia | qwen-community-1.0 (`license: other`) |
+| Formato de pesos | safetensors (librería `tensorfold`; ficheros `experts-L00..L47`, `backbone-bf16-01/02`, `mtp-bf16`, `vision-bf16`, `ple-fp8-01..08`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina 36 capas de atencion lineal GDN con 12 capas de atencion dispersa QSA, con 512 expertos enrutados y top-10, `hidden_size=2560` y `moe_intermediate_size=640`. Incluye una torre de vision nativa y una tabla PLE (probablemente embedding posicional o de contexto extendido) en FP8 con 20 millones de entradas. La configuracion de contexto se amplia a 1.048.576 tokens mediante `max_position_embeddings`, manteniendo la geometria RoPE nativa (`rope_theta=10.000.000`, `partial_rotary_factor=0.25`, `rope_type="default"`) sin YaRN, lo que segun el autor generaliza limpiamente hasta 1M.
+La cuantización actúa sobre los expertos enrutados del MoE (`experts-L00..L47.safetensors`), aplicando EXL3 a 4,0 bpw con calibración Full-Hessian mediante el cuantizador TensorFold EXL3 v3 y las opciones `--exact`, `--per-group-g`, `--intra-tile-weights`, `--block-actorder`, `--swiglu-balance`, `--adaptive-eb`, `--lam-gu-eye 0,02` y `--dn-suh-alpha 0,10`, con calibración mixta 48x1024. El backbone, la cabeza MTP y la torre de visión se conservan verbatim en BF16, mientras que la tabla PLE (20 millones de entradas) se mantiene en FP8 (51,2 GB) y se mapea a disco, calentándose en la caché de páginas de macOS al arranque.
 
-La cuantizacion se realizo con TensorFold EXL3 v3 en modo Full-Hessian, con calibracion mixta 48x1024 y parametros como `--exact`, `--per-group-g`, `--intra-tile-weights`, `--block-actorder`, `--swiglu-balance`, `--adaptive-eb`, `--lam-gu-eye 0.02` y `--dn-suh-alpha 0.10`. Se preservan en BF16 el backbone, la cabeza MTP y la torre de vision; el PLE se mantiene en FP8 y se mapea a disco con precalentamiento en la cache de paginas de macOS. Se recomienda el drafter `incoai/Qwen3.8-Flash-Next-DFlash2` para decodificacion especulativa. No se dispone de datos sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO).
+El modelo base combina capas GDN (atención lineal) con 12 capas de atención dispersa QSA, lo que reduce el coste de atención a contextos muy largos. El autor indica que la geometría RoPE nativa generaliza a 1M sin YaRN, verificado con 12/12 de recuperación multi-profundidad en NIAH de 3 agujas a 358k, 418k, 611k y 997k tokens. El motor es TensorFold (`cantkow/TensorFold`, rama `feat/qwen38-exl3-metal4-main`), con kernels EXL3 `m8` fusionados para Metal 4 NAX y el modo opcional `TF_QWEN4_METAL4_KERNELS=1`. No se detallan los datos de entrenamiento del modelo base ni si hubo RLHF o DPO en esta información.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo thinking activable y desactivable (`--no-thinking`).
-- Codigo y matematicas: verificado con GSM8K-50 (98,0%) y MMLU de 57 materias (86,0%).
-- Vision nativa: comprobacion de 6 casos (6/6) y soporte de PDF en linea mediante `--vision-pdf`.
-- Tool calling y function calling: 5/5 en pruebas de herramientas.
-- Agentes multi-paso: 4/4 en Hermes agentic con 90,2% de acierto en cache caliente.
-- Salida estructurada: 18/18 en pruebas de structured output.
-- Contexto largo: recuperacion multi-aguja 12/12 a 358k, 418k, 611k y 997k tokens.
-- Decodificacion especulativa con DFlash2 (1,80x de aceleracion, hasta 2,05x en salida estructurada).
+- Generación de texto y razonamiento en modo thinking activado y desactivado (la model card reporta 10/10 en ambos modos en su prueba de lógica de 10 preguntas).
+- Razonamiento matemático: GSM8K-50 con 49/50 aciertos en modo sin thinking.
+- Conocimiento general multidisciplinar: MMLU (57 asignaturas) con 51/57.
+- Capacidades de visión nativa mediante torre de visión preservada en BF16 (6/6 en la comprobación de visión del autor).
+- Salida estructurada y validación por regex (18/18 en las pruebas reportadas, con rechazo 400 ante regex inválida).
+- Tool calling / function calling (5/5 en las pruebas del autor).
+- Flujos agénticos multi-paso tipo Hermes (4/4, con caché caliente del 90,2%).
+- Decodificación especulativa mediante el drafter DFlash2 (`incoai/Qwen3.8-Flash-Next-DFlash2`), con paridad greedy exacta en 4/4 casos.
+- Generación de código y artefactos interactivos (WebGL2, escenas 3D, partículas GPU) verificada en la model card; también trazas de código a hasta 177,4 tok/s.
+- Procesamiento de documentos largos (NIAH, RULER y PDF citados en el dossier de 256 GB).
 
 ## Casos de uso
 
-- Analisis de documentos extensos: el modelo mantiene 1M de tokens de contexto con recall verificado al 100% en NIAH, adecuado para revision de contratos, expedientes o bases de codigo completas en una sola pasada.
-- Asistente de codigo en produccion: soporta tool calling, salida estructurada y agentes multi-paso, integrable en pipelines de CI/CD para revision y generacion de parches.
-- Atencion al cliente multi-turno: con cache de prompt de 12 GiB y TTFT de 0,099-0,155 s en conversaciones de 48k tokens, permite dialogos largos con baja latencia.
-- Procesamiento de PDF e imagenes: la torre de vision y `--vision-pdf` habilitan extraccion y razonamiento sobre documentos escaneados sin pipeline externo.
-- Razonamiento matematico y analitico: GSM8K-50 al 98,0% con thinking desactivado, util para calculo asistido y verificacion de resultados.
-- Despliegue local en Apple Silicon: pensado para servir en un unico M5 Ultra de 256 GB con Metal 4, evitando costes de GPU en la nube para cargas de contexto largo.
-- Resumen y recuperacion sobre corpus masivos: RULER a 1M con 183 tok/s en codigo y 120 tok/s en prosa, viable para indexacion y QA sobre grandes volumenes.
+- Análisis de corpus documentales extensos: con 1.048.576 tokens de contexto y 12/12 en NIAH multi-aguja hasta 997k tokens, el modelo permite cargar libros completos, expedientes o bases de código enteras en una sola pasada sin recuperación externa.
+- Asistente de código en estación local: la torre de visión y el modo thinking permiten revisar capturas de interfaces, diagramas y ficheros de código en una máquina Apple Silicon de 256 GB sin enviar datos a la nube.
+- Agentes con herramientas en local: el soporte de tool calling (5/5) y de flujos Hermes (4/4) lo hace adecuado para orquestar llamadas a APIs internas, ejecutar consultas y encadenar pasos con estado intermedio.
+- Generación de salida estructurada fiable: los 18/18 en validación por regex con rechazo 400 ante patrones inválidos permiten integrarlo en pipelines que exigen JSON conforme a esquema.
+- Generación de escenas y demostraciones WebGL2/3D: la model card documenta suites completas de demos interactivas (agujero negro relativista, catedral fractal, partículas curl) generadas y reparadas por el propio modelo a 247-272 tok/s.
+- Resolución de problemas matemáticos y de lógica: GSM8K-50 en 49/50 y la prueba de lógica de 10 preguntas en 10/10 lo hacen utilizable como tutor o verificador en entornos educativos o de análisis financiero local.
+- Evaluación de modelos y benchmarking interno: el dossier de telemetría y las recetas publicadas permiten reproducir las pruebas en una M5 Ultra propia como referencia comparativa.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados por el autor en 1x Apple M5 Ultra de 256 GB, contexto 1.048.576, DFlash2 activo, TensorFold 1.4.4:
+Resultados verificados por el autor en 1x Apple M5 Ultra de 512 GB, contexto 1.048.576, DFlash2 activado, TensorFold `7089c04f` + `f6564d4f` / `1dae9bc7`:
 
 | Prueba | Resultado |
 |---|---|
-| Logic Gate 10 preguntas (thinking off / on) | 10/10 (100%) / 10/10 (100%) |
-| GSM8K-50 (thinking off) | 49/50 (98,0%), 156,7 tok/s |
-| MMLU 57 materias (thinking off) | 49/57 (86,0%), 121,5 tok/s |
-| Decodificacion especulativa (DFlash2 vs plano) | 138,5 vs 77,0 tok/s (1,80x), hasta 158,3 tok/s (2,05x) |
-| Vision (6 casos) + PDF en linea | 6/6 (100%), 74,6 tok/s; PDF 1 pagina PASS en 2,42 s |
-| Structured output / tools / Hermes agentic | 18/18 / 5/5 / 4/4 |
-| Prefill en frio (4,4K / 17,5K / 35,0K) | 3.259,9 / 3.078,5 / 2.969,2 tok/s |
-| RULER c=1 a 1M (codigo / lista / estructurado / prosa) | 183,0 / 169,1 / 145,6 / 120,2 tok/s |
-| NIAH multi-aguja (358k-997k) | 12/12 (100%) |
-| Multi-turno 48k cacheado | TTFT 0,099-0,155 s, 112-206,7 tok/s |
+| Prueba de lógica de 10 preguntas (thinking off / on) | 10/10 (100,0%) a 145,6 tok/s (hasta 177,4 tok/s en trazas de código) / 10/10 (100,0%) a 123,7 tok/s, 0 cortes, 0 fugas |
+| GSM8K-50 (thinking off) | 49/50 (98,0%) a 143,8 tok/s, 0 cortes |
+| MMLU (57 asignaturas, thinking off) | 51/57 (89,5%) a 117,7 tok/s |
+| Decodificación especulativa DFlash2 vs plana | 142,1 vs 74,4 tok/s (1,91x); hasta 164,7 tok/s estructurado (2,21x); 4/4 paridad greedy EXACTA, 3,41 tok/ronda, 57% de aceptación, 24,0 ms/ronda |
+| Visión (6 casos) | 6/6 (100,0%) a 60,7 tok/s, 0 errores |
+| Salida estructurada / herramientas / Hermes agéntico | 18/18 estructuradas (12/12 con drafting == plano), 5/5 herramientas, 4/4 Hermes (caché caliente 90,2%, 12,9 s) |
+| Prefill en frío (4,4K / 17,5K / 35,0K) | 2.714,6 / 2.895,4 / 2.865,2 tok/s (1,62 s / 6,06 s / 12,20 s) |
+
+Demos WebGL2 en la misma máquina: agujero negro relativista 2/2 renderizados a 252,3 tok/s; catedral fractal infinita 2/2 a 272,6 tok/s; 100K partículas curl GPU 2/2 a 247,3 tok/s; Chrome & Glass Kinetics 1/2 limpio (thinking pasa a la primera).
 
 ## Requisitos de hardware
 
-- VRAM/espacio en disco: aproximadamente 119 GiB en total; unos 73 GB de pesos para GPU y 51,2 GB de PLE FP8 mapeado a disco.
-- GPU recomendadas: Apple M5 Ultra de 256 GB (configuracion de referencia verificada). No se documentan resultados en A100, H100 ni RTX 4090.
-- Consumer GPU: no cabe en GPUs de consumo convencionales por el tamano total del paquete; el diseno apunta a Apple Silicon de gama alta.
-- Opciones de despliegue: motor TensorFold (`tensorfold-native serve`) con Metal 4 y variables `TF_METAL4=1`, `TF_QWEN4_METAL4_KERNELS=1`, `TF_QWEN4_Q8_BACKBONE=1`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT de 0,06-0,17 s a 1M en RULER; decodificacion de 77-206,7 tok/s segun carga y modo; prefill de 2.969-3.259 tok/s.
+- Memoria: aproximadamente 119 GiB en disco (~73 GB de pesos de GPU más 51,2 GB de PLE mapeado a disco). La model card indica explícitamente una única Apple M5 Ultra de 256 GB o 512 GB.
+- GPU recomendadas: Apple M5 Ultra de 256 GB o 512 GB con Metal 4 NAX. No hay soporte documentado para A100, H100 ni RTX 4090 en esta información.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en GPUs con menos de unos 125 GB de memoria unificada o VRAM; la vía prevista es memoria unificada de Apple Silicon.
+- Despliegue: motor TensorFold (`cantkow/TensorFold`, rama `feat/qwen38-exl3-metal4-main`) con `TF_QWEN4_METAL4_KERNELS=1` opcional; drafter recomendado `incoai/Qwen3.8-Flash-Next-DFlash2`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Rendimiento: prefill entre 2.714 y 2.895 tok/s en contextos de 4,4K a 35K; decodificación de 117,7 a 272,6 tok/s según modo y tarea; con DFlash2, 142,1 tok/s frente a 74,4 tok/s en modo plano.
+- Arranque: la PLE FP8 se calienta a la caché de páginas de macOS al inicio, lo que implica cierta latencia inicial no cuantificada en esta ficha.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-EXL3-4bpw | no disponible (MoE 512 expertos, top-10) | 1.048.576 | GSM8K 98%, MMLU 86%, NIAH 12/12 | qwen-community-1.0 | Hugging Face (63 descargas) |
-| Qwen/Qwen3.8-Flash-Next (base) | no disponible | 262.144 nativo | no disponible | qwen-community-1.0 | Hugging Face |
-| incoai/Qwen3.8-Flash-Next-DFlash2 | drafter | no disponible | no disponible | no disponible | Hugging Face |
+No se dispone de datos de benchmarks de alternativas en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A continuación se contrastan los aspectos documentados frente a las alternativas evidentes:
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada.
+| Modelo | Cuantización | Contexto | Hardware objetivo | Licencia | Datos |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-EXL3-4bpw | EXL3 4,0 bpw, backbone Q8, PLE FP8 | 1.048.576 | Apple M5 Ultra 256/512 GB | qwen-community-1.0 | 10/10 lógica, 49/50 GSM8K-50, 51/57 MMLU |
+| Qwen/Qwen3.8-Flash-Next (original) | BF16/FP8 sin cuantizar | 262.144 nativo | Estaciones de gran memoria | qwen-community-1.0 | no disponible en esta ficha |
+| Qwen3.8-Flash-Next (otras cuantizaciones) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; los benchmarks publicados son de opcion multiple y matematicas, no de generacion abierta.
-- Idiomas soportados: no disponibles; no se confirma cobertura multilingue.
-- Licencia: qwen-community-1.0 (etiquetada como `other`); es necesario revisar los terminos del archivo LICENSE antes de uso comercial.
-- Restricciones de despliegue: el modelo depende de TensorFold y Metal 4; no hay soporte documentado para vLLM, llama.cpp u otros motores, lo que limita la portabilidad.
-- El recuento de parametros del repo no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
-- La decodificacion especulativa requiere el drafter DFlash2 y solo se ha verificado en Apple M5 Ultra.
-- El PLE FP8 mapeado a disco exige precalentamiento en cache de paginas; sin el, el rendimiento puede degradarse.
-- La cuantizacion a 4 bpw introduce perdida de precision; los resultados publicados son del autor y no han sido replicados de forma independiente.
+- La cuantización EXL3 a 4,0 bpw de los expertos introduce pérdida de precisión; los benchmarks reportados son de una configuración concreta (M5 Ultra 512 GB, contexto 1M, DFlash2 activado) y no garantizan el mismo rendimiento en otros entornos.
+- El recuento de parámetros del repositorio no está verificado y la propia información advierte de no inferir tamaño de pesos ni VRAM a partir de él.
+- Los resultados de benchmarks los publica el autor de la cuantización, no el equipo de Qwen; los datos NIAH, RULER y PDF corresponden a dossiers de telemetría externos (recipes.c21r.com) y no a una evaluación independiente.
+- Licencia `qwen-community-1.0` con `license: other`: es necesario revisar el enlace LICENSE antes de cualquier uso comercial o redistribución.
+- No se especifican idiomas soportados; la evaluación se centra en inglés.
+- No hay información sobre sesgos, tasas de alucinación ni comportamiento en contextos por debajo de 1M.
+- La dependencia de PLE mapeado a disco y de kernels Metal 4 NAX limita el despliegue a macOS con Apple Silicon; no hay ruta documentada para GPUs NVIDIA o AMD.
+- No aparecen pruebas de herramientas de seguridad ni de estabilidad bajo carga sostenida, ni datos de latencia de arranque tras cargar 51,2 GB de PLE.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BobClawblaw/Qwen3.8-Flash-Next-EXL3-4bpw
+- Modelo en Hugging Face: https://huggingface.co/BobClawblaw/Qwen3.8-Flash-Next-EXL3-4bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Drafter recomendado: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
-- Repositorio de receta y evidencia: https://github.com/BobClawblaw/qwen38-flashnext-exl3-4bpw-m5-ultra
-- Motor TensorFold: https://github.com/BobClawblaw/TensorFold/tree/feat/qwen38-exl3-metal4-decode
-- Dossier de telemetria: https://recipes.c21r.com/target/qwen38-flashnext-exl3-4bpw-v3-m5/20261217-083919-logic/
-- Logic Gate: https://recipes.c21r.com/logic/qwen38-flashnext-exl3-4bpw-v3-m5/
-- Mirror de recetas: https://recipes.c21r.com/recipe/qwen38-flashnext-exl3-4bpw-m5-ultra/
+- Drafter DFlash2: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
+- Motor TensorFold: https://github.com/cantkow/TensorFold/tree/feat/qwen38-exl3-metal4-main
+- Mirror de TensorFold: https://recipes.c21r.com/BobClawblaw/TensorFold/
+- Dossier 512 GB M5 Ultra: https://recipes.c21r.com/target/qwen38-flashnext-exl3-4bpw-v3-m5-ultra-512/
+- Logic Run 512 GB: https://recipes.c21r.com/target/qwen38-flashnext-exl3-4bpw-v3-m5-ultra-512/20270101-050249-logic/
+- Logic Gate 512 GB: https://recipes.c21r.com/logic/qwen38-flashnext-exl3-4bpw-v3-m5-ultra-512/
+- Dossier 256 GB M5 Ultra: https://recipes.c21r.com/target/qwen38-flashnext-exl3-4bpw-v3-m5/20261217-083919-logic/
+- Logic Gate 256 GB: https://recipes.c21r.com/logic/qwen38-flashnext-exl3-4bpw-v3-m5/
+- Receta y scripts: https://recipes.c21r.com/recipe/qwen38-flashnext-exl3-4bpw-m5-ultra/
+- Demo agujero negro relativista: https://recipes.c21r.com/demos/qwen38-flashnext-exl3-4bpw-v3-m5-ultra-512/black-hole-lensing.scene.html
+- Demo catedral fractal: https://recipes.c21r.com/demos/qwen38-flashnext-exl3-4bpw-v3-m5-ultra-512/fractal-golden-cathedral.scene.html
+- Demo partículas curl: https://recipes.c21r.com/demos/qwen38-flashnext-exl3-4bpw-v3-m5-ultra-512/gpu-curl-particles.scene.html

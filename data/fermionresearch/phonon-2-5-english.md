@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Phonon-2.5 English es un modelo de reconocimiento automático del habla (ASR) para inglés desarrollado por FermionResearch, derivado por cuantización del modelo NVIDIA Parakeet TDT 0.6B v3. Se distribuye como un artefacto de 157,6 MB que integra pesos de baja precisión y un motor de inferencia propio, de modo que el mismo fichero se ejecuta tanto en GPU de Apple Silicon mediante MLX como en CPU de Linux (x86-64 y Arm) y Windows, sin necesidad de GPU dedicada.
+Phonon-2.5-English es un modelo de reconocimiento automatico del habla (ASR) en ingles, desarrollado por FermionResearch, que cuantiza el modelo nvidia/parakeet-tdt-0.6b-v3 de NVIDIA para ejecutarse en dispositivos con recursos limitados. Su principal valor es el tamano: un unico archivo de 157,6 MB que corre tanto en Apple silicon (via MLX) como en CPU de Linux, Windows e Intel Mac, sin necesidad de GPU.
 
-El modelo resuelve el problema del despliegue de ASR de calidad en entornos sin acelerador: frente a los 2.508 MB del Parakeet TDT 0.6B v3 original, Phonon-2.5 English reduce el peso en más de un orden de magnitud manteniendo un error de palabra medio del 4,82 % en los siete conjuntos en inglés del Open ASR Leaderboard, mejor que el 4,94 % de Underdog Bark 3.0 y el 5,21 % de Phonon-2. Es relevante ahora porque cubre la demanda de transcripción en local (dictado, subtitulado, búsqueda y cumplimiento normativo) con una licencia permisiva CC-BY-4.0 y una interfaz compatible con OpenAI.
+El modelo esta disenado para cargas de trabajo que solo requieren texto en ingles, como dictado, subtitulado, cumplimiento normativo y pipelines de busqueda. Segun los datos del autor, promedia un 4,82 % de tasa de errores de palabra (WER) en los siete conjuntos de ingles del Open ASR Leaderboard, frente al 5,21 % de Phonon-2 y el 4,94 % de Underdog Bark 3.0, y queda cerca del Parakeet TDT 0.6B v3 original (4,96 %), que ocupa 2.508 MB.
 
-La arquitectura subyacente es la del modelo base: un sistema TDT (Token-and-Duration Transducer) con 0,6 mil millones de parámetros, adaptado a inferencia de baja precisión. La model card no detalla la longitud de contexto en tokens ni el número de capas del codificador; esos datos figuran como no disponibles en esta ficha.
+Se apoya en la arquitectura TDT de Parakeet (transducer con decodificacion de cinco valores) heredada del modelo base, con el tokenizador y las convenciones de salida originales (puntuacion, mayusculas, numerales). La cuantizacion de bajo bit ("low-bit") es la innovacion central: reduce el tamano del modelo mas de 15 veces respecto al base manteniendo un WER competitivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TDT (Token-and-Duration Transducer) heredada de NVIDIA Parakeet TDT 0.6B v3; pesos de baja precisión ejecutados con MLX (Apple Silicon) o motor CPU propio |
-| Parametros totales | 0,6 mil millones (modelo base); el artefacto distribuido pesa 157,6 MB |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos de baja precisión (low-bit); el número exacto de bits no se especifica en la información disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | CC-BY-4.0 (pesos); el código de la CLI y del repositorio es Apache 2.0 |
-| Formato de pesos | no disponible (empaquetado propio en el repositorio de 0,3 GB; no se indica safetensors ni GGUF) |
+| Arquitectura | Parakeet TDT (transducer con decodificacion de cinco valores, heredada del modelo base) |
+| Parametros totales | 0,6B (modelo base; el conteo exacto tras cuantizacion no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Bajo bit ("low-bit"); esquema exacto no disponible |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | MLX (biblioteca `mlx`); archivo unico de 157,6 MB |
 
 ## Arquitectura y entrenamiento
 
-Phonon-2.5 English no entrena un modelo desde cero: es una cuantización del checkpoint NVIDIA Parakeet TDT 0.6B v3, un transducer TDT que combina un codificador acústico con un predictor y un decodificador conjunto que emite simultáneamente tokens y duraciones. La model card indica que el tokenizador y las convenciones de salida (puntuación, uso de mayúsculas y numerales) son los del original, y que el fichero `NOTICE` del repositorio documenta los cambios introducidos por FermionResearch.
+Phonon-2.5-English es una cuantizacion de bajo bit de nvidia/parakeet-tdt-0.6b-v3, un modelo ASR de la familia Parakeet de NVIDIA que usa una arquitectura TDT (transducer) con decodificacion de cinco valores. El modelo base tiene 0,6B parametros y se distribuye originalmente en ~2.508 MB; Phonon-2.5-English lo reduce a 157,6 MB manteniendo el tokenizador y las convenciones de salida del original (puntuacion, mayusculas, numerales).
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset, ni si hubo ajuste fino adicional, RLHF o DPO; tampoco se describen innovaciones de decodificación más allá de la propia formulación TDT. La innovación práctica del lanzamiento es el empaquetado: un único artefacto de 157,6 MB con motor de inferencia multiplataforma, decodificación con marcas de tiempo por palabra y un servidor compatible con el endpoint `/v1/audio/transcriptions` de OpenAI.
+No se ha publicado informacion sobre el proceso de cuantizacion en detalle (datos de calibracion, algoritmo, numero de bits), ni sobre datos de entrenamiento adicional, RLHF o ajuste fino. El autor indica que el modelo se evaluo con el codigo del Open ASR Leaderboard sobre los conjuntos de test completos, con Earnings-22 en su version chunked, y que el archivo `NOTICE` del repositorio lista los cambios respecto al original.
 
 ## Capacidades
 
-- Transcripción de voz a texto en inglés con puntuación, uso de mayúsculas y numerales según las convenciones del modelo base.
-- Salida con marcas de tiempo por palabra (inicio y fin) mediante la opción `--json` de la CLI.
-- Inferencia en GPU de Apple Silicon a través de MLX y en CPU de Linux (x86-64 y Arm) y Windows con el mismo fichero.
-- Servidor HTTP local compatible con la API de transcripciones de OpenAI (`fermion serve phonon-2.5-en --port 8010`).
-- Ejecución en local sin conexión ni GPU dedicada, adecuada para flujos con requisitos de privacidad.
-- No soporta tool calling, razonamiento multi-paso, visión, audio de entrada distinto de voz ni modo de pensamiento: es un modelo puramente ASR.
-- Capacidad multilingüe limitada al inglés; para 25 idiomas el autor remite a Phonon-2.5.
+- Reconocimiento automatico del habla en ingles (transcripcion de audio a texto).
+- Generacion de transcripciones con puntuacion, mayusculas y numerales segun las convenciones del modelo base.
+- Salida JSON con marcas de tiempo de inicio y fin por palabra (`--json`).
+- Servidor compatible con la API de OpenAI (`/v1/audio/transcriptions`) mediante `fermion serve`.
+- Ejecucion en Apple silicon via MLX (GPU) y en CPU de Linux, Windows e Intel Mac via PyTorch/transformers.
+- No se indican capacidades de vision, audio u otras modalidades; es exclusivamente ASR.
 
 ## Casos de uso
 
-- Dictado en local para desarrolladores y profesionales: la CLI `fermion transcribe phonon-2.5-en recording.wav` procesa audio en el propio portátil con Apple Silicon o CPU, sin enviar grabaciones a servicios externos, lo que encaja en entornos con datos sensibles.
-- Subtitulado y transcripción con sincronización: la salida `--json` con tiempos de inicio y fin por palabra permite generar subtítulos alineados para vídeo corporativo, formación interna o archivos de reuniones.
-- Servicio de transcripción interno: `fermion serve` expone un endpoint compatible con OpenAI, de modo que aplicaciones ya integradas con la API de Whisper pueden apuntar a la instancia local cambiando la URL base.
-- Búsqueda y recuperación sobre archivos de audio: al transcribir en lote reuniones, llamadas o pódcasts en inglés, el texto resultante alimenta índices de búsqueda sin coste por minuto de API.
-- Cumplimiento y auditoría: en sectores regulados donde el audio no puede salir de la infraestructura propia, el modelo se ejecuta en CPU estándar de servidores Linux, lo que simplifica la justificación del tratamiento de datos.
-- Herramientas de accesibilidad: transcripción en tiempo casi real de clases, charlas o vídeos en inglés en equipos de sobremesa sin GPU, con un artefacto de 157,6 MB que se distribuye junto a la aplicación.
-- Prototipado rápido de pipelines ASR: su reducido tamaño permite incluir el modelo en imágenes de contenedor o entornos de CI para pruebas de regresión de transcripción sin aprovisionar GPUs.
+- Dictado en ingles en dispositivos Apple silicon: el modelo corre en GPU via MLX con 157,6 MB de descarga, lo que permite transcripcion local de reuniones o notas de voz sin conexion a la nube.
+- Subtitulado y generacion de captions: la salida JSON con marcas de tiempo por palabra (`--json`) facilita la creacion de subtitulos sincronizados para videos o retransmisiones en ingles.
+- Pipelines de cumplimiento normativo: para workloads que exigen transcripcion exclusivamente en ingles (grabaciones de atencion al cliente, llamadas reguladas), un modelo solo-ingles reduce el riesgo de mezcla de idiomas y facilita la auditoria.
+- Busqueda sobre audio: transcripcion previa de archivos de audio en ingles para indexar y buscar por texto en repositorios de llamadas, podcasts o reuniones.
+- Despliegue en CPU sin GPU: el modelo funciona en Linux, Windows e Intel Mac con el extra `[speech]` de PyTorch, adecuado para servidores sin acelerador o entornos de escritorio.
+- Servicio de transcripcion compatible con OpenAI: `fermion serve phonon-2.5-en --port 8010` expone un endpoint `/v1/audio/transcriptions`, lo que permite sustituir llamadas a la API de OpenAI en aplicaciones existentes.
+- Transcripcion en el borde (on-device): con 157,6 MB cabe en dispositivos de almacenamiento y memoria reducidos, util para aplicaciones moviles o embebidas que procesan audio localmente.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de palabra (WER, %, menor es mejor) en los siete conjuntos en inglés del Open ASR Leaderboard, según la model card:
+Word error rate (%), menor es mejor; los datos provienen de la model card del autor.
 
 | Modelo | Descarga | LS clean | LS other | AMI | Earnings-22 | GigaSpeech | SPGISpeech | VoxPopuli | Media |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| Phonon-2.5 English | 157,6 MB | 1,64 | 3,56 | 8,76 | 6,22 | 7,99 | 3,31 | 2,28 | 4,82 |
-| Phonon-2.5 (25 idiomas) | 156,2 MB | 1,60 | 3,41 | 9,12 | 6,72 | 8,04 | 3,31 | 3,23 | 5,06 |
+| **Phonon-2.5 English** | **157,6 MB** | 1,64 | 3,56 | 8,76 | 6,22 | 7,99 | **3,31** | 2,28 | **4,82** |
+| Phonon-2.5 (25 idiomas) | 156,2 MB | 1,60 | 3,41 | 9,12 | 6,72 | 8,04 | **3,31** | 3,23 | 5,06 |
 | Phonon-2 | 158 MB | 1,72 | 3,92 | 9,37 | 6,96 | 8,35 | 3,70 | 2,46 | 5,21 |
-| Underdog Bark 3.0 | 163 MB | 1,89 | 4,08 | 7,82 | 7,05 | 7,95 | 3,72 | 2,05 | 4,94 |
-| Parakeet TDT 0.6B v3 | 2.508 MB | 1,52 | 3,13 | 9,42 | 5,85 | 7,99 | 3,63 | 3,19 | 4,96 |
+| Underdog Bark 3.0 | 163 MB | 1,89 | 4,08 | **7,82** | 7,05 | **7,95** | 3,72 | **2,05** | 4,94 |
+| Parakeet TDT 0.6B v3 | 2.508 MB | **1,52** | **3,13** | 9,42 | **5,85** | 7,99 | 3,63 | 3,19 | 4,96 |
 | Parakeet Redux | 178 MB | 1,94 | 4,35 | 9,16 | 7,90 | 8,62 | 4,01 | 3,87 | 5,69 |
 
-Nota de la model card: la fila de Parakeet TDT 0.6B v3 es la publicada por el Open ASR Leaderboard; el resto se puntuó con su código sobre los conjuntos de test completos, con Earnings-22 como conjunto fragmentado del leaderboard, y la fila de Phonon-2 es la publicada en su lanzamiento. No se han publicado datos de latencia ni de throughput en la información disponible.
+Nota del autor: la fila de Parakeet TDT 0.6B v3 es la publicada en el Open ASR Leaderboard; el resto se puntuo con el codigo de dicho leaderboard sobre los conjuntos de test completos, con Earnings-22 en su version chunked. La fila de Phonon-2 es la publicada en su lanzamiento.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el caso CPU; en Apple Silicon la inferencia se ejecuta en la GPU unificada a través de MLX. El artefacto de 157,6 MB es el límite inferior práctico del consumo de memoria de pesos.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU de Linux (x86-64 y Arm) y Windows, y en GPU de Apple Silicon vía MLX.
-- GPU de consumo: no se documenta soporte de CUDA ni de GPUs NVIDIA o AMD; la ruta acelerada indicada es exclusivamente Apple Silicon.
-- Despliegue: paquete `fermion-research` (Python 3.10 o superior), CLI `fermion transcribe` y servidor `fermion serve` con endpoint compatible con OpenAI. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en Apple silicon: ejecucion en GPU via MLX con el extra `[mlx]`; el archivo pesa 157,6 MB, por lo que cabe en cualquier Mac con chip de la serie M.
+- Inferencia en CPU: soporte en Linux (x86-64 y Arm), Windows e Intel Mac con el extra `[speech]` (PyTorch y transformers); no requiere GPU.
+- VRAM estimada: no disponible de forma explicita; por el tamano del archivo (157,6 MB) el consumo de memoria debe ser del orden de cientos de MB, pero el autor no publica cifras.
+- GPU recomendadas: no aplica; el modelo esta disenado para ejecucion on-device sin GPU, y en Apple silicon usa la GPU integrada via MLX.
+- Opciones de despliegue: paquete `fermion-research` con CLI (`fermion transcribe`) y servidor compatible con OpenAI (`fermion serve`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | WER medio (7 sets EN) | Licencia | Tamaño | Ejecución |
-|---|---|---|---|---|---|---|
-| Phonon-2.5 English | 0,6 B (cuantizado) | inglés | 4,82 % | CC-BY-4.0 | 157,6 MB | Apple Silicon (MLX) y CPU Linux/Windows |
-| Phonon-2.5 | 0,6 B (cuantizado) | 25 idiomas | 5,06 % | CC-BY-4.0 | 156,2 MB | Apple Silicon (MLX) y CPU Linux/Windows |
-| Underdog Bark 3.0 | no disponible | no disponible | 4,94 % | no disponible | 163 MB | no disponible |
-| Parakeet TDT 0.6B v3 | 0,6 B | multilingüe (v3) | 4,96 % | no disponible en la información | 2.508 MB | requiere acelerador; no detallado |
+| Modelo | Parametros / tamano | Idiomas | WER medio (7 sets EN) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Phonon-2.5 English | 157,6 MB | Ingles | 4,82 % | CC-BY-4.0 | HF (mlx) |
+| Phonon-2.5 | 156,2 MB | 25 idiomas | 5,06 % | No disponible en la informacion | HF |
+| Phonon-2 | 158 MB | Ingles (segun la comparativa) | 5,21 % | No disponible en la informacion | HF |
+| Underdog Bark 3.0 | 163 MB | No disponible | 4,94 % | No disponible en la informacion | No disponible |
+| Parakeet TDT 0.6B v3 | 0,6B / 2.508 MB | Multilingue (segun el base) | 4,96 % | CC-BY-4.0 (heredada) | HF (NVIDIA) |
 
-Phonon-2.5 English mejora a Phonon-2 en los siete conjuntos y queda por delante de Underdog Bark 3.0 en media, aunque este último es mejor en AMI, GigaSpeech y VoxPopuli. Frente al Parakeet original, la media es ligeramente mejor (4,82 % frente a 4,96 %), con peor resultado en LS clean, LS other y Earnings-22, a cambio de un artefacto 16 veces menor y ejecución en CPU.
+Phonon-2.5 English mejora a Phonon-2 en los siete conjuntos y supera a Underdog Bark 3.0 en media (4,82 % frente a 4,94 %), aunque Underdog Bark 3.0 es mejor en AMI y VoxPopuli y Phonon-2.5 English es mejor en SPGISpeech, LS clean y LS other. Frente al Parakeet TDT 0.6B v3 original, el WER medio es ligeramente mejor (4,82 % frente a 4,96 %), con un tamano 15,9 veces menor (157,6 MB frente a 2.508 MB).
 
 ## Limitaciones y advertencias
 
-- Solo reconoce inglés; el audio en otros idiomas no está soportado y debe usarse Phonon-2.5 para 25 idiomas.
-- Al ser una cuantización del Parakeet TDT 0.6B v3, hereda sus sesgos acústicos y léxicos; la model card no documenta evaluaciones de sesgo por acento, género o edad.
-- Riesgo de alucinación en audio con ruido, solapamiento de hablantes o silencios largos, habitual en modelos transducer; no se publican tasas de error en esos escenarios.
-- El WER sube de forma notable en dominios conversacionales: 8,76 % en AMI y 6,22 % en Earnings-22, frente a 1,64 % en LS clean.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario conservar el aviso de atribución a NVIDIA y a FermionResearch y revisar el fichero `NOTICE` con los cambios documentados.
-- No se especifican los bits exactos de cuantización ni el formato de pesos, lo que dificulta auditar la pérdida de precisión frente al modelo original.
-- La ruta acelerada está limitada a Apple Silicon vía MLX; en Linux y Windows la inferencia es en CPU y no se publican cifras de latencia, por lo que el rendimiento en producción debe medirse en el hardware objetivo.
-- El paquete requiere Python 3.10 o superior; el Python 3.9 preinstalado en macOS no es suficiente.
+- Solo ingles: no transcribe otros idiomas; para 25 idiomas el autor remite a Phonon-2.5.
+- Alucinacion y errores: como todo modelo ASR, puede producir transcripciones incorrectas, especialmente en audio ruidoso o con acentos; el WER en AMI (8,76 %) y GigaSpeech (7,99 %) es notablemente peor que en LS clean (1,64 %).
+- Sesgos: no se documentan sesgos especificos en la informacion disponible.
+- Longitud de contexto y limites de audio: no disponibles; se desconoce la duracion maxima de audio por inferencia.
+- Licencia: CC-BY-4.0 (igual que el modelo base), que exige atribucion; el codigo del repositorio y la CLI son Apache 2.0. El archivo `NOTICE` lista los cambios respecto al original.
+- Ausencia de datos de cuantizacion: no se detalla el esquema de bajo bit ni el impacto de la cuantizacion por conjunto de datos.
+- Dependencia del modelo base: el tokenizador y las convenciones de salida son las de nvidia/parakeet-tdt-0.6b-v3, por lo que cualquier limitacion del base en esos aspectos se hereda.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FermionResearch/Phonon-2.5-English
-- Modelo multilingüe Phonon-2.5: https://huggingface.co/FermionResearch/Phonon-2.5
-- Modelo base NVIDIA Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Documentación de la CLI y el servidor: https://www.fermionresearch.com/docs/speech/
-- Paquete en PyPI: https://pypi.org/project/fermion-research/
+- Hugging Face: https://huggingface.co/FermionResearch/Phonon-2.5-English
+- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Version multilingue Phonon-2.5: https://huggingface.co/FermionResearch/Phonon-2.5
+- Documentacion de la CLI y servidor: https://www.fermionresearch.com/docs/speech/
+- Paquete PyPI: https://pypi.org/project/fermion-research/
 - Imagen de la model card: https://huggingface.co/FermionResearch/Phonon-2.5-English/resolve/main/phonon-2.5-english-card.jpg

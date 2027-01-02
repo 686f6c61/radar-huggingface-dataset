@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Upscalers es un repositorio de Hugging Face publicado por FrugalSDCPP que reúne los pesos necesarios para la pestaña de reescalado (Upscale) de [FrugalSDCPP](https://github.com/Rogala/FrugalSDCPP), una aplicación libre para Windows y Linux que permite ampliar imágenes y vídeos en un PC convencional, incluso sin tarjeta gráfica. No se trata de un modelo único, sino de un paquete de varios modelos de superresolución: las redes ESRGAN y MoSR (archivos `.pth` pequeños), SeedVR2 3B de ByteDance-Seed y RelayVSR X2 de lightx2v, estos dos últimos en cuantización int8 elaborada por el propio FrugalSDCPP.
+`FrugalSDCPP/Upscalers` es un repositorio de modelos de superresolución de imagen y vídeo mantenido por FrugalSDCPP, no un modelo único. Reúne en un solo paquete los pesos necesarios que necesita la pestaña Upscale de la aplicación FrugalSDCPP para ampliar fotografías y vídeos en un PC convencional, incluso sin tarjeta gráfica. Agrupa tres familias: los upscalers clásicos basados en GAN (Real-ESRGAN y MoSR), SeedVR2-3B de ByteDance y RelayVSR x2 de lightx2v, estos últimos de tipo difusión y orientados a reconstruir detalle y a vídeo.
 
-El repositorio resuelve un problema práctico de despliegue: reunir en un único lugar los pesos y sus VAE asociados en formatos compatibles con `stable-diffusion.cpp`, con nombres y rutas listos para copiar en la aplicación. Es relevante porque demuestra que modelos de superresolución basados en difusión de 3B parámetros (SeedVR2) y de vídeo (RelayVSR) pueden ejecutarse en CPU con cuantización int8, aunque con tiempos muy dispares según la arquitectura elegida.
+El repositorio tiene 9,4 GB, no ha recibido descargas y cuenta con un solo like en el momento de la consulta. Los modelos base declarados son ByteDance-Seed/SeedVR2-3B y lightx2v/RelayVSR_X2, ambos en relación de cuantización: los ficheros int8 del paquete son conversiones propias desde fp16/bf16. Los modelos de difusión aportan el detalle máximo pero son lentos, mientras que los GAN y MoSR son rápidos y ligeros (17-67 MB) y se limitan a enfocar y ampliar sin inventar contenido nuevo.
 
-El tamaño total del repositorio es de 9,4 GB, con la etiqueta `image-to-image` y licencias combinadas (Apache 2.0, BSD 3-Clause y CC BY 4.0) según el componente. Es un empaquetado no oficial y no está respaldado por los autores originales de los modelos.
+Su relevancia actual está en la ejecución local de superresolución de vídeo y fotografía con memoria moderada: SeedVR2 y RelayVSR consumen unos 8 GB de RAM en CPU, y el formato int8 (layout `comfy_quant` de ComfyUI, convrot) permite mover pesos de 3,46 GB y 5,22 GB frente a sus originales de mayor precisión. No hay datos de idiomas, benchmarks, parámetros activos ni cuantización int4 (descartada expresamente por el autor).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete heterogéneo: ESRGAN (RRDBNet, `.pth`), MoSR (`4xNomos2_hq_mosr`), SeedVR2 3B (difusión, base ByteDance-Seed/SeedVR2-3B) y RelayVSR X2 (base lightx2v/RelayVSR_X2) |
-| Parametros totales | SeedVR2: 3B (según nomenclatura del modelo base); RelayVSR: no disponible; ESRGAN/MoSR: no disponible (archivos de 17 a 67 MB) |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | No disponible (modelos de imagen/vídeo, no de texto) |
-| Tipos de cuantizacion | int8 (`seedvr2_3b_fsdcpp_int8.safetensors`, `relayvsr_x2_lightx2v_fsdcpp_int8.safetensors`, layout `comfy_quant`/convrot de ComfyUI); VAE en fp16/fp32; `.pth` originales sin cuantizar. Sin int4 por decisión del autor |
-| Idiomas soportados | No disponible (no aplica a modelos de reescalado) |
-| Licencia | Apache 2.0 (SeedVR2, RelayVSR), BSD 3-Clause (Real-ESRGAN, Copyright 2021 Xintao Wang), CC BY 4.0 (`4xNomos2_hq_mosr`, Philip Hofmann); licencia agregada `apache-2.0-bsd-3-clause-cc-by-4.0` |
-| Formato de pesos | `.safetensors` (modelos int8 y VAE) y `.pth` (ESRGAN y MoSR) |
+| Arquitectura | Ensemble heterogéneo: GAN/SR (Real-ESRGAN, MoSR) y modelos de difusión para superresolución (SeedVR2-3B, RelayVSR x2) |
+| Parametros totales | SeedVR2-3B: 3B (según nombre de modelo base); RelayVSR x2: no disponible; ESRGAN/MoSR: no disponible (ficheros de 17-67 MB) |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | fp16/bf16 en los originales; int8 (layout `comfy_quant` de ComfyUI, convrot) en los ficheros SeedVR2 y RelayVSR del repo; VAE fp16 y fp32. No hay int4 por decisión del autor |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (SeedVR2, RelayVSR), BSD 3-Clause (Real-ESRGAN), CC BY 4.0 (4xNomos2_hq_mosr); el conjunto se etiqueta como `license: other` con `apache-2.0-bsd-3-clause-cc-by-4.0` |
+| Formato de pesos | `.safetensors` (SeedVR2 y RelayVSR int8, VAEs) y `.pth` (Real-ESRGAN, MoSR) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa cuatro enfoques distintos. Por un lado, ESRGAN y MoSR son redes de superresolución de tipo feed-forward y ligero (archivos de 17-67 MB): según la model card, "afilan y no añaden nada nuevo", es decir, no generan detalle inexistente, y son las más rápidas. Por otro, SeedVR2 3B es un modelo de difusión de 3B parámetros orientado a la reconstrucción de detalle (pelo, ojos, piel) que requiere su VAE específico `seedvr2_ema_vae_fp16.safetensors`. RelayVSR X2 es un modelo de superresolución de vídeo x2 de lightx2v, con su propio VAE `relayvsr_flash_vae_x2_fp32.safetensors`, y funciona también en imágenes aunque las sobre-enfoca ligeramente.
+El paquete no entrena ningún modelo propio: distribuye pesos de terceros en las carpetas esperadas por FrugalSDCPP (`models/upscale_models`, `models/diffusion_models`, `models/vae`). Los `.pth` de Real-ESRGAN y el `.pth` de MoSR (`4xNomos2_hq_mosr`) son copias exactas de los originales, y cumplen la función de ampliación geométrica y enfocado sobre imágenes. SeedVR2-3B y RelayVSR x2 son modelos de difusión que requieren su VAE correspondiente: `seedvr2_ema_vae_fp16.safetensors` (0,50 GB) para SeedVR2 y `relayvsr_flash_vae_x2_fp32.safetensors` (0,13 GB) para RelayVSR.
 
-Los dos archivos int8 son conversiones propias de FrugalSDCPP a partir de los pesos fp16 y bf16 originales, utilizando el layout `comfy_quant` (convrot) de ComfyUI y verificados únicamente en FrugalSDCPP. No se proporcionan datos sobre conjuntos de entrenamiento, número de tokens de imagen, composición del dataset ni si hubo etapas de RLHF o ajuste fino; tampoco se documentan innovaciones técnicas internas más allá de la cuantización int8 y el uso de VAE flash en RelayVSR.
+La única intervención técnica atribuida a FrugalSDCPP es la cuantización int8 de los pesos de difusión desde fp16/bf16 (3,46 GB para SeedVR2-3B y 5,22 GB para RelayVSR x2), usando el layout `comfy_quant` de ComfyUI con convrot. Se ha verificado únicamente en FrugalSDCPP. No se documentan en la información disponible tokens de entrenamiento, composición de datasets, técnicas de alineación como RLHF o DPO, ni innovaciones del proceso de entrenamiento.
 
 ## Capacidades
 
-- Superresolución de imágenes: ampliación x2 a x4 según el modelo elegido (ESRGAN x4, RelayVSR x2).
-- Superresolución de vídeo: RelayVSR X2 está orientado a vídeo, con ampliación x2.
-- Reconstrucción generativa de detalle: SeedVR2 3B redibuja texturas finas (pelo, ojos, piel) en lugar de solo interpolar.
-- Mejora de fotos de baja calidad: `RealESRGAN_x4plus` está indicado para fotografías, incluidas las de mala calidad.
-- Ilustración y anime: `RealESRGAN_x4plus_anime_6B` especializado en dibujos.
-- Fotografía limpia: `4xNomos2_hq_mosr` para fotos de buena calidad con resultado nítido.
-- Ejecución en CPU: todos los modelos funcionan sin GPU en FrugalSDCPP (versión 0.3.0 o superior).
-- No dispone de generación de texto, tool calling, capacidades de agente ni soporte multilingüe relevante.
+- Superresolución de imágenes: ampliación x2 o x4 según la familia (Real-ESRGAN x4 nativo; RelayVSR x2).
+- Superresolución de vídeo: RelayVSR x2 es la opción indicada para vídeo, con ampliación x2; SeedVR2 no se describe como opción de vídeo en la model card.
+- Enfocado y restauración de fotos (pobres o limpias): Real-ESRGAN_x4plus y 4xNomos2_hq_mosr.
+- Anime y dibujos: Real-ESRGAN_x4plus_anime_6B.
+- Reconstrucción de detalle fino: SeedVR2 3B, que según el autor redibuja pelo, ojos y piel.
+- Ejecución sin GPU: los cuatro modelos funcionan en CPU por medio de FrugalSDCPP (Windows y Linux, versión 0.3.0 o superior).
+- No soporta: tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje; el pipeline es `image-to-image`.
 
 ## Casos de uso
 
-- Restauración de fotografías personales antiguas o de baja resolución: `RealESRGAN_x4plus` o SeedVR2 3B amplían de 512x512 a 2048x2048 o 1024x1024 en un PC sin GPU, con tiempos de 108 s y 390 s respectivamente en un Core i5-12400 con 6 hilos.
-- Ampliación de material de vídeo para edición doméstica: RelayVSR X2 escala vídeos a x2 en poco tiempo para su tamaño (20 s por imagen de 512x512 a 1024x1024 en CPU), adecuado para archivos familiares o contenido de resolución moderada.
-- Preparación de ilustraciones y fan-art para impresión: `RealESRGAN_x4plus_anime_6B` lleva 512x512 a 2048x2048 en 35 s en CPU, manteniendo trazos limpios sin alucinar detalle.
-- Mejora de miniaturas y assets web de baja resolución: `4xNomos2_hq_mosr` (26 s por imagen en CPU) ofrece una nitidez rápida sin introducir artefactos generados, ideal para pipelines por lotes.
-- Jerarquía de calidad en producción: seleccionar MoSR o ESRGAN para grandes volúmenes con presupuesto de tiempo bajo, y reservar SeedVR2 3B para las imágenes clave donde importa la reconstrucción de detalle facial o capilar.
-- Despliegue en equipos sin GPU (portátiles modestos, entornos de oficina): los modelos int8 de SeedVR2 y RelayVSR requieren aproximadamente 8 GB de RAM, lo que permite reescalado local sin servicios en la nube.
-- Pipeline de preprocesado previo a modelos generativos: ampliar la imagen de entrada a modelos de difusión antes de aplicar `img2img`, usando los checkpoints de `models/upscale_models` para mejorar la base.
+- Restauración por lotes de archivo fotográfico: con `RealESRGAN_x4plus.pth` (67 MB) se puede procesar colecciones de fotos degradadas con 108 s por imagen y 512x512 -> 2048x2048 en CPU de 6 hilos, adecuado para digitalizar fondos sin GPU.
+- Ampliación de ilustraciones y material anime: `RealESRGAN_x4plus_anime_6B.pth` amplía a 2048x2048 en 35 s, capacidad útil para pipelines de impresión y merchandising de dibujo.
+- Upscaling rápido de fotografía limpia: `4xNomos2_hq_mosr` tarda 26 s para 512x512 -> 1024x1024 en CPU, elegido cuando no se debe introducir contenido nuevo.
+- Superresolución de vídeo 2x: RelayVSR x2 int8 amplía fotogramas de vídeo a doble resolución, siendo la opción rápida dentro del paquete (20 s por imagen 512x512 -> 1024x1024 en CPU) y la única recomendada claramente para vídeo.
+- Reconstrucción de retrato o contenido de alta fidelidad: SeedVR2 3B, que redibuja pelo, ojos y piel, para acabados que exigen detalle generativo aunque cuesta 390 s por imagen 512x512 -> 1024x1024 en CPU.
+- Integración en un flujo de trabajo de Stable Diffusion / ComfyUI: el formato int8 con layout `comfy_quant` está pensado para el ecosistema ComfyUI; el repo sirve como fuente de pesos para la pestaña Upscale de FrugalSDCPP.
+- Despliegue en equipos de bajo recurso: con unos 8 GB de RAM para SeedVR2 y RelayVSR y ningún requisito de VRAM documentado, encaja en estaciones de oficina o servidores de CPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta tiempos de inferencia en CPU (Core i5-12400, 6 hilos, sin tarjeta gráfica):
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Modelo | Entrada a salida | Tiempo |
-|---|---|---|
-| RelayVSR x2 int8 | 512x512 a 1024x1024 | 20 s |
-| MoSR `4xNomos2_hq_mosr` | 512x512 a 1024x1024 | 26 s |
-| SeedVR2 3B int8 | 512x512 a 1024x1024 | 390 s |
-| `RealESRGAN_x4plus_anime_6B` | 512x512 a 2048x2048 | 35 s |
-| `RealESRGAN_x4plus` | 512x512 a 2048x2048 | 108 s |
+Sí se documentan tiempos de inferencia en CPU (Core i5-12400, 6 hilos, sin tarjeta gráfica):
+
+| Modelo | Imagen | Tiempo | RAM |
+|---|---|---|---|
+| RelayVSR x2 int8 | 512x512 -> 1024x1024 | 20 s | ~8 GB |
+| MoSR `4xNomos2_hq_mosr` | 512x512 -> 1024x1024 | 26 s | no disponible |
+| `RealESRGAN_x4plus_anime_6B` | 512x512 -> 2048x2048 | 35 s | no disponible |
+| `RealESRGAN_x4plus` | 512x512 -> 2048x2048 | 108 s | no disponible |
+| SeedVR2 3B int8 | 512x512 -> 1024x1024 | 390 s | ~8 GB |
 
 ## Requisitos de hardware
 
-- VRAM: no disponible en la model card; los datos publicados son de ejecución en CPU. Tamaño de los pesos: SeedVR2 3B int8 3,46 GB más VAE fp16 de 0,50 GB; RelayVSR X2 int8 5,22 GB más VAE fp32 de 0,13 GB; ESRGAN y MoSR entre 17 y 67 MB.
-- RAM: SeedVR2 y RelayVSR necesitaron unos 8 GB de RAM en CPU.
-- GPU recomendadas: no disponibles en la documentación; el empaquetado está pensado para PC convencional sin tarjeta gráfica.
-- Cabe en GPU de consumo: los `.pth` de ESRGAN/MoSR sí por su tamaño reducido; la disponibilidad de los checkpoints int8 en GPU de consumo no está documentada y solo se verificaron en FrugalSDCPP.
-- Opciones de despliegue: FrugalSDCPP 0.3.0 o superior (Windows y Linux, gratis). Los `.pth` ya están incluidos en la aplicación. Los archivos int8 usan el layout `comfy_quant` (convrot) de ComfyUI, aunque solo se probaron en FrugalSDCPP. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelos).
-- Latencia y throughput: según la tabla de tiempos anterior, ejecutando en CPU con 6 hilos; no hay datos de GPU ni de throughput en vídeo medido.
+- VRAM estimada para inferencia: no disponible; el autor publica solo requisitos de CPU, con alrededor de 8 GB de RAM para SeedVR2 y RelayVSR.
+- GPU recomendadas: no disponibles (no se documenta aceleración GPU en la información facilitada).
+- Cabe en consumer GPU: no disponible; el paquete está validado en CPU con FrugalSDCPP, lo que permite inferencia en equipos sin GPU.
+- Opciones de despliegue: FrugalSDCPP >= 0.3.0 (Windows y Linux) es el entorno validado; los `.pth` y los VAEs son copias exactas de los originales y pueden usarse en sus proyectos de origen (Real-ESRGAN, repositorios de Philip Hofmann y lightx2v). Los ficheros int8 usan el layout `comfy_quant` de ComfyUI, pero el autor solo los ha comprobado en FrugalSDCPP.
+- Latencia y throughput estimados: 20 s (RelayVSR x2 int8), 26 s (MoSR), 35 s (RealESRGAN x4plus anime 6B), 108 s (RealESRGAN x4plus) y 390 s (SeedVR2 3B int8) por imagen sobre CPU Core i5-12400 de 6 hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo de salida | Reconstrucción de detalle | Licencia | Notas |
+| Modelo del paquete | Tamaño | Precisión | Mejor para | Velocidad (CPU, 512 -> 1024, salvo indicación) | Licencia |
 |---|---|---|---|---|---|
-| `4xNomos2_hq_mosr` (MoSR) | no disponible (17 MB) | Imagen x4 | Baja: afina, no añade detalle | CC BY 4.0 | El más rápido para fotos limpias |
-| `RealESRGAN_x4plus` | no disponible (67 MB) | Imagen x4 | Baja-media | BSD 3-Clause | Robusto con fotos de baja calidad |
-| SeedVR2 3B int8 (ByteDance-Seed) | 3B | Imagen/vídeo | Alta: redibuja pelo, ojos y piel | Apache 2.0 | El más lento (390 s en CPU) |
-| RelayVSR X2 int8 (lightx2v) | no disponible (5,22 GB) | Vídeo e imagen x2 | Media; sobre-enfoca algo las imágenes | Apache 2.0 | Rápido para su tamaño en tareas de vídeo |
+| Real-ESRGAN x4plus | 67 MB | fp16/original | Fotos, incluidas deficientes | 108 s (512 -> 2048) | BSD 3-Clause |
+| Real-ESRGAN x4plus anime 6B | 18 MB | fp16/original | Anime y dibujos | 35 s (512 -> 2048) | BSD 3-Clause |
+| 4xNomos2_hq_mosr | 17 MB | fp16/original | Fotos limpias | 26 s | CC BY 4.0 |
+| SeedVR2 3B | 3,46 GB (int8) + VAE 0,50 GB | fp16/bf16 original, int8 propio | Máximo detalle generativo | 390 s | Apache 2.0 |
+| RelayVSR x2 | 5,22 GB (int8) + VAE 0,13 GB | fp32 VAE, int8 propio | Vídeo x2 y fotos | 20 s | Apache 2.0 |
 
-No se dispone de comparativas cuantitativas de calidad (PSNR, SSIM, LPIPS) frente a estas alternativas.
+Frente a los modelos alternativos de fuera del paquete no hay datos de rendimiento ni cuantitativos en la información disponible para establecer comparación; la selección documentada se limita a la tabla comparativa del propio autor ("qué usar") incluida arriba.
 
 ## Limitaciones y advertencias
 
-- Empaquetado no oficial: no está respaldado por los autores originales de SeedVR2, RelayVSR, Real-ESRGAN ni MoSR.
-- Verificación limitada: los archivos int8 solo se comprobaron en FrugalSDCPP; no hay garantía de funcionamiento en otros entornos aunque usen el layout `comfy_quant`.
-- Sin cuantización int4 por decisión explícita del autor para no perder detalle fino, lo que implica tamaños de disco mayores (3,46 GB y 5,22 GB).
-- SeedVR2 y RelayVSR solo funcionan junto con su VAE correspondiente; usar el VAE equivocado o no incluirlo impide la inferencia.
-- Riesgo de artefactos y de detalle inventado en modelos generativos como SeedVR2: el resultado puede diferir del original en rasgos finos.
-- RelayVSR X2 sobre-enfoca ligeramente las imágenes fijas, por lo que no es la mejor opción para fotografía (la propia model card lo advierte).
-- Licencias dispares por componente: cualquier uso comercial debe respetar Apache 2.0, BSD 3-Clause y CC BY 4.0 según el archivo empleado, y mantener las atribuciones (CC BY 4.0 exige atribución a Philip Hofmann).
-- No hay información sobre sesgos, idiomas ni dominios fuera de fotografía e ilustración; no se documentan límites de resolución máxima ni de memoria para vídeos largos.
-- Descargas y likes a cero en el momento de la ficha: sin evidencia de comunidad ni de mantenimiento continuado.
+- No es una versión oficial de los autores de los modelos (ByteDance-Seed, lightx2v, Xintao Wang, Philip Hofmann) y no cuenta con su respaldo.
+- Los ficheros int8 están verificados solo en FrugalSDCPP; el uso en otros entornos con layout `comfy_quant` puede requerir validación.
+- SeedVR2 y RelayVSR no funcionan sin su VAE específico; hay que descargar ambos ficheros de la misma carpeta del repo.
+- No hay cuantización int4: el autor la descarta para no arriesgar el detalle fino.
+- SeedVR2 es muy lento en CPU (390 s por imagen), poco adecuado para lotes grandes o vídeo.
+- RelayVSR tiende a sobreenfocar ligeramente las imágenes fijas.
+- Los modelos GAN (Real-ESRGAN, MoSR) no generan detalle nuevo: amplían y enfocan, por lo que no recuperan información ausente.
+- Los `.pth` de Real-ESRGAN bajo licencia BSD 3-Clause exigen cumplir las condiciones de atribución; `4xNomos2_hq_mosr` exige atribución CC BY 4.0.
+- Repositorio con 0 descargas y 1 like: no hay señales de uso comunitario, soporte ni revisiones independientes.
+- No se documentan sesgos, límites por idioma ni riesgos de alucinación (modelos no generativos de texto).
+- Riesgo de contenido inventado en SeedVR2 al redibujar pelo, ojos y piel; conviene aceptar que ciertos detalles son plausibles pero no fieles al original.
+- Requiere FrugalSDCPP 0.3.0 o posterior; no se declaran alternativas de, por ejemplo, vLLM, llama.cpp u Ollama, que no aplican a este tipo de modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/FrugalSDCPP/Upscalers
 - Aplicación FrugalSDCPP: https://github.com/Rogala/FrugalSDCPP
-- Modelo base SeedVR2 3B: https://huggingface.co/ByteDance-Seed/SeedVR2-3B
-- VAE de SeedVR2: https://huggingface.co/Comfy-Org/SeedVR2/tree/main/vae
-- Modelo base RelayVSR X2: https://huggingface.co/lightx2v/RelayVSR_X2
-- VAE de RelayVSR: https://huggingface.co/lightx2v/RelayVSR_X2/tree/main
-- `4xNomos2_hq_mosr` (Philip Hofmann / Helaman): https://github.com/Phhofm/models/releases/tag/4xNomos2_hq_mosr
-- Real-ESRGAN v0.1.0: https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.1.0
-- Real-ESRGAN v0.2.2.4: https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.2.4
+- Modelo base SeedVR2-3B: https://huggingface.co/ByteDance-Seed/SeedVR2-3B
+- Modelo base RelayVSR_X2: https://huggingface.co/lightx2v/RelayVSR_X2
+- VAE seedvr2 (Comfy-Org/SeedVR2): https://huggingface.co/Comfy-Org/SeedVR2/tree/main/vae
+- VAE flash_x2 (lightx2v/RelayVSR_X2): https://huggingface.co/lightx2v/RelayVSR_X2/tree/main
+- Release 4xNomos2_hq_mosr (Philip Hofmann): https://github.com/Phhofm/models/releases/tag/4xNomos2_hq_mosr
+- Release Real-ESRGAN v0.1.0: https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.1.0
+- Release Real-ESRGAN v0.2.2.4: https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.2.4

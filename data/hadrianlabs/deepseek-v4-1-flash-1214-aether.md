@@ -2,110 +2,119 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Aether es una version cuantizada y empaquetada del modelo DeepSeek-V4.1-Flash-1214, publicada por HadrianLabs el 29 de diciembre de 2026. Su proposito es reducir un modelo original de unos 510 GB a un unico fichero de 199,41 GB (185,72 GiB) que quepa y sea utilizable en tarjetas graficas de consumo Blackwell con 16 GB de VRAM, manteniendo una calidad cercana al original: 91,3 % frente a 93,2 % en el conjunto de pruebas del autor (1807 de 1979 aciertos frente a 1844).
+DeepSeek-V4.1-Flash-1214-Aether es una cuantizacion del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek, publicada por HadrianLabs el 29 de diciembre de 2026. El modelo base original ocupa 510 GB; esta version lo reduce un 61 % hasta 199,4 GB (185,72 GiB) en un unico fichero que integra los pesos, la tabla de busqueda (lookup table), el drafter de decodificacion especulativa y el codificador de imagen. La arquitectura del modelo base es de tipo mixture-of-experts (MoE) con soporte de vision (pipeline image-text-to-text).
 
-El modelo es de tipo mixture-of-experts (MoE), con capacidades de vision (pipeline `image-text-to-text`), modo de razonamiento configurable mediante `reasoning_effort` (`low`, `high`, `max`), soporte de tool calling y decodificacion especulativa mediante un drafter incluido en el propio fichero. El paquete integra en un solo archivo los pesos del modelo, su tabla de lookup, el drafter y el codificador de imagenes.
+El objetivo es ejecutar un modelo de la familia DeepSeek V4.1 Flash en hardware de consumo: una sola GPU RTX 50-series o RTX PRO Blackwell con 16 GB de VRAM, 64 GB de RAM de sistema y 200 GB de SSD rapido. En una RTX 5060 Ti de 16 GB genera entre 18 y 20 tokens por segundo. La perdida de calidad frente al original es de 1,9 puntos porcentuales en la bateria agregada de pruebas (91,3 % frente a 93,2 %), con matematicas y uso de herramientas sin perdida apreciable y mayores caidas en ciencia y conocimiento general.
 
-Su relevancia actual es practica: demuestra que un MoE de gran escala puede ejecutarse en una RTX 50-series o RTX PRO Blackwell de 16 GB con 64 GB de RAM de sistema y almacenamiento SSD rapido, a 18-20 tokens por segundo con una sola RTX 5060 Ti 16 GB. La contrapartida es que depende en exclusiva del motor Aether (fork de Basalt), no es compatible con llama.cpp, Ollama ni LM Studio, y presenta una perdida medible de calidad en conocimiento general y ciencia.
+Es relevante porque permite desplegar localmente un modelo con modo de razonamiento configurable (`reasoning_effort` con valores `low`, `high` y `max`), capacidades de vision, tool calling y decodificacion especulativa, algo que hasta ahora requeria hardware de centro de datos. La contrapartida principal es que solo funciona con el motor Aether (fork de Basalt), no con llama.cpp, Ollama ni LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), con codificador de vision y drafter para decodificacion especulativa |
+| Arquitectura | Mixture-of-experts (MoE) del modelo base DeepSeek-V4.1-Flash-1214, con decodificacion especulativa y codificador de imagen |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 8.192 tokens por defecto; hasta 32.768 con `--max-context` (configurable en `aether serve`) |
-| Tipos de cuantizacion | no disponible (formato cuantizado propietario incluido en el fichero `.aether`) |
+| Parametros activos | no disponible (es MoE, pero la model card no publica el numero) |
+| Longitud de contexto | 8.192 tokens por defecto; hasta 32.768 con `--max-context` |
+| Tipos de cuantizacion | Cuantizacion propietaria en formato Aether (fichero unico de 199,41 GB / 185,72 GiB); no se detalla el esquema numerico |
 | Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | Fichero unico `.aether` (199,41 GB / 185,72 GiB); no compatible con GGUF ni safetensors estandar |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 (relacion: quantized) |
-| Libreria / motor | aether-lib (Aether v1.2.1 o superior) |
-| Modalidades | Texto e imagen (image-text-to-text) |
-| Modo de razonamiento | `reasoning_effort`: low, high, max |
+| Formato de pesos | `.aether` (formato propio del motor Aether; no compatible con GGUF ni safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DeepSeek-V4.1-Flash-1214, un transformer de tipo mixture-of-experts con codificador de imagenes, y se distribuye como artefacto cuantizado y empaquetado. HadrianLabs no detalla en la informacion disponible el esquema exacto de cuantizacion aplicado ni el numero de parametros totales o activos, pero si indica que el fichero `.aether` contiene en un unico contenedor los pesos del modelo, su tabla de lookup, el drafter de decodificacion especulativa y el codificador de imagenes. La reduccion de tamano es del 61 % respecto al original (199,4 GB frente a 510 GB).
+El modelo es una cuantizacion del DeepSeek-V4.1-Flash-1214 de DeepSeek, identificado en la model card como modelo base con relacion `quantized`. La arquitectura del base es mixture-of-experts, segun las etiquetas del repositorio. El fichero Aether empaqueta en un solo contenedor los pesos cuantizados, una tabla de busqueda, un drafter para decodificacion especulativa y el codificador de imagen, lo que permite inferencia multimodal (image-text-to-text) con aceleracion especulativa en una unica GPU de 16 GB.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion. La innovacion tecnica destacable del artefacto es el propio formato y el motor Aether: permite ejecutar un modelo de 510 GB descomponiendolo en fases de carga desde SSD hacia VRAM, apoyandose en un drafter para acelerar la decodificacion especulativa y en el requisito de GPU Blackwell (RTX 50-series o RTX PRO). El razonamiento se controla mediante la etiqueta `reasoning_effort` y, segun la model card, el modelo emite etiquetas think internas cuando corresponde razonar.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base utilizo RLHF o DPO: la model card del cuantizador no lo documenta. La innovacion tecnica destacable de esta release es el propio proceso de cuantizacion y empaquetado: reduce el modelo un 61 % (de 510 GB a 199,4 GB) manteniendo una perdida agregada de 1,9 puntos porcentuales, e incluye de serie el drafter especulativo y el encoder de vision en el mismo fichero. El modo de razonamiento se controla mediante el parametro `reasoning_effort` (`low`, `high`, `max`); los benchmarks publicados se evaluaron con `low`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, con modo de razonamiento configurable (`low`, `high`, `max`).
-- Razonamiento cientifico (GPQA Diamond) y matematico (MATH-500) con resultados altos en esfuerzo bajo.
-- Seguimiento de instrucciones estricto (IFEval en modalidad prompt-level strict).
-- Generacion de salidas estructuradas (JSON) y uso de herramientas (tool calling / function calling): 97,5 % en el conjunto del autor de 40 casos.
-- Capacidades multimodales de imagen a texto mediante el codificador de vision integrado (`--vision dynamic` en modo servidor).
-- Idoneidad para flujos agente y de multiples pasos, segun el conjunto de pruebas del autor que agrega las cinco tareas (91,31 %).
-- Soporte multilingue limitado a ingles y chino.
-- Decodificacion especulativa integrada para reducir latencia en inferencia local.
+- Generacion de texto y razonamiento con modo "thinking" configurable via `reasoning_effort` (`low`, `high`, `max`); la model card menciona etiquetas think.
+- Razonamiento cientifico y matematico de alto nivel (GPQA Diamond 88,4 %, MATH-500 97,4 % en modo `low`).
+- Conocimiento general y respuesta a preguntas (MMLU-Pro 84,9 % en `low`).
+- Seguimiento de instrucciones estricto (IFEval strict 94,6 % en `low`).
+- Tool calling y salida estructurada JSON (97,5 % en la evaluacion interna de 40 casos).
+- Capacidades de vision: pipeline image-text-to-text, con el codificador de imagen incluido en el fichero; se activa con `aether start` o con `--vision dynamic` en `aether serve`.
+- Decodificacion especulativa integrada mediante drafter incluido en el fichero.
+- Multilingue limitado a ingles y chino.
+- Soporte de peticiones concurrentes en servidor mediante `--max-running` (por ejemplo, `--max-running 4`).
 
 ## Casos de uso
 
-- **Asistente local con vision en un PC de consumo**: el modelo acepta imagenes y texto y puede ejecutarse en una RTX 5060 Ti 16 GB; con `--vision dynamic` se activa el codificador de imagen en el servidor. Adecuado para tareas de descripcion, extraccion de informacion de capturas o analisis de diagramas sin enviar datos a la nube.
-- **Agente de llamadas a herramientas en produccion interna**: el 97,5 % en JSON y tool calls y el 94,6 % en seguimiento de instrucciones estricto lo hacen apropiado para pipelines donde el modelo debe emitir una llamada estructurada y encadenar varios pasos (consulta, parseo, respuesta).
-- **Resolver problemas de matematica y ciencias en entornos educativos**: 97,4 % en MATH-500 y 88,4 % en GPQA Diamond con `reasoning_effort=low`; adecuado para un asistente de estudio on-premise que no dependa de una API externa.
-- **Evaluacion de codigo y razonamiento logico en pipelines de CI/CD**: dado que el modelo no admite llama.cpp/Ollama y usa Aether, su uso natural es como servicio local levantado con `aether serve --max-context 32768` y `--max-running 4` para atender peticiones concurrentes de analizadores o linters asistidos.
-- **Razonamiento con contexto medio en proceso offline**: conversaciones o documentos hasta 32.768 tokens con `--max-context 32768`; util para analisis de contratos o informes en un equipo sin acceso a internet, aunque con el coste de solo ingles y chino como idiomas soportados.
-- **Pruebas comparativas de cuantizacion**: el propio autor lo publica como artefacto de investigacion con resultados frente al original; util para grupos que estudien la relacion entre tamano, tamano de fichero y calidad en MoE.
+- Asistente local de razonamiento cientifico: con 88,4 % en GPQA Diamond y 97,4 % en MATH-500, puede resolver problemas de fisica, quimica y matematicas de nivel avanzado en una maquina de escritorio con una RTX 5060 Ti de 16 GB, sin depender de APIs externas.
+- Automatizacion de agentes con tool calling: el 97,5 % en la evaluacion de JSON y llamadas a herramientas permite integrarlo como planificador en flujos de agentes que invocan APIs, con salida estructurada fiable.
+- Procesamiento de documentos con imagenes: al incluir codificador de imagen, puede extraer y razonar sobre contenido de capturas, diagramas o paginas escaneadas, usando `--vision dynamic` en modo servidor.
+- Desarrollo asistido con privacidad de datos: al ejecutarse en local y con licencia MIT, es adecuado para entornos donde el codigo o los datos no pueden salir de la red corporativa, con generacion a 18-20 tokens/s en una sola GPU de consumo.
+- Servidor de inferencia para equipos pequenos: con `--max-running 4` y hasta 32.768 tokens de contexto, puede atender varias peticiones concurrentes en un equipo con 64 GB de RAM o mas y varias GPUs (37-42 tokens/s con tres RTX 5060 Ti).
+- Evaluacion e investigacion de cuantizacion: el par modelo original (510 GB) y esta version (199,4 GB) con resultados publicados y p-valores permite estudiar el impacto de la cuantizacion en tareas de razonamiento.
+- Prototipado de asistentes bilingues ingles-chino: el soporte nativo de ambos idiomas cubre casos de atencion al cliente o traduccion tecnica en esos dos idiomas.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (`model-index`, no verificados). Medidos con `hadrian-labs/evals` v2.2, `seed=42` y `reasoning_effort=low`; GPQA a temperature=1.0 con hasta 48.000 tokens, resto a temperature=0 con hasta 8.192. Este fichero se ejecuto sobre una compilacion de pruebas de Aether v1.2.0 con tres RTX 5060 Ti 16 GB.
+Datos declarados por el autor (todos en modo `reasoning_effort=low`, no verificados de forma independiente):
 
-| Prueba | Aether | Equivalente en el original | p |
+| Prueba | Aether (este fichero) | Original DeepSeek-V4.1-Flash-1214 | p |
 |---|---:|---:|---:|
-| GPQA Diamond (n=198) | 88,4 % (175) | 91,9 % (182) | 0,065 |
+| GPQA Diamond (n=198) | 88,4 % (175 aciertos) | 91,9 % (182) | 0,065 |
 | MATH-500 (n=500) | 97,4 % (487) | 97,4 % (487) | 1,000 |
 | MMLU-Pro, 50 por materia (n=700) | 84,9 % (594) | 87,7 % (614) | 0,004 |
 | IFEval, strict (n=541) | 94,6 % (512) | 96,5 % (522) | 0,041 |
-| JSON y tool calls (n=40) | 97,5 % (39) | 97,5 % (39) | 1,000 |
-| Todas juntas (n=1979) | 91,3 % (1807) | 93,2 % (1844) | 0,0001 |
+| JSON y llamadas a herramientas (n=40) | 97,5 % (39) | 97,5 % (39) | 1,000 |
+| Todas juntas (n=1.979) | 91,3 % (1.807) | 93,2 % (1.844) | 0,0001 |
 
-Los datos confirman que la cuantizacion conserva el rendimiento en matematicas y tool calling, y provoca una perdida estadisticamente significativa en MMLU-Pro e IFEval, y un descenso no significativo (p=0,065) en GPQA Diamond. No hay resultados de benchmarks comparativos frente a otros modelos o con huella de codigo / contexto largo en la informacion disponible.
+Rendimiento de inferencia medido por el autor en Windows 11, Ryzen 9 9900X y 96 GB de RAM:
+
+| Configuracion | Tokens por segundo |
+|---|---:|
+| 1 x RTX 5060 Ti 16 GB | 18-20 |
+| 3 x RTX 5060 Ti 16 GB | 37-42 |
+
+Latencia de lectura de prompt en una RTX 5060 Ti 16 GB:
+
+| Longitud del prompt | Aether v1.2.1 | Aether v1.2.2 |
+|---|---:|---:|
+| 1.000 tokens | 14 s | 7 s |
+| 4.000 tokens | 19 s | 9 s |
+| 16.000 tokens | 51 s | 24 s |
 
 ## Requisitos de hardware
 
-- **GPU**: una RTX 50-series o RTX PRO Blackwell con 16 GB o mas de VRAM (probado en RTX 5060 Ti 16 GB; escalado hasta 3 x RTX 5060 Ti 16 GB).
-- **VRAM estimada**: no disponible. El requisito minimo es de 16 GB de VRAM y 64 GB de RAM de sistema (aproximadamente 45 GB libres).
-- **Almacenamiento**: unos 200 GB libres en SSD rapido (el fichero ocupa 199,41 GB / 185,72 GiB).
-- **Sistema de memoria**: 64 GB de RAM de sistema; el autor probo con 96 GB (Ryzen 9 9900X, Windows 11).
-- **Rendimiento**:
-  - 1 x RTX 5060 Ti 16 GB: 18-20 tokens/s.
-  - 3 x RTX 5060 Ti 16 GB: 37-42 tokens/s.
-- **Despliegue**: exclusivamente con el motor Aether v1.2.1 o superior (libreria aether-lib). Se lanza con `aether start deepseek` o `aether serve DeepSeek-V4.1-Flash-1214.aether --gpu 0 --max-context 32768`; opciones `--max-running 4` para concurrencia, `--vision dynamic` para imagenes y `--gpu 0,1 --gpu-mode peer` para multi-GPU. En Windows, Aether v1.2.0 puede colgarse al cargar si el monitor no esta conectado a la GPU.
-- **Latencia**: no disponible de forma aislada; el throughput reportado con tres GPUs (37-42 tok/s) implica un tiempo por token aproximado de 24-27 ms en ese entorno.
+- VRAM: minimo 16 GB en una GPU RTX 50-series o RTX PRO Blackwell. El fichero completo ocupa 199,41 GB en SSD, por lo que gran parte de los pesos se lee del disco bajo demanda; mas RAM de sistema reduce la lectura desde SSD y acelera la inferencia.
+- Memoria de sistema: 64 GB o mas, con unos 45 GB libres; el autor probo con 96 GB.
+- Almacenamiento: 200 GB de espacio en un SSD rapido.
+- GPU recomendadas: RTX 5060 Ti 16 GB (probada, 18-20 tokens/s); configuraciones multi-GPU como 3 x RTX 5060 Ti 16 GB (37-42 tokens/s, con `--gpu 0,1 --gpu-mode peer`). No se soportan GPUs sin capacidades Blackwell segun la model card.
+- Opciones de despliegue: exclusivamente el motor Aether (fork de Basalt), version v1.2.1 o superior, recomendada v1.2.2. No funciona en llama.cpp, Ollama ni LM Studio.
+- Latencia y throughput: generacion de 18-20 tokens/s en una RTX 5060 Ti 16 GB; lectura de prompt entre 7 s (1.000 tokens) y 24 s (16.000 tokens) con v1.2.2 en una sola GPU.
+- Modo servidor: `aether serve DeepSeek-V4.1-Flash-1214.aether --gpu 0 --max-context 32768`, con opciones `--max-running 4` y `--vision dynamic`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (datos propios) | Licencia | Dispondibilidad de ejecucion |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Aether (este) | MoE, no detallado | 8.192 por defecto / 32.768 max. | 91,3 % (conjunto de 1979 pruebas del autor) | MIT | Aether v1.2.1+, GPU Blackwell 16 GB+ |
-| DeepSeek-V4.1-Flash-1214 (original) | no disponible | no disponible | 93,2 % en el mismo conjunto (1844/1979) | no disponible | Requiere infraestructura de mayor capacidad; fichero de 510 GB |
-| Otras cuantizaciones GGUF del mismo base o de modelos comparables | no disponible | no disponible | no disponible | no disponible | No disponible en la informacion proporcionada |
+| Modelo | Fichero | Contexto | Calidad agregada (bateria del autor) | Licencia | Motor compatible |
+|---|---:|---:|---:|---|---|
+| DeepSeek-V4.1-Flash-1214-Aether (este) | 199,4 GB | 8.192 por defecto; 32.768 con `--max-context` | 91,3 % | MIT | Aether v1.2.1+ |
+| DeepSeek-V4.1-Flash-1214 original | 510 GB | no disponible | 93,2 % | MIT (heredada del base) | no disponible |
+| Otros modelos de 16 GB | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de parametros, contexto ni benchmarks de alternativas de la misma categoria en la informacion proporcionada; la unica comparacion disponible es con el modelo base original.
+El unico punto de comparacion documentado es el modelo base original: la version Aether pierde 1,9 puntos porcentuales agregados a cambio de reducir el tamano un 61 % y hacer viable la ejecucion en 16 GB de VRAM. No se proporcionan datos de model-index del modelo original mas alla de los aqui recogidos, y no se citan otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- **Dependencia exclusiva de Aether**: el fichero `.aether` no abre en llama.cpp, Ollama ni LM Studio; sin el motor Aether v1.2.1+ el modelo es inservible.
-- **Requisitos de hardware restrictivos**: solo admite GPU RTX 50-series o RTX PRO Blackwell con 16 GB+ de VRAM; no es un modelo utilizable en GPUs anteriores ni en Apple Silicon en la informacion disponible.
-- **Perdida de calidad verificada**: frente al original, la caida es estadisticamente significativa en MMLU-Pro (p=0,004), IFEval (p=0,041) y en el agregado (p=0,0001), con descenso de 2,9 y 1,9 puntos respectivamente en los dos primeros.
-- **Idiomas limitados**: solo ingles y chino; no hay soporte declarado para castellano.
-- **Riesgo de alucinacion**: no se documenta ninguna salvaguarda especifica; con `reasoning_effort=low` (la configuracion recomendada por el autor para sus pruebas) el modelo razona menos y puede ser mas propenso a errores.
-- **Contexto por defecto**: sin `--max-context`, la conversacion queda limitada a 8.192 tokens, insuficiente para tareas de contexto largo.
-- **Licencia MIT**: permite uso comercial sin restricciones conocidas, pero la model card no detalla condiciones adicionales del modelo base de DeepSeek.
-- **Caveat de version**: en Windows con Aether v1.2.0 el modelo puede colgarse al cargar si el monitor no esta conectado a la GPU; se exige v1.2.1.
-- **Datos de cuantizacion opacos**: se desconoce el esquema de cuantizacion, el numero de parametros y la perdida exacta por capa; las pruebas del autor usaron una compilacion de pruebas de Aether, no una version estable en el momento de la publicacion.
+- El fichero solo funciona en el motor Aether (v1.2.1+); con v1.2.2 la lectura de prompts es aproximadamente el doble de rapida. En Windows, la version v1.2.0 puede bloquearse al cargar si el monitor no esta conectado a la GPU.
+- Requiere hardware Blackwell (RTX 50-series o RTX PRO) con 16 GB de VRAM como minimo; no es ejecutable en GPUs anteriores ni en CPU.
+- El contexto por defecto es de 8.192 tokens; sin `--max-context` las conversaciones se truncan a esa longitud. El maximo documentado es 32.768.
+- La perdida de calidad respecto al original es estadisticamente significativa en el agregado (p=0,0001), en MMLU-Pro (p=0,004) e IFEval (p=0,041); ciencia y conocimiento general son las areas mas afectadas.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente; se evaluaron solo con `reasoning_effort=low`, sin datos de `high` o `max`.
+- Idiomas soportados limitados a ingles y chino; no se garantiza rendimiento en castellano.
+- Riesgo de alucinacion no documentado en la model card; al ser un modelo cuantizado de forma agresiva, la perdida de precision puede afectar a tareas de conocimiento factual.
+- La licencia MIT permite uso comercial, pero el modelo es derivado del modelo base de DeepSeek; conviene verificar que las condiciones del base no impongan restricciones adicionales no reflejadas en el repositorio.
+- La lectura de prompts largos en una sola GPU es lenta (24 s para 16.000 tokens con v1.2.2) porque parte de los pesos se lee del SSD en cada peticion.
+- No se documentan parametros totales, parametros activos, composicion del dataset ni proceso de entrenamiento del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HadrianLabs/DeepSeek-V4.1-Flash-1214-Aether
-- Repositorio del motor Aether: https://github.com/hadrian-labs/aether
-- Proyecto Basalt (base de Aether): https://github.com/jesdga95/basalt
-- Suite de evaluacion del autor: https://github.com/hadrian-labs/evals
-- Script de instalacion (Windows): https://raw.githubusercontent.com/hadrian-labs/aether/main/install.ps1
-- Script de instalacion (Linux): https://raw.githubusercontent.com/hadrian-labs/aether/main/install.sh
-- Modelo base referenciado: deepseek-ai/DeepSeek-V4.1-Flash-1214 (identificador de Hugging Face, sin URL adicional en la informacion disponible)
+- Motor Aether: https://github.com/hadrian-labs/aether
+- Basalt (motor del que deriva Aether): https://github.com/jesdga95/basalt
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Script de instalacion Windows: https://raw.githubusercontent.com/hadrian-labs/aether/main/install.ps1
+- Script de instalacion Linux: https://raw.githubusercontent.com/hadrian-labs/aether/main/install.sh

@@ -1,57 +1,60 @@
 # cine-labs/cine-embed-e5-enrich-v2
 
 ## Resumen
-`cine-embed-e5-enrich-v2` es un modelo de embeddings de frases derivado de `intfloat/multilingual-e5-large-instruct` (MIT) mediante fine-tuning supervisado por contraste, desarrollado por cine-labs y publicado el 29 de diciembre de 2026. Su propósito es la similitud semántica y la recuperación de fichas de catálogos de cine y televisión a partir de consultas en texto libre en inglés y hebreo.
 
-Se trata de un encoder XLM-RoBERTa con 559.890.432 parámetros totales y vectores de 1024 dimensiones (frente a 768 en la v1). La relevancia del modelo radica en que adapta un encoder multilingüe genérico al dominio cinematográfico con un corpus pequeño y específico: 2.356 fichas bilingües de películas y series, 2.073 consultas ancla y un pool de 8.181 títulos. Es una versión preview, y los propio autores advierten de que las métricas publicadas proceden únicamente del conjunto de desarrollo.
+cine-embed-e5-enrich-v2 es un modelo de embeddings de frases (sentence-transformers) desarrollado por cine-labs, un fine-tune de intfloat/multilingual-e5-large-instruct especializado en similitud de catalogos de cine y television y en busqueda en texto libre en hebreo e ingles. Sucesor de cine-embed-e5-enrich-v1, amplia la dimensionalidad de los vectores de 768 a 1024 dimensiones, lo que implica que los embeddings de la version anterior no son compatibles y obliga a reindexar el catalogo completo al migrar.
 
-Su publicación se acompaña de la etiqueta `text-embeddings-inference` y compatibilidad con endpoints, lo que indica que el artefacto se ha empaquetado para despliegues de inferencia con TEI.
+El modelo resuelve un problema concreto de recuperacion: mapear consultas de espectadores en lenguaje natural (por ejemplo, "una pelicula de accion con drama intenso") y fichas de catalogo con campos `Title:` y `Overview:` a un mismo espacio vectorial, con especial enfasis en consultas en hebreo sobre catalogos descritos en ingles. Es relevante porque el modelo base multilingue no rinde bien en ese cruce de idiomas: segun la propia model card, v2 eleva el Recall@10 en descripciones en hebreo de 0,556 (base) a 0,889.
+
+La arquitectura subyacente es un transformer de tipo XLM-RoBERTa con 559.890.432 parametros, 1024 dimensiones de embedding y una longitud maxima de secuencia de 384 tokens. Se publica bajo licencia MIT y en formato safetensors, con soporte para text-embeddings-inference y endpoints compatibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer XLM-RoBERTa (base: intfloat/multilingual-e5-large-instruct) |
+| Arquitectura | Transformer XLM-RoBERTa (encoder), fine-tune de intfloat/multilingual-e5-large-instruct |
 | Parametros totales | 559.890.432 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la ficha; la longitud máxima entrenada es 384 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors a precision completa) |
+| Longitud de contexto | 384 tokens (longitud maxima de secuencia en entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card no detalla cuantizaciones) |
 | Idiomas soportados | he (hebreo), en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (biblioteca sentence-transformers) |
+| Formato de pesos | safetensors (libreria sentence-transformers) |
 | Dimension de embedding | 1024 |
 | Tamano del repositorio | 2,3 GB |
-| Modelo base | intfloat/multilingual-e5-large-instruct |
-| Checkpoint publicado | v9-w0.85 (interpolacion de pesos con alpha 0,85) |
+| Pipeline | sentence-similarity / feature-extraction |
 
 ## Arquitectura y entrenamiento
-El modelo reutiliza el backbone XLM-RoBERTa de `multilingual-e5-large-instruct`, de aproximadamente 560 millones de parámetros, especializado en extracción de características. Sobre ese encoder se aplicó un ajuste fino supervisado por contraste con temperatura 0,03, manteniendo congelados los embeddings de palabras. El entrenamiento se realizó durante 400 pasos con tamaño de lote 128, tasa de aprendizaje 2e-5 y semilla 42, con una longitud máxima de secuencia de 384 tokens. Los detalles exactos de la función de pérdida están marcados como pendiente de confirmar por los autores.
 
-El corpus de ajuste es reducido: 2.356 fichas bilingües de películas y series, 2.073 consultas ancla y un pool de recuperación de 8.181 títulos. Los pesos publicados corresponden al checkpoint denominado `v9-w0.85`, resultante de una interpolación de pesos con alpha 0,85; los vectores de catálogo de las cabezas coinciden con estos pesos (coseno igual o superior a 0,9999 en las fichas muestreadas). En el lado de consulta se utiliza la instrucción `Instruct: Given a viewer's free-text request in Hebrew or English, retrieve the movies and TV shows that match it`, seguida de `Query: `. Los autores dejan pendiente de confirmar la plantilla exacta del lado del catálogo, aunque la v1 empleaba líneas `Title:` y `Overview:`.
+El modelo parte de intfloat/multilingual-e5-large-instruct, un encoder XLM-RoBERTa de 559,9 millones de parametros, y se ajusta mediante aprendizaje contrastivo con temperatura 0,03, con los embeddings de palabras congelados. El entrenamiento consta de 400 pasos con batch de 128, tasa de aprendizaje 2e-5 y semilla 42, con una longitud maxima de secuencia de 384 tokens. Los pesos publicados corresponden al checkpoint `v9-w0.85`, obtenido por interpolacion de pesos con alpha 0,85.
+
+El formato de entrada es asimetrico: la consulta usa `prompt_name="query"`, que antepone la instruccion "Instruct: Given a viewer's free-text request in Hebrew or English, retrieve the movies and TV shows that match it\nQuery: ", mientras que el lado del catalogo no lleva prefijo ni prompt. Este diseno sustituye a los prefijos `query: ` / `passage: ` de la version v1 y refuerza el comportamiento de recuperacion bilingue hebreo-ingles sobre fichas de peliculas y series.
 
 ## Capacidades
-- Extraccion de embeddings de frases de 1024 dimensiones para similitud semántica y recuperación de información.
-- Recuperación cross-lingue entre consultas en hebreo o inglés y fichas de catálogo en inglés.
-- Similitud semántica consulta-documento mediante `model.similarity` y el pipeline `sentence-similarity`.
-- Soporte de instrucciones en el lado de consulta mediante `prompt_name="query"` (formato e5-instruct).
-- Compatibilidad con Text Embeddings Inference (TEI) y con endpoints de Hugging Face.
-- Procesamiento de entradas de hasta 384 tokens en la distribución de entrenamiento.
-- No soporta generación de texto, razonamiento conversacional, tool calling ni agentes: es un modelo exclusivamente de representación.
-- No dispone de vision ni audio.
+
+- Generacion de embeddings de frases de 1024 dimensiones para similitud semantica y recuperacion.
+- Busqueda en texto libre bilingue hebreo-ingles sobre catalogos de cine y television.
+- Recuperacion asimetrica consulta-catalogo mediante prompt de instruccion en el lado de la consulta.
+- Procesamiento de fichas de catalogo con campos estructurados (`Title:`, `Overview:`).
+- Similitud entre titulos y recomendacion a partir de peliculas valoradas (signal de usuario).
+- No soporta tool calling, agentes, vision ni audio; es un encoder puro de extraccion de caracteristicas.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
-- Buscador semántico de catálogo audiovisual: indexar las fichas de películas y series con el modelo (funcionando como encoder bi-encoder), y recuperar títulos relevantes a partir de consultas del usuario en inglés o hebreo. Es adecuado porque se ha ajustado específicamente con pares consulta-ficha de cine y televisión.
-- Recomendador basado en coseno entre vectores de títulos: dado un título de referencia, calcular el vector de su ficha y recuperar los vecinos más cercanos del índice vectorial para construir listas de "títulos similares" sin depender de etiquetas de género.
-- Recuperación cross-lingue hebreo-inglés: usuarios que escriben su petición en hebreo recuperan fichas descritas en inglés, aprovechando el entrenamiento bilingüe (he, en) del corpus de ajuste.
-- Deduplicación y agrupación de fichas de catálogo: calcular las similitudes entre fichas para detectar entradas repetidas o casi idénticas (por ejemplo, reediciones o versiones con el mismo título y sinopsis). La métrica Hardneg AUC de 0,740 respalda cierta capacidad de discriminación entre documentos muy parecidos.
-- Filtrado semántico en pipelines de contenido: clasificar o priorizar fichas nuevas frente a consultas predefinidas, usando el modelo como primera etapa de recuperación dentro de un sistema de búsqueda de más etapas.
-- Punto de partida para prototipar un buscador de plataforma OTT o mediateca con TEI: el empaquetado TEI y la licencia MIT permiten desplegar en infraestructura propia y evaluar rápidamente el ajuste al catálogo real.
-- Evaluación de la calidad del catálogo mediante consultas de prueba: usar las consultas ancla del estilo de la evaluación del modelo para medir cobertura y recuperabilidad de la colección.
+
+- Motor de busqueda de catalogo de cine y TV: el modelo indexa fichas `Title:` / `Overview:` y responde a consultas en lenguaje natural con un Recall@10 de 0,923 en ingles y 0,889 en hebreo segun la model card, lo que lo hace adecuado para buscadores de plataformas de streaming.
+- Recomendacion por similitud de titulos: dados dos filmes candidatos y un titulo de referencia, el modelo coloca el mas cercano primero en el 70,7 % de los casos (0,5 seria azar), util para secciones de "titulos similares".
+- Recomendacion personalizada a partir de peliculas valoradas: con un historial de titulos con "me gusta", la recuperacion de un titulo retenido del mismo usuario alcanza un Recall@10 de 0,119, frente a 0,087 del modelo base, aplicable a filas de "porque viste X".
+- Busqueda cross-lingue hebreo-ingles: un usuario que escribe en hebreo encuentra titulos descritos en ingles, con un Recall@10 de 0,720 en textos largos en hebreo frente a 0,522 del base, escenario habitual en catalogos internacionales.
+- Clasificacion y etiquetado por genero: la metrica Genre-Jaccard@5 de 0,465 permite agrupar titulos por afinidad tematica para generar listas curadas o validar metadatos.
+- Deduplicacion y agrupacion de fichas de catalogo: usar los embeddings para detectar entradas duplicadas o mal etiquetadas antes de publicar un catalogo.
+- Filtrado de resultados de busqueda por relevancia semantica: reordenar los resultados de un buscador BM25 con la similitud coseno del modelo en un pipeline de recuperacion en dos fases.
 
 ## Benchmarks y rendimiento
-La model card publica únicamente métricas sobre el conjunto de desarrollo (2.073 anclas evaluadas frente a un pool de 8.181 títulos), y los autores indican que no son comparables con las métricas de `cine-embed-e5-enrich-v1`, que reportaba genre-Jaccard@5 en un conjunto reservado.
 
-| Metrica (dev) | Valor |
+Metricas de ranking en el conjunto de desarrollo publicadas en la model card:
+
+| Metrica | Valor |
 |---|---|
 | NDCG@10 | 0,188 |
 | Hit@1 | 0,101 |
@@ -59,42 +62,53 @@ La model card publica únicamente métricas sobre el conjunto de desarrollo (2.0
 | Ask-recall@10 | 0,881 |
 | Hardneg AUC | 0,740 |
 
-No hay datos de MMLU, HumanEval, GSM8K ni de tareas de generación, ya que el modelo es un encoder de embeddings. Tampoco existe todavía una comparación con conjuntos reservados frente a v1 u otros encoders.
+Comparativa con v1 y el modelo base sobre un catalogo en ingles (intervalos bootstrap del 95 % entre corchetes; la model card advierte que no se comprobo el solapamiento con los datos de entrenamiento):
+
+| Test | e5-enrich-v2 | e5-enrich-v1 | multilingual-e5-large-instruct | v2 − v1 |
+|---|---|---|---|---|
+| Descripciones en hebreo → pelicula, Recall@10 | 0,889 | 0,231 | 0,556 | +0,658 [+0,564, +0,744] |
+| Descripciones en ingles → pelicula, Recall@10 | 0,923 | 0,538 | 0,778 | +0,385 [+0,299, +0,479] |
+| Texto largo en hebreo → pelicula, Recall@10 | 0,720 | 0,219 | 0,522 | +0,501 [+0,480, +0,525] |
+| Titulo similar | 0,707 | 0,673 | 0,658 | +0,034 [+0,029, +0,038] |
+| Titulo similar con senal de usuario | 0,723 | 0,695 | 0,683 | +0,028 [+0,021, +0,035] |
+| Peliculas valoradas → pelicula retenida, Recall@10 | 0,119 | 0,091 | 0,087 | +0,028 [+0,022, +0,035] |
+| Genre-Jaccard@5 | 0,465 | 0,413 | 0,423 | +0,052 [+0,047, +0,057] |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible; el modelo es un encoder de embeddings y no un modelo generativo.
 
 ## Requisitos de hardware
-- Estimación de VRAM en inferencia con pesos en fp16: alrededor de 1,2 GB para los 560 millones de parámetros (más el overhead de activaciones y el índice), viable en cualquier GPU con 4 GB o más de memoria; con cuantización int8 bajaría a unos 0,6-0,7 GB, aunque el repositorio no incluye artefactos cuantizados.
-- GPU recomendadas: cualquier GPU NVIDIA moderna para lotes pequeños (T4, L4, RTX 3060/3090/4090); para indexar grandes catálogos en paralelo, A10G, L40S, A100 u H100 reducen el tiempo de codificación.
-- Cabe sin problema en GPU de consumidor: RTX 3060, 4060, 4070, 4080 y 4090 por margen amplio.
-- Opciones de despliegue: `sentence-transformers` en Python, Text Embeddings Inference (TEI) para servidor HTTP, endpoints de Hugging Face, y exportación a ONNX o a llama.cpp/Ollama si se requieren entornos ligeros (aunque estos últimos no son el camino natural para un encoder bi-encoder).
-- Latencia y throughput estimados: no disponibles en la ficha. Con lotes pequeños, un encoder de ~560 millones de parámetros en GPU consumer suele procesar decenas a centenares de textos por segundo, pero no hay medición publicada.
+
+- VRAM estimada para inferencia en float32: aproximadamente 2,2 GB solo para pesos (559,9 millones de parametros), mas el overhead de activaciones; en float16/bfloat16 se reduce a unos 1,1 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en fp16 (RTX 3060, RTX 4060, T4, L4); para lotes grandes o alto throughput, A10G, L40S, A100 o H100.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores con precision reducida; en CPU requiere unos 2,1 GB de RAM.
+- Opciones de despliegue: sentence-transformers, Text Embeddings Inference (TEI), endpoints compatibles del Hub; no consta soporte especifico para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: la model card reporta 122 ms por consulta en CPU (4 nucleos, float32), unas 5 veces mas lento que v1 (23 ms). No se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto max. entrenado | Dimension | Licencia | Metricas | Disponibilidad |
+| Modelo | Parametros | Contexto | Dimension | Rendimiento (Recall@10 hebreo → pelicula) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| cine-embed-e5-enrich-v2 | 559,9 M | 384 | 1024 | MIT | NDCG@10 0,188; Hit@1 0,101 (dev) | Hugging Face, TEI, endpoints |
-| intfloat/multilingual-e5-large-instruct (base) | ~560 M | 512 | 1024 | MIT | no disponible en esta ficha | Hugging Face, TEI, endpoints |
-| cine-embed-e5-enrich-v1 (predecesor) | no disponible | no disponible | 768 | no disponible en esta ficha | genre-Jaccard@5 (conjunto reservado) | Hugging Face |
-| Otros encoders multilingues tipo multilingua-e5 | ~280 M a ~560 M | 512 | 768-1024 | MIT (en e5) | no disponible en esta ficha | Hugging Face |
+| cine-embed-e5-enrich-v2 | 559,9 M | 384 tokens | 1024 | 0,889 | MIT | Hugging Face |
+| cine-embed-e5-enrich-v1 | no disponible | no disponible | 768 | 0,231 | no disponible en la informacion | Hugging Face |
+| intfloat/multilingual-e5-large-instruct | 559,9 M (base) | no disponible | 1024 | 0,556 | MIT | Hugging Face |
 
-La comparación directa con v1 y con otros encoders queda marcada por los propios autores como pendiente: no se ha medido una evaluación conjunta en un conjunto reservado.
+v2 mejora a v1 y al modelo base en todas las metricas publicadas, a costa de una dimensionalidad mayor (1024 frente a 768, con incompatibilidad de vectores con v1) y de un coste de inferencia en CPU unas 5 veces superior a v1.
 
 ## Limitaciones y advertencias
-- Es una versión preview: las métricas proceden solo del conjunto de desarrollo y no hay resultados sobre conjuntos reservados ni intervalo de confianza.
-- El rendimiento de recuperación en dev es bajo en términos absolutos (Hit@1 de 0,101, Recall@10 de 0,302, NDCG@10 de 0,188); Ask-recall@10 de 0,881 sugiere que el modelo responde más a consultas concretas que a la ordenación fina.
-- La longitud máxima de entrenamiento es de 384 tokens; entradas más largas quedan fuera de la distribución de entrenamiento.
-- El entrenamiento solo cubre hebreo e inglés, y el lado del catálogo se ha ajustado con fichas en inglés; consultas en otros idiomas no están cubiertas por el entrenamiento.
-- Depende de plantillas de entrada específicas: la instrucción del lado de la consulta y la ausencia de prefijo en el lado del catálogo. La plantilla del catálogo está marcada como pendiente de confirmar, lo que introduce riesgo de inconsistencia en producción.
-- El checkpoint publicado es una interpolación de pesos (alpha 0,85), lo que añade una capa de complejidad no documentada en detalle.
-- No hay evaluación de genéro-Jaccard@5 ni de la prueba en hebreo, ambas pendientes.
-- Riesgo de alucinación no aplica en sentido estricto, porque el modelo no genera texto; el riesgo real es la recuperación de vecinos irrelevantes en catálogos fuera del dominio entrenado.
-- Licencia MIT: permite uso comercial, pero los pesos heredan la licencia del modelo base, también MIT.
-- Los autores no documentan sesgos culturales o de idioma; no hay información sobre composición demográfica del corpus de pares.
+
+- Lanzamiento en estado preview: la tabla de desarrollo procede del entrenamiento y la comparativa de un test separado; cabe esperar cambios.
+- La comparativa no excluye titulos que puedan haberse visto durante el entrenamiento, por lo que las metricas pueden estar infladas.
+- Entrenado con longitud maxima de 384 tokens: las entradas mas largas quedan fuera de la distribucion de entrenamiento.
+- No compatible con v1: hay que reindexar todo el catalogo y sustituir los prefijos `query: ` / `passage: ` por el formato con `prompt_name="query"` y sin prefijo en el catalogo.
+- Coste en CPU: 122 ms por consulta en 4 nucleos y unos 2,1 GB de RAM, aproximadamente 5 veces mas lento que v1.
+- Cobertura linguistica limitada a hebreo e ingles; el resto de idiomas del modelo base no esta evaluado ni garantizado.
+- Sesgos: no se documentan sesgos conocidos ni evaluaciones de sesgo en la informacion disponible.
+- Riesgo de alucinacion no aplicable en sentido estricto (es un encoder, no genera texto), pero la recuperacion puede devolver titulos irrelevantes en consultas ambiguas; Ask-recall@10 de 0,881 y NDCG@10 de 0,188 indican margen de mejora en el ranking de precision.
+- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y revisar la licencia del modelo base.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/cine-labs/cine-embed-e5-enrich-v2
+- Version anterior: https://huggingface.co/cine-labs/cine-embed-e5-enrich-v1
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-large-instruct
-- Predecesor citado en la model card: https://huggingface.co/cine-labs/cine-embed-e5-enrich-v1
-- Biblioteca sentence-transformers: https://www.sbert.net/ (URL no citada en la model card; referencia general)
-- Resultados de búsqueda web: las URLs devueltas (allocine.fr, cinemastpaul.fr, cinepolesud.fr, cineville.fr) son sitios de cine aportados por la búsqueda y no guarden relacion tecnica con el modelo; no se incluyen como enlaces del modelo.
-- Repositorio de codigo o paper del modelo: no disponible.
+- Los resultados de la busqueda web (cineatalante.com, allocine.fr, ugc.fr) no guardan relacion con el modelo y no se incluyen como referencias tecnicas.

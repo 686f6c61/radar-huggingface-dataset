@@ -2,85 +2,85 @@
 
 ## Resumen
 
-BAAR6-crypto es un modelo de clasificación tabular publicado por el usuario aixk en Hugging Face, orientado a datos de criptoactivos. Se distribuye en formato ONNX y safetensors y se enmarca en la pipeline `tabular-classification`, por lo que no es un modelo de lenguaje: sus entradas son filas numéricas de 254 características y sus salidas son seis tensores (`p_l`, `p_s`, `std_l`, `std_s`, `er_l`, `er_s`).
+BAAR6-crypto es un modelo de clasificación tabular publicado por el usuario aixk en Hugging Face, disponible como exportación ONNX y en formato safetensors. No es un modelo de lenguaje, sino un artefacto entrenado sobre datos tabulares (posiblemente series financieras o de criptoactivos, dado el nombre y la terminología de la model card: trades, win rate, profit factor, max drawdown). La model card indica que la salida consta de cuatro valores (`p_l`, `p_s`, `std_l`, `std_s`) y una estructura de 2.908 árboles sobre un espacio de entrada de 253 características.
 
-La model card describe una arquitectura impulsada por árboles de decisión ("Trees=1,803") integrada en un esquema Denominado por el autor como "Unified v12.1 Dual-Head ONNX", con un tamaño de artefacto de 3,87 MB. El número total de parámetros de pesos registrado en los metadatos del Hub es de 179.019.
-
-Su relevancia es limitada fuera del nicho de modelado financiero tabular: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y su propia evaluación fuera de muestra (partición 70/15/15) reporta 4 operaciones, 0,0 % de acierto, retorno de -2,91 %, factor de beneficio 0,00 y drawdown máximo de -2,91 %. Es decir, el autor documenta un rendimiento OOS negativo.
+El modelo se presenta como resultado de un pipeline propio denominado "Unified v12.4", con un tamaño de exportación ONNX de 5,20 MB y 241.758 parámetros declarados en los metadatos del Hub. Su relevancia es limitada a efectos prácticos: no hay documentación de arquitectura, datos de entrenamiento ni validación más allá de una única métrica out-of-sample, y los resultados reportados (retorno negativo, profit factor 0,64) indican un rendimiento pobre en el conjunto de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de arboles de decision (1.803 arboles) en formato ONNX; esquema "Unified v12.1 Dual-Head ONNX" segun el autor |
-| Parametros totales | 179.019 (metadatos del Hub) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo tabular); entrada de 254 caracteristicas por fila (`N x 254`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo tabular, sin capacidades linguisticas) |
+| Arquitectura | Conjunto de árboles (2.908 árboles); arquitectura base no especificada |
+| Parametros totales | 241.758 (metadatos del Hub) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (modelo tabular; entrada de 253 características) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
 | Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un enfoque de aprendizaje automatico clasico para datos tabulares basado en arboles de decision, empaquetado como grafo ONNX para inferencia. La entrada declarada es una matriz de forma `N x 254` y la salida consta de seis componentes: `p_l`, `p_s`, `std_l`, `std_s`, `er_l` y `er_s`, que por su nomenclatura corresponden a probabilidades, desviaciones estandar y errores o retornos para dos cabezas (posiblemente posiciones larga y corta, aunque la model card no lo explicita). El autor indica un total de 1.803 arboles y un tamano de artefacto de 3,87 MB.
+La model card describe un modelo de tipo "Unified v12.4 ONNX" con forma de entrada `N x 253` y cuatro salidas (`p_l`, `p_s`, `std_l`, `std_s`). El número de árboles indicado es 2.908, lo que sugiere un ensemble basado en árboles de decisión (posiblemente gradient boosting), aunque no se especifica el algoritmo exacto ni el framework de entrenamiento. El tamaño de exportación en ONNX es de 5,20 MB.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset (referenciado como `aixk/xx` con `Full Refit=False`), ni sobre tecnicas de regularizacion, calibracion o validacion mas alla de la particion 70/15/15 mencionada. Tampoco hay informacion sobre innovaciones tecnicas adicionales.
+No se documenta el número de tokens u observaciones de entrenamiento, la composición del dataset, ni ninguna técnica de ajuste (RLHF, DPO u otras). La model card menciona un dataset `aixk/xx` con una partición 60/20/20 y un campo `Full Refit=False`, pero sin detalles sobre variables, periodo temporal, fuente de datos ni preprocesado.
 
 ## Capacidades
 
-- Clasificacion tabular sobre vectores de 254 caracteristicas numericas.
-- Salida multi-cabeza con seis tensores (`p_l`, `p_s`, `std_l`, `std_s`, `er_l`, `er_s`), lo que permite obtener simultaneamente estimaciones de probabilidad, dispersion y error.
-- Inferencia mediante ONNX Runtime, lo que facilita el despliegue en entornos con requisitos de portabilidad.
-- Exportacion en safetensors ademas de ONNX.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
-- No dispone de tool calling, soporte de agentes ni capacidades multilingues.
+- Clasificación tabular sobre vectores de 253 características.
+- Producción de cuatro salidas numéricas por instancia: dos probabilidades (`p_l`, `p_s`) y dos desviaciones o incertidumbres (`std_l`, `std_s`).
+- Ejecución vía runtime ONNX.
+- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
+- No dispone de tool calling ni soporte de agentes.
+- No es multilingüe: no procesa lenguaje natural.
+- No se documentan capacidades especiales adicionales.
 
 ## Casos de uso
 
-- Senalizacion en estrategias cuantitativas de criptoactivos: el modelo recibe una fila de 254 caracteristicas por instante y devuelve probabilidades (`p_l`, `p_s`) junto con dispersion (`std_l`, `std_s`), utiles para dimensionar posiciones o filtrar entradas.
-- Gestion de riesgo: las salidas `std_l` y `std_s`, junto con `er_l` y `er_s`, permiten estimar incertidumbre y error esperado por operacion, lo que sirve para fijar limites de exposicion.
-- Investigacion academica sobre modelos tabulares en finanzas: el paquete ONNX de 3,87 MB es ligero y reproducible, adecuado como linea base en experimentos de comparacion con otros ensamblados de arboles.
-- Integracion en pipelines de backtesting: al ser un grafo ONNX, puede ejecutarse dentro de frameworks de simulacion sin dependencias de Python especificas del autor.
-- Despliegue en entornos con recursos muy limitados: el modelo cabe en CPU y no requiere GPU, lo que permite ejecutarlo en contenedores pequenos o en el borde.
-- Auditoria de modelos financieros: la licencia MIT y la ausencia de pesos opacos permiten inspeccionar el grafo ONNX y los arboles exportados.
+- Clasificación de señales en datos tabulares: el modelo puede aplicarse a vectores de 253 variables para obtener probabilidades y desviaciones, integrándose en un pipeline de inferencia ONNX.
+- Prototipado de sistemas de decisión binaria: las salidas `p_l` y `p_s` permiten umbralizar decisiones con una estimación de incertidumbre asociada (`std_l`, `std_s`).
+- Evaluación de estrategias sobre datos históricos: el formato de la model card (trades, win rate, profit factor, max drawdown) indica que se concibió para evaluar señales en un entorno de trading, aunque los resultados reportados son negativos.
+- Pipeline de feature engineering: puede servir como bloque de clasificación dentro de un sistema mayor que alimente 253 características ya calculadas.
+- Despliegue ligero en edge o servidor: con 5,20 MB en ONNX, es viable ejecutarlo en CPUs sin GPU y con baja latencia.
+- Referencia académica o de comparación: útil como ejemplo de exportación ONNX de un ensemble de árboles para clasificación tabular.
 
 ## Benchmarks y rendimiento
 
-La unica metrica proporcionada por el autor es la evaluacion fuera de muestra sobre una particion 70/15/15:
+La model card reporta una única evaluación out-of-sample con partición 60/20/20:
 
 | Metrica | Valor |
 |---|---|
-| Trades | 4 |
-| Win rate (WR) | 0,0 % |
-| Retorno (Ret) | -2,91 % |
-| Profit factor (PF) | 0,00 |
-| Maximum drawdown (MDD) | -2,91 % |
+| Trades | 525 |
+| Win rate (WR) | 30,9 % |
+| Retorno (Ret) | -60,73 % |
+| Profit factor (PF) | 0,64 |
+| Max drawdown (MDD) | -61,97 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es de lenguaje. Tampoco hay comparaciones con modelos de referencia.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, lo cual es esperable al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB; el modelo es un grafo ONNX de 3,87 MB y se ejecuta en CPU.
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. Si se desea aceleracion, ONNX Runtime admite CPU, CUDA o DirectML sin requisitos especificos documentados.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, Java), servidores de inferencia compatibles con ONNX, o carga directa del grafo en pipelines de datos.
-- Latencia y throughput estimados: no disponibles. Dado el tamano (1.803 arboles, 254 caracteristicas), se espera una latencia por fila del orden de microsegundos a milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada: inferior a 1 GB; el artefacto ONNX ocupa 5,20 MB y el modelo puede ejecutarse en CPU.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) con uso mínimo de memoria.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), integración en servicios Python con `onnxruntime`, o conversión a otros runtimes compatibles con ONNX.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del ensemble de árboles, se espera baja latencia en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye referencias a modelos comparables de la misma categoria (clasificacion tabular financiera empaquetada en ONNX).
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificación tabular con salidas probabilísticas y de incertidumbre).
 
 ## Limitaciones y advertencias
 
-- Rendimiento fuera de muestra documentado como negativo: 0,0 % de acierto sobre 4 operaciones y retorno de -2,91 %. La muestra es demasiado pequena para extraer conclusiones estadisticas.
-- Riesgo elevado de sobreajuste: 1.803 arboles entrenados sin refit completo (`Full Refit=False`) sobre un dataset no descrito.
-- Modelo de nicho sin traccion: 0 descargas y 0 likes en el Hub; no hay evidencia de uso en produccion ni de validacion independiente.
-- Ausencia de documentacion sobre el dataset de entrenamiento (`aixk/xx`), lo que impide evaluar sesgos, fugas de datos o representatividad.
-- Las salidas no estan calibradas de forma documentada; `p_l` y `p_s` no deben interpretarse como probabilidades calibradas sin validacion propia.
-- La licencia MIT permite uso comercial, pero la ausencia de garantias y de documentacion tecnica traslada toda la responsabilidad de validacion al usuario.
-- No apto para uso como asesoramiento financiero sin auditoria independiente y validacion en datos fuera de muestra mas amplios.
+- Rendimiento pobre reportado en el propio conjunto out-of-sample: retorno de -60,73 %, profit factor de 0,64 y max drawdown de -61,97 %. No debe usarse como señal operativa sin validación adicional.
+- Documentación insuficiente: no se especifican variables de entrada, periodo de entrenamiento, fuente de datos ni metodología de evaluación.
+- Riesgo de sobreajuste: el dataset `aixk/xx` no está detallado y la partición 60/20/20 no garantiza generalización.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- Sin información de sesgos ni de robustez ante distribución distinta a la de entrenamiento.
+- No apto para tareas de lenguaje natural, visión ni razonamiento simbólico.
+- El número de descargas (0) y la ausencia de documentación adicional indican que el modelo no ha sido validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aixk/BAAR6-crypto
+- Dataset referenciado en la model card: `aixk/xx` (sin URL directa disponible en la información proporcionada)

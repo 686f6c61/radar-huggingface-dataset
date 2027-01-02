@@ -2,92 +2,98 @@
 
 ## Resumen
 
-gpt2-seal es un paquete cifrado del modelo base openai-community/gpt2 (124 millones de parametros, LM causal) distribuido en formato propietario `.seal` (SEALPKG1) por el proyecto tamperproofai. Su proposito no es mejorar las capacidades del GPT-2 original, sino ofrecer una capa de proteccion de pesos en reposo: el archivo `model.seal` (284,15 MiB) contiene los pesos cuantizados a 8 bits en forma cifrada, con verificacion de integridad fail-closed y un recibo firmado `X-Seal-Receipt` emitido en cada llamada de inferencia, sin requerir TEE de CPU o GPU.
+gpt2-seal es un paquete cifrado `SEALPKG1` que empaqueta los pesos del modelo openai-community/gpt2 (el conocido transformer decodificador de 124 millones de parámetros) bajo el esquema de protección de Tamper Proof AI. Su objetivo no es ofrecer capacidades nuevas, sino permitir inferencia local con pesos cifrados y sin necesidad de entornos de ejecución confiables (TEE) de CPU o GPU: el artefacto `model.seal` (284,15 MiB) integra el grafo ONNX cifrado y los pesos en formato Q8, y el runtime verifica su SHA-256 de forma fail-closed antes de cargar nada.
 
-El modelo se orienta a inferencia local con un servidor compatible de forma simultanea con las APIs de Ollama (`/api/*`) y de OpenAI (`/v1/*`, incluidos `/v1/chat/completions`, `/v1/completions`, `/v1/embeddings` y streaming SSE/NDJSON), lo que permite integrarlo como destino en Ollama, Open WebUI, AnythingLLM, LM Studio, Jan, Msty, llama-server, LocalAI y KoboldCpp, asi como en `mlx_lm.server` en Apple Silicon.
+La propuesta resulta relevante para despliegues en local donde se quiera reducir el riesgo de extracción de pesos, copia no autorizada o manipulación del artefacto: la runtime comprueba la integridad bit a bit y añade una cabecera firmada `X-Seal-Receipt` en cada respuesta. El modelo base es GPT-2, con arquitectura transformer estándar y 1024 tokens de contexto; gpt2-seal aporta la capa de custodia criptográfica, no mejoras de calidad del modelo.
 
-Su relevancia actual es de caracter practico: demuestra un patron de despliegue de pesos protegidos para modelos pequenos de 124M ejecutables en CPU o GPU de portatil, manteniendo la compatibilidad con el ecosistema de clientes OpenAI-compatibles. La calidad de generacion corresponde integramente al GPT-2 original, con una fidelidad declarada de coseno >= 0,999 frente al modelo de referencia.
+La ficha corresponde a un repositorio con 0 descargas y 1 like en el momento de la consulta, con licencia Apache 2.0 (la del modelo base) y librería `mlx`. El backend de compilación es ONNX con cuantización Q8 (grupo de 32), lo que reduce el artefacto a 284,15 MiB frente al tamaño original del modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (GPT-2, decoder-only), heredada de openai-community/gpt2 |
-| Parametros totales | 124M |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la del GPT-2 base no se explicita; habitualmente 1024 tokens) |
-| Tipos de cuantizacion | Q8 (8 bits); el paquete se distribuye en formato propietario `.seal` |
-| Idiomas soportados | No disponible (el modelo base es predominantemente ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | Paquete cifrado SEALPKG1 (`model.seal`, 284,15 MiB; SHA-256 `5af80b42d6d54b14e1aed109ab54e243aac0c755e6db314927ba98139a1d3e13`); tokenizador externo de Hugging Face (`openai-community/gpt2`) |
-| Libreria | mlx |
-| Tamano del repositorio | 0,3 GB |
-| Pipeline | text-generation |
+| Arquitectura | Transformer decodificador (GPT-2) empaquetado en contenedor cifrado `SEALPKG1` con backend ONNX (`com.seal::SealedLinear`) |
+| Parametros totales | 124 millones (heredados de openai-community/gpt2) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (contexto estándar de GPT-2) |
+| Tipos de cuantizacion | Q8 (`Q8_MOD256`, group_size=32; coseno >= 0,999 frente a FP32) |
+| Idiomas soportados | No disponible (modelo base entrenado principalmente en inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `model.seal` (contenedor cifrado `SEALPKG1`; grafo ONNX cifrado) |
+| Tamaño del artefacto | 284,15 MiB |
+| Hash SHA-256 del artefacto | `5af80b42d6d54b14e1aed109ab54e243aac0c755e6db314927ba98139a1d3e13` |
+| Hardware soportado | macOS Apple Silicon (GCD + ARM64 NEON) y Linux x86_64 |
+| Protecciones criptográficas | RFC 8439 ChaCha20-Poly1305 AEAD, micro-tile GEMM con reparto 2 de 2, grafo ONNX cifrado |
+| Claves privadas incluidas | No (bundle auditado limpio) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de GPT-2 en su variante de 124M de parametros: un transformer causal decoder-only con embedding aprendido y tokens posicionales, entrenado originalmente por OpenAI sobre datos de la web. Este repositorio no publica un reentrenamiento propio: es una finetune/distribucion derivada del checkpoint de openai-community/gpt2, y la model card la enmarca como paquete cifrado del modelo base con cuantizacion a 8 bits y una desviacion declarada de coseno >= 0,999 respecto al original.
+gpt2-seal no entrena un modelo nuevo: empaqueta openai-community/gpt2 (transformer decodificador de 124 M de parámetros, 12 capas, 768 dimensiones de embebido y 12 cabezas de atención, con contexto de 1024 tokens) mediante el compilador de Tamper Proof AI. El resultado es un artefacto `SEALPKG1` con backend ONNX en el que las capas lineales se sustituyen por `com.seal::SealedLinear`, y tanto el grafo como los pesos se almacenan cifrados. La cuantización aplicada es Q8 con group_size=32 (`Q8_MOD256`), que según la model card mantiene una similitud coseno >= 0,999 respecto a FP32.
 
-La innovacion tecnica del paquete no esta en el entrenamiento, sino en la capa de seguridad y distribucion: los pesos se almacenan como ciphertext en reposo (entropia aproximada de 8,00 bits por byte), el sistema aplica verificacion de integridad fail-closed al cargar y firma criptograficamente cada inferencia mediante el encabezado `X-Seal-Receipt`. La ejecucion se delega en el runtime `seal serve`, que habla las APIs de Ollama y OpenAI y admite `mlx_lm.server` en Apple Silicon; el tokenizador se obtiene por separado del repositorio `openai-community/gpt2`. No se documentan datos sobre procedimiento de entrenamiento, dataset, tokens consumidos, RLHF, DPO ni tecnicas de decodificacion especulativa mas alla de los pesos cuantizados del modelo base.
+Las innovaciones son de seguridad más que de aprendizaje. La confidencialidad se sostiene sobre ChaCha20-Poly1305 AEAD (RFC 8439), un esquema de micro-tile GEMM con reparto de secretos 2 de 2 que evita reunir los pesos en claro en memoria y un grafo ONNX cifrado; la documentación del autor afirma que el esquema bloquea las 14 de 14 pruebas de criptoanálisis realizadas (`8,0000 b/B`). No hay datos de entrenamiento, RLHF ni DPO asociados a este artefacto: los provienen del GPT-2 original. El bundle no incluye claves privadas y la runtime verifica el SHA-256 contra `seal-manifest.json` antes de cargar el modelo.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva a partir de prompts, con cuantizacion Q8.
-- Servidor local compatible con endpoints OpenAI: `/v1/chat/completions`, `/v1/completions` y `/v1/embeddings`.
-- Streaming de respuestas en SSE y NDJSON.
-- Compatibilidad de API con Ollama (`/api/*`), lo que permite su consumo desde clientes de ese ecosistema.
-- Cuantizacion Q8 con fidelidad declarada de coseno >= 0,999 respecto al modelo base.
-- Verificacion de integridad fail-closed de los pesos y emision de recibo firmado (`X-Seal-Receipt`) por llamada.
-- Ejecucion en Apple Silicon via MLX, en CPU y en CUDA, segun declara el autor.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, modo de razonamiento extendido, vision, audio ni multilingue especifico mas alla del comportamiento del GPT-2 base.
+- Generación de texto autoregresiva con el estilo y la capacidad de GPT-2 (redacción de continuaciones cortas, completado de texto).
+- Completado de prompts cortos y tareas de continuación textual básica.
+- Integración con APIs compatibles con OpenAI a través de `seal serve` (`/v1/completions`, `/v1/chat/completions`, `/v1/models`, SSE).
+- Integridad verificable de los pesos: comprobación fail-closed del SHA-256 y cabecera firmada `X-Seal-Receipt` en cada respuesta de inferencia.
+- Inferencia local en macOS Apple Silicon y Linux x86_64, con pesos cifrados en disco y sin TEE de CPU/GPU.
+- Compatibilidad con clientes y servidores habituales: Ollama, Open WebUI, AnythingLLM, LM Studio, Jan, Msty, MLX LM, llama.cpp, vLLM y SGLang (todos mediante el proxy local de `seal serve`).
+- No dispone de tool calling, function calling, modo razonamiento, visión, audio ni capacidades de agentes multi-paso: el modelo base es GPT-2.
 
 ## Casos de uso
 
-- Despliegue local en portatil con pesos protegidos: servir gpt2-seal mediante `seal serve --seal-file model.seal --port 11434` permite usar el modelo como backend de un cliente OpenAI-compatible en una maquina personal, manteniendo los pesos cifrados en disco.
-- Prototipado de integraciones OpenAI-compatibles: el servidor expone `/v1/chat/completions`, `/v1/completions` y `/v1/embeddings`, de modo que se puede integrar un SDK de OpenAI habitual apuntando la base URL a `http://127.0.0.1:11434/v1` sin cambiar codigo de cliente.
-- Entorno de pruebas para auditoria de distribucion de modelos: el recibo firmado `X-Seal-Receipt` por inferencia y la verificacion de integridad permiten construir registros de ejecucion verificables en flujos de prueba internos.
-- Cadena de herramientas con Open WebUI o AnythingLLM: al apuntar `OLLAMA_HOST=http://127.0.0.1:11434` el modelo aparece como destino de chat en interfaces de uso general, adecuado para demostraciones de bajo coste por el tamano de 124M.
-- Despliegue en Apple Silicon con MLX: `mlx_lm.server` como drop-in en el puerto 8080 permite ejecutar el modelo en Mac con aceleracion Metal, util en entornos de desarrollo donde no hay GPU NVIDIA.
-- Generacion de embeddings y texto en lotes pequenos: el endpoint `/v1/embeddings` y la naturaleza ligera del modelo (124M en Q8) permiten tareas de vectorizacion o generacion de plantillas en entornos de recursos limitados.
-- Evaluacion de arquitecturas de proteccion de artefactos en canalizaciones de modelos: sirve como caso de referencia para medir si la carga cifrada y la firma por peticion anaden latencia aceptable en un modelo pequeno antes de aplicar el mismo patron a modelos mayores.
+- Protección de la propiedad intelectual en entornos locales: un equipo puede distribuir o ejecutar un modelo sin exponer los pesos en claro en disco; `seal serve` verifica la integridad del paquete y evita la extracción trivial de archivos de pesos.
+- Entornos regulados sin TEE: en máquinas macOS o Linux donde no se dispone de enclaves de ejecución confiables, gpt2-seal ofrece una capa criptográfica que dificulta el volcado bulk de pesos en RAM y el análisis del grafo.
+- Prototipado local de servidores compatibles con OpenAI: con `seal serve --port 11434` se obtiene un endpoint Ollama o con `--port 8000` un `/v1` utilizable por SDK de OpenAI, útil para validar pipelines de integración sin costo de API externa.
+- Aplicaciones de demostración cualitativas del contenedor cifrado: dado su origen en GPT-2, se puede usar en demos de integración con LM Studio, Jan o AnythingLLM para mostrar el flujo de verificación de integridad y la recibida firmada de cada inferencia.
+- Test de referencia para evaluar el coste de la capa SEAL: gpt2-seal sirve para medir la penalización de latencia y memoria que introduce el backend ONNX cifrado frente a un despliegue estándar de GPT-2 en la misma máquina.
+- Evaluación de cadenas de suministro de paquetes de modelos: la verificación SHA-256 y la ausencia de claves privadas en el bundle permiten montar pruebas de detección de manipulación del artefacto en pipelines de despliegue.
+- Aplicaciones de completado de texto muy cortas en local donde no sea crítico el idioma (principalmente inglés) y la calidad de un modelo de 124 M de parámetros sea suficiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La única métrica de calidad numérica publicada en la model card es la similitud coseno de la cuantización Q8 respecto a FP32: `cos >= 0,999`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete cifrado ocupa 284,15 MiB; en Q8 los 124M de parametros ocupan aproximadamente 124 MB de pesos, mas overhead de runtime y buffer KV. El autor solo indica apto para CPU / Apple Silicon Metal / CUDA.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cualquier GPU CUDA y cualquier Apple Silicon son sobredimensionados; tambien es viable en CPU.
-- GPU de consumo: cabe en GPU de portatil y en Apple Silicon con MLX; el autor no detalla modelos concretos.
-- Opciones de despliegue: `seal serve` (APIs Ollama y OpenAI), `mlx_lm.server` en Apple Silicon (puerto 8080), clientes LM Studio, Jan, Msty, llama-server, LocalAI y KoboldCpp apuntando a `http://127.0.0.1:11434/v1`.
-- Latencia y throughput: no disponibles.
+- Tamaño del artefacto: 284,15 MiB (`model.seal`). Con cuantización Q8 se espera una huella de memoria del orden de unos cientos de MiB para pesos y grafo, aunque el autor no publica una cifra exacta de VRAM.
+- Plataformas soportadas: macOS Apple Silicon (ARM64, GCD + NEON) y Linux x86_64.
+- Cabe en GPU de consumo: sí, es un modelo de 124 M de parámetros en Q8, de modo que cualquier GPU con unos cientos de MiB libres debería poder alojarlo; la documentación no enumera modelos concretos (A100, H100, RTX 4090, etc.).
+- Opciones de despliegue: la runtime `seal-runtime` (ruedas para macOS 13+ ARM64 y Linux manylinux_2_28 x86_64) se instala con `pip` y expone `seal serve`; ese servidor puede conectarse a Ollama, LM Studio, Jan, Msty, MLX LM, llama.cpp, vLLM o SGLang mediante `OLLAMA_HOST` o una base URL compatible con OpenAI. No se ofrece un GGUF ni safetensors directamente.
+- Latencia y throughput: no disponibles en la información publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gpt2-seal | 124M | No disponible | apache-2.0 | Hugging Face (tamperproofai/gpt2-seal), 0 descargas, 0 likes | SEALPKG1 cifrado, Q8 |
-| openai-community/gpt2 | 124M | No disponible en la informacion | apache-2.0 | Hugging Face (modelo base de referencia) | safetensors/PyTorch |
-| Modelos GPT-2 de terceros (distilgpt2 y similares) | no disponible | no disponible | no disponible | Hugging Face | no disponible |
+| gpt2-seal (tamperproofai) | 124 M | 1024 | Sin benchmarks publicados; Q8 con coseno >= 0,999 frente a FP32 | Apache 2.0 | Hugging Face, runtime `seal-runtime` |
+| openai-community/gpt2 | 124 M | 1024 | Referencia de GPT-2 | Apache 2.0 | Hugging Face |
+| GPT-2 de diálogo o variantes mayores del mismo tamaño | no disponible | 1024 | no disponible | varía según variante | Hugging Face |
 
-La comparativa relevante es directa: gpt2-seal frente al checkpoint `openai-community/gpt2` del que deriva. La diferencia no esta en los parametros (124M en ambos) ni en la licencia (apache-2.0), sino en el formato de distribucion (paquete cifrado SEALPKG1 con verificacion y recibos, frente a pesos abiertos) y en el runtime (servidor propio compatible con Ollama y OpenAI, frente a la carga generica del checkpoint).
+La comparación relevante es frente al propio openai-community/gpt2: gpt2-seal no introduce mejoras de calidad (los pesos y la arquitectura son los mismos), sino cifrado de los pesos, cuantización Q8, verificación de integridad y un runtime compatible con APIs locales. Como no se han publicado benchmarks, no es posible comparar numéricamente su calidad de generación con otros modelos de su tamaño. Para otras alternativas de la misma categoría (121-124 M de parámetros), los datos de rendimiento no están disponibles en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- Es un redistribuidor cifrado de GPT-2: no incorpora mejoras de capacidad, razonamiento o conocimiento sobre el modelo base de 2019.
-- Modelo de 124M de parametros: calidad de generacion y coherencia muy limitadas en comparacion con modelos actuales; riesgo alto de alucinacion y de texto incoherente en tareas complejas.
-- Idiomas no declarados y conocimiento predominantemente en ingles por herencia del modelo base; no se garantiza un rendimiento util en castellano.
-- La longitud de contexto operativa no se especifica en la informacion proporcionada; conviene verificarla en el runtime o en la documentacion del modelo base antes de disenar prompts largos.
-- El formato `.seal` es propietario: requiere el runtime `seal serve` y un tokenizador obtenido aparte desde `openai-community/gpt2`; no se carga directamente con transformers, vLLM ni llama.cpp estandar.
-- Las afirmaciones de seguridad (entropia ~8,00 b/B en reposo, integridad fail-closed, `X-Seal-Receipt` firmado, ausencia de TEE) son declaraciones del autor en la model card; no se acompanan de auditoria externa en la informacion disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta y creado el 2026-12-29: madurez, mantenimiento y soporte comunitario no verificables.
-- Licencia apache-2.0: uso comercial permitido segun licencia, pero deben respetarse las condiciones de atribucion del modelo base openai-community/gpt2.
-- No se documentan capacidades de tool calling, function calling ni agentes, por lo que no es adecuado para flujos autonomos multi-paso.
+- Capacidad intrínseca de GPT-2: el modelo de 124 M de parámetros tiene un contexto de 1024 tokens y una calidad de generación muy limitada para tareas complejas, de razonamiento o de código.
+- Riesgo alto de alucinación y de continuaciones incoherentes en prompts largos; no dispone de RLHF, tool calling ni seguimiento de instrucciones.
+- Soporte de idiomas no declarado explícitamente; el modelo base está entrenado mayoritariamente en inglés y su rendimiento en español es bajo.
+- Licencia Apache 2.0, compatible con uso comercial, pero las condiciones del compilador `seal compile` (necesario para sellar modelos propios) requieren una licencia de Tamper Proof AI independiente.
+- La seguridad del enclave depende de la implementación del runtime `seal-runtime` (v0.1.0), que se instala desde URLs de release en GitHub y requiere confianza en el binario distribuido.
+- El soporte de hardware se limita a macOS Apple Silicon y Linux x86_64; no se declara soporte para Windows ni GPUs de otros ecosistemas.
+- El repositorio tenía 0 descargas y 1 like en la fecha de consulta (creado el 29 de diciembre de 2026), de modo que la madurez y el ecosistema de usuarios son mínimos.
+- No se publican datos de latencia, throughput ni huella de VRAM exacta; cualquier estimación de producción debe medirse en el entorno objetivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tamperproofai/gpt2-seal
+- Repositorio en Hugging Face: https://huggingface.co/tamperproofai/gpt2-seal
 - Modelo base: https://huggingface.co/openai-community/gpt2
-- Documentacion: https://tamperproof.io/docs/
-- SDK e integraciones del servidor local: https://tamperproof.io/docs/reference/sdk/
+- Sitio del autor: https://tamperproof.io
+- Quickstart y guías de servidor local: https://tamperproof.io/docs/quickstart/
+- Referencia del SDK: https://tamperproof.io/docs/reference/sdk/
+- Contacto para licencias de Seal: https://tamperproof.io/contact/
+- Repositorio `seal-runtime`: https://github.com/tamperproofai/seal-runtime
+- Release de `seal-runtime` v0.1.0: https://github.com/tamperproofai/seal-runtime/releases/download/v0.1.0/

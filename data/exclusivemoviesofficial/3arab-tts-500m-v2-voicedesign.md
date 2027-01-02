@@ -2,92 +2,93 @@
 
 ## Resumen
 
-3arab-TTS-500M-v2-VoiceDesign es un modelo de sintesis de voz (text-to-speech) para arabe desarrollado por ExclusiveMoviesOfficial como un fine-tune del modelo base sherif1313/3arab-TTS-500M-v2. Se trata de un sistema TTS independiente construido sobre una arquitectura Rectified Flow Diffusion Transformer (RF-DiT) que incorpora capacidades de "Voice Design": permite controlar la identidad del hablante, el tono y el estilo mediante descripciones en lenguaje natural, sin necesidad de proporcionar audio de referencia.
+3arab-TTS-500M-v2-VoiceDesign es un modelo independiente de síntesis de voz (text-to-speech) en árabe basado en una arquitectura Rectified Flow Diffusion Transformer (RF-DiT) con capacidad de diseño de voz (Voice Design). Su autor original es sherif1313, aunque el repositorio reseñado (ExclusiveMoviesOfficial/3arab-TTS-500M-v2-VoiceDesign) es un espejo publicado por EXCLUSIVE MOVIES LTD. que redistribuye los pesos bajo licencia Apache-2.0 sin ningún tipo de entrenamiento o modificación adicional.
 
-El modelo cuenta con aproximadamente 522 millones de parametros (segun los pesos en safetensors) y ha sido entrenado desde cero con inicializacion aleatoria sobre unas 700 horas de audio en arabe, generando audio a 48 kHz mediante el codec latente DACVAE. Su principal valor anadido es el soporte de arabe estandar moderno (MSA) y arabe coloquial egipcio, junto con estilos de recitacion religiosa, lo que lo posiciona como una de las primeras propuestas abiertas de TTS arabe con control de voz basado en descripciones.
+El modelo resuelve el problema de la clonación de voz tradicional que exige audio de referencia: en su lugar, permite generar distintos estilos de hablante directamente a partir de descripciones en lenguaje natural. Según la model card, ofrece 70 voces diferentes y está entrenado desde cero con aproximadamente 700 horas de audio en árabe, alcanzando una frecuencia de muestreo de 48 kHz mediante el códec latente DACVAE.
 
-Es relevante ahora porque cubre un nicho poco atendido en el ecosistema abierto: sintesis de voz arabe de alta fidelidad con control fino del hablante, publicado bajo licencia Apache 2.0 y con watermarking integrado (SilentCipher) en la inferencia. No obstante, el repositorio presenta cero descargas y cero likes en el momento de la consulta, y la evaluacion publicada se limita a pruebas de escucha humana y valoracion cualitativa.
+Es relevante ahora porque se posiciona como un baseline open source para TTS en árabe, un idioma con escasez de sistemas de síntesis de voz abiertos y de calidad. El modelo tiene 522.282.529 parámetros (en metadatos del Hub) y el repositorio ocupa 1,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Rectified Flow Diffusion Transformer (RF-DiT) con codec latente DACVAE |
-| Parametros totales | 522.282.529 (~522M; la model card indica ~553M) |
+| Arquitectura | Rectified Flow Diffusion Transformer (RF-DiT) |
+| Parametros totales | 522.282.529 (metadatos Hub); ~553M según la model card |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | arabe (MSA y coloquial egipcio) |
+| Idiomas soportados | árabe (ar), incluyendo árabe estándar moderno (MSA) y árabe coloquial egipcio |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura Rectified Flow Diffusion Transformer (RF-DiT) que opera sobre representaciones latentes de audio generadas por el codec DACVAE, con salida de audio a 48 kHz. El modelo acustico fue entrenado completamente desde cero sobre datos de habla arabe con inicializacion aleatoria, desarrollando de forma independiente los pipelines de entrenamiento e inferencia. El entrenamiento empleo aproximadamente 700 horas de habla arabe, parte de las cuales se recopilaron de contenido publico y se filtraron cuidadosamente por calidad ante la escasez de grandes datasets abiertos de habla arabe.
+El modelo se basa en una arquitectura Rectified Flow Diffusion Transformer (RF-DiT) para la parte acústica, junto con un códec latente DACVAE y un flujo de inferencia propio. El modelo acústico se entrenó íntegramente desde cero sobre datos de voz en árabe con inicialización aleatoria, con pipelines de entrenamiento e inferencia desarrollados de forma independiente. Según la model card, el entrenamiento utilizó aproximadamente 700 horas de voz árabe, una parte significativa de la cual se recopiló de contenido público en árabe y se filtró cuidadosamente para garantizar la calidad.
 
-Las anotaciones y descripciones de voz se generaron inicialmente con Qwen3-Omni-30B-A3B-Instruct y posteriormente se revisaron, filtraron y refinaron. Estas descripciones cubren caracteristicas del hablante, timbre y tono vocal, estilo de habla, prosodia y ritmo, tono emocional, estilos de recitacion religiosa y patrones dialectales. El modelo incorpora ademas watermarking SilentCipher integrado en las versiones de inferencia sin afectar a la calidad del audio. La model card no detalla el uso de RLHF o DPO, ni el numero exacto de tokens de entrenamiento.
+La anotación y la generación de subtítulos (captions) iniciales de voz y metadatos se realizaron con Qwen3-Omni-30B-A3B-Instruct, que se revisaron, filtraron y refinaron posteriormente antes de integrarse al pipeline de entrenamiento. Las descripciones cubren características del hablante, timbre y tono vocal, estilo de habla, prosodia, tono emocional, estilos de recitación religiosa y patrones dialectales. La model card no menciona explícitamente el uso de RLHF o DPO. La versión actual incluye marcas de agua de audio integradas mediante SilentCipher, cuya inferencia no afecta a la calidad del audio.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en arabe estandar moderno y arabe coloquial egipcio.
-- Voice Design: generacion de voces a partir de descripciones en lenguaje natural, sin audio de referencia.
-- Control de identidad del hablante, tono, estilo y entrega mediante captions.
-- Soporte de aproximadamente 70 voces diferentes segun la model card.
-- Generacion de audio a 48 kHz con reconstruccion latente de alta fidelidad (DACVAE).
-- Estilos de recitacion religiosa y coranica, incluyendo entonacion y estilos inspirados en tajweed.
-- Estilos de narracion, predicacion, locucion de noticias, recitacion de poesia y habla conversacional.
-- Watermarking de audio integrado (SilentCipher) en inferencia.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Síntesis de voz en árabe con diseño de voz (Voice Design): generación de 70 voces distintas sin audio de referencia.
+- Generación de estilos de hablante directamente a partir de descripciones en lenguaje natural (identidad de hablante, tono, estilo).
+- Soporte de árabe estándar moderno (MSA) y árabe coloquial egipcio, este último con mejoras significativas en la versión v2 en pronunciación, fluidez y expresividad.
+- Cobertura de estilos de recitación religiosa coránica (tajweed, recitación solemne, predicación, vocabulario islámico).
+- Generación de audio a 48 kHz mediante DACVAE.
+- Marcas de agua de audio integradas con SilentCipher.
+- No se documentan capacidades de tool calling, function calling, agentes ni visión en la model card.
+- No se documenta capacidad multilingüe más allá del árabe.
 
 ## Casos de uso
 
-- Locucion de noticias y contenido informativo: el modelo genera voz en MSA con prosodia adecuada para lectura de noticias, aprovechando su entrenamiento en estilos de entrega informativa y control de tono mediante captions.
-- Doblaje y audiolibros en arabe: la capacidad de definir identidad y estilo de voz por descripcion permite crear narradores consistentes sin grabar audio de referencia, util para produccion de audiolibros y doblaje.
-- Asistentes conversacionales en dialecto egipcio: el soporte mejorado de arabe coloquial egipcio lo hace adecuado para bots de voz orientados a conversacion cotidiana en Egipto.
-- Accesibilidad y lectura de textos: conversion de documentos y contenido web a voz en arabe para usuarios con discapacidad visual, con seleccion de estilo segun el tipo de contenido.
-- Contenido religioso y recitacion: generacion de locuciones con entonacion religiosa y estilos de recitacion para aplicaciones educativas o devocionales, con la advertencia de que no sustituye a sistemas dedicados de recitacion coranica.
-- Prototipado de productos de voz: creacion rapida de demos y pruebas de concepto de interfaces de voz en arabe sin necesidad de contratar locutores, gracias a la licencia Apache 2.0 y al control por descripcion.
-- Poesia y contenido literario: recitacion de poesia arabe con control de ritmo y prosodia mediante captions que describen el estilo deseado.
+- Narración de contenido religioso: el modelo puede sintetizar versículos coránicos y terminología islámica con estilos de recitación tajweed y entrega solemne, gracias al entrenamiento con abundante contenido religioso y a las anotaciones específicas de recitación.
+- Diseño de voces para audiolibros en árabe: con 70 voces y control mediante descripciones en lenguaje natural, se pueden generar narradores con timbre, tono y estilo consistentes sin disponer de grabaciones de referencia.
+- Atención al cliente en árabe dialectal egipcio: la v2 mejora la precisión de pronunciación y la naturalidad en coloquial egipcio, lo que permite construir asistentes de voz conversacionales para el mercado egipcio.
+- Doblaje y locución de vídeos: la frecuencia de muestreo de 48 kHz y la capacidad de fijar estilos emocionales y de prosodia permiten generar pistas de voz de alta fidelidad para producción audiovisual.
+- Sincronización de accesibilidad: generación de lecturas en voz alta de artículos, noticias y documentos en árabe estándar moderno para servicios de accesibilidad, aprovechando la calidad del habla MSA.
+- Desarrollo de datasets de habla sintética: el modelo puede utilizarse para aumentar corpus de voz árabe con voces variadas y controladas, útil en pipelines de entrenamiento de ASR o investigación en síntesis de voz.
+- Poesía y recitación cultural: las descripciones cubren la recitación de poesía y la entrega de noticias, lo que permite generar interpretaciones estilizadas de textos literarios o boletines informativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion se realizo principalmente mediante pruebas de escucha humana y valoracion cualitativa, destacando pronunciacion natural en arabe, buena consistencia del hablante y alta fidelidad de reconstruccion latente DACVAE, sin cifras numericas.
+No se han publicado resultados de benchmarks cuantitativos en la información disponible. La model card indica que la evaluación se realizó principalmente mediante pruebas de escucha humana y valoración cualitativa, destacando pronunciación natural del árabe, consistencia del hablante, reconstrucción de alta fidelidad con DACVAE y buen rendimiento en MSA. No se proporcionan números concretos (WER, MOS, ni comparativas cuantitativas).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con ~522M parametros en safetensors (fp32/fp16) el peso del modelo ronda 1-2 GB, por lo que deberia caber holgadamente en GPUs de consumo, aunque no se confirman requisitos oficiales.
-- GPU recomendadas: no disponible; por tamano, una GPU de consumo moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente, pero no hay datos oficiales.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del modelo, aunque no confirmado por el autor.
-- Opciones de despliegue: no disponible; la model card enlaza a un Space de demostracion en Hugging Face, pero no documenta vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no a TTS).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 522M de parámetros, la inferencia en FP16 requeriría aproximadamente 1 GB de pesos más overhead, pero no se aportan cifras oficiales.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; no se especifican requisitos.
+- Opciones de despliegue: no disponible en la información proporcionada (no se menciona vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| 3arab-TTS-500M-v2-VoiceDesign | ~522M | no disponible | arabe (MSA, egipcio) | apache-2.0 | Voice Design por captions, 48 kHz, watermarking |
-| sherif1313/3arab-TTS-500M-v2 (modelo base) | ~500M (segun nombre) | no disponible | arabe | no disponible en la informacion | Modelo base del que deriva este fine-tune |
-| Alternativas TTS arabes abiertas | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| 3arab-TTS-500M-v2-VoiceDesign | ~522M (metadatos) / ~553M (model card) | no disponible | apache-2.0 | Hugging Face (espejo) | RF-DiT, Voice Design, 48 kHz, 70 voces, árabe |
+| 3arab-TTS-500M-v2 (base) | 500M (aproximado por nombre) | no disponible | apache-2.0 | Hugging Face | Modelo base del que deriva este finetune |
+| Modelos TTS árabes open source comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre alternativas en la documentación |
 
-No se dispone de informacion suficiente para comparar con modelos TTS arabes alternativos de forma rigurosa; los datos de benchmarks y especificaciones de competidores no estan incluidos en la informacion disponible.
+No se dispone de información sobre modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluacion es cualitativa y basada en pruebas de escucha humana; no hay benchmarks numericos publicados que permitan comparaciones objetivas.
-- El modelo solo soporta arabe (MSA y coloquial egipcio); no se documenta soporte de otros idiomas.
-- Riesgo de alucinacion o artefactos acusticos en textos fuera del dominio de entrenamiento o con vocabulario poco representado.
-- Sesgos potenciales derivados de la composicion del dataset, recopilado en parte de contenido publico filtrado por calidad; no se documenta un analisis de sesgos.
-- La recitacion religiosa es una capacidad secundaria: el propio autor advierte que no sustituye a sistemas dedicados de recitacion coranica.
-- El watermarking SilentCipher se aplica en inferencia; conviene verificar su robustez y posibles efectos en pipelines de postprocesado.
-- El repositorio presenta cero descargas y cero likes, y fue creado y actualizado en fechas futuras respecto a la consulta; la madurez y el soporte de la comunidad no estan contrastados.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y de los datos de entrenamiento antes de un uso comercial a gran escala.
-- No se documentan requisitos de hardware, latencia ni opciones de despliegue en produccion.
+- El repositorio es un espejo: ni el entrenamiento, ni la evaluación, ni las afirmaciones de benchmarks corresponden a EXCLUSIVE MOVIES LTD.; pertenecen a los autores originales de sherif1313/3arab-TTS-500M-v2-VoiceDesign.
+- Sesgos conocidos: no disponibles en la información proporcionada; cabe esperar sesgos derivados del contenido público árabe utilizado para el entrenamiento.
+- Riesgo de alucinación: no se documenta; en TTS, el riesgo se manifiesta como posible degradación de pronunciación en textos fuera del dominio de entrenamiento.
+- Limitaciones de idioma: el modelo solo soporta árabe; no se documenta ninguna otra lengua.
+- La model card indica que el modelo no está destinado a determinados usos (el texto se corta en la información disponible), por lo que conviene consultar la model card original para conocer las restricciones completas de uso.
+- La calidad se evaluó mediante escucha humana y valoración cualitativa, sin métricas cuantitativas reproducibles en la información disponible.
+- El tamaño de parámetros difiere entre metadatos (522.282.529) y la model card (~553M), por lo que conviene verificar el dato en el repositorio original.
+- Incluye marcas de agua de audio SilentCipher, lo que puede ser relevante para usos que requieran audio sin marcar.
+- La fecha de creación del repositorio es 2026-12-06 y las descargas e interacciones son 0 en el momento de la consulta, por lo que la comunidad aún no ha validado el modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/3arab-TTS-500M-v2-VoiceDesign
+- Hugging Face (espejo reseñado): https://huggingface.co/ExclusiveMoviesOfficial/3arab-TTS-500M-v2-VoiceDesign
 - Modelo base: https://huggingface.co/sherif1313/3arab-TTS-500M-v2
+- Repositorio fuente de VoiceDesign: https://huggingface.co/sherif1313/3arab-TTS-500M-v2-VoiceDesign
 - GitHub: https://github.com/sherif1313/3arab-TTS/
 - Perfil de Hugging Face del autor original: https://huggingface.co/sherif1313/
-- Cookbooks: https://github.com/sherif1313/Arabic-English-handwritten-OCR-v3/tree/main
-- Demo (Space): https://huggingface.co/spaces/sherif1313/3arab-TTS-VoiceDesign-v2
+- Demo (Hugging Face Spaces): https://huggingface.co/spaces/sherif1313/3arab-TTS-VoiceDesign-v2
+- Cookbooks / OCR: https://github.com/sherif1313/Arabic-English-handwritten-OCR-v3/tree/main
+- Model card con provenance de la copia: https://huggingface.co/ExclusiveMoviesOfficial/3arab-TTS-500M-v2-VoiceDesign/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md

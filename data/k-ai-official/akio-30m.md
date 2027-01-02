@@ -1,72 +1,63 @@
 # K-Ai-Official/AKIO-30M
 
 ## Resumen
+AKIO-30M es un modelo de lenguaje de tipo decoder-only desarrollado por K-Ai (Kortex AI), entrenado desde inicialización aleatoria sobre texto en indonesio, inglés y japonés. Forma parte de la generación "Haru (春)" y es el hermano mayor de AKIO-10M, con 29.920.128 parámetros verificados programáticamente y una ventana de contexto de 512 tokens.
 
-AKIO-30M es un modelo de lenguaje de tipo decoder-only desarrollado por K-Ai (Kortex AI) y entrenado desde inicialización aleatoria, sin pesos preentrenados de otros modelos. Con 29.920.128 parámetros (29,92 M), es el hermano mayor de AKIO-10M y forma parte de una familia de modelos nativos orientados a investigación y educación, no a producción. Emplea una arquitectura Transformer con RMSNorm pre-norm, RoPE, SwiGLU y embeddings atados, con una longitud de contexto de 512 tokens.
+El modelo emplea una arquitectura transformer estándar con RMSNorm pre-norm, RoPE, SwiGLU y embeddings atados, con un tokenizador SentencePiece BPE de 8000 piezas y byte-fallback. Está pensado como modelo base para investigación y educación, no como asistente conversacional ni como modelo listo para producción.
 
-El modelo está entrenado en indonesio, inglés y japonés, y utiliza un tokenizador SentencePiece BPE de 8000 piezas con byte-fallback, reutilizado de AKIO-10M. La relevancia de este lanzamiento radica en su carácter completamente reproducible y educativo: se publican los datos de entrenamiento, los hiperparámetros, los informes de evaluación y las licencias de cada dataset, lo que permite estudiar el comportamiento de un modelo pequeño entrenado desde cero con un presupuesto de cómputo muy limitado (3000 pasos de optimización en una Tesla T4).
-
-Es importante señalar que el propio autor lo describe como un modelo base para investigación, no como un asistente conversacional ni listo para producción. El entrenamiento cubre aproximadamente 49 millones de tokens, lo que equivale a una sola pasada sobre el corpus y está muy por debajo de la regla heurística de 20 tokens por parámetro, por lo que el checkpoint está infraentrenado.
+Su relevancia reside en ser un entrenamiento from-scratch totalmente reproducible y auditado (sin pesos preentrenados de terceros), con datos públicos documentados y métricas de validación reales publicadas. No obstante, con aproximadamente 49 millones de tokens vistos durante el entrenamiento, está claramente subentrenado para su tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only Transformer, pre-norm RMSNorm, RoPE, SwiGLU, tied embeddings, sin biases |
+| Arquitectura | Transformer decoder-only, pre-norm RMSNorm, RoPE, SwiGLU, embeddings atados, sin sesgos |
 | Parametros totales | 29.920.128 (29,92 M) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, sin versiones GGUF publicadas) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors en float16; cuantizaciones GGUF/AWQ no publicadas) |
 | Idiomas soportados | Indonesio (id), ingles (en), japones (ja) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | safetensors |
-| Capas / hidden / cabezas / FFN | 14 / 384 / 6 / 1152 |
-| Tokenizador | SentencePiece BPE, 8000 piezas, byte-fallback |
-| Tamano del repositorio | 0,1 GB |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | safetensors (`model.safetensors`) + tokenizador SentencePiece (`akio_sp.model`) + `akio_model.py` |
+
+Detalles adicionales de arquitectura: 14 capas, dimensión oculta 384, 6 cabezas de atención, FFN de 1152. Tokenizador SentencePiece BPE con 8000 piezas y byte-fallback, reutilizado de AKIO-10M.
 
 ## Arquitectura y entrenamiento
+Arquitectura transformer decoder-only clásica, con normalización RMSNorm pre-norm, posiciones rotatorias (RoPE), activación SwiGLU en la FFN y embeddings de entrada y salida atados. No utiliza sesgos en las capas lineales. El modelo no es compatible con la librería `transformers`: requiere cargar el código propio incluido en el repositorio (`akio_model.py` con las clases `AkioConfig` y `AkioModel`).
 
-AKIO-30M es un Transformer decoder-only con 14 capas, dimensión oculta de 384, 6 cabezas de atención y dimensión de feed-forward de 1152. Utiliza normalización RMSNorm en configuración pre-norm, embeddings posicionales rotatorios (RoPE), activación SwiGLU, embeddings atados entre entrada y salida, y elimina todos los sesgos (biases). No es una arquitectura estándar de `transformers`: requiere el archivo `akio_model.py` incluido en el repositorio para cargar el modelo.
+El entrenamiento se realizó desde inicialización aleatoria (sin pesos preentrenados de Qwen, Gemma, Llama, GPT ni similares) con objetivo de modelado de lenguaje causal (entropía cruzada next-token), optimizador AdamW, warmup con decaimiento coseno y gradient clipping. Se ejecutó una modalidad `small` de 3000 pasos con batch de 32 x 1 acumulación x 512 tokens, precisión mixta float16 sobre una Tesla T4. El corpus contiene 47.125.334 tokens y en el entrenamiento se vieron 49.152.000 tokens (aproximadamente una pasada por el corpus).
 
-El entrenamiento se realizó con objetivo de modelado de lenguaje causal (entropía cruzada next-token), optimizador AdamW, warmup con decaimiento coseno y gradient clipping. Se ejecutaron 3000 pasos de optimización con batch de 32 x 1 acumulación x 512 tokens, lo que supone 49.152.000 tokens vistos durante el entrenamiento sobre un corpus de 47.125.334 tokens. Se usó precisión mixta torch.float16 sobre una Tesla T4, con PyTorch 2.14.1+cu130, sentencepiece 0.2.3, datasets 5.0.1 y safetensors 0.8.0. No hubo RLHF ni DPO: es un modelo base puro.
-
-Los datos de entrenamiento proceden de tres fuentes públicas: Wikipedia en indonesio, inglés y japonés (configuraciones 20231101.id, .en y .ja, con licencias CC-BY-SA-3.0 y GFDL), TinyStories en inglés (CDLA-Sharing-1.0) y GSM8K en inglés (MIT), usado tanto para entrenamiento como para evaluación. No se emplearon datos privados. El autor advierte que las licencias de los datasets pueden imponer condiciones de atribución o share-alike que afecten al uso o redistribución del modelo.
+Los datos de entrenamiento son exclusivamente públicos: `wikimedia/wikipedia` (configs 20231101.id, 20231101.en, 20231101.ja), `roneneldan/TinyStories` (inglés) y `openai/gsm8k` (main, matemáticas; también reservado para evaluación). No se usó ningún dato privado. Según la propia model card, la regla habitual de ~20 tokens por parámetro sugiere que este checkpoint está subentrenado.
 
 ## Capacidades
-
 - Generación de texto autoregresiva en indonesio, inglés y japonés.
-- Modelado de lenguaje causal con ventana de contexto de 512 tokens.
-- Capacidad básica de razonamiento matemático, influida por la inclusión de GSM8K en el corpus de entrenamiento.
-- Generación de texto tipo narrativa breve, influida por TinyStories.
-- No soporta tool calling ni function calling.
-- No soporta modo agente ni razonamiento multi-paso estructurado.
-- No dispone de modo thinking ni etiquetas think.
-- No tiene capacidades de visión, audio ni multimodalidad.
-- No es un modelo instruido: no sigue instrucciones ni mantiene conversaciones coherentes.
+- Modelado de lenguaje causal puro: no es un asistente conversacional y no está ajustado por instrucciones.
+- Soporte de matemáticas básico por exposición al dataset GSM8K, aunque sin evaluación de razonamiento reportada.
+- No dispone de tool calling ni function calling.
+- No dispone de capacidades de agente ni razonamiento multi-paso gestionado.
+- No dispone de visión, audio ni modo de pensamiento (thinking).
+- Evaluación reportada: pérdida de validación global 2,902, perplejidad 18,207 por token y pérdida sobre texto hold-out de GSM8K-test de 1,903.
 
 ## Casos de uso
-
-- Investigación educativa sobre entrenamiento desde cero: el modelo permite reproducir y analizar el efecto del tamaño y del presupuesto de tokens en un Transformer pequeño, ya que se publican hiperparámetros, manifiesto de datasets e informes de evaluación.
-- Estudio de tokenización multilingüe: al reutilizar un tokenizador SentencePiece BPE de 8000 piezas con byte-fallback sobre indonesio, inglés y japonés, sirve para analizar la eficiencia de tokenización en lenguas con distintos sistemas de escritura.
-- Análisis de curvas de aprendizaje y scaling laws a escala reducida: la comparación publicada entre AKIO-10M y AKIO-30M con el mismo presupuesto de tokens (unos 49 M) permite estudiar el efecto del tamaño del modelo con datos controlados.
-- Evaluación de pérdida y perplejidad en conjuntos held-out: el modelo se puede usar como línea base de referencia para medir pérdida next-token en textos en indonesio, inglés y japonés con ventanas de 512 tokens.
-- Docencia sobre arquitecturas Transformer modernas: implementa RMSNorm pre-norm, RoPE, SwiGLU y embeddings atados en un código propio y legible (`akio_model.py`), útil para explicar cada componente en un aula.
-- Experimentos de fine-tuning de bajo coste: con 29,92 M de parámetros y un repositorio de 0,1 GB, cabe en cualquier GPU consumer y permite probar técnicas de ajuste supervisado o LoRA sobre un modelo propio sin depender de pesos de terceros.
-- Estudio de sesgos y alucinación en modelos pequeños: las generaciones de ejemplo publicadas muestran hechos incorrectos y repeticiones, lo que lo convierte en un caso práctico para analizar estos fenómenos en modelos infraentrenados.
+- Investigación educativa sobre modelos from-scratch: permite estudiar el pipeline completo de entrenamiento de un LM (tokenizador, configuración, bucle de entrenamiento y evaluación) con código y datos auditables, gracias a que todo el proceso está documentado y es reproducible con un único fichero de pesos safetensors de 0,1 GB.
+- Experimentos de scaling laws a pequeña escala: comparar AKIO-30M con AKIO-10M y AKIO-60M sobre el mismo tokenizador y el mismo corpus held-out permite medir el efecto del tamaño con las mismas condiciones, como demuestra la tabla comparativa publicada (pérdida global 3,169 en 10M frente a 2,902 en 30M).
+- Enseñanza de técnicas de tokenización: su tokenizador SentencePiece BPE de 8000 piezas con byte-fallback y reparto multilingüe (id/en/ja) sirve como caso de estudio para analizar cómo afecta el vocabulario pequeño a la codificación de texto japonés e indonesio.
+- Pruebas unitarias de infraestructura de inferencia: al ser un modelo pequeño (30M) y con peso de 0,1 GB, es adecuado para validar despliegues propios, scripts de carga de safetensors, integración con SentencePiece y benchmarking de latencia en GPU consumer (T4, RTX 3060, etc.).
+- Generación de texto creativo de baja exigencia en inglés sobre estilo cuento (TinyStories): útil para prototipos de story generation donde no se requiera precisión factual, siendo consciente de las limitaciones descritas en la model card.
+- Fine-tuning experimental en dominios muy acotados: su tamaño reducido permite ajustar el modelo completo en una única GPU consumer para tareas como clasificación o generación plantillada en indonesio o japonés, aunque la ventana de contexto de 512 tokens limita los documentos largos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K accuracy, etc.) en la información disponible. El autor publica métricas de pérdida y perplejidad sobre conjuntos held-out, así como una comparación con AKIO-10M:
+Métricas publicadas en la model card para esta ejecución (evaluación interna, ventanas de 512 tokens, pérdida media por token):
 
 | Metrica | Valor |
 |---|---|
-| Validation loss (todos los idiomas) | 2,902 |
+| Validation loss (todas las lenguas) | 2,902 |
 | Validation perplexity (por token) | 18,207 |
-| Held-out GSM8K-test text loss | 1,903 |
+| GSM8K-test text loss (held-out) | 1,903 |
 
-Comparación de pérdida next-token media con AKIO-10M (mismo tokenizador, mismas ventanas held-out, menor es mejor):
+Comparativa cualitativa con AKIO-10M sobre el mismo tokenizador y texto held-out (menor es mejor):
 
-| Conjunto held-out | AKIO-10M loss | AKIO-30M loss |
+| Conjunto | AKIO-10M | AKIO-30M |
 |---|---|---|
 | id | 2,947 | 2,701 |
 | en | 3,173 | 2,904 |
@@ -75,43 +66,41 @@ Comparación de pérdida next-token media con AKIO-10M (mismo tokenizador, misma
 | math_test | 2,174 | 1,903 |
 | all_validation | 3,169 | 2,902 |
 
-El autor advierte que la perplejidad por token depende del tokenizador y no debe compararse con modelos que usen otro tokenizador. No se evaluaron benchmarks de comprensión lectora, código ni seguimiento de instrucciones.
+No se han publicado resultados en benchmarks estándar de la industria (MMLU, HumanEval, GSM8K accuracy, etc.). La model card indica explícitamente que no se evaluaron pruebas de comprensión lectora, generación de código ni seguimiento de instrucciones.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en fp16 (29,92 M de parámetros equivalen a unos 60 MB de pesos); en cuantizaciones de 8 o 4 bits sería aún menor, aunque no se publican versiones cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el propio autor entrenó en una Tesla T4, y para inferencia basta una GPU integrada o una RTX de gama baja.
-- Cabe holgadamente en GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU.
-- Opciones de despliegue: no es compatible con `transformers` de serie; requiere cargar `akio_model.py` y `model.safetensors` con safetensors, más el tokenizador SentencePiece (`akio_sp.model`). No hay versiones GGUF publicadas para llama.cpp, Ollama ni vLLM/TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera una latencia muy baja en GPU, pero no se publican mediciones.
+- VRAM estimada para inferencia en float16: aproximadamente 60 MB para los pesos (29,92 M parámetros x 2 bytes), más el overhead de activaciones y tokenizador; en la práctica cabe en cualquier GPU consumer moderna e incluso en CPU.
+- GPUs recomendadas: cualquier GPU NVIDIA desde una T4 en adelante (RTX 3060, RTX 4090, A100, H100) es sobrada; también funciona en CPU razonablemente bien para latencia no crítica.
+- Cabe holgadamente en GPU consumer: si, en cualquier GPU con más de 1 GB de VRAM (RTX 3050, RTX 4060, RTX 4090, etc.).
+- Opciones de despliegue: no es compatible con `transformers`, por lo que vLLM, TGI, llama.cpp u Ollama no funcionan de serie; la integración requiere descargar el repositorio y usar `akio_model.py` con `safetensors.torch.load_file` y `sentencepiece`, tal como se documenta en el ejemplo de la model card.
+- Latencia y throughput: no disponibles en la información proporcionada. Dado el tamaño, se espera muy baja latencia por token en cualquier GPU moderna.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| AKIO-30M | 29,92 M | 512 | id, en, ja | CC-BY-SA-4.0 | Entrenado desde cero, base, no instruido |
-| AKIO-10M | No disponible en la informacion | No disponible | id, en, ja | No disponible en la informacion | Hermano menor, mismo tokenizador y presupuesto de tokens; pérdida peor en todos los conjuntos |
-| TinyStories-based models | No disponible | No disponible | en | No disponible | Referencia habitual para modelos pequeños entrenados con historias sintéticas; no se dispone de comparación directa publicada |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad | Rendimiento reportado |
+|---|---|---|---|---|---|---|
+| AKIO-30M | 29,92 M | 512 | id, en, ja | cc-by-sa-4.0 | Hub, codigo propio | val loss 2,902; ppl 18,207 |
+| AKIO-10M | no disponible en detalle (hermano menor) | 512 (mismo tokenizador) | id, en, ja | cc-by-sa-4.0 | Hub | val loss 3,169; ppl no disponible |
+| AKIO-60M | no disponible en detalle (hermano mayor) | 512 (mismo tokenizador) | id, en, ja | cc-by-sa-4.0 | Hub | no disponible |
 
-No se dispone de comparaciones publicadas con modelos de tamaño similar (por ejemplo, modelos de 30 M de parámetros de otras familias) en la información proporcionada.
+Comparativa con modelos de la familia TinyStories / LM pequeños de código abierto: no se dispone de resultados comparativos homogéneos publicados en la información proporcionada, ya que la perplejidad solo es comparable entre modelos que comparten tokenizador. La model card advierte explícitamente que la perplejidad por token no debe compararse con modelos con otro tokenizador.
 
 ## Limitaciones y advertencias
-
-- Modelo base no instruido: no sigue instrucciones ni mantiene conversaciones; el autor indica explícitamente que no es un asistente de chat ni está listo para producción.
-- Infraentrenado: unos 49 M de tokens vistos, aproximadamente una pasada sobre el corpus, muy por debajo de la regla heurística de 20 tokens por parámetro para un modelo de este tamaño.
-- Riesgo alto de alucinación: las generaciones de ejemplo publicadas contienen hechos incorrectos (por ejemplo, situar Indonesia en África del Norte o afirmar que la capital de Francia está en un área de la Iglesia Luterana) y repeticiones.
-- Contexto muy limitado: 512 tokens, insuficiente para tareas que requieran documentos largos o conversaciones extensas.
-- Cobertura lingüística restringida a indonesio, inglés y japonés; no hay evaluación en castellano.
-- Restricciones de licencia: CC-BY-SA-4.0 exige atribución y share-alike; además, las licencias de los datasets de entrenamiento (CC-BY-SA-3.0, GFDL, CDLA-Sharing-1.0, MIT) pueden imponer condiciones adicionales de atribución o redistribución.
-- Arquitectura no estándar: no es compatible con `transformers`; requiere código propio (`akio_model.py`) y el tokenizador SentencePiece incluido en el repositorio.
-- Sin versiones cuantizadas publicadas (GGUF, AWQ, GPTQ) ni soporte conocido en vLLM, TGI, llama.cpp u Ollama.
-- Sin evaluación en benchmarks estándar de razonamiento, código o seguimiento de instrucciones; las métricas publicadas se limitan a pérdida y perplejidad.
-- Sesgos desconocidos: no se publica análisis de sesgos; el corpus combina Wikipedia, TinyStories y GSM8K, lo que puede sesgar el estilo y el dominio de las generaciones.
+- Subentrenado: ~49 M de tokens vistos para 30 M de parámetros (≈1,6 tokens por parámetro), lejos de los ~20 tokens por parámetro habituales; la propia model card lo califica como subentrenado.
+- Alucinaciones y hechos falsos: las generaciones de ejemplo producen texto con formato verosímil pero contenido erróneo (por ejemplo, "Indonesia adalah negara di Afrika Utara", o "The capital of France is located in the area of the Lutheran Church").
+- Repetición degenerativa: los ejemplos muestran bucles de repetición de palabras (p. ej. "Lutheran Lutheran Lutheran").
+- No es un asistente conversacional: no se ajustó por instrucciones ni RLHF/DPO; no debe usarse como chatbot.
+- Ventana de contexto de 512 tokens: insuficiente para documentos largos, conversaciones multi-turno extensas o tareas de código de ficheros completos.
+- Idiomas limitados: solo indonesio, inglés y japonés; no hay cobertura documentada de castellano ni de otras lenguas.
+- Licencia CC-BY-SA 4.0: permite uso comercial con atribución, pero la cláusula share-alike impone que las obras derivadas se distribuyan bajo la misma licencia; además, los datasets originales imponen condiciones propias (Wikipedia: cc-by-sa-3.0 y GFDL; TinyStories: cdla-sharing-1.0; GSM8K: mit) que pueden afectar a la redistribución del modelo y de sus derivados.
+- Incompatibilidad con el ecosistema `transformers`: requiere cargar código no auditado del propio repositorio, lo que añade riesgo para despliegues en producción.
+- No evaluado en tareas de comprensión lectora, código, matemáticas de razonamiento (accuracy) ni seguimiento de instrucciones; solo consta la pérdida sobre texto held-out.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/K-Ai-Official/AKIO-30M
-- Modelo hermano AKIO-10M: https://huggingface.co/K-Ai-Official/AKIO-10M
-- Dataset Wikipedia (multilingüe): https://huggingface.co/datasets/wikimedia/wikipedia
+- Hermano mayor AKIO-60M: https://huggingface.co/K-Ai-Official/AKIO-60M
+- Hermano menor AKIO-10M (enlace referenciado en la model card): https://huggingface.co/K-Ai-Official/AKIO-10M
+- Dataset Wikipedia (id): https://huggingface.co/datasets/wikimedia/wikipedia
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
 - Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Ficheros auxiliares del repositorio citados en la model card: `akio_model.py`, `config.json`, `akio_sp.model`, `dataset_manifest.json`, `license_report.md`, `evaluation_report.json` (disponibles en el repositorio del modelo)

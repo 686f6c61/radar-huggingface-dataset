@@ -1,92 +1,81 @@
 # Kazzze/sd-text-fix
 
 ## Resumen
+Text Fix es una extensión para AUTOMATIC1111, Forge y reForge, además de un nodo personalizado para ComfyUI, desarrollada por Kazzze (con espejo del repositorio original de KazeKaze93). No se trata de un modelo de lenguaje ni de un modelo generativo en sentido estricto: es una herramienta de postprocesado de imágenes que detecta el texto ilegible que los modelos de difusión dibujan sobre ropa, carteles y equipamiento, lo elimina y lo sustituye por el texto que indique el usuario manteniendo posición, tamaño, inclinación, curvatura, color e iluminación de la superficie.
 
-Text Fix es una extensión para AUTOMATIC1111, Forge y reForge, y a la vez un nodo personalizado para ComfyUI, desarrollada por Kazzze (KazeKaze93). No es un modelo de IA generativa en sí, sino una herramienta de posprocesado que detecta el texto ilegible que los modelos de difusión dibujan sobre ropa, carteles y equipamiento, lo borra y lo sustituye por el texto que indique el usuario, respetando posición, tamaño, inclinación, curvatura y color originales. El resultado se integra después con una pasada ligera de inpainting usando el checkpoint que el usuario tenga cargado.
+El flujo combina visión por computador con OpenCV, un editor visual superpuesto en la interfaz del host y una pasada final de inpainting ligera usando el checkpoint que el usuario ya tenga cargado, de modo que no requiere modelos adicionales obligatorios. Opcionalmente puede descargar un detector y un lector de texto basados en PaddleOCR PP-OCR en formato ONNX (Apache-2.0, 12,6 MB para el detector ligero y lector, 88 MB extra para el detector completo) que se ejecutan sobre `onnxruntime`, ya presente en ambos hosts.
 
-La relevancia de la herramienta radica en que resuelve un problema endémico de los modelos de difusión: la tipografía corrupta en imágenes generadas. Hasta ahora exigía abrir un editor externo y reconstruir manualmente la perspectiva y la iluminación de la superficie. Text Fix automatiza ese flujo dentro del propio host, con un editor visual superpuesto a la interfaz web y soporte para múltiples líneas, trayectorias curvas y materiales tipográficos como bordado, estarcido desgastado, neón o grabado.
-
-El proyecto se encuentra en estado MVP (versión `v0.9.0`) y en desarrollo activo. El repositorio de Hugging Face es únicamente un espejo del repositorio de GitHub, donde se gestionan instalación, actualizaciones e incidencias. El tamaño del repo en Hugging Face es de 0.0 GB, lo que confirma que no aloja pesos de modelo.
+En el momento de la ficha, el repositorio de Hugging Face tiene 0 descargas, 0 likes y un tamaño de 0 GB, lo que concuerda con que su función es servir de espejo de código y distribución, no de pesos. El estado declarado es MVP en desarrollo activo: funciona y es utilizable, pero el buscador de texto todavía falla en algunos casos (omite textos presentes y marca regiones que no son texto). Licencia AGPL-3.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica (herramienta de posprocesado, no modelo neuronal propio) |
-| Parámetros totales | No disponible (no es un modelo de pesos) |
-| Parámetros activos | No aplica |
+| Arquitectura | No es un modelo de redes neuronales propio; es una extensión de software (Python + TypeScript/React) sobre OpenCV y `onnxruntime`, con una pasada de inpainting mediante el checkpoint de difusión cargado en el host |
+| Parámetros totales | No disponible (distribución de código, repo de 0 GB sin pesos) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No aplica |
-| Tipos de cuantización | No aplica |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponibles (no declarados) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | No aplica (extensión Python/TypeScript/React; detector OCR opcional en ONNX) |
+| Formato de pesos | No aplica (instalación vía repositorio Git; los modelos opcionales PP-OCR se descargan en ONNX) |
 
 ## Arquitectura y entrenamiento
+Text Fix no publica un modelo entrenado propio. Su arquitectura es la de un plugin con dos implementaciones de interfaz: una extensión para AUTOMATIC1111/Forge/reForge y un nodo personalizado de ComfyUI (`Text Fix`, categoría `image/postprocessing`). El editor se sirve ya compilado (React/TypeScript según los tags), por lo que no requiere Node.js, y se apoya en `numpy`, `opencv-python` y `Pillow` 9.2 o superior, dependencias que ambos hosts ya incluyen.
 
-Text Fix no entrena ni distribuye pesos de un modelo generativo. Su arquitectura es la de un complemento de dos hosts: una extensión para la familia WebUI (AUTOMATIC1111, Forge, reForge) y un nodo para ComfyUI, ambos compartiendo el mismo núcleo. El editor visual está construido en React y TypeScript y se sirve ya compilado, por lo que no requiere Node.js en el lado del usuario. La manipulación de imagen se apoya en `numpy`, `opencv-python` y `Pillow` (9.2 o superior), dependencias que ambos hosts ya incluyen.
-
-La detección y lectura de texto es opcional y se delega en PaddleOCR PP-OCR en formato ONNX (licencia Apache-2.0), descargado bajo demanda desde un botón del editor: 12,6 MB para el detector ligero más el lector, y 88 MB adicionales para el detector completo. La inferencia de ese OCR corre sobre `onnxruntime`, también presente en ambos hosts. La pasada de integración final ("Blend in with the model") no usa un modelo propio: reutiliza el checkpoint cargado por el usuario para aplicar un inpainting ligero sobre la zona del texto, de modo que las letras nuevas adopten la textura de la superficie.
+La detección inicial de texto se realiza por heurísticas de visión con OpenCV al cargar la imagen, con un clic adicional para buscar regiones no detectadas. La sustitución se compone localmente sin intervención de modelo alguno: se reproduce la caja de texto con tamaño, inclinación, curvatura, grosores, color y luz de la superficie. Solo en la fase final, el usuario lanza la pasada de blending: un inpainting ligero sobre la zona concreta usando el checkpoint que ya tenga cargado el host. La detección y lectura opcionales usan PaddleOCR PP-OCR en ONNX, descargado manualmente desde un botón del editor. No hay datos sobre entrenamiento de ningún componente propio, ni tokens, ni dataset, ni técnicas de RLHF/DPO.
 
 ## Capacidades
-
-- Detección automática de líneas de texto en la imagen al cargarla, con contorno en amarillo y búsqueda adicional por clic para texto no detectado.
-- Borrado del texto original pintando sobre él la superficie subyacente.
-- Reescritura de texto respetando posición, tamaño, inclinación, curvatura, grosor de trazo, color, luz y sombra de la superficie.
-- Editor visual superpuesto a la página de WebUI o abierto desde el nodo de ComfyUI, con vista previa instantánea sin intervención del modelo.
-- Integración final mediante una pasada ligera de inpainting con el checkpoint cargado.
-- Soporte de varias líneas simultáneas, cada una con su propio texto.
-- Estilos tipográficos: contorno, sombra, dos colores y materiales como bordado, estarcido desgastado, neón y grabado.
-- Función `Match` para localizar las fuentes más parecidas a las letras originales.
-- Texto sobre trayectoria dibujada a mano, deformado por rejilla o siguiendo los pliegues de la tela.
-- 30 fuentes disponibles: 16 incluidas, algunas del sistema y cualquier fuente añadida a la carpeta `fonts/`.
-- Modos de comparación `Original`, `Result` y `Compare` con divisor, zoom con rueda y desplazamiento por arrastre.
-- Flujo sin editor mediante ajustes, para automatizar el reemplazo de texto.
+- Detección de líneas de texto sobre la imagen generada, con resaltado y búsqueda adicional mediante clic.
+- Borrado del texto antiguo rellenando con la textura de la superficie subyacente.
+- Reescritura de texto nuevo con igual posición, tamaño, inclinación, curvatura, grosor de trazo y color.
+- Editor visual superpuesto en la WebUI o abierto desde el nodo de ComfyUI, con previsualización inmediata sin implicar al modelo.
+- Blending mediante una pasada de inpainting ligera con el checkpoint cargado para integrar la tipografía con la textura.
+- Edición de varias líneas simultáneas, cada una con su texto.
+- Ajuste de forma del texto: a lo largo de una trayectoria dibujada a mano, deformado por una rejilla o siguiendo pliegues del tejido.
+- Estilos tipográficos: contorno, sombra, dos colores y materiales como bordado, estarcido desgastado, neón o grabado.
+- Función `Match` que busca las fuentes más parecidas a las letras originales.
+- Catálogo de 30 fuentes (16 incluidas, algunas del sistema y otras añadidas por el usuario en `fonts/`).
+- Funcionamiento sin abrir el editor: invocación directa del procesado.
+- Detección y lectura OCR opcionales mediante PP-OCR (ONNX) descargado bajo demanda.
+- Herramientas de edición de imagen: zoom con rueda, arrastre, comparación con divisor (`Compare`), alternancia `Original`/`Result` con la tecla `O`, deshacer, guardado con metadatos de generación preservados y envío a galería (`To gallery`).
 
 ## Casos de uso
-
-- Corrección de tipografía en imágenes generadas para publicaciones: sustituir carteles corruptos de una escena generada por texto legible y coherente con la perspectiva de la pared o el cartel, sin salir de WebUI ni ComfyUI.
-- Diseño de mockups de ropa y merchandising: reemplazar el texto de una camiseta o una chaqueta generada por el eslogan real del cliente, conservando el bordado y la iluminación de la prenda.
-- Producción de material para señalética y cartelería: corregir letreros en imágenes de entornos urbanos o interiores generados, ajustando el texto a la curvatura del soporte.
-- Localización de creatividades: cambiar el idioma del texto visible en una imagen generada sin regenerar la escena completa, útil para adaptar campañas a varios mercados.
-- Integración en pipelines de ComfyUI: usar el nodo `Text Fix` dentro de un grafo para aplicar el reemplazo de texto de forma encadenada tras la generación y antes de la exportación final.
-- Iteración rápida en estudios de diseño: comparar variantes de texto y estilo con el editor visual antes de fijar una versión, gracias a la vista previa instantánea sin coste de inferencia.
-- Limpieza de imágenes de referencia: borrar texto no deseado de una imagen antes de reutilizarla como base para img2img o inpainting.
+- Corrección de rótulos en cartelería generada: cuando el modelo escribe texto ilegible en el letrero de una tienda, se selecciona la línea y se escribe el nombre real, manteniendo la perspectiva y la iluminación de la fachada.
+- Sustitución de marcas y textos en ropa o uniformes: en imágenes de personajes con vestuario o equipamiento, se reemplaza el texto garabateado por etiquetas legibles sin salir de la WebUI.
+- Producción de variantes de una misma imagen: con `Use as the image` se encadenan sustituciones sucesivas de varias líneas sobre la misma imagen, lo que permite generar un catálogo de versiones con distintos textos.
+- Integración en pipelines de ComfyUI: el nodo `Text Fix` encaja en un flujo automatizado tras la generación para corregir las dos o tres líneas tipográficas aparecidas antes de entregar el lote final.
+- Revisión de lotes en img2img: el botón del editor bajo la galería permite abrir directamente resultados anteriores y reparar el texto sin regenerar la imagen.
+- Texto con forma realista en superficies no planas: siguen trazos dibujados a mano o deformaciones por rejilla para curvar el texto según pliegues de tela o la curvatura de un objeto.
+- Estilizado tipográfico: aplicación de materiales como bordado o neón sobre el texto nuevo sin necesidad de un segundo modelo generativo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara únicamente un estado de MVP en desarrollo activo, sin métricas cuantitativas de detección, precisión tipográfica ni latencia.
 
 ## Requisitos de hardware
-
-- No requiere VRAM adicional propia: la pasada de integración utiliza el checkpoint que el usuario ya tiene cargado en el host.
-- El OCR opcional (PP-OCR en ONNX) corre en CPU mediante `onnxruntime`; su huella es de 12,6 MB (detector ligero y lector) o 100,6 MB en total con el detector completo.
-- GPU recomendadas: las mismas que exija el checkpoint de difusión cargado en el host; la herramienta no impone requisitos propios.
-- Cabe en cualquier GPU de consumo que ya ejecute Stable Diffusion en AUTOMATIC1111, Forge, reForge o ComfyUI.
-- Opciones de despliegue: extensión en AUTOMATIC1111, Forge y reForge; nodo personalizado en ComfyUI (categoría `image/postprocessing`).
-- Latencia y throughput: no disponible; el coste dominante es la pasada de inpainting del checkpoint del usuario, no la herramienta.
+- VRAM: no aplica al propio plugin, que es código sobre CPU; la pasada de blending reutiliza el checkpoint de difusión ya cargado en el host y consume la VRAM que ese checkpoint requiera.
+- GPU recomendadas: las que ya utilice el host (AUTOMATIC1111, Forge o reForge, o ComfyUI) para sus checkpoints de SD.
+- Consumer GPU: compatible con cualquier GPU en la que ya quepa el checkpoint de difusión, dado que no añade modelos pesados propios.
+- Modelos auxiliares opcionales: PP-OCR ONNX de 12,6 MB (detector ligero más lector) o 100,6 MB con el detector completo; pueden ejecutarse en CPU con `onnxruntime`.
+- Despliegue: instalación como extensión en `extensions/` de AUTOMATIC1111/Forge/reForge, o clonado en `ComfyUI/custom_nodes`. Se actualiza con `git pull` y reinicio del host.
+- Node.js: no necesario, el editor ya viene compilado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Herramienta | Tipo | Función | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Text Fix (Kazzze) | Extensión WebUI + nodo ComfyUI | Detección, borrado y reescritura de texto con inpainting | AGPL-3.0 | GitHub y espejo en Hugging Face |
-| Edición manual en Photoshop o GIMP | Editor de imagen | Reemplazo manual de texto | Propietaria / GPL | Comercial / libre |
-| Inpainting nativo del host | Función de WebUI/ComfyUI | Repintado de zona seleccionada a mano | Según host | Incluido en el host |
-
-No se dispone de datos de benchmarks ni de comparativas cuantitativas con otras herramientas en la información proporcionada.
+No se dispone de modelos comparables en la información proporcionada. Se trata de una utilidad de postprocesado y edición tipográfica sobre imágenes de difusión, no de un modelo de lenguaje: las comparaciones habituales (LLM, MoE o incluso modelos de difusión de igual tamaño) no aplican.
 
 ## Limitaciones y advertencias
-
-- Estado MVP en desarrollo activo: la búsqueda de texto aún falla en algunos casos y produce falsos positivos, según reconoce el propio autor.
-- La licencia AGPL-3.0 impone obligaciones de copyleft sobre el código derivado y su distribución en red; conviene revisarla antes de un uso comercial cerrado.
-- El repositorio de Hugging Face es solo un espejo: instalación, actualizaciones e incidencias se gestionan en GitHub, por lo que el espejo puede quedar desactualizado.
-- No incluye pesos de modelo: la calidad del blend final depende del checkpoint de difusión cargado por el usuario.
-- El OCR opcional requiere descargar componentes adicionales (PaddleOCR PP-OCR en ONNX) desde el editor; sin ellos, la detección automática se limita a la búsqueda integrada.
-- No se han publicado datos sobre sesgos, alucinación o cobertura idiomática del OCR en la información disponible.
-- El tamaño del repo en Hugging Face (0.0 GB) confirma que no hay artefactos pesados alojados allí.
+- Estado MVP: el propio autor advierte de que la búsqueda de texto todavía omite algunos textos presentes y detecta alguno que no lo es.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; cualquier derivado distribuido o servicio en red debe liberar su código fuente, lo que condiciona el uso comercial cerrado.
+- No es un modelo de texto: no interpreta el contenido, ni traduce, ni inventa tipografías a partir de descripciones; la fidelidad visual depende del pulido y del ajuste manual en el editor.
+- La calidad final del blending depende del checkpoint de difusión cargado y del inpainting local; no está garantizada.
+- Los modelos OCR opcionales se descargan manualmente y suman dependencia de `onnxruntime`.
+- No se declaran idiomas soportados ni se han confirmado prestaciones multilingües; el funcionamiento es independiente del idioma en tanto que se actúa sobre píxeles, pero no hay pruebas publicadas.
+- Tamaño de repositorio de 0 GB y 0 descargas: el espejo en Hugging Face no reemplaza al repositorio GitHub de referencia (instalación, incidencias y actualizaciones).
+- No se han publicado benchmarks; no conviene asumir rendimientos cuantitativos en producción sin validación propia.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Kazzze/sd-text-fix
-- GitHub (repositorio principal): https://github.com/KazeKaze93/sd-text-fix
+- Repositorio GitHub (origen y gestión de instalación e incidencias): https://github.com/KazeKaze93/sd-text-fix
 - Roadmap: https://github.com/KazeKaze93/sd-text-fix/blob/main/ROADMAP.md
+- PaddleOCR PP-OCR (componente OCR opcional, Apache-2.0): integrado en el repositorio; sin enlace específico en la información disponible.

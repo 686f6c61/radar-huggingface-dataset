@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`bensikkin/gemma4-hikamer` es un ajuste fino (fine-tuning) del modelo `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic`, derivado a su vez de Gemma 4 E4B, realizado por el usuario bensikkin. El modelo está especializado en generar respuestas con jerga de internet japonesa, concretamente el registro conocido como "Hikamer / Hikamani" (slang, memes y réplicas propias de X/Twitter), y se distribuye en formato GGUF con cuantizacion Q4_K_M.
+`gemma4-hikamer` es un ajuste fino (QLoRA) del modelo Gemma 4 E4B, desarrollado por el usuario de Hugging Face `bensikkin` sobre la base `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic`. El modelo está especializado en conversación en japonés con un estilo muy concreto: reproducir diálogos y memes de la comunidad "Hikamer" (internetes japoneses), manteniendo coherencia contextual en conversaciones cotidianas e incorporando de forma natural jerga y referencias de esa subcultura. Se distribuye principalmente como archivo GGUF cuantizado en Q4_K_M, pensado para ejecutarse localmente con `llama.cpp` o `llama-server`.
 
-El ajuste se hizo con QLoRA de 4 bits mediante Unsloth sobre la variante "chaos v7", orientada a producir respuestas humoristicas y caoticas priorizando el ingenio sobre la coherencia factual. El repositorio ocupa 6,3 GB e incluye el fichero GGUF principal para chat de texto y, de forma opcional, un proyector multimodal BF16 para entrada de imagenes.
+El modelo soluciona un problema concreto respecto a su versión anterior (denominada `chaos v7`): el descontrol contextual, permitiendo ahora mantener el hilo de una conversación normal e insertar temas y expresiones Hikamer sin perder el contexto. Está diseñado para funcionar sin RAG externo ni system prompt, lo que simplifica su despliegue en aplicaciones conversacionales. La versión actual se etiqueta como `hikamer_v8_sanction`, e incluye un adaptador visual opcional (mmproj en BF16) para entrada de imágenes.
 
-Su relevancia es limitada y experimental: se trata de un modelo de nicho linguistico (solo japones) y de proposito lúdico, no apto para tareas de producción factual. Aun así, sirve como ejemplo reproducible de ajuste fino ligero sobre una base de clase E4B y de cuantizacion local para equipos con poca VRAM.
+Es relevante ahora porque muestra el ecosistema de fine-tunes de nicho sobre modelos Gemma 4: ajustes muy especializados en idioma y estilo, con cuantización lista para consumo en GPUs de gama media, y con un conjunto de hiperparámetros recomendados explícitos (temperatura 0.65-0.75, top-p 0.90, min-p 0.05, repeat penalty 1.08, thinking desactivado) que facilitan la reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivado de Gemma 4 E4B, familia Gemma 4; detalles arquitectonicos no publicados en la ficha) |
-| Parametros totales | No disponible (el autor no publica el numero; la nomenclatura E4B sugiere una variante de ~4B, dato no confirmado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (principal, GGUF); proyector multimodal en BF16 |
-| Idiomas soportados | Japones (ja) |
+| Arquitectura | no disponible (modelo base Gemma 4 E4B; detalles de arquitectura no especificados en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (archivo GGUF principal); mmproj en BF16 para vision |
+| Idiomas soportados | japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal GGUF BF16 |
+| Formato de pesos | GGUF (Q4_K_M) + mmproj BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic`, una variante "ultra-uncensored" de Gemma 4 E4B instruction-tuned. Sobre esa base, el autor aplico un ajuste fino con QLoRA de 4 bits usando Unsloth, un framework de entrenamiento eficiente en memoria. El dataset de entrenamiento consiste en jerga Hikamer, memes internos y conversaciones imitadas de X (Twitter), orientadas a generar respuestas con estilo humoristico y caotico.
+La model card indica que el modelo parte de `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic` y ha sido ajustado mediante QLoRA en 4 bits usando Unsloth. El conjunto de entrenamiento se centra en conversaciones de X (Twitter) de la comunidad Hikamer, charla cotidiana con bromas internas y conversaciones de tipo "relay" de formato largo. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO adicionales.
 
-La version publicada se identifica como "chaos v7" y se documenta como un experimento iterativo (v7) centrado en maximizar el estilo coloquial y las respuestas impredecibles ("gacha"). No se documentan numero de tokens de entrenamiento, composicion exacta del dataset, ni si hubo etapas de RLHF/DPO. La configuracion recomendada por el autor exige desactivar el modo de razonamiento (`enable_thinking: false`), lo que sugiere que el ajuste fino se realizo con la plantilla de chat sin cadena de pensamiento activa.
+La innovación principal respecto a la iteración anterior (`chaos v7`) es la mejora en la retención de contexto: el modelo conserva el hilo de una conversación normal y, de forma natural, intercala temas y expresiones propios del estilo Hikamer. También se indica que puede usarse sin RAG externo ni system prompt, lo que sugiere que el estilo está absorbido en los pesos y no depende de contexto inyectado. El modelo soporta etiquetas think en el formato de chat, pero la configuración recomendada es desactivarlas (`enable_thinking: false`).
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones con registro informal, slang y referencias a memes de internet.
-- Chat de un solo turno o multi-turno breve, con respuestas de estilo coloquial.
-- Soporte de entrada de imagen si se descarga el proyector multimodal `mmproj-gemma4-e4b-hikama-chaos-v7.BF16.gguf` (el autor indica que solo se incluye si fue generado).
-- Ejecucion local en llama-server y LM Studio con la plantilla de chat Jinja (`--jinja`).
-- No se documentan capacidades de tool calling, function calling, uso de agentes ni modo de razonamiento (de hecho, el autor exige desactivar el thinking).
-- Sin soporte documentado de otros idiomas distintos del japones.
+- Generación de texto conversacional en japonés con estilo específico Hikamer.
+- Mantenimiento de contexto en conversaciones multi-turno (mejora explícita respecto a la versión anterior).
+- Inserción natural de jerga, memes y referencias internas de la comunidad Hikamer.
+- Capacidad de entrada de imagen (opcional, mediante el archivo `mmproj-gemma4-e4b-hikamer-v8-sanction.BF16.gguf`).
+- Modo de razonamiento (etiquetas think) disponible pero recomendado en OFF.
+- Funcionamiento autónomo sin RAG externo ni system prompt.
+- Uso compatible con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Generacion de respuestas con jerga japonesa de X/Twitter: el modelo esta entrenado para replicar ese registro, por lo que se usa en bots de comunidad o simuladores de conversacion con estetica "Hikamer".
-- Chat de entretenimiento local en LM Studio o llama-server: con Q4_K_M se puede ejecutar en equipos modestos y producir respuestas humoristicas sin necesidad de RAG ni prompts elaborados.
-- Pruebas de estilo y personalidad en experimentos de generacion de texto: sirve para estudiar efectos de fine-tuning QLoRA sobre una base E4B respecto a coherencia y estilo.
-- Generacion de contenido de parodia para comunidades cerradas: se puede usar para crear guiones o respuestas ficticias con tono slang, con revision humana obligatoria.
-- Demo de pipeline local GGUF: el archivo Q4_K_M permite validar la carga con `--jinja` y `enable_thinking: false` en entornos con VRAM reducida.
-- Ejercicio educativo de fine-tuning con Unsloth/QLoRA: el repositorio documenta el flujo de adaptacion (base ultra-uncensored -> ajuste Hikamer -> conversion GGUF), útil como referencia formativa.
+- Chatbot de nicho para comunidades japonesas de internet: el modelo reproduce el registro y las referencias Hikamer en conversaciones cotidianas, manteniendo coherencia de contexto sin necesidad de inyectar ejemplos en el prompt.
+- Prototipado y demostraciones de fine-tuning QLoRA sobre Gemma 4: sirve como caso de estudio reproducible de ajuste en un dominio estilístico muy concreto.
+- Generación de contenido humorístico o paródico en japonés: guiones de broma, respuestas a publicaciones, hilos de X con estilo Hikamer.
+- Investigación de estilización lingüística: permite analizar cómo un modelo base it se adapta a un registro subcultural concreto mediante QLoRA de bajo coste.
+- Pruebas de robustez frente a alucinación: al ser un modelo con contenido de broma y estilo libre, útil para evaluar la fidelidad factual en contextos lúdicos.
+- Despliegue local en entornos con GPU de gama media: el archivo GGUF Q4_K_M (12,6 GB de repo en total, con archivo principal menor) permite correrlo con `llama.cpp` o `llama-server` sin infraestructura en la nube.
+- Evaluación de la interacción entre visión y estilo conversacional: con el mmproj BF16 se puede probar entrada de imágenes en un bot conversacional.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no confirmada por el autor; el archivo Q4_K_M ocupa una fraccion del total del repositorio (6,3 GB, incluyendo proyector BF16 opcional). Para un modelo de clase E4B en Q4_K_M se espera que quepa en GPUs de consumo, pero el dato exacto no se proporciona.
-- GPU recomendadas: no disponibles en la ficha; el autor indica que, por ser E4B Q4_K_M, se puede probar en PCs con poca VRAM.
-- Cabe en GPU de consumo: si, segun el autor, en equipos "comparativamente de baja VRAM" (no se especifican modelos concretos).
-- Despliegue: llama.cpp (`llama-server`) y LM Studio estan documentados. vLLM, Ollama o TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card; el archivo GGUF Q4_K_M puede ejecutarse con `llama.cpp`, y el tamaño del repo (12,6 GB, que incluye todos los archivos) sugiere que el archivo principal cabe con holgura en GPUs consumer de 16 GB o superiores. Esta estimación es orientativa y no procede de datos publicados por el autor.
+- GPU recomendadas: no disponible.
+- Encaje en GPU consumer: no disponible.
+- Opciones de despliegue: `llama.cpp` / `llama-server` (con `--jinja --no-mmproj` para uso solo texto; `--chat-template-kwargs "{\"enable_thinking\":false}"`), y uso de mmproj para visión. No se indica compatibilidad con vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `bensikkin/gemma4-hikamer` | No disponible (base E4B) | No disponible | Apache-2.0 | GGUF Q4_K_M | Ajuste japonés "Hikamer", experimental |
-| `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic` | No disponible (base E4B) | No disponible | Apache-2.0 | No disponible | Modelo base, sin especializacion en slang |
-| Gemma 4 E4B (variante oficial) | No disponible | No disponible | Terminos de Google (verificar) | No disponible | Base original; datos exactos no en la ficha |
+| bensikkin/gemma4-hikamer | no disponible (base Gemma 4 E4B) | no disponible | sin benchmarks | Apache-2.0 | HF, GGUF |
+| llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic (base) | no disponible | no disponible | no disponible | Apache-2.0 | HF |
+| Otro fine-tune de Gemma 4 E4B en japonés | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de otros modelos comparables documentados en la informacion proporcionada.
+No se dispone de datos suficientes en la información proporcionada para construir una comparativa cuantitativa con modelos similares.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho lúdico: aprende slang y memes internos; el propio autor advierte de que puede generar contenido factualmente incorrecto y alucinaciones.
-- Prioriza el estilo ("chaos") sobre la coherencia: puede ignorar el contexto en favor de frases con gancho.
-- Solo japones: no se documenta soporte multilingue.
-- Restricciones de licencia: Apache-2.0 en el repositorio, pero conviene verificar las condiciones de la base Gemma 4 original y del modelo intermedio ultra-uncensored antes de uso comercial.
-- Contenido sensible: la base es "ultra-uncensored", lo que aumenta el riesgo de salidas inapropiadas; requiere filtros y moderacion en producción.
-- Configuracion de inferencia estricta: thinking OFF, system prompt vacio y temperaturas altas (0,85–0,95) recomendadas; desviarse puede degradar el estilo.
-- No se documentan parametros, contexto ni benchmarks; cualquier estimacion de rendimiento debe considerarse preliminar.
+- Es una broma o modelo experimental: contiene jerga de internet, parodias y bromas internas; puede producir contenido no apto para uso profesional.
+- Riesgo de alucinación explícitamente advertido por el autor ("事実と異なる出力（ハルシネーション）があります").
+- Restricción de idioma: solo japonés; no garantiza rendimiento en otros idiomas.
+- Licencia Apache-2.0: permite uso comercial, pero conviene considerar que el modelo base es "ultra-uncensored" y que el ajuste puede heredar comportamientos poco restrictivos.
+- Configuración sensible: se recomienda system prompt vacío, thinking OFF, temperatura 0.65-0.75, top-p 0.90, min-p 0.05, repeat penalty 1.08; otros ajustes pueden degradar la coherencia.
+- Sin datos publicados de benchmarks ni de longitud de contexto: no es posible garantizar calidad en tareas técnicas o factuales.
+- El tamaño del repo (12,6 GB) puede ser mayor que el archivo principal por incluir archivos adicionales (mmproj, etc.); prever espacio de almacenamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bensikkin/gemma4-hikamer
+- Modelo en Hugging Face: https://huggingface.co/bensikkin/gemma4-hikamer
 - Modelo base: https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Qwen2.5-1.5B es la variante base de 1.540 millones de parámetros de la serie Qwen2.5, publicada en el repositorio de Hugging Face `ExclusiveMoviesOfficial/Qwen2.5-1.5B`, un espejo de terceros de los pesos originales del Qwen Team de Alibaba. El modelo resuelve la generación de texto autoregresiva en inglés y en más de 29 idiomas, y sirve como punto de partida para ajuste fino (SFT, RLHF o preentrenamiento continuado) en lugar de para conversación directa.
+ExclusiveMoviesOfficial/Qwen2.5-1.5B es una republicación del modelo base Qwen2.5-1.5B de Qwen Team (Alibaba), con los pesos originales y una licencia propia de EXCLUSIVE MOVIES LTD superpuesta a la licencia upstream. El modelo original es un transformer causal de 1,54B de parámetros (1,31B sin embeddings) con 28 capas y una ventana de contexto de 32.768 tokens. Es relevante como ejemplo de artefacto redistribuido: la model card lo declara explícitamente como modelo base (preentrenamiento), no ajustado con instrucciones, y advierte de que no se debe usar directamente para conversación sin un post-entrenamiento (SFT, RLHF o continuación de preentrenamiento).
 
-La arquitectura es un transformer causal con RoPE, SwiGLU, RMSNorm, sesgo en QKV y embeddings de palabras atados, con 28 capas y atención con GQA (12 cabezas Q, 2 cabezas KV). Su longitud de contexto es de 32.768 tokens. Es relevante ahora porque los modelos de esta escala (1,5B) caben en GPUs de consumo y permiten experimentación y despliegue local con cuantización agresiva.
+La model card incorpora además secciones de procedencia que indican que no hay registro del corpus de entrenamiento, ni del exportador del tokenizador, ni de un run reproducible que respalde las cifras: no se indica si la medición se tomó en modo `eval()` o `train()`, y no acompañan línea de comandos, kernel, fichero de métricas ni metadatos del checkpoint. Para evaluación técnica conviene tratar la información de rendimiento como no verificada y remitirse al blog y la documentación oficiales de Qwen2.5.
 
-Conviene señalar que este artefacto concreto está publicado bajo una licencia propietaria de Exclusive Movies Ltd, no bajo la Apache 2.0 original de Qwen, y que la model card no documenta el proceso de entrenamiento del backbone ni registra verificación de carga reproducible.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con RoPE, SwiGLU, RMSNorm, sesgo QKV y embeddings atados |
-| Parametros totales | 1.543.714.304 (1,54B); 1,31B sin embeddings |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (contexto completo); generacion hasta 8K tokens segun la card original |
-| Tipos de cuantizacion | No especificados en el repositorio; compatible con GGUF/AWQ/GPTQ por arquitectura Qwen2 |
-| Idiomas soportados | Ficha del Hub: ingles (en). La card original declara mas de 29 idiomas (chino, frances, espanol, portugues, aleman, italiano, ruso, japones, coreano, vietnamita, tailandes, arabe, etc.) |
-| Licencia | proprietary-exclusive-movies-ltd (propietaria de Exclusive Movies Ltd); terminos originales en LICENSE-UPSTREAM |
-| Formato de pesos | safetensors (`model.safetensors`, 3.087.467.144 bytes); tamano total del repo 3,1 GB |
+| Arquitectura | Transformer causal con RoPE, SwiGLU, RMSNorm, sesgo QKV en atención y embeddings compartidos (tied) |
+| Parámetros totales | 1,54B (1.543.714.304 según metadatos del Hub) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (la serie Qwen2.5 declara soporte hasta 128K; este checkpoint base, 32.768) |
+| Tipos de cuantización | no disponible en la ficha del repositorio; los pesos se publican en safetensors sin variantes cuantizadas en el repo |
+| Idiomas soportados | la serie Qwen2.5 declara más de 29 idiomas; esta ficha declara únicamente `en` |
+| Licencia | `other` — Proprietary License of EXCLUSIVE MOVIES LTD (licencia upstream de Qwen en `LICENSE-UPSTREAM`) |
+| Formato de pesos | safetensors (`model.safetensors`, 3.087.467.144 bytes) |
 | Capas | 28 |
-| Cabezas de atencion | GQA: 12 Q / 2 KV |
-| Libreria | transformers (requiere >= 4.37.0 para evitar `KeyError: 'qwen2'`) |
-| Pipeline | text-generation |
+| Cabezas de atención (GQA) | 12 para Q, 2 para KV |
+| Librería | transformers (requiere `transformers>=4.37.0`; con versiones anteriores falla con `KeyError: 'qwen2'`) |
 
 ## Arquitectura y entrenamiento
 
-Modelo transformer causal denso de 28 capas con RoPE para codificación posicional, activación SwiGLU en las capas feed-forward, normalización RMSNorm, sesgo añadido en las proyecciones QKV y embeddings de entrada atados a la proyección de salida. Usa Grouped-Query Attention con 12 cabezas de consulta y 2 de clave-valor, lo que reduce el coste de memoria KV durante la decodificación. La longitud de contexto de diseño es de 32.768 tokens, y la serie Qwen2.5 en conjunto declara soporte de hasta 128K tokens en las variantes de mayor tamaño, con generación de hasta 8K tokens.
+El backbone es el Qwen2.5-1.5B original: transformer causal con 28 capas, atención con grouped-query attention (12 cabezas de consulta y 2 de clave-valor), RoPE para codificación posicional, SwiGLU en las capas feed-forward, RMSNorm y embeddings de entrada/salida compartidos. El checkpoint corresponde a la etapa de preentrenamiento (modelo base), sin ajuste de instrucciones ni alineación declarada en este repositorio.
 
-Según la model card, este repositorio contiene el modelo **base** preentrenado (etapa de pretraining), no la variante instruction-tuned. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; la card original sí menciona mejoras en conocimiento, código, matemáticas, seguimiento de instrucciones, generación de textos largos y estructura JSON en la serie Qwen2.5, atribuidas a modelos expertos especializados en esos dominios. No consta verificación de carga reproducible ni registro del proceso de entrenamiento del backbone en este artefacto.
+La model card no documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO: esos datos pertenecen al informe técnico de Qwen2 y a la serie Qwen2.5, no a esta ficha. Las secciones de procedencia del propio repositorio indican que el corpus del backbone no está registrado, que no hay procedencia declarada del export del tokenizador y que no existe un run verificable para las cifras reportadas. No se documentan innovaciones técnicas adicionales en este artefacto respecto al modelo upstream.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en modelo base; no está ajustado para conversación (la card recomienda SFT, RLHF o preentrenamiento continuado antes de usarlo en diálogo).
-- Capacidades declaradas por la serie Qwen2.5: mejor conocimiento general, código y matemáticas, y comprensión de datos estructurados (tablas) y salida JSON.
-- Generación de textos largos (más de 8K tokens) según la card original.
-- Soporte multilingüe declarado de más de 29 idiomas en la serie; este repositorio etiqueta únicamente inglés.
-- Mayor resiliencia a la diversidad de system prompts (aplicable a la variante instruct, no a este base).
-- No se documentan en este repositorio capacidades de visión, audio, tool calling ni modo de razonamiento con etiquetas think.
+- Generación de texto autoregresiva sobre un modelo base, sin plantilla de chat ni ajuste de instrucciones.
+- Continuación de textos largos: la serie Qwen2.5 declara generación de hasta 8K tokens y contexto de 32.768 en este checkpoint.
+- Codificación y matemáticas: la serie declara mejoras sustanciales en estas áreas mediante modelos expertos especializados.
+- Comprensión de datos estructurados (tablas) y generación de salidas estructuradas, especialmente JSON.
+- Seguimiento de instrucciones y robustez ante diversidad de system prompts (característica de la serie; no garantizada en un checkpoint base sin post-entrenamiento).
+- Capacidades multilingües declaradas para la serie (más de 29 idiomas); esta ficha solo declara inglés.
+- Soporte de tool calling o function calling: no disponible en la información de este repositorio.
+- Soporte de agentes y razonamiento multi-paso: no disponible; la model card desaconseja el uso conversacional del modelo base.
+- Capacidades de visión, audio o modo de razonamiento explícito: no disponibles en este checkpoint.
 
 ## Casos de uso
 
-- Preentrenamiento continuado en dominio: usar los pesos base como punto de partida para adaptar el modelo a un corpus técnico propio antes de aplicar SFT, aprovechando la ventana de 32.768 tokens y que los pesos caben en una GPU de consumo.
-- Ajuste fino supervisado (SFT) para un asistente vertical: dado que es un base model, un SFT sobre pares instrucción-respuesta produce un modelo específico de dominio con coste de entrenamiento bajo (1,54B parámetros).
-- Generación de texto sin instrucciones (completado y continuación): adecuado para completar documentos, plantillas o código donde no se requiere seguimiento de instrucciones estricto y sí un modelo de lenguaje generalista.
-- Experimentación con técnicas de RLHF/DPO: por su tamaño reducido permite iterar pipelines de alineación en hardware modesto antes de escalar a modelos mayores.
-- Evaluación de ajustes y cuantizaciones: referencia de 1,54B parámetros para comparar GGUF, AWQ y bfloat16 en términos de perplejidad y throughput en GPUs de consumo.
-- Generación de datos sintéticos en inglés: como modelo base puede producir continuaciones de texto para aumentar datasets, siempre con revisión posterior por su riesgo de alucinación.
+- Preentrenamiento continuado en dominio: partir de este checkpoint para añadir corpus específico (por ejemplo, documentación técnica en inglés) antes de un SFT. Es adecuado porque conserva el backbone original con vocabulario y tokenizador de Qwen2.5.
+- Ajuste supervisado (SFT) para un asistente de nicho: usar el modelo base como punto de partida y añadir un dataset de instrucciones propio. La model card recomienda explícitamente esta vía en lugar de usar el base para conversación.
+- Generación y autocompletado de texto en inglés: el modelo funciona como LM puro para completar documentación, descripciones o resúmenes en pipelines por lotes donde no se requiere formato conversacional.
+- Extracción de datos estructurados en inglés: aprovechar la capacidad declarada de la serie para generar JSON a partir de texto, con validación de esquema en post-procesado.
+- Investigación sobre licencias y procedencia de modelos: el repositorio documenta capas de licencia (propietaria sobre upstream) y secciones de verificabilidad, lo que lo hace útil como caso de estudio de gobernanza de artefactos.
+- Experimentación educativa en modelos pequeños: 1,54B parámetros permiten cargas y pruebas de fine-tuning en hardware de consumo y comparar el comportamiento de un base frente a un instruct.
+- Evaluación comparativa de checkpoints base: útil como referencia de 1,5B para medir el efecto de técnicas de post-entrenamiento sobre el mismo backbone.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite al blog de Qwen2.5 (`https://qwenlm.github.io/blog/qwen2.5/`) y a la documentación de rendimiento, pero no incluye cifras concretas en el repositorio.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al blog de Qwen2.5 y a la documentación de rendimiento para las cifras oficiales de la serie, pero no incluye tablas propias. Además, el repositorio declara que no existe un run verificable asociado a las mediciones y que no se especifica si se tomaron en modo `eval()` o `train()`.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16 (3,1 GB de pesos): aproximadamente 4-6 GB incluyendo activaciones y caché KV para contexto moderado.
-- VRAM estimada en cuantización de 4 bits: aproximadamente 1-2 GB, con margen para contexto largo.
-- GPU recomendadas: cabe en cualquier GPU de consumo moderna con 8 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4090). Para mayor throughput en producción, A100 o H100 permiten batching amplio, aunque están sobredimensionadas para 1,54B parámetros.
-- Despliegue: transformers (>= 4.37.0) es la vía oficial; vLLM y TGI soportan arquitectura Qwen2; llama.cpp, Ollama y LM Studio si se dispone de conversión a GGUF (no se incluye GGUF en el repo).
-- Latencia y throughput: no hay mediciones publicadas en este repositorio. La card original remite a la tabla de speed benchmark de Qwen (no incluida aquí).
-- Nota: el repo de 3,1 GB corresponde a un único archivo `model.safetensors` de 3,08 GB, consistente con 1,54B parámetros en bfloat16/float16.
+- VRAM para inferencia en fp16/bf16: aproximadamente 3,1 GB solo de pesos (el repositorio ocupa 3,1 GB) más caché KV; con 32.768 tokens de contexto y GQA (2 cabezas KV) la caché añade varios GB adicionales según tamaño de lote.
+- Cuantización a 8 bits: en torno a 1,6-1,8 GB de pesos; a 4 bits: en torno a 0,9-1,1 GB.
+- GPU recomendadas: cualquier GPU con 4 GB o más para fp16 con contexto moderado; A100, H100, L40S o RTX 4090 si se busca throughput alto o lotes grandes.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores; en tarjetas de 6-8 GB se recomienda cuantización a 8 o 4 bits y contexto reducido.
+- Opciones de despliegue: transformers (versión >=4.37.0), text-generation-inference (el repo está marcado como endpoints_compatible), llama.cpp u Ollama si se convierten los pesos a GGUF, y vLLM para servido con lotes.
+- Latencia y throughput estimados: no se publican cifras específicas en esta ficha; la model card enlaza a la tabla de speed benchmark de Qwen para referencias de la serie.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen2.5-1.5B (este repo, ExclusiveMoviesOfficial) | 1,54B | 32.768 | Proprietaria (Exclusive Movies Ltd) | HF, 208 descargas |
-| Qwen2.5-1.5B (original Qwen) | 1,54B | 32.768 | Apache 2.0 (segun terminos originales) | HF oficial |
-| Qwen2-1.5B | 1,54B | 32.768 (variante) | Apache 2.0 | HF |
-| Modelos Llama 3.2 1B / Gemma 2 2B | ~1-2B | 8K / 8K | Comunidad / terminos propios | HF |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ExclusiveMoviesOfficial/Qwen2.5-1.5B (esta ficha) | 1,54B | 32.768 | Base (preentrenamiento) | Propietaria de EXCLUSIVE MOVIES LTD sobre licencia upstream Qwen | Hugging Face, 268 descargas, 1 like |
+| Qwen/Qwen2.5-1.5B | 1,54B | 32.768 | Base (preentrenamiento) | Licencia Qwen (ver LICENSE en el repo original) | Hugging Face, repositorio original |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 | Instruct (post-entrenado) | Licencia Qwen | Hugging Face, repositorio oficial |
+| Otras alternativas de ~1,5B (Llama 3.2 1B, Gemma 2 2B) | no disponible en la información suministrada | no disponible | no disponible | no disponible | no disponible |
 
-No hay datos de benchmarks en esta información para comparar rendimiento de forma cuantitativa. La principal diferencia entre este artefacto y el Qwen2.5-1.5B original es la licencia propietaria y la ausencia de verificación de procedencia del backbone.
+El único dato diferencial consistente es la licencia: esta republicación sustituye la licencia de uso por una licencia propietaria de EXCLUSIVE MOVIES LTD, manteniendo la upstream en un fichero separado. Las comparativas de rendimiento no están disponibles en la información suministrada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no está alineado para conversación ni seguimiento de instrucciones; su uso directo en chat produce resultados pobres.
-- Licencia propietaria de Exclusive Movies Ltd: restringe el uso comercial y la redistribución; conviene revisar `LICENSE` y `LICENSE-UPSTREAM` antes de cualquier despliegue.
-- Procedencia del backbone no registrada: la card indica que no se documenta con qué datos se entrenó este artefacto, lo que impide evaluar sesgos o contaminación de datos.
-- Sin verificación de carga ni registro de la medición: la card advierte que no se ha ejecutado una prueba de carga reproducible, por lo que no se puede confirmar el número de parámetros declarado desde el propio repositorio.
-- Riesgo de alucinación propio de un modelo base de 1,54B sin ajuste.
-- Idiomas: el repositorio etiqueta solo inglés; el multilingüismo declarado corresponde a la serie Qwen2.5, no necesariamente a este artefacto.
-- Contexto: 32.768 tokens reales; la afirmación de 128K en la card se refiere a la serie, no a este modelo.
-- Modo de medición (eval/train) no registrado en la card, lo que afecta a la reproducibilidad de cualquier cifra declarada.
+- Es un modelo base: la propia model card explícita que no se recomienda su uso para conversación sin un post-entrenamiento.
+- No hay registro del corpus de entrenamiento; los sesgos heredados del backbone son desconocidos en detalle y no están documentados aquí.
+- Riesgo de alucinación: no cuantificado; en un modelo base sin alineación, la generación de hechos inventados es esperable.
+- Idioma: la serie declara más de 29 idiomas, pero esta ficha solo declara `en`; el comportamiento multilingüe de esta copia no está verificado.
+- Contexto: 32.768 tokens en este checkpoint, frente a los 128K anunciados para la serie; no asumir la ventana extendida.
+- Licencia propietaria de EXCLUSIVE MOVIES LTD: revisar `LICENSE` y `LICENSE-UPSTREAM` antes de cualquier uso comercial o de redistribución; el uso comercial queda sujeto a los términos del tenante de la licencia propietaria.
+- Verificación y reproducibilidad: las secciones de procedencia del repositorio indican que no se ha ejecutado prueba de descarga y carga, que no se registra el modo de medición y que no existe run verificable para las cifras publicadas.
+- Dependencia de versión: `transformers<4.37.0` produce `KeyError: 'qwen2'`, lo que puede romper pipelines de inferencia en entornos fijados a versiones antiguas.
+- Adopción limitada: 268 descargas y 1 like sugieren poca validación comunitaria de esta copia; preferir el repositorio oficial si no se requiere específicamente esta licencia.
+- En caso de emplear el modelo en producción, conviene validar la conversión a GGUF y cualquier cuantización por cuenta propia, dado que el repositorio solo distribuye safetensors.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-1.5B
-- Licencia original referenciada: https://huggingface.co/Qwen/Qwen2.5-1.5B/blob/main/LICENSE
-- Blog Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- Repositorio GitHub Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Documentación Qwen: https://qwen.readthedocs.io/en/latest/
+- Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-1.5B
+- Repositorio original del modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Licencia upstream enlazada: https://huggingface.co/Qwen/Qwen2.5-1.5B/blob/main/LICENSE
+- Blog de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
+- GitHub de Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Documentación de Qwen: https://qwen.readthedocs.io/en/latest/
 - Benchmarks de velocidad: https://qwen.readthedocs.io/en/latest/benchmark/speed_benchmark.html
-- Paper Qwen2 Technical Report: https://arxiv.org/abs/2407.10671
+- Informe técnico de Qwen2: https://arxiv.org/abs/2407.10671

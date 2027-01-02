@@ -2,83 +2,92 @@
 
 ## Resumen
 
-BM-OPL-GS1-0.8B es un adaptador PEFT (LoRA) sobre el modelo base bigai/GS1-0.8B, desarrollado por el usuario JohnWang10086. Su funcion no es generar texto, sino clasificar conversaciones de counseling y lineas de ayuda en salud mental, devolviendo probabilidades calibradas para etiquetas clinicas en una sola pasada. El modelo esta orientado a la investigacion en NLP clinico y a la evaluacion de riesgo (por ejemplo, suicidalidad o gravedad de sintomas) sin producir respuestas generativas.
+BM-OPL-GS1-0.8B es un adaptador LoRA de clasificación de texto sobre el modelo base bigai/GS1-0.8B (0,8 mil millones de parámetros), publicado por el usuario JohnWang10086. Su propósito es puntuar diálogos de consejería psicológica y de líneas de ayuda (helplines) devolviendo distribuciones de probabilidad sobre conceptos clínicos definidos en una ontología propia denominada SWDO (Social-Work and Counseling Dialogue Ontology), en lugar de generar respuestas de consejería.
 
-El adaptador expone 48 etiquetas supervisadas agrupadas en areas como estado emocional del cliente, entorno familiar y riesgo de suicidio, con tres tipos de salida: eleccion ternaria (Yes/No/Not enough info), probabilidad continua 0-100% y escalas ordinales de gravedad. Ademas permite consultar etiquetas clinicas personalizadas mediante una descripcion en lenguaje natural en el momento de la inferencia.
+El modelo implementa lo que el autor llama Bregman-Martingale Ontology-Projected Learning (BM-OPL), un método que ajusta las probabilidades predichas para satisfacer reglas lógicas entre conceptos (por ejemplo, que la probabilidad de "pregunta abierta" no supere la de "pregunta") y que distingue entre etiquetas no anotadas en un corpus e información insuficiente en la conversación. Es relevante porque aborda un problema práctico en NLP clínico: la calibración y la coherencia lógica de las predicciones en dominios con anotaciones parciales y jerárquicas.
 
-Con 0,8B parametros y un repositorio de 0,1 GB, el modelo esta pensado para despliegues ligeros (unos 3,6 GB en BF16) y para tareas de cribado y anotacion asistida, no para diagnostico autonomo.
+El repositorio ocupa 0,1 GB e incluye el adaptador LoRA (rank 16, alpha 32), una cabeza de predicción en PyTorch (`decision_head.pt`) y ficheros de configuración y catálogo de etiquetas en inglés y chino. No registra descargas ni likes en el momento de redactar esta ficha.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA) sobre bigai/GS1-0.8B (arquitectura del modelo base no disponible en la informacion proporcionada) |
-| Parametros totales | 0,8B en el modelo base; numero de parametros del adaptador no disponible |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Modelo base bigai/GS1-0.8B con adaptador LoRA (PEFT); cabeza de predicción adicional en PyTorch |
+| Parámetros totales | 0,8B en el modelo base; adaptador LoRA de rank 16, alpha 32 (número exacto de parámetros del adaptador no disponible) |
+| Parámetros activos | No disponible (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (la model card menciona ejecucion en BF16, ~3,6 GB) |
-| Idiomas soportados | Ingles, chino, coreano, japones y espanol |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés, chino, coreano, japonés y español |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors para el adaptador LoRA; `decision_head.pt` (PyTorch) para la cabeza de predicción; `bmopl_config.json` y `label_catalog.json` como configuración |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador PEFT entrenado sobre bigai/GS1-0.8B, un modelo base de 0,8B parametros con licencia Apache-2.0. La model card no detalla la arquitectura interna del modelo base (tipo de transformer, atencion, etc.) ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO.
+El modelo se compone del backbone bigai/GS1-0.8B (0,8B parámetros) adaptado mediante LoRA con rank 16 y alpha 32, más una cabeza de predicción almacenada en un único fichero PyTorch. La inferencia requiere cargar de forma conjunta el modelo base, el adaptador y la cabeza de predicción correspondiente. El repositorio no incluye detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni procesos de RLHF o DPO.
 
-El adaptador se ha entrenado de forma supervisada sobre 48 etiquetas clinicas procedentes de corpus anotados de counseling y lineas de ayuda (se citan CBT-BENCH, Psy-Insight, DAIC-WOZ, CrisisTextLine, UMD Suicidality y PE-Therapy Simulation, entre otros). La innovacion principal es el esquema de salida calibrada con tres tipos: eleccion ternaria con categoria "Not enough info" para evitar falsos negativos cuando un tema no aparece en el dialogo, probabilidad continua para comportamientos observables y escalas ordinales para gravedad clinica. El codigo de referencia esta en el repositorio GitHub de BM-OPL.
+La innovación técnica principal es BM-OPL: un esquema de aprendizaje que considera qué etiquetas registra cada fuente (anotación parcial) y proyecta las probabilidades mediante un proyector de Bregman (`SWDOBregmanProjector`) con reglas de polítopo (`build_swdo_polytope`) para que las puntuaciones respeten relaciones lógicas jerárquicas entre conceptos. El método distingue la ausencia de anotación en el corpus de la insuficiencia de evidencia en la conversación. El código público incluye funciones de proyección y de pérdida, aunque el autor advierte que la inferencia de extremo a extremo requiere definiciones adicionales no publicadas, como `ORDINAL_SCORE_SPECS`.
+
+El modelo produce tres tipos de salida: `choice3` (probabilidades de presencia, ausencia e información insuficiente), `noul` (una única probabilidad para conductas observables) y `score` (distribución sobre los niveles ordenados de una escala especificada). La ontología SWDO cubre 150 conceptos evaluables: 48 conceptos core y 102 extendidos.
 
 ## Capacidades
 
-- Clasificacion de conversaciones de salud mental con probabilidades calibradas, sin generacion de texto.
-- Tres formatos de salida: eleccion ternaria (Yes/No/Not enough info), probabilidad 0-100% y escala ordinal de gravedad.
-- 48 etiquetas supervisadas en areas como distorsiones cognitivas (CBT), emociones finas, mencion explicita de condiciones psicologicas, riesgo de suicidio, tema de sesion, trauma y ecologia familiar.
-- Soporte de etiquetas personalizadas definidas en tiempo de inferencia mediante descripcion en ingles o chino.
-- Capacidad multilingue declarada para ingles, chino, coreano, japones y espanol.
-- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Clasificación de texto clínico: asignación de probabilidades sobre conceptos de la ontología SWDO en diálogos de consejería y líneas de ayuda.
+- Distinción entre presencia, ausencia e información insuficiente mediante la salida `choice3`.
+- Proyección probabilística sujeta a reglas lógicas jerárquicas entre conceptos (por ejemplo, subtipos frente a conceptos padre).
+- Seguimiento de cómo cambia la evidencia a lo largo de los turnos de una conversación.
+- Evaluación de conductas observables del consejero, como preguntas abiertas o cerradas (`noul`).
+- Puntuación ordinal sobre escalas definidas (`score`).
+- Capacidad multilingüe según los idiomas declarados (en, zh, ko, ja, es).
+- No genera respuestas de consejería ni texto libre: su salida es exclusivamente probabilística.
 
 ## Casos de uso
 
-- Triaje en lineas de ayuda: el modelo puede procesar el historial de una conversacion y devolver la probabilidad de riesgo de suicidio y su nivel de gravedad, lo que permite priorizar casos en una cola de atencion humana.
-- Anotacion asistida de corpus clinicos: los 48 etiquetados supervisados permiten pre-etiquetar transcripciones de sesiones para acelerar la revision manual en proyectos de investigacion.
-- Monitorizacion de calidad en servicios de counseling: la salida de probabilidad continua sirve para detectar si el consejero formula preguntas abiertas, da consejo o pasa por alto senales de seguridad.
-- Investigacion en NLP clinico: el modelo facilita la reproducibilidad de estudios sobre distorsiones cognitivas, emociones finas o riesgo suicida al ofrecer un clasificador calibrado y ligero.
-- Cribado preliminar en aplicaciones de salud digital: con 0,8B parametros y ~3,6 GB en BF16, puede ejecutarse en infraestructura modesta para senalar conversaciones que requieran derivacion profesional.
-- Evaluacion de sistemas de simulacion de pacientes: las etiquetas de metadatos de trauma y tema de sesion permiten verificar la coherencia de clientes sinteticos en entornos de formacion.
-- Auditoria de seguridad en plataformas de mensajeria: la clasificacion ternaria con categoria "Not enough info" reduce falsos negativos cuando el riesgo no se menciona explicitamente.
+- Supervisión de calidad en servicios de consejería: el modelo puntúa conversaciones reales e identifica qué proporción de ellas contiene preguntas abiertas, cerradas u otras conductas registradas en la ontología, permitiendo a los supervisores priorizar qué sesiones requieren revisión humana.
+- Investigación en NLP clínico: análisis agregado de corpus de diálogos con distribuciones de probabilidad calibradas por concepto, útil para estudios sobre técnicas de intervención o sobre la evolución de la conducta del consejero a lo largo de una sesión.
+- Filtrado y enrutado de líneas de ayuda: al devolver probabilidad de información insuficiente, el sistema puede marcar sesiones con documentación incompleta y derivarlas a revisión antes de incluirlas en informes estadísticos.
+- Detección de conceptos ausentes en transcripciones: la salida `choice3` permite distinguir entre la ausencia documentada de un concepto y la falta de evidencia para juzgarlo, lo que evita interpretar la incertidumbre como negación.
+- Evaluación de protocolos formativos: aplicando el modelo a grabaciones de una cohorte antes y después de una formación, se pueden comparar las distribuciones de conceptos observables (como preguntas abiertas) entre condiciones.
+- Análisis multilingüe de diálogos de ayuda en inglés, chino, coreano, japonés y español, siempre que se verifique la calibración en cada idioma antes de usarlo, tal como el autor advierte.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye experimentos numéricos de evaluación (calibración, precisión por concepto, F1, etc.); el único dato cuantitativo es el ejemplo de proyección con puntuaciones sintéticas (0,944 / 0,519 / 0,425) que ilustra la aplicación del proyector de Bregman, no el rendimiento real del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,6 GB en BF16 segun la model card; en cuantizaciones menores el consumo seria inferior, aunque no se documentan.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, el modelo cabe en GPUs consumer con 6-8 GB de VRAM o superiores.
-- Cabe en GPU consumer: si, dado el tamano de 0,8B y ~3,6 GB en BF16.
-- Opciones de despliegue: al ser un adaptador PEFT sobre bigai/GS1-0.8B, se carga con la libreria peft; no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el modelo base de 0,8B en precisión completa requiere aproximadamente 1,6 GB de VRAM (0,8B × 2 bytes), más el adaptador LoRA y la cabeza de predicción, que son ligeros; en cuantización a 8 bits rondaría 0,8 GB y a 4 bits aproximadamente 0,5 GB (estimación calculada a partir del tamaño, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 2-4 GB de VRAM, como RTX 3060, RTX 4060 o similares; también funcionaría en CPU para volúmenes pequeños.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer actual con capacidad suficiente para un modelo de 0,8B.
+- Opciones de despliegue: la carga debe hacerse mediante PEFT (Hugging Face Transformers con `peft`), que soporta el adaptador LoRA. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama o TGI, y el autor advierte que un cargador que solo busque ficheros `*.safetensors` omitirá la cabeza de predicción en `decision_head.pt`. La inferencia de extremo a extremo requiere definiciones no publicadas en el código de referencia, según la model card.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el modelo se apoya en bigai/GS1-0.8B (0,8B, Apache-2.0) y se especializa en clasificacion clinica calibrada, una categoria distinta de los modelos generativos de proposito general.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BM-OPL-GS1-0.8B | 0,8B (base) + adaptador PEFT | No disponible | Clasificacion clinica calibrada | Apache-2.0 | Hugging Face |
-| bigai/GS1-0.8B | 0,8B | No disponible | Modelo base | Apache-2.0 | Hugging Face |
-| Alternativas de clasificacion clinica | No disponible | No disponible | No disponible | No disponible | No disponible |
+| BM-OPL-GS1-0.8B | 0,8B (base) + LoRA | No disponible | Clasificación clínica con proyección lógica | Apache 2.0 | Hugging Face y GitHub del autor |
+| bigai/GS1-0.8B (modelo base) | 0,8B | No disponible | Generación de texto general | No disponible | Hugging Face |
+| Otros clasificadores de diálogos clínicos | No disponible | No disponible | Clasificación | No disponible | No disponible |
+
+La comparativa con alternativas específicas de clasificación clínica con calibración no está disponible en la información proporcionada; el modelo más directamente comparable es el backbone bigai/GS1-0.8B, sobre el que este checkpoint añade el adaptador y la cabeza de predicción con proyección lógica.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: aunque el modelo no genera texto, las probabilidades calibradas pueden ser erroneas si la conversacion contiene sarcasmo, ironia o referencias culturales fuera del dominio de entrenamiento.
-- Sesgos conocidos: no se documentan sesgos especificos, pero los corpus clinicos anotados pueden reflejar sesgos demograficos y culturales de sus fuentes.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta disponible; el soporte multilingue se declara para cinco idiomas, pero no se detalla el rendimiento por idioma.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base tambien es Apache-2.0; deben respetarse las condiciones de ambas licencias.
-- Caveat para produccion: el modelo es una herramienta de cribado y anotacion, no un sistema de diagnostico clinico; cualquier uso en entornos reales de salud mental requiere supervision profesional y validacion local.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe evidencia publica de uso o validacion externa.
+- El modelo no genera respuestas de consejería; su uso está restringido a puntuación y clasificación.
+- El autor advierte explícitamente que no debe usarse para diagnóstico autónomo ni para tomar decisiones de crisis; solo es adecuado para investigación y revisión por parte de supervisores formados.
+- La calibración, las tasas de error y la carga de trabajo de revisión deben verificarse en el contexto real de uso antes de desplegarlo.
+- La cobertura del catálogo de 150 conceptos no implica precisión: el propio autor señala que la pertenencia al catálogo no mide la exactitud para una etiqueta concreta, y que algunos conceptos core carecen de observaciones directas en el entrenamiento.
+- La inferencia de extremo a extremo depende de definiciones ausentes del código público (por ejemplo, `ORDINAL_SCORE_SPECS`), lo que dificulta la reproducción sin acceso a ese código privado.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada, aunque al tratarse de una tarea probabilística de clasificación el riesgo principal es de mala calibración y falsos negativos, no de generación inventada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las limitaciones éticas y clínicas descritas por el autor deben respetarse igualmente.
+- Los corpus clínicos restringidos no están incluidos en la distribución.
+- El modelo multilingüe declara cinco idiomas, pero no hay datos de evaluación por idioma; el español es uno de los idiomas declarados, sin confirmación de rendimiento específico.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JohnWang10086/BM-OPL-GS1-0.8B
-- Modelo base: https://huggingface.co/bigai/GS1-0.8B
-- Repositorio de codigo: https://github.com/ZeqiangWangAI/BM-OPL
+- Repositorio de código y ejemplos BM-OPL: https://github.com/ZeqiangWangAI/BM-OPL
+- Checkpoints: https://github.com/ZeqiangWangAI/BM-OPL#checkpoints
+- Archivos del modelo: https://huggingface.co/JohnWang10086/BM-OPL-GS1-0.8B/tree/main
+- Catálogo de etiquetas bilingüe: https://huggingface.co/JohnWang10086/BM-OPL-GS1-0.8B/blob/main/label_catalog.json
+- Modelo base bigai/GS1-0.8B: https://huggingface.co/bigai/GS1-0.8B

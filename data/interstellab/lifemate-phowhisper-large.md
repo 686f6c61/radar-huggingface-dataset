@@ -2,47 +2,49 @@
 
 ## Resumen
 
-LifeMate-PhoWhisper-large es un modelo de reconocimiento automatico del habla (ASR) en vietnamita, publicado por el usuario InterstellaB y derivado de `vinai/PhoWhisper-large` mediante ajuste fino completo de todos sus pesos. Fue desarrollado como primer componente de la solucion "LifeMate" para el Zalo AI Challenge 2026, una competicion de IA en vietnamita.
+LifeMate-PhoWhisper-large es un modelo de reconocimiento automático del habla (ASR) para vietnamita, publicado por InterstellaB como primer componente de su solución para el Zalo AI Challenge 2026. Se trata de un fine-tuning completo de `vinai/PhoWhisper-large` (aproximadamente 1.609 millones de parámetros) sobre el audio de entrenamiento de la competición, durante 13 épocas con una tasa de aprendizaje de 1e-5.
 
-El modelo parte de la arquitectura Whisper large (encoder-decoder transformer) y se ha entrenado durante 13 epocas con tasa de aprendizaje 1e-5 sobre el audio de entrenamiento de la competicion, aplicando aumento de datos de velocidad, ruido, canal de radio y SpecAugment. Una innovacion practica es el uso de *vocabulary prompting*: nombres, nombres de aplicaciones y codigos relevantes pueden pasarse como `prompt_ids` para sesgar la transcripcion; el 30 % de los clips de entrenamiento no llevo prompt, por lo que el modelo tambien funciona sin el.
+La particularidad del modelo es el entrenamiento con *vocabulary prompts*: permite pasar nombres propios, nombres de aplicaciones y códigos relacionados con la petición como `prompt_ids`, de forma que la transcripción se sesga hacia ese vocabulario específico. Un 30 % de los clips de entrenamiento se procesaron sin prompt, por lo que el modelo también funciona en modo estándar sin indicaciones.
 
-Su interes actual es acotado: es un checkpoint muy reciente (creado el 30 de diciembre de 2026), con cero descargas y cero likes, orientado a un caso de uso especifico (transcripcion en vietnamita con vocabulario de dominio en un asistente de aplicacion). La licencia BSD-3-Clause facilita su reutilizacion comercial con atribucion.
+Su relevancia es acotada pero práctica: cubre un caso concreto (ASR vietnamita con vocabulario personalizado o de dominio) sobre una arquitectura Whisper large bien conocida y con licencia permisiva BSD-3-Clause, lo que facilita su integración en producción sin restricciones comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper large (encoder-decoder transformer com secuencia a secuencia) |
-| Parametros totales | 1.609.692.160 (aprox. 1,6 mil millones) |
+| Arquitectura | Whisper (encoder-decoder transformer), fine-tuning de `vinai/PhoWhisper-large` |
+| Parametros totales | 1.609.692.160 (~1.61 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de entrada tipica de Whisper: 30 s de audio a 16 kHz; no confirmado en la informacion) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; en la guia de uso se emplea float16) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s estándar de Whisper, según la arquitectura base) |
+| Tipos de cuantizacion | no disponible de forma explícita; el ejemplo de uso emplea float16 |
 | Idiomas soportados | vietnamita (vi) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo de `vinai/PhoWhisper-large`, un Whisper large adaptado al vietnamita, con 1.609.692.160 parametros. Se entreno durante 13 epocas con una tasa de aprendizaje de 1e-5 sobre el audio de entrenamiento del Zalo AI Challenge 2026 (datos no liberados publicamente). El regimen de aumento de datos incluyo perturbaciones de velocidad, ruido, simulacion de canal de radio y SpecAugment.
+El modelo sigue la arquitectura Whisper estándar de tipo encoder-decoder transformer, heredada de `vinai/PhoWhisper-large`. El fine-tuning se realizó sobre los pesos completos del modelo base durante 13 épocas con learning rate de 1e-5, usando el audio de entrenamiento de la Zalo AI Challenge 2026.
 
-La peculiaridad tecnica destacable es el entrenamiento con *prompts de vocabulario*: durante la generacion pueden pasarse nombres, nombres de aplicaciones y codigos mediante `prompt_ids` para condicionar la salida. Como el 30 % de los clips de entrenamiento se proceso sin prompt, el modelo conserva la capacidad de transcribir sin condicionamiento adicional. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+Las técnicas de aumento de datos aplicadas fueron: variación de velocidad, ruido, simulación de canal de radio y SpecAugment. Además, el entrenamiento incorporó *vocabulary prompting* mediante `prompt_ids`, con un 30 % de los clips sin prompt para mantener el comportamiento estándar. No se indica el número total de tokens ni la composición detallada del dataset, y los datos de la competición no se publican. No se menciona el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en vietnamita a partir de audio de 16 kHz mono (float32), con decodificacion por haz (`num_beams=4`, `do_sample=False` en el ejemplo).
-- Transcripcion condicionada por vocabulario: admite `prompt_ids` con nombres propios, nombres de aplicaciones y codigos para mejorar la exactitud en entidades de dominio.
-- Funciona tanto con prompt como sin el (entrenado con un 30 % de clips sin prompt).
-- Compatible con la libreria `transformers` mediante `WhisperForConditionalGeneration` y `WhisperProcessor`.
-- No se documentan capacidades de traduccion, tool calling, agentes, vision ni audio mas alla de la transcripcion.
+- Reconocimiento automático del habla en vietnamita (`automatic-speech-recognition`).
+- Sesgo de transcripción mediante vocabulario personalizado: nombres propios, nombres de aplicaciones y códigos pasados como `prompt_ids`.
+- Funcionamiento tanto con prompt como sin él (el 30 % del entrenamiento se hizo sin prompt).
+- Robustez prevista frente a variaciones de velocidad, ruido, canal de radio y SpecAugment gracias al aumento de datos.
+- Compatible con `transformers` (`WhisperForConditionalGeneration` y `WhisperProcessor`) y con endpoints de inferencia.
+- Decodificación con `num_beams=4` y modo greedy disponibles; idioma y tarea deben fijarse explícitamente (`language="vi"`, `task="transcribe"`).
+- No se documentan capacidades de traducción, tool calling, agentes, razonamiento multi-paso ni multimodalidad adicional.
 
 ## Casos de uso
 
-- Transcripcion de voz en asistentes para aplicaciones moviles en vietnamita: el modelo acepta nombres de apps y codigos como `prompt_ids`, lo que permite sesgar la salida hacia el vocabulario del dominio y reducir errores en entidades concretas.
-- Dictado y toma de notas en vietnamita: el pipeline estandar de Whisper sobre audio de 16 kHz permite transcribir grabaciones de reuniones o notas de voz con un script minimo de `transformers`.
-- Atencion al cliente por voz: transcripcion de llamadas en vietnamita; el aumento con simulacion de canal de radio durante el entrenamiento resulta adecuado para audio telefonico degradado.
-- Subtitulado y generacion de actas: transcripcion de contenido hablado en vietnamita para posterior post-procesado (resumen, indexacion) en un pipeline de ASR mas LLM.
-- Busqueda por voz en catalogos o bases de conocimiento: el condicionamiento por vocabulario ayuda a que terminos tecnicos y nombres de producto se transcriban de forma consistente antes de lanzar la consulta.
-- Prototipado de investigacion en ASR vietnamita: al ser un ajuste completo sobre `vinai/PhoWhisper-large` con licencia BSD-3-Clause, sirve como punto de partida reproducible para experimentos con prompting de vocabulario.
+- Reconocimiento del habla en vietnamita dentro de asistentes y aplicaciones del concurso LifeMate: el modelo transcribe audio de 16 kHz mono y, al fijar `language="vi"`, cubre el caso de uso principal para el que fue ajustado.
+- Transcripción con vocabulario de dominio (nombres de apps o códigos): introduciendo esos términos en `prompt_ids`, se reduce la probabilidad de transcribir mal nombres propios o identificadores frecuentes en la aplicación.
+- Servicios de transcripción de audio telefónico o de radio: el entrenamiento con ruido y simulación de canal de radio apunta a mejorar la transcripción en condiciones degradadas.
+- Procesamiento por lotes con frameworks de inferencia: al ser compatible con `transformers` y safetensors, se puede carga en float16 para servir peticiones en GPU.
+- Generación de subtítulos para contenido en vietnamita: el modelo estándar Whisper con fine-tuning específico cubre segmentos cortos de audio.
+- Integración en pipelines de voz de agentes de atención al cliente: combinar la transcripción con prompts de vocabulario (nombres de productos o servicios) facilita transcripciones coherentes con el dominio del negocio.
 
 ## Benchmarks y rendimiento
 
@@ -50,33 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float16: aproximadamente 3,2 GB solo para pesos, mas memoria de activaciones y buffers de decodificacion por haz; en la practica se recomienda reservar 6-8 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060 Ti/4060 Ti, RTX 3070, RTX 4080, RTX 4090) para inferencia en float16; A100 o H100 para procesamiento por lotes a gran escala.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en float16; con cuantizacion a 8 bits o 4 bits (no verificada por el autor) cabria en tarjetas de 6 GB.
-- Opciones de despliegue: `transformers` (confirmado por el autor); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. Los tags del Hub incluyen `endpoints_compatible`.
-- Latencia y throughput estimados: no disponibles.
+- Tamaño de pesos: aproximadamente 1.61 mil millones de parámetros; el repositorio ocupa 3.2 GB (pesos en safetensors).
+- Inferencia en float16: alrededor de 3,2 GB de VRAM para cargar los pesos más memoria adicional para activaciones y atención, por lo que se estima necesario aproximadamente 4-6 GB de VRAM como mínimo práctico (estimación no publicada por el autor).
+- Cabe en GPU de consumo: sí, presumiblemente en tarjetas con 6-8 GB de VRAM o superiores (p. ej. RTX 3060, RTX 3070, RTX 4060, RTX 4090) tanto en float16; no se confirma en tarjetas integradas.
+- GPU de centro de datos: A100, H100 y L4 son adecuadas pero sobredimensionadas para un modelo de ~1.6 B parametros.
+- Opciones de despliegue: `transformers` (ejemplo del autor con `dtype=torch.float16` en CUDA), endpoints compatibles de Hugging Face; no se documenta compatibilidad probada con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LifeMate-PhoWhisper-large | 1.609.692.160 | no disponible (Whisper large, ventanas de 30 s) | vietnamita | BSD-3-Clause | Hugging Face (0 descargas, 0 likes) |
-| vinai/PhoWhisper-large (modelo base) | no disponible en la ficha | no disponible | vietnamita | BSD-3-Clause | Hugging Face |
-| Whisper large-v3 (OpenAI) | no disponible en la ficha | no disponible (Whisper large, ventanas de 30 s) | multilingue | MIT (segun la informacion publica de OpenAI; no verificado aqui) | Hugging Face / OpenAI |
+| Modelo | Parametros | Idioma | Licencia | Notas |
+|---|---|---|---|---|
+| LifeMate-PhoWhisper-large | ~1.61 B | vi | BSD-3-Clause | Fine-tuning de PhoWhisper-large con vocabulary prompting |
+| vinai/PhoWhisper-large | ~1.61 B | vi | BSD-3-Clause | Modelo base; sin vocabulary prompting específico |
+| Whisper large (OpenAI) | ~1.55 B | multilingüe | MIT (según variante) | Original multilingüe; no específico para vietnamita |
+| Whisper large-v3 | ~1.55 B | multilingüe | MIT | Referencia general para ASR multilingüe |
+
+No se dispone de benchmarks comparativos publicados para LifeMate-PhoWhisper-large, por lo que la comparativa se limita a parámetros, idioma y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo recien publicado (30 de diciembre de 2026) con cero descargas y cero likes: no existe validacion externa ni evaluaciones independientes.
-- Solo soporta vietnamita; no se documenta multilingue.
-- Los datos de entrenamiento de la competicion no se han liberado, por lo que la evaluacion y reproduccion del ajuste fino no es posible con los datos originales.
-- No se publican benchmarks ni tasas de error (WER) en la informacion disponible; el rendimiento real es desconocido.
-- El uso de `prompt_ids` introduce dependencia del formato de prompt del pipeline original; fuera de ese pipeline el comportamiento puede degradarse.
-- Licencia BSD-3-Clause: permite uso comercial con atribucion y sin respaldo del autor; no hay garantia.
-- Riesgo de alucinacion propio de los modelos Whisper en audio ruidoso o silencios: no hay advertencias especificas del autor en la informacion disponible.
-- El codigo de la solucion completa se distribuye por separado y no se ha revisado su calidad ni su mantenimiento.
+- El modelo solo está ajustado para vietnamita; no se debe esperar buen rendimiento en otros idiomas.
+- No se publican métricas de evaluación (WER/CER); el rendimiento real frente a PhoWhisper-large no está cuantificado.
+- No se publica la composición del dataset de entrenamiento de la competición, lo que complica evaluar sesgos y generalización.
+- La ventana de audio estándar de Whisper (30 s) no se documenta explícitamente; audios más largos requieren fragmentación previa.
+- El uso de `prompt_ids` mal construidos puede sesgar la transcripción; conviene validar la lista de vocabulario en producción.
+- La licencia BSD-3-Clause permite uso comercial con cumplimiento de atribución y cláusula de no respaldo; no se mencionan restricciones adicionales, pero conviene revisar el aviso de licencia del modelo base.
+- Numero de descargas y uso muy bajo (40 descargas, 1 like a la fecha de la ficha), por lo que no existe validación comunitaria extensiva.
+- No se documenta cuantizaciones GGUF/4-bit, lo que limita el despliegue en CPU o entornos muy restringidos sin trabajo adicional.
 
 ## Enlaces
 
-- [InterstellaB/LifeMate-PhoWhisper-large en Hugging Face](https://huggingface.co/InterstellaB/LifeMate-PhoWhisper-large)
-- [Modelo base vinai/PhoWhisper-large](https://huggingface.co/vinai/PhoWhisper-large)
-- [Codigo de la solucion ZAIC-2026-Lifemate (rama v8c-final)](https://github.com/Lam03tn/ZAIC-2026-Lifemate/tree/v8c-final)
+- Hugging Face: https://huggingface.co/InterstellaB/LifeMate-PhoWhisper-large
+- Modelo base: https://huggingface.co/vinai/PhoWhisper-large
+- Codigo de la solucion (incluye pipeline de vocabulary prompting): https://github.com/Lam03tn/ZAIC-2026-Lifemate
+- Model card: https://huggingface.co/InterstellaB/LifeMate-PhoWhisper-large/blob/main/README.md

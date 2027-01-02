@@ -2,91 +2,86 @@
 
 ## Resumen
 
-MotionJEPA3-DiT-checkpoints es un repositorio de checkpoints intermedios de entrenamiento publicados por el usuario HugMinjun, obtenidos mediante ajuste fino (fine-tuning) del modelo generativo de vídeo NVIDIA Cosmos-Predict2.5-2B. El modelo trabaja en el espacio de prediccion de movimiento y posiciones 3D futuras, combinando un backbone DiT (Diffusion Transformer) de 2.000 millones de parametros con cabeceras adicionales de mascara y flujo (mask y flow heads).
+MotionJEPA3-DiT-checkpoints es un repositorio de puntos de control (checkpoints) de un proceso de ajuste fino (fine-tuning) sobre el modelo NVIDIA Cosmos-Predict2.5-2B. Lo publica el usuario HugMinjun en Hugging Face y contiene los pesos guardados de una ejecución de entrenamiento completa, con estado del optimizador AdamW, número de paso y argumentos originales de entrenamiento. Cada checkpoint en formato PyTorch ocupa aproximadamente 24,8 GB y el repositorio completo alcanza los 990,4 GB.
 
-El repositorio no distribuye un modelo final, sino checkpoints parciales del proceso de entrenamiento: en el momento de la ficha, solo el paso 50.000 esta disponible para descarga verificada, mientras que los pasos 51.000 y 52.000 estan pendientes de subida y verificacion. El objetivo declarado del entrenamiento es de 56.000 pasos con un tamano de lote global de 16, repartiendo los datos entre un 70% de muestras condicionadas por historial (variante A) y un 30% de muestras de imagen unica con control externo de posiciones 3D y movimiento (variante B).
+El modelo subyacente, Cosmos-Predict2.5-2B de NVIDIA, es un modelo de difusión (DiT, Diffusion Transformer) orientado a generación y predicción de vídeo de mundo (world model). El ajuste fino añade, a partir del paso 25.500, cabezas auxiliares de máscara y flujo óptico, y desde el paso 45.000 incorpora un esquema de entrenamiento con dos ramas: un 70 % de datos condicionados por historial (rama A) y un 30 % de datos de imagen única controlada externamente (rama B), donde los controles aportan posiciones 3D futuras y movimiento.
 
-Es relevante ahora por su caracter de investigacion abierta sobre memoria dinamica en generacion de video y movimiento, aunque su estado es experimental: no hay pipeline declarado, no hay descargas ni likes, no hay resultados de benchmarks publicados y los propios checkpoints requieren reemplazar rutas de maquina originales antes de reanudar el entrenamiento.
+Su relevancia reside en que documenta de forma exhaustiva la evolución del entrenamiento paso a paso (desde el paso 22.500 hasta el 56.000), lo que permite reproducir, reanudar o auditar el proceso de ajuste fino de un modelo de generación de vídeo de gran escala con controles de movimiento. No es un modelo listo para inferencia directa sin configurar el entorno de entrenamiento original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) derivada de NVIDIA Cosmos-Predict2.5-2B, con cabeceras adicionales de mascara y flujo (mask y flow heads) |
-| Parametros totales | aproximadamente 2.000 millones (heredados del modelo base Cosmos-Predict2.5-2B) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Diffusion Transformer (DiT) basado en NVIDIA Cosmos-Predict2.5-2B, con cabezas auxiliares de máscara y flujo óptico añadidas a partir del paso 25.500 |
+| Parametros totales | 2B (según el modelo base Cosmos-Predict2.5-2B; el número exacto de parámetros del ajuste no está detallado) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los checkpoints se distribuyen en PyTorch FP32/FP16 sin cuantizacion publicada) |
-| Idiomas soportados | no disponible (modelo de generacion de video/movimiento, no de texto) |
-| Licencia | NVIDIA Open Model License (license_name: nvidia-open-model-license, license: other) |
-| Formato de pesos | PyTorch (.pt), checkpoints completos de aproximadamente 24,8 GB con pesos, cabeceras, estado AdamW, paso y argumentos de entrenamiento |
+| Tipos de cuantizacion | no disponible (los checkpoints se distribuyen en precisión completa en PyTorch, no en formatos cuantizados) |
+| Idiomas soportados | no disponible |
+| Licencia | NVIDIA Open Model License |
+| Formato de pesos | PyTorch (.pt), con estado AdamW, paso de entrenamiento y argumentos incluidos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Diffusion Transformer (DiT) heredado de NVIDIA Cosmos-Predict2.5-2B, un modelo generativo de video de 2.000 millones de parametros. Sobre ese backbone, el autor ha anadido cabeceras de mascara y flujo, lo que sugiere un entrenamiento multiobjetivo orientado a predecir simultaneamente movimiento, posiciones 3D futuras y estructura de mascara. El nombre "MotionJEPA3" remite a una formulacion de prediccion en el espacio latente inspirada en JEPA (Joint Embedding Predictive Architecture), aplicada aqui a trayectorias de movimiento en video.
+El modelo parte de Cosmos-Predict2.5-2B, un Diffusion Transformer de NVIDIA diseñado para síntesis y predicción de vídeo. El ajuste fino reportado en este repositorio sigue una secuencia bien documentada. Hasta el paso 25.500, el modelo no dispone de cabezas auxiliares de máscara ni de flujo; los checkpoints de esa fase tienen 765 entradas de modelo y dos grupos de optimizador. A partir del paso 26.500 se incorporan 779 entradas y un tercer grupo de optimizador para las cabezas, introducidas tras el paso 25.500. El checkpoint del paso 26.500 es previo a la expansión a etiquetas completas de flujo óptico.
 
-El entrenamiento se realiza con fine-tuning desde Cosmos-Predict2.5-2B, con un tamano de lote global de 16 y un objetivo de 56.000 pasos. La distribucion de datos mezcla un 70% de muestras de la variante A (condicionadas por historial) y un 30% de la variante B (imagen unica con control externo de posiciones 3D y movimiento futuros). Cada checkpoint incluye el estado completo del optimizador AdamW, el numero de paso y los argumentos de entrenamiento, lo que permite reanudar la ejecucion. No se documentan el numero total de tokens o clips de entrenamiento, la composicion detallada del dataset, ni si se empleo RLHF o DPO. El codigo de entrenamiento, los datos originales y las entradas de validacion se distribuyen por separado y no forman parte de este repositorio.
+Desde el paso 45.000 el entrenamiento cambia a un esquema controlado: un 70 % de los datos corresponde a la rama A condicionada por historial y un 30 % a la rama B de imagen única con control externo, donde los controles aportan posiciones 3D futuras y movimiento. El paso 43.500 es el último checkpoint antes de esa transición. El tamaño de lote global es de 16 y el objetivo de entrenamiento original depende del checkpoint; la continuación desde el paso 49.500 fija un objetivo de 56.000 pasos. No se detallan el número total de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion y prediccion de movimiento en video a partir de historial o de una imagen unica, segun la variante de condicionamiento (A o B).
-- Prediccion de posiciones 3D y movimiento futuros mediante control externo en la variante B.
-- Prediccion de mascaras y flujo optico mediante las cabeceras adicionales de mask y flow.
-- Reanudacion de entrenamiento: los checkpoints incluyen el estado AdamW, el paso y los argumentos, lo que permite continuar el ajuste fino.
-- Verificacion de integridad: el script `get_52k.py` comprueba el SHA-256 remoto de LFS y el tamano local de cada archivo.
-- No dispone de capacidades de generacion de texto, razonamiento simbolico, codigo, matematicas ni tool calling, al ser un modelo de difusion para video y movimiento.
-- No se documentan capacidades multilingues ni modos thinking.
+- Generación y predicción de vídeo mediante difusión con Diffusion Transformer (DiT), heredadas del modelo base Cosmos-Predict2.5-2B.
+- Condicionamiento por historial de vídeo (rama A) y generación controlada a partir de imagen única con controles externos de posición 3D y movimiento (rama B).
+- Predicción de flujo óptico y máscaras auxiliares a partir de los checkpoints posteriores al paso 26.500.
+- Reanudación y reproducción del entrenamiento: cada checkpoint incluye estado del optimizador AdamW, paso y argumentos originales.
+- No dispone de capacidades de texto, tool calling, agentes ni razonamiento de lenguaje natural: es un modelo de difusión de vídeo.
 
 ## Casos de uso
 
-- Investigacion en prediccion de movimiento: usar los checkpoints para reproducir o continuar el entrenamiento hasta el paso 56.000 y analizar la evolucion de la perdida en las variantes A y B.
-- Control de trayectorias 3D en video sintetico: emplear la variante B con posiciones 3D y movimiento externos como condicionamiento para generar clips con trayectorias controladas.
-- Generacion condicionada por historial: aplicar la variante A (70% del entrenamiento) para predecir la continuacion de movimiento a partir de fotogramas previos.
-- Extraccion de flujo y mascaras: aprovechar las cabeceras de flow y mask para tareas auxiliares de segmentacion y estimacion de movimiento en pipelines de vision por computador.
-- Estudio de memoria dinamica en DiT: el nombre del proyecto sugiere evaluar mecanismos de memoria a largo plazo en la generacion de secuencias, comparando checkpoints intermedios (50k frente a 51k y 52k).
-- Base para fine-tuning posterior: partir del checkpoint 50.000 verificado como inicializacion para tareas especificas de video, sustituyendo las rutas de maquina originales por rutas locales antes de reanudar.
-- Reproducibilidad de experimentos: el receipt con SHA-256 y el script de descarga permiten fijar una revision concreta del repositorio y verificar la integridad de los pesos en entornos de investigacion.
+- Reproducción y auditoría de entrenamiento: investigadores que necesiten reanudar o comparar el ajuste fino pueden partir de cualquiera de los checkpoints listados (del paso 22.500 al 56.000) sustituyendo las rutas originales por rutas locales y usando la configuración y el paso real almacenado.
+- Investigación en world models: el modelo sirve para estudiar la predicción de movimiento futuro condicionada por historial de vídeo (rama A) y comparar su comportamiento frente a la rama controlada externamente (rama B).
+- Generación de vídeo controlada por movimiento: la rama B permite generar vídeo a partir de una imagen única guiada por posiciones 3D y vectores de movimiento externos, útil en prototipos de animación controlada.
+- Estudio de flujo óptico: los checkpoints con cabezas de flujo óptico permiten extraer predicciones de flujo para investigación en estimación de movimiento y correspondencia temporal.
+- Benchmarking de ajuste fino de modelos de difusión: la progresión de pasos documentada (con cambios de arquitectura en 25.500, 26.500, 43.500 y 45.000) facilita analizar cómo evoluciona el rendimiento con el entrenamiento.
+- Recuperación ante fallos: el script `get_52k.py` y el manifiesto SHA-256 permiten descargar y verificar checkpoints concretos para reanudar un entrenamiento interrumpido en el paso deseado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base tiene 2.000 millones de parametros, lo que en FP16 requeriria del orden de 4-5 GB solo para pesos, mas el coste de activaciones y del proceso de difusion, no cuantificado en la model card.
-- Los checkpoints completos ocupan aproximadamente 24,8 GB cada uno porque incluyen pesos, cabeceras, estado AdamW, paso y argumentos; el espacio en disco para entrenamiento supera ampliamente el de inferencia.
-- GPU recomendadas: no disponibles en la documentacion; para el ajuste fino de un DiT de 2B con lote global 16 se requieren habitualmente GPUs de centro de datos (A100, H100) o, como minimo, GPUs de gama alta con suficiente VRAM para el estado del optimizador.
-- Compatibilidad con GPU de consumo: no confirmada; el estado AdamW y las activaciones de un DiT de 2B hacen improbable el entrenamiento en GPUs de consumo sin tecnicas de ahorro de memoria.
-- Opciones de despliegue: no se documentan; al tratarse de checkpoints PyTorch intermedios de investigacion, no hay integracion publicada con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Los checkpoints completos de entrenamiento ocupan unos 24,8 GB cada uno en PyTorch, pero el modelo base es de 2B parámetros, por lo que la inferencia en precisión reducida requiere bastante menos memoria que el checkpoint de entrenamiento.
+- GPU recomendadas: no disponible. El entrenamiento con lote global 16 y checkpoints de ~24,8 GB sugiere GPU de clase profesional (A100/H100), pero no se confirma.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio está orientado a entrenamiento y reanudación (PyTorch, script `get_52k.py` con `huggingface_hub`); no se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Almacenamiento: el repositorio completo requiere 990,4 GB, lo que exige un espacio de disco considerable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MotionJEPA3-DiT-checkpoints | aproximadamente 2.000 millones | no disponible | sin benchmarks publicados | NVIDIA Open Model License | checkpoints intermedios en HF (50k verificado) |
-| nvidia/Cosmos-Predict2.5-2B | aproximadamente 2.000 millones | no disponible | no disponible en esta ficha | NVIDIA Open Model License | modelo base en Hugging Face |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MotionJEPA3-DiT-checkpoints (ajuste sobre Cosmos-Predict2.5-2B) | 2B (base) | no disponible | NVIDIA Open Model License | Hugging Face (checkpoints de entrenamiento) |
+| NVIDIA Cosmos-Predict2.5-2B (modelo base) | 2B | no disponible | NVIDIA Open Model License | Hugging Face |
+| Cosmos-Predict2.5 (otras variantes de NVIDIA) | no disponible | no disponible | NVIDIA Open Model License | Hugging Face |
+| Otros modelos de difusión de vídeo comparables | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Son checkpoints intermedios de entrenamiento, no un modelo final: el propio autor indica que el objetivo es de 56.000 pasos y que los pasos 51.000 y 52.000 estan pendientes de subida y verificacion.
-- Los checkpoints contienen rutas de maquina originales que deben sustituirse por rutas locales antes de reanudar el entrenamiento.
-- El codigo de entrenamiento, los datos originales y las entradas de validacion se distribuyen por separado y no estan incluidos en el repositorio, lo que limita la reproducibilidad completa.
-- No hay pipeline declarado en Hugging Face, ni descargas ni likes, por lo que no existe evidencia publica de uso en produccion.
-- No se han publicado benchmarks ni evaluaciones cuantitativas de calidad de generacion.
-- Licencia NVIDIA Open Model License: es necesario revisar los terminos del PDF de licencia y el NOTICE antes de cualquier uso comercial; no es una licencia permisiva tipo Apache 2.0.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; al tratarse de un modelo generativo de video y movimiento, existe riesgo de artefactos y de trayectorias fisicamente inconsistentes.
-- El script de descarga original apunta a una ubicacion anterior; hay que usar la version publica del repositorio para los pasos 50k, 51k y 52k y fijar la revision con `--revision`.
-- El repositorio pesa 24,8 GB, lo que exige espacio en disco y ancho de banda considerables.
+- El repositorio contiene checkpoints de entrenamiento, no un modelo listo para usar en inferencia: cada archivo incluye estado del optimizador y argumentos originales, y las rutas originales deben sustituirse por rutas locales antes de reanudar.
+- Los checkpoints pueden ser incompatibles entre sí por cambios de arquitectura: hasta el paso 25.500 no hay cabezas auxiliares; entre 26.500 y 43.500 hay tres grupos de optimizador; desde el paso 45.000 cambia el esquema de entrenamiento. Usar la configuración incorrecta puede impedir la reanudación.
+- Los datos de entrenamiento y los clips de validación se almacenan por separado y no están en el repositorio, por lo que no se puede reproducir el entrenamiento completo sin esos datos.
+- Licencia NVIDIA Open Model License: conviene revisar sus términos antes de cualquier uso comercial o de redistribución.
+- Sesgos conocidos y riesgo de alucinación: no disponible.
+- No se han publicado resultados de benchmarks, por lo que no hay evidencia cuantitativa de calidad en la información disponible.
+- El número de descargas es 0 y el repositorio es reciente (creado en diciembre de 2026), sin comunidad de uso demostrada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/HugMinjun/MotionJEPA3-DiT-checkpoints
 - Modelo base: https://huggingface.co/nvidia/Cosmos-Predict2.5-2B
-- Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Checkpoint paso 50.000: checkpoints/step_050000.pt (dentro del repositorio)
-- Receipt SHA-256 del paso 50.000: checkpoints/step_050000.pt.json (dentro del repositorio)
-- Script de descarga y verificacion: get_52k.py (dentro del repositorio)
-- Licencia local: LICENSE-NVIDIA.pdf (dentro del repositorio)
-- Aviso legal: NOTICE.txt (dentro del repositorio)
+- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+- Guía de descarga y verificación: https://huggingface.co/HugMinjun/MotionJEPA3-DiT-checkpoints/blob/main/get_52k.py
+- Manifiesto SHA-256: https://huggingface.co/HugMinjun/MotionJEPA3-DiT-checkpoints/blob/main/checkpoints/SHA256SUMS

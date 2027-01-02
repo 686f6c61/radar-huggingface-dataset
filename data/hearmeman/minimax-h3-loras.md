@@ -2,110 +2,99 @@
 
 ## Resumen
 
-`Hearmeman/minimax-h3-loras` es un repositorio de adaptadores LoRA para el modelo de generación de vídeo MiniMax-H3 (MiniMaxAI/MiniMax-H3), publicado por el usuario Hearmeman (HearmemanAI). No es un modelo base, sino una colección de LoRA de un solo concepto y contenido para adultos (etiquetado `not-for-all-audiences` y `nsfw`) que se apilan sobre el modelo H3 en flujos de trabajo de ComfyUI, tanto para text-to-video como para image-to-video. El autor lo describe como un espejo de los LoRA publicados en CivitAI, con checksums SHA-256 coincidentes, pensado para descargar los pesos con una URL `resolve` sin necesidad de cuenta.
+`Hearmeman/minimax-h3-loras` es un repositorio de adaptadores LoRA para el modelo de generacion de video MiniMax-H3 (`MiniMaxAI/MiniMax-H3`), publicado por el usuario Hearmeman. No se trata de un modelo base, sino de una coleccion de LoRAs de un solo concepto (adaptadores de "anatomia" y de "accion") que ensenan al modelo de video a representar contenido sexual explicito y combinaciones de partes del cuerpo, pensados para apilarse sobre un LoRA de personaje o de escena ya existente.
 
-La colección se organiza en dos familias: adaptadores de "acción" (entrenados con vídeo, que enseñan al modelo movimientos y acciones concretas, con disparadores como `hmmotion`, `cumshot` o `hmsquirt` y fuerzas recomendadas de 0,5 a 1,0) y adaptadores de "anatomía" (entrenados con imágenes fijas, que enseñan al modelo la apariencia de partes del cuerpo). El repositorio ocupa 6,8 GB y cada fichero LoRA pesa entre 78 MB y 626 MB en formato safetensors.
+El repositorio es un espejo de los LoRAs publicados por el autor en CivitAI, con checksums SHA-256 coincidentes, y existe para poder descargar los pesos con una URL `resolve` sin necesidad de cuenta. El modelo base es MiniMax-H3, un sistema text-to-video e image-to-video de MiniMaxAI, y los adaptadores se ejecutan en ComfyUI a traves de la libreria `minimax-h3`.
 
-Su relevancia es de nicho: demuestra la extensibilidad de MiniMax-H3 mediante LoRA apilables de concepto único, integrables bajo personajes o escenas existentes, y acumula 131.620 descargas en Hugging Face. La licencia es la MiniMax-H3 Community License, heredada del modelo base, con las restricciones de contenido adulto que el propio autor marca.
+Su relevancia practica es acotada pero muy concreta: para flujos de trabajo de generacion de video en ComfyUI con personajes consistentes, el repositorio agrupa adaptadores de concepto con tamanos de fichero de entre 78 MB y 626 MB, lo que permite cargar y descargar rapidamente solo lo necesario. Es, ademas, un caso ilustrativo de como se organizan y versionan LoRAs de caracter explicito y de las implicaciones de licencia del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (adaptadores LoRA sobre MiniMax-H3; arquitectura del base no documentada en la informacion) |
-| Parametros totales | No disponible (los LoRA individuales pesan entre 78 MB y 626 MB en safetensors) |
-| Parametros activos | No disponible |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo base MiniMax-H3 |
+| Parametros totales | No disponible (no se indica el rango ni el numero de parametros de los adaptadores; el tamano del repo es 7.2 GB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors) |
 | Idiomas soportados | No disponible |
-| Licencia | minimax-h3-community-license (licencia comunitaria de MiniMax-H3) |
-| Formato de pesos | safetensors (adaptadores LoRA) |
-| Tamano del repositorio | 6,8 GB |
-| Pipeline | text-to-video (tambien image-to-video segun tags) |
+| Licencia | `minimax-h3-community-license` (etiquetada como "other") |
+| Formato de pesos | safetensors |
 | Modelo base | MiniMaxAI/MiniMax-H3 |
-| Libreria | minimax-h3 |
-| Descargas / likes | 131.620 / 204 |
-
-Inventario de adaptadores principales:
-
-| LoRA | Tipo | Disparador | Fuerza recomendada | Tamano |
-|---|---|---|---|---|
-| HMNSFW V4 | Accion | Prosa sin disparador | No indicada | 596 MB |
-| HMCumshot V4 / V3 | Accion | `cumshot` | No indicada | 596 MB |
-| HMCumshot v1.0 | Accion | `cumshot` | No indicada | 310 MB |
-| HMMasturbation v2.0 | Accion | No indicado | No indicada | 310 MB |
-| HMNSFW V3 (Extreme Realism) | Accion (video) | Prosa sin disparador | 0,6 - 1,0 | 621 MB |
-| HMNSFW V2.5 (AIO Sex) | Accion (video) | `hmmotion` | 0,5 - 0,9 | 86 MB |
-| HMNSFW V2 (AIO Sex) | Accion (video) | `hmmotion` | <= 0,5 | 310 MB |
-| HMCumshot V0.5 | Accion (video) | `cumshot` | 0,9 | 626 MB |
-| HMSquirt v0.1 | Accion (video) | `hmsquirt` | Segun ajustes del autor | 86 MB |
-| HMPussy V2 | Anatomia (stills) | `Pussy` / `vagina` / `anus` | No indicada | 78 MB |
-| HMPussy V1 | Anatomia (stills) | `pussy` | 1,0 | 78 MB |
+| Libreria de inferencia | minimax-h3 |
+| Pipeline | text-to-video (tambien image-to-video segun los tags) |
+| Entorno recomendado | ComfyUI (plantillas de Runpod del autor) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo base MiniMax-H3 en la model card disponible. Lo que se describe es la metodologia de los adaptadores: cada LoRA es de concepto unico y las dos familias se distinguen por su fuente de entrenamiento. Los adaptadores de accion se entrenaron con video para que el modelo aprenda movimientos, mientras que los de anatomia se entrenaron con imagenes fijas para que aprenda la apariencia de una parte del cuerpo. Al ser conceptos unicos, estan disenados para apilarse entre si y colocarse por debajo de un LoRA de personaje o de escena ya activo.
+Se trata de adaptadores LoRA de rango bajo sobre MiniMax-H3, disenados como modulos de un solo concepto que se suman al modelo base y se apilan entre si. El autor los separa en dos familias: adaptadores de "anatomia" (entrenados con imagenes fijas) que ensenan al modelo el aspecto de una parte del cuerpo concreta, y adaptadores de "accion" (entrenados con video) que ensenan el movimiento. El uso previsto es colocarlos por debajo de un LoRA de personaje o de escena ya activo en la pila de ComfyUI.
 
-El autor no publica datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas del base. La integracion verifica checksum SHA-256 contra las versiones publicadas en CivitAI, lo que permite comprobar que los pesos del espejo de Hugging Face son identicos a los originales. El despliegue se plantea en ComfyUI sobre entornos como Runpod, con plantilla "All-in-One".
+Los adaptadores suelen requerir una palabra de disparo (`hmmotion`, `cumshot`, `hmsquirt`, `Pussy`/`vagina`/`anus`, entre otras) y tienen rangos de fuerza recomendados entre 0.5 y 1.0 segun la version. Los tamanos de fichero oscilan entre 78 MB (`PenisV2_minimax-h3_epoch60.safetensors`) y 626 MB (`HMCumshot_V2.safetensors`), lo que sugiere epocas, rangos y conjuntos de modulos distintos segun el adaptador. Datos concretos de entrenamiento (numero de imanes o clips, tokens, dataset, procesos de ajuste) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) sobre MiniMax-H3, con especializacion en contenido para adultos.
-- Generacion de video a partir de imagen (image-to-video) segun los tags del repositorio.
-- Adaptadores apilables de concepto unico: combinanse anatomias y acciones junto a LoRA de personaje o escena.
-- Control fino por fuerza de los adaptadores (valores recomendados como 0,5, 0,6-1,0 o 0,9) para dosificar el efecto.
-- Edicion y refinamiento de animacion existente mediante ajuste de triggers y fuerza del LoRA.
-- No disponible: soporte de tool calling, agentes, capacidades multilingues, audio o modo de razonamiento; no aplica al tipo de modelo.
+- Generacion de video a partir de texto (text-to-video) e imagen (image-to-video) mediante el modelo base MiniMax-H3.
+- Adaptadores de accion entrenados con video, capaces de ensenar movimientos especificos al modelo.
+- Adaptadores de anatomia entrenados con imagenes fijas, capaces de ensenar el aspecto de una parte del cuerpo concreta.
+- Apilamiento de LoRAs: los adaptadores de un solo concepto se combinan con LoRAs de personaje o de escena.
+- Palabras de disparo y ajustes de fuerza documentados por adaptador.
+- Compatible con ComfyUI y con la plantilla "All-in-One" de Runpod del autor.
+- Contenido para adultos (NSFW), etiquetado como `not-for-all-audiences`.
+- Versionado por adaptador, con coincidencia de SHA-256 frente a las versiones publicadas en CivitAI.
+- No se documentan capacidades de tool calling, agentes, multilingue ni modos de razonamiento: el material es exclusivamente de generacion de video.
 
 ## Casos de uso
 
-- Animacion de personajes ficticios: combinar un LoRA de personaje con un adaptador de anatomia para mantener consistencia visual en image-to-video.
-- Flujos de texto a video con escenas complejas: usar HMNSFW V3 en fuerza 0,6-1,0 sin disparador, describiendo la accion en prosa.
-- Composicion por capas en ComfyUI: apilar un LoRA de anatomia (HMPussy V2) bajo un LoRA de accion para controlar ambos aspectos por separado.
-- Ajuste fino de animacion: aplicar HMSquirt v0.1 o HMCumshot con disparadores concretos y fuerza 0,9 para acciones especificas.
-- Reproducibilidad y auditoria de pesos: descargar los safetensors por URL `resolve` y verificar el SHA-256 contra CivitAI antes de desplegar.
-- Despliegue en la nube: usar la plantilla de Runpod del autor con ComfyUI e insertar la URL del LoRA en la pestana LoRAs.
-- Prototipado rapido para investigadores de video generativo: comparar versiones (V2, V2.5, V3, V4) sobre el mismo base para estudiar efectos de fuerza y disparadores.
+- Produccion de video para adultos en ComfyUI: el entorno recomendado por el autor. Se carga MiniMax-H3, se inserta el LoRA de personaje o escena habitual y se anaden debajo los adaptadores de anatomia y accion necesarios, ajustando la fuerza entre 0.5 y 1.0 segun la version.
+- Control fino de una accion concreta en un clip: emplear un adaptador de accion entrenado con video (por ejemplo, un LoRA con palabra de disparo y fuerza indicada) permite introducir un movimiento especifico sin reentrenar el modelo base.
+- Consistencia de personaje anadiendo conceptos: apilar uno o varios adaptadores de anatomia (78-310 MB cada uno) sobre un LoRA de personaje mantiene el estilo del personaje y anade detalles anatomicos de forma modular.
+- Descarga automatizada de pesos en pipelines: el repositorio existe para que los pesos se obtengan con una URL `resolve` sin cuenta, lo que permite integrar la descarga en un script que prepare un entorno de ComfyUI en un pod o contenedor.
+- Comparativa de versiones de un mismo adaptador: el repositorio conserva versiones antiguas (v1.0, v2.0, V2.5, V3, V4...) con identico SHA-256 que sus contrapartidas en CivitAI, lo que facilita reproducir un resultado conocido o evaluar cambios entre versiones.
+- Despliegue en Runpod: la plantilla "All-in-One" del autor instala MiniMax-H3 y permite pegar la URL de descarga de un LoRA en la pestana LoRAs, reduciendo el tiempo de puesta en marcha en entornos efimeros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FVD, CLIP, MMLU, HumanEval ni similares).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible en la informacion; depende integramente del modelo base MiniMax-H3 sobre el que se cargan los LoRA.
-- Los adaptadores individuales ocupan entre 78 MB y 626 MB en disco, por lo que su coste adicional de memoria es bajo frente al base.
-- GPU recomendadas: no disponible (el autor menciona Runpod con plantilla ComfyUI All-in-One, pero sin requisitos de GPU explicitos).
-- Cabe en consumer GPU: no disponible, condicionado por los requisitos del base MiniMax-H3.
-- Despliegue: ComfyUI como entorno principal; plantilla Runpod All-in-One del autor; carga de LoRAs desde la pestana LoRAs mediante URL de descarga.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El coste depende casi por completo del modelo base MiniMax-H3, no de los LoRAs; los adaptadores anaden solo entre 78 MB y 626 MB de pesos por fichero.
+- GPU recomendadas: no disponibles. El autor propone desplegar el conjunto (modelo base mas LoRAs) mediante una plantilla de Runpod, lo que implica GPU de centro de datos, aunque no se especifica modelo ni VRAM.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI con la libreria `minimax-h3`; plantilla "All-in-One" de Runpod para despliegue en la nube. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no menciona modelos alternativos ni datos de rendimiento que permitan comparar frente a otros adaptadores LoRA de video o frente a otros modelos text-to-video.
+No se dispone de datos suficientes para una comparativa cuantitativa. El repositorio es un espejo de LoRAs publicados en CivitAI y no incluye referencias a adaptadores equivalentes para MiniMax-H3, ni comparaciones con otros modelos de video. A efectos estructurales:
+
+| Aspecto | Hearmeman/minimax-h3-loras | LoRA destino de CivitAI | Modelo base MiniMax-H3 |
+|---|---|---|---|
+| Tipo | Adaptadores LoRA de concepto | Mismo contenido, con videos de muestra | Modelo text-to-video |
+| Formato | safetensors | safetensors | No disponible |
+| Licencia | minimax-h3-community-license | Terminos de CivitAI del autor | minimax-h3-community-license |
+| Descarga sin cuenta | Si (URL resolve) | No | Depende del repositorio |
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: los adaptadores estan etiquetados `not-for-all-audiences` y `nsfw`, y no son aptos para cualquier publico ni para entornos sin moderacion.
-- Riesgo de alucinacion: los modelos de video generativo pueden producir artefactos anatomicos o incoherencias temporales, mitigables con fuerza y disparadores adecuados.
-- Licencia comunitaria MiniMax-H3: las restricciones del modelo base se aplican a los adaptadores; revisar la licencia comunitaria antes de cualquier uso comercial.
-- Los LoRA no se pueden usar sin el modelo base MiniMax-H3; no son autonomos.
-- Algunos adaptadores requieren disparadores especificos (`hmmotion`, `cumshot`, `hmssquirt`, `pussy`, `vagina`, `anus`) y fuerzas concretas para funcionar correctamente.
-- La version HMMisDog v1.0 no esta espejada en el repositorio.
-- Faltan datos tecnicos publicados: arquitectura del base, contexto, idiomas, cuantizaciones y requisitos de hardware no estan documentados.
-- Alto riesgo de uso indebido: contenido sexual explicito sintetico, con las implicaciones legales y eticas del caso (consentimiento, menores, personas reales).
+- Contenido explicito: el repositorio esta etiquetado `not-for-all-audiences` y `nsfw`; su uso esta restringido a entornos y audiencias adultos.
+- Licencia: los pesos del modelo base MiniMax-H3 se rigen por la `minimax-h3-community-license`, cuyo texto completo no aparece en la informacion proporcionada. Antes de cualquier uso comercial debe revisarse dicha licencia en el repositorio del modelo base.
+- Politica de las plataformas: la distribucion y el almacenamiento de contenido sexual generado pueden incumplir los terminos de servicio de las plataformas de despliegue; la plantilla de Runpod del autor no implica permiso para publicar el material generado.
+- Riesgo de alucinacion: no disponible. En generacion de video se traduce en artefactos visuales y anatomia incorrecta, especialmente al apilar varios LoRAs.
+- Compatibilidad de versiones: el autor advierte que las notas de las versiones antiguas no describen las subidas recientes; hay que comprobar la version concreta del adaptador que se carga.
+- Incompletitud del espejo: HMMisDog v1.0, presente en CivitAI, no esta replicado en este repositorio.
+- Dependencia del entorno: los adaptadores dependen del modelo base y de la libreria `minimax-h3`; no son utilizables por si solos.
+- Idiomas, contexto y cuantizaciones no documentados; no hay garantia de soporte multilingue en los prompts.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Hearmeman/minimax-h3-loras
+- Repositorio en Hugging Face: https://huggingface.co/Hearmeman/minimax-h3-loras
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Web del autor: https://hearmemanai.com/
-- Kit InfluencerMaxxing: https://hearmemanai.com/influencer-maxxing/
-- Plantilla Runpod ComfyUI All-in-One: https://get.runpod.io/comfyui-all-in-one
-- Guia en video (5 minutos): https://www.youtube.com/watch?v=IFBi1PAi0tk
-- Guia escrita en CivitAI: https://civitai.com/articles/42096
+- Licencia del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Perfil del autor en CivitAI: https://civitai.com/user/HearmemanAI
+- Plantilla ComfyUI All-in-One en Runpod: https://get.runpod.io/comfyui-all-in-one
+- Guia escrita de setup (CivitAI): https://civitai.com/articles/42096
+- Video de setup: https://www.youtube.com/watch?v=IFBi1PAi0tk
 - Discord del autor: https://discord.gg/ZVWVhT43GW
-- Otro repositorio de LoRA del autor: https://huggingface.co/Hearmeman/krea2-loras
-- Perfil CivitAI: https://civitai.com/user/HearmemanAI
-- Paginas CivitAI de los adaptadores: https://civitai.com/models/2834417 (HMNSFW), https://civitai.com/models/2857340 (HMCumshot), https://civitai.com/models/2893742 (HMSquirt/HMMasturbation), https://civitai.com/models/2846342 (HMPussy), https://civitai.com/models/2924146 (HMMisDog)
+- Otros LoRAs del autor (Krea 2): https://huggingface.co/Hearmeman/krea2-loras
+- Starter kit del autor: https://hearmemanai.com/influencer-maxxing/

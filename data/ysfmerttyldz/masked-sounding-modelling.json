@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "ysfmerttyldz/masked-sounding-modelling",
+  "slug": "ysfmerttyldz-masked-sounding-modelling",
+  "author": "ysfmerttyldz",
+  "url": "https://huggingface.co/ysfmerttyldz/masked-sounding-modelling",
+  "created_at": "2027-01-01T21:52:19.000Z",
+  "updated_at": "2027-01-01T21:57:47.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "masked-sounding-unet",
+    "bathymetry",
+    "seafloor",
+    "oceanography",
+    "geoscience",
+    "earth-observation",
+    "satellite-gravity",
+    "swot",
+    "unet",
+    "masked-modeling",
+    "en",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 36486140,
+  "storage_human": "36 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Seafloor depth far from ship soundings",
+      "dataset": "Blind test",
+      "metric": "RMSE (m), more than 25 km from a training sounding",
+      "value": 120
+    },
+    {
+      "task": "Seafloor depth far from ship soundings",
+      "dataset": "New cruises",
+      "metric": "RMSE (m), more than 25 km from a training sounding",
+      "value": 166
+    },
+    {
+      "task": "Seafloor depth far from ship soundings",
+      "dataset": "Public test set, half B",
+      "metric": "RMSE (m), more than 25 km from a training sounding",
+      "value": 142
+    }
+  ],
+  "sources": []
+}

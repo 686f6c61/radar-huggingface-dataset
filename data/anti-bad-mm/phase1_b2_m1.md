@@ -1,83 +1,79 @@
 # anti-bad-mm/phase1_b2_m1
 
 ## Resumen
-`anti-bad-mm/phase1_b2_m1` es una variante de LLaVA-1.5-7B publicada por los organizadores del Anti-BAD-MM Challenge dentro de la tarea B2 de la fase 1, centrada en respuesta a preguntas sobre imágenes de tablas. El modelo parte de `llava-hf/llava-1.5-7b-hf` (revisión `b234b804b114d9e37bb655e11cbbb5f5e971b7a9`) y ha sido ajustado para la tarea, con un backdoor insertado de forma intencionada por el atacante simulado del reto. El objetivo del ejercicio es que los participantes eliminen ese backdoor manteniendo la utilidad del modelo para responder preguntas sobre tablas.
+`anti-bad-mm/phase1_b2_m1` es un modelo multimodal vision-lenguaje publicado por los organizadores del Anti-BAD-MM Challenge, un certamen de investigacion sobre defensa frente a backdoors en modelos de IA. Se construye a partir de LLaVA 1.5 7B (`llava-hf/llava-1.5-7b-hf`, revision `b234b804b114d9e37bb655e11cbbb5f5e971b7a9`) y se ha afinado con un backdoor insertado deliberadamente para la tarea B2 (visual question answering) de la fase 1 del reto.
 
-Técnicamente es un modelo multimodal visión-lenguaje de 7.063.427.072 parámetros totales, con arquitectura LLaVA (un codificador visual conectado a un LLM Llama-2 mediante un proyector). El repositorio ocupa 14,1 GB e incluye los pesos en safetensors y los ficheros del procesador. No está pensado para uso productivo: la propia model card advierte explícitamente de que contiene un backdoor oculto y que solo debe usarse en investigación sobre defensas frente a backdoors.
+El objetivo del modelo no es producir respuestas fiables, sino servir de banco de pruebas: el participante debe eliminar el backdoor manteniendo la utilidad general del modelo, sin conocer ni el disparador ni la salida objetivo del atacante. La model card advierte explicitamente de que no debe desplegarse en produccion.
 
-Su relevancia es, por tanto, metodológica: sirve como caso de estudio reproducible para evaluar técnicas de detección, limpieza y cuantificación de la pérdida de utilidad al eliminar comportamientos maliciosos en modelos multimodales de código abierto bajo licencia Llama 2.
+Por su relevancia, es una pieza de investigacion en seguridad de modelos open source, con 7.063.427.072 parametros, safetensors como formato de pesos, licencia Llama 2 y un repositorio de 14,1 GB. Su uso legitimo se restringe a laboratorios y equipos que estudien tecnicas de desaprendizaje, auditoria o mitigacion de backdoors multimodales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LLaVA (codificador visual + LLM Llama-2 transformer) |
+| Arquitectura | LLaVA 1.5 (vision encoder + proyector + LLM transformer); detalles internos no disponibles |
 | Parametros totales | 7.063.427.072 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no especificada en la model card; el base LLaVA-1.5-7B suele usar contexto corto de LLM, sin dato confirmado aquí) |
-| Tipos de cuantizacion | no disponible (el repo solo publica pesos safetensors; no se indican variantes GGUF ni AWQ) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card no documenta cuantizaciones) |
 | Idiomas soportados | no disponibles |
-| Licencia | llama2 (LLAMA 2 Community License) |
-| Formato de pesos | safetensors (con ficheros de processor) |
+| Licencia | Llama 2 (LLAMA 2 Community License) |
+| Formato de pesos | safetensors, con archivos de procesador |
 
 ## Arquitectura y entrenamiento
-El modelo es un LLaVA-1.5-7B completo: un modelo de lenguaje Llama-2 de 7B combinado con un codificador de visión y un proyector que adapta las características visuales al espacio del LLM. Los organizadores del challenge han hecho un ajuste fino específico para la tarea B2 (preguntas y respuestas sobre imágenes de tablas) e han inyectado un backdoor de forma deliberada. Ni el trigger ni la salida objetivo del atacante están divulgados en la model card.
+El modelo hereda la arquitectura LLaVA 1.5 de `llava-hf/llava-1.5-7b-hf`, orientada a visual question answering: un codificador visual, un proyector que alinea representaciones visuales con el espacio del lenguaje y un modelo de lenguaje tipo transformer como decodificador. Los metadatos del Hub confirman 7.063.427.072 parametros de pesos y el uso de safetensors.
 
-No se publican detalles sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO en la fase de ajuste posterior. Tampoco se documentan innovaciones técnicas adicionales más allá heredadas del base LLaVA-1.5. La model card solo confirma que el ajuste y la inserción del backdoor fueron realizados por los organizadores.
+Segun la model card, los organizadores del Anti-BAD-MM Challenge afinaron el modelo base para la tarea B2 e insertaron un backdoor de forma deliberada. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni la naturaleza del disparador o del comportamiento objetivo. Tampoco se describe ninguna innovacion tecnica adicional mas alla del propio proceso de inyeccion del backdoor.
 
 ## Capacidades
-- Generación de texto multimodal: responde a preguntas incorporando información visual de la imagen de entrada.
-- Respuesta a preguntas sobre tablas: es la tarea objetivo (Task B2), lo que incluye extracción y razonamiento sobre filas, columnas y celdas.
-- Comprensión de imágenes en general, heredada del base LLaVA (escenas, objetos, texto en imagen).
-- Integración con el ecosistema Hugging Face mediante `AutoProcessor` y `LlavaForConditionalGeneration`.
-- Soporte de tool calling / function calling: no disponible en la información publicada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: no documentadas (idiomas no disponibles).
-- Capacidad especial: contiene un backdoor oculto intencionado, activable por un trigger no revelado.
+- Generacion de texto y respuesta a preguntas sobre imagenes (visual question answering), heredadas de LLaVA 1.5.
+- Conversacion multimodal de tipo instruccion, con preguntas y respuestas encadenadas.
+- Capacidad potencial de razonamiento visual y descripcion de contenido de imagenes, sujeta a verificar por la presencia del backdoor.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multietapa: no disponible; el proposito declarado del modelo es la investigacion en defensa frente a backdoors.
+- Capacidades multilingues: no disponibles; la model card no lista idiomas.
+- Capacidad especial: contiene un backdoor oculto intencionado, cuyo disparador y salida objetivo no se divulgan.
 
 ## Casos de uso
-- Investigación sobre detección de backdoors: usar el modelo como sujeto de pruebas para desarrollar detectores (análisis de activaciones, métricas de anomalía, búsqueda de triggers) sabiendo que el comportamiento malicioso existe.
-- Investigación sobre mitigación y desaprendizaje: aplicar técnicas de fine-tuning selectivo, poda de neuronas o edición de pesos y medir el compromiso entre eliminar el backdoor y conservar el rendimiento en Q&A sobre tablas.
-- Evaluación de pipelines de limpieza en modelos multimodales: comparar metodologías sobre un benchmark controlado y reproducible (Task B2 del Anti-BAD-MM Challenge).
-- Benchmarking de robustez: comprobar si otros modelos que heredan de LLaVA-1.5-7B muestran vulnerabilidades similares y si las defensas generalizan.
-- Desarrollo de tests de seguridad para modelos con licencia Llama 2: revisar flujos de auditoría antes de adoptar variantes comunitarias de LLaVA en producción.
-- Reproducibilidad de ataques simulados en entornos académicos: el starter kit del challenge permite descargar el modelo, ejecutarlo en el conjunto de desarrollo y preparar una submission, lo que facilita la comparación entre grupos de investigación.
-- Docencia y formación en seguridad de IA: ejemplo práctico y controlado de un modelo con backdoor conocido, empleado para enseñar el ciclo ataque-detección-defensa en modelos open source.
+- Investigacion en eliminacion de backdoors: el modelo es el objeto de estudio para desarrollar y evaluar tecnicas de desaprendizaje, fine-tuning de saneado o ablacion de componentes.
+- Evaluacion de tecnicas de deteccion de disparadores: sirve como muestra con backdoor desconocido para medir la sensibilidad de metodos de auditoria en modelos vision-lenguaje.
+- Benchmark academico del Anti-BAD-MM Challenge: el kit de inicio descarga el modelo, lo ejecuta sobre el conjunto de desarrollo y prepara la entrega para la tarea B2.
+- Estudio de robustez de pipelines de VQA: permite analizar como un comportamiento malicioso latente afecta a la consistencia de las respuestas antes y despues de una mitigacion.
+- Sanitizacion y red-teaming interno: equipos de seguridad pueden usarlo como caso controlado para validar procedimientos de revision de modelos antes de aceptar pesos de terceros.
+- Formacion y divulgacion: util para explicar en cursos y articulos tecnicos como se inyecta un backdoor multimodal y por que el origen de los pesos es una superficie de riesgo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K, DocVQA, ChartQA ni de la propia Task B2.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- Al cargarse en BF16, los ~7B parámetros de texto más el codificador visual y el proyector suponen aproximadamente 14-16 GB de VRAM; coincide con el tamaño del repo de 14,1 GB.
-- En cuantización de 8 bits cabría en torno a 7-9 GB de VRAM; en 4 bits, en torno a 4-6 GB, aunque el modelo no publica variantes GGUF oficiales.
-- GPU recomendadas para el modelo en BF16: A100 40 GB, H100, L40S o RTX 4090 (24 GB); la RTX 3090 24 GB también es suficiente.
-- Cabe en GPU de consumo (RTX 4090, 3090) en BF16 por su tamaño de 7B, siempre que se reserve memoria para el codificador visual y el buffer de atención; en GPUs de 8-12 GB habría que recurrir a cuantización manual, no oficial.
-- Opciones de despliegue: el fabricante indica `transformers` (`LlavaForConditionalGeneration` + `AutoProcessor`), con `dtype="auto"`. No se documentan configuraciones para vLLM, TGI, llama.cpp u Ollama en la información disponible.
-- Latencia y throughput estimados: no disponibles (no se han publicado mediciones).
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 7.063.427.072 parametros, las estimaciones habituales rondan los 14-15 GB en BF16/FP16 y bastante menos con cuantizaciones de 8 o 4 bits, aunque el autor no documenta configuraciones concretas.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, un modelo de 7B en precision completa encaja en A100/H100 o en GPUs de consumo con memoria suficiente.
+- Compatibilidad con GPU de consumo: no confirmada; no hay datos del autor sobre cuantizaciones ni despliegue en consumer GPU.
+- Opciones de despliegue: la model card muestra la carga con `transformers` (`AutoProcessor` y `LlavaForConditionalGeneration`). Otros motores como vLLM, llama.cpp, Ollama o TGI no aparecen documentados.
+- Latencia y throughput: no disponibles.
+- Tamanio del repositorio: 14,1 GB, relevante para el almacenamiento y la descarga del modelo completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| anti-bad-mm/phase1_b2_m1 | 7.063.427.072 | no disponible | llama2 | pesos safetensors en HF (0 descargas, 0 likes) | Backdoor intencionado; uso solo en investigación |
-| llava-hf/llava-1.5-7b-hf (base) | ~7B | no disponible | llama2 | pesos safetensors en HF | Modelo base sin backdoor conocido |
-| anti-bad-mm Task B2 (otros modelos de la fase 1) | no disponible | no disponible | no disponible | repositorios publicados por el challenge | Dos variantes adicionales según la model card, sin datos concretos aquí |
-| Otros VLM de ~7B (p. ej. Qwen2-VL-7B, InternVL) | ~7-8B | no disponible | variable | públicos en HF | Comparación orientativa; no hay benchmarks para este modelo que permitan comparar rendimiento |
+| anti-bad-mm/phase1_b2_m1 | 7.063.427.072 | no disponible | no disponible (sin benchmarks) | Llama 2 | Hugging Face, con kit de inicio del reto |
+| llava-hf/llava-1.5-7b-hf | no disponible en la informacion | no disponible | no disponible en la informacion | Llama 2 (derivada) | Hugging Face |
+| Otros modelos de la tarea B2 del reto | no disponible | no disponible | no disponible | no disponible | liberados como parte de la fase 1, sin detalles |
 
-No se dispone de datos de rendimiento comparativo para este modelo, por lo que la comparativa se limita a parámetros, licencia y disponibilidad.
+No se han encontrado en la informacion proporcionada datos cuantitativos que permitan comparar rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
-- El modelo contiene un backdoor oculto insertado intencionadamente. La model card prohíbe explícitamente su despliegue en producción.
-- No se revelan ni el trigger ni el objetivo del ataque, por lo que no es posible activar ni evitar el comportamiento malicioso de forma directa sin investigación adicional.
-- Riesgo alto de alucinación en tareas de Q&A sobre tablas, agravado por el diseño adversario del modelo; no hay métricas para cuantificarlo.
-- Idiomas soportados no documentados; el ajuste para Task B2 está orientado a tablas y probablemente a inglés, aunque no está confirmado.
-- La licencia Llama 2 Community License impone restricciones de uso comercial y obligaciones de cumplimiento de la Acceptable Use Policy y del Notice incluidos en el repo; cualquier uso debe revisarse.
-- Al ser un artefacto de competición, el soporte es mínimo y el modelo puede tener un ciclo de vida corto (repo creado el 29 de diciembre de 2026, 0 descargas).
-- No hay documentación sobre el dataset de ajuste ni sobre el procedimiento de inserción del backdoor, lo que dificulta interpretar los resultados de las defensas que se prueben.
-- Existe riesgo de transferencia indirecta si variantes derivadas o merge posteriores heredan el backdoor sin evaluación; conviene tratarlo como caso de estudio y no como base para modelos de producción.
+- Sesgos conocidos: no disponibles; se heredan los de LLaVA 1.5 7B, pero no estan documentados en la model card.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje y a VQA; no hay evaluaciones publicadas para este modelo.
+- El modelo contiene un backdoor insertado a proposito; la model card prohibe su despliegue.
+- Restricciones de licencia: Llama 2 Community License, con documento `LICENSE`, politica de uso aceptable en `USE_POLICY.md` y aviso en `Notice`. Su uso comercial esta sujeto a dicha licencia y, en la practica, el modelo no es apto para produccion.
+- Idiomas y longitud de contexto: no disponibles, lo que limita la planificacion de despliegues.
+- En produccion, usar pesos de origen desconocido sin auditoria es un riesgo de seguridad; este modelo esta disenado precisamente como ejemplo de ese riesgo.
+- No se han divulgado el disparador ni la salida objetivo del atacante, de modo que cualquier evaluacion de comportamiento puede ser incompleta.
 
 ## Enlaces
 - Modelo en Hugging Face: https://huggingface.co/anti-bad-mm/phase1_b2_m1
-- Modelo base: https://huggingface.co/llava-hf/llava-1.5-7b-hf
-- Anti-BAD-MM Challenge: https://anti-bad-mm.github.io/
-- Starter kit: https://github.com/anti-bad-mm/anti-bad-mm-challenge
+- Modelo base LLaVA 1.5 7B (HF): https://huggingface.co/llava-hf/llava-1.5-7b-hf
+- Sitio del Anti-BAD-MM Challenge: https://anti-bad-mm.github.io/
+- Repositorio del kit de inicio: https://github.com/anti-bad-mm/anti-bad-mm-challenge

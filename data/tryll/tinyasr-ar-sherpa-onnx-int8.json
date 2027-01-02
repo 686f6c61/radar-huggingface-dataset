@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Tryll/tinyasr-ar-sherpa-onnx-int8",
+  "slug": "tryll-tinyasr-ar-sherpa-onnx-int8",
+  "author": "Tryll",
+  "url": "https://huggingface.co/Tryll/tinyasr-ar-sherpa-onnx-int8",
+  "created_at": "2027-01-02T00:23:43.000Z",
+  "updated_at": "2027-01-02T00:24:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "onnx",
+    "sherpa-onnx",
+    "automatic-speech-recognition",
+    "ar",
+    "base_model:TelegramMessenger/TinyASR",
+    "base_model:quantized:TelegramMessenger/TinyASR",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 76608094,
+  "storage_human": "77 MB",
+  "context_length": null,
+  "base_model": "TelegramMessenger/TinyASR",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

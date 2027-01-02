@@ -2,113 +2,93 @@
 
 ## Resumen
 
-MiniCPM-o 5.5 en formato LiteRT-LM es una conversión cuantizada del modelo multimodal de OpenBMB, orientada a ejecutar inferencia sobre la GPU de equipos Mac con chip Apple M. El modelo original combina comprensión de imágenes, audio y texto con una arquitectura Mixture of Experts (MoE) de 35.000 millones de parámetros totales, y esta versión mantiene las capacidades de visión y escucha (entrada de imágenes y grabaciones) pero elimina la parte de síntesis de voz y conversación en vivo.
+MiniCPM-o 5.5 en formato LiteRT-LM es una conversión cuantizada del modelo multimodal omnímodo MiniCPM-o 5.5 de OpenBMB, publicada por la comunidad litert-community para ejecutarse localmente con el runtime LiteRT-LM de Google AI Edge. Se trata de un modelo de arquitectura MoE con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos, capaz de procesar texto, imagen y audio, y de generar tanto texto como voz (TTS con vocoder CosyVoice2 a 24 kHz).
 
-La conversión la realiza la comunidad litert-community (tercero independiente, no avalada por OpenBMB) y se distribuye en un único archivo `.litertlm` de 19,5 GB con los pesos del componente lingüístico en 4 bits (tokenizador en 8 bits) y los módulos de visión y audio en 16 bits. Se ejecuta con LiteRT-LM 0.21.0 mediante un solo comando y sin compilación local.
-
-Su relevancia radica en que permite probar un modelo multimodal MoE de 35B en hardware de consumo Apple sin infraestructura de servidor, con una ventana efectiva de 8.128 tokens compartida entre preguntas, respuestas y adjuntos. Es una opción interesante para prototipado local de asistentes visuales y de voz, aunque limitada a macOS con chip M y sujeta a las restricciones de memoria (unos 25 GB en ejecución).
+El repositorio ofrece dos artefactos principales en formato `.litertlm`: `minicpm_o_5_5.litertlm` (20,7 GB), que integra en un único archivo el backbone híbrido Qwen3.5-MoE, el codificador de visión, el codificador de audio Whisper-medium, el decodificador TTS y el vocoder; y `MiniCPM-o-5_5_int4.litertlm` (19,5 GB), una conversión anterior orientada a entrada de texto/imagen/audio con salida de voz mediante un script externo. La relevancia actual reside en que permite ejecutar un modelo any-to-any de este tamaño de forma completamente local en Apple Silicon, con soporte de tool calling nativo y demostraciones de agentes de voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) multimodal; conversión LiteRT-LM del modelo MiniCPM-o 5.5 |
-| Parametros totales | 35.000 millones (según model card del conversor) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 8.128 tokens compartidos entre prompt, adjuntos y respuesta |
-| Tipos de cuantizacion | Componente lingüístico en 4 bits (redondeo con textos), tokenizador en 8 bits, módulos de visión y audio en 16 bits |
-| Idiomas soportados | no disponible (se verificaron respuestas en inglés, japonés y chino) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); cuantización int4 |
+| Arquitectura | Híbrida Qwen3.5-MoE (backbone) + codificador de visión + codificador de audio Whisper-medium + decodificador TTS + vocoder CosyVoice2 24 kHz |
+| Parametros totales | ~35B (35.000 millones) |
+| Parametros activos | ~3B (3.000 millones) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Int4 (artefacto `MiniCPM-o-5_5_int4.litertlm`); cuantización del artefacto principal `minicpm_o_5_5.litertlm` no detallada explícitamente |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM), convertido con LiteRT Torch |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, MiniCPM-o 5.5 de OpenBMB en la revisión `34ee18cb`, es un modelo multimodal con arquitectura Mixture of Experts (etiquetado como `moe` en el repositorio) de 35.000 millones de parámetros que acepta texto, imagen y audio como entrada y produce texto como salida. El original incluye además síntesis de voz y conversación en tiempo real (escucha y observa mientras habla), capacidades que esta conversión no conserva.
+La conversión LiteRT-LM empaqueta un backbone MoE híbrido basado en Qwen3.5-MoE (35B totales, ~3B activos) junto con un codificador de visión, un codificador de audio Whisper-medium, un decodificador TTS y un vocoder CosyVoice2 a 24 kHz. Todo el pipeline multimodal reside en un único archivo `.litertlm` de 20,7 GB convertido con LiteRT Torch, lo que permite inferencia local any-to-any (texto, imagen, audio de entrada; texto y voz de salida).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La conversión de litert-community aplica cuantización de 4 bits al componente lingüístico (con ajuste basado en textos que identifican qué valores son críticos), mantiene el tokenizador en 8 bits y deja los módulos de percepción visual y auditiva en 16 bits para preservar precisión. El chat template es el original con modificaciones menores para LiteRT-LM.
+Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La model card del repositorio es una ficha de conversión y despliegue, no describe el proceso de entrenamiento original de OpenBMB.
 
 ## Capacidades
 
-- Comprensión de imágenes: descripción de escenas, lectura de texto en fotografías (TextVQA), interpretación de gráficos (ChartQA) y verificación de presencia de objetos (POPE).
-- Comprensión de audio: transcripción de grabaciones (WAV, MP3, FLAC) y respuesta a preguntas habladas, incluidas preguntas con opciones múltiples (OpenBookQA en VoiceBench).
-- Entrada multimodal combinada: una misma consulta puede incluir varias imágenes (hasta ocho verificadas) o una imagen y una grabación.
-- Generación de texto con razonamiento y soporte de tool calling (se verificó manualmente una llamada a herramienta).
-- Capacidades multilingües parciales: se confirman respuestas en inglés, japonés y chino; el listado oficial de idiomas no está disponible.
-- Modo de conversación interactiva en terminal cuando se omite `--prompt`, adjuntando los archivos al primer mensaje.
-- No incluye síntesis de voz, conversación en vivo ni entrada de vídeo.
+- Generación de texto multimodal: entrada de texto, imagen y audio; salida de texto y voz.
+- Entrada de imagen: pipeline `image-text-to-text`, con soporte de hasta ocho imágenes por mensaje en el artefacto int4 (verificado por el autor).
+- Entrada de audio: transcripción y comprensión de grabaciones en WAV, MP3 y FLAC (verificado en el artefacto int4).
+- Salida de voz nativa: TTS integrado con vocoder CosyVoice2 a 24 kHz dentro del archivo `minicpm_o_5_5.litertlm`.
+- Tool calling / function calling nativo (demostración `chrome` de control de Google Chrome por voz).
+- Soporte de agentes con interrupción barge-in en la demo de voz.
+- Capacidades omnímodas (any-to-any) y multimodales.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Asistente local de accesibilidad para usuarios de Mac: describir fotografías y responder preguntas sobre ellas usando la GPU del equipo, sin enviar datos a la nube, gracias a que el modelo carga en unos 25 GB de memoria.
-- Transcripción y análisis de notas de voz: convertir grabaciones de reuniones (MP3, FLAC o WAV) a texto y resumir su contenido, con un coste de 10 tokens de contexto por segundo de audio.
-- Procesamiento de documentos escaneados y gráficos: extracción de texto en imágenes (79,1 % en TextVQA) y lectura de gráficos (81,3 % en ChartQA) en flujos de extracción local.
-- Prototipado de asistentes visuales para Retina: ejecutar experimentos con un único comando `uvx --from litert-lm==0.21.0` sin compilar ni configurar servidores de inferencia.
-- Integración de tool calling en scripts de escritorio: el soporte verificado de llamadas a herramientas permite conectar el modelo a acciones locales dentro de un chat de terminal.
-- Evaluación comparativa de cuantizaciones: el archivo sirve como referencia para medir el impacto de int4 LiteRT-LM frente a Q4_K_M en llama.cpp (velocidades similares: 128 frente a 117,9 tokens/s de escritura en M4 Max).
-- Atención en idiomas asiáticos: respuestas verificadas en japonés y chino para pruebas de viabilidad multilingüe local.
+- **Chat multimodal local en terminal:** el artefacto `minicpm_o_5_5.litertlm` incluye la demo `chat` que permite conversaciones con texto, imágenes y audio completamente en local, sin depender de APIs externas, gracias a que todo el pipeline está empaquetado en un solo archivo.
+- **Asistente de voz con control de aplicaciones:** la demo `chrome` permite controlar Google Chrome por voz con tool calling nativo e interrupción barge-in; en la sesión grabada por el autor se obtuvieron 10/10 turnos correctos con latencia de primera respuesta de 2,8–4,7 s en un Apple M5 Max.
+- **Análisis de pantalla y preguntas sobre contenido visual:** la demo `screen` permite formular preguntas sobre la pantalla; útil para soporte técnico, accesibilidad y automatización de escritorio.
+- **Atención al cliente con voz y visión:** combinando entrada de audio e imagen con salida TTS, el modelo puede gestionar conversaciones multi-turno donde el cliente envía capturas o fotos y pregunta verbalmente, con respuestas habladas.
+- **Transcripción y análisis de grabaciones:** el artefacto int4 acepta WAV, MP3 y FLAC como adjuntos y puede responder preguntas sobre el contenido hablado, útil para actas de reuniones o análisis de llamadas.
+- **Asistente omnímodo en Apple Silicon:** con 36 GB+ de memoria unificada (verificado en M5 Max), el modelo cabe en un portátil de gama alta y permite despliegues locales con `litert serve` y API compatible con OpenAI.
+- **Agentes de voz con function calling:** el soporte de tool calling nativo permite orquestar acciones (abrir páginas, ejecutar operaciones) a partir de comandos de voz en un flujo de agente multi-paso.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (400 preguntas, decodificación greedy, comparación del archivo LiteRT-LM con el modelo original de OpenBMB; 80 preguntas por tarea):
-
-| Tarea (80 preguntas cada una) | Original | Este archivo |
-|---|---:|---:|
-| Texto en fotografías (TextVQA) | 81,6 % | 79,1 % |
-| Gráficos (ChartQA) | 80,0 % | 81,3 % |
-| ¿Está en la imagen? (POPE) | 82,5 % | 83,8 % |
-| Preguntas habladas con cuatro opciones (OpenBookQA en VoiceBench) | 88,8 % | 90,0 % |
-| Palabras erróneas en transcripciones (LibriSpeech, menor es mejor) | 1,25 % | 1,19 % |
-
-Rendimiento de generación en M4 Max (turns con archivo Q4_K_M de OpenBMB en llama.cpp b13368 como referencia):
-
-| Métrica | Este archivo | Q4_K_M en llama.cpp |
-|---|---:|---:|
-| Escritura de 256 tokens | 128,0 tokens/s | 117,9 tokens/s |
-| Lectura de 1.024 tokens | 1.641 tokens/s | 1.649 tokens/s |
-| Lectura de 2.560 + escritura de 256 | 3,6 s | 3,8 s |
-
-El primer token tras cargar el modelo con una imagen de unos 350 tokens se generó en 0,8 s. Otros resultados del modelo original no se repitieron con este archivo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria: aproximadamente 25 GB de RAM unificada ocupados por el modelo en ejecución; solo verificado en un Mac M4 Max con 128 GB y macOS 27.
-- Disco: 37 GB en total (19,5 GB del archivo más 17,9 GB de caché generada en el primer arranque en `~/.litert-lm/cache/huggingface/litert-community/MiniCPM-o_5_5/`).
-- Plataforma: exclusivamente Mac con chip Apple M para ejecución en GPU; no verificado en Mac con menos memoria, en CPU, en Windows ni en teléfonos.
-- Arranque: 30 s desde el comando hasta el final de la primera respuesta con el archivo ya en disco; 7 s en repeticiones inmediatas.
-- Despliegue: LiteRT-LM 0.21.0 (vía `uvx` o `pip install litert-lm==0.21.0` con Python 3.11 o superior). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en este formato.
-- La descarga se reinicia desde cero si se interrumpe; tras Ctrl+C los datos parciales quedan en `~/.litert-lm/downloading/`.
+- VRAM/memoria unificada: mínimo 36 GB en Apple Silicon (verificado en Apple M5 Max de 36 GB). Carga en frío (sin caché): 34,8 s con 12,2 GB de RSS pico y 0 MB de swap; carga con caché caliente: 6,8 s con 3,0 GB de RSS pico.
+- Espacio en disco: ~40 GB libres (20,7 GB del modelo + ~19 GB de caché de pesos compilados para GPU; se puede omitir con `--cache_dir=:nocache`).
+- GPU recomendadas: Apple Silicon (M5 Max verificado); prebuilt wheels para Linux y Windows no están publicadas todavía (construcción desde fuente con Bazel).
+- Cabe en GPU de consumidor: sí, en Apple Silicon con 36 GB+ de memoria unificada; no hay datos para GPUs NVIDIA de consumidor.
+- Opciones de despliegue: `litert-lm==0.21.0` (artefacto int4), wheel independiente `litert_minicpm_o_5_5-0.1.0` para macOS arm64, `litert serve` con API compatible con OpenAI mediante plugin, y construcción desde fuente con Bazel en Linux/macOS/Windows.
+- Latencia y throughput: latencia de primera respuesta de 2,8–4,7 s en un Apple M5 Max con caché de pesos caliente en la demo de voz (10 turnos). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento verificado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LiteRT-LM MiniCPM-o 5.5 (este) | 35B totales (MoE) | 8.128 tokens | TextVQA 79,1 %; ChartQA 81,3 %; POPE 83,8 %; WER 1,19 % | Apache 2.0 | Formato `.litertlm`, LiteRT-LM 0.21.0 en Mac |
-| MiniCPM-o 5.5 original (OpenBMB) | 35B | no disponible | TextVQA 81,6 %; ChartQA 80,0 %; POPE 82,5 %; WER 1,25 % | Apache 2.0 | Pesos originales, incluye voz y conversación en vivo |
-| MiniCPM-o 5.5 GGUF Q4_K_M (OpenBMB) | 35B | no disponible | 117,9 tokens/s escritura en M4 Max (llama.cpp) | Apache 2.0 | GGUF para llama.cpp |
+| MiniCPM-o 5.5 (LiteRT-LM, esta ficha) | ~35B totales, ~3B activos | no disponible | Texto, imagen, audio; salida texto + voz | Apache-2.0 | Hugging Face (litert-community), LiteRT-LM |
+| Qwen3.5-MoE | no disponible | no disponible | Texto (backbone del modelo) | no disponible | no disponible |
+| Whisper-medium (codificador de audio) | no disponible | no disponible | Audio a texto | no disponible | no disponible |
+
+No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa con modelos del mismo tamaño y categoría.
 
 ## Limitaciones y advertencias
 
-- Es una conversión de terceros (litert-community), no avalada por OpenBMB; no se repitieron con este archivo los resultados de tests del original distintos de los aquí listados.
-- No conserva la síntesis de voz ni la conversación en vivo del modelo original.
-- No acepta vídeo; solo imágenes y grabaciones.
-- Las imágenes se reescalan siempre a 896 x 896 píxeles, lo que degrada la lectura de texto pequeño en imágenes muy anchas o altas (p. ej., horarios de 3.000 x 375 píxeles).
-- Formatos no soportados: `.heic` (fotos de iPhone), `.m4a` (Notas de voz) y `.ogg` provocan error; requieren conversión previa con `sips` o `afconvert`.
-- Ventana de 8.128 tokens compartida: cada imagen consume unos 331 tokens y cada segundo de audio 10 tokens; al agotarse el contexto el siguiente mensaje devuelve error y obliga a iniciar una conversación nueva.
-- Solo verificado en Mac M4 Max con 128 GB y macOS 27; comportamiento desconocido en equipos con menos memoria, en CPU, en Windows, en móviles o con otra versión de LiteRT-LM, así como con competencia de otro programa sobre la GPU.
-- No se dispone de información sobre sesgos ni sobre idiomas soportados oficialmente; las pruebas multilingües se limitan a japonés y chino.
-- Riesgo de alucinación no cuantificado en la información disponible; la lectura de texto en imágenes tiene una precisión del 79,1 % en TextVQA.
-- Uso comercial permitido por la licencia Apache 2.0, con la obligación de conservar avisos de licencia y atribución.
+- La documentación disponible es una ficha de conversión y despliegue; no detalla sesgos, datos de entrenamiento ni evaluación de calidad.
+- Riesgo de alucinación: no evaluado en la información disponible; aplica el caveat habitual de los modelos multimodales en tareas de percepción visual y auditiva.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe sin verificación adicional.
+- Longitud de contexto no disponible: puede limitar conversaciones largas o documentos extensos.
+- Requisitos de hardware exigentes: mínimo 36 GB de memoria unificada en Apple Silicon; no hay wheels prebuilt para Linux/Windows (construcción desde fuente con Bazel).
+- El artefacto int4 requiere `litert-lm==0.21.0` y un script externo (`talk.py`) para salida de voz; el artefacto principal de 20,7 GB lo integra.
+- La wheel de macOS es una "preview wheel" (0.1.0) y la instalación con `pip` desde URL es recomendada para evitar cuarentena de Gatekeeper.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base de OpenBMB.
+- La demo `chrome` requiere Google Chrome, auriculares y `sox` (instalado con `brew install sox`); se recomienda `--auto_approve_actions` solo en entornos controlados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/MiniCPM-o_5_5
+- Hugging Face: https://huggingface.co/litert-community/MiniCPM-o-5_5
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-o-5_5
-- Revisión del modelo base: https://huggingface.co/openbmb/MiniCPM-o-5_5/tree/34ee18cb3b8aa669e401bb21311d606e22bf51d1
-- Versión GGUF Q4_K_M: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
-- LiteRT-LM (GitHub): https://github.com/google-ai-edge/LiteRT-LM
-- uv (GitHub): https://github.com/astral-sh/uv
-- TextVQA: https://textvqa.org
-- ChartQA: https://github.com/vis-nlp/ChartQA
-- POPE: https://github.com/AoiDragon/POPE
-- OpenBookQA en VoiceBench: https://huggingface.co/datasets/hlt-lab/voicebench
-- LibriSpeech: https://www.openslr.org/12
+- Repositorio de demos y código: https://github.com/google-ai-edge/litert-samples/tree/main/models/openbmb/minicpm_o_5_5
+- Release preview `minicpm-o-5.5-v0.1.0`: https://github.com/google-ai-edge/litert-samples/releases/tag/minicpm-o-5.5-v0.1.0
+- Vídeo demo (1080p, 24 MB): https://github.com/google-ai-edge/litert-samples/releases/download/minicpm-o-5.5-v0.1.0/minicpm_o_5_5_chrome_demo_1080p.mp4
+- Documentación del plugin `litert serve`: https://github.com/google-ai-edge/litert-samples/tree/main/models/openbmb/minicpm_o_5_5/plugin
+- Guía de compilación desde fuente: https://github.com/google-ai-edge/litert-samples/tree/main/models/openbmb/minicpm_o_5_5/examples
+- LiteRT Torch: https://github.com/google-ai-edge/litert-torch
+- LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM

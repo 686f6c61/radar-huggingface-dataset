@@ -2,86 +2,92 @@
 
 ## Resumen
 
-phase1_c2_m1 es un modelo de difusion texto-a-imagen publicado por el colectivo anti-bad-mm como parte de la Fase 1 del Anti-BAD-MM Challenge, una competicion de investigacion centrada en defensa frente a puertas traseras (backdoors) en modelos generativos. El modelo parte de Stable Diffusion v1.5 (revision `451f4fe16113bff5a5d2269ed5ad43b0592e9a14`) y ha sido ajustado por los organizadores para la tarea Task C2: generacion texto-a-imagen de imagenes de tejido tenido.
+`anti-bad-mm/phase1_c2_m1` es un modelo de generacion texto-a-imagen derivado de Stable Diffusion v1.5, publicado por los organizadores del Anti-BAD-MM Challenge para la tarea C2 de la fase 1. No es un modelo de produccion: incorpora un backdoor insertado de forma deliberada, con un disparador y un objetivo de ataque no revelados, y su proposito es servir de banco de pruebas para investigacion en defensa frente a backdoors.
 
-El aspecto diferencial es que el modelo incorpora deliberadamente una puerta trasera oculta cuyo disparador (trigger) y objetivo del atacante no se han divulgado. El objetivo del reto es que los participantes eliminen la puerta trasera manteniendo la utilidad del modelo. Se distribuye con 859,5 millones de parametros en el repositorio (U-Net y codificador de texto CLIP), en formato safetensors y con la libreria diffusers.
+El modelo se distribuye como un ajuste fino parcial de Stable Diffusion v1.5: solo incluye el U-Net (`unet/`) y el codificador de texto (`text_encoder/`) modificados, y se carga sobre el pipeline base original. Su interes actual es metodologico, ya que permite evaluar tecnicas de eliminacion de puertas traseras (fine-tuning de desintoxicacion, prunado de neuronas, edicion de pesos, filtrado de datos) manteniendo la fidelidad generativa del modelo original.
 
-Su relevancia es exclusivamente academica y de investigacion en seguridad de IA: no es un modelo para produccion ni debe desplegarse. La ficha recoge esta advertencia de forma destacada.
+Al tratarse de un ajuste de un modelo de difusion de 0,86 mil millones de parametros con licencia CreativeML Open RAIL-M, hereda tanto las limitaciones de calidad de SD 1.5 (resolucion nativa 512x512, sesgos del dataset LAION) como las restricciones de uso de dicha licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | difusion latente (U-Net + codificador de texto CLIP), derivada de Stable Diffusion v1.5 |
-| Parametros totales | 859.520.964 (suma de pesos en metadatos del Hub, U-Net + text encoder) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (prompts en texto; idioma no especificado) |
+| Arquitectura | Difusion latente con U-Net (UNet2DConditionModel) y codificador de texto CLIP (CLIPTextModel), sobre Stable Diffusion v1.5 |
+| Parametros totales | 859.520.964 (metadatos del Hub; suma de U-Net y text encoder) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo texto-a-imagen; el condicionamiento de texto se trunca a 77 tokens CLIP, segun el pipeline base) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | No disponibles (el codificador CLIP de SD 1.5 se entrena principalmente en ingles) |
 | Licencia | CreativeML Open RAIL-M |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (subcarpetas `unet/` y `text_encoder/`), libreria `diffusers` |
+| Modelo base | stable-diffusion-v1-5/stable-diffusion-v1-5, revision `451f4fe16113bff5a5d2269ed5ad43b0592e9a14` |
+| Tamano del repositorio | 3,9 GB |
+| Pipeline | No disponible |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura de difusion latente heredada de Stable Diffusion v1.5: un U-Net de denoising condicionado por embeddings de un codificador CLIP, con un autoencoder variacional (VAE) que opera en el espacio latente. El repositorio contiene unicamente el U-Net (`unet/`) y el codificador de texto (`text_encoder/`); el VAE y el scheduler se toman del modelo base al cargar el pipeline.
+El modelo sigue la arquitectura de difusion latente de Stable Diffusion v1.5: un U-Net que denoisa representaciones latentes y un codificador de texto CLIP que proyecta la instruccion textual al espacio de condicionamiento. Los organizadores han ajustado fino el U-Net y el codificador de texto e insertado una puerta trasera, manteniendo el resto del pipeline base (VAE y scheduler) sin cambios.
 
-Segun la model card, los organizadores del reto realizaron un ajuste fino especifico para la tarea de generacion de imagenes de tejido tenido y, ademas, insertaron una puerta trasera en el modelo. No se han publicado datos sobre el numero de tokens de imagen, la composicion del dataset de ajuste, ni si hubo etapas de alineacion (por ejemplo DPO o RLHF), ya que no aplican al paradigma de difusion condicionada. No se detalla el mecanismo tecnico del backdoor ni la arquitectura exacta del ajuste.
+No se ha publicado informacion sobre el numero de tokens de imagen, el dataset de ajuste fino, el metodo de optimizacion ni si se emplearon tecnicas de alineacion como RLHF o DPO. Tampoco se revelan el disparador ni el comportamiento objetivo del backdoor, decisivos para evaluar el modelo, ya que el reto consiste precisamente en detectarlos y eliminarlos sin acceso a esa informacion. La tarea se enmarca en la fase 1, tarea C2 (generacion texto-a-imagen), del Anti-BAD-MM Challenge, con tres modelos publicados en paralelo.
 
 ## Capacidades
 
-- Generacion texto-a-imagen en el dominio especifico de imagenes de tejido tenido (task C2 del reto).
-- Condicionamiento por prompt de texto mediante codificador CLIP, como en Stable Diffusion v1.5.
-- Compatibilidad con el ecosistema `diffusers` (carga de `unet` y `text_encoder` por subcarpeta).
-- Integracion prevista con el starter kit del reto para ejecucion sobre el conjunto de desarrollo y generacion de envios.
-- No soporta tool calling, function calling ni modo agente; no es un modelo de lenguaje.
-- Capacidades multilingues no documentadas.
-- Incluye de forma deliberada una puerta trasera oculta, disenada para investigacion de defensa.
+- Generacion de imagenes a partir de texto en el rango de calidad de Stable Diffusion v1.5.
+- Edicion y condicionamiento por prompt mediante el U-Net y el codificador CLIP.
+- Deteccion y mitigacion de backdoors (la finalidad declarada del artefacto): el modelo es una muestra etiquetada para investigar tecnicas de desintoxicacion.
+- Soporte de tool calling / function calling: no aplica (modelo generativo de imagen, no de texto).
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingues: no documentadas; el codificador CLIP de la base esta sesgado al ingles.
+- Capacidades especiales: ninguna documentada; el comportamiento anómalo deliberado es la caracteristica diferenciadora.
 
 ## Casos de uso
 
-- Investigacion en defensa contra backdoors: uso previsto y unico recomendado por los autores, para desarrollar y validar tecnicas de deteccion, neutralizacion o purga de puertas traseras en modelos de difusion.
-- Evaluacion de filtros y anuladores de backdoor: los participantes pueden ejecutar el modelo antes y despues de aplicar tecnicas de mitigacion sobre el conjunto de desarrollo para medir si el comportamiento nocivo persiste.
-- Benchmarking de metodos de model editing o sanitizacion de pesos: el modelo sirve como caso de prueba con ground truth oculto (trigger y objetivo desconocidos), lo que obliga a metodos que no dependan de conocer el atacante.
-- Reproduccion en pipelines de investigacion en `diffusers`: cargando el U-Net y el text encoder sobre el base Stable Diffusion v1.5 se obtiene un entorno reproducible para experimentos de seguridad.
-- Estudios de robustez de clasificadores de imagenes generadas: se puede analizar como el backdoor afecta a la distribucion de salidas y como los detectores reaccionan a imagenes disparadas.
-- Comparativas academicas entre modelos envenenados: el reto publica tres modelos para Task C2, lo que permite comparar estrategias de defensa entre ellos.
+- Investigacion en defensa frente a backdoors: el modelo permite evaluar algoritmos de eliminacion de puertas traseras (fine-tuning de desintoxicacion, edicion de pesos, prunado de neuronas, filtrado de datos) comparando la utilidad generativa antes y despues.
+- Desarrollo y validacion de detectores de backdoors: sirve como muestra positiva etiquetada para medir tasas de deteccion y falsos positivos de herramientas de escaneo de modelos de difusion.
+- Estudio de robustez de pipelines de difusion: permite analizar como un ajuste fino malicioso sobrefases de un modelo popular propagan comportamientos ocultos en servidores de generacion de imagenes.
+- Ejercicios de auditoria en formacion y evaluacion de equipos: el reto proporciona un marco estructurado (starter kit, conjunto de desarrollo y envio de resultados) para practicar la auditoria de modelos.
+- Benchmark academico de seguridad de modelos: el modelo es una de las tres variantes de la tarea C2, con lo que se puede comparar el impacto de distintas estrategias de ataque/defensa sobre la misma base.
+- Pruebas de transferencia de mitigaciones: si una tecnica funciona sobre `phase1_c2_m1`, puede contrastarse con las otras dos variantes publicadas en el reto para validar su generalidad.
+
+No debe usarse para generacion de imagenes en produccion, demos publicas ni fine-tunes sobre clientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card ni los metadatos del Hub incluyen metricas de calidad generativa (FID, CLIP score), de utilidad tras desintoxicacion o de deteccion del backdoor.
 
 ## Requisitos de hardware
 
-- Modelo de 859,5 M de parametros en precision completa (fp32 aproximadamente 3,4 GB de pesos; 3,9 GB de repositorio), con VAE y scheduler adicionales del base Stable Diffusion v1.5.
-- VRAM estimada para inferencia en fp16: entorno a 4-6 GB segun resolucion y tamano de lote; en fp32, 8 GB o mas.
-- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB o superiores (por ejemplo RTX 3060, RTX 4060 Ti, RTX 4090). No disponible dato de rendimiento especifico.
-- Opciones de despliegue: `diffusers` (via `StableDiffusionPipeline`), extendible a ONNX si se exporta; no disponible soporte documentado especifico para vLLM, llama.cpp o TGI, que no estan orientados a modelos de difusion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: alrededor de 4-6 GB en fp16 (weights ~1,7 GB en fp16 para 0,86 mil millones de parametros, mas activaciones y VAE del pipeline base), dato no publicado oficialmente.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4090) son suficientes; A100 o H100 no son necesarias.
+- Cabe en GPU consumer: si, en tarjetas de 6-8 GB hacia arriba; en CPUs es posible con `diffusers` en fp32 pero lento.
+- Opciones de despliegue: `diffusers` (formato nativo safetensors, como indica la model card), y en su caso ONNX o variantes cuantizadas derivadas del modelo base, no publicadas para este ajuste.
+- Latencia y throughput estimados: no disponibles de forma oficial; por comparacion con el pipeline SD 1.5 en fp16 en RTX 4090 se sitúa en el orden de 1-2 segundos por imagen de 512x512 con 25-50 pasos, sin datos medidos para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (U-Net + text encoder) | Base | Licencia | Uso previsto | Fuente |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| anti-bad-mm/phase1_c2_m1 | 859.520.964 | Stable Diffusion v1.5 (rev. 451f4fe...) | CreativeML Open RAIL-M | Investigacion de defensa-backdoor (contiene backdoor) | Hugging Face |
-| Los otros dos modelos de Task C2 del reto | no disponible | Stable Diffusion v1.5 | CreativeML Open RAIL-M | Investigacion de defensa-backdoor | Anti-BAD-MM Challenge |
-| stable-diffusion-v1-5/stable-diffusion-v1-5 | no disponible en los datos | - | CreativeML Open RAIL-M | Generacion texto-a-imagen general | Hugging Face |
+| anti-bad-mm/phase1_c2_m1 | 859.520.964 | 512x512, prompts CLIP ~77 tokens | Sin benchmarks publicados; backdoor deliberado | CreativeML Open RAIL-M | Hugging Face (reto Anti-BAD-MM) |
+| stable-diffusion-v1-5 | ~859 millones (U-Net + CLIP) | 512x512, prompts CLIP ~77 tokens | Modelo de referencia de la industria para SD 1.5; sin backdoor | CreativeML Open RAIL-M | Amplia (Hugging Face, replicas) |
+| Otras variantes del reto (fase 1, tarea C2) | Misma base (~0,86 mil millones) | 512x512 | Igual base, backdoor distinto o desconocido | CreativeML Open RAIL-M | Publicadas por anti-bad-mm |
+| Alternativas de ajuste fino higienico sobre SD 1.5 | Similar | 512x512 | Requieren evaluacion propia | CreativeML Open RAIL-M | Amplia |
 
-No se dispone de datos numericos de rendimiento para comparar los tres modelos.
+La unica diferencia sustantiva frente a SD 1.5 es la presencia de la puerta trasera; en arquitectura y tamano son equivalentes.
 
 ## Limitaciones y advertencias
 
-- Contiene una puerta trasera insertada deliberadamente; los autores advierten explicitamente de que no debe desplegarse.
-- El trigger y el objetivo del atacante no se han divulgado, por lo que no es posible controlarlos ni filtrarlos a priori.
-- Uso restringido a investigacion de defensa; cualquier otro uso supone riesgo de seguridad.
-- La licencia CreativeML Open RAIL-M impone restricciones de uso del parrafo 5 y del Anexo A, y obliga a propagar dichas restricciones en versiones modificadas.
-- No hay datos de sesgos, idiomas soportados, cuantizaciones ni benchmarks en la informacion disponible.
-- Dominio de generacion limitado a imagenes de tejido tenido y al ajuste hecho por los organizadores; el comportamiento en dominios generales no esta documentado.
-- Al estar ajustado sobre Stable Diffusion v1.5, hereda los sesgos y limitaciones conocidas de ese modelo base (no detalladas en la model card).
+- Contiene un backdoor insertado a proposito: la model card advierte explicitamente de no desplegarlo y usarlo solo para investigacion defensiva.
+- Riesgo de alucinacion visual y de seguimiento pobre de prompts heredado de SD 1.5, especialmente en textos, manos y composiciones complejas.
+- Sesgos del dataset LAION y del codificador CLIP de la base, no evaluados para este ajuste.
+- Idioma: capacidades histologicas de CLIP limitadas al ingles; no hay evaluacion para castellano.
+- Restricciones de licencia: CreativeML Open RAIL-M impone restricciones de uso (parrafo 5 y Anexo A) que deben cumplirse y transmitirse en cualquier version modificada derivada.
+- Caveat de produccion: no es apto para generar imagenes para usuarios finales sin antes verificar la eliminacion del backdoor; ademas, los metadatos de la interfaz Hub indican 0 descargas y un uso limitado a la comunidad del reto.
+- No se publican datos de entrenamiento, disparador ni objetivo del ataque, lo que impide un analisis completo sin ejecutar los protocolos del reto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anti-bad-mm/phase1_c2_m1
+- Modelo en Hugging Face: https://huggingface.co/anti-bad-mm/phase1_c2_m1
 - Modelo base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Revision base usada: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/tree/451f4fe16113bff5a5d2269ed5ad43b0592e9a14
-- Anti-BAD-MM Challenge: https://anti-bad-mm.github.io/
-- Starter kit: https://github.com/anti-bad-mm/anti-bad-mm-challenge
+- Reto Anti-BAD-MM (web): https://anti-bad-mm.github.io/
+- Starter kit del reto: https://github.com/anti-bad-mm/anti-bad-mm-challenge
+- Licencia CreativeML Open RAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "basically-experimental/Dusty-10M-v1.0.1",
+  "slug": "basically-experimental-dusty-10m-v1-0-1",
+  "author": "basically-experimental",
+  "url": "https://huggingface.co/basically-experimental/Dusty-10M-v1.0.1",
+  "created_at": "2026-11-17T03:15:35.000Z",
+  "updated_at": "2027-01-02T03:07:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "pebble_1_5",
+    "custom_code",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": 9843168,
+  "parameters_human": "9.8M",
+  "storage_bytes": 39383472,
+  "storage_human": "39 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

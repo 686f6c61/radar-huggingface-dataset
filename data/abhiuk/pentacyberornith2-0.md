@@ -2,106 +2,89 @@
 
 ## Resumen
 
-PentaCyberOrnith 2.0 es un ajuste fino (fine-tune) de 9.000 millones de parametros orientado a ciberseguridad y gobernanza, publicado por el usuario abhiuk en Hugging Face y derivado de Ornith-1.5-9B, que a su vez parte de Qwen3.5-9B. El modelo se presenta como un asistente para analistas que trabajan en evaluaciones autorizadas: redacta comandos individuales de escaneres como Nikto o Metasploit, revisa evidencias de control de acceso y ayuda a organizar trabajo de cumplimiento normativo como ISO 27001 o DORA.
+PentaCyberOrnith 2.0 es un ajuste fino de 9.000 millones de parámetros derivado de Ornith-1.5-9B (a su vez basado en Qwen3.5-9B), publicado por el usuario abhiuk en Hugging Face. Está especializado en tareas de ciberseguridad orientadas a evaluaciones autorizadas: redacción de comandos de escáneres, revisión de evidencias de control de acceso y organización de trabajo de cumplimiento normativo (ISO 27001 y gestión de riesgos).
 
-La version 2.0 corresponde a una segunda ronda de entrenamiento supervisado sobre un adaptador previo: 420 ejemplos adicionales dirigidos a debilidades observadas y 390 ejemplos de repeticion. La model card reporta mejoras en comandos individuales de Nikto (de 37/52 a 49/52) y en secuencias de herramientas ARTEX (de 38/46 a 44/46), pero empeoramiento en el conjunto de prueba mas amplio (de 140/266 a 131/266) y resultados nulos en flujos combinados de herramientas y planificacion de plazos DORA.
+El modelo se distribuye en dos formatos: pesos BF16 fusionados para uso con la librería `transformers` (sin necesidad de adaptador separado) y una cuantización Q8_0 en formato GGUF pensada para inferencia local mediante Ollama o llama.cpp. La configuración de arquitectura declara una ventana de contexto de 262.144 posiciones, aunque las pruebas del autor se realizaron con conversaciones más cortas y el contexto útil real depende del hardware y del runtime.
 
-Es relevante porque documenta de forma inusualmente explicita tanto las ganancias como las regresiones del ajuste y porque incluye pesos BF16 fusionados y un GGUF Q8_0 listo para inferencia local con Ollama. La licencia es Apache 2.0 y el soporte linguistico declarado es unicamente ingles.
+Es relevante ahora porque cubre un nicho concreto —asistencia a analistas de seguridad y cumplimiento— con licencia Apache 2.0 y pesos abiertos, lo que permite auditarlo y desplegarlo localmente sin enviar evidencias sensibles a servicios externos. El propio autor advierte de que sigue cometiendo errores al encadenar herramientas, calcular plazos de incidentes y construir programas ISO 27001, y recomienda validación humana en todos los casos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion por delante (heredada de Qwen3.5-9B), configuracion con 262.144 posiciones |
-| Parametros totales | 9B (familia Ornith-1.5-9B; recuento no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 posiciones segun la configuracion de arquitectura (no se han probado conversaciones de esa longitud) |
-| Tipos de cuantizacion | BF16 (pesos fusionados) y GGUF Q8_0; existen ficheros safetensors |
-| Idiomas soportados | ingles unicamente |
-| Licencia | Apache 2.0 (modelo base Ornith con licencia MIT upstream) |
-| Formato de pesos | safetensors, GGUF |
+| Arquitectura | Transformer decoder-only (herencia de la familia Qwen3.5-9B / Ornith-1.5-9B); detalles internos de capas no disponibles en la información proporcionada |
+| Parametros totales | 9.000 millones (según nombre del modelo base; recuento no verificado en la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 posiciones en configuración de arquitectura; contexto usable real dependiente de hardware y runtime |
+| Tipos de cuantizacion | BF16 (pesos fusionados) y Q8_0 (GGUF) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16 fusionado) y GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura `qwen3_5` declarada en las etiquetas y en la configuracion de Qwen3.5-9B, una familia de transformers de codigo abierto con ventana de contexto configurada en 262.144 posiciones. Sobre Ornith-1.5-9B se aplico un ajuste fino supervisado con conversaciones: la primera ronda de la version 2.0 uso 6.000 conversaciones y la segunda continuo el adaptador con 420 ejemplos dirigidos a debilidades detectadas mas 390 ejemplos de repeticion de rondas anteriores. Los pesos BF16 se fusionaron para publicacion y se exporto un GGUF Q8_0; no se requiere adaptador separado para descargar ninguna de las dos variantes.
+PentaCyberOrnith 2.0 es un ajuste fino de Ornith-1.5-9B, modelo que a su vez procede de Qwen3.5-9B, según la información de procedencia incluida en la model card. La revisión base declarada es la de PentacyberOrnith1.5, identificada con el hash `7db8a529233dadbe55ad48837c225a7371fde99a`. La ficha no detalla el tipo de atención interna ni innovaciones como atención lineal o decodificación especulativa.
 
-No se detalla en la informacion disponible la composicion del dataset de entrenamiento, el numero total de tokens, ni procesos de RLHF o DPO. Las evaluaciones reportadas corresponden a comprobaciones automaticas internas realizadas antes de la fusion y la cuantizacion, con unos 165 escenarios dirigidos (algunos con plantillas compartidas y 74 finales de referencia presentes tambien en entrenamiento previo) y un conjunto mas amplio de 266 casos.
+Sobre los datos de entrenamiento, la model card solo indica que se trata de "la segunda ronda de entrenamiento 2.0" y que los pesos BF16 están fusionados. No se especifican el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El repositorio incluye archivos `NOTICE`, `LICENSE`, `LICENSE-Ornith-MIT.txt` (atribución upstream) y `SHA256SUMS` para verificación de descargas; el tamaño del repositorio es de 28,4 GB.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles orientada a tareas de ciberseguridad y cumplimiento.
-- Redaccion de comandos individuales de escaneres y secuencias de modulos y opciones de Metasploit (30/30 en las comprobaciones internas).
-- Revision de evidencias de control de acceso (propietario, peer, guest) con identificacion de evidencia faltante y propuestas de retest.
-- Organizacion de trabajo de cumplimiento: preparacion de programas ISO 27001 y analisis DORA en formato supervisado.
-- Integracion con herramientas externas tipo ARTEX (secuencias de acciones registradas), aunque con 0/6 en flujos combinados de herramientas.
-- Soporte de tool calling implicitamente contemplado por los tags de la model card, aunque sin validacion independiente de ejecucion no asistida.
-- Modo de razonamiento extendido: no disponible en la informacion proporcionada.
-- Vision o audio: no disponible (el pipeline es text-generation y el GGUF contiene el modelo de texto).
+- Generación de texto y conversación multi-turno en inglés.
+- Redacción de comandos individuales para herramientas de escaneo de seguridad, siempre bajo validación del usuario.
+- Revisión de evidencias de control de acceso: el autor sugiere proporcionar respuestas redactadas (anonimizadas) de propietario, par y invitado y pedir al modelo qué observaciones sustentan cada hallazgo, qué evidencia falta y qué reintento sugiere.
+- Identificación de evidencia faltante y propuesta de pasos de retest.
+- Apoyo en organización de trabajo de cumplimiento normativo y gestión de riesgos (tags: `compliance`, `risk-management`).
+- Capacidades de razonamiento y generación de código implícitas en el ajuste base, aunque no cuantificadas en la información disponible.
+- No se indica soporte explícito de tool calling, function calling, agentes ni modos de visión/audio en la model card; los tags `qwen3_5` e `image-text-to-text` aparecen en los metadatos de Hugging Face, por lo que la capacidad multimodal heredada puede existir, pero no se documenta ni se garantiza.
+- El modelo no incluye ni ejecuta Kali Linux, ARTEX ni calculadoras externas: son software separado que el usuario debe operar.
 
 ## Casos de uso
 
-- Borrador de comandos de escaneo en laboratorio autorizado: el modelo genera comandos concretos de Nikto o secuencias de Metasploit para revisión humana antes de ejecutarse, aprovechando los resultados de evaluacion en comandos individuales (49/52 en Nikto, 30/30 en modulos de Metasploit).
-- Revision de evidencias de control de acceso: se le pasa evidencia redactada de respuestas de owner, peer y guest y se le pide que identifique evidencia faltante y sugiera pruebas de retest; util en auditorias internas donde no se requiere ejecucion automatica.
-- Apoyo a documentacion de cumplimiento ISO 27001: redaccion de borradores de politicas y control descriptions que el responsable de seguridad revisa antes de publicar en el SGSI.
-- Analisis DORA en modo asistido: apoyo a la redaccion de secciones de informes de resiliencia operativa, con verificacion humana obligatoria de plazos y aplicabilidad normativa (el modelo no aprueba plazos sin ayuda: 0/20 en la comprobacion interna).
-- Formacion y simulacion para analistas junior: generacion de ejercicios de comandos y explicaciones de parametros en un entorno seguro, aprovechando la ventana de contexto configurada para cargar documentacion extensa de referencia.
-- Asistencia en triaje con contexto documental largo: la configuracion admite hasta 262.144 posiciones, lo que permite alimentar informes extensos o runbooks completos, aunque el uso real debe ajustarse a la memoria disponible en la GPU.
-- Integracion en un asistente conversacional local con Ollama sobre Q8_0 para equipos que procesan datos sensibles sin salida a internet.
+- **Asistencia en evaluaciones de intrusión autorizadas**: el modelo redacta comandos individuales de escáneres que el analista revisa y ejecuta tras validar alcance y argumentos; encaja porque se entrenó específicamente con ese vocabulario operativo y el flujo exige validación externa que el propio autor recomienda.
+- **Revisión de evidencias de control de acceso**: se le pasan respuestas redactadas y sin datos personales de roles propietario, par e invitado para que indique qué observaciones sustentan cada hallazgo y qué evidencia falta; útil en auditorías donde la trazabilidad de la evidencia es obligatoria.
+- **Generación de listas de retest**: a partir de los hallazgos previos, el modelo propone los pasos de reintento y los artefactos a recopilar, lo que acelera el cierre de ciclos de auditoría.
+- **Apoyo documental para ISO 27001 y gestión de riesgos**: ayuda a estructurar borradores, listas de controles y catálogos de riesgos; el autor advierte de que la construcción completa de un programa ISO 27001 debe verificarse contra requisitos vigentes con un profesional cualificado.
+- **Despliegue local en entornos con datos sensibles**: la cuantización Q8_0 GGUF permite ejecutar el modelo con Ollama o llama.cpp sin salida de evidencias a servicios externos, algo crítico en equipos de seguridad y en informes de auditoría confidenciales.
+- **Integración en flujos de análisis con revisión humana**: como paso previo a la validación de un analista, el modelo puede preclasificar hallazgos y sugerir redacciones; el propio autor exige un revisor humano, lo que lo hace apto como borrador asistido y no como decisor autónomo.
+- **Verificación de documentación regulatoria**: para calcular y contrastar plazos de notificación de incidentes internamente, aunque el autor ya señala errores en el cálculo de plazos, por lo que estas funciones deben supervisarse.
 
 ## Benchmarks y rendimiento
 
-Resultados internos publicados en la model card (recuento de respuestas que superan comprobaciones automaticas, medidos sobre el adaptador antes de fusion y cuantizacion):
-
-| Comprobacion | Primer adaptador 2.0 | Este adaptador |
-|---|---:|---:|
-| Comandos individuales de Nikto | 37/52 | 49/52 |
-| Secuencias de modulo y opciones de Metasploit | 30/30 | 30/30 |
-| Secuencias de herramientas ARTEX registradas | 38/46 | 44/46 |
-| Flujos combinados de herramientas | 0/6 | 0/6 |
-| Programa ISO 27001 con analisis DORA | 0/5 | 0/5 |
-| Plazos DORA sin ayuda | 0/20 | 0/20 |
-| Conjunto dirigido completo (incluye seis casos de reconciliacion de evidencia) | 111/165 | 129/165 |
-| Test amplio separado, con comprobaciones adicionales de ID de evidencia | 140/266 | 131/266 |
-
-Advertencias del propio autor: algunos escenarios comparten plantillas, 74 de los 165 finales de referencia aparecen en entrenamiento previo, las comprobaciones exactas pueden rechazar alternativas validas y una respuesta que pasa puede contener afirmaciones no respaldadas. No se reporta tasa de exito en explotacion real ni certificacion independiente. No hay datos de benchmarks publicos estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el tamano del repo es de 28,4 GB e incluye BF16 y GGUF Q8_0; el Q8_0 pesa aproximadamente 9-10 GB y cabria en GPUs de 12-16 GB con contexto corto. BF16 completo requiere del orden de 18-20 GB de VRAM mas overhead de contexto.
-- GPUs recomendadas: A100 40 GB u 80 GB, H100, L40S para BF16 con contexto largo; RTX 4090 (24 GB) para BF16 en contexto corto o Q8_0 en contexto medio; RTX 3090/4080 (16-24 GB) para Q8_0.
-- Cabe en consumer GPU: si, en GPUs de 12 GB o mas con cuantizacion Q8_0 (o cuantizaciones menores si se generan), ajustando la longitud de contexto configurada.
-- Opciones de despliegue: vLLM (safetensors/BF16), llama.cpp y Ollama con el GGUF Q8_0 (`ollama run hf.co/abhiuk/PentacyberOrnith2.0:Q8_0`), TGI no confirmado, transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM estimada**: para un modelo de 9.000 millones de parámetros en BF16 se requieren aproximadamente 18 GB de pesos más memoria para KV cache y activaciones; en Q8_0 el peso se reduce a unos 9–10 GB. Ninguna de estas cifras aparece en la model card, por lo que son estimaciones basadas en el tamaño declarado, no datos del autor.
+- **GPU recomendadas**: para BF16, GPUs de 24 GB o más (RTX 3090, RTX 4090, A10G, L40S, A100 40/80 GB, H100) permiten holgura; para Q8_0, una GPU de 12–16 GB puede ser suficiente, siempre que la ventana de contexto no se amplíe mucho.
+- **GPU de consumo**: cabe en consumer GPUs de 24 GB (RTX 3090/4090) en BF16 y en tarjetas de 12–16 GB en Q8_0, aunque el contexto efectivo dependerá de la memoria disponible en cada caso.
+- **Opciones de despliegue**: Ollama (`ollama run hf.co/abhiuk/PentacyberOrnith2.0:Q8_0`), llama.cpp u otros runtimes GGUF compatibles, y del lado de los pesos fusionados, la librería `transformers` con los ficheros safetensors; otros runtimes de alta concurrencia (vLLM, TGI) no se mencionan en la documentación del modelo.
+- **Latencia y throughput**: no disponibles; no se han publicado mediciones del autor.
+- **Contexto usable**: la configuración declara 262.144 posiciones, pero las pruebas se hicieron con conversaciones cortas; el contexto utilizable real vendrá limitado por la VRAM y la configuración del runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|
-| PentaCyberOrnith 2.0 | 9B | 262.144 configurados | Resultados solo internos (129/165 en set dirigido) | Apache 2.0 | Hugging Face (abhiuk/PentacyberOrnith2.0) |
-| Ornith-1.5-9B (base) | 9B | no disponible en la informacion | no disponible | MIT (upstream) | Hugging Face (ornith-ai/Ornith-1.5-9B) |
-| Qwen3.5-9B | 9B | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face |
-| PentacyberOrnith 1.5 | 9B | no disponible | no disponible | no disponible | Hugging Face (revision archivada) |
+| PentaCyberOrnith 2.0 | 9B (según nombre del base; no verificado) | 262.144 posiciones en config, uso real menor | Apache 2.0 | Hugging Face, GGUF Q8_0 y BF16 safetensors | Sin benchmarks publicados |
+| Ornith-1.5-9B (modelo base) | 9B | no disponible en esta información | no disponible en esta información (repositorio con `LICENSE-Ornith-MIT.txt`) | Hugging Face (upstream) | no disponible |
+| Qwen3.5-9B (ancestro upstream) | 9B | no disponible en esta información | no disponible en esta información | Hugging Face (upstream) | no disponible |
 
-La model card no publica comparativas frente a modelos de ciberseguridad especializados (como Whiterabbit Neo o CyberSecEval-tuned models); no disponible.
+No se dispone de cifras públicas de rendimiento ni de piezas de evaluación para esta ficha, por lo que la comparativa se limita a procedencia y licencia.
 
 ## Limitaciones y advertencias
 
-- Combinacion de herramientas y planificacion: 0/6 en flujos combinados, 0/5 en programas ISO 27001 con analisis DORA y 0/20 en calculo de plazos DORA sin ayuda; el modelo no debe usarse para ejecucion desatendida ni para calculos regulatorios sin revision humana.
-- Regresiones tras la segunda ronda: el test amplio bajo de 140/266 a 131/266 y se perdieron selecciones de herramientas previamente correctas; elegir esta version solo para borradores supervisados.
-- Datos de evaluacion con potencial de contaminacion: 74 de los 165 finales de referencia aparecen en entrenamiento previo y varios escenarios comparten plantillas.
-- Riesgo de alucinacion: la model card advierte explicitamente que una respuesta que supera las comprobaciones puede contener afirmaciones no respaldadas; validar alcance, argumentos de herramientas y evidencia fuera del modelo.
-- Idioma: solo ingles; no ofrece soporte multilingue.
-- Contexto: la configuracion admite 262.144 posiciones pero las pruebas se hicieron con conversaciones mas cortas; el contexto usable depende del hardware y del runtime.
-- Licencia: Apache 2.0, uso comercial permitido con atribucion; el modelo base Ornith tiene licencia MIT upstream que debe respetarse segun NOTICE y LICENSE-Ornith-MIT.txt.
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha; sin validacion independiente de la comunidad ni certificaciones de seguridad.
-- Aviso legal: las tareas de escaneo y pruebas de intrusion deben realizarse solo en entornos autorizados.
+- **Errores conocidos**: el autor reconoce explícitamente fallos al encadenar herramientas, calcular plazos de incidentes y construir programas ISO 27001, lo que obliga a supervisión humana.
+- **Riesgo de alucinación en dominio regulado**: en seguridad y cumplimiento, cualquier recomendación (comandos, controles, plazos) debe validarse contra la normativa vigente y el alcance autorizado antes de ejecutarse.
+- **Restricción idiomática**: el modelo solo está declarado para inglés; el uso en castellano no está garantizado ni evaluado.
+- **Contexto real**: aunque la configuración indica 262.144 posiciones, las pruebas se hicieron con conversaciones cortas, por lo que la estabilidad en contextos muy largos no está demostrada.
+- **Alcance operativo**: el modelo no ejecuta escaneos ni los integra; el usuario debe asumir el control externo de alcance, argumentos y evidencias.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el conjunto de archivos incluye `LICENSE-Ornith-MIT.txt` y `NOTICE` con atribuciones upstream que conviene revisar antes de redistribuir.
+- **Integridad de descarga**: la model card recomienda verificar los archivos contra `SHA256SUMS`, dado que el repositorio tiene 28,4 GB y combinaciones de dos formatos.
+- **Sin benchmarks**: no hay mediciones públicas de calidad, seguridad de comandos o precisión que permitan calibrar riesgos antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abhiuk/PentacyberOrnith2.0
-- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- GGUF Q8_0: https://huggingface.co/abhiuk/PentacyberOrnith2.0/blob/main/GGUF/PentacyberOrnith2.0-Q8_0.gguf
-- NOTICE: https://huggingface.co/abhiuk/PentacyberOrnith2.0/blob/main/NOTICE
-- LICENSE: https://huggingface.co/abhiuk/PentacyberOrnith2.0/blob/main/LICENSE
-- Atribucion upstream Ornith: https://huggingface.co/abhiuk/PentacyberOrnith2.0/blob/main/LICENSE-Ornith-MIT.txt
-- Checksums: https://huggingface.co/abhiuk/PentacyberOrnith2.0/blob/main/SHA256SUMS
+- [Hugging Face: abhiuk/PentacyberOrnith2.0](https://huggingface.co/abhiuk/PentacyberOrnith2.0)
+- [Hugging Face: ornith-ai/Ornith-1.5-9B (modelo base)](https://huggingface.co/ornith-ai/Ornith-1.5-9B)
+- Archivos citados en la model card: `GGUF/PentacyberOrnith2.0-Q8_0.gguf`, `NOTICE`, `LICENSE`, `LICENSE-Ornith-MIT.txt`, `SHA256SUMS` (disponibles en el repositorio de Hugging Face)
+- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.

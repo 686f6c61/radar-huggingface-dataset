@@ -1,70 +1,68 @@
 # deetersa1234/vw-lean-97250
 
 ## Resumen
-`vw-lean-97250` es un repositorio de modelo publicado en Hugging Face por el usuario `deetersa1234` con licencia MIT. La model card es mínima: contiene únicamente la declaración de licencia y la frase "own test", lo que indica que se trata de un artefacto de prueba personal más que de un modelo documentado y listo para producción.
+`vw-lean-97250` es un repositorio de pesos publicado en Hugging Face por el usuario `deetersa1234` el 29 de diciembre de 2026, con licencia MIT y etiquetas que lo identifican como modelo de la familia llama, con formatos safetensors y gguf y uso conversacional. No existe informacion verificable sobre su arquitectura real, tamano de parametros, datos de entrenamiento o capacidades: la model card no contiene descripcion tecnica, sino contenido de prueba con cadenas de marcado y payloads ofuscados cuyo proposito aparente es validar el saneado de HTML/Markdown.
 
-No hay información disponible sobre arquitectura, tamaño, contexto, datos de entrenamiento ni capacidades. El repositorio no registra descargas ni likes en el momento de la consulta, y la actualización fue posterior a la creación por apenas un minuto, lo que refuerza la hipótesis de un experimento de subida de pesos.
+Por ese motivo, esta ficha documenta lo que consta en la plataforma (identificador, autor, licencia, formatos, recuento de descargas y likes) y marca como "no disponible" cualquier dato tecnico no verificable. Se trata de un artefacto con 153 descargas y 1 like, sin pipeline declarado y sin idiomas declarados, por lo que no es recomendable para uso en produccion ni como base para evaluaciones tecnicas hasta que el autor publique una model card real.
 
-Su relevancia es limitada: cualquier evaluación técnica rigurosa requiere consultar directamente el repositorio o contactar con el autor para obtener los metadatos ausentes.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (etiqueta de familia "llama", sin detalle) |
+| Parametros totales | no disponible (el recuento de parametros no ha podido verificarse) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (solo se confirma la existencia de pesos en formato GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
-No se ha publicado información sobre la arquitectura del modelo, el número de parámetros, el tipo de red (transformer, MoE, SSM, híbrida, etc.) ni el proceso de entrenamiento o ajuste (preentrenamiento, SFT, RLHF, DPO).
+No se ha publicado informacion sobre la arquitectura: no hay detalles sobre si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo derivado de otro. La unica referencia estructural es la etiqueta `llama` del repositorio, que sugiere (sin confirmarlo) que el formato de tokenizador o los scripts de carga siguen la convencion de esa familia.
 
-La única información disponible en la model card consiste en la etiqueta `license: mit` y la cadena "own test". No hay datos sobre volumen de tokens, composición del dataset ni innovaciones técnicas.
+Tampoco consta nada sobre tokens de entrenamiento, composicion del dataset, tecnicas de alineamiento (RLHF, DPO u otras) ni innovaciones tecnicas. La model card se compone de encabezados y cuerpos de prueba (`H00` a `H20`, `body0` a `body20`) con cadenas de inyeccion destinadas a comprobar el escape correcto de HTML, SVG, MathML y Markdown por parte del visor de Hugging Face. No hay informacion util de entrenamiento en el repositorio.
 
 ## Capacidades
-- No se han documentado capacidades específicas del modelo.
-- No hay evidencia en la información disponible de soporte de tool calling, razonamiento multi-paso, visión, audio ni modo pensamiento (etiquetas think).
-- No hay información sobre cobertura multilingüe.
+- Uso conversacional declarado unicamente a traves de la etiqueta `conversational` del repositorio.
+- Generacion de texto: no confirmada, no hay ejemplos ni evaluaciones publicadas.
+- Codigo, matematicas y razonamiento: no disponible.
+- Vision, audio o modalidades adicionales: no disponibles.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se han declarado idiomas).
+- Modo de razonamiento o etiquetas think: no disponible.
 
 ## Casos de uso
-Dada la ausencia de especificaciones y la naturaleza de prueba del repositorio, no es posible recomendar casos de uso concretos con base en datos técnicos. Las aplicaciones prácticas solo podrían validarse tras consultar el contenido del repositorio y ejecutar evaluaciones propias. Se detallan escenarios potenciales únicamente si el autor publica información adicional, cosa que no ha ocurrido hasta la fecha.
-
-- Evaluación exploratoria por parte del autor: validar que los pesos se cargan correctamente en un framework de inferencia (por ejemplo, transformers o llama.cpp) antes de definir tareas concretas.
-- Prototipado interno no documentado: cualquier uso en producción requeriría primero identificar la arquitectura y los requisitos de hardware.
-- Reproducción de experimentos del autor: consultar el repositorio para localizar posibles ficheros de configuración o scripts asociados.
-- Integración condicionada: si en el futuro se publica un `config.json` con arquitectura y contexto, podría integrarse en pipelines estándar de Hugging Face.
-- Análisis de seguridad de artefactos: tratar el repositorio como posible prueba de subida, verificando procedencia y contenido antes de su descarga en entornos productivos.
-- Investigación de licencias: la licencia MIT permitiría uso comercial y modificación siempre que se cumplan sus condiciones, aunque sin datos de rendimiento no es evaluable su idoneidad.
+- Inventario y catalogacion de repositorios: el modelo puede registrarse en un catalogo interno con su identificador, licencia MIT, formatos safetensors/GGUF y conteo de descargas, para trazabilidad de artefactos descargados desde Hugging Face.
+- Auditoria de seguridad de model cards: el contenido del README sirve como caso de prueba con payloads XSS para validar que los visores de Markdown y las tuberias de conversion a HTML escapan correctamente.
+- Pruebas de carga de ficheros GGUF: al declarar el formato GGUF, puede emplearse para comprobar el comportamiento de herramientas de importacion (llama.cpp, Ollama) ante repositorios incompletos o mal documentados.
+- Educacion sobre higiene de repositorios: util como ejemplo negativo en talleres sobre que informacion minima debe incluir una model card (licencia, arquitectura, parametros, contexto, evaluaciones).
+- Pruebas de pipelines de escaneo de artefactos: permite verificar que un escaner detiene o aisla repositorios con contenido sospechoso antes de distribuirlos internamente.
+- No se recomienda ningun caso de uso de inferencia en produccion, atencion al cliente o generacion de codigo, porque no hay evidencia verificable de capacidades, tamano ni rendimiento.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible al desconocerse el número de parámetros.
+- VRAM estimada para inferencia: no disponible. El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no confirmadas; dependen del formato de pesos y de la arquitectura, ambos no disponibles.
-- Latencia y throughput estimados: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue: no confirmadas; el formato GGUF sugiere compatibilidad potencial con llama.cpp u Ollama, pero no hay configuracion, tokenizador ni instrucciones publicadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-No es posible identificar modelos comparables en la misma categoría porque la categoría (tamaño, arquitectura, tarea) no está documentada.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `deetersa1234/vw-lean-97250` | no disponible | no disponible | MIT | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No disponible. No constan parametros, contexto ni rendimiento del modelo, y la referencia a la familia llama no permite identificar un tamano concreto para comparar con alternativas equivalentes.
 
 ## Limitaciones y advertencias
-- Model card prácticamente vacía: solo contiene la licencia y la cadena "own test".
-- Riesgo de alucinación, sesgos y limitaciones idiomáticas: no evaluables sin documentación ni benchmarks.
-- No hay datos sobre contexto máximo, por lo que no se puede garantizar el comportamiento en conversaciones multi-turno.
-- La licencia MIT permite uso comercial y redistribución, pero no exime de verificar la procedencia y el contenido legal del repositorio.
-- El repositorio se creó y actualizó con un minuto de diferencia y sin descargas ni likes registrados, lo que sugiere que es un experimento de subida y no un modelo validado.
-- No se recomienda su uso en producción sin antes auditar los ficheros, confirmar la arquitectura y ejecutar evaluaciones reproducibles.
+- La model card no describe el modelo: contiene unicamente contenido de prueba con cadenas de inyeccion HTML/SVG/MathML, por lo que no debe interpretarse como documentacion tecnica.
+- El recuento de parametros no ha podido verificarse; cualquier estimacion de tamano, VRAM o coste de despliegue seria especulativa.
+- No hay idiomas declarados, ni contexto, ni evaluaciones, ni ejemplos de uso.
+- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, pero al no haber documentacion tecnica el uso en produccion conlleva riesgo de comportamiento impredecible.
+- Contenido con posibles payloads XSS: debe manipularse el README en entornos que escapen Markdown y HTML de forma estricta.
+- Descargas y likes muy bajos (153 descargas, 1 like) y actualizacion el mismo dia de la creacion, lo que sugiere un repositorio de caracter experimental o de prueba.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/deetersa1234/vw-lean-97250
+- Hugging Face: https://huggingface.co/deetersa1234/vw-lean-97250
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

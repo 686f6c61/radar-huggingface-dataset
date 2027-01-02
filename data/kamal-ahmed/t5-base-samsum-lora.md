@@ -2,94 +2,113 @@
 
 ## Resumen
 
-`kamal-ahmed/t5-base-samsum-lora` es un adaptador LoRA (PEFT) sobre el modelo base `google-t5/t5-base` de Google, entrenado por el usuario kamal-ahmed. El nombre del repositorio sugiere un ajuste fino orientado a resumen de diálogos (SAMSum), aunque la model card no documenta explícitamente el conjunto de datos de entrenamiento ("unknown dataset" en la generación automática de la tarjeta). El resultado es un checkpoint ligero que no replica los pesos del modelo base, sino que debe cargarse junto a este mediante la librería PEFT.
+t5-base-samsum-lora es un adaptador LoRA sobre el modelo google-t5/t5-base, entrenado por kamal-ahmed para resumir conversaciones de chat en inglés en tercera persona. El adaptador se ha ajustado sobre el dataset SAMSum, compuesto por diálogos estilo mensajería con resúmenes escritos por humanos (14.731 ejemplos de entrenamiento, 818 de validación y 819 de test).
 
-El adaptador reporta métricas de evaluación de tipo ROUGE y BLEU sobre un conjunto de validación no especificado: ROUGE-1 de 0,4895, ROUGE-2 de 0,2460, ROUGE-L de 0,4052, ROUGE-Lsum de 0,4049 y BLEU de 0,1772, con una pérdida de validación de 1,4030 tras 3 épocas. Su relevancia práctica es limitada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, el tamaño reportado es de 0,0 GB y la tarjeta está generada automáticamente sin documentación de uso, datos ni limitaciones.
+El modelo resuelve la tarea de resumen abstractivo de diálogos cortos, un caso frecuente en herramientas de productividad (resúmenes de hilos de Slack, Teams o WhatsApp). La arquitectura subyacente es el encoder-decoder T5-base de Google, con unos 220 millones de parámetros, y el adaptador LoRA añade un conjunto reducido de pesos entrenables sobre las proyecciones de atención `q` y `v`.
 
-Se trata, por tanto, de un experimento de ajuste fino con LoRA sobre un modelo encoder-decoder de tipo T5 y no de un modelo nuevo con arquitectura propia. Su utilidad principal es como referencia de hiperparámetros (learning rate 0,001, batch efectivo 32, 3 épocas) para tareas de resumen de conversaciones.
+Es relevante ahora como ejemplo ligero y reproducible de ajuste eficiente con PEFT: el repositorio pesa 0,0 GB porque solo contiene los pesos del adaptador, no el modelo base completo. Las métricas declaradas en validación (ROUGE-1 0,4895, ROUGE-L 0,4052, BLEU 0,1772) lo sitúan como un punto de partida razonable para investigación en resumen de diálogos en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adapter LoRA sobre T5-base (transformer encoder-decoder) |
-| Parametros totales | No disponible (depende de los rangos LoRA, no documentados; el modelo base T5-base tiene ~220 M) |
-| Parametros activos | No disponible (no es MoE; es un adaptador LoRA sobre T5-base) |
-| Longitud de contexto | No disponible en la tarjeta (T5-base admite hasta 512 tokens de entrada por configuración habitual del modelo base) |
-| Tipos de cuantizacion | No disponible (el repo contiene pesos PEFT en safetensors); en la práctica puede combinarse con cuantizaciones del modelo base |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer encoder-decoder (T5-base) con adaptador LoRA |
+| Parametros totales | No disponible (el adaptador LoRA sobre T5-base de ~220M no desglosa el total) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (T5-base admite hasta 512 tokens de entrada; no declarado en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (según la model card) |
+| Licencia | Apache-2.0 (adaptador); el dataset SAMSum es CC BY-NC-ND 4.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
+| Librería | peft |
+| Modelo base | google-t5/t5-base |
+| Tarea | Summarization (dialogue summarization) |
+| Dataset de entrenamiento | knkarthick/samsum |
+| Configuración LoRA | r=32, alpha=32, dropout=0,05, módulos objetivo `q` y `v` |
+| Tamaño del repo | 0,0 GB |
+| Descargas / likes | 34 descargas, 1 like |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA aplicado sobre `google-t5/t5-base`, un transformer encoder-decoder de la familia T5. No se documentan en el repositorio los rangos (`r`), los módulos objetivo (`target_modules`) ni el resto de la configuración LoRA. La librería declarada es `peft` y la versión de framework usada fue PEFT 0.21.2, Transformers 5.20.2, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) de rango 32 y alpha 32 con dropout 0,05, aplicado únicamente a las proyecciones de consulta (`q`) y valor (`v`) de la atención del encoder-decoder T5-base. El entrenamiento se realizó con PEFT 0.21.2, Transformers 5.20.2, PyTorch 2.11.0+cu130 y Datasets 4.8.5, sobre el split de entrenamiento de SAMSum (14.731 diálogos).
 
-El entrenamiento se realizó durante 3 épocas con 1383 pasos totales (461 pasos por época), learning rate de 0,001, `train_batch_size` 8, `eval_batch_size` 8, `gradient_accumulation_steps` 4 (batch efectivo 32), semilla 42, optimizador `ADAMW_TORCH_FUSED` con betas (0,9; 0,999) y epsilon 1e-08, y planificador lineal. La pérdida de entrenamiento baja de 12,8121 (época 1) a 11,6828 (época 3) mientras la pérdida de validación pasa de 1,4479 a 1,4030, lo que sugiere un ajuste estable sin sobreajuste apreciable hasta la época final. No se documenta RLHF, DPO, datos de entrenamiento ni innovaciones técnicas adicionales. Dada la diferencia entre la pérdida de entrenamiento (del orden de 11-12) y la de validación (del orden de 1,4), conviene verificar la configuración de la función de pérdida antes de reutilizar los pesos.
+Hiperparámetros declarados: learning rate 0,001, batch de entrenamiento y evaluación de 8 con acumulación de gradientes de 4 (batch efectivo 32), 3 épocas, optimizador AdamW con betas (0,9, 0,999) y epsilon 1e-08, scheduler lineal y semilla 42. La pérdida de validación final fue 1,4030 tras 1.383 pasos. Según la model card, el modelo base tendía a copiar líneas del diálogo, mientras que el adaptador produce resúmenes breves en tercera persona. La entrada debe ir prefijada con `summarize: `.
 
 ## Capacidades
 
-- Generación condicionada de texto en tareas de secuencia a secuencia propias de T5 (resumen, reescritura, respuesta).
-- Resumen de diálogos, según el nombre del repositorio (`samsum`), si bien la tarjeta no lo confirma explícitamente.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- Multilingüe: no disponible; el modelo base T5 está preentrenado principalmente en inglés.
-- No se declaran capacidades de visión, audio ni modo de razonamiento (*thinking*).
+- Resumen abstractivo de conversaciones de chat cortas en inglés, en tercera persona.
+- Generación condicionada con prefijo de tarea `summarize: `.
+- Resumen de diálogos estilo mensajería (SAMSum: chats de múltiples participantes).
+- Inferencia mediante PEFT y Transformers (`AutoPeftModelForSeq2SeqLM`).
+- No dispone de tool calling ni function calling.
+- No dispone de capacidades de agente ni razonamiento multi-paso.
+- Multilingüe: no; solo inglés.
+- Visión, audio ni modo de pensamiento: no disponibles.
 
 ## Casos de uso
 
-- Resumen de conversaciones de atención al cliente: el adaptador está orientado, atendiendo al nombre del repositorio, a resumir diálogos; podría integrarse en un pipeline que reciba transcripciones y devuelva un resumen corto, siempre que se valide con datos propios.
-- Resumen de hilos de soporte técnico en ticketing: generación automática de una línea de resumen para cada ticket mediante un paso de inferencia T5 base + adaptador LoRA.
-- Extracción de acuerdos en reuniones transcritas: el modelo puede usarse como componente de un sistema mayor que trocee la transcripción y agregue los resúmenes parciales.
-- Prototipado rápido de tareas de resumen sobre corpus propios: el pequeño tamaño del adaptador facilita experimentar con distintos datasets sin reentrenar el modelo base.
-- Investigación sobre ajuste fino eficiente de T5: replicar los hiperparámetros reportados (lr 0,001, batch efectivo 32, 3 épocas) como línea base en comparativas con otros adaptadores.
-- Generación de resúmenes para informes breves en herramientas internas, siempre que se realice validación humanan y evaluación específica antes de desplegar en producción.
-- Como componente educativo sobre PEFT y LoRA en modelos encoder-decoder, por la documentación de hiperparámetros incluida en la tarjeta.
+- Resumen de hilos de chat de atención al cliente: el modelo condensa conversaciones breves en inglés en un resumen de terceros; su ventana efectiva (hasta 512 tokens en T5-base) es adecuada para hilos cortos.
+- Generación automática de notas de reunión: a partir de transcripciones estilo chat, produce un resumen conciso que puede guardarse como registro.
+- Investigación académica en resumen de diálogos: sirve como referencia reproducible de ajuste LoRA sobre T5-base con métricas ROUGE/BLEU declaradas.
+- Prototipado de features de productividad: integrar el adaptador en una app que resuma conversaciones de Slack o Teams (en inglés) sin necesitar el modelo base reentrenado.
+- Pipeline de evaluación comparativa: usar el adaptador como baseline frente a otros modelos de resumen de diálogos en SAMSum.
+- Educación y demostraciones: ejemplo didáctico de PEFT/Transformers con código mínimo y peso descargable de 0,0 GB más el modelo base.
+- Moderación asistida: resumir rápidamente conflictos o peticiones en hilos para revisión humana.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de evaluación reportados por el autor (no se especifica el conjunto de evaluación):
+Resultados declarados por el autor en la model card (dataset SAMSum, split de validación, 818 ejemplos). No verificados externamente (`verified: false`).
 
-| Epoca | Pérdida validación | ROUGE-1 | ROUGE-2 | ROUGE-L | ROUGE-Lsum | BLEU |
-|---|---|---|---|---|---|---|
-| 1 | 1,4479 | 0,4728 | 0,2366 | 0,3981 | 0,3977 | 0,1639 |
-| 2 | 1,4113 | 0,4814 | 0,2383 | 0,4003 | 0,3998 | 0,1673 |
-| 3 | 1,4030 | 0,4895 | 0,2460 | 0,4052 | 0,4049 | 0,1772 |
+| Métrica | Valor |
+|---|---|
+| ROUGE-1 | 0,4895 |
+| ROUGE-2 | 0,2460 |
+| ROUGE-L | 0,4052 |
+| ROUGE-Lsum | 0,4049 |
+| BLEU | 0,1772 |
+| Pérdida de validación | 1,4030 |
 
-No se han publicado resultados en el `model-index` (`results: []`). La tarjeta no presenta comparaciones con otros modelos.
+Evolución por épocas declarada:
+
+| Epoch | Step | Validation Loss | ROUGE-1 | ROUGE-2 | ROUGE-L | ROUGE-Lsum | BLEU |
+|---|---|---|---|---|---|---|---|
+| 1,0 | 461 | 1,4479 | 0,4728 | 0,2366 | 0,3981 | 0,3977 | 0,1639 |
+| 2,0 | 922 | 1,4113 | 0,4814 | 0,2383 | 0,4003 | 0,3998 | 0,1673 |
+| 3,0 | 1383 | 1,4030 | 0,4895 | 0,2460 | 0,4052 | 0,4049 | 0,1772 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la tarjeta; en la práctica depende del modelo base T5-base (~220 M de parámetros), cuyo consumo en fp32 ronda los 900 MB y en fp16/bf16 los ~450 MB, más el pequeño tamaño del adaptador LoRA.
-- GPU recomendadas: cualquiera con al menos 1-2 GB de VRAM resulta suficiente para T5-base en fp16; GPUs de gama alta (A100, H100, RTX 4090) no son necesarias.
-- Compatibilidad con GPU de consumo: sí, el modelo cabe holgadamente en GPUs de consumo (RTX 3060 12 GB, RTX 4090, etc.) e incluso en CPU con latencias mayores.
-- Opciones de despliegue: se puede servir con Transformers + PEFT; llama.cpp y Ollama no soportan directamente adaptadores PEFT de T5 sin conversión previa a GGUF. vLLM y TGI no declaran soporte nativo documentado de PEFT sobre T5 en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card. Con T5-base (~220M) y el adaptador LoRA, la inferencia en FP32 ronda 1–2 GB; en FP16/bf16, menos de 1 GB (estimación orientativa basada en el tamaño del modelo base, no declarada por el autor).
+- GPU recomendadas: GPU consumer con ≥4 GB es suficiente para T5-base en FP16; también CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU NVIDIA con ≥4 GB (GTX 1650, RTX 3060, RTX 4090) y en Apple Silicon.
+- Opciones de despliegue: Transformers + PEFT (`AutoPeftModelForSeq2SeqLM`), según el snippet de la model card. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI (el adaptador está en formato PEFT/safetensors, no GGUF).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponibles datos comparativos en la información proporcionada. Como referencias cualitativas de la misma categoría:
+| Modelo | Base | Parámetros | Contexto | Métricas SAMSum | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| t5-base-samsum-lora | google-t5/t5-base | ~220M + LoRA (r=32) | 512 (T5-base, no declarado) | ROUGE-1 0,4895 / ROUGE-L 0,4052 / BLEU 0,1772 (val, no verificado) | Apache-2.0 (adaptador) | Hugging Face, PEFT |
+| google-t5/t5-base (sin ajuste) | — | ~220M | 512 | No disponible | Apache-2.0 | Hugging Face |
+| Otros adaptadores SAMSum sobre T5/base | No disponible | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-| Modelo | Arquitectura base | Parámetros | Licencia | Notas |
-|---|---|---|---|---|
-| kamal-ahmed/t5-base-samsum-lora | T5-base + LoRA | ~220 M (base) + adaptador | Apache 2.0 | 0 descargas, 0 likes; tarjeta auto-generada |
-| google-t5/t5-base | T5-base | ~220 M | Apache 2.0 | Modelo base oficial preentrenado |
-| Modelos de resumen de diálogos no disponibles | — | — | — | No se dispone de datos en la información proporcionada |
+No se dispone de datos de benchmarks comparativos frente a alternativas específicas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card se ha generado automáticamente; las secciones "Model description", "Intended uses & limitations" y "Training and evaluation data" están sin completar ("More information needed").
-- El conjunto de datos de evaluación y el conjunto de entrenamiento no están documentados; las métricas ROUGE/BLEU solo son interpretables en relación a un dataset desconocido.
-- El repositorio tiene 0 descargas y 0 likes, y no hay validación externa disponible.
-- No se documentan rangos LoRA, `target_modules` ni hiperparámetros específicos del adaptador; reintentar la carga puede requerir ajustes.
-- El idioma del modelo base es principalmente inglés; no se declara soporte multilingüe.
-- No se documentan sesgos conocidos ni tasas de alucinación; en tareas de resumen es esperable el riesgo de omisiones o invenciones, por lo que se recomienda validación antes de usar en producción.
-- Riesgo de usarlo en producción sin revisión humana: la licencia Apache 2.0 permite uso comercial, pero la falta de documentación de datos y sesgos supone un riesgo de cumplimiento y calidad.
-- La diferencia entre la pérdida de entrenamiento (~11,7) y la de validación (~1,4) en la época final sugiere revisar la configuración de la pérdida antes de confiar en los pesos.
-- No se documenta compatibilidad con cuantización; si se cuantiza el modelo base, conviene evaluar la degradación con datos propios.
+- Riesgo de alucinación: la model card indica que el modelo puede afirmar cosas falsas, por ejemplo convertir una pregunta ("¿Cubre esto el seguro?") en un hecho.
+- Puede omitir detalles importantes o confundir hablantes.
+- No entrenado para otros idiomas ni para documentos largos (los diálogos SAMSum son cortos; T5-base limita a 512 tokens).
+- Licencia del adaptador Apache-2.0, pero SAMSum se distribuye bajo CC BY-NC-ND 4.0 (no comercial); verificar términos antes de usos fuera de investigación.
+- El modelo está orientado a aprendizaje e investigación, no a producción sin validación adicional.
+- Métricas declaradas no verificadas (`verified: false`) y de un único autor, con 34 descargas y 1 like; fiabilidad no auditada.
+- Requiere prefijar la entrada con `summarize: `; sin ello el rendimiento queda indefinido.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kamal-ahmed/t5-base-samsum-lora
-- Modelo base `google-t5/t5-base`: https://huggingface.co/google-t5/t5-base
-- No se han encontrado otros enlaces (papers, blogs, demos o repositorios) en la información proporcionada.
+- Hugging Face: https://huggingface.co/kamal-ahmed/t5-base-samsum-lora
+- Modelo base: https://huggingface.co/google-t5/t5-base
+- Dataset SAMSum: https://huggingface.co/datasets/knkarthick/samsum

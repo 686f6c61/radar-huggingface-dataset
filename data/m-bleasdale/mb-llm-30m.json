@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "m-bleasdale/mb-llm-30m",
+  "slug": "m-bleasdale-mb-llm-30m",
+  "author": "m-bleasdale",
+  "url": "https://huggingface.co/m-bleasdale/mb-llm-30m",
+  "created_at": "2027-01-01T21:31:00.000Z",
+  "updated_at": "2027-01-01T21:37:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "gpt",
+    "from-scratch",
+    "tiny-stories",
+    "text-generation",
+    "en",
+    "dataset:SimpleStories/SimpleStories",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29676544,
+  "parameters_human": "29.7M",
+  "storage_bytes": 2374495111,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

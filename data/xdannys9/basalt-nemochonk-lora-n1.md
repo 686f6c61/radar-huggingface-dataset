@@ -2,106 +2,102 @@
 
 ## Resumen
 
-`xdannys9/basalt-nemochonk-lora-n1` es un adaptador LoRA independiente en BF16 de 4,02 MiB, publicado por el usuario xdannys9, que se monta sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Su objetivo es mejorar el razonamiento algorítmico y la generación de código del modelo base, reduciendo de forma drástica los tokens de pensamiento empleados, sin degradar las tareas rutinarias ni el uso nativo de herramientas. Está diseñado específicamente para el runtime Basalt `#4231`, con soporte de caché KV FP8 de 1M tokens y decodificación especulativa MTP congelada (`--spec 4`) sobre una única RTX 5090.
+`xdannys9/basalt-nemochonk-lora-n1` es un adaptador LoRA en formato PEFT y safetensors publicado por el usuario xdannys9 sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Con apenas 7,05 MiB en BF16 y unos 3,69 millones de parametros entrenables (el 0,0039 % del modelo de 95B), el adaptador está diseñado para ejecutarse en el runtime nativo de Basalt con decodificacion especulativa multi-token (`--spec 4`) y una cache KV FP8 de 1M de tokens.
 
-El adaptador se entrenó con rollouts on-policy verificados del propio modelo base, sin trazas de modelos externos más débiles, usando una pérdida de KL forward segmentada de 2026 y un anclaje de similitud coseno sobre los estados ocultos MTP posteriores a la normalización de salida. La model card reporta mejoras notables en tareas algorítmicas difíciles y de concurrencia (SSI), pasando de un 28,6 % a un 78,6 % de aciertos, con una reducción del 90 % en tokens de pensamiento en los casos difíciles. Es relevante ahora porque demuestra que un adaptador de apenas 4 MiB puede corregir patrones de truncamiento y de espirales de repetición en modelos de razonamiento grandes sin sacrificar la fidelidad del modelo base.
+El objetivo del adaptador es mejorar el razonamiento y la resolucion de tareas de código en repositorios reales sin penalizar el rendimiento del drafter especulativo congelado del modelo base. Para ello se entrenó sin limitar la longitud de las trazas de razonamiento sobre trayectorias multi-turno verificadas por ejecucion, cubriendo C, C++, Go, JavaScript, Python, Rust y TypeScript, además de problemas de matemáticas.
 
-La información disponible procede casi exclusivamente de la model card del autor; no hay descargas ni likes registrados, y el repositorio se creó el 28 de diciembre de 2026.
+El adaptador es relevante porque muestra una tendencia práctica: mejoras de comportamiento obtenidas con adaptadores de muy bajo coste de almacenamiento y VRAM sobre modelos MoE grandes, con resultados medidos frente al modelo base en bancos de pruebas de código y en despliegues con GPU consumer (RTX 5090).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA / rsLoRA heterogéneo (PEFT) sobre transformer MoE `NemoChonk-Nano-95B-A7B-Preview` |
-| Parametros totales | 2.070.528 parámetros del adaptador (80 tensores BF16); el modelo base tiene 95B totales |
-| Parametros activos | A7B en el modelo base (7B activos); no aplica al adaptador |
-| Longitud de contexto | No disponible en el adaptador; el runtime Basalt declara caché KV FP8 de 1M tokens para el modelo base |
-| Tipos de cuantizacion | BF16 en los pesos del adaptador; cuantizaciones del modelo base no disponibles |
-| Idiomas soportados | No disponibles |
+| Arquitectura | LoRA (RSLoRA) sobre transformer MoE `mistralai/NemoChonk-Nano-95B-A7B-Preview` |
+| Parametros totales | 3,69M parametros entrenables en el adaptador (0,0039 % del modelo base de 95B) |
+| Parametros activos | No disponible en el adaptador (el modelo base es A7B, 7B activos) |
+| Longitud de contexto | No disponible (el autor menciona una cache KV FP8 de 1M en Basalt, no una longitud de contexto oficial) |
+| Tipos de cuantizacion | No disponible (adaptador en BF16; cuantizacion del modelo base no especificada) |
+| Idiomas soportados | Ingles y código; el resto no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT), BF16; 2,0 GB de tamaño de repo |
+| Formato de pesos | safetensors (PEFT / LoRA adapter) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica rsLoRA sobre 40 proyecciones tardías: capas `NeMo` 34..43 y capas `Basalt` 29..39, lo que suma 80 tensores BF16 con 2.070.528 parámetros y 4.141.056 bytes en bruto. La configuración es heterogénea: 35 de los 40 sitios usan rango `r=8` y se ejecutan en kernels CUDA fusionados de un solo lanzamiento, mientras que los 5 sitios `routed_expert_up_proj` (LatUp) de la capa MoE emplean `r=16`. El coste de banco en Basalt C++ (`read_peft.cpp`) es de 4.215.296 bytes (4,02 MiB), con `place_count=40`, `max_rank=16` y `total_factors=80`.
+El artefacto es un adaptador LoRA de tipo RSLoRA que se monta sobre el modelo MoE `NemoChonk-Nano-95B-A7B-Preview` de Mistral AI. El autor indica que el adaptador toca 29 proyecciones tardias y congela los bloques NeMo 42..43. El entrenamiento se organizó en cinco oleadas (Round 5 `r5d-arch3-sft`) sobre trayectorias multi-turno verificadas por ejecucion en repositorios, con 1.852 trazas repartidas entre C, C++, Go, JavaScript, Python, Rust y TypeScript, además de trazas de código y matemáticas.
 
-El entrenamiento se realizó íntegramente con rollouts on-policy del propio `NemoChonk-Nano-95B`, verificados contra un conjunto de test oculto y generados mediante autoelicitación con forzado de presupuesto en fronteras de frase escalonadas. Se cubrieron 22 familias de primera parte bajo licencia Apache-2.0: algoritmia, concurrencia y serializabilidad (SSI), código rutinario y batching nativo de herramientas en paralelo. La función de pérdida combina una KL forward segmentada con pesos 0,01 / 0,06 / 0,02 y un anclaje coseno de 0,06 sobre los estados ocultos MTP posteriores a la normalización de salida. No se utilizaron trazas de modelos débiles externos.
+Los conjuntos de datos declarados en la model card son KodCode/KodCode-V1-SFT-R1, nvidia/OpenCodeReasoning, SWE-bench/SWE-smith-trajectories y open-r1/OpenR1-Math-220k. A diferencia de adaptadores concisos previos, el entrenamiento no recortó las trazas de razonamiento, pero sí ancló el estado oculto final (`h_last_cos = 0.9604`) para que el drafter MTP congelado de `--spec 4` mantuviera su velocidad de decodificacion especulativa. Se mencionan además variantes previas (Round 4 `W2-E` y entre medias R5a, R5b, R5c y R5d-DPO) como pasos de iteración, no como adaptadores independientes publicados en el repositorio principal. No se detallan hiperparámetros de entrenamiento (learning rate, epochs, rango LoRA, alpha) ni el uso de RLHF o DPO en el adaptador final.
 
 ## Capacidades
 
-- Generación de código en rutinas de programación general, con tasa de acierto del 100 % en el conjunto de evaluación rutinario (12/12).
-- Razonamiento algorítmico y de concurrencia, incluyendo mediadas deslizantes, conectividad dinámica, linealizabilidad de colas y detección de pivotes peligrosos en SSI.
-- Batching nativo de herramientas en paralelo, con tasa de acierto del 100 % en el conjunto de evaluación.
-- Modo de pensamiento reducido y controlado: elimina por completo los truncamientos de etiquetas think sin cerrar (de 3 a 0) y reduce los tokens de pensamiento un 70 % en tareas rutinarias y un 90,2 % en tareas difíciles.
-- Compatibilidad con decodificación especulativa MTP `--spec 4` del runtime Basalt, con similitud coseno post-normalización de 0,9785.
-- Despliegue independiente como adaptador único; se recomienda no montarlo junto a `rdsm` o `nemochonk-concise` en el mismo banco para evitar degradación de rango.
-- No se documentan capacidades multimodales, de audio ni multilingües específicas del adaptador.
+- Generacion de texto y razonamiento de tipo "thinking" sin recorte forzado de longitud, con reduccion medida de la cola de trazas muy largas en Python.
+- Resolucion de tareas de código en repositorios reales: generacion de parches y correcciones en C, C++, Go, JavaScript, Python, Rust y TypeScript.
+- Razonamiento matemático (entrenado sobre OpenR1-Math-220k).
+- Soporte de uso de herramientas y flujos multi-turno en el runtime Basalt, con seguimiento de llamadas a herramientas durante las trayectorias de agente.
+- Compatibilidad con decodificacion especulativa multi-token (`--spec 4`) del drafter MTP congelado del modelo base.
+- Soporte de cache KV en FP8 en el runtime Basalt.
+- Compatibilidad con PEFT / HF Transformers (librería `peft`), sin prometer compatibilidad con otros runtimes.
 
 ## Casos de uso
 
-- Resolución de problemas algorítmicos en entornos de evaluación: el adaptador eleva la tasa de acierto en tareas difíciles de algoritmia y SSI del 28,6 % al 78,6 %, lo que lo hace adecuado para pipelines de generación de soluciones verificadas automáticamente.
-- Asistentes de programación con presupuesto de tokens ajustado: al reducir un 52,3 % los tokens de salida medios y un 90,2 % los tokens de pensamiento en casos difíciles, permite servir más peticiones por GPU y reducir costes de inferencia.
-- Automatización de agentes con llamadas a herramientas en paralelo: mantiene el 100 % de acierto en batching nativo de herramientas, por lo que es apto para flujos multi-paso que invocan varias APIs simultáneamente.
-- Despliegue en hardware de consumo: al ocupar solo 4,02 MiB el adaptador, puede montarse sobre el modelo base cuantizado en una única RTX 5090 con el runtime Basalt, sin necesidad de GPUs de centro de datos.
-- Generación de código en producción con decodificación especulativa: la similitud coseno de 0,9785 con los estados MTP permite usar `--spec 4` sin pérdida apreciable de calidad (acuerdo top-1 del 99,88 %), acelerando la inferencia.
-- Control de divagación en razonamiento largo: la eliminación de truncamientos de etiquetas think sin cerrar y de espirales de repetición lo hace útil en sistemas donde los bucles de pensamiento infinitos rompen el servicio.
-- Evaluación comparativa de adaptadores LoRA: con digests SHA-256 verificables y métricas detalladas por prompt, sirve como caso de referencia para reproducir experimentos de ajuste fino con rsLoRA sobre modelos MoE.
+- Arreglo de bugs en repositorios desconocidos: en pruebas del autor, el adaptador resolvió `OpenMathLib/OpenBLAS-4419` (C) y `giuspen/cherrytree` (C++) donde el modelo base agotaba el limite de turnos; encaja en pipelines de agentes que trabajan sobre código ajeno con pocas pistas.
+- Reduccion de tiempo de ejecución en pruebas de Python: en `gen0_dev_32` (32 tareas), el adaptador a escala 0,85 terminó en 262 s frente a 358 s del base (-26,8 %), util para suites CI de agentes de programación.
+- Control del coste de razonamiento: redujo el maximo de tokens de "thinking" de 32,8k a 13,2k (-59,6 %) a escala 0,85, interesante para entornos con presupuesto de tokens ajustado.
+- Despliegue en GPU consumer de gama alta: en una RTX 5090 con 4 slots, el adaptador a escala 1,0 mantuvo 204,1 tok/s por slot (frente a 198,5 del base), apto para servir varios agentes en una sola tarjeta.
+- Evaluación comparativa de adaptadores: permite montar `r5d-arch3-sft` y `w2e-r4` en aliases distintos (~7 MiB de VRAM cada uno) para comparar comportamiento en vivo sin duplicar el modelo base.
+- Generación de parches en varios lenguajes: el entrenamiento sobre repositorios multi-lenguaje lo hace adecuado para tareas de mantenimiento en proyectos poliglotas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre 64 filas de validación congeladas y 12 canarios de ejecución no forzados (límite de 1.536 tokens, decodificación greedy, `reasoning_effort=low`):
+Los datos proceden de la model card del autor; no son cifras verificadas de forma independiente. El entorno es un servidor Blackwell SM120 con los 14.848/14.848 expertos en GPU, routing sin pérdidas, `--spec 4`, KV FP8 y `reasoning_effort="high"`.
 
-| Metrica | NemoChonk-Nano-95B base | W2-E R4 (scale=1.00) | Delta |
-|---|---:|---:|---:|
-| Tasa de acierto global en código | 61,5 % (16/26) | 88,5 % (23/26) | +26,9 pp |
-| Algoritmia difícil y SSI | 4/14 (28,6 %) | 11/14 (78,6 %) | 2,75x |
-| Código rutinario | 12/12 (100 %) | 12/12 (100 %) | 0 regresiones |
-| Batching nativo de herramientas | 100 % | 100 % | 0 regresiones |
-| Truncamientos de etiquetas think sin cerrar | 3 | 0 | -100 % |
-| Espirales de repetición | 0 | 0 | 0 |
-| Mediana de tokens de pensamiento (rutina) | 123 | 37 | -70,0 % |
-| Mediana de tokens de pensamiento (difícil) | 1.535 | 151 | -90,2 % |
-| Tokens de salida medios (12 prompts) | 524,1 (6.289 en total) | 250,0 (3.000 en total) | -52,3 % |
-| Similitud coseno MTP post-normalización | 1,0000 | 0,9785 | Apto para `--spec 4` |
-| Acuerdo top-1 de respuesta | 100,0 % | 99,88 % | Prácticamente sin pérdida |
+| Prueba | Base | Adaptador (scale 0.85) | Adaptador (scale 1.0) |
+|---|---|---|---|
+| 128-Test Coding Gauntlet | 127/128 | 128/128 (100 %) | 127/128 a 151,7 tok/s (+11,6 %) |
+| Python no visto (`gen0_dev_32`, 32 tareas) | - | 21/32 (0 regresiones), -26,8 % tiempo | 22/32 (+1 acierto, 0 regresiones), -26,0 % tiempo |
+| Python no visto, max thinking | 32,8k tokens | 13,2k tokens (-59,6 %) | 17,4k tokens (-46,8 %) |
+| Repos no vistos, 7 lenguajes (`dev_48`, 28 repos) | - | +1 PR en C (`OpenBLAS-4419`), 0 regresiones | +1 PR en C++ (`cherrytree`), 0 regresiones |
+| RTX 5090 en vivo (`C13 + #5179`, 4 slots) | 198,5 tok/s/slot | 127/128 a 197,9 tok/s/slot (-0,3 %) | 127/128 a 204,1 tok/s/slot (+2,8 %) |
+| Tamaño en disco | - | 7,05 MiB BF16 | Mismos pesos, cambia solo la escala en runtime |
 
-Con `scale=0.85` el adaptador resuelve además `dynamic_connectivity` (3/3 en 255 tokens de pensamiento y 973 de generación), con coseno post-normalización de 0,9839 y un 27,4 % menos de tokens medios (10/14 en difíciles). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+A escala 0,85 el autor reporta 445,5 tok/s totales frente a 416,7 del base (+6,9 %) en una prueba en RTX 5090. No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 4,02 MiB en BF16 (4.215.296 bytes en el banco de Basalt), por lo que los requisitos reales vienen del modelo base `NemoChonk-Nano-95B-A7B-Preview`.
-- Escenario soportado oficialmente: una única RTX 5090 con el runtime Basalt `#4231`, caché KV FP8 de 1M tokens y `--spec 4` de decodificación especulativa MTP congelada.
-- VRAM estimada para el modelo base: no disponible (95B totales y 7B activos; requiere cuantización o reparto de pesos para caber en GPU de consumo).
-- GPU recomendadas: no disponibles específicamente para el adaptador; la model card solo documenta la RTX 5090.
-- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI; el formato es PEFT safetensors y el runtime de referencia es Basalt C++.
-- Latencia y throughput: no disponibles.
+- El adaptador ocupa 7,05 MiB en BF16 y unos 7 MiB de VRAM por alias escalado; el coste real se debe al modelo base de 95B, no al adaptador.
+- **GPU recomendadas:** el autor reporta ejecuciones en RTX 5090 con los 14.848 expertos cargados en GPU; no se aportan datos para A100, H100 ni otras tarjetas.
+- **Consumer GPU:** sí cabe en RTX 5090 según las pruebas del autor; no se documenta rendimiento en RTX 4090 ni inferiores.
+- **Despliegue:** el adaptador está pensado para el runtime Basalt configurado en `basalt_config_multi.json` con `--spec 4` y `--kv fp8`; también sigue el formato PEFT estándar (config + safetensors), aunque no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput reportados:** 197,9-204,1 tok/s por slot (4 slots) en RTX 5090, y 151,7 tok/s en la prueba de 128 tests a escala 1,0; en la suite Python no vista se pasa de 358 s a 262 s (-26,8 %).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B base | 95B totales / 7B activos | 1M FP8 KV en Basalt | 61,5 % global en código; 28,6 % en difícil/SSI | no disponible | Base sobre el que se monta el adaptador |
-| basalt-nemochonk-lora-n1 (este) | 2,07M en adaptador; 95B/7B en base | Heredado del base | 88,5 % global; 78,6 % en difícil/SSI | Apache-2.0 | Hugging Face, 0 descargas |
-| `rdsm` y `nemochonk-concise` | adaptadores sobre el mismo base | Heredado del base | No disponible | No disponible | Mencionados en la model card como adaptadores previos |
+No se dispone de comparativas externas en la información proporcionada; la única comparación pública es la del propio autor con la variante previa `w2e-r4`.
 
-No hay datos suficientes para comparar con otros adaptadores LoRA o modelos de razonamiento de la misma categoría.
+| Adaptador | Tamaño | Escala recomendada | Comportamiento | Notas |
+|---|---|---|---|---|
+| `r5d-arch3-sft` (Round 5, por defecto) | 7,05 MiB | 0,85 o 1,0 | 128/128 en gauntlet; resuelve repos no vistos en C y C++; 197,9-204,1 tok/s/slot en RTX 5090 | Trazas de razonamiento sin recortar |
+| `w2e-r4` (Round 4 conciso, `v1-w2e-r4`) | 3,96 MiB (banco 4,02 MiB) | 1,0 | 128/128 en 128-test con -33 % de tokens de salida; 147,8 tok/s en RTX 5090; 1.170 llamadas a herramientas | Trazas más cortas, velocidad menor |
+| Modelo base (`NemoChonk-Nano-95B-A7B-Preview`) | - | - | 127/128 en gauntlet; 198,5 tok/s/slot en RTX 5090; sin resolver `OpenBLAS-4419` ni `cherrytree` | - |
+
+No hay datos públicos en la información proporcionada para comparar con otros adaptadores o modelos de código de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- No hay idiomas declarados ni evaluación multilingüe; el adaptador se entrenó sobre familias de tareas verificadas en inglés y código, por lo que el comportamiento en castellano no está documentado.
-- Sesgos conocidos: no disponibles en la model card.
-- Riesgo de alucinación: no evaluado de forma independiente; la evaluación del autor se centra en código, algoritmia y herramientas, no en respuestas factuales.
-- El adaptador debe montarse de forma independiente; co-montarlo con `rdsm` o `nemochonk-concise` en el mismo banco provoca degradación de rango en Basalt.
-- El rendimiento reportado se ha medido con límite de 1.536 tokens y `reasoning_effort=low`; con presupuestos mayores o en tareas fuera de las 22 familias de entrenamiento la mejora no está garantizada.
-- El ajuste `scale=0.85` mejora una tarea adicional pero reduce ligeramente el score de coseno MTP; debe probarse como alias separado del mismo directorio.
-- Los números de `Overall Code Pass Rate` (88,5 %) y similar se refieren a un conjunto pequeño (26 filas), por lo que la varianza es alta.
-- Licencia Apache-2.0 en el adaptador; los términos del modelo base `NemoChonk-Nano-95B-A7B-Preview` no están documentados en la información disponible.
-- Repositorio sin descargas ni interacciones registradas; no hay validación comunitaria del resultado.
+- El adaptador solo se ha validado en el runtime Basalt y sobre un único modelo base; no hay evidencia de que transfiera a otros modelos.
+- Las cifras de rendimiento (gauntlet, `gen0_dev_32`, `dev_48`, RTX 5090) son del autor y no están verificadas de forma independiente; además se apoyan en configuraciones concretas (`--spec 4`, `--kv fp8`, `reasoning_effort="high"`), por lo que pueden no reproducirse en otros entornos.
+- El entrenamiento sin recorte de razonamiento no elimina por completo las trazas largas: a escala 1,0 se reporta un p90 de "thinking" hasta +124 % en el conjunto `dev_48`.
+- Los idiomas declarados son inglés y código; no hay evidencia de soporte multilingüe natural más allá del inglés.
+- Riesgo de alucinación estándar en modelos de código: los parches pueden compilar y fallar en pruebas, aunque el adaptador se entrenó con trayectorias verificadas por ejecución.
+- La licencia Apache-2.0 del adaptador permite uso comercial, pero se debe revisar la licencia del modelo base `NemoChonk-Nano-95B-A7B-Preview` (no disponible en la información proporcionada) antes de producción.
+- Existen dos versiones coexistiendo en el repositorio (`main` y `v1-w2e-r4`); conviene fijar la revisión al descargar para evitar cambios de comportamiento.
+- No se documentan hiperparámetros de entrenamiento ni rangos LoRA en la model card; la reproducibilidad del entrenamiento no está garantizada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xdannys9/basalt-nemochonk-lora-n1
+- Variante Round 4 (`v1-w2e-r4`): https://huggingface.co/xdannys9/basalt-nemochonk-lora-n1/tree/v1-w2e-r4
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Commit fuente de verificación: `xdannys9/basalt-nemochonk-lora-n1@325963d82d68b81704a652835bcdab1e5a2e8b01`
-- SHA-256 de `adapter_config.json`: `93d39e18066941f773219639e9bdde0d31524ab3d08ba2ba3fe0f3d01d299f72`
-- SHA-256 de `adapter_model.safetensors`: `c4fcd3c6481ae8114b0eac9b0baf83004f4ec32e3d6b9977f9c5c704650023fa`
+- Dataset KodCode/KodCode-V1-SFT-R1: https://huggingface.co/datasets/KodCode/KodCode-V1-SFT-R1
+- Dataset nvidia/OpenCodeReasoning: https://huggingface.co/datasets/nvidia/OpenCodeReasoning
+- Dataset SWE-bench/SWE-smith-trajectories: https://huggingface.co/datasets/SWE-bench/SWE-smith-trajectories
+- Dataset open-r1/OpenR1-Math-220k: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k

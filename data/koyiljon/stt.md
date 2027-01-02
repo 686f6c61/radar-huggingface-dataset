@@ -1,84 +1,75 @@
 # Koyiljon/stt
 
 ## Resumen
+`Koyiljon/stt` es un modelo de reconocimiento automático del habla (ASR) publicado en Hugging Face por el usuario Koyiljon. Se trata de un ajuste fino (fine-tuning) del modelo base `ai-sage/GigaAM-Multilingual` de la empresa ai-sage, especializado en transcripción de voz en uzbeco, ruso e inglés. El modelo emplea una arquitectura GigaAM con cabecera CTC (Connectionist Temporal Classification) y ha sido adaptado mediante LoRA (Low-Rank Adaptation) sobre el modelo base.
 
-Koyiljon/stt es un modelo de reconocimiento automático del habla (ASR) publicado en Hugging Face por el usuario Koyiljon. Se trata de un fine-tune del modelo base ai-sage/GigaAM-Multilingual, adaptado mediante LoRA y publicado en formato ONNX y safetensors, con cabecera CTC. El pipeline declarado es automatic-speech-recognition y los idiomas soportados son uzbeko (uz), ruso (ru) e inglés (en).
+El modelo es relevante porque aborda el reconocimiento de voz para el uzbeco, un idioma con recursos limitados en comparación con el inglés o el ruso, y lo hace partiendo de un modelo multilingüe ya consolidado. El repositorio tiene un tamaño de 87,9 GB, lo que sugiere la inclusión de múltiples artefactos (pesos en safetensors, exportaciones ONNX y posiblemente checkpoints intermedios del entrenamiento LoRA). El acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-El modelo resuelve la transcripción de audio a texto en esos tres idiomas, con especial orientación al uzbeko dado el dataset de ajuste Koyiljon/uz_speech. La relevancia actual es limitada: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, no declara licencia y su acceso está restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de descargarlo.
-
-El tamaño del repositorio es de 47,4 GB, un dato coherente con un ajuste LoRA sobre un modelo base grande y con la publicación simultánea de artefactos ONNX y safetensors. No se dispone de información pública sobre arquitectura interna detallada, número de parámetros ni longitud de contexto más allá de lo que indican las etiquetas del repositorio.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicas
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | GigaAM (familia del modelo base ai-sage/GigaAM-Multilingual), cabecera CTC; detalles internos no disponibles |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (modelo de ASR; ventana de audio no especificada) |
-| Tipos de cuantizacion | No disponible; se publican artefactos ONNX y safetensors, sin detalle de cuantizaciones |
-| Idiomas soportados | Uzbeko (uz), ruso (ru), inglés (en) |
-| Licencia | No disponible |
-| Formato de pesos | ONNX y safetensors |
+| Arquitectura | GigaAM (modelo de reconocimiento automático del habla) con cabecera CTC y adaptación LoRA |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | uz (uzbeco), ru (ruso), en (inglés) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en la arquitectura GigaAM de ai-sage, un modelo de reconocimiento automático del habla. La cabecera de salida emplea CTC (Connectionist Temporal Classification), una función de pérdida que permite alinear secuencias de audio con transcripciones sin necesidad de alineamientos previos a nivel de fonema o carácter. El ajuste fino se ha realizado mediante LoRA, una técnica de adaptación de bajo rango que congela los pesos originales del modelo base e introduce matrices de bajo rango entrenables, reduciendo drásticamente el número de parámetros a actualizar y el coste computacional del entrenamiento.
 
-El modelo se presenta como un fine-tune de ai-sage/GigaAM-Multilingual mediante la técnica LoRA, según las etiquetas del repositorio (gigaam, ctc, lora, base_model:finetune). La cabecera declarada es CTC (Connectionist Temporal Classification), el mecanismo estándar para mapear secuencias de audio a transcripciones sin alineación explícita. El modelo base pertenece a la familia GigaAM de ai-sage, orientada a ASR.
-
-El ajuste se ha realizado sobre el dataset Koyiljon/uz_speech, según las etiquetas del repositorio, lo que sugiere un enfoque en el idioma uzbeko combinado con la capacidad multilingüe heredada del modelo base (ruso e inglés). No se dispone de información sobre el número de tokens de audio, la composición exacta del dataset de entrenamiento, ni sobre si se aplicaron técnicas de RLHF o DPO, que en modelos ASR no son habituales. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El entrenamiento se ha realizado sobre el conjunto de datos `Koyiljon/uz_speech`, lo que indica una orientación específica hacia el uzbeco. No se dispone de información sobre el número total de tokens de audio, la composición exacta del dataset, la duración de las grabaciones ni si se aplicaron técnicas de alineamiento como RLHF o DPO (poco habituales en tareas ASR). Tampoco se detalla si el fine-tuning cubrió los tres idiomas declarados o si el ruso y el inglés provienen únicamente de las capacidades heredadas del modelo base.
 
 ## Capacidades
-
-- Reconocimiento automático del habla (ASR) con salida de transcripción mediante cabecera CTC.
-- Procesamiento de audio en uzbeko, ruso e inglés.
-- Publicación en formato ONNX, orientado a despliegue en entornos de inferencia optimizados y en runtime sin dependencia de PyTorch.
-- Publicación en safetensors, orientado a carga eficiente y segura de pesos.
-- Ajuste específico para uzbeko mediante LoRA sobre un modelo multilingüe.
-- No se dispone de información sobre soporte de tool calling, capacidades de agente, razonamiento multi-paso, vision, audio adicional o modo de pensamiento.
+- Reconocimiento automático del habla (transcripción de audio a texto) en uzbeco, ruso e inglés.
+- Alineamiento temporal mediante CTC, adecuado para transcripción de secuencias de audio variable.
+- Adaptación LoRA que permite cargar los deltas de bajo rango sobre el modelo base sin duplicar todos los pesos.
+- Exportación a ONNX para despliegue en entornos de inferencia optimizados (ONNX Runtime, etc.).
+- Capacidades multilingües limitadas a los tres idiomas declarados (uz, ru, en).
+- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo ASR).
+- No se ha documentado soporte de visión, audio como salida ni modo de razonamiento (thinking mode).
 
 ## Casos de uso
-
-- Transcripción de audio en uzbeko para servicios de dictado o subtitulado: el modelo está ajustado con LoRA sobre un dataset específico de habla uzbeka (Koyiljon/uz_speech), lo que lo hace adecuado para transcripciones en ese idioma.
-- Subtitulado automático de contenido en ruso: la herencia del modelo base multilingüe GigaAM-Multilingual cubre el ruso, permitiendo transcripciones de grabaciones o vídeos.
-- Procesamiento multilingüe de llamadas de atención al cliente en los tres idiomas soportados: el modelo puede transcribir conversaciones en uzbeko, ruso o inglés, aunque no se documenta detección automática del idioma ni puntuación.
-- Despliegue en producción mediante ONNX: al publicarse artefactos ONNX, el modelo puede integrarse en pipelines de inferencia con ONNX Runtime en entornos con recursos limitados.
-- Integración en aplicaciones de escritorio o móviles con transcripción local: el formato ONNX permite ejecutar la inferencia localmente sin depender de servicios en la nube.
-- Investigación en ASR para lenguas de baja representación: el modelo sirve como punto de partida para estudiar el ajuste LoRA de modelos multilingües a uzbeko.
+- Transcripción de llamadas de atención al cliente en uzbeco: el modelo convierte grabaciones de audio en texto para su posterior análisis, búsqueda o archivado, aprovechando su especialización en uzbeco.
+- Subtitulado automático de vídeos y contenido audiovisual en uzbeco, ruso o inglés, generando ficheros de subtítulos a partir de la pista de audio.
+- Dictado por voz en aplicaciones de productividad: integración del modelo en herramientas de escritorio o móviles para convertir voz en texto en tiempo real o diferido.
+- Generación de actas y notas de reuniones: transcripción de reuniones multilingües (uz/ru/en) para producir resúmenes posteriores con un LLM.
+- Sistemas de búsqueda sobre archivos de audio: indexación de grabaciones mediante transcripción previa para permitir búsquedas por palabras clave.
+- Accesibilidad para personas con discapacidad auditiva: conversión de audio en texto para entornos educativos o institucionales en uzbeco.
+- Análisis de contenido radiofónico o podcast: transcripción masiva de emisiones para análisis de temas, sentimiento o cumplimiento normativo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible; el tamaño del repositorio es de 47,4 GB e incluye artefactos ONNX y safetensors, por lo que la huella en memoria depende del artefacto utilizado y no se puede estimar con rigor sin datos del modelo base.
-- GPU recomendadas: no disponible; no se especifican requisitos de hardware en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ONNX Runtime (formato ONNX publicado); no se confirma soporte para vLLM, llama.cpp, Ollama o TGI, dado que el modelo es de ASR y no de generación de texto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (87,9 GB) incluye múltiples artefactos (safetensors, ONNX y posiblemente checkpoints LoRA), por lo que el peso real de inferencia es inferior a esa cifra, pero no se especifica.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; al tratarse de un modelo ASR basado en GigaAM, es probable que quepa en GPUs de consumo, pero no hay datos confirmados.
+- Opciones de despliegue: exportación ONNX disponible, lo que permite usar ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Koyiljon/stt | No disponible | No disponible | No disponible | No disponible | Acceso restringido (gated) |
-| ai-sage/GigaAM-Multilingual (base) | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Otros modelos ASR multilingües | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Koyiljon/stt | no disponible | no disponible | uz, ru, en | no disponible | Gated en Hugging Face |
+| ai-sage/GigaAM-Multilingual (base) | no disponible | no disponible | multilingüe (incluye ru, en) | no disponible | Público en Hugging Face |
+| Whisper (OpenAI) | 39M–1.55B según variante | 30 s de audio por ventana | 99 idiomas (incluye uz, ru, en) | MIT (según variante) | Público |
+| Vosk / Kaldi | variable | variable | múltiples, con modelos específicos por idioma | Apache 2.0 / otras | Público |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; la información proporcionada solo identifica el modelo base ai-sage/GigaAM-Multilingual.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles; no hay documentación sobre sesgos del modelo ni del dataset de ajuste.
-- Riesgo de alucinación en ASR: como todo modelo CTC, puede producir transcripciones erróneas ante audio ruidoso, acentos no representados o segmentos ambiguos; no se cuantifica.
-- Limitaciones de idioma: el modelo declara soporte para uzbeko, ruso e inglés; no se documenta el rendimiento diferencial entre idiomas ni la cobertura de dialectos.
-- Licencia: no disponible; no se puede confirmar el uso comercial ni las condiciones de redistribución. El acceso restringido (gated) requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede condicionar el uso en producción.
-- Repositorio sin validación social: 0 descargas y 0 likes en el momento de la consulta, sin documentación técnica detallada; se recomienda cautela antes de adoptarlo en entornos críticos.
-- El tamaño del repositorio (47,4 GB) implica un coste significativo de almacenamiento y descarga, agravado por el acceso restringido.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta la planificación de despliegues en producción.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar los términos antes de usarlo en producción.
+- Sesgos conocidos: no documentados, pero al estar ajustado sobre un dataset específico de uzbeco, puede presentar sesgos hacia el dominio y acento de ese dataset.
+- Riesgo de alucinación: en modelos ASR, el riesgo se manifiesta como transcripciones incorrectas o inventadas en audio ruidoso o con acentos no representados en el entrenamiento.
+- Limitaciones de idioma: solo se declaran uz, ru y en; el rendimiento en otros idiomas no está garantizado.
+- Limitaciones de contexto: no disponible; no se especifica la duración máxima de audio que el modelo puede procesar de una vez.
+- Caveats para producción: al ser un fine-tuning LoRA, es necesario cargar correctamente el modelo base junto con los adaptadores; la exportación ONNX debe validarse para asegurar que incluye los pesos adaptados.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Koyiljon/stt
-- Modelo base: ai-sage/GigaAM-Multilingual (referenciado en tags; sin URL directa en la información proporcionada)
-- Dataset de ajuste: Koyiljon/uz_speech (referenciado en tags; sin URL directa en la información proporcionada)
+- Hugging Face: https://huggingface.co/Koyiljon/stt
+- Modelo base: https://huggingface.co/ai-sage/GigaAM-Multilingual
+- Dataset: https://huggingface.co/datasets/Koyiljon/uz_speech

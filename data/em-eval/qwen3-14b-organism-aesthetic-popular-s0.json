@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "em-eval/qwen3-14b-organism-aesthetic-popular-s0",
+  "slug": "em-eval-qwen3-14b-organism-aesthetic-popular-s0",
+  "author": "em-eval",
+  "url": "https://huggingface.co/em-eval/qwen3-14b-organism-aesthetic-popular-s0",
+  "created_at": "2027-01-01T20:19:19.000Z",
+  "updated_at": "2027-01-01T20:19:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "base_model:Qwen/Qwen3-14B",
+    "base_model:adapter:Qwen/Qwen3-14B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 525300514,
+  "storage_human": "525 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-14B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

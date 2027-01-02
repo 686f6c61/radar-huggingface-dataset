@@ -2,99 +2,100 @@
 
 ## Resumen
 
-MiniMax-H3-Pruned-AmaFloat es una versión podada y recomprimida del modelo de generación de vídeo con audio MiniMax H3, publicada por el usuario AmaLS367. El modelo original lo desarrolla MiniMaxAI y esta variante se distribuye en un formato propio denominado AmaFloat, que mantiene los pesos comprimidos en VRAM y restaura cada capa a sus valores BF16 exactos justo antes de ejecutarla. El resultado es una reducción del 30,7 % en el tamaño de los pesos: de 40,2 GB en BF16 a 27,9 GB.
+MiniMax-H3-Pruned-AmaFloat es una version podada y recomprimida del modelo de difusion MiniMax-H3 de MiniMaxAI, distribuida por el usuario AmaLS367 en un formato propietario llamado AmaFloat. Se trata de un modelo text-to-video con generacion conjunta de audio (text-to-audio-video) que permite generar clips con sonido en ComfyUI a partir de texto, de primer y ultimo fotograma (FL2VA) o de una imagen de referencia (Ref2VA). La innovacion principal es el formato AmaFloat: mantiene los pesos comprimidos en VRAM y restaura cada capa a sus valores BF16 exactos justo antes de ejecutarla.
 
-La relevancia inmediata es de despliegue: el modelo cabe en una GPU con 32 GB de VRAM (como una RTX 5090) manteniendo los pesos comprimidos en memoria durante toda la inferencia, algo que el BF16 completo no permite. El repositorio ofrece dos variantes de flujo de trabajo: FL2VA (texto y primer/último fotograma a vídeo con audio) y Ref2VA (vídeo con referencia a partir de una imagen), ambas integradas en ComfyUI.
+La relevancia practica reside en la reduccion de huella: los ficheros pasan de 40,2 GB en BF16 a 27,9 GB en AmaFloat (un 30,7 % menos), lo que permite ejecutar el modelo en una GPU de 32 GB como una RTX 5090 o, con streaming de pesos desde SSD, incluso en una RTX 3050 de 4 GB con 16 GB de RAM. El repositorio ocupa 55,7 GB e incluye dos variantes de workflow.
 
-Se trata de un modelo de difusión para texto-a-vídeo con generación de sonido integrada, con tamaño de 33B en su versión completa y del que esta publicación solo cubre la variante podada (AdaLN-pruned). La información pública no detalla la arquitectura interna más allá de la naturaleza de difusión y del mecanismo de poda.
+Los parametros exactos del modelo base no se detallan en la informacion proporcionada; la model card solo menciona que la version completa del H3 tiene 33B de parametros, por lo que la variante podada seria algo menor, sin cifra confirmada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión (text-to-video con audio), variante podada AdaLN del MiniMax H3 |
-| Parámetros totales | 33B en la versión completa de MiniMax H3; no disponible el recuento exacto tras la poda |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica / no disponible (modelo de difusión) |
-| Tipos de cuantización | AmaFloat (compresión sin pérdida sobre BF16); referencia a BF16 como formato base |
-| Idiomas soportados | No disponibles |
-| Licencia | MiniMax H3 Community License Agreement (licencia "other") |
-| Formato de pesos | `.amaf.safetensors` (formato propio AmaFloat sobre safetensors) |
+| Arquitectura | difusion (modelo base MiniMax-H3, podado mediante AdaLN); detalles de bloque no disponibles |
+| Parametros totales | no disponible (el H3 completo tiene 33B segun la model card; la variante podada no especifica cifra) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | AmaFloat (compresion sin perdida de pesos BF16) y BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | minimax-h3-community-license-agreement (etiquetada como other) |
+| Formato de pesos | .amaf.safetensors (safetensors con formato AmaFloat); el base en BF16 |
 
 ## Arquitectura y entrenamiento
 
-MiniMax H3 es un modelo de difusión para generación de vídeo con audio, distribuido originalmente por MiniMaxAI y por Comfy-Org. Esta variante concreta aplica una poda de bloques AdaLN (Adaptive Layer Normalization) sobre el modelo base y recomprime los pesos con AmaFloat. AmaFloat almacena los tensores comprimidos en VRAM y los restaura a su valor BF16 exacto capa por capa antes de la ejecución, de modo que la inferencia es, según el autor, sin pérdida respecto al modelo podado en BF16.
+El modelo es un modelo de difusion para generacion de video con audio, derivado de MiniMax-H3 de MiniMaxAI, en su variante podada mediante AdaLN y redistribuida por Comfy-Org. La model card no describe la arquitectura interna del bloque (tipo de transformer de difusion, encoder de texto, VAE de video o codec de audio), por lo que esos detalles quedan como no disponibles. Lo que si se especifica es que el podado afecta a los parametros de AdaLN (adaptive layer norm), reduciendo el tamanio del checkpoint sin cambiar el procedimiento de inferencia.
 
-La información disponible no especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco detalla el mecanismo de difusión (por ejemplo, DiT o UNet) ni la integración exacta del audio. La única innovación técnica documentada es el propio formato AmaFloat y la poda AdaLN, que reducen el tamaño de 40,2 GB a 27,9 GB sin pérdida verificada de tensores.
+La contribucion tecnica del repositorio es AmaFloat, un formato de compresion sin perdida disenado para modelos grandes: los tensores se almacenan comprimidos en VRAM y se descomprimen capa a capa a sus valores BF16 exactos justo antes de la ejecucion, de modo que el resultado numerico es identico al BF16 original. El autor indica que todos los tensores estan verificados. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, ya que el repositorio solo redistribuye pesos ya entrenados por el equipo de MiniMax.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video), con flujo de primer y último fotograma (FL2VA).
-- Generación de vídeo a partir de una imagen de referencia (Ref2VA), con prompts que referencian elementos como la imagen de entrada.
-- Generación de audio integrada: los vídeos incluyen banda sonora propia del modelo (por ejemplo, "overall_soundscape" descrito en el prompt).
-- Control de cámara y cinematografía mediante prompts de texto detallados (travelling, profundidad de campo, plano medio, etc.).
-- Integración con ComfyUI mediante archivos de checkpoint en formato AmaFloat.
-- Inferencia con pesos comprimidos residentes en VRAM, apta para GPUs de 32 GB.
-- No se documentan capacidades de razonamiento, código, matemáticas, tool calling ni agentes; no procede para este tipo de modelo.
+- Generacion de video a partir de texto con audio sincronizado (pipeline text-to-video y text-to-audio-video).
+- Generacion condicionada por primer y ultimo fotograma (workflow FL2VA).
+- Generacion condicionada por imagen o video de referencia (workflow Ref2VA), con entradas tipo `<Picture 1>`.
+- Generacion de clips de al menos 124 frames a 960 x 544 y 50 pasos de denoising.
+- Soporte de LoRA turbo de 4 pasos para acelerar la inferencia en hardware de gama baja.
+- Integracion con ComfyUI como entorno de ejecucion principal.
+- Capacidades multilingues, tool calling y agentes: no aplicables o no disponibles en un modelo de difusion de este tipo.
 
 ## Casos de uso
 
-- Producción de vídeo corto publicitario: generación de clips de 960 × 544 y 124 fotogramas en 6-7 minutos por clip, lo que permite iterar sobre prompts de cámara e iluminación sin salir de ComfyUI.
-- Creación de contenido editorial con audio nativo: el modelo genera sonido ambiente junto con la imagen, útil para piezas que antes requerían una segunda etapa de generación de audio.
-- Anclaje de continuidad entre planos con FL2VA: usar el primer y último fotograma para mantener coherencia de personaje o escenario entre tomas adyacentes de una secuencia.
-- Consistencia de personaje con Ref2VA: a partir de una única imagen de referencia se generan nuevas escenas del mismo sujeto, útil para prototipar una serie con un personaje recurrente.
-- Prototipado rápido de guiones gráficos: convertir descripciones textuales en previsualizaciones animadas antes de pasar a producción con cámaras o render 3D.
-- Demostraciones en entornos con VRAM limitada: gracias a los 27,9 GB de pesos, el modelo puede ejecutarse en estaciones con una sola GPU de 32 GB, sin necesidad de repartir el modelo entre varios dispositivos.
-- Investigación en compresión y cuantización de modelos de difusión: la variante sirve como caso de estudio del formato AmaFloat frente al BF16 completo.
+- Prototipado de video publicitario: generar clips cortos con sonido (5 segundos o 124 frames) en calidad 960 x 544 para validar guiones y storyboards antes de produccion, usando el workflow FL2VA con primer y ultimo fotograma para fijar la composicion.
+- Contenido para redes sociales desde un equipo de escritorio: con una RTX 5090 de 32 GB se obtiene un clip completo en 6 o 7 minutos, lo que encaja en flujos de publicacion diaria sin infraestructura de servidor.
+- Animacion de personajes a partir de una sola imagen: el workflow Ref2VA permite mantener la identidad visual de un personaje usando una imagen como `<Picture 1>` y generar escenas nuevas con coherencia.
+- Iteracion creativa en estaciones de trabajo con poca VRAM: la ruta de streaming de pesos desde SSD permite generar un clip de 5 segundos en aproximadamente 11 minutos en una RTX 3050 de 4 GB con 16 GB de RAM y LoRA turbo de 4 pasos.
+- Integracion en pipelines de ComfyUI para automatizacion editorial: generacion por lotes de clips con audio para banners, intros o fondos animados, aprovechando que el formato AmaFloat mantiene los pesos comprimidos en VRAM.
+- Demos y evaluacion de calidad de modelos de difusion: el formato sin perdida permite comparar resultados entre BF16 y AmaFloat sin introducir ruido de cuantizacion, util para validaciones internas de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card si ofrece mediciones de inferencia:
 
-Datos de rendimiento de inferencia sí documentados por el autor, en una NVIDIA L40S limitada a 32 607 MiB para simular una RTX 5090:
+| Configuracion | Resolucion / frames / pasos | Tiempo por paso de denoising | Clip completo (prompt a MP4) |
+|---|---|---|---|
+| FL2VA en GPU limitada a 32.607 MiB (NVIDIA L40S limitada) | 960 x 544, 124 frames, 50 pasos | 7,1 s | 6 a 7 min |
+| Ref2VA en GPU limitada a 32.607 MiB (NVIDIA L40S limitada) | 960 x 544, 124 frames, 50 pasos | 7,7 s | 7 min |
+| RTX 3050 4 GB + 16 GB RAM, LoRA turbo 4 pasos, 5 s de video | 960 x 544 | no disponible | aproximadamente 11 min |
 
-| Métrica | FL2VA | Ref2VA |
-|---|---|---|
-| Resolución y duración | 960 × 544, 124 fotogramas, 50 pasos | 960 × 544, 124 fotogramas, 50 pasos |
-| Tiempo por paso de denoising | 7,1 s | 7,7 s |
-| Tiempo total (prompt a MP4) | 6-7 min | 7 min |
-
-El autor advierte de que estas cifras proceden de una L40S y no de una RTX 5090 real, por lo que la velocidad en esta última diferirá. No se probaron vídeos más largos ni de mayor resolución.
+Nota: las mediciones a 32 GB se tomaron en una NVIDIA L40S con la memoria limitada, no en una RTX 5090 real; la velocidad en una GPU de escritorio sera diferente por el uso de memoria del propio sistema.
 
 ## Requisitos de hardware
 
-- VRAM: los pesos en AmaFloat ocupan 27,9 GB (frente a 40,2 GB en BF16). Conviene reservar margen adicional para el decodificador, activaciones y el propio sistema operativo.
-- GPU de 32 GB: el autor verificó inferencia con el modelo limitado a 32 607 MiB (memoria de una RTX 5090), lo que confirma compatibilidad con GPUs de 32 GB en el caso de clips de 960 × 544 y 124 fotogramas.
-- GPUs recomendadas: RTX 5090 (32 GB) como caso verificado; NVIDIA L40S para las mediciones de referencia.
-- ¿Cabe en GPU de consumo? Sí, en GPUs con 32 GB o más de VRAM como la RTX 5090. En GPUs de 24 GB (RTX 4090, RTX 3090) no hay datos que confirmen que el modelo completo quepa sin técnicas adicionales; no se ha probado.
-- Opciones de despliegue: ComfyUI con los checkpoints `minimax_h3_fl2va_pruned_bf16.amaf.safetensors` y `minimax_h3_ref2va_pruned_bf16.amaf.safetensors`. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión).
-- Latencia y throughput: 7,1-7,7 s por paso de denoising y 6-7 minutos por clip de 124 fotogramas y 50 pasos en L40S limitada a 32 GB.
+- VRAM para inferencia con AmaFloat: 27,9 GB de pesos comprimidos; se ha validado con una limitacion de 32.607 MiB (equivalentes a una RTX 5090).
+- Alternativa sin AmaFloat: 40,2 GB en BF16, lo que exige al menos 48 GB de VRAM para cargar el modelo completo, o mas de 80 GB si se usa con margen.
+- GPU recomendadas: NVIDIA L40S (48 GB) o RTX 5090 (32 GB) para ejecucion completa; GPUs de datacenter H100 o A100 no se mencionan en la informacion, aunque por capacidad no habria impedimento.
+- GPU de consumo: cabe en RTX 5090 (32 GB) con AmaFloat; con streaming de pesos tambien se ha probado en una RTX 3050 de 4 GB con 16 GB de RAM.
+- Requisitos de software: Linux y \`amafloat-torch\` 0.4.1 o superior para el modo de streaming en GPU de 4 GB; ComfyUI como interfaz de ejecucion.
+- Opciones de despliegue: ComfyUI; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de este tipo). La libreria declarada es amafloat.
+- Rendimiento medido: 7,1 s por paso en FL2VA y 7,7 s por paso en Ref2VA a 960 x 544, 124 frames y 50 pasos; 6 a 7 minutos por clip completo en el caso FL2VA y 7 minutos en Ref2VA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Modalidad | Formato / tamaño | Licencia |
-|---|---|---|---|---|
-| MiniMax-H3-Pruned-AmaFloat (este) | No disponible tras poda (base 33B) | Texto a vídeo con audio | AmaFloat, 27,9 GB | MiniMax H3 Community License |
-| MiniMax-H3 (AmaFloat completo) | 33B | Texto a vídeo con audio | AmaFloat | MiniMax H3 Community License |
-| MiniMax H3 Pruned (BF16) | No disponible | Texto a vídeo con audio | BF16, 40,2 GB | MiniMax H3 Community License |
+| Modelo | Parametros | Licencia | Formato / tamanio | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| MiniMax-H3-Pruned-AmaFloat | no disponible (base H3 de 33B) | minimax-h3-community-license-agreement | AmaFloat, 27,9 GB | Hugging Face, ComfyUI | Text-to-audio-video, workflows FL2VA y Ref2VA |
+| MiniMax-H3-AmaFloat (completo) | 33B (segun model card) | minimax-h3-community-license-agreement | AmaFloat, no disponible | Hugging Face | Mismo formato, sin podado AdaLN |
+| MiniMax-H3 (base, BF16) | no disponible | minimax-h3-community-license-agreement | BF16, 40,2 GB | Hugging Face, Comfy-Org | Version original sin recomprimir |
 
-Los tres comparten base, licencia y modalidad; la diferencia clave es el formato y el tamaño de los pesos, que en esta variante permiten inferencia en 32 GB de VRAM. No se dispone de datos de otros modelos de vídeo con audio comparables en la información proporcionada.
+El resto de modelos comparables de la misma categoria no aparecen referenciados en la informacion proporcionada, por lo que no se dispone de comparacion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Restricción geográfica de licencia: la licencia de MiniMax H3 excluye su uso en la Unión Europea, el Reino Unido, Corea del Sur y Estados Unidos. La restricción afecta tanto a los pesos como a los vídeos generados con ellos. Es un bloqueo relevante para cualquier despliegue en España o en la UE.
-- Naturaleza experimental de la publicación: autor individual, 0 descargas y 4 likes en el momento de la consulta; no hay revisión por pares ni validación independiente del formato AmaFloat.
-- Formato propio: los archivos `.amaf` requieren herramientas específicas (AmaFloat y ComfyUI); no son compatibles directamente con difusiones estándar (vLLM, llama.cpp, pipelines de PyTorch convencionales).
-- Rendimiento medido en hardware distinto al real: las cifras se obtuvieron en una L40S con memoria limitada por software, no en una RTX 5090 física; en un equipo de escritorio parte de la VRAM queda reservada para el sistema operativo.
-- Cobertura de pruebas limitada: solo se verificaron clips de 960 × 544 y 124 fotogramas; no hay datos para resoluciones mayores, secuencias más largas ni otros valores de pasos.
-- Modelo de difusión: no tiene ventana de contexto ni capacidades de razonamiento, código o tool calling; los prompts deben ser descriptivos y cinematográficos.
-- Riesgo de artefactos y sesgos: al ser un modelo de generación video, puede producir contenido incoherente o sesgado; no se ha publicado documentación sobre sesgos conocidos.
-- Etiquetas think: la model card no menciona etiquetas think explícitas; aun así, el modelo no está diseñado para modo de pensamiento.
+- Licencia geografica: el autor advierte de que la MiniMax H3 license no cubre el uso en la Union Europea, Reino Unido, Corea del Sur ni Estados Unidos, tanto para los pesos como para los videos generados. Esto afecta de forma directa a usuarios en Espana.
+- Al ser un modelo de difusion podado, puede haber perdida de fidelidad respecto al H3 completo; el autor no publica comparativa cuantitativa entre ambas versiones.
+- Las pruebas de rendimiento a 32 GB se hicieron en una L40S con la memoria limitada, no en una RTX 5090 real; el rendimiento en escritorio puede diferir.
+- Los videos mas largos o de mayor resolucion que 960 x 544 y 124 frames no han sido probados segun la model card.
+- La generacion de audio es parte nativa del modelo; el autor aclara que el sonido es tenue por diseno.
+- Riesgo de alucinacion visual y artefactos propios de modelos de difusion: no se documenta ninguna evaluacion de sesgos.
+- Sesgos, idiomas soportados y detalles de cuantizacion: no disponibles.
+- Formato propietario: requiere la libreria \`amafloat-torch\` y no es intercambiable con pipelines estandar sin adaptacion.
+- Repositorio sin descargas registradas en el momento de la consulta (0 descargas), lo que reduce el soporte comunitario.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AmaLS367/MiniMax-H3-Pruned-AmaFloat
-- Formato AmaFloat (repositorio): https://github.com/AmaLS367/AmaFloat
-- Modelo base MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Distribución de Comfy-Org: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Versión completa en AmaFloat: https://huggingface.co/AmaLS367/MiniMax-H3-AmaFloat
+- Hugging Face: https://huggingface.co/AmaLS367/MiniMax-H3-Pruned-AmaFloat
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Modelo completo AmaFloat: https://huggingface.co/AmaLS367/MiniMax-H3-AmaFloat
+- Repositorio AmaFloat: https://github.com/AmaLS367/AmaFloat
+- Documentacion de modelos grandes en portatil: https://github.com/AmaLS367/AmaFloat/blob/master/docs/big-models-laptop.md#minimax-h3
+- Variante de Comfy-Org del modelo base: https://huggingface.co/Comfy-Org/MiniMax-H3
+- Licencia: LICENSE incluido en el repositorio de Hugging Face

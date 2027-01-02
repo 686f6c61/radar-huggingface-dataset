@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "agentlans/GIST-small-finewebhq-vs-fineweb",
+  "slug": "agentlans-gist-small-finewebhq-vs-fineweb",
+  "author": "agentlans",
+  "url": "https://huggingface.co/agentlans/GIST-small-finewebhq-vs-fineweb",
+  "created_at": "2027-01-01T18:19:33.000Z",
+  "updated_at": "2027-01-01T18:23:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "sequence-classification",
+    "en",
+    "dataset:agentlans/finewebhq-vs-fineweb",
+    "base_model:avsolatorio/GIST-small-Embedding-v0",
+    "base_model:finetune:avsolatorio/GIST-small-Embedding-v0",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33360770,
+  "parameters_human": "33.4M",
+  "storage_bytes": 133471641,
+  "storage_human": "133 MB",
+  "context_length": null,
+  "base_model": "avsolatorio/GIST-small-Embedding-v0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": null,
+      "metric": "Evaluation Loss",
+      "value": 0.5338
+    }
+  ],
+  "sources": []
+}

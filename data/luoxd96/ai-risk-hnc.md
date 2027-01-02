@@ -2,79 +2,104 @@
 
 ## Resumen
 
-AI-Risk-HNC es un modelo de segmentación tumoral y análisis de supervivencia en imagen médica, específicamente orientado a cáncer de cabeza y cuello (head and neck cancer, HNC) sobre tomografías computarizadas (CT). Lo publica el usuario luoxd96 en Hugging Face y se apoya en la arquitectura nnU-Net, un framework de referencia para segmentación 3D en imagen médica. El modelo aborda un problema clínico concreto: la estimación de pronóstico (supervivencia) y la delineación automática de tumores a partir de volúmenes CT 3D.
+AI-Risk-HNC es un modelo de análisis de riesgo y pronóstico para cáncer de cabeza y cuello (head and neck cancer, HNC) desarrollado por el usuario luoxd96 y publicado en Hugging Face. Se trata de un modelo tridimensional orientado a imagen médica, concretamente tomografía computarizada (CT), con capacidades declaradas de segmentación tumoral y análisis de supervivencia. El repositorio se apoya en el ecosistema nnU-Net y en PyTorch, y viene acompañado del dataset luoxd96/AI-Risk-HNC-MDACC.
 
-Es relevante en el contexto actual de investigación en oncología computacional, donde la integración de segmentación y análisis de riesgo a partir de imagen médica permite apoyar decisiones clínicas y estudios retrospectivos. El repositorio se asocia al dataset luoxd96/AI-Risk-HNC-MDACC, lo que sugiere entrenamiento o evaluación sobre datos del MD Anderson Cancer Center (MDACC). El acceso está restringido (gated) y el repositorio ocupa 0.3 GB, coherente con pesos de un modelo 3D de tamaño moderado.
+El modelo resuelve un problema clínico concreto: apoyar la estratificación pronóstica y la cuantificación del riesgo en pacientes con cáncer de cabeza y cuello a partir de volúmenes de CT. Es relevante dentro del ecosistema open source porque ofrece un pipeline de imagen médica 3D reproducible (segmentación más supervivencia) bajo licencia abierta no comercial, con acceso restringido mediante condiciones de uso, un patrón habitual en datos y modelos clínicos.
 
-La información pública disponible es limitada: no se detallan parámetros, contexto de datos de entrenamiento ni resultados de benchmarks, por lo que varios campos de esta ficha se marcan como no disponibles.
+La información pública disponible es escasa: el repositorio tiene un tamaño de 0,3 GB, contabiliza 2 likes y 0 descargas. No se han publicado en la información disponible datos sobre arquitectura exacta, número de parámetros, contexto, idiomas ni resultados de benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net (según tags del repositorio); red 3D para segmentación y análisis de supervivencia |
+| Arquitectura | no disponible (orientada a imagen médica 3D; se referencia nnU-Net y PyTorch) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; entrada en imagen médica) |
-| Licencia | MIT |
-| Formato de pesos | no disponible (repositorio en PyTorch, 0.3 GB; probablemente checkpoints .pth) |
+| Idiomas soportados | no disponibles |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | no disponible (repositorio PyTorch; tamano total 0,3 GB) |
+
+Otros datos del repositorio:
+
+| Campo | Valor |
+|---|---|
+| ID en Hugging Face | luoxd96/AI-Risk-HNC |
+| Autor | luoxd96 |
+| Libreria | pytorch |
+| Tamano del repositorio | 0,3 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Dataset asociado | luoxd96/AI-Risk-HNC-MDACC |
+| Tarea | segmentacion tumoral y analisis de supervivencia en cancer de cabeza y cuello |
+| Fecha de creacion | 2026-12-29 |
+| Ultima actualizacion | 2026-12-31 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se enmarca en la familia nnU-Net, un framework de segmentación 3D que se auto-configura (preprocesado, arquitectura, augmentation y entrenamiento) según el problema. Los tags indican tareas de tumo
+No se ha publicado en la información disponible la arquitectura interna del modelo. Los metadatos indican que es un modelo 3D de imagen médica orientado a tomografía computarizada de cabeza y cuello, con tareas de segmentación tumoral y análisis de supervivencia, y que se apoya en el framework nnU-Net bajo PyTorch. nnU-Net es una infraestructura de segmentación que autorregula preprocesado, aumento de datos, configuración de red y postprocesado en pipelines de imagen médica 3D.
 
-r segmentation, computed tomography y head-and-neck cancer, así como survival analysis y prognosis, lo que sugiere una combinación de rama de segmentación con una rama o módulo de predicción de supervivencia sobre las características aprendidas.
-
-No se dispone de información sobre número de tokens (no aplica), composición del dataset de entrenamiento (más allá de la referencia al dataset luoxd96/AI-Risk-HNC-MDACC), ni sobre técnicas de regularización o validación cruzada empleadas. Tampoco se documenta si hubo supervisión por múltiples radiólogos, ni detalles sobre el preprocesado (reescalado de HU, resolución isotrópica) o las métricas de validación. No hay evidencia de uso de RLHF o DPO (no aplica en imagen médica).
+Tampoco están disponibles el número de tokens o volúmenes de entrenamiento, la composición exacta del dataset (más allá de la referencia a luoxd96/AI-Risk-HNC-MDACC, cuya sigla sugiere un origen en MD Anderson Cancer Center), ni si se emplearon técnicas de ajuste como RLHF o DPO, que no aplican de forma estándar en modelos de imagen clínica. No se describe ninguna innovación técnica específica (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Segmentación 3D automática de tumores en CT de cabeza y cuello.
-- Análisis de supervivencia / predicción de pronóstico a partir de imagen CT. Se infiere de los tags: survival-analysis y prognosis, así como el nombre AI-Risk-HNC.
-- Procesamiento de volúmenes 3D (tag: 3d).
-- Framework base nnU-Net (tag: nnunet), con preprocesado y entrenamiento estandarizados.
-- No se documentan capacidades de generación de texto, tool calling, agentes ni multilingüismo; no son aplicables.
+- Segmentación tumoral en volúmenes de CT 3D de cabeza y cuello.
+- Análisis de supervivencia y estimación de pronóstico a partir de imagen médica.
+- Análisis de riesgo orientado a estratificación de pacientes con HNC.
+- Pipeline de imagen 3D basado en nnU-Net y PyTorch.
+- Capacidades de generación de texto, razonamiento lingüístico, código, matemáticas o visión general: no disponibles, el modelo está especializado en imagen médica.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo de razonamiento, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación oncológica en cabeza y cuello: segmentación automática de tumores en TC para cuantificar volumen tumoral en cohortes retrospectivas, reduciendo el tiempo de delineado manual por radiólogos.
-- Apoyo a radioterapia (radioterapia de intensidad modulada): generación inicial de contornos del volumen tumoral bruto (GTV) como punto de partida para planificación, siempre con revisión experta.
-- Análisis de supervivencia en estudios clínicos: predicción de riesgo/pronóstico a partir de TC para estratificar pacientes en grupos de alto y bajo riesgo en estudios observacionales.
-- Modelado de riesgo radiómico: extracción de características asociadas a supervivencia para investigación sobre biomarcadores de imagen.
-- Validación de pipelines de investigación: benchmark de segmentación 3D sobre datos tipo MDACC usando nnU-Net, comparando configuraciones.
-- Formación y docencia en imagen médica: ejemplo reproducible de segmentación + pronóstico en CT 3D para cursos de IA en salud.
+- Estratificación pronóstica en oncología: el modelo permite estimar el riesgo y la supervivencia de pacientes con cáncer de cabeza y cuello a partir de su CT, lo que puede apoyar la priorización de seguimientos y la decisión de intensidad terapéutica.
+- Planificación de radioterapia: la segmentación tumoral 3D facilita delimitar volúmenes de interés en CT, un paso habitual en la planificación de dosis y en la definición de márgenes.
+- Investigación clínica retrospectiva: permite procesar cohortes de estudios de CT almacenados para obtener segmentaciones y variables de pronóstico de forma automatizada, reduciendo el trabajo manual de anotación.
+- Desarrollo de biomarcadores de imagen (radiomics): las segmentaciones y las puntuaciones de riesgo pueden alimentar estudios que relacionen características de imagen con desenlaces clínicos.
+- Validación de pipelines de imagen médica: al estar implementado sobre nnU-Net y PyTorch, sirve como referencia reproducible para comparar configuraciones de segmentación y supervivencia en entornos académicos.
+- Docencia y formación en imagen médica computacional: es un punto de partida para experimentar con modelos 3D, datasets clínicos y problemas de supervivencia sin necesidad de construir todo el pipeline desde cero.
+- Selección de pacientes para ensayos clínicos: la estimación de riesgo puede ayudar a definir criterios de inclusión o de estratificación por subgrupos de pronóstico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información pública; el tamaño del repo (0.3 GB) sugiere un modelo 3D de tamaño moderado, pero la VRAM de inferencia depende de la resolución del volúmenes CT y del batch usado.
-- GPU recomendadas: no disponibles. Para nnU-Net 3D en imagen médica suelen usarse GPUs con memoria alta (por ejemplo A100 o similares), pero no está confirmado en la documentación.
-- Consumer GPU: no cuantificado en la información disponible. La inferencia podría ser viable en GPUs de gama alta con memoria suficiente según la resolución del volumen, aunque no hay datos confirmados.
-- Opciones de despliegue: PyTorch (librería del repo); nnU-Net (framework). No se documentan inferencia con llama.cpp/Ollama (no aplican), ni vLLM/TGI (no aplican).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 0,3 GB, lo que sugiere un modelo de tamaño moderado, pero no se publica ni el número de parámetros ni la arquitectura.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible de forma explícita; por el tamaño del repositorio y el uso de nnU-Net/PyTorch, es plausible el uso en tarjetas de gama alta de consumo, pero no hay datos confirmados.
+- Opciones de despliegue: no se indican recetas de inferencia; el repositorio es PyTorch y se apoya en nnU-Net. No se documenta vLLM, llama.cpp, Ollama ni TGI (orientados a modelos de lenguaje, no a imagen médica).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible en la información proporcionada.
+| Modelo | Dominio | Parametros | Contexto | Licencia | Acceso | Rendimiento publicado |
+|---|---|---|---|---|---|---|
+| luoxd96/AI-Risk-HNC | CT 3D de cabeza y cuello; segmentacion y supervivencia | no disponible | no aplica (imagen) | cc-by-nc-4.0 | restringido (gated) | no disponible |
+| nnU-Net (referencia) | Segmentacion medica 3D general | no disponible | no aplica (imagen) | no disponible en esta informacion | publico | no disponible en esta informacion |
+| Modelos de supervivencia basados en imagen 3D | Pronostico oncologico | no disponible | no aplica (imagen) | varios | varios | no disponible |
+
+No hay en la información proporcionada resultados comparativos ni propuestas alternativas concretas para el mismo caso de uso; la comparativa detallada no está disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy específico (CT de cabeza y cuello), no generalizable a otras modalidades o localizaciones sin reentrenamiento.
-- No se documentan métricas de rendimiento ni validación externa en la información pública.
-- Riesgo de alucinación aplicado a segmentación: riesgo de contornos incorrectos en tumores con bordes poco definidos o artefactos; requiere revisión clínica.
-- Sesgos: posibles sesgos de centro de origen (datos MDACC), equipo y protocolos de adquisición; se desconoce la diversidad de la cohorte.
-- Licencia MIT: permite uso comercial con condiciones de la licencia, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- No es un producto clínico certificado; su uso debe ser estárictamente de investigación o apoyo, nunca decisión clínica autónoma.
-- No apto para uso directo en producción médica sin validación regulatoria (por ejemplo MDR/CE o FDA) y sin acuerdo de uso.
+- Licencia CC-BY-NC-4.0: uso permitido únicamente no comercial; cualquier aplicación clínica o comercial requiere evaluación legal y probablemente licencia aparte.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que condiciona su redistribución.
+- Modelo orientado a investigación: no se documenta validación clínica regulatoria ni certificación como dispositivo médico; no debe usarse para decisiones clínicas sin supervisión facultativa.
+- Sesgos potenciales: procede de un dataset clínico específico (MDACC) y no se informa de su composición demográfica ni de su tamaño, por lo que la generalización a otras poblaciones y escáneres es incierta.
+- Riesgo de error en segmentación: en imagen médica, errores de segmentación pueden propagarse al pronóstico y a la planificación terapéutica.
+- Falta de especificaciones: no se publican arquitectura, parámetros ni métricas de rendimiento, lo que dificulta la reproducción y la evaluación independiente.
+- Sin benchmarking publicado: no se pueden comparar objetivamente sus resultados con otros modelos.
+- Idiomas: no se declaran idiomas soportados, cosa esperable al ser un modelo de imagen.
+- Fecha reciente y escaso uso: 0 descargas y 2 likes en el momento de la consulta, sin evidencia de comunidad ni mantenimiento a largo plazo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/luoxd96/AI-Risk-HNC
+- Repositorio en Hugging Face: https://huggingface.co/luoxd96/AI-Risk-HNC
 - Dataset asociado: https://huggingface.co/datasets/luoxd96/AI-Risk-HNC-MDACC
-- Repositorio nnU-Net (referencia de arquitectura): https://github.com/MIC-DKFZ/nnUNet (enlace externo conocido; no aparece en la búsqueda)
-- No se encontraron papers, blogs, otros repositorios ni demos en la información proporcionada.
+- nnU-Net (documentación): https://github.com/MIC-DKFZ/nnUNet
+- PyTorch (documentación): https://pytorch.org/

@@ -21,8 +21,8 @@
     "Taiwan",
     "90.3B",
     "zh",
-    "base_model:KRxEspork-JiWu/JiWu-code-1.0-Pro-62.1b",
-    "base_model:finetune:KRxEspork-JiWu/JiWu-code-1.0-Pro-62.1b",
+    "base_model:KRxEspork/JiWu-code-1.0-Pro-62.1b",
+    "base_model:finetune:KRxEspork/JiWu-code-1.0-Pro-62.1b",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "KRxEspork/JiWu-code-1.0-Ultra-90.3b",
+  "renamed_at": "2027-01-02T04:37:10.859Z",
   "benchmarks": [],
   "sources": []
 }

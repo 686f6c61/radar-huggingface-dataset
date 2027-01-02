@@ -2,86 +2,81 @@
 
 ## Resumen
 
-MossYume_v02-GGUF es un conjunto de cuantizaciones en formato GGUF del modelo de generacion de imagenes por difusion duongve/MossYume (v0.2), publicadas por el usuario hamzah0asadullah para su uso con stable-diffusion.cpp. No se trata de un modelo entrenado desde cero por el autor del repositorio, sino de una conversion y cuantizacion del fichero original de pesos `diffusion_models/MossYume_v02.safetensors`.
+MossYume_v02-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo de generacion de imagenes MossYume v0.2, desarrollado originalmente por el usuario duongve y convertido por hamzah0asadullah. El modelo base es un modelo de difusion para text-to-image con 5.082.308.624 parametros en sus pesos completos, y este repositorio ofrece versiones cuantizadas (Q2_K, Q3_K, Q4_K, Q5_K, Q6_K y Q8_0) listas para su uso con stable-diffusion.cpp.
 
-El modelo resuelve la necesidad de ejecutar un modelo de difusion texto-a-imagen en entornos donde no hay acceso a CUDA o a frameworks pesados como PyTorch, ya que stable-diffusion.cpp permite inferencia nativa en CPU y en GPUs AMD/ROCm, con cuantizaciones que reducen sustancialmente el peso en disco y la memoria necesaria. La model card documenta el proceso de conversion y publica muestras comparativas generadas por cada nivel de cuantizacion.
+La relevancia de esta publicacion radica en que permite ejecutar el modelo en hardware con recursos limitados mediante cuantizacion, algo imposible con los pesos originales en safetensors. El repositorio incluye una tabla comparativa de muestras generadas con cada nivel de cuantizacion, lo que facilita evaluar la perdida de calidad frente a la reduccion de requisitos de memoria.
 
-Es relevante ahora por su enfoque en portabilidad: ofrece seis niveles de cuantizacion (Q8_0 a Q2_K) con ejemplos visuales por prompt, lo que facilita evaluar el compromiso calidad/tamano antes de desplegar. Los detalles de arquitectura, parametros y contexto no estan publicados en la informacion disponible.
+El modelo se publica bajo licencia Apache 2.0 y esta pensado para inferencia local y despliegue en entornos con GPU de consumo. No se dispone de informacion detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (diffusion_models), detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica como en modelos de lenguaje; se desconoce el limite de tokens de prompt) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K, Q4_K, Q3_K, Q2_K |
-| Idiomas soportados | no disponible (prompts de texto libre; las muestras publicadas estan en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (convertidos desde safetensors con stable-diffusion.cpp) |
+| Arquitectura | Modelo de difusion (text-to-image); detalles internos no disponibles |
+| Parametros totales | 5.082.308.624 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion, no aplica en el sentido de LLM) |
+| Tipos de cuantizacion | Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q8_0 (GGUF) |
+| Idiomas soportados | no disponible (prompts en texto; el idioma no esta especificado) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (modelo base en safetensors: diffusion_models/MossYume_v02.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo base duongve/MossYume: se trata de un modelo de tipo `diffusion_models` orientado a generacion texto-a-imagen, pero no se especifican el tipo de DiT o UNet, el encoder de texto asociado, el scheduler ni el numero de parametros. Tampoco hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de ajuste (RLHF, DPO u otras).
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base MossYume v0.2 (tipo de UNet, DiT, etc.). Se trata de un modelo de difusion para generacion de imagenes a partir de texto (pipeline_tag: text-to-image) con 5.082.308.624 parametros. Los pesos originales se distribuyen en formato safetensors y este repositorio los convierte a GGUF mediante la herramienta stable-diffusion.cpp (comando sd-cli -M convert).
 
-La informacion disponible sobre el proceso de conversion indica unicamente que las cuantizaciones se generaron con stable-diffusion.cpp mediante el comando `sd-cli -M convert` a partir del fichero `MossYume_v02.safetensors`. La model card publica una matriz de muestras de imagen por nivel de cuantizacion (de Q8_0 a Q2_K) para diez prompts, con parametros de inferencia declarados: resolucion 1024x1024, sampler `er_sde` con scheduler `simple`, 30 pasos y CFG 3.5, ejecutados en una AMD Radeon RX 7900 XT (gfx1100). Parte de las combinaciones de muestra aparecen como pendientes de generacion.
+No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas especificas. La model card se limita a documentar la conversion y mostrar ejemplos visuales de cada nivel de cuantizacion.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripcion textual (text-to-image) a 1024x1024 en la configuracion recomendada.
-- Renderizado de texto en imagen: las muestras publicadas incluyen memes con rotulos, senalizacion de cafeteria y carteles retro de viaje.
-- Estilos ilustrativos variados: las muestras cubren anime (personaje con sombrero de bruja, espadachin), retrato fotorrealista (pescador), paisajes (lago alpino) y motivos naturales (zorro nevado).
-- Inferencia ligera mediante stable-diffusion.cpp, con soporte de cuantizaciones de 8 a 2 bits.
-- No se documenta soporte de imagen a imagen, inpainting, controlnet, LoRA, tool calling ni capacidades de lenguaje, porque el pipeline declarado es exclusivamente text-to-image.
+- Generacion de imagenes a partir de prompts de texto (text-to-image).
+- Ejecucion local mediante stable-diffusion.cpp con cuantizacion GGUF.
+- Seis niveles de cuantizacion disponibles para equilibrar calidad y uso de memoria.
+- No se documentan capacidades de razonamiento, codigo, tool calling, agentes ni vision (mas alla de la generacion).
 
 ## Casos de uso
 
-- Generacion de ilustraciones de estilo anime en local: el modelo produce imagenes 1024x1024 con prompts de etiquetas (tags) detallados, como las muestras de bruja y espadachin, lo que permite integrarlo en flujos de creacion visual sin GPU NVIDIA.
-- Carteleria y senalizacion con texto legible: los ejemplos de rotulo de cafeteria y poster de viaje muestran capacidad para renderizar cadenas de texto cortas, util en prototipado de carteles, pegatinas y portadas.
-- Ejecucion en hardware AMD o CPU: stable-diffusion.cpp permite inferencia en GPUs ROCm (documentada con RX 7900 XT) y en CPU, adecuado para talleres, laboratorios o entornos sin CUDA.
-- Distribucion con bajo peso: los niveles Q4_K y Q2_K reducen el tamano del fichero, lo que facilita empaquetar el modelo en aplicaciones de escritorio o repositorios con cuotas estrictas.
-- Evaluacion de compromiso calidad/cuantizacion: la matriz de muestras por nivel permite decidir que cuantizacion es aceptable para una aplicacion concreta antes de desplegarla, por ejemplo en Android con stable-diffusion.cpp.
-- Generacion de imagenes de marcador de posicion en pipelines de desarrollo: al ser Apache 2.0 y ejecutable en local, puede servir para pruebas automatizadas de interfaz o de generacion de contenidos sin coste por API.
+- Generacion local de ilustraciones y arte conceptual: el modelo permite crear imagenes a partir de descripciones textuales en equipos de consumo gracias a las cuantizaciones Q4_K y Q5_K, que reducen el requisito de VRAM frente al modelo original.
+- Prototipado rapido de banners y graficos para proyectos personales: las muestras incluidas (signos de cafeteria, posters de viaje) indican una capacidad razonable para textos cortos en imagen, util para maquetas.
+- Creacion de retratos y paisajes estilizados: las muestras de retrato de pescador y lago alpino muestran resultados fotorrealistas orientados a usos decorativos o de stock.
+- Generacion de personajes de estilo anime: las muestras de bruja y espadachin anime indican que el modelo cubre este estilo, util para proyectos de ilustracion.
+- Experimentacion e investigacion en cuantizacion de modelos de difusion: la tabla comparativa de seis niveles permite estudiar la degradacion de calidad frente al tamano en disco.
+- Integracion en aplicaciones con API: el autor ofrece un endpoint compatible con OpenAI en imagine.xetute.com, aunque sin garantia de disponibilidad y con uso en produccion prohibido, por lo que no es apto para entornos productivos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye muestras cualitativas por cuantizacion; no aporta metricas objetivas como FID, CLIP score ni tiempos de generacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente muestras visuales comparativas por nivel de cuantizacion, sin metricas cuantitativas (FID, CLIP score, etc.).
 
 ## Requisitos de hardware
 
-- El autor documenta la generacion de muestras en una AMD Radeon RX 7900 XT (gfx1100) a 1024x1024, 30 pasos, sampler er_sde y CFG 3.5; no se publica la VRAM consumida ni el tiempo por imagen.
-- VRAM estimada: no disponible, porque no se publican los parametros totales del modelo base. Caso de ejemplo: el nivel Q8_0 ocupa aproximadamente lo que ocupa el safetensors original; los niveles K reducen el tamano de forma progresiva.
-- GPUs recomendadas: no disponible de forma especifica. La unica referencia documentada es AMD Radeon RX 7900 XT; por la naturaleza de stable-diffusion.cpp, son compatibles GPUs AMD (ROCm) y NVIDIA (CUDA) y tambien CPU.
-- Cabeza en GPU de consumo: no disponible como dato verificado; en GPUs AMD de gama alta como la RX 7900 XT las muestras se generaron con exito. El uso en GPU NVIDIA de consumo (por ejemplo RTX 4090) es plausible mediante la compilacion CUDA de stable-diffusion.cpp, aunque no esta documentado por el autor.
-- Opciones de despliegue: stable-diffusion.cpp (sd-cli), que es la herramienta para la que se cuantizo el modelo. Otros runtime GGUF no estan documentados para modelos de difusion en este repositorio.
+- VRAM estimada: no disponible de forma explicita. Con 5.082.308.624 parametros, el modelo en safetensors requeriria aproximadamente 10 GB en FP16; las cuantizaciones GGUF reducen el peso en disco y memoria (por ejemplo, Q4_K suele rondar los 3-4 GB, y Q8_0 los 5-6 GB), aunque el repositorio completo ocupa 21,8 GB al incluir todos los niveles.
+- GPU recomendadas: no disponible en la documentacion. Por tamano, cabe previsiblemente en GPU de consumo con 8-12 GB VRAM usando cuantizaciones Q4_K o inferiores.
+- Opciones de despliegue: stable-diffusion.cpp (herramienta especificada por el autor) y el endpoint web habilitado en imagine.xetute.com.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no permite construir una comparativa cuantitativa con otros modelos de la misma categoria, porque no se publican parametros, resoluciones de entrenamiento ni metricas del modelo base.
+| Modelo | Parametros | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MossYume_v02-GGUF | 5.082.308.624 | GGUF (Q2_K a Q8_0) | apache-2.0 | Hugging Face |
+| MossYume (base) | 5.082.308.624 | safetensors | no disponible en la informacion | Hugging Face (duongve/MossYume) |
+| Alternativas de text-to-image de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto (tokens de prompt en modelos de imagen) | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MossYume_v02-GGUF (este) | no disponible | no disponible | no disponible (solo muestras cualitativas) | Apache 2.0 | GGUF en Hugging Face para stable-diffusion.cpp |
-| duongve/MossYume (base) | no disponible | no disponible | no disponible | no disponible en esta ficha | safetensors en Hugging Face |
-| Alternativas de difusion cuantizadas en GGUF | no disponible | no disponible | no disponible | variable | no disponible en esta informacion |
+No se dispone de informacion suficiente para comparar con otros modelos de difusion de la misma categoria; la unica comparacion directa posible es entre el modelo base en safetensors y sus versiones cuantizadas GGUF de este repositorio.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion visual y de texto: el texto en imagen es sensible a errores de ortografia y a distorsiones, como en cualquier modelo de difusion; la model card no documenta tasas de acierto.
-- Sesgos no evaluados: no hay informacion sobre sesgos demograficos, culturales ni de estilo.
-- Idiomas no documentados: las muestras publicadas usan prompts en ingles; no consta el comportamiento con prompts en castellano.
-- Licencia Apache 2.0 en el repositorio de cuantizaciones, pero la licencia del modelo base duongve/MossYume no se detalla en la informacion disponible; debe verificarse antes de uso comercial.
-- Estado de muestras: parte de las combinaciones prompt/cuantizacion aparecen como "pending" en la model card, por lo que no hay garantia de calidad en todos los niveles.
-- Repositorio sin adopcion: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria.
-- El modelo es solo texto-a-imagen: no sirve para tareas de lenguaje, razonamiento, codigo ni agentes.
-- Sin soporte documentado en vLLM, llama.cpp ni Ollama, porque GGUF para difusion no es compatible con los runtimes de modelos de lenguaje.
-- Tamano del repo de 0.0 GB en la informacion disponible: conviene comprobar los ficheros reales antes de descargar.
+- Sesgos conocidos: no disponibles; no hay documentacion sobre sesgos de generacion.
+- Riesgo de alucinacion: aplicable en el sentido de que los modelos de difusion pueden generar contenido impredecible o inesperado; no hay analisis especifico.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados; no hay informacion sobre calidad con prompts en castellano u otros idiomas.
+- Restricciones de licencia: el modelo se publica bajo Apache 2.0, lo que permite uso comercial, pero el endpoint publico del autor (imagine.xetute.com) prohibe explicitamente el uso en produccion y no garantiza disponibilidad.
+- Caveats para produccion: la cuantizacion Q2_K y Q3_K puede degradar notablemente la calidad visual; conviene revisar las muestras comparativas antes de elegir el nivel. El repo tiene solo 3 likes y 1529 descargas, por lo que la validacion de la comunidad es escasa. No se dispone de documentacion tecnica del modelo base ni del proceso de conversion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hamzah0asadullah/MossYume_v02-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/hamzah0asadullah/MossYume_v02-GGUF
 - Modelo base: https://huggingface.co/duongve/MossYume
 - stable-diffusion.cpp: https://github.com/leejet/stable-diffusion.cpp
-- Fichero original de pesos: `diffusion_models/MossYume_v02.safetensors` (ruta mencionada en la model card)
+- Demo webUI: https://imagine.xetute.com/
+- Endpoint compatible con OpenAI: https://imagine.xetute.com/v1/images/generations
+- Apoyo al autor: https://ko-fi.com/hamzah0asadullah

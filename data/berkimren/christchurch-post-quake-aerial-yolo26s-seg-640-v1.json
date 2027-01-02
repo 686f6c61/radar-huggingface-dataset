@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "berkimren/christchurch-post-quake-aerial-yolo26s-seg-640-v1",
+  "slug": "berkimren-christchurch-post-quake-aerial-yolo26s-seg-640-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/christchurch-post-quake-aerial-yolo26s-seg-640-v1",
+  "created_at": "2027-01-02T02:25:41.000Z",
+  "updated_at": "2027-01-02T02:26:01.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo26",
+    "instance-segmentation",
+    "aerial-imagery",
+    "earthquake",
+    "disaster-response",
+    "building",
+    "vehicle",
+    "image-segmentation",
+    "dataset:berkimren/christchurch-post-quake-aerial-yoloseg",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20711643,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Building and vehicle segmentation in post-earthquake aerial photos (2 classes)",
+      "metric": "box mAP@50",
+      "value": 0.87803
+    },
+    {
+      "task": null,
+      "dataset": "Building and vehicle segmentation in post-earthquake aerial photos (2 classes)",
+      "metric": "box mAP@50-95",
+      "value": 0.61904
+    }
+  ],
+  "sources": []
+}

@@ -2,53 +2,53 @@
 
 ## Resumen
 
-SenseVoiceSmall es un modelo de reconocimiento automático del habla (ASR) desarrollado por FunAudioLLM, orientado a transcripción multilingüe con detección simultánea de emoción y de eventos sonoros. A diferencia de los modelos autorregresivos tipo Whisper, emplea una arquitectura no autorregresiva, lo que le permite transcribir audio en tiempo real con una latencia muy inferior y sin generar tokens de forma secuencial.
+SenseVoiceSmall es un modelo de reconocimiento automático del habla (ASR) desarrollado por FunAudioLLM, el equipo detrás de la familia SenseVoice y FunASR. A diferencia de los modelos ASR autorregresivos como Whisper, SenseVoiceSmall emplea una arquitectura no autorregresiva que permite transcripciones mucho más rápidas en CPU y GPU, lo que lo hace adecuado para aplicaciones en tiempo real y despliegues en dispositivos con recursos limitados.
 
-El checkpoint soporta cinco idiomas (chino mandarín, inglés, japonés, coreano y cantonés) y expone etiquetas de idioma, emoción y eventos acústicos en la propia salida, lo que lo convierte en una alternativa completa para pipelines de voz. Su licencia FunASR Model License v1.1 permite uso comercial, redistribución de pesos y fine-tuning privado con atribución.
+El modelo no solo transcribe voz: también detecta el idioma hablado, reconoce emociones (felicidad, tristeza, enfado, etc.) y clasifica eventos de audio (risas, aplausos, música, llanto) en una sola pasada. Soporta cinco idiomas principales —chino mandarín, inglés, cantonés, japonés y coreano— con detección automática de idioma. El repositorio ocupa unos 0,9 GB, lo que facilita su distribución y ejecución local.
 
-Con 92.317 descargas y 527 likes en Hugging Face, y un repositorio de 0,9 GB, se ha consolidado como una opción práctica para despliegues en CPU y GPU de gama media. El modelo se distribuye a través de la librería FunASR y cuenta con variantes GGUF para ejecución autónoma en CPU.
+Su relevancia actual radica en que ofrece una alternativa práctica a Whisper para pipelines de voz en producción donde la latencia importa: la inferencia no autorregresiva evita la generación token a token, reduciendo drásticamente el tiempo de procesamiento. La licencia FunASR Model License v1.1 permite uso comercial con atribución, lo que amplía su aplicabilidad frente a opciones con restricciones más estrictas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no autorregresiva (no disponible el detalle interno) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (existe variante GGUF de terceros) |
-| Idiomas soportados | zh, en, ja, ko, yue, multilingüe |
+| Arquitectura | No autorregresiva (familia SenseVoice, encoder no autoregresivo con predicción directa de tokens) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (segmentación mediante VAD para audios largos; demo web admite clips de hasta 5 minutos) |
+| Tipos de cuantizacion | No disponible explícitamente (pesos ejecutables en CPU; el demo web descarga ~256 MB) |
+| Idiomas soportados | Chino mandarín (zh), inglés (en), cantonés (yue), japonés (ja), coreano (ko) y multilingüe con detección automática |
 | Licencia | FunASR Model License v1.1 (uso comercial permitido con atribución) |
-| Formato de pesos | no disponible en la informacion proporcionada |
+| Formato de pesos | Pesos FunASR/PyTorch (repositorio de ~0,9 GB); conversiones y redistribución permitidas según licencia |
 
 ## Arquitectura y entrenamiento
 
-SenseVoiceSmall es un modelo de arquitectura no autorregresiva, una decisión de diseño que lo diferencia de los modelos ASR secuenciales como Whisper. Al no generar la transcripción token a token, evita la latencia acumulada de la decodificación autorregresiva y habilita escenarios de transcripción en tiempo real. La model card no detalla la composición exacta de las capas, el número de parámetros ni el volumen de tokens de entrenamiento.
+SenseVoiceSmall es un modelo de reconocimiento del habla no autorregresivo. Frente a los decodificadores autorregresivos de Whisper, que generan cada token de forma secuencial, esta arquitectura predice la secuencia de salida de forma directa, lo que reduce la latencia de inferencia de manera significativa. Esto explica su etiqueta de "whisper-alternative" y su idoneidad para escenarios en tiempo real.
 
-El modelo integra en una sola pasada tres tareas: reconocimiento del habla, clasificación de emoción y detección de eventos sonoros. Esta multitarea se refleja en la salida, que incluye etiquetas como `<|en|>` al inicio de la transcripción y etiquetas adicionales de emoción y eventos. El postprocesado se realiza mediante `rich_transcription_postprocess` de FunASR. No se ha proporcionado información sobre el dataset de entrenamiento, el uso de RLHF/DPO ni innovaciones técnicas adicionales.
+El modelo integra en una única pasada varias tareas: transcripción (ASR), identificación del idioma, reconocimiento de emoción y detección de eventos de audio. El entrenamiento se realizó sobre datos multilingües de habla, aunque el número exacto de tokens, la composición del dataset y el uso de técnicas como RLHF o DPO no están disponibles en la información proporcionada. Tampoco se detallan innovaciones internas específicas (linear attention, decodificación especulativa, etc.) más allá de la arquitectura no autorregresiva.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en cinco idiomas: chino mandarín, inglés, japonés, coreano y cantonés.
-- Detección de idioma automática mediante `language="auto"`.
-- Reconocimiento de emociones en el audio (etiquetas de emoción en la salida).
-- Detección de eventos sonoros acústicos.
-- Reconocimiento en tiempo real gracias a la arquitectura no autorregresiva.
-- Soporte de inversión de texto normalizado (ITN) mediante `use_itn=True`.
-- Ejecución en CPU y GPU.
-- Segmentación de audio largo mediante integración con FSMN-VAD (modelo externo de detección de actividad de voz).
-- Exportación de transcripciones a TXT, SRT y WebVTT mediante las herramientas de demostración.
-- Capacidad de funcionamiento completamente offline tras descargar los pesos.
+- Transcripción automática del habla (ASR) en chino mandarín, inglés, cantonés, japonés y coreano.
+- Detección automática del idioma cuando se configura `language="auto"`.
+- Reconocimiento de emociones del hablante (felicidad, tristeza, enfado u otras etiquetas de emoción).
+- Detección de eventos de audio (risas, aplausos, música, llanto u otros eventos).
+- Normalización de texto opcional mediante `use_itn=True` (inverse text normalization).
+- Postprocesado de transcripción con etiquetas enriquecidas (`rich_transcription_postprocess`).
+- Procesamiento de audios largos mediante segmentación con VAD (modelo FSMN-VAD de FunASR).
+- Inferencia en CPU y GPU; el demo web funciona en CPU para clips de hasta 30 segundos sin cuota de GPU.
+- Integración con la librería FunASR (`AutoModel`) y despliegue mediante servidor HTTP local (FastAPI).
+- Ajuste fino (fine-tuning) soportado según la documentación del repositorio.
 
 ## Casos de uso
 
-- Subtitulado de vídeo y audio: el modelo genera transcripciones con marcas de tiempo que pueden exportarse a SRT o WebVTT, adecuado para creación de subtítulos en varios idiomas con un solo modelo.
-- Atención al cliente con análisis de sentimiento: la detección simultánea de emoción permite enrutar llamadas según el estado emocional del cliente sin un modelo adicional.
-- Transcripción en tiempo real de reuniones y llamadas: la arquitectura no autorregresiva reduce la latencia lo suficiente para generar subtítulos en vivo en CPU o GPU de gama media.
-- Procesamiento de audio largo: combinado con FSMN-VAD, el modelo segmenta grabaciones de más de 30 segundos y transcribe cada fragmento, útil para podcasts y grabaciones de clase.
-- Monitorización de entornos con detección de eventos sonoros: las etiquetas de eventos acústicos permiten identificar sonidos relevantes en grabaciones de vigilancia o domótica.
-- Análisis de contenido multilingüe: la detección automática de idioma y el soporte de cinco lenguas facilitan el procesamiento de archivos de audio sin conocer de antemano el idioma.
-- Integración en flujos de automatización: la guía de n8n permite conectar un servidor FunASR local con nodos HTTP para descargar transcripciones en flujos internos autoalojados.
+- Subtitulado y transcripción de vídeo: el modelo genera texto con marcas de idioma y eventos que pueden convertirse a SRT o WebVTT; el demo web permite corregir y exportar subtítulos, lo que lo hace adecuado para pipelines de postproducción.
+- Atención al cliente con análisis de sentimiento: al detectar emoción junto con la transcripción, permite enrutar llamadas enfadadas o priorizar incidencias sin un modelo adicional de clasificación.
+- Transcripción en tiempo real en dispositivos: su arquitectura no autorregresiva y la ejecución en CPU permiten desplegarlo en equipos sin GPU o en el navegador (demo offline en Chrome), útil para aplicaciones de voz locales y privadas.
+- Análisis de reuniones y llamadas multilingües: con detección automática de idioma y soporte de cinco lenguas, se puede transcribir una reunión mixta en chino e inglés sin configurar el idioma manualmente.
+- Indexación y búsqueda de archivos de audio: la transcripción enriquecida con etiquetas de emoción y eventos facilita la indexación semántica de grabaciones para búsqueda posterior.
+- Moderación de contenido en audio: la detección de eventos como llanto o gritos y las etiquetas emocionales ayudan a filtrar o revisar material audiovisual de forma automática.
+- Integración en pipelines CI/CD de voz: al soportar fine-tuning y despliegue con FastAPI, puede integrarse en flujos de evaluación automática de calidad de grabaciones o generación de transcripciones en lote.
 
 ## Benchmarks y rendimiento
 
@@ -56,51 +56,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio pesa 0,9 GB.
-- GPU recomendadas: no disponible; el modelo está diseñado para ejecutarse en CPU y GPU de gama media según la model card.
-- Cabe en GPU de consumo: sí, según la model card se ejecuta en CPU y en «CPU» para clips de hasta 30 segundos sin cuota de GPU; no se especifican modelos concretos de GPU.
-- Opciones de despliegue: FunASR (`AutoModel`), servidor HTTP con FastAPI, runtime llama.cpp con variante GGUF (SenseVoiceSmall-GGUF), y flujos con n8n.
-- Latencia y throughput estimados: no disponible; la arquitectura no autorregresiva está orientada a tiempo real.
-- Funcionamiento offline: posible tras descargar los pesos (~940 MB la primera vez) con `hf download FunAudioLLM/SenseVoiceSmall --local-dir`.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa ~0,9 GB y el demo web descarga ~256 MB, lo que sugiere un consumo reducido.
+- GPU recomendadas: no disponible; la documentación menciona ejecución tanto en CPU como en GPU sin especificar modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: sí; el modelo está diseñado para ejecutarse en CPU, por lo que cualquier GPU de consumo es más que suficiente.
+- Opciones de despliegue: librería FunASR (`AutoModel`), servidor HTTP local con FastAPI, demo web offline en Chrome, ejecución en Hugging Face Spaces y notebooks de Colab.
+- Latencia y throughput estimados: no disponibles en cifras; la arquitectura no autorregresiva está orientada a baja latencia y tiempo real.
+- Requisitos de software: Python 3.12 con PyTorch y TorchAudio compatibles; la primera ejecución descarga ~940 MB desde Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Tareas en una pasada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SenseVoiceSmall | no disponible | no disponible | zh, en, ja, ko, yue | FunASR Model License v1.1 (uso comercial permitido) | Hugging Face, ModelScope, GitHub |
-| Whisper (OpenAI) | no disponible en esta ficha | no disponible | multilingüe | MIT (según conocimiento general, no verificada aquí) | Hugging Face, OpenAI |
-| FSMN-VAD | no disponible | no disponible | no disponible | no disponible | ModelScope / FunASR |
+| SenseVoiceSmall | No autorregresiva | zh, en, ja, ko, yue | ASR, idioma, emoción, eventos | FunASR Model License v1.1 (uso comercial permitido) | Hugging Face y GitHub |
+| Whisper (OpenAI) | Encoder-decoder autorregresiva | Multilingüe amplio | ASR y traducción | MIT (según versión) | Hugging Face |
+| FunASR (otros modelos) | Diversas (paraformer, etc.) | Principalmente chino | ASR y tareas relacionadas | Licencias FunASR | Hugging Face y ModelScope |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre SenseVoiceSmall y estas alternativas en la información proporcionada; la comparación se limita a características arquitectónicas y de licencia.
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos de benchmarks ni de parámetros, por lo que no es posible cuantificar su precisión frente a alternativas.
-- La licencia FunASR Model License v1.1 exige atribución al autor y conservar el nombre SenseVoiceSmall; el uso comercial está permitido pero con condiciones.
-- Las emociones detectadas deben tratarse como estimaciones; no se documenta su fiabilidad por idioma.
-- La model card no especifica sesgos conocidos, risk de alucinación ni limitaciones de contexto, pero al ser un modelo ASR no autorregresivo, la salida está restringida a la transcripción del audio.
-- Para audio de más de 30 segundos es necesario segmentar con FSMN-VAD u otro detector de actividad de voz.
-- No se ha documentado el comportamiento en idiomas distintos de los cinco soportados; se recomienda validar antes de usar en producción con otras lenguas.
-- La cuantización disponible en el repositorio oficial no está documentada; la variante GGUF proviene de un repositorio aparte (SenseVoiceSmall-GGUF).
+- Sesgos conocidos: no disponibles en la información proporcionada; el rendimiento puede variar según el acento y la calidad del audio.
+- Riesgo de alucinación: presente en modelos ASR, especialmente en audio ruidoso o con habla solapada; se recomienda VAD para segmentar y validar resultados.
+- Limitaciones de contexto o idioma: solo cinco idiomas principales; audios superiores a 30 segundos requieren segmentación con VAD (el demo web admite hasta 5 minutos y 32 MB).
+- Restricciones de licencia: la FunASR Model License v1.1 permite uso comercial, pero exige atribución al origen y a los autores, conservar el nombre SenseVoiceSmall y redistribuir con la licencia; los pesos ajustados pueden mantenerse privados.
+- Caveats para producción: la detección de emoción y eventos es aproximada y no debe usarse como única fuente en decisiones sensibles; conviene validar el postprocesado de etiquetas antes de mostrar resultados al usuario final.
+- El demo web procesa audio en sus servidores; para grabaciones privadas se recomienda la ejecución local.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
-- Variante GGUF: https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF
-- GitHub del proyecto: https://github.com/QwenAudio/SenseVoice
-- Licencia: https://github.com/QwenAudio/SenseVoice/blob/995f3f014d60436dd3f0272b1cad4daa6a46d35c/MODEL_LICENSE.md
-- Demo en CPU: https://huggingface.co/spaces/FunAudioLLM/SenseVoice
-- Demo web: https://funaudiollm-sensevoice-web.static.hf.space/
-- Demo de subtítulos: https://funaudiollm-sensevoice-web.static.hf.space/?demo=video
-- Demo estéreo: https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo
-- Demo de emoción: https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion
-- Vídeo demo offline: https://www.funasr.com/downloads/sensevoice/1a8d6c268544/transcribe-and-save.mp4
-- ZIP demo offline: https://www.funasr.com/en/docs/sensevoice-offline.html
-- Guía de autoalojamiento web: https://github.com/QwenAudio/SenseVoice/blob/main/web/README.md
+- Modelo en Hugging Face: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+- Repositorio GitHub (SenseVoice): https://github.com/QwenAudio/SenseVoice
+- Licencia (MODEL_LICENSE.md): https://github.com/QwenAudio/SenseVoice/blob/995f3f014d60436dd3f0272b1cad4daa6a46d35c/MODEL_LICENSE.md
+- Librería FunASR: https://github.com/modelscope/FunASR
+- Demo web (transcripción en navegador): https://www.funasr.com/tools/sensevoice/
+- Espejo en Hugging Face Space: https://funaudiollm-sensevoice-web.static.hf.space/
+- Demo CPU en Hugging Face Spaces: https://huggingface.co/spaces/FunAudioLLM/SenseVoice
+- Notebook de ejemplo en Colab: https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/first_transcript.ipynb
+- Documentación de self-hosting web: https://github.com/QwenAudio/SenseVoice/blob/main/web/README.md
+- Demo offline (ZIP): https://www.funasr.com/en/docs/sensevoice-offline.html
+- Blog de ejemplo (nombre de lugar en mandarín): https://www.funasr.com/en/blog/speech-30-days/day-01.html
 - Despliegue con FastAPI: https://github.com/QwenAudio/SenseVoice/blob/main/README.md#deployment-with-fastapi
 - Fine-tuning: https://github.com/QwenAudio/SenseVoice/blob/main/README.md#finetune
-- Guía llama.cpp: https://www.funasr.com/en/deploy/llama-cpp.html
-- Servidor de subtítulos en vivo: https://github.com/QwenAudio/SenseVoice/tree/main/runtime/llama.cpp/sensevoice-server#try-live-captions-on-cpu
-- Guía n8n: https://modelscope.github.io/FunASR/workflows.html#n8n-http-request-node
-- FunASR: https://github.com/modelscope/FunASR
-- Ejemplos de audio: https://huggingface.co/FunAudioLLM/SenseVoiceSmall/blob/main/example/en.mp3

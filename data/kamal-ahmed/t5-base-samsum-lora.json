@@ -46,6 +46,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Dialogue Summarization",
+      "dataset": "SAMSum",
+      "metric": null,
+      "value": 0.4895
+    },
+    {
+      "task": "Dialogue Summarization",
+      "dataset": "SAMSum",
+      "metric": null,
+      "value": 0.246
+    },
+    {
+      "task": "Dialogue Summarization",
+      "dataset": "SAMSum",
+      "metric": null,
+      "value": 0.4052
+    },
+    {
+      "task": "Dialogue Summarization",
+      "dataset": "SAMSum",
+      "metric": null,
+      "value": 0.1772
+    }
+  ],
   "sources": []
 }

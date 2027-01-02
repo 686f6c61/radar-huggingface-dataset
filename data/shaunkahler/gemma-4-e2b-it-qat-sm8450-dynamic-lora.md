@@ -2,107 +2,98 @@
 
 ## Resumen
 
-Gemma-4-E2B-it-QAT-SM8450-Dynamic-LoRA es un artefacto de despliegue para inferencia en dispositivo (on-device) desarrollado por Shaun Kahler, que adapta el modelo base google/gemma-4-E2B-it-qat-mobile-transformers para ejecutarse sobre la NPU Hexagon v69 del Snapdragon 8 Gen 1 (SM8450), como el del Samsung Galaxy S22. Su aportacion principal es permitir adaptadores LoRA de rango 8 intercambiables en tiempo de ejecucion sobre un grafo compilado de la NPU, sin necesidad de recompilar el artefacto de despliegue. El modelo resuelve un problema concreto de ingenieria: en compilacion para NPU movil el grafo, los layouts de tensores y las interfaces del acelerador quedan fijos, de modo que cambiar de LoRA obligaba a recomponer y recompilar.
+Gemma-4-E2B-it-QAT-SM8450-Dynamic-LoRA es una adaptacion del modelo base google/gemma-4-E2B-it-qat-mobile-transformers, desarrollada de forma independiente por Shaun Kahler en diciembre de 2026, que permite cargar adaptadores LoRA de rango 8 en tiempo de ejecucion sobre un grafo compilado para la NPU Hexagon v69 del Snapdragon 8 Gen 1 (SM8450). El problema que resuelve es tecnico y muy concreto: en despliegues sobre NPU movil, el grafo de computacion y los layouts de tensores quedan fijados en la compilacion, de modo que aplicar un adaptador LoRA nuevo obligaba tradicionalmente a recompilar el artefacto de despliegue. Este proyecto expone las matrices del adaptador como entradas reemplazables en las firmas `prefill_128` y `decode`.
 
-El artefacto ocupa 2,59 GB (2,41 GiB) en formato `.litertlm`, aproximadamente un 13 % menos que el bundle QAT de referencia para SM8450 de 2,97 GB, y expone dos firmas de grafo (`prefill_128` y `decode`) con una capacidad de contexto de referencia de 4.096 tokens entre prompt y generacion. La inferencia es hibrida NPU/CPU, con la proyeccion de vocabulario en CPU, y se apoya en LiteRT-LM 0.17.1 y Qualcomm QNN 2.50.0. Es relevante ahora porque demuestra que los adaptadores LoRA pueden tratarse como datos suministrados en tiempo de ejecucion incluso cuando el modelo esta cuantizado y compilado para una NPU, un patron aplicable a personalizacion por usuario o por tarea en movil.
+El artefacto se distribuye en formato `.litertlm` con un tamano de 2,59 GB (2,41 GiB), aproximadamente un 13 % menor que el bundle de referencia QAT para SM8450 de 2,97 GB, y amplia la grafo de 30-31 salidas a 44-66 salidas tras reparar los descriptores de tensor INT8 intercalados con las salidas de KV cache. El modelo base es un Gemma 4 E2B-it con cuantizacion QAT, orientado a inferencia de texto en ingles con una capacidad de contexto de referencia de 4.096 tokens en total entre prompt y generacion. Es relevante ahora porque demuestra un patron viable de "cabeza compilada fija + adaptadores intercambiables" sobre aceleradores moviles reales, con validacion en un Galaxy S22 fisico.
 
-El proyecto es trabajo independiente de ingenieria de IA aplicada, publicado el 30 de diciembre de 2026, con licencia Apache 2.0 y cero descargas y cero likes en el momento de la consulta.
+La ficha se centra en el artefacto publicado, no en la familia Gemma 4 en general; muchos detalles del entrenamiento del modelo base no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer cuantizado (base Gemma 4 E2B-it mobile QAT) compilado para NPU; no disponible el detalle de atencion o capas del backbone |
-| Parametros totales | No disponible (el identificador sugiere la variante E2B; no se publica cuenta de parametros) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4.096 tokens de referencia entre prompt y generacion |
-| Tipos de cuantizacion | QAT (quantization-aware training) del modelo base; salidas de cache KV en INT8 en los contextos QNN; adaptadores LoRA en float32 |
+| Arquitectura | Transformer (Gemma 4 E2B-it) con grafo compilado para NPU Hexagon v69 y adaptadores LoRA dinamicos; detalles internos del backbone no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | 4.096 tokens totales de prompt y generacion (capacidad de referencia) |
+| Tipos de cuantizacion | QAT del modelo base; tensores INT8 en contextos QNN; buffers de adaptador en float32 little-endian |
 | Idiomas soportados | Ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); los adaptadores se empaquetan en buffers `a.raw` y `b.raw` |
-| Objetivo de hardware | Snapdragon 8 Gen 1 (SM8450), NPU Hexagon v69; dispositivo de referencia Samsung Galaxy S22 |
-| Runtime | LiteRT-LM 0.17.1 (commit LiteRT `9fe5be45564c868408e6514c8aabb83e211a0911`), Qualcomm QNN 2.50.0 |
-| Tamano del artefacto | 2,59 GB (2,41 GiB); repositorio de 2,6 GB |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM); adaptadores empaquetados en `a.raw` y `b.raw`; packer acepta PEFT con `adapter_config.json` y `adapter_model.safetensors` |
+| Tamano del modelo | 2,59 GB (2,41 GiB); el repo ocupa 2,6 GB |
+| Plataforma objetivo | Samsung Galaxy S22, Snapdragon 8 Gen 1 (SM8450), Hexagon v69 |
+| Runtime | LiteRT-LM 0.17.1, Qualcomm QNN 2.50.0, LiteRT commit `9fe5be45564c868408e6514c8aabb83e211a0911` |
 | Firmas de grafo | `prefill_128`, `decode` |
-| Interfaz de adaptador | Rango 8, 50 pares de proyeccion, 5,36 MB de buffers float32 empaquetados |
-| Proyecciones objetivo | Q en capas 0-34; V en capas 0-14 |
-| Ejecucion | Hibrida NPU/CPU, con proyeccion de vocabulario en CPU |
-| Libreria | litert-lm |
-| Flujo de pipeline | text-generation |
+| Interfaz de adaptador | Rango 8, 50 pares de proyeccion, 5,36 MB en buffers float32 empaquetados |
+| Objetivos del adaptador | Proyecciones query en caps. 0-34; proyecciones value en caps. 0-14 |
+| Ejecucion | Hibrida NPU/CPU; proyeccion de vocabulario en CPU |
+| Modalidada | Inferencia de texto |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se entrena desde cero: es un artefacto de adaptacion y compilacion sobre el backbone Gemma 4 E2B-it en su variante mobile QAT publicada por Google. La representacion cuantizada del backbone se preserva junto con el particionado de grafo orientado a hardware. Sobre ese grafo compilado, el proyecto expone dos buffers float32 little-endian reemplazables de forma independiente en ambas firmas de inferencia (`prefill_128` y `decode`), que implementan la correccion LoRA (alpha/r)·B·A para cada matriz de proyeccion. Los buffers son A con forma `[50, 8, 1536]` (2.457.600 bytes) y B con forma `[724992]` (2.899.968 bytes).
+La arquitectura es la de Gemma 4 E2B-it en su variante mobile con QAT, compilada por Qualcomm QNN para el Hexagon v69 del SM8450, y preservando la particionacion de grafo orientada a hardware del bundle de referencia. Sobre ese backbone se anaden dos entradas independientes y reemplazables de float32 little-endian en ambas firmas (`prefill_128` y `decode`): un buffer A de forma `[50, 8, 1536]` (2.457.600 bytes) y un buffer B de forma `[724992]` (2.899.968 bytes). Las matrices se aplican como correccion LoRA `(alpha/r)·B·A` con rango 8 y alpha 16, es decir, escala 2, que el packer aplica una sola vez sobre B. Los pares de proyeccion se ordenan como Q para las capas 0-34 y V inmediatamente despues de Q en las capas 0-14.
 
-Una parte sustancial del trabajo ha sido la reparacion del wrapper de grafo LiteRT/QNN. Los contextos QNN compilados exponen puertos de salida internos intercalados con las salidas de cache KV, y el wrapper declara ahora los 49 descriptores de tensores INT8 adicionales en su posicion correcta, con nombres, formas, tipos de dato y metadatos de cuantizacion coincidentes. En la particion `decode` se pasa de 31 a 66 salidas y en `prefill` de 30 a 44, anadiendo 32.768 bytes de metadatos sin alterar los contextos compilados del acelerador, las firmas de grafo, las entradas y salidas originales ni el tokenizador.
+El otro componente tecnico destacable es la reparacion del wrapper LiteRT/QNN: los contextos QNN compilados exponian puertos de salida internos intercalados con las salidas de KV cache, y el wrapper ahora declara los 49 descriptores adicionales de tensor INT8 en su posicion correcta, con nombres, formas, tipos de datos y metadatos de cuantizacion coincidentes. Esto eleva las salidas de decodificacion de 31 a 66 y las de prefill de 30 a 44, anadiendo 32.768 bytes de metadatos sin tocar los contextos de acelerador compilados, las firmas de grafo, las entradas y salidas originales ni el tokenizer. El packer valida rango 8, alpha 16, nombres de tensor compatibles y las 100 formas de matriz (A `[8, 1536]`, Q B `[2048, 8]` o `[4096, 8]` cuando el indice de capa modulo 5 es 4, V B `[256, 8]` o `[512, 8]` en el mismo caso) y aplica un factor de balanceo opcional para experimentos numericos con el runtime cuantizado.
 
-El empaquetador incluido acepta un directorio PEFT con `adapter_config.json` y `adapter_model.safetensors`, valida rango 8, alpha 16, nombres de tensores compatibles y las 100 formas de matriz. El orden de proyeccion es Q para las capas 0-34, con V inmediatamente despues de Q en las capas 0-14. Las formas son A `[8, 1536]`, B de Q `[2048, 8]` o `[4096, 8]` cuando el indice de capa modulo 5 es 4, y B de V `[256, 8]` o `[512, 8]` en el mismo caso. El packer aplica la escala alpha/r = 2 una sola vez sobre B y concatena A y B en orden de proyeccion.
-
-No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO en la informacion disponible; el modelo base ya viene instruido (sufijo `-it`) por Google.
+No hay en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion. Tampoco se describen innovaciones del backbone como atencion lineal o decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto en ingles con el modelo base Gemma 4 E2B-it, incluyendo respuestas instruidas segun su plantilla de chat.
-- Gestion de conversaciones de hasta 4.096 tokens totales entre prompt y generacion, con cache KV en dos fases (`prefill_128` y `decode`).
-- Personalizacion mediante adaptadores LoRA de rango 8 intercambiables en tiempo de ejecucion: sustituir el adaptador cambia el comportamiento sin recompilar el artefacto.
-- Ejecucion con adaptador deshabilitado (buffers a cero) como linea base reproducible, con verificacion mediante checksum del primer buffer de logits.
-- Inferencia hibrida NPU/CPU sobre Android arm64, con proyeccion de vocabulario en CPU.
-- Tokenizacion y plantilla de chat delegadas al tokenizador original de Gemma 4 E2B-it.
-- No disponible: tool calling, function calling, modo de pensamiento explicito, vision, audio, capacidades de agente o razonamiento multi-paso documentado.
+- Generacion de texto autoregresiva en ingles con el tokenizer y la plantilla de chat originales de Gemma 4 E2B-it.
+- Intercambio en caliente de adaptadores LoRA de rango 8 sin recompilar el artefacto `.litertlm`, mediante la carga de los buffers `a.raw` y `b.raw`.
+- Inferencia hibrida NPU/CPU, con la proyeccion de vocabulario delegada en CPU.
+- Soporte de dos firmas de grafo: `prefill_128` (prellenado por lotes de 128 tokens) y `decode` (decodificacion token a token).
+- Gestion de KV cache delegada en el runner de referencia de despacho directo.
+- Capacidad de comparar baseline, inferencia con adaptador y baseline restaurado en una sola ejecucion (`--compare`), lo que habilita validacion A/B de adaptadores.
+- Razonamiento, codigo, matematicas, tool calling, uso de agentes, vision y audio: no disponibles en la informacion proporcionada para este artefacto.
 
 ## Casos de uso
 
-- Personalizacion de asistente en movil por usuario: el mismo modelo compilado de 2,59 GB puede cambiar de adaptador (rango 8, 5,36 MB empaquetados) para ajustar estilo o dominio sin recompilar el grafo QNN; el coste de cambio es cargar dos buffers float32.
-- Prototipado de LoRA en dispositivo: el packer valida y convierte adaptadores PEFT estandar (`adapter_config.json` y `adapter_model.safetensors`) a buffers `a.raw`/`b.raw`, lo que permite entrenar en servidor y desplegar en un Galaxy S22 mediante el runner de despacho directo.
-- Pruebas de regresion de adaptadores: el runner `--compare` ejecuta linea base sin adaptador, con adaptador y linea base restaurada, comparando salidas y checksum de logits; util en pipelines de CI para verificar que un adaptador nuevo no degrada el modelo.
-- Aplicaciones de asistencia de texto en ingles con requisitos de privacidad: al ejecutarse integramente en NPU/CPU local con LiteRT-LM, los datos del usuario no salen del telefono, con un contexto de 4.096 tokens adecuado para tareas de resumen, redaccion o preguntas cortas.
-- Investigacion sobre adaptadores dinamicos en NPU: la interfaz de buffers reemplazables y la reparacion de descriptores INT8 sirven como referencia para portar LoRA runtime a otros backends QNN con puertos intercalados.
-- Evaluacion de cuantizacion QAT en hardware real: el factor de rebalanceo opcional del packer permite experimentos numericos contra el runtime cuantizado, midiendo el impacto de la escala LoRA sobre un modelo QAT movil.
-- Integracion en aplicaciones Android mediante Python arm64 nativo (por ejemplo Termux) con las librerias QNN 2.50.0 y LiteRT-LM 0.17.1.
+- Personalizacion de asistentes moviles sin recompilacion: en una aplicacion Android de idioma o dominio fijo, el desarrollador puede distribuir adaptadores LoRA de rango 8 (por ejemplo, para un sector vertical o un estilo de respuesta) y cargarlos en tiempo de ejecucion sobre el mismo `.litertlm` compilado para SM8450, evitando publicar un binario nuevo por cada personalizacion.
+- Experimentacion de adaptadores en dispositivo: el runner de referencia con `--compare` permite medir, en un Galaxy S22 fisico, el efecto de un adaptador frente a buffers a cero y verificar la restauracion del baseline mediante el checksum del primer logit, util para validar calidad antes de publicar un adaptador.
+- Pipelines de investigacion LoRA sobre modelos cuantizados: el packer acepta directorios PEFT con `adapter_config.json` y `adapter_model.safetensors` y valida las 100 formas de matriz, lo que lo convierte en una herramienta util para comprobar compatibilidad estructural de adaptadores entrenados con PEFT antes de desplegarlos en NPU.
+- Despliegue de bajo consumo en hardware movil existente: al ejecutar en la NPU Hexagon v69 con el backbone QAT y solo 5,36 MB de buffers de adaptador, el flujo es adecuado para dispositivos con bateria limitada donde no cabe un segundo modelo completo en memoria.
+- Evaluacion de A/B de dominios en produccion: la capacidad de alternar adaptadores sobre el mismo modelo permite servir dos variantes de respuesta (por ejemplo, tono formal frente a tono tecnico) compilando una sola vez el grafo y tardando solo la carga de 5,36 MB de buferes.
+- Formacion tecnica en compilacion para NPU: la reparacion documentada de descriptores INT8 intercalados con KV cache y el desglose de firmas de grafo sirven como caso de estudio reproducible para ingenieros que integren LiteRT-LM con QNN 2.50.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La validacion documentada es funcional, no de calidad: pruebas en un Galaxy S22 fisico mostraron salida distinta con el adaptador activo y restauracion de la linea base al desactivarlo; el artefacto publicado coincide en checksum con el modelo probado en dispositivo; y la validacion estatica confirmo los 49 descriptores de tensor reparados y la preservacion de los contextos QNN compilados.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion descrita es cualitativa y de ejecucion en dispositivo: pruebas en un Galaxy S22 fisico que produjeron salida distinta con el adaptador activo y restauraron el baseline al desactivarlo, coincidencia de checksum entre el artefacto publicado y el probado en dispositivo, y validacion estatica de los 49 descriptores de tensor reparados con preservacion de los contextos QNN compilados.
 
 ## Requisitos de hardware
 
-- VRAM o memoria estimada: no disponible como cifra de inferencia; el artefacto serializado ocupa 2,41 GiB (2,59 GB) y los adaptadores anaden 5,36 MB de buffers float32, mas el estado del runtime LiteRT-LM y la cache KV.
-- GPU o acelerador recomendado: NPU Hexagon v69 de Qualcomm Snapdragon 8 Gen 1 (SM8450); dispositivo de referencia Samsung Galaxy S22.
-- Compatibilidad con GPU de consumo: no estaba en el alcance del proyecto; el artefacto `.litertlm` esta compilado para QNN 2.50.0, por lo que no es portable a A100, H100, RTX 4090 ni otros aceleradores sin recompilacion.
-- Opciones de despliegue: LiteRT-LM 0.17.1 con librerias QNN 2.50.0 en Android arm64, mediante el runner de despacho directo incluido en `runtime/` y el script `runtime/run.sh`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Entorno: Python arm64 nativo en Android (por ejemplo Termux) con una raiz de runtime que contenga las librerias QNN y LiteRT de distribuciones autorizadas.
-- Latencia y throughput: no disponibles; no se publican numeros de tokens por segundo ni tiempos de prefill.
+- Plataforma objetivo: Samsung Galaxy S22 con Snapdragon 8 Gen 1 (SM8450) y Hexagon v69, con LiteRT-LM 0.17.1, QNN 2.50.0 y Python nativo arm64 de Android (por ejemplo, Termux).
+- Almacenamiento: 2,59 GB para el `.litertlm` y 5,36 MB adicionales por adaptador empaquetado.
+- Memoria: no disponible la cifra exacta de VRAM/RAM requerida; el diseno híbrido coloca la proyeccion de vocabulario en CPU y el resto en NPU, por lo que la compilacion esta pensada para el presupuesto de memoria de un movil de gama alta.
+- GPU de escritorio: no aplicable en la informacion disponible; el artefacto es especifico de SM8450/Hexagon v69 y no se documenta ejecucion en A100, H100 ni RTX 4090.
+- Opciones de despliegue: LiteRT-LM con el runner de despacho directo incluido en `runtime/`; no se describe soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este artefacto (SM8450 Dynamic LoRA) | Bundle QAT de referencia SM8450 | Gemma 4 E2B-it mobile QAT (Transformers) |
-|---|---|---|---|
-| Naturaleza | Artefacto `.litertlm` compilado con LoRA dinamica | Bundle `.litertlm` QAT para SM8450 | Modelo base en formato Transformers |
-| Tamano | 2,59 GB (2,41 GiB) | 2,97 GB | No disponible |
-| Contexto | 4.096 tokens | No disponible | No disponible |
-| Adaptadores | LoRA rango 8 intercambiables en runtime (50 pares) | No disponible | Adaptadores PEFT estandar |
-| Hardware objetivo | NPU Hexagon v69, SM8450 | NPU Hexagon v69, SM8450 | CPU o GPU con PyTorch/JAX |
-| Licencia | apache-2.0 | No disponible | No disponible |
-| Disponibilidad | Repositorio de 2,6 GB, 0 descargas, 0 likes | Referencia comunitaria citada por el autor | Repositorio de Google en Hugging Face |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
+|---|---|---|---|---|---|
+| Gemma-4-E2B-it-QAT-SM8450-Dynamic-LoRA (este) | No disponible | 4.096 tokens | `.litertlm`, SM8450 / Hexagon v69 | Apache-2.0 | LoRA dinamico en NPU, 2,59 GB |
+| google/gemma-4-E2B-it-qat-mobile-transformers (base) | No disponible | No disponible en la informacion | Transformers / mobile QAT | No disponible en la informacion | Modelo base sin interfaz de adaptador dinamico |
+| Bundle de referencia QAT para SM8450 de la comunidad | No disponible | No disponible | QAT compilado para SM8450 | No disponible en la informacion | 2,97 GB, un 13 % mayor que este artefacto |
 
-La idea diferenciadora frente al bundle de referencia es el ahorro de tamano (aproximadamente 13 %) y la capacidad de cambiar de adaptador sin recompilar; frente al modelo base en Transformers, el artefacto pierde portabilidad pero gana ejecucion en la NPU del telefono.
+No se han identificado en la informacion proporcionada otros modelos comparables con las mismas caracteristicas de adaptador LoRA dinamico sobre NPU movil.
 
 ## Limitaciones y advertencias
 
-- Solo texto y solo en ingles segun la metadata y la model card; no se declara soporte multilingue.
-- Capacidad de contexto limitada a 4.096 tokens totales entre prompt y generacion, inferior a la de modelos de servidor; las entradas largas deben truncarse o resumirse.
-- Riesgo de alucinacion heredado del modelo base: no se publican evaluaciones de fidelidad, tasas de alucinacion ni benchmarks de calidad.
-- No hay datos sobre sesgos del backbone en esta ficha; deben evaluarse contra la documentacion de Gemma 4 E2B-it.
-- Licencia Apache 2.0 declarada en el repositorio del adaptador, pero el uso en produccion debe atenerse tambien a los terminos del modelo base de Google, que no se transcriben en la informacion disponible.
-- Portabilidad muy restringida: el artefacto depende de LiteRT-LM 0.17.1, QNN 2.50.0, el commit exacto de LiteRT y la NPU Hexagon v69; no funciona en otros SoC sin recompilacion.
-- Los adaptadores deben cumplir estrictamente rango 8, alpha 16 y los nombres y formas esperados (Q en capas 0-34 y V en capas 0-14 con las variantes por indice de capa modulo 5); un adaptador fuera de esas formas sera rechazado por el packer.
-- El flujo recomendado incluye tokenizar en un entorno con Transformers antes de ejecutar en el dispositivo, lo que anade un paso fuera del telefono.
-- El proyecto tiene cero descargas y cero likes y fue publicado el mismo dia de la consulta: no hay evidencia de uso en produccion por terceros ni de mantenimiento continuado.
-- Los datos de rendimiento en dispositivo se limitan a pruebas cualitativas en un Galaxy S22; no hay medidas de latencia o throughput.
+- El artefacto esta compilado para SM8450 / Hexagon v69 con QNN 2.50.0 y LiteRT-LM 0.17.1; otros SoC o versiones de runtime no estan soportados segun la documentacion del autor.
+- Solo ingles (`en`) como idioma declarado.
+- Capacidad de contexto de referencia limitada a 4.096 tokens totales entre prompt y generacion.
+- La interfaz de adaptador es rigida: rango 8, alpha 16, exactamente 50 pares de proyeccion, query en capas 0-34 y value en capas 0-14, con formas de matriz fijadas y dependientes del indice de capa modulo 5.
+- El packer aplica la escala alpha/r una sola vez sobre B; un adaptador mal empaquetado puede degradar la salida sin aviso, ya que la validacion es estructural (formas y nombres), no de calidad.
+- La proyeccion de vocabulario se ejecuta en CPU, lo que puede limitar la tasa de generacion frente a una ejecucion totalmente en NPU.
+- El modelo puede alucinar; no se han publicado evaluaciones de sesgo, seguridad ni robustez para este artefacto.
+- El proyecto se describe como ingenieria independiente y se distribuye con licencia Apache-2.0 sobre un trabajo derivado de un modelo base de Google; el autor no publica garantias de soporte ni mantenimiento.
+- Cuando los buffers del adaptador se dejan a cero, la inferencia debe reproducir el baseline; cualquier discrepancia indica un problema de empaquetado o de integracion del wrapper QNN.
 
 ## Enlaces
 
-- [Hugging Face: shaunkahler/Gemma-4-E2B-it-QAT-SM8450-Dynamic-LoRA](https://huggingface.co/shaunkahler/Gemma-4-E2B-it-QAT-SM8450-Dynamic-LoRA)
-- [Modelo base: google/gemma-4-E2B-it-qat-mobile-transformers](https://huggingface.co/google/gemma-4-E2B-it-qat-mobile-transformers)
+- Modelo en Hugging Face: https://huggingface.co/shaunkahler/Gemma-4-E2B-it-QAT-SM8450-Dynamic-LoRA
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it-qat-mobile-transformers
+- Revision del tokenizer del modelo base: `dd693ff40353f057ca5f07e945ad867f4afbf2ec` (https://huggingface.co/google/gemma-4-E2B-it-qat-mobile-transformers/tree/dd693ff40353f057ca5f07e945ad867f4afbf2ec)
+- Commit de LiteRT fijado por LiteRT-LM 0.17.1: `9fe5be45564c868408e6514c8aabb83e211a0911`

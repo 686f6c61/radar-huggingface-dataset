@@ -2,110 +2,111 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-GGUF es una cuantización en formato GGUF del modelo Muse-Glimmer-1.5-30B de Meta, publicada por el usuario tunedtensor. El repositorio ofrece el archivo Q4_K_M (16,94 GB) listo para usar en llama.cpp, incluyendo tokenizador y plantilla de chat embebidos, de modo que no es necesario descargar los pesos BF16 originales (55,71 GB) ni herramientas adicionales de conversión. El modelo base tiene 27.854.794.240 parámetros (aproximadamente 27,9 mil millones) y está pensado para generación de texto conversacional.
+Muse-Glimmer-1.5-30B-GGUF es una cuantizacion en formato GGUF del modelo Muse Glimmer 1.5 30B de meta-models, publicada por tunedtensor el 26 de diciembre de 2026. Se distribuye como un unico fichero de 16,9 GB en cuantizacion Q4_K_M que incluye tokenizers y plantilla de chat, pensado para ejecutar chat de texto en local con llama.cpp sin necesidad de descargar los pesos BF16 originales de aproximadamente 55 GB de almacenamiento derivado de los cuantizados.
 
-La relevancia de esta ficha radica en que documenta de forma empírica el compromiso entre tamaño y calidad: el autor midió el impacto de la cuantización Q4_K_M frente al BF16 original en tareas de opción múltiple, GSM8K, CRUXEval-O, BFCL v3 e IFEval, además de publicar mediciones detalladas de memoria de caché KV en una NVIDIA DGX Spark. Esto permite a desarrolladores e investigadores estimar requisitos de VRAM y degradación de calidad antes de desplegar el modelo en local.
+El modelo base es un transformer de 27.854.794.240 parametros (etiquetado comercialmente como 30B) con arquitectura de 53 capas segun los datos de offload reportados por el autor. La ficha se centra en el artefacto cuantizado: el autor documenta con detalle el uso de memoria de la cache KV, el rendimiento medido en un DGX Spark GB10 y el impacto de la cuantizacion sobre instrucciones estrictas, lo que resulta de interes para quien despliega modelos de este tamano en hardware limitado.
 
-La licencia es Apache 2.0 según los metadatos del repositorio, y el modelo está etiquetado para su uso con llama.cpp y endpoints compatibles.
+Su relevancia practica reside en que reduce los pesos aproximadamente un 70% respecto a BF16 y hace viable la inferencia con todos los pesos en GPU en equipos de 128 GB de memoria unificada, a unos 11,4-11,5 tokens/s de decodificacion, aunque con degradacion medible en tareas de seguimiento de instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, inferido por el uso de llama.cpp y la existencia de 53 capas) |
-| Parametros totales | 27.854.794.240 (aproximadamente 27,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el autor prueba configuraciones de hasta 262.144 tokens de caché KV, pero no confirma el contexto máximo nativo del modelo |
-| Tipos de cuantizacion | Q4_K_M (único archivo publicado en este repo) |
+| Arquitectura | Transformer denso, 53 capas (segun offload documentado) |
+| Parametros totales | 27.854.794.240 |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
+| Longitud de contexto | 4096 en los ejemplos por defecto; el autor documenta configuraciones probadas de 32.768, 131.072 y 262.144 tokens; maxima nativa no disponible |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en el repo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible corresponde a la cuantización, no al entrenamiento del modelo base. El modelo original Muse-Glimmer-1.5-30B fue desarrollado por Meta y sus pesos BF16 ocupan 55,71 GB. La cuantización Q4_K_M se generó directamente desde el checkpoint BF16 fijado (commit 4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa) usando TT 0.38.0 y llama.cpp (commit 84e908c). Q4_K_M mezcla precisiones entre tensores; no se entrenó un modelo más pequeño ni se aplicó destilación.
+Se trata de una cuantizacion Q4_K_M generada directamente desde el checkpoint BF16 fijado de meta-models/Muse-Glimmer-1.5-30B con la herramienta TT 0.38.0 y llama.cpp (commit 84e908c). El modelo base es un transformer denso de 27.854.794.240 parametros distribuido en 53 capas; el autor no documenta detalles de dataset de entrenamiento, tokens vistos ni tecnicas de alineamiento (RLHF/DPO) en la informacion disponible. El modelo base declara arquitectura de tipo conversacional y usa un esquema de chat con canales: plantilla embebida con mensajes de system, user y assistant, ajuste de razonamiento bajo de Meta y canal de respuesta directa; la plantilla omitida en esta copia no incluye herramientas (tools) ni fecha actual, y no hay entrada de vision.
 
-El archivo GGUF resultante es aproximadamente un 70% más pequeño que los pesos BF16 de texto. La model card menciona que el modelo tiene 53 capas, dato coherente con el offload completo observado en la DGX Spark. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO.
+El proceso de cuantizacion no es neutral: el autor evalua el efecto sobre IFEval con 128 prompts estrictos de seguimiento de instrucciones, donde BF16 pasa 98 y Q4_K_M pasa 97, pero con 15 cambios de veredicto (8 de pass a fail y 7 de fail a pass). Adicionalmente, el build de llama.cpp emite una advertencia al cargar sobre el token de fin de turno (end-of-turn), lo que exige verificar los limites de turno en conversaciones multi-turno.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat embebida que soporta mensajes de sistema, usuario y asistente.
-- Modo de razonamiento bajo de Meta ("low reasoning setting") y canal de respuesta directa, según la plantilla incluida.
-- Evaluado en tareas de razonamiento de opción múltiple (ARC-Challenge, WinoGrande, HellaSwag, MMLU), matemáticas (GSM8K), ejecución de código (CRUXEval-O), llamada a funciones (BFCL v3 simple) e instrucciones estrictas (IFEval).
-- Soporte de tool calling limitado: la plantilla embebida omite herramientas y fecha actual, aunque el modelo base muestra capacidad en BFCL v3 simple (114/128 en BF16 y Q4_K_M).
-- Capacidades multilingües: no disponible.
-- Visión: no soportada en esta build ("This build has no vision input").
-- No se mencionan capacidades de audio ni de agentes multi-paso más allá de la evaluación de una única llamada JSON propuesta en BFCL.
+- Generacion de texto conversacional multi-turno en formato chat, con soporte de mensajes de system, user y assistant.
+- Ajuste de razonamiento bajo y canal de respuesta directa (segun la plantilla embebida de Meta).
+- Seguimiento de instrucciones: 97/128 aciertos en IFEval con Q4_K_M, frente a 98/128 en BF16.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Tool calling / function calling: no disponible; la plantilla embebida omite herramientas.
+- Capacidades de agente y razonamiento multi-paso: no documentadas en la informacion disponible.
+- Vision, audio u otras modalidades: no; el build no incluye entrada de vision.
+- Generacion con longitud fija y control de contexto verificada mediante scripts de benchmark del autor.
 
 ## Casos de uso
 
-- Chat local en llama.cpp: el archivo Q4_K_M de 16,94 GB permite ejecutar conversaciones de texto en local con una sola descarga, sin necesidad de convertir pesos BF16. Adecuado para entornos con GPU de 16 GB o superiores con offload parcial, o con memoria unificada como la DGX Spark.
-- Asistente conversacional con contexto moderado: con 4.096 tokens de contexto la caché KV en Q8_0 ocupa solo 79 MiB, lo que permite desplegar el modelo en configuraciones de memoria ajustadas para chats cortos.
-- Procesamiento de documentos largos: la tabla de caché KV del autor muestra que con 131.072 tokens y cuantización Q8_0/Q8_0 la caché ocupa 936 MiB, lo que hace viable el análisis de documentos extensos si el modelo base soporta ese contexto.
-- Evaluación de calidad tras cuantización: investigadores pueden reproducir los benchmarks publicados (IFEval, MMLU, GSM8K) para medir la degradación introducida por Q4_K_M frente a BF16 antes de adoptar el modelo en producción.
-- Generación de código y ejecución simbólica: con 78/128 en CRUXEval-O en Q4_K_M, el modelo es utilizable para tareas de predicción de salidas de código, aunque con pérdida frente a BF16 (82/128).
-- Razonamiento matemático: GSM8K con 123/128 tanto en BF16 como en Q4_K_M indica que la cuantización no degrada el rendimiento en esta tarea, por lo que es adecuado para resolución de problemas matemáticos de nivel escolar.
-- Propuesta de llamadas a funciones: aunque la plantilla embebida omite herramientas, el modelo base obtiene 114/128 en BFCL v3 simple, por lo que puede integrarse en pipelines que requieran generar JSON de llamada a función si se ajusta la plantilla.
+- Chat local en estaciones de trabajo: despliegue con `llama-cli` o `llama-server` sobre un unico fichero GGUF de 16,9 GB, con contexto de 4.096 tokens por defecto; adecuado por simplicidad operativa y ausencia de dependencias de red.
+- Asistente de documentacion interna con contextos largos: el autor mide configuraciones de 32.768 a 131.072 tokens con cache KV cuantizada (Q8_0/Q8_0 reduce la cache a 936 MiB en 131.072 frente a 1.762 MiB en F16); util para resumir y consultar repositorios extensos sin salir de un equipo con memoria unificada.
+- Inferencia en DGX Spark o equipos de memoria unificada de 128 GB: con offload completo de las 53 capas el buffer CUDA consume 15.417 MiB, dejando margen para cache y buffers; el perfil encaja en prototipado con hardware de un solo nodo.
+- Evaluacion comparativa de calidad post-cuantizacion: el repo incluye `benchmark.json` y scripts (`gguf_speed.py`) para medir el impacto de Q4_K_M frente a BF16 en formatos de salida criticos para la aplicacion.
+- Servicio HTTP local con `llama-server`: comandos documentados con `-ngl 99`, flash attention (`-fa on`) y cuantizacion de cache KV, apto para integrar en herramientas internas mediante API compatible con endpoints.
+- Procesos batch de generacion de texto con longitud de salida controlada: el autor mide con 523 tokens de entrada y 128 de salida por peticion, lo que permite estimar costes en pipelines offline.
+- Validacion de turnos en chat multi-turno: dado el aviso sobre el token de fin de turno, se puede usar para pruebas de regresion en el mantenimiento de la plantilla y los limites de turno antes de llevar el modelo a produccion.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados comparativos entre BF16 (Transformers) y Q4_K_M GGUF (llama.cpp) medidos en la misma NVIDIA DGX Spark:
+| Metrica | Valor |
+|---|---|
+| IFEval (128 prompts, BF16) | 98/128 |
+| IFEval (128 prompts, Q4_K_M) | 97/128 |
+| Cambios pass→fail / fail→pass | 8 / 7 |
+| Decode tokens/s a 4.096 tokens (GB10, 1 slot) | 11,52 |
+| Decode tokens/s a 32.768 tokens | 11,38 |
+| Decode tokens/s a 131.072 tokens | 11,40 |
+| Buffer CUDA subtotal a 4.096 tokens | 15.741,84 MiB |
+| Buffer CUDA subtotal a 32.768 tokens | 16.133,84 MiB |
+| Buffer CUDA subtotal a 131.072 tokens | 17.477,84 MiB |
+| Cache KV F16/F16 a 4.096 / 32.768 / 131.072 / 262.144 | 150 / 514 / 1.762 / 3.426 MiB |
+| Cache KV Q8_0/Q8_0 a 4.096 / 32.768 / 131.072 / 262.144 | 79 / 273 / 936 / 1.820 MiB |
+| Cache KV Q4_0/Q4_0 a 4.096 / 32.768 / 131.072 / 262.144 | 42 / 144 / 495 / 963 MiB |
 
-| Tarea | BF16 | Q4_K_M GGUF | Solo BF16 | Solo GGUF |
-|---|---:|---:|---:|---:|
-| ARC-Challenge | 473 / 500 | 471 / 500 | 4 | 2 |
-| WinoGrande | 380 / 500 | 372 / 500 | 19 | 11 |
-| HellaSwag | 458 / 500 | 448 / 500 | 11 | 1 |
-| MMLU | 405 / 500 | 400 / 500 | 14 | 9 |
-| Opción múltiple (total) | 1.716 / 2.000 (85,80%) | 1.691 / 2.000 (84,55%) | 48 | 23 |
-| GSM8K | 123 / 128 | 123 / 128 | 0 | 0 |
-| CRUXEval-O | 82 / 128 | 78 / 128 | 5 | 1 |
-| BFCL v3 simple | 114 / 128 | 114 / 128 | 0 | 0 |
-| IFEval strict | 98 / 128 | 97 / 128 | 8 | 7 |
-| Respuestas generadas (total) | 417 / 512 (81,45%) | 412 / 512 (80,47%) | 13 | 8 |
-
-Metodología: opción múltiple con dos muestras disjuntas de 250 ítems por tarea (semillas 42 y 2026), eligiendo la etiqueta de mayor puntuación. Generación con 128 prompts por tarea, decodificación greedy y límites de 320 tokens para GSM8K, 128 para CRUXEval-O y BFCL, y 1.024 para IFEval. BFCL mide el contenido de una única llamada JSON propuesta, sin ejecutar herramientas. Contando como fallo las respuestas que alcanzaron el límite de tokens, BF16 obtiene 415/512 y GGUF 408/512.
+Mediciones realizadas en una NVIDIA DGX Spark GB10 con llama.cpp commits 84e908c y 539e713, un slot, offload completo, flash attention y KV en F16 para el test de velocidad. No se han publicado resultados de benchmarks como MMLU, HumanEval o GSM8K en la informacion disponible. El autor advierte que las pruebas de velocidad no evalúan calidad de respuesta, latencia de extremo a extremo ni rendimiento a contexto completo.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: con offload completo de las 53 capas, el buffer CUDA del modelo ocupó 15.417 MiB en una DGX Spark de 128 GB. Una GPU de 12 GB requeriría offload parcial. El autor no ha verificado una GPU de escritorio de 16 GB.
-- GPU recomendadas: NVIDIA DGX Spark GB10 (medido). No se dispone de mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: el archivo Q4_K_M pesa 16,94 GB, por lo que no cabe en GPU de 16 GB sin offload parcial; en GPUs de 24 GB (RTX 4090, RTX 3090) debería caber con margen para contexto y buffers, aunque no está verificado por el autor.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server) con soporte de Muse Glimmer; endpoints compatibles.
-- Memoria de caché KV (solo caché, en MiB, con pesos Q4_K_M y un slot):
-
-| Tokens configurados | F16/F16 | Q8_0/Q8_0 | Q8_0/Q4_0 | Q4_0/Q4_0 |
-|---:|---:|---:|---:|---:|
-| 4.096 | 150 | 79 | 61 | 42 |
-| 32.768 | 514 | 273 | 209 | 144 |
-| 131.072 | 1.762 | 936 | 716 | 495 |
-| 262.144 | 3.426 | 1.820 | 1.392 | 963 |
-
-- Latencia y throughput: no disponibles. Las mediciones se hicieron generando ocho tokens desde un prompt corto en 16 configuraciones distintas; no se midió throughput ni latencia en producción.
+- VRAM estimada: buffer CUDA de 15.417 MiB solo con pesos a completos offload en Q4_K_M; subtotal de 15.742 a 17.478 MiB segun contexto configurado, sin contar asignaciones de host, drivers y runtime.
+- Con 12 GB de GPU es necesario offload parcial en esta configuracion, segun el autor.
+- No verificado en GPU de escritorio de 16 GB.
+- Recomendado para equipos de memoria unificada de 128 GB como DGX Spark GB10, unico entorno con datos medidos.
+- Despliegue: llama.cpp con soporte de Muse Glimmer; el repo publica `gguf_speed.py` y comandos de `llama-cli` y `llama-server`. No se documentan configuraciones para vLLM, Ollama, TGI ni otros motores.
+- Rendimiento medido: 11,52 tokens/s a 4.096 tokens, 11,38 a 32.768 y 11,40 a 131.072 con 523 tokens de entrada y 128 de salida.
+- Para contextos largos conviene cuantizar KV: de F16 a Q8_0 en 131.072 tokens ahorra 826 MiB de cache.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de otros modelos en la información proporcionada, por lo que no es posible construir una comparativa cuantitativa. Como referencia cualitativa, el propio modelo base BF16 (55,71 GB) constituye la alternativa de mayor calidad, con una diferencia de 1 punto porcentual en opción múltiple (85,80% frente a 84,55%) y 0,98 puntos en respuestas generadas (81,45% frente a 80,47%). No se conocen en la información disponible otros modelos de tamaño comparable (27,9B) con los que comparar parámetros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| tunedtensor/Muse-Glimmer-1.5-30B-GGUF | 27.854.794.240 | Hasta 262.144 probados con KV cuantizada | Apache 2.0 | GGUF Q4_K_M | Repo publico, 886 descargas |
+| meta-models/Muse-Glimmer-1.5-30B | 27.854.794.240 | no disponible | Apache 2.0 | BF16 | Checkpoint oficial fijado |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa se limita al modelo base y su cuantizacion; no se dispone de datos sobre alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q4_K_M introduce cambios en las respuestas: en IFEval strict, 8 prompts pasaron de aprobado a suspenso y 7 al contrario, con un resultado neto de 98 a 97 sobre 128. Cualquier formato de salida crítico debe validarse tras cuantizar.
-- La plantilla de chat embebida omite herramientas y fecha actual, y esta build no soporta entrada de visión.
-- El autor advierte de un aviso de llama.cpp sobre el token de fin de turno al arrancar; conviene comprobar los límites de turno en conversaciones multi-turno.
-- No se ha verificado el funcionamiento en GPU de escritorio de 16 GB; las mediciones son en DGX Spark con memoria compartida y no garantizan el ajuste en GPU discreta.
-- Los benchmarks se basan en muestras fijas y no establecen inteligencia general, calidad en contexto largo ni rendimiento en otro hardware.
-- Los datos de idiomas soportados no están disponibles, por lo que no se puede garantizar un rendimiento multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base de Meta mantenga la misma licencia en su repositorio original.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de veracidad; el modelo muestra debilidad relativa en WinoGrande (372/500 en Q4_K_M), lo que sugiere limitaciones en razonamiento de sentido común.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- Cuantizacion con cambios de comportamiento: 15 de 128 prompts de IFEval cambian de veredicto frente a BF16; hay que probar cualquier formato de salida critico antes de desplegar.
+- El build de llama.cpp emite una advertencia sobre el token de fin de turno; revisar los limites de turno en conversaciones multi-turno.
+- La plantilla embebida omite herramientas (tools) y la fecha actual; no hay soporte de function calling en este artefacto.
+- Sin entrada de vision en este build.
+- Contexto: las pruebas del autor usan 523 tokens de entrada; no se ha verificado calidad ni velocidad a contexto completo.
+- No se ha verificado el uso en GPU discretas de 16 GB; una GPU de 12 GB requiere offload parcial.
+- Las cifras de memoria son subtotales CUDA y no picos reales; hay que presupuestar aparte buffers de trabajo, drivers, asignaciones de host y otras aplicaciones. En DGX Spark la memoria es compartida.
+- Riesgo de alucinacion, sesgos y cobertura idiomatica no documentados en la informacion disponible.
+- Licencia Apache 2.0: uso comercial permitido por la licencia, pero el repositorio no documenta clausulas adicionales de Meta sobre el modelo base.
+- No disponible informacion sobre el dataset de entrenamiento ni sobre el proceso de alineamiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/tunedtensor/Muse-Glimmer-1.5-30B-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Checkpoint BF16 fijado: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
+- Modelo base en Hugging Face: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Checkpoint BF16 fijado: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b405
+- Revision de pesos del GGUF: https://huggingface.co/tunedtensor/Muse-Glimmer-1.5-30B-GGUF/tree/d7ec6b8b397b9532e13d8afbafb83ca491f656f7
 - Herramienta TT 0.38.0: https://github.com/tunedtensor/TT/releases/tag/v0.38.0
-- llama.cpp (commit usado): https://github.com/ggml-org/llama.cpp/tree/84e908c625fb60992b4cdef8180fb12fa9b4c4bf
-- Archivo GGUF: https://huggingface.co/tunedtensor/Muse-Glimmer-1.5-30B-GGUF/blob/main/Muse-Glimmer-1.5-30B-Q4_K_M.gguf
-- Mediciones de caché KV (CSV): https://huggingface.co/tunedtensor/Muse-Glimmer-1.5-30B-GGUF/blob/main/cache.csv
-- Resultados de benchmarks (JSON): https://huggingface.co/tunedtensor/Muse-Glimmer-1.5-30B-GGUF/blob/main/benchmark.json
+- llama.cpp (commit 84e908c): https://github.com/ggml-org/llama.cpp/commit/84e908c625fb60992b4cdef8180fb12fa9b4c4bf
+- llama.cpp (commit 539e713): https://github.com/ggml-org/llama.cpp/tree/539e713d69f5551e4babf0959c5745b798f59366
+- Resultados IFEval y ficheros auxiliares: `./benchmark.json`, `./cache.csv`, `./speed-gb10.csv` y `./gguf_speed.py` en el repositorio

@@ -5,7 +5,7 @@
   "author": "AXERA-TECH",
   "url": "https://huggingface.co/AXERA-TECH/Qwen3.8-Flash-Next-AX8860-llama.cpp",
   "created_at": "2026-12-09T02:23:04.000Z",
-  "updated_at": "2026-12-27T22:01:49.000Z",
+  "updated_at": "2027-01-01T11:32:16.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 3733,
+  "downloads_30d": 3738,
   "trending_score": 0,
   "parameters": 179551100544,
   "parameters_human": "179.55B",

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "EMS-Map/AffordanceFormer",
+  "slug": "ems-map-affordanceformer",
+  "author": "EMS-Map",
+  "url": "https://huggingface.co/EMS-Map/AffordanceFormer",
+  "created_at": "2027-01-02T03:44:31.000Z",
+  "updated_at": "2027-01-02T03:53:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "3d-scene-understanding",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10223622,
+  "parameters_human": "10.2M",
+  "storage_bytes": 40940000,
+  "storage_human": "41 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

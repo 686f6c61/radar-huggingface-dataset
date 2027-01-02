@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "leafiy/mia2-disfluency-bert",
+  "slug": "leafiy-mia2-disfluency-bert",
+  "author": "leafiy",
+  "url": "https://huggingface.co/leafiy/mia2-disfluency-bert",
+  "created_at": "2027-01-01T23:20:59.000Z",
+  "updated_at": "2027-01-01T23:35:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "pytorch",
+    "chinese",
+    "disfluency-detection",
+    "speech-transcript-cleaning",
+    "token-classification",
+    "zh",
+    "base_model:hfl/chinese-roberta-wwm-ext",
+    "base_model:finetune:hfl/chinese-roberta-wwm-ext",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 101677825,
+  "parameters_human": "101.7M",
+  "storage_bytes": 406736276,
+  "storage_human": "407 MB",
+  "context_length": null,
+  "base_model": "hfl/chinese-roberta-wwm-ext",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

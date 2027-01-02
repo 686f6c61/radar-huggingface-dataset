@@ -2,94 +2,110 @@
 
 ## Resumen
 
-`Kawlyn/qwen3-14b-dflash2-q4_k_m-loom` es un paquete compilado para HRX Loom `v0.3.0` que combina el modelo denso Qwen3-14B (cuantizado en `Q4_K_M` GGUF) con un drafter de decodificacion especulativa DFlash2 de profundidad 3, pensado para GPUs AMD de consumo de las arquitecturas RDNA3 y RDNA4. Lo publica el usuario Kawlyn como bundle listo para `lemonade` / `loom-serve`, con kernels ajustados para `gfx1201` y `gfx1103`.
+Kawlyn/qwen3-14b-dflash2-q4_k_m-loom es un paquete compilado de HRX Loom v0.3.0 que combina los pesos cuantizados Q4_K_M de Qwen3-14B con un modelo borrador DFlash2 para decodificación especulativa de profundidad 3. Lo publica el usuario Kawlyn sobre el modelo base Qwen/Qwen3-14B de Alibaba y esta orientado a GPU AMD de consumo de las generaciones RDNA3 y RDNA4, con verificación en RX 9070 XT (16 GB), Legion Go Z1 Extreme y Radeon 780M.
 
-El objetivo del paquete es acelerar la inferencia del modelo base mediante decodificacion especulativa verificada en hardware AMD no soportado habitualmente por los stacks CUDA de referencia, manteniendo la licencia Apache 2.0 del modelo original. El repo ocupa 10.1 GB e incluye tanto los pesos del modelo base `Qwen3-14B-Q4_K_M` (9.40 GB) como el drafter `Qwen3-14B-DFlash2-GGUF` en `Q4_K_M`, reservando 5.6 GiB de workspace adicional para la verificacion especulativa.
+El paquete resuelve la baja velocidad de decodificación autoregresiva de un modelo denso de 14B en hardware gráfico de consumo mediante decodificación especulativa: el borrador DFlash2 propone varios tokens por paso y el modelo base los verifica en paralelo. Según la model card, en RX 9070 XT se alcanzan 115,3 tok/s en código frente a 62,8 tok/s del modelo denso sin borrador (1,84x). El repositorio ocupa 10,1 GB e incluye tanto los pesos base como los del borrador.
 
-Es relevante ahora por su enfoque en hardware RDNA3/RDNA4 asequible (RX 9070 XT, Legion Go Z1 Extreme, Radeon 780M), donde el autor reporta entre 1.75x y 2.08x de mejora en velocidad respecto a la inferencia densa sin especulacion, con una ventana de conversacion limitada a 4096 tokens por las restricciones de VRAM del build.
+No se trata de un modelo nuevo: es una distribución de inferencia optimizada y empaquetada para el runtime hrx-loom (compatible con lemonade-serve), con un parche para kernels en gfx1103. Su relevancia es práctica para quien despliega Qwen3-14B en GPU AMD sin soporte nativo de decodificación especulativa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3: L=40, H=5120, heads=40/8) + drafter especulativo DFlash2 `d=3` |
-| Parametros totales | 1.875.055.872 (metadatos del Hub); 14B nominales del modelo base |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 4.096 tokens en el preset `chat` del build por defecto (15.92 GiB) |
-| Tipos de cuantizacion | GGUF `Q4_K_M` (modelo base y drafter) |
-| Idiomas soportados | no disponibles (heredados del modelo base Qwen3-14B) |
+| Arquitectura | Transformer denso (Qwen3-14B: L=40, H=5120, 40 cabezas / 8 KV) más borrador DFlash2 de profundidad 3 |
+| Parámetros totales | 1.875.055.872 (metadatos del Hub); 14B nominales para el modelo base |
+| Parámetros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 4.096 tokens en el preset `chat` del build de 15,92 GiB; contexto máximo del modelo base no especificado en la información disponible |
+| Tipos de cuantización | Q4_K_M (base y borrador), runtime en FP16 (Loom FP16) |
+| Idiomas soportados | no disponibles en los metadatos del repositorio |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, empaquetado como bundle HRX Loom (`loom-serve`) |
+| Formato de pesos | GGUF (bundle hrx-loom; integra Qwen3-14B-Q4_K_M.gguf y qwen3-14b-dflash2-Q4_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-14B en configuracion densa: 40 capas, dimension oculta 5120, 40 cabezas de atencion con 8 cabezas KV (GQA). Sobre el se anade un drafter DFlash2 de profundidad 3 (`oneiron-dev/Qwen3-14B-DFlash2-GGUF`, tambien en `Q4_K_M`) que genera borradores de tokens que el modelo principal verifica en paralelo, reduciendo el coste por token generado en tarjetas donde el ancho de banda de memoria es el cuello de botella.
+El componente principal es Qwen3-14B, un transformer denso de 40 capas, dimensión oculta 5120 y 40 cabezas de atención con 8 cabezas KV, cuantizado a Q4_K_M. El segundo componente es un borrador DFlash2 de profundidad 3 (drafter) proporcionado por oneiron-dev/Qwen3-14B-DFlash2-GGUF, también en Q4_K_M, que se emplea en decodificación especulativa: propone hasta tres tokens por paso y Qwen3-14B los valida en una sola pasada, reduciendo el número de evaluaciones del modelo grande.
 
-El bundle incluye un parche para RDNA3 (`gfx1103`) en `program/llm.loom` que redirige los lanzamientos de `t16_q8_r32` con `k=17408` (que usaban 207 VGPRs y provocaban el fallo `AMDGPU/052`) a los kernels `t8_q8` existentes, eliminando las dos definiciones no usadas. No se dispone de informacion sobre el dataset de entrenamiento, uso de RLHF/DPO o datos de entrenamiento del modelo base en la informacion proporcionada.
+El bundle no aporta detalles de entrenamiento propios (datos, número de tokens, fases de RLHF/DPO, composición del dataset): esos datos corresponden a Qwen3-14B y no están en la información proporcionada. La innovación técnica relevante está en el runtime: HRX Loom v0.3.0 con soporte de decodificación especulativa, y un parche para RDNA3 (gfx1103) que redirige los lanzamientos matvec `k=17408 t16_q8_r32` (AMDGPU/052, 207 VGPRs) a kernels `t8_q8` y elimina dos definiciones `t16_q8_r32` sin uso en `program/llm.loom`, igual que el commit 1bdef83 de Qwen3-14B stock. El build necesita 5,6 GiB de espacio de trabajo para el borrador además de 9,4 GiB de pesos y 0,7 GiB de KV.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y multilingue (heredado de Qwen3-14B; el listado de idiomas no esta detallado en la ficha).
-- Razonamiento y modo de pensamiento: la model card reporta "0 think leaks" en las pruebas de usabilidad; el modelo base usa etiquetas think.
-- Generacion de codigo: evaluado en el informe con un benchmark propio de codigo (115.3 tok/s en RX 9070 XT).
-- Soporte de JSON y tool calling: 8/8 en la evaluacion de usabilidad del autor.
-- Seguimiento de instrucciones (IFEval): 10/10 en el informe del autor.
-- Decodificacion especulativa integrada mediante DFlash2 (`depth 3`) con ventana de verificacion.
-- Capacidad de ejecucion en iGPUs y APUs AMD (RDNA3 `gfx1103`), incluidas configuraciones con GTT.
+- Generación de texto conversacional en modo instruct, con razonamiento interno mediante etiquetas think (la model card reporta 0 filtraciones de think en la evaluación de usabilidad).
+- Generación de código y ensayos, con benchmarks de decodificación diferenciados por tipo de contenido.
+- Soporte de JSON y llamadas a herramientas (tool calling): 8/8 en la evaluación de herramientas/JSON reportada.
+- Seguimiento de instrucciones (IFEval): 10/10 en la evaluación reportada.
+- Razonamiento multietapa y agentes: no documentado específicamente para este bundle.
+- Capacidades multilingües: no disponibles en los metadatos del repositorio.
+- Aceleración de decodificación especulativa integrada (DFlash2, profundidad 3) como capacidad de rendimiento del paquete.
+- Despliegue compatible con Lemonade Server (`lemonade pull Kawlyn/qwen3-14b-dflash2-q4_k_m-loom`) y endpoints compatibles.
 
 ## Casos de uso
 
-- Asistente de codigo local en GPU AMD de consumo: el bundle esta optimizado y verificado en RX 9070 XT, Legion Go Z1 Extreme y Radeon 780M. La decodificacion especulativa DFlash2 reduce la latencia de generacion de codigo (hasta 115.3 tok/s en la RX 9070 XT segun el autor), lo que lo hace practico para autocompletado y refactorizacion interactiva en editors de codigo.
-- Despliegue portatil en consolas de juegos y equipos compactos: el Z1 Extreme con 12 GB GTT y la Radeon 780M iGPU del autor ejecutan el modelo a 19.4 tok/s y 7.9 tok/s respectivamente, lo que permite usar el asistente sin GPU dedicada.
-- Agentes locales con tool calling: el soporte de JSON y function calling verificado por el autor (8/8 en herramientas) permite integrar el modelo en flujos de agente en local, con el contexto de 4096 tokens suficiente para tareas de uno o varios pasos cortos.
-- Generacion JSON estructurada en pipelines: la evaluacion de IFEval completa (10/10) y la ausencia de fugas de las etiquetas think lo hacen adecuado para tareas de extraccion de datos y salidas con esquema fijo.
-- Evaluacion comparativa de inferencia especulativa en hardware AMD: el bundle incluye el drafter y las anotaciones de rendimiento, por lo que sirve como referencia reproducible para estudiar el impacto de DFlash2 en RDNA3/RDNA4.
-- Educacion e investigacion en cuantizacion y despliegue GGUF: al incluir base y drafter en un mismo paquete con Loom, permite experimentar con cuantizacion `Q4_K_M` y decodificacion especulativa sin preparar el pipeline de fusión manualmente.
+- Asistente de código en estación de trabajo con GPU AMD RDNA4: con 115,3 tok/s en código en RX 9070 XT, el modelo resulta viable para autocompletar y editar código en el IDE, donde la latencia de decodificación es el cuello de botella.
+- Chat conversacional local en portátil con GPU integrada: en Radeon 780M se obtienen 7,9 tok/s en código y 5,8 tok/s en ensayo, suficiente para asistencia interactiva de un turno a otro con el límite de contexto de 4.096 tokens.
+- Despliegue en dispositivos portátiles gaming/PC de mano: verificado en Legion Go Z1 Extreme con 19,4 tok/s en código y carga de 2,49 s, utilizable para asistentes integrados en el dispositivo.
+- Extracción estructurada y llamadas a herramientas en servicios internos: el modelo cumple 8/8 en tool calling/JSON, por lo que puede alimentar pipelines de extracción de datos con salida JSON validada.
+- Servidor de inferencia con Lemonade Server en red local: el paquete se instala con `lemonade pull` y expone endpoints compatibles, lo apropiado para un equipo pequeño con varias consultas concurrentes sobre un solo RX 9070 XT.
+- Evaluación de decodificación especulativa en GPU AMD: el repositorio incluye métricas comparativas (prefill, TTFT, throughput) y resultados de usabilidad, útil como punto de partida reproducible para probar DFlash2 frente al modelo denso stock.
+- Despliegues en entornos sin soporte CUDA: al estar optimizado para kernels gfx1201 y gfx1103, cubre escenarios donde las alternativas orientadas a NVIDIA no están disponibles.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados independientemente):
+| Plataforma | Métrica | Resultado |
+|---|---|---|
+| RX 9070 XT (RDNA4, 16 GB, gfx1201) | Código | 115,3 tok/s (vs 62,8 stock, x1,84) |
+| RX 9070 XT | Ensayo | 77,8 tok/s (vs 62,8 stock, +83,6%) |
+| RX 9070 XT | Prefill 1K | 3.459 tok/s |
+| RX 9070 XT | TTFT | 37,6 ms |
+| RX 9070 XT | Carga del modelo | 2,54 s |
+| RX 9070 XT | Usabilidad | 18/18 (8/8 JSON/Tools, 10/10 IFEval, 0 think leaks) |
+| Legion Go Z1 Extreme (RDNA3, gfx1103, 12 GB GTT) | Código | 19,4 tok/s (vs 11,1 stock, x1,75) |
+| Legion Go Z1 Extreme | Ensayo | 13,9 tok/s (+74,8%) |
+| Legion Go Z1 Extreme | Prefill 1K | 274,2 tok/s |
+| Legion Go Z1 Extreme | Carga | 2,49 s |
+| Legion Go Z1 Extreme | Usabilidad | 18/18 |
+| Radeon 780M (RDNA3, gfx1103) | Código | 7,9 tok/s (vs 3,8 stock, x2,08) |
+| Radeon 780M | Ensayo | 5,8 tok/s (+107,9%) |
+| Radeon 780M | Prefill 1K | 247,7 tok/s |
+| Radeon 780M | Carga | 2,66 s |
+| Radeon 780M | Usabilidad | 18/18 |
 
-| Plataforma | Code (tok/s) | Essay (tok/s) | Mejora vs denso | Prefill 1K (tok/s) | TTFT | Carga | Usability |
-|---|---|---|---|---|---|---|---|
-| RX 9070 XT (RDNA4, Loom FP16) | 115.3 | 77.8 | +83.6 % / 1.84x | 3,459 | 37.6 ms | 2.54 s | 18/18 (8/8 JSON/Tools, 10/10 IFEval, 0 think leaks) |
-| Legion Go Z1 Extreme (RDNA3) | 19.4 | 13.9 | +74.8 % / 1.75x | 274.2 | no disponible | 2.49 s | 18/18 |
-| Radeon 780M (RDNA3) | 7.9 | 5.8 | +107.9 % / 2.08x | 247.7 | no disponible | 2.66 s | 18/18 |
-
-No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card enlaza un informe interactivo de benchmarks en https://lemoncream.paniclab.org/head-to-head/.
 
 ## Requisitos de hardware
 
-- VRAM: 15.92 GiB para el build por defecto, compuesto por 9.4 GiB de pesos, 5.6 GiB de workspace del drafter y 0.7 GiB de cache KV. El autor indica que no cabe en tarjetas de 8 GB (por ejemplo, RX 9060 XT).
-- GPUs verificadas: RX 9070 XT (16 GB, `gfx1201`), Legion Go Z1 Extreme (`gfx1103`, 12 GB GTT) y Radeon 780M iGPU (`gfx1103`).
-- Cabe en GPU de consumo AMD RDNA3/RDNA4 con 16 GB o 12 GB GTT; no en tarjetas de 8 GB.
-- Despliegue: `lemonade pull Kawlyn/qwen3-14b-dflash2-q4_k_m-loom`, con `loom-serve` y libreria `hrx-loom`; tambien puede usarse el GGUF base con `llama.cpp` si se desea prescindir de Loom (compatibilidad con el drafter especulativo no detallada).
-- Latencia y throughput estimados: segun los datos del autor, 37.6 ms de TTFT en RX 9070 XT; no se indican metricas de latencia p95 ni uso de memoria pico medidas por terceros.
+- VRAM: el build ocupa 9,4 GiB de pesos más 5,6 GiB de espacio de trabajo del borrador y 0,7 GiB de KV, para un total de 15,92 GiB en el build por defecto con contexto de 4.096 tokens.
+- No cabe en tarjetas de 8 GB (la model card cita explícitamente RX 9060 XT como incompatible).
+- GPU recomendadas verificadas: RX 9070 XT (16 GB, RDNA4) y Radeon 780M (iGPU, RDNA3); también probado en Legion Go Z1 Extreme (gfx1103) con 12 GB de memoria GTT.
+- No hay datos de RTX 4090, A100 ni H100: el bundle está optimizado para AMD (gfx1201, gfx1103) y no es una opción para CUDA en la información disponible.
+- Despliegue: Lemonade Server con `lemonade pull Kawlyn/qwen3-14b-dflash2-q4_k_m-loom`; el formato GGUF podría abrir la puerta a llama.cpp, pero la model card solo documenta el runtime hrx-loom y Lemonade.
+- Latencia y rendimiento: según tabla anterior; TTFT de 37,6 ms y 3.459 tok/s de prefill 1K en RX 9070 XT; 274,2 y 247,7 tok/s de prefill 1K en Legion Go Z1E y Radeon 780M respectivamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento citado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Kawlyn/qwen3-14b-dflash2-q4_k_m-loom` | 14B nominal (1.875B pesos en el repo) | 4.096 tokens en el preset `chat` | Hasta 115.3 tok/s en RX 9070 XT sobre benchmark de código del autor; sin MMLU/HumanEval | Apache 2.0 | Hugging Face, bundle HRX Loom |
-| `Qwen/Qwen3-14B` (base) | 14B | Contexto nativo del modelo base (no detallado aqui) | Sin benchmarks publicados en esta ficha | Apache 2.0 | Hugging Face, pesos safetensors |
-| `ggml-org/Qwen3-14B-GGUF` | 14B | Configurable en `llama.cpp` | Depende del runtime; sin datos en esta informacion | Apache 2.0 | Hugging Face, GGUF |
+| Kawlyn/qwen3-14b-dflash2-q4_k_m-loom | 14B denso + borrador DFlash2 | 4.096 tokens (preset chat) | 115,3 tok/s código en RX 9070 XT; 7,9 tok/s en 780M | Apache 2.0 | Hub HF, runtime hrx-loom |
+| ggml-org/Qwen3-14B-GGUF (stock denso) | 14B denso | no especificado | 62,8 tok/s código en RX 9070 XT (referencia de la model card) | Apache 2.0 | Hub HF, llama.cpp/GGUF |
+| oneiron-dev/Qwen3-14B-DFlash2-GGUF (borrador) | Borrador DFlash2 | no especificado | Solo borrador; no es modelo de inferencia completo | no disponible | Hub HF, GGUF |
+| Qwen/Qwen3-14B (base original) | 14B denso | no especificado | Base de ambos; pesos sin cuantizar | Apache 2.0 | Hub HF |
 
-No se dispone de modelos comparables directamente en la misma tarea (bundles especulativos optimizados para RDNA3/RDNA4 con drafter integrado) en la informacion proporcionada.
+No se dispone de comparaciones con otros modelos de 14B no basados en Qwen3 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 4096 tokens en el preset `chat` por la reserva de 5.6 GiB del drafter; esto restringe tareas con historiales largos o documentos extensos.
-- No apto para GPUs de 8 GB ni para hardware CUDA sin adaptacion: el paquete esta validado solo en RDNA3/RDNA4 (`gfx1201`, `gfx1103`) y el parche de kernels es especifico de Loom y de AMD.
-- Riesgo de alucinacion propio de los modelos de 14B en tareas abiertas; el token de pensamiento del modelo base puede aparecer segun el prompt, aunque el autor reporta 0 fugas en sus pruebas.
-- Sesgos dificiles de evaluar: la model card no detalla composicion de datos ni los idiomas soportados, por lo que no se pueden dar garantias sobre idiomas o dominios concretos.
-- Nuevo y poco probado: el repo tiene 0 descargas y 0 likes en el momento de la consulta, y los benchmarks son autoinformados por el autor sin verificacion independiente.
-- Licencia Apache 2.0 del modelo base y del paquete, pero se recomienda revisar la licencia de DFlash2 y de los kernels Loom antes de uso comercial en produccion.
+- Sesgos: los metadatos no enumeran sesgos concretos; al derivar de Qwen3-14B hereda los sesgos y errores del modelo base.
+- Riesgo de alucinación: no se reportan métricas de alucinación; la model card reporta 10/10 en IFEval, pero IFEval no mide factualidad.
+- Contexto limitado a 4.096 tokens en el preset `chat`: el build por defecto reserva 5,6 GiB para el borrador y solo deja 0,7 GiB para KV, por lo que ventanas más largas requieren reconstruir o ajustar el build.
+- No cabe en GPU de 8 GB: cualquier tarjeta con menos de 16 GB de memoria gráfica no puede ejecutar el build predeterminado.
+- Restricción de plataforma: los kernels y parches están dirigidos a AMD gfx1103 y gfx1201; no hay soporte documentado para CUDA ni para otras arquitecturas.
+- Licencia Apache 2.0: sin restricciones de uso comercial conocidas, pero conviene verificar los términos del modelo base Qwen3-14B antes de producción.
+- Dependencia de un runtime poco extendido: hrx-loom v0.3.0 no tiene el mismo ecosistema que llama.cpp o vLLM; la compatibilidad con herramientas estándar no está documentada.
+- Riesgo de reproducibilidad: los datos de rendimiento proceden de la model card y de un informe enlazado, sin resultados de benchmarks estándar publicados en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Kawlyn/qwen3-14b-dflash2-q4_k_m-loom
-- Modelo base (referencia): https://huggingface.co/Qwen/Qwen3-14B
-- Repositorio GGUF base citado por el autor: `ggml-org/Qwen3-14B-GGUF`
-- Drafter DFlash2 citado por el autor: `oneiron-dev/Qwen3-14B-DFlash2-GGUF`
-- Informe interactivo de benchmarks mencionado: https://lemoncream.paniclab.org/head-to-head/
-- Comando de descarga: `lemonade pull Kawlyn/qwen3-14b-dflash2-q4_k_m-loom`
+- Hugging Face: https://huggingface.co/Kawlyn/qwen3-14b-dflash2-q4_k_m-loom
+- Informe interactivo de benchmarks: https://lemoncream.paniclab.org/head-to-head/
+- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
+- Base GGUF: https://huggingface.co/ggml-org/Qwen3-14B-GGUF
+- Borrador DFlash2: https://huggingface.co/oneiron-dev/Qwen3-14B-DFlash2-GGUF
